@@ -93,6 +93,15 @@ private fun draftSummary(draft: DraftChip): String {
                 stringResource(R.string.git_review_draft_left_out_files, draft.leftOut.size)
             )
         }
+        when (draft.inPart.size) {
+            0 -> Unit
+
+            1 -> add(stringResource(R.string.git_review_draft_in_part, draft.inPart[0]))
+
+            else -> add(
+                stringResource(R.string.git_review_draft_in_part_files, draft.inPart.size)
+            )
+        }
     }
     val summary = parts.joinToString(stringResource(R.string.git_review_draft_separator))
     return stringResource(R.string.git_review_draft, summary)

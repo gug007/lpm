@@ -9,10 +9,13 @@ import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.model.ChangedPicture
 import cx.lpm.mobile.core.model.CommitFile
+import cx.lpm.mobile.core.model.PictureReview
 import cx.lpm.mobile.core.navigation.GitCommitFileKey
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.extension
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -61,6 +64,11 @@ class CommitFileDiffViewModel @AssistedInject constructor(
     private val file = key.file
     private val session = sessions[key.session]
     private val history: GitHistoryStore? = session?.store()
+
+    /** The file before and after the commit, when it's a picture. */
+    val pictures = ChangedPictures(prefs, project) { session }
+    val picture: ChangedPicture?
+        get() = pictures.of(file.path, file.status, file.oldPath, PictureReview.Commit(hash))
     private val wraps: Boolean get() = prefs.bool(PreferenceKeys.GIT_REVIEW_WRAP) ?: true
 
     private val patch = (history?.state ?: flowOf(GitHistoryState()))

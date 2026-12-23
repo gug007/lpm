@@ -7,6 +7,7 @@ use crate::actions::{self, ActionDone, ActionOutput, ActionPlan};
 use crate::agent_env::AgentEnv;
 use crate::config;
 use crate::rt::AppHandle;
+use crate::testreport::Reader;
 use std::collections::{BTreeMap, HashMap};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
@@ -19,20 +20,25 @@ fn running() -> &'static Mutex<HashMap<String, i32>> {
     RUNS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn command_plan(project_name: &str, cmd: &str) -> Result<ActionPlan, String> {
+fn command_plan(
+    project_name: &str,
+    typed: &str,
+    failed_only: Option<String>,
+) -> Result<ActionPlan, String> {
+    let cmd = failed_only.as_deref().unwrap_or(typed);
     let info = config::spawn_info(project_name)?;
     if info.is_remote {
-        return Ok(ActionPlan::remote(
-            &info.ssh,
-            &info.root,
-            "",
-            &BTreeMap::new(),
-            cmd,
-            Vec::new(),
-        ));
+        let plan = ActionPlan::remote(&info.ssh, &info.root, "", &BTreeMap::new(), cmd, Vec::new());
+        return Ok(ActionPlan {
+            typed: typed.to_string(),
+            failed_only,
+            ..plan
+        });
     }
     Ok(ActionPlan {
         cmd_str: cmd.to_string(),
+        typed: typed.to_string(),
+        failed_only,
         cwd: info.root,
         ports: Vec::new(),
         login_shell: true,
@@ -52,6 +58,7 @@ pub fn run_command(
     project_name: String,
     cmd: String,
     run_id: String,
+    failed_only: Option<String>,
 ) -> Result<(), String> {
     let cmd = cmd.trim();
     if cmd.is_empty() {
@@ -60,7 +67,7 @@ pub fn run_command(
     if run_id.is_empty() {
         return Err("a run needs an id".into());
     }
-    let plan = command_plan(&project_name, cmd)?;
+    let plan = command_plan(&project_name, cmd, failed_only)?;
     let mut command = actions::action_command(&plan);
     command.stdin(Stdio::null());
     // Its own session, as a background action's: stop signals the whole tree,
@@ -75,8 +82,10 @@ pub fn run_command(
 
     let no_terminal = plan.shell_has_no_terminal();
     std::thread::spawn(move || {
+        let mut printed = Reader::default();
         for line in actions::output_lines(stdout, no_terminal) {
             let Ok(line) = line else { break };
+            printed.line(&line);
             let _ = app.emit(
                 "action-output",
                 ActionOutput {
@@ -101,6 +110,7 @@ pub fn run_command(
                 run_id,
                 success,
                 error,
+                tests: plan.tests(printed).filter(|_| !stopped),
             },
         );
     });

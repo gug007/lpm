@@ -2,14 +2,32 @@ import SwiftUI
 
 /// A prompt sent while the Mac wasn't connected. It waits above the composer, as
 /// a Start or Stop waits on its project, and goes in once the Mac sends the
-/// terminal's screen again; after `QueuedAction.lifetime` it stops waiting.
+/// terminal's screen again; after `lifetime` it stops waiting.
 struct WaitingPrompt: Identifiable, Equatable {
-    let id = UUID()
+    var id = UUID()
     let text: String
     /// The to-do it is, if any, which runs once it goes in.
     var todo: String?
     var queuedAt = Date()
     var expired = false
+    /// It's an agent's, kept on the phone (PromptOutbox.swift).
+    var kept = false
+
+    var lifetime: TimeInterval { kept ? KeptPrompt.lifetime : QueuedAction.lifetime }
+
+    init(text: String, todo: String? = nil) {
+        self.text = text
+        self.todo = todo
+    }
+
+    init(_ prompt: KeptPrompt) {
+        id = prompt.id
+        text = prompt.text
+        todo = prompt.todo
+        queuedAt = prompt.queuedAt
+        expired = prompt.failure != nil
+        kept = true
+    }
 }
 
 extension AppModel {
@@ -38,9 +56,11 @@ extension ComposerStore {
     private static let afterSeed: TimeInterval = 0.5
 
     func queue(_ text: String, todo: String? = nil) {
-        let prompt = WaitingPrompt(text: text, todo: todo)
+        let kept = model?.keptPrompt(text, terminal: termId, project: project, label: label, todo: todo)
+        if let kept { model?.outbox.add(kept) }
+        let prompt = kept.map(WaitingPrompt.init) ?? WaitingPrompt(text: text, todo: todo)
         waiting.append(prompt)
-        armWaitingExpiry(prompt.id)
+        armWaitingExpiry(prompt)
     }
 
     /// The Mac sent the terminal's screen: send what waits, oldest first.
@@ -53,8 +73,10 @@ extension ComposerStore {
 
     /// Take a prompt back into the field, after anything typed there since.
     func editWaiting(_ id: UUID) {
-        guard let prompt = waiting.first(where: { $0.id == id }) else { return }
+        guard let prompt = waiting.first(where: { $0.id == id }),
+              model?.outbox.sending.contains(id) != true else { return }
         waiting.removeAll { $0.id == id }
+        if prompt.kept { model?.outbox.remove(id) }
         takeBack(prompt.text, todo: prompt.todo)
     }
 
@@ -69,7 +91,8 @@ extension ComposerStore {
         guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
         waiting[index].expired = false
         waiting[index].queuedAt = Date()
-        armWaitingExpiry(id)
+        armWaitingExpiry(waiting[index])
+        if waiting[index].kept { model?.outbox.retry(id) }
         sendWaiting()
     }
 
@@ -77,7 +100,9 @@ extension ComposerStore {
     /// again shortly; the link coming back sends the screen again in any case.
     private func sendWaiting() {
         guard let model else { return }
-        while let prompt = waiting.first(where: { !$0.expired }) {
+        while let prompt = waiting.first(where: {
+            !$0.expired && !model.leavesToOutbox($0, terminal: termId, project: project)
+        }) {
             guard model.submit(termId, prompt.text, todo: prompt.todo) else {
                 if model.connection == .ready {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sendWaiting() }
@@ -85,6 +110,7 @@ extension ComposerStore {
                 return
             }
             waiting.removeAll { $0.id == prompt.id }
+            if prompt.kept { model.outbox.remove(prompt.id) }
             noteSent(prompt.text, label: label)
             Haptics.tap()
         }
@@ -99,10 +125,10 @@ extension ComposerStore {
         model?.noteSentCommand(text, termId: termId, project: project)
     }
 
-    private func armWaitingExpiry(_ id: UUID) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + QueuedAction.lifetime) { [weak self] in
-            guard let self, let index = self.waiting.firstIndex(where: { $0.id == id }),
-                  Date().timeIntervalSince(self.waiting[index].queuedAt) >= QueuedAction.lifetime - 1 else { return }
+    private func armWaitingExpiry(_ prompt: WaitingPrompt) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + prompt.lifetime) { [weak self] in
+            guard let self, let index = self.waiting.firstIndex(where: { $0.id == prompt.id }),
+                  Date().timeIntervalSince(self.waiting[index].queuedAt) >= prompt.lifetime - 1 else { return }
             self.waiting[index].expired = true
         }
     }
@@ -137,6 +163,11 @@ private struct WaitingPromptRow: View {
     let onRetry: () -> Void
 
     private var tint: Color { prompt.expired ? .red : .orange }
+    private var status: String {
+        if prompt.expired { return "Prompt wasn't sent" }
+        return prompt.kept ? "Prompt · sends when the \(model.link.noun) is back"
+            : "Prompt · waiting for the \(model.link.noun)"
+    }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
@@ -155,7 +186,7 @@ private struct WaitingPromptRow: View {
                 .accessibilityLabel("Waiting prompt: \(prompt.text)")
             HStack(spacing: 4) {
                 Image(systemName: prompt.expired ? "exclamationmark.circle" : "clock")
-                Text(prompt.expired ? "Prompt wasn't sent" : "Prompt · waiting for the \(model.link.noun)")
+                Text(status)
                 Text("·")
                 if prompt.expired {
                     Button("Try again", action: onRetry)

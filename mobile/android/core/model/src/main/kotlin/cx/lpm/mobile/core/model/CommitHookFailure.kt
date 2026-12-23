@@ -32,9 +32,10 @@ data class CommitHookFailure(
     /**
      * What an agent asked to fix the hook's findings is told: the commit it stopped,
      * what it printed, and to commit again with the hook running (the desktop's
-     * `commitHookPrompt`).
+     * `commitHookPrompt`). Of the [partial] files only some changes were in the commit,
+     * which committing the files again would lose.
      */
-    fun prompt(message: String, files: List<String>): String {
+    fun prompt(message: String, files: List<String>, partial: List<String> = emptyList()): String {
         val subject = message.trimmingWhitespace().split("\n").first()
         val found = summary?.let { " It found: $it." }.orEmpty()
         val printed = output.split("\n").takeLast(PROMPT_LINES).joinToString("\n")
@@ -46,15 +47,27 @@ data class CommitHookFailure(
             printed,
             "```",
             "",
-            "Fix what it found, then commit the same files again with the same message. " +
-                "Let the hook run: don't skip it with --no-verify."
+            if (partial.isEmpty()) {
+                "Fix what it found, then commit the same files again with the same message. " +
+                    "Let the hook run: don't skip it with --no-verify."
+            } else {
+                "Fix what it found and leave the changes uncommitted, so I can commit again."
+            }
         )
-        if (files.isNotEmpty()) {
-            lines += listOf("", "Files in the commit:")
-            lines += files.take(PROMPT_FILES).map { "- $it" }
-            if (files.size > PROMPT_FILES) lines += "- and ${files.size - PROMPT_FILES} more"
+        if (files.isNotEmpty()) lines += listOf("", "Files in the commit:") + fileList(files)
+        if (partial.isNotEmpty()) {
+            lines += listOf(
+                "",
+                "Only some of the changes in these were in the commit; the rest are for later:"
+            ) + fileList(partial)
         }
         return lines.joinToString("\n")
+    }
+
+    private fun fileList(files: List<String>): List<String> {
+        val shown = files.take(PROMPT_FILES).map { "- $it" }
+        if (files.size <= PROMPT_FILES) return shown
+        return shown + "- and ${files.size - PROMPT_FILES} more"
     }
 
     companion object {

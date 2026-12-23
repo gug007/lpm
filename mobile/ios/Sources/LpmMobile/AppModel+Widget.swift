@@ -26,7 +26,7 @@ extension AppModel {
         record.serverId ?? record.localId.uuidString
     }
 
-    /// Drop the widgets' rows and the kept answers of Macs the phone no longer has: a
+    /// Drop the widgets' rows, the icon's count and the kept answers of Macs the phone no longer has: a
     /// removed Mac, or the demo once it's left.
     func pruneWidgets() {
         guard !demoMode else { return }
@@ -36,6 +36,7 @@ extension AppModel {
             if !gone.isEmpty { AgentWidgetStore.remove(gone) }
             UsageWidgetStore.keep(kept)
             AgentAnswerStore.keep(kept)
+            AgentIconCount.keep(kept)
         }
     }
 
@@ -58,6 +59,7 @@ struct AgentWidgetPublisher: View {
     var body: some View {
         let mac = model.agentWidgetMac
         Color.clear
+            .background { IconCountPublisher(mac: mac) }
             .task(id: mac) {
                 guard let mac else { return }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)

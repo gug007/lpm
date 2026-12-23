@@ -45,7 +45,10 @@ struct AutomationConversationView: View {
                                       title: job?.displayName ?? "Automation",
                                       subtitle: model.projectLabel(project),
                                       project: project,
-                                      jobId: jobId)
+                                      jobId: jobId,
+                                      agent: automationAgentAddressed(job?.agent ?? ""),
+                                      sending: isSending,
+                                      onSendCheck: checkSend(entry))
                 }
                 if let pendingMessage {
                     AutomationPendingMessage(message: pendingMessage,
@@ -135,6 +138,14 @@ struct AutomationConversationView: View {
         )
     }
 
+    /// A failed check goes back to the agent while it's the last word: once
+    /// something followed it, what it said may no longer be so.
+    private func checkSend(_ entry: AutomationHistoryEntry) -> (() -> Void)? {
+        guard entry.checkFailed, job?.runKind == "prompt", pendingMessage == nil,
+              thread?.tail.at == entry.at else { return nil }
+        return { sendFollowup(automationCheckPrompt(entry)) }
+    }
+
     private func sendFollowup(_ message: String) {
         guard let job, let tail = thread?.tail else { return }
         pendingBaseCount = entries.count
@@ -162,8 +173,11 @@ private struct AutomationMessage: View {
     let subtitle: String
     let project: String
     let jobId: String
+    let agent: String
+    let sending: Bool
+    let onSendCheck: (() -> Void)?
 
-    private var quiet: Bool { !isRoot && entry.result == "completed" }
+    private var quiet: Bool { !isRoot && entry.result == "completed" && !entry.checkFailed }
     private var isReading: Bool { model.speech.isReading(sourceID) }
 
     private func read() {
@@ -210,6 +224,9 @@ private struct AutomationMessage: View {
                         .accessibilityLabel("Read aloud")
                     }
                 }
+            }
+            if entry.checkFailed {
+                AutomationCheckFailure(entry: entry, agent: agent, sending: sending, onSend: onSendCheck)
             }
             ForEach(entry.asks) { ask in
                 AutomationAskCard(ask: ask, project: project, jobId: jobId)

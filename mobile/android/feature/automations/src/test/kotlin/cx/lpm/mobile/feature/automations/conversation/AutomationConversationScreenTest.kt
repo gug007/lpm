@@ -29,7 +29,8 @@ class AutomationConversationScreenTest {
         at: Long,
         question: String = "",
         quiet: Boolean = false,
-        output: String = "## Summary\nAll **25** tests passed in `6.9s`."
+        output: String = "## Summary\nAll **25** tests passed in `6.9s`.",
+        check: CheckFailureUi? = null
     ) = MessageUi(
         at = at,
         question = question,
@@ -40,7 +41,8 @@ class AutomationConversationScreenTest {
         duration = "1 min 12 sec",
         cost = null,
         condensed = false,
-        clock = "Today at 3:00 AM"
+        clock = "Today at 3:00 AM",
+        check = check
     )
 
     private fun show(state: AutomationConversationUiState) = compose.setContent {
@@ -48,6 +50,7 @@ class AutomationConversationScreenTest {
             AutomationConversationScreen(
                 state = state,
                 onBack = {},
+                onSendCheck = { sent += it },
                 composer = {
                     ReplyBar(
                         FollowupComposer(
@@ -111,6 +114,46 @@ class AutomationConversationScreenTest {
         compose.onNodeWithText("Waiting for reply…").assertExists()
         compose.onNodeWithText("Automation is running…").assertExists()
         compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+    }
+
+    private val failed = CheckFailureUi(
+        command = "npm run check-links",
+        exit = "exit 1",
+        said = "1 broken link",
+        agent = "Claude",
+        prompt = "Fix the link"
+    )
+
+    @Test
+    fun aFailedCheckSaysWhyAndGoesBackToTheAgent() {
+        show(
+            AutomationConversationUiState(
+                job = job(""""runKind":"prompt""""),
+                messages = listOf(message(1, output = "Published.", check = failed))
+            )
+        )
+        compose.onNodeWithText("Check failed").assertExists()
+        compose.onNodeWithText("npm run check-links").assertExists()
+        compose.onNodeWithText("exit 1").assertExists()
+        compose.onNodeWithText("1 broken link").assertExists()
+        compose.onNodeWithText("Send to Claude").performClick()
+        assertEquals(listOf("Fix the link"), sent)
+        compose.onNodeWithText("Copy").performClick()
+        compose.onNodeWithText("Copied").assertExists()
+    }
+
+    @Test
+    fun aFailedCheckNoAgentCanFixOnlyCopies() {
+        show(
+            AutomationConversationUiState(
+                job = job(""""runKind":"cmd""""),
+                messages = listOf(
+                    message(1, output = "Published.", check = failed.copy(prompt = null))
+                )
+            )
+        )
+        compose.onNodeWithText("Send to Claude").assertDoesNotExist()
+        compose.onNodeWithText("Copy").assertExists()
     }
 
     @Test

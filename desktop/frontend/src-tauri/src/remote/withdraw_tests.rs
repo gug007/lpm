@@ -81,7 +81,7 @@ fn what_linked_phones_hold_goes_in_one_push_per_phone_on_one_timer() {
     assert!(!w.ended("web", &keys(&["claude:2"]), &everyone()).gather);
     let pending = w.take(true);
     assert_eq!(pending["ipad"].len(), 3);
-    assert_eq!(payloads("srv", &pending["ipad"]).len(), 1);
+    assert_eq!(payloads("srv", &pending["ipad"], None).len(), 1);
 
     w.appeared("web", &keys(&["claude:3"]), &set(&["ipad"]));
     assert!(w.ended("web", &keys(&["claude:3"]), &everyone()).gather);
@@ -134,7 +134,7 @@ fn a_key_comes_back_with_its_own_holders() {
 #[test]
 fn a_withdrawal_carries_this_macs_server_id_and_each_key() {
     let ks = vec![key("web-app", "pane-1"), key("api", "pane-2")];
-    let out = payloads("srv-a", &ks);
+    let out = payloads("srv-a", &ks, None);
     assert_eq!(out.len(), 1);
     let v: Value = serde_json::from_str(&out[0]).unwrap();
     assert_eq!(v["serverId"], "srv-a");
@@ -150,7 +150,7 @@ fn many_withdrawals_are_split_to_fit_a_push() {
     let ks: Vec<Key> = (0..120)
         .map(|i| key("a-project-with-a-long-name", &format!("claude:%{i}-pane")))
         .collect();
-    let out = payloads("srv-a", &ks);
+    let out = payloads("srv-a", &ks, None);
     assert!(out.len() > 1);
     assert!(out.iter().all(|p| p.len() <= push_fit::PLAINTEXT_BYTES));
     let carried: Vec<String> = out
@@ -189,9 +189,76 @@ fn every_phone_with_a_token_and_key_is_told_whatever_its_alerts() {
         .iter()
         .map(|id| (id.to_string(), vec![key("web", "claude:1")]))
         .collect();
-    let ids: Vec<String> = plan(&pending, &devices, "srv")
+    let ids: Vec<String> = plan(&pending, &devices, "srv", |_| None)
         .into_iter()
         .map(|(d, _)| d.id)
         .collect();
     assert_eq!(ids, vec!["muted", "open"]);
+}
+
+#[test]
+fn a_counting_phone_is_told_when_any_agent_it_counted_ends() {
+    let w = seen("web");
+    w.appeared("web", &keys(&["claude:1"]), &HashSet::new());
+    w.counted("ipad", &[key("web", "claude:1"), key("api", "claude:2")]);
+    let ended = w.ended("web", &keys(&["claude:1"]), &everyone());
+    assert_eq!(ended.now, due(&[("ipad", &[key("web", "claude:1")])]));
+    let ended = w.ended("api", &keys(&["claude:2"]), &everyone());
+    assert_eq!(ended.now, due(&[("ipad", &[key("api", "claude:2")])]));
+}
+
+#[test]
+fn a_wait_that_moved_on_is_let_go_once_by_a_phone_that_held_it() {
+    let w = seen("web");
+    w.appeared("web", &keys(&["claude:1"]), &set(&["pixel"]));
+    w.alerted("web", "claude:1", "ipad");
+    let wait = key("web", "claude:1");
+    assert!(w.let_go(&wait, "ipad"));
+    assert!(!w.let_go(&wait, "ipad"));
+    assert!(w.let_go(&wait, "pixel"), "a linked phone showed it too");
+    assert!(!w.let_go(&wait, "iphone"), "never heard of it");
+    assert!(!w.let_go(&key("web", "claude:9"), "ipad"));
+}
+
+#[test]
+fn every_withdrawal_carries_the_count_and_a_count_goes_alone() {
+    let count = Some(Count { waiting: 2, at: 7 });
+    let ks: Vec<Key> = (0..120)
+        .map(|i| key("a-project-with-a-long-name", &format!("claude:%{i}-pane")))
+        .collect();
+    let out = payloads("srv-a", &ks, count);
+    assert!(out.len() > 1);
+    for p in &out {
+        assert!(p.len() <= push_fit::PLAINTEXT_BYTES);
+        let v: Value = serde_json::from_str(p).unwrap();
+        assert_eq!((&v["waiting"], &v["waitingAt"]), (&json!(2), &json!(7)));
+    }
+    let alone = payloads("srv-a", &[], count);
+    assert_eq!(alone.len(), 1);
+    let v: Value = serde_json::from_str(&alone[0]).unwrap();
+    assert_eq!((&v["clear"], &v["waiting"]), (&json!([]), &json!(2)));
+    assert!(payloads("srv-a", &[], None).is_empty());
+}
+
+#[test]
+fn only_a_wait_that_became_something_else_stopped_waiting() {
+    let was = |k: &str, value: &str| (key("web", k), (value.to_string(), 1));
+    let before = [
+        was("claude:1", "Waiting"),
+        was("claude:2", "Waiting"),
+        was("claude:3", "Done"),
+    ]
+    .into();
+    let now = |k: &str, value: &str| (k.to_string(), value.to_string(), 2);
+    let entries = [
+        now("claude:1", "Done"),
+        now("claude:2", "Waiting"),
+        now("claude:3", "Error"),
+        now("claude:4", "Done"),
+    ];
+    assert_eq!(
+        stopped_waiting(&before, "web", &entries),
+        [("claude:1".to_string(), "Done".to_string())]
+    );
+    assert!(stopped_waiting(&before, "api", &entries).is_empty());
 }

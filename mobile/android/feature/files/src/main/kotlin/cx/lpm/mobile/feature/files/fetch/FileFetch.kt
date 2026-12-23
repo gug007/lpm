@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Pulls one file off the Mac for the preview sheet, a few byte ranges at a time,
@@ -28,7 +29,9 @@ class FileFetch internal constructor(
      * The action page (its `files` token) the path is beside; such a file is fetched
      * whole, text included, as the page loads it.
      */
-    private val page: String? = null
+    private val page: String? = null,
+    /** The version of a changed picture this fetches, in place of the file on disk. */
+    private val git: JsonObject? = null
 ) {
     sealed interface Phase {
         data object Loading : Phase
@@ -64,7 +67,12 @@ class FileFetch internal constructor(
         private set
 
     private var size = 0L
-    private var mtime = 0L
+    internal var mtime = 0L
+        private set
+
+    /** The Mac has no such file, or no such version of it. */
+    internal var missing = false
+        private set
     private var kind = FilePreviewKind.Document
     private var nextOffset = 0L
 
@@ -124,6 +132,7 @@ class FileFetch internal constructor(
             if (chunk.missing && total == null && next < candidates.size) {
                 restart(candidates[next])
             } else {
+                missing = chunk.missing
                 fail(error)
             }
             return
@@ -151,6 +160,7 @@ class FileFetch internal constructor(
         close()
         token = router.newToken()
         mutable.value = State(path)
+        missing = false
         nextOffset = 0
         stalls = 0
         start()
@@ -223,7 +233,7 @@ class FileFetch internal constructor(
     }
 
     private fun send(offset: Long, length: Long) =
-        router.send("$token:$offset", project, path, offset, length, page)
+        router.send("$token:$offset", project, path, offset, length, page, git)
 
     /**
      * A reply can be lost (a full queue on the Mac, a dropped link): re-ask for
@@ -266,6 +276,6 @@ class FileFetch internal constructor(
         internal const val STALL_TIMEOUT_MS = 20_000L
         private const val MAX_STALLS = 2
         private const val CHANGED = "The file changed while it was loading."
-        private const val UNREADABLE = "Couldn't read the file."
+        internal const val UNREADABLE = "Couldn't read the file."
     }
 }

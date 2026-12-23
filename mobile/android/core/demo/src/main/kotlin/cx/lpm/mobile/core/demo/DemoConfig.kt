@@ -210,6 +210,7 @@ private fun DemoServer.registerProfileHandlers() {
         if (previous != null && previous != name && renamed != null) {
             renamed.name = name
             if (p.activeProfile == previous) p.activeProfile = name
+            if (p.lastProfile == previous) p.lastProfile = name
         }
         val existing = p.profiles.firstOrNull { it.name == name }
         if (existing != null) {
@@ -231,6 +232,7 @@ private fun DemoServer.registerProfileHandlers() {
         }
         p.profiles = p.profiles.filter { it.name != name }
         if (p.activeProfile == name) p.activeProfile = ""
+        if (p.lastProfile == name) p.lastProfile = ""
         reflowProjectLayer(project)
         writeReply("deleteProfile", project, "name", name)
     }

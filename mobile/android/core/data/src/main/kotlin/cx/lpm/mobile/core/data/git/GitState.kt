@@ -66,6 +66,8 @@ data class GitState(
      */
     val hookFailures: Map<String, CommitHookFailure> = emptyMap(),
     val stoppedCommits: Map<String, PendingCommit> = emptyMap(),
+    /** Counts the commits that didn't go through, whose picked files are then read again. */
+    val commitStops: Map<String, Int> = emptyMap(),
     val generatingMessage: Set<String> = emptySet(),
     val generatingPr: Set<String> = emptySet(),
     val creatingPr: Set<String> = emptySet(),
@@ -83,6 +85,8 @@ data class GitState(
     val notice: Map<String, GitNotice> = emptyMap(),
     val generatedMessage: Map<String, String> = emptyMap(),
     val commitTick: Map<String, Int> = emptyMap(),
+    /** Counts the times a project's files were said to have changed, or may have. */
+    val changeTick: Map<String, Int> = emptyMap(),
     val prDraft: Map<String, GitPrDraft> = emptyMap(),
     val createdPrUrl: Map<String, String> = emptyMap(),
     val diffs: Map<GitDiffKey, GitDiffResult> = emptyMap(),

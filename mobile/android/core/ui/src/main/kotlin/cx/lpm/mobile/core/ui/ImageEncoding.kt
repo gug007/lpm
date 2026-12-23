@@ -41,7 +41,13 @@ fun ContentResolver.decodeImage(uri: Uri, maxDimension: Int): Bitmap? = try {
 }
 
 /** An image as the screen shows it: decoded, and what it is for sharing. */
-class DecodedImage(val bitmap: ImageBitmap, val mimeType: String)
+class DecodedImage(
+    val bitmap: ImageBitmap,
+    val mimeType: String,
+    /** The image's own size, however it was scaled. */
+    val width: Int,
+    val height: Int
+)
 
 /** [bytes] decoded no larger than [maxDimension] pixels; null when they aren't an image. */
 fun decodeImage(bytes: ByteArray, maxDimension: Int): DecodedImage? {
@@ -52,7 +58,12 @@ fun decodeImage(bytes: ByteArray, maxDimension: Int): DecodedImage? {
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
-    return DecodedImage(bitmap.asImageBitmap(), bounds.outMimeType ?: "image/*")
+    return DecodedImage(
+        bitmap.asImageBitmap(),
+        bounds.outMimeType ?: "image/*",
+        bounds.outWidth,
+        bounds.outHeight
+    )
 }
 
 /** This image as a JPEG at [quality] (0–100), or null when it can't be compressed. */

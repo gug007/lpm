@@ -72,7 +72,8 @@ pub fn read_command(
     every: Duration,
     whole: bool,
 ) -> String {
-    let (dir, env) = action_exec::action_place(ctx.project, ctx.root, ctx.ssh.is_some(), cwd, env);
+    let env = crate::envsecret::without(env);
+    let (dir, env) = action_exec::action_place(ctx.project, ctx.root, ctx.ssh.is_some(), cwd, &env);
     read(
         (ctx.project, action),
         ctx.ssh,

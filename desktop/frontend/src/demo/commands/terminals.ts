@@ -31,15 +31,18 @@ interface PersistedTerminals {
 }
 
 const MAX_SCROLLBACK = 200_000;
+// The width a pane has until it is first shown (xterm's own), which a tab that
+// opens behind another one keeps.
+const UNSEEN_COLS = 80;
 const terminals = new Map<string, Terminal>();
 const counters = new Map<string, number>();
 // The agent conversations a seeded tab reopens, by the id its resume command names.
-const seeded = new Map<string, { project: string; session: SeedSession }>();
+const seeded = new Map<string, { pane: string; session: SeedSession }>();
 let saved: PersistedTerminals = { projects: {} };
 
 const eventSafe = (s: string) => s.replace(/[^\p{L}\p{N}_-]/gu, "_");
-const seedPane = (name: string) => `${eventSafe(name)}-seed`;
-const sessionIdOf = (name: string) => `${eventSafe(name)}-session`;
+const seedPane = (name: string, kind: AgentKind) => `${eventSafe(name)}-${kind}-seed`;
+const sessionIdOf = (name: string, kind: AgentKind) => `${eventSafe(name)}-${kind}-session`;
 
 export function agentsIn(projectName: string): AgentKind[] {
   return [...terminals.values()].flatMap((t) => (t.project === projectName && t.agent ? [t.agent] : []));
@@ -49,7 +52,7 @@ function seededStatus(s: SeedSession): AgentStatus {
   const now = Date.now();
   return s.state === "done"
     ? { value: "Done", turnStart: now - s.ageMs, endedAt: now }
-    : { value: "Waiting", turnStart: now - s.ageMs };
+    : { value: s.state === "running" ? "Running" : "Waiting", turnStart: now - s.ageMs };
 }
 
 function launchCmds(kind: AgentKind | undefined, cmd: string, sessionId?: string) {
@@ -62,33 +65,37 @@ function launchCmds(kind: AgentKind | undefined, cmd: string, sessionId?: string
   return { startCmd: cmd };
 }
 
+/** The seeded tab a session belongs to. */
+export const seededSession = (sessionId: string): SeedSession | undefined => seeded.get(sessionId)?.session;
+
 // Every seeded agent tab: listed in the sidebar from the start, and reopened
 // with its conversation once its project is first shown.
 export function seedTerminals(): void {
   seeded.clear();
   saved = { projects: {} };
   for (const p of projects.values()) {
-    const session = p.session;
-    const action = session && agentAction(p, session.kind);
-    if (!session || !action) continue;
-    const id = sessionIdOf(p.name);
-    seeded.set(id, { project: p.name, session });
-    setAgentStatus(p.name, seedPane(p.name), statusKey(session.kind, id, seedPane(p.name)), seededStatus(session));
+    const tabs = (p.sessions ?? []).flatMap((session) => {
+      const action = agentAction(p, session.kind);
+      if (!action) return [];
+      const id = sessionIdOf(p.name, session.kind);
+      const pane = seedPane(p.name, session.kind);
+      seeded.set(id, { pane, session });
+      setAgentStatus(p.name, pane, statusKey(session.kind, id, pane), seededStatus(session));
+      return [
+        {
+          label: action.label,
+          emoji: action.emoji,
+          color: action.color,
+          actionName: action.name,
+          keptId: pane,
+          ...launchCmds(session.kind, action.cmd, id),
+        },
+      ];
+    });
+    if (!tabs.length) continue;
     saved.projects[p.name] = {
       detailView: "terminal",
-      panes: {
-        kind: "leaf",
-        activeTabIdx: 0,
-        tabs: [
-          {
-            label: action.label,
-            emoji: action.emoji,
-            color: action.color,
-            actionName: action.name,
-            ...launchCmds(session.kind, action.cmd, id),
-          },
-        ],
-      },
+      panes: { kind: "leaf", activeTabIdx: tabs.length - 1, tabs },
     };
   }
 }
@@ -106,7 +113,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
   const id = `${eventSafe(name)}-${n}`;
   const root = project(name)?.root ?? HOME;
   const event = `pty-output-${id}`;
-  const t: Terminal = { project: name, shell: null as unknown as Shell, chunks: [], size: 0, cols: 100 };
+  const t: Terminal = { project: name, shell: null as unknown as Shell, chunks: [], size: 0, cols: UNSEEN_COLS };
   const write = (data: string) => {
     t.chunks.push(data);
     t.size += data.length;
@@ -139,7 +146,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
         const sessionId = cmd.resumeId ?? cmd.sessionId ?? crypto.randomUUID();
         const resumed = cmd.resumeId ? seeded.get(cmd.resumeId) : undefined;
         if (resumed) {
-          movePaneStatus(name, seedPane(name), id);
+          movePaneStatus(name, resumed.pane, id);
           attachSeededTodoTab(name, id);
         }
         const key = statusKey(cmd.kind, sessionId, id);

@@ -180,13 +180,6 @@ export function ProjectDetail({
   const placeholder = placeholderService(project.allServices);
   const [configDraft, setConfigDraft] = useState<string>();
 
-  const [activeProfile, setActiveProfile] = useState(() => projectStartProfile(project));
-  useEffect(() => {
-    if (project.activeProfile && project.activeProfile !== activeProfile) {
-      setActiveProfile(project.activeProfile);
-    }
-  }, [project.activeProfile, activeProfile]);
-
   const [terminalCount, setTerminalCount] = useState(() => {
     const saved = getProjectTerminals(project.name);
     return (countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0)) + countPageTabs(project.name);
@@ -608,7 +601,7 @@ export function ProjectDetail({
       switchDetailView("terminal");
     });
 
-  const handleStart = () => runAndShowTerminal(() => onStart(project.name, activeProfile));
+  const handleStart = () => runAndShowTerminal(() => onStart(project.name, projectStartProfile(project)));
   const handleStop = () => runAndShowTerminal(() => onStop(project.name));
   const startProject = useAppStore((s) => s.startProject);
   const restartProject = useAppStore((s) => s.restartProject);
@@ -619,7 +612,6 @@ export function ProjectDetail({
   const handleToggleServiceClick = (serviceName: string) =>
     runAndShowTerminal(() => onToggleService(project.name, serviceName));
   const handlePickProfile = (profile: string) => {
-    setActiveProfile(profile);
     setShowProfileMenu(false);
     runAndShowTerminal(() => onStart(project.name, profile));
   };
@@ -834,7 +826,6 @@ export function ProjectDetail({
       project={project}
       peerViaSsh={peerState.peers.some((p) => p.slug === projectPeerSlug && !!p.sshHost)}
       loading={loading}
-      activeProfile={activeProfile}
       runningServiceNames={runningServiceNames}
       showProfileMenu={showProfileMenu}
       profileMenuRef={profileMenuRef}

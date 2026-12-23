@@ -13,6 +13,11 @@ tags: [demo, settings]
     visible: "Push notifications"
     timeout: 5000
 - assertVisible: "Waiting for you"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: "Count on the app icon"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-notification-settings

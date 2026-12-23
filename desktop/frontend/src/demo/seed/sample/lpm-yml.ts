@@ -2,7 +2,8 @@ import { Document, visit } from "yaml";
 import type { SeedAction, SeedProfile, SeedService } from "../types";
 
 function service(s: SeedService): unknown {
-  return s.port ? { cmd: s.cmd, port: s.port } : s.cmd;
+  if (!s.port && !s.env) return s.cmd;
+  return { cmd: s.cmd, ...(s.port ? { port: s.port } : {}), ...(s.env ? { env: s.env } : {}) };
 }
 
 // lpm orders buttons by key unless they carry a position, so every action gets

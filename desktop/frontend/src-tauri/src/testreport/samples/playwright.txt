@@ -1,0 +1,50 @@
+
+> test
+> playwright test
+
+
+[2mRunning [22m5[2m tests using [22m2[2m workers[22m
+
+  [32m✓[39m  [2m1 [22m[api] › tests/ok.spec.ts:2:1 › fine[2m (2ms)[22m
+  [31m✘[39m  [2m2 [22m[31m[api] › tests/cart.spec.ts:3:3 › cart › adds an item[39m[2m (3ms)[22m
+  [32m✓[39m  [2m3 [22m[api] › tests/cart.spec.ts:4:3 › cart › empties[2m (3ms)[22m
+  [32m-[39m  [2m4 [22m[36m[api] › tests/cart.spec.ts:5:8 › cart › later[39m
+  [31m✘[39m  [2m5 [22m[31m[api] › tests/cart.spec.ts:7:1 › top level[39m[2m (0ms)[22m
+
+
+[31m  1) [api] › tests/cart.spec.ts:3:3 › cart › adds an item [2m──────────────────────────────────────────[22m[39m
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m3[39m
+    Received: [31m2[39m
+
+     [90m 1 |[39m [36mimport[39m { expect[33m,[39m test } [36mfrom[39m [32m"@playwright/test"[39m[33m;[39m
+     [90m 2 |[39m test[33m.[39mdescribe([32m"cart"[39m[33m,[39m () [33m=>[39m {
+    [31m[1m>[22m[39m[90m 3 |[39m   test([32m"adds an item"[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m1[39m [33m+[39m [35m1[39m)[33m.[39mtoBe([35m3[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                                    [31m[1m^[22m[39m
+     [90m 4 |[39m   test([32m"empties"[39m[33m,[39m [36masync[39m () [33m=>[39m { expect([35m0[39m)[33m.[39mtoBe([35m0[39m)[33m;[39m })[33m;[39m
+     [90m 5 |[39m   test[33m.[39mskip([32m"later"[39m[33m,[39m [36masync[39m () [33m=>[39m {})[33m;[39m
+     [90m 6 |[39m })[33m;[39m
+    [2m    at /work/shop/tests/cart.spec.ts:3:52[22m
+
+[2m    Error Context: test-results/cart-cart-adds-an-item-api/error-context.md[22m
+
+[31m  2) [api] › tests/cart.spec.ts:7:1 › top level [2m────────────────────────────────────────────────────[22m[39m
+
+    Error: no page
+
+     [90m 5 |[39m   test[33m.[39mskip([32m"later"[39m[33m,[39m [36masync[39m () [33m=>[39m {})[33m;[39m
+     [90m 6 |[39m })[33m;[39m
+    [31m[1m>[22m[39m[90m 7 |[39m test([32m"top level"[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mthrow[39m [36mnew[39m [33mError[39m([32m"no page"[39m)[33m;[39m })[33m;[39m
+     [90m   |[39m                                       [31m[1m^[22m[39m
+     [90m 8 |[39m
+    [2m    at /work/shop/tests/cart.spec.ts:7:39[22m
+
+[2m    Error Context: test-results/cart-top-level-api/error-context.md[22m
+
+[31m  2 failed[39m
+[31m    [api] › tests/cart.spec.ts:3:3 › cart › adds an item [2m───────────────────────────────────────────[22m[39m
+[31m    [api] › tests/cart.spec.ts:7:1 › top level [2m─────────────────────────────────────────────────────[22m[39m
+[33m  1 skipped[39m
+[32m  2 passed[39m[2m (395ms)[22m

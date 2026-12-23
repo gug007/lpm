@@ -1,0 +1,93 @@
+# Start runs the profile you ran last: started with "frontend" and stopped, the
+# project's menu names that profile under Start and marks it in Profiles.
+appId: cx.lpm.mobile
+name: 251-start-remembers-profile
+tags: [demo, projects, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Review Changes.*"
+    timeout: 5000
+- runFlow: subflows/scroll-project-menu.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- tapOn: "Add Profile"
+- extendedWaitUntil:
+    visible: "Starting this profile runs exactly these services."
+    timeout: 5000
+- tapOn: "Name"
+- inputText: "frontend"
+- tapOn: "web"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "frontend"
+    timeout: 5000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Stop"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible: "Services · 0 of 3 running"
+    timeout: 8000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 8000
+- runFlow: subflows/scroll-project-menu.yaml
+- scrollUntilVisible:
+    element: "frontend"
+    direction: UP
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-profiles
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "frontend"
+# iOS still reports the row where it was before the menu scrolled.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "66%,41%"
+- extendedWaitUntil:
+    visible: "Services · 1 of 3 running"
+    timeout: 8000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Stop"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible: "Services · 0 of 3 running"
+    timeout: 8000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Start.*"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: ".*frontend.*"
+- takeScreenshot: 2-start-names-it

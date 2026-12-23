@@ -290,8 +290,8 @@ struct FileWriteReply {
 }
 
 extension Wire {
-    static func gitScanSecrets(project: String, files: [String]) -> String {
-        json(["t": "gitScanSecrets", "project": project, "files": files])
+    static func gitScanSecrets(project: String, files: [String], picks: [CommitPick] = []) -> String {
+        json(pickFields(["t": "gitScanSecrets", "project": project, "files": files], picks))
     }
     static func gitBranchFiles(project: String) -> String { json(["t": "gitBranchFiles", "project": project]) }
     static func gitBranchDiffs(project: String, paths: [String]) -> String {

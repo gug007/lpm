@@ -13,6 +13,18 @@
     <string name="ui_git_status_renamed">Renamed</string>
     <string name="ui_git_status_modified">Modified</string>
     <string name="ui_git_status_conflicted">Merge conflict</string>
+    <string name="ui_picture_compare">Compare the pictures</string>
+    <string name="ui_picture_sides">Side by side</string>
+    <string name="ui_picture_swipe">Swipe</string>
+    <string name="ui_picture_fade">Fade</string>
+    <string name="ui_picture_swipe_hint">Where the old picture ends and the new begins</string>
+    <string name="ui_picture_fade_hint">From the old picture to the new</string>
+    <string name="ui_picture_before">Before</string>
+    <string name="ui_picture_after">After</string>
+    <string name="ui_picture_same">Same picture</string>
+    <string name="ui_picture_same_renamed">Same picture (was %1$s)</string>
+    <string name="ui_picture_none">No picture</string>
+    <string name="ui_picture_unreadable">%1$s can\'t be shown here.</string>
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
     <string name="ui_remind_later">Remind me later</string>
@@ -149,4 +161,8 @@
     <string name="line_note_cancel">Cancel</string>
     <string name="line_note_save">Save</string>
     <string name="line_note_placeholder">What should change here?</string>
+
+    <!-- A capsule that turns on and off, "Wrap" or "Viewed" -->
+    <string name="toggle_on">On</string>
+    <string name="toggle_off">Off</string>
 </resources>

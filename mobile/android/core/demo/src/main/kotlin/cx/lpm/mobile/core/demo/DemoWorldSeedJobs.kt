@@ -41,6 +41,15 @@ internal fun DemoWorld.seedJobs(nowS: Long) {
         "      Tests  25 passed (25)",
         "   Duration  6.7s"
     ).joinToString("\n")
+    val linksOutput = listOf(
+        "Checked 24 links in 1 page",
+        "",
+        "✗ posts/release-2-3.md:18",
+        "  https://github.com/acme/blog/pull/2114",
+        "  404 Not Found",
+        "",
+        "1 broken link"
+    ).joinToString("\n")
     val weeklyPrompt = "Check the project's dependencies for outdated packages and " +
         "summarize which updates are safe to apply."
     val releasePrompt = "Draft release notes from this week's merged pull requests, then ask " +
@@ -108,6 +117,16 @@ internal fun DemoWorld.seedJobs(nowS: Long) {
             agent = "claude",
             history = listOf(
                 JobRun(
+                    at = t0 - 3600 - 7 * 86400,
+                    result = "completed",
+                    output = "Published the notes for v2.3: 6 merged pull requests, with links " +
+                        "to each one.",
+                    durationSecs = 81,
+                    costUsd = 0.17,
+                    session = "demo-release-notes-v23",
+                    failedCheck = DemoWorld.FailedCheck("npm run check-links", 1, linksOutput)
+                ),
+                JobRun(
                     at = t0 - 3600,
                     result = "completed",
                     output = "Drafted the notes for v2.4: 9 merged pull requests, grouped into " +
@@ -138,7 +157,9 @@ internal fun DemoWorld.seedJobs(nowS: Long) {
                 "emoji" to "📝",
                 "schedule" to mapOf("at" to "17:00", "days" to listOf("fri")),
                 "run" to mapOf("prompt" to releasePrompt, "agent" to "claude")
-            )
+            ),
+            // Last week's run was read then; this week's waits.
+            seenAt = t0 - 7 * 86400
         ),
         Job(
             id = "weekly-deps",

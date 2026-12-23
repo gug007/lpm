@@ -1,6 +1,7 @@
-//! What the phone does to a pull request through `gh`: submits a review, with
-//! notes on lines of its diff, picks who reviews one, and brings its base
-//! branch's new commits into it.
+//! What lpm does to a pull request through `gh`: submits a review, with notes
+//! on lines of its diff, from the desktop or the phone, and from the phone also
+//! picks who reviews one and brings its base branch's new commits into it.
+use crate::gitpaths::Place;
 use crate::pr_inbox::Reviewer;
 use crate::pull_request::{gh_command, gh_out};
 use crate::pull_request_approval::reviewer;
@@ -12,6 +13,9 @@ use std::io::Write;
 pub struct LineNote {
     pub path: String,
     pub line: u64,
+    /// Where a note on several lines begins; `line` is their last.
+    #[serde(default, rename = "startLine")]
+    pub start_line: Option<u64>,
     /// "RIGHT" for an added or unchanged line, "LEFT" for a removed one.
     #[serde(default = "right")]
     pub side: String,
@@ -50,13 +54,37 @@ fn payload(verdict: &str, body: &str, commit: &str, notes: &[LineNote]) -> Resul
         .filter(|n| !n.body.trim().is_empty() && !n.path.is_empty() && n.line > 0)
         .map(|n| {
             let side = if n.side == "LEFT" { "LEFT" } else { "RIGHT" };
-            json!({ "path": n.path, "line": n.line, "side": side, "body": n.body.trim() })
+            let mut comment =
+                json!({ "path": n.path, "line": n.line, "side": side, "body": n.body.trim() });
+            if let Some(start) = n.start_line.filter(|s| (1..n.line).contains(s)) {
+                comment["start_line"] = json!(start);
+                comment["start_side"] = json!(side);
+            }
+            comment
         })
         .collect();
     if !comments.is_empty() {
         review["comments"] = json!(comments);
     }
     Ok(review)
+}
+
+/// Your review of pull request `number` in the project at `cwd`, left on
+/// `commit`, with notes on its files as the project names them.
+#[tauri::command(async)]
+pub fn submit_pull_request_review(
+    cwd: String,
+    number: u64,
+    verdict: String,
+    body: String,
+    commit: String,
+    mut notes: Vec<LineNote>,
+) -> Result<(), String> {
+    let place = Place::of(&cwd);
+    for note in &mut notes {
+        note.path = place.to_top(&note.path);
+    }
+    submit(&cwd, number, &verdict, &body, &commit, &notes)
 }
 
 pub fn submit(
@@ -102,7 +130,7 @@ fn gh_with_input(cwd: &str, args: &[&str], input: &str) -> Result<(), String> {
         .unwrap_or_else(|| format!("gh exited with status {}", out.status)))
 }
 
-/// GitHub's refusal in words for the phone, else what `gh` said.
+/// GitHub's refusal in plain words, else what `gh` said.
 fn plain_error(error: &str) -> String {
     let lower = error.to_lowercase();
     if lower.contains("approve your own pull request") {

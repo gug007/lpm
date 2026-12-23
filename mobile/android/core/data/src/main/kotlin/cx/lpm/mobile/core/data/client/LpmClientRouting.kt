@@ -10,11 +10,14 @@ import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.ConversationPush
+import cx.lpm.mobile.core.protocol.EnvSecretReply
+import cx.lpm.mobile.core.protocol.FilePartsReply
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.IssueStartReply
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.McpServersInbound
+import cx.lpm.mobile.core.protocol.MergedCopiesReply
 import cx.lpm.mobile.core.protocol.PrDiscussionReply
 import cx.lpm.mobile.core.protocol.PrReply
 import cx.lpm.mobile.core.protocol.PrWaitingReply
@@ -37,6 +40,8 @@ import cx.lpm.mobile.core.protocol.TellWhenDone
 import cx.lpm.mobile.core.protocol.TellWhenList
 import cx.lpm.mobile.core.protocol.TerminalRunFrame
 import cx.lpm.mobile.core.protocol.TodoList
+import cx.lpm.mobile.core.protocol.TurnDiffsReply
+import cx.lpm.mobile.core.protocol.TurnFilesReply
 import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
 import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
 import cx.lpm.mobile.core.protocol.UndoTurnReply
@@ -547,10 +552,13 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is Inbound.NotesAttachment ->
             onNotesAttachment?.invoke(frame.project, frame.hash, frame.data, frame.error)
 
-        is SecretScanReply, is BranchFilesReply, is BranchDiffsReply, is PrDiscussionReply,
+        is SecretScanReply, is FilePartsReply, is BranchFilesReply, is BranchDiffsReply,
+        is TurnFilesReply, is TurnDiffsReply, is PrDiscussionReply,
         is ReviewThreadsReply, is ReviewThreadChange, is RepoIssuesReply, is RepoIssueReply,
         is IssueStartReply, is CheckLogReply, is FileWriteReply ->
             onGitExtras?.invoke(frame)
+
+        is EnvSecretReply -> onEnvSecret?.invoke(frame)
 
         is ConversationPush -> onConversation?.invoke(frame.update)
 
@@ -582,7 +590,13 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
 
         is TodoList -> onTodos?.invoke(frame)
 
-        is QueuedList -> onQueued?.invoke(frame)
+        is MergedCopiesReply -> onMergedCopies?.invoke(frame)
+
+        is QueuedList -> {
+            // A kept prompt that's refused stays kept, not put back in the field.
+            onQueued?.invoke(if (frame.reqId == null) frame else frame.copy(refused = null))
+            if (frame.reqId != null) onPromptAnswer?.invoke(frame)
+        }
 
         // The connection frames, which LpmClient handled before routing.
         else -> Unit

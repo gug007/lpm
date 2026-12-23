@@ -2,6 +2,7 @@ import type { ComposerValue } from "./components/composerEditor";
 import type { ComposerAction } from "./store/composerActions";
 import type { TerminalMemoryRef } from "./terminalMemory";
 import type { ModelPick } from "./agentModelSwitch";
+import type { AgentSessionRef } from "./agentSession";
 import { catalogModel, catalogModels, effortOption, LOCAL_MACHINE } from "./agentModelCatalog";
 
 export interface ServiceInfo {
@@ -316,6 +317,9 @@ export interface ProjectInfo {
   zones?: ZoneInfo[];
   profiles: ProfileInfo[];
   activeProfile: string;
+  // The profile it last started with, which Start runs again; empty when none
+  // was picked yet or it's gone. Absent from a computer on an older lpm.
+  lastProfile?: string;
   statusEntries: StatusEntry[];
   // Finished agents already opened, kept until archived (status/seen.rs).
   seenEntries?: StatusEntry[];
@@ -381,6 +385,8 @@ export interface ProjectTab {
   /** Its agent has said what it is doing, so with no status it is idle. Absent
    *  from a computer on an older lpm. */
   reports?: boolean;
+  /** The conversation its agent runs. Absent from a computer on an older lpm. */
+  session?: AgentSessionRef | null;
 }
 
 // What a project's new Claude sessions use, as written by the project menu.
@@ -525,6 +531,8 @@ export const STATUS_WAITING = "Waiting";
 export const STATUS_ERROR = "Error";
 
 export const GIT_CHANGED_EVENT = "git-changed";
+// An agent's turn was saved as over: { path: projectRoot }.
+export const AGENT_TURN_SAVED_EVENT = "agent-turn-saved";
 
 export type PullRequestState = "OPEN" | "MERGED" | "CLOSED";
 
@@ -670,9 +678,13 @@ export interface PrMergeWatch {
   deleteBranch: boolean;
   // Merges past the base branch's rules if they still hold it back by then.
   bypass: boolean;
+  // Leaves a commit no check ran on to the person.
+  needsChecks?: boolean;
   state: "waiting" | "merged" | "stopped" | "cancelled";
   reason?: string;
   deletedBranch: boolean;
+  // Stopped by a failed check: what a Fix with … agent is told.
+  fixPrompt?: string;
 }
 
 export const CI_FIX_LOOP_EVENT = "ci-fix-loop";
@@ -683,6 +695,7 @@ export interface CiFixLoop {
   project: string;
   agent: string;
   branch: string;
+  // 0 while nothing has failed yet: a loop armed as its pull request opened.
   round: number;
   maxRounds: number;
   state: "starting" | "fixing" | "watching" | "passed" | "stopped" | "cancelled";
@@ -691,6 +704,9 @@ export interface CiFixLoop {
   detail: string;
   reason?: string;
   progress: number;
+  // Passed, with the merge of this pull request waiting on it, which says how
+  // it all went.
+  merges?: number;
 }
 
 export interface PullRequestMergeInfo extends PullRequestInfo {

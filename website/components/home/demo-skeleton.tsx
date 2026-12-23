@@ -16,15 +16,18 @@ const STILL = "rounded bg-[#262626]";
 
 export function DemoSkeleton({
   load,
+  working,
   status,
 }: {
   load: DemoLoad;
+  // The project the demo opens on with its agents already at work.
+  working?: string;
   status: ReactNode;
 }) {
   const titled = arrived(load, ARRIVALS - 1);
   return (
     <div className="flex h-full w-full">
-      <DemoSkeletonSidebar load={load} />
+      <DemoSkeletonSidebar load={load} working={working} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div aria-hidden="true" className="flex h-14 shrink-0 items-center gap-4 px-3">
           {titled ? (

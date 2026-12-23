@@ -26,7 +26,9 @@ data class LiveSnapshot(
     val working: Int,
     val agents: List<Agent>,
     /** When the Mac sent it, in millis; null on the phone's own reading. */
-    val ts: Long? = null
+    val ts: Long? = null,
+    /** Millis past which it's out of date with nothing newer; null when the Mac doesn't say. */
+    val staleAt: Long? = null
 ) {
     data class Agent(
         val project: String,
@@ -62,6 +64,9 @@ data class LiveSnapshot(
         /** A finished agent stays this long, so the last one done reads as done. */
         const val RECENT_MS = 30 * 60 * 1000L
 
+        /** How long a reading counts as current with nothing newer, as on the Mac's updates. */
+        const val FRESH_MS = 10 * 60 * 1000L
+
         fun parse(o: JsonObject): LiveSnapshot = LiveSnapshot(
             serverId = o.string("serverId")?.takeIf { it.isNotEmpty() },
             live = o.bool("live") ?: false,
@@ -81,7 +86,8 @@ data class LiveSnapshot(
                     dialog = PushDialog.parse(a.obj("dialog"))
                 )
             },
-            ts = o.long("ts")
+            ts = o.long("ts"),
+            staleAt = o.long("staleAt")
         )
 
         /**

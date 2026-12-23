@@ -31,6 +31,7 @@ class ProjectsDialogActions(
     val renameFolder: (ProjectFolder, name: String) -> Unit = { _, _ -> },
     val deleteFolder: (ProjectFolder) -> Unit = {},
     val remove: (Project) -> Unit = {},
+    val removeMerged: (List<Project>) -> Unit = {},
     val duplicate: (Project, DuplicateOptions) -> Unit = { _, _ -> },
     val setWorkStatus: (project: String, WorkStatusInput) -> Unit = { _, _ -> },
     /** Null when the Mac can't keep an About: it's shown, not edited. */
@@ -43,14 +44,14 @@ class ProjectsDialogActions(
 
 /**
  * The open [dialog]: the folder alerts (new, new-and-move, rename), the delete and
- * remove confirmations (the latter with the work only the copy holds, from [removal]),
+ * remove confirmations (the latter with the work only the copy holds, from [removals]),
  * the duplicate options sheet and a status's note prompt.
  */
 @Composable
 fun ProjectsDialogHost(
     dialog: ProjectsDialog?,
     duplicateDefaults: DuplicateOptions,
-    removal: CopyRemovalCheck?,
+    removals: Map<String, CopyRemovalCheck>,
     actions: ProjectsDialogActions,
     onDismiss: () -> Unit,
     projects: List<Project> = emptyList(),
@@ -115,12 +116,23 @@ fun ProjectsDialogHost(
             title = stringResource(R.string.remove_title),
             message = copyRemovalMessage(
                 dialog.project,
-                removal,
-                cleanup = copyScripts[dialog.project.name]?.cleanup?.takeUnless { it.held }?.command
+                removals[dialog.project.name],
+                cleanup = copyScripts.cleanup(dialog.project)
             ),
             buttons = listOf(
                 AlertButton(stringResource(R.string.row_remove), AlertRole.Destructive) {
                     actions.remove(dialog.project)
+                }
+            ),
+            onDismissRequest = onDismiss
+        )
+
+        is ProjectsDialog.RemoveMerged -> LpmConfirmationDialog(
+            title = mergedRemovalTitle(dialog.projects.size),
+            message = mergedRemovalMessage(dialog.projects, removals, copyScripts),
+            buttons = listOf(
+                AlertButton(stringResource(R.string.row_remove), AlertRole.Destructive) {
+                    actions.removeMerged(dialog.projects)
                 }
             ),
             onDismissRequest = onDismiss

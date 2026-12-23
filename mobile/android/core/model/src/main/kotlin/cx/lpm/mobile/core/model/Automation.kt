@@ -236,6 +236,13 @@ data class AutomationHistoryEntry(
      * check, or there was no live run to check — unverified, not failed.
      */
     val verified: Boolean?,
+    /**
+     * What that check said, the command as it ran and how it exited. A check that never
+     * ended by itself has no exit code, and an older Mac sends neither that nor the command.
+     */
+    val verifyOutput: String = "",
+    val verifyCommand: String = "",
+    val verifyExitCode: Int? = null,
     /** The run landed after this automation was last read. */
     val unread: Boolean,
     /** What the run asked the user, with how each question ended. */
@@ -255,6 +262,9 @@ data class AutomationHistoryEntry(
     /** The entry asked the user something that's still unanswered. */
     val waiting: Boolean get() = asks.any { it.isOpen }
 
+    /** The run finished, but its own check of the work didn't pass. */
+    val checkFailed: Boolean get() = result == "completed" && verified == false
+
     companion object {
         fun parse(o: JsonObject): AutomationHistoryEntry = AutomationHistoryEntry(
             at = o.long("at") ?: 0,
@@ -270,6 +280,9 @@ data class AutomationHistoryEntry(
             follows = o.long("follows"),
             compacted = o.bool("compacted") ?: false,
             verified = o.bool("verified"),
+            verifyOutput = o.string("verifyOutput").orEmpty(),
+            verifyCommand = o.string("verifyCommand").orEmpty(),
+            verifyExitCode = o.int("verifyExitCode"),
             unread = o.bool("unread") ?: false,
             asks = (o["asks"] as? JsonArray).orEmpty().mapNotNull(AutomationAsk::parse),
             answerTo = o.string("answerTo").orEmpty(),

@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.McpServerInput
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 
 // Requests for the projects list, terminals, the composer and the Mac itself. Reliable
@@ -177,6 +178,10 @@ fun LpmClient.requestDuplicateDefaults() = send(Wire.duplicateDefaults())
 
 fun LpmClient.removeProject(name: String) = send(Wire.remove(name))
 
+fun LpmClient.removeProjects(names: List<String>) = send(Wire.remove(names))
+
+fun LpmClient.requestMergedCopies(fresh: String?) = send(Wire.mergedCopies(fresh))
+
 fun LpmClient.renameProject(project: String, name: String) = send(Wire.renameProject(project, name))
 
 fun LpmClient.setProjectAbout(project: String, about: String) =
@@ -237,8 +242,9 @@ fun LpmClient.fileChunk(
     path: String,
     offset: Long,
     length: Long,
-    page: String? = null
-) = send(Wire.fileChunk(reqId, project, path, offset, length, page))
+    page: String? = null,
+    git: JsonObject? = null
+) = send(Wire.fileChunk(reqId, project, path, offset, length, page, git))
 
 /** Register (or refresh) this phone's push identity with the Mac. */
 fun LpmClient.sendPushToken(p: PushRegistration) = send(

@@ -32,6 +32,7 @@ fn view(state: Phase, round: u32) -> FixLoop {
         detail: String::new(),
         reason: None,
         progress: 0.0,
+        merges: None,
     };
     describe(&mut v);
     v
@@ -236,10 +237,40 @@ fn an_ended_loop_quiets_only_the_pushes_it_followed() {
         view: view(Phase::Passed, 1),
         at: Instant::now(),
         last: "b768434".into(),
+        path: "/p".into(),
     };
     let after = ended.at + Duration::from_secs(30);
     assert!(ended.covers("checkout", "ba9dfcb", during));
     assert!(ended.covers("checkout", "b768434", after));
     assert!(!ended.covers("checkout", "492f290", after));
     assert!(!ended.covers("main", "ba9dfcb", during));
+}
+
+#[test]
+fn a_loop_armed_before_a_failure_waits_at_round_nought() {
+    let armed = view(Phase::Watching, 0);
+    assert!(armed.running());
+    assert_eq!(armed.progress, 0.0);
+    assert_eq!(
+        armed.detail,
+        "Checks are running on 7c41e2a. Claude Code fixes any that fail"
+    );
+    assert_eq!(
+        view(Phase::Passed, 0).detail,
+        "Nothing to fix: no check failed"
+    );
+}
+
+#[test]
+fn an_end_is_told_once_and_only_when_it_is_news() {
+    assert!(tells_end(&view(Phase::Passed, 2)));
+    assert!(tells_end(&view(Phase::Stopped, 1)));
+    assert!(!tells_end(&view(Phase::Cancelled, 1)));
+    assert!(
+        !tells_end(&view(Phase::Passed, 0)),
+        "checks that just pass were never worth an alert"
+    );
+    let mut merging = view(Phase::Passed, 2);
+    merging.merges = Some(42);
+    assert!(!tells_end(&merging), "the merge says how it went");
 }

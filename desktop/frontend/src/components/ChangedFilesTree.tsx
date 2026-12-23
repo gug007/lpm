@@ -1,124 +1,42 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { memo, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { main } from "../../bridge/models";
 import { UndoIcon } from "./icons";
 import { BASE_LEFT_PX, INDENT_PX, TreeChevron } from "./treeRow";
-import { DiffViewer } from "./DiffViewer";
-import { LineCounts } from "./LineCounts";
+import type { FileChanges } from "../commitParts";
+import { ChangedFileRow } from "./ChangedFileRow";
+import { TriStateCheckbox } from "./TriStateCheckbox";
+import { checkState, type CheckState } from "./checkState";
 import { FLAT_LIST_MAX, flatRows, selectedCounts, visibleRows, type TreeRowEntry } from "./changedTreeRows";
-import { buildTree, fileDescendants, type FileNode, type FolderNode } from "./changedTree";
+import { buildTree, fileDescendants, type FolderNode } from "./changedTree";
 
 type ChangedFile = main.ChangedFile;
 
-export const STATUS_DISPLAY: Record<
-  string,
-  { label: string; color: string; dot: string }
-> = {
-  added: { label: "A", color: "text-[var(--accent-green-text)]", dot: "bg-[var(--accent-green)]" },
-  untracked: { label: "U", color: "text-[var(--accent-green-text)]", dot: "bg-[var(--accent-green)]" },
-  deleted: { label: "D", color: "text-[var(--accent-red-text)]", dot: "bg-[var(--accent-red)]" },
-  renamed: { label: "R", color: "text-[var(--accent-cyan-text)]", dot: "bg-[var(--accent-cyan)]" },
-  modified: { label: "M", color: "text-[var(--accent-blue-text)]", dot: "bg-[var(--accent-blue)]" },
-  conflicted: { label: "!", color: "text-[var(--accent-red-text)]", dot: "bg-[var(--accent-red)]" },
-};
-export const DEFAULT_STATUS = STATUS_DISPLAY.modified;
-
-export type CheckState = "none" | "some" | "all";
-
-export function checkState(selectedCount: number, total: number): CheckState {
-  if (selectedCount === 0) return "none";
-  return selectedCount === total ? "all" : "some";
-}
-
-export function CheckboxBox({
-  state,
-  tone = "blue",
-}: {
-  state: CheckState;
-  tone?: "blue" | "green";
-}) {
-  const colors =
-    state === "none"
-      ? tone === "green"
-        ? "border-[var(--accent-green)]/50"
-        : "border-[var(--text-muted)]/25"
-      : tone === "green"
-        ? "border-[var(--accent-green)] text-[var(--accent-green)]"
-        : "border-[var(--accent-blue)] text-[var(--accent-blue)]";
-  return (
-    <span
-      className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[4px] border transition-all duration-150 ${colors}`}
-    >
-      {state === "all" && (
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-      )}
-      {state === "some" && (
-        <span className="h-[2px] w-[8px] rounded-full bg-current" />
-      )}
-    </span>
-  );
-}
-
-export function TriStateCheckbox({
-  state,
-  onToggle,
-  disabled,
-  ariaLabel,
-  stopPropagation,
-}: {
-  state: CheckState;
-  onToggle: () => void;
-  disabled?: boolean;
-  ariaLabel?: string;
-  stopPropagation?: boolean;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (inputRef.current) inputRef.current.indeterminate = state === "some";
-  }, [state]);
-  return (
-    <label
-      className="flex shrink-0 cursor-pointer items-center"
-      onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
-    >
-      <CheckboxBox state={state} />
-      <input
-        ref={inputRef}
-        type="checkbox"
-        checked={state === "all"}
-        onChange={onToggle}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        className="sr-only"
-      />
-    </label>
-  );
-}
+export { DEFAULT_STATUS, STATUS_DISPLAY } from "./changedFileStatus";
+export { CheckboxBox } from "./CheckboxBox";
+export { TriStateCheckbox } from "./TriStateCheckbox";
+export { checkState, type CheckState } from "./checkState";
 
 // Collapsed rows are about this tall; the virtualizer measures the real ones,
 // an open inline diff included.
 const ROW_ESTIMATE_PX = 26;
+const NONE: ReadonlySet<string> = new Set();
 
 interface ChangedFilesTreeProps {
   // The scrolling box the tree sits in; only the rows in its view mount.
   scrollRef: RefObject<HTMLDivElement | null>;
   files: ChangedFile[];
   selected: Set<string>;
+  // The selected files that go in with some of their changes left out.
+  partial?: ReadonlySet<string>;
   collapsed: Set<string>;
   expandedFile: string | null;
   diffContent: string;
   diffLoading: boolean;
+  // The open file's changes, and which are ticked when they were picked one by one.
+  changes?: FileChanges | null;
+  ticked?: ReadonlySet<number> | null;
+  onToggleChange?: (index: number) => void;
   busy: boolean;
   onToggleFile: (path: string) => void;
   onSetSelection: (paths: string[], select: boolean) => void;
@@ -130,13 +48,14 @@ interface ChangedFilesTreeProps {
   lineCounts?: ReadonlyMap<string, FileLines> | null;
 }
 
-interface FileLines {
+export interface FileLines {
   added: number;
   removed: number;
 }
 
-interface RowHandlers {
+export interface RowHandlers {
   toggleFile: (path: string) => void;
+  toggleChange: (index: number) => void;
   setSelection: (paths: string[], select: boolean) => void;
   toggleCollapse: (path: string) => void;
   clickFile: (path: string) => void;
@@ -145,9 +64,10 @@ interface RowHandlers {
 }
 
 export function ChangedFilesTree(props: ChangedFilesTreeProps) {
-  const { files, selected, collapsed, expandedFile, diffContent, diffLoading, busy } = props;
+  const { files, selected, partial = NONE, collapsed, expandedFile, diffContent, diffLoading, busy } = props;
   const tree = useMemo(() => buildTree(files), [files]);
   const counts = useMemo(() => selectedCounts(tree, selected), [tree, selected]);
+  const inPart = useMemo(() => selectedCounts(tree, partial), [tree, partial]);
   // The rows are memoized and reach the caller's latest handlers through this
   // ref, so a parent render with fresh closures (a keystroke in the message)
   // leaves them alone.
@@ -156,6 +76,7 @@ export function ChangedFilesTree(props: ChangedFilesTreeProps) {
   const handlers = useMemo<RowHandlers>(
     () => ({
       toggleFile: (path) => latest.current.onToggleFile(path),
+      toggleChange: (index) => latest.current.onToggleChange?.(index),
       setSelection: (paths, select) => latest.current.onSetSelection(paths, select),
       toggleCollapse: (path) => latest.current.onToggleCollapse(path),
       clickFile: (path) => latest.current.onClickFile(path),
@@ -182,15 +103,17 @@ export function ChangedFilesTree(props: ChangedFilesTreeProps) {
     if (node.kind === "file") {
       const expanded = expandedFile === node.path;
       return (
-        <FileRow
+        <ChangedFileRow
           node={node}
           depth={depth}
           dir={flat ? parentDir(node.path) : null}
           lines={props.lineCounts?.get(node.path) ?? null}
-          checked={selected.has(node.path)}
+          state={partial.has(node.path) ? "some" : selected.has(node.path) ? "all" : "none"}
           expanded={expanded}
           diffContent={expanded ? diffContent : ""}
           diffLoading={expanded && diffLoading}
+          changes={(expanded && props.changes) || null}
+          ticked={(expanded && props.ticked) || null}
           busy={busy}
           handlers={handlers}
         />
@@ -201,7 +124,7 @@ export function ChangedFilesTree(props: ChangedFilesTreeProps) {
         node={node}
         depth={depth}
         isOpen={!collapsed.has(node.path)}
-        state={checkState(counts.get(node.path) ?? 0, node.fileCount)}
+        state={inPart.get(node.path) ? "some" : checkState(counts.get(node.path) ?? 0, node.fileCount)}
         busy={busy}
         handlers={handlers}
       />
@@ -283,89 +206,3 @@ function parentDir(path: string): string {
   const cut = path.lastIndexOf("/");
   return cut > 0 ? path.slice(0, cut) : "";
 }
-
-const FileRow = memo(function FileRow({
-  node,
-  depth,
-  dir,
-  lines,
-  checked,
-  expanded,
-  diffContent,
-  diffLoading,
-  busy,
-  handlers,
-}: {
-  node: FileNode;
-  depth: number;
-  dir: string | null;
-  lines: FileLines | null;
-  checked: boolean;
-  expanded: boolean;
-  diffContent: string;
-  diffLoading: boolean;
-  busy: boolean;
-  handlers: RowHandlers;
-}) {
-  const { label: statusLabel, color: statusClr } =
-    STATUS_DISPLAY[node.file.status] ?? DEFAULT_STATUS;
-  return (
-    <div>
-      <div
-        style={{ paddingLeft: `${depth * INDENT_PX + BASE_LEFT_PX}px` }}
-        className={`group flex items-center gap-2 py-[5px] pr-2.5 transition-colors hover:bg-[var(--bg-hover)] ${
-          !checked ? "opacity-50" : ""
-        }`}
-      >
-        <span className="w-3 shrink-0" />
-        <TriStateCheckbox
-          state={checked ? "all" : "none"}
-          onToggle={() => handlers.toggleFile(node.path)}
-          disabled={busy}
-        />
-        <span
-          className={`w-3 shrink-0 text-center text-[11px] font-bold ${statusClr}`}
-          title={node.file.status}
-        >
-          {statusLabel}
-        </span>
-        <span
-          onClick={() => handlers.clickFile(node.path)}
-          className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2"
-        >
-          <span className="min-w-0 truncate text-xs text-[var(--text-primary)]">{node.name}</span>
-          {dir && (
-            <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-muted)]">{dir}</span>
-          )}
-        </span>
-        {lines && <LineCounts added={lines.added} removed={lines.removed} className="shrink-0 text-[11px]" />}
-        <button
-          onClick={() => handlers.discardFile(node.path)}
-          disabled={busy}
-          title="Discard changes to this file"
-          className="shrink-0 rounded p-0.5 text-[var(--text-muted)] opacity-0 transition-opacity hover:text-[var(--accent-red-text)] group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-0"
-        >
-          <UndoIcon />
-        </button>
-        <button
-          type="button"
-          onClick={() => handlers.clickFile(node.path)}
-          aria-expanded={expanded}
-          aria-label={`${expanded ? "Hide" : "Show"} the diff of ${node.name}`}
-          className={`shrink-0 text-[11px] text-[var(--text-muted)] transition-transform duration-150 hover:text-[var(--text-primary)] ${
-            expanded ? "rotate-90" : ""
-          }`}
-        >
-          &#9654;
-        </button>
-      </div>
-      {expanded && (
-        <DiffViewer
-          diff={diffContent}
-          loading={diffLoading}
-          filePath={node.path}
-        />
-      )}
-    </div>
-  );
-});

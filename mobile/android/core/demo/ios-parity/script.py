@@ -78,6 +78,12 @@ for h, p, old in [('a1f3c9e5b2d84f6a9c0e1b7d3f5a8c2e4b6d9f01', 'components/Check
     at(650, 'gitCommitPatch', project='storefront', hash=h, path=p, **kw)
 at(650, 'gitCommitPatch', project='blog', hash='8a2c4e6f0b1d3f5a7c9e2b4d6f8a0c1e3b5d7f90', path='README.md')
 at(650, 'gitCommitPatch', project='storefront', hash='a1f3c9e5b2d84f6a9c0e1b7d3f5a8c2e4b6d9f01')
+# the cart icon a commit changed, before and after
+at(650, 'gitCommitFiles', project='storefront', hash='9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634')
+for h, side in [('9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634', 'old'), ('9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634', 'new'),
+                ('c02f6e84a9b1d3f5e7c0a2b4d6f8e1a3c5b7d056', 'new'), ('c02f6e84a9b1d3f5e7c0a2b4d6f8e1a3c5b7d056', 'old')]:
+    at(650, 'fileChunk', project='storefront', path='public/cart-icon.png', reqId=side,
+       git={'from': 'commit', 'commit': h, 'side': side})
 at(700, 'gitGenMessage', project='storefront', files=['lib/payments.ts'])
 at(700, 'gitGenMessage', project='blog', files=['README.md', 'docs/a.md'])
 at(700, 'gitGenMessage', project='blog', files=['app/page.tsx'])
@@ -285,6 +291,11 @@ at(34200, 'jobHistory', project='blog', jobId='daily2')
 
 # git auto
 at(34000, 'gitCheckout', project='storefront', branch='main', remote='')
+# one change of the checkout form goes in, then the same picks again for a file that has moved on
+for ms in [34000, 34400]:
+    at(ms, 'gitCommit', project='storefront', message='m', files=[],
+       parts=[{'path': 'components/CheckoutForm.tsx', 'stamp': 'demo-1775', 'parts': [0, 2]}])
+at(34800, 'gitDiff', project='storefront', path='components/CheckoutForm.tsx')
 at(35000, 'gitAuto', project='storefront', kind='pr', nonce='n1')
 at(35100, 'gitAuto', project='storefront', kind='pr', nonce='n2')
 at(35200, 'gitAutoState', project='storefront')
@@ -566,6 +577,8 @@ at(30000, 'gitAutoState', project='work-copy')
 at(29500, 'gitChecks', project='work-copy'); at(44000, 'gitChecks', project='work-copy')
 at(44200, 'gitMergePr', project='work-copy', number=42, method='squash', head='5d1f0a7', deleteBranch=True)
 at(46000, 'gitChecks', project='work-copy')
+# so the copy is offered to remove, and gone with it
+at(44100, 'mergedCopies'); at(46000, 'mergedCopies', fresh='work-copy')
 at(27000, 'runJob', project='blog', jobId='weekly-deps')
 at(30000, 'jobLiveOutput', project='blog', jobId='weekly-deps')
 at(36000, 'runJob', project='storefront', jobId='hourly')
@@ -770,6 +783,20 @@ for p in ['storefront', 'api-gateway', 'blog', 'nope']:
     at(600, 'gitScanSecrets', project=p, files=['lib/payments.ts'])
     at(600, 'gitBranchFiles', project=p)
     at(600, 'gitPrDiscussion', project=p)
+    at(600, 'gitFileParts', project=p, path='components/CheckoutForm.tsx', reqId='parts-' + p)
+at(600, 'gitFileParts', project='storefront', path='lib/payments.ts', reqId='parts-new')
+# the last turn's changes, and one of its diffs
+for p in ['storefront', 'blog', 'nope']:
+    at(600, 'gitTurnFiles', project=p)
+at(700, 'gitTurnDiffs', project='storefront', base='a' * 40, head='b' * 40, paths=['lib/payments.ts', 'nope.ts'])
+# a service's secrets: where each is kept, one checked, one kept, and 1Password's lists
+STRIPE = 'op://Dev/Stripe/secret key'
+at(600, 'envSecrets', project='storefront', values=['3000', STRIPE, 'keychain://storefront/DATABASE_URL', 'keychain://storefront/NOPE'], ask=False, reqId='env-look')
+at(700, 'envSecrets', project='storefront', values=[STRIPE], ask=True, reqId='env-ask')
+at(800, 'envSecretSave', project='storefront', reference='keychain://storefront/NOPE', secret='s3cret', reqId='env-save')
+at(900, 'envSecrets', project='storefront', values=['keychain://storefront/NOPE'], ask=False, reqId='env-kept')
+at(600, 'onePasswordItems', project='storefront', reqId='op-items')
+at(700, 'onePasswordFields', project='storefront', item='Stripe', vault='Dev', reqId='op-fields')
 for p in ['storefront', 'blog']:
     at(600, 'gitIssues', project=p)
 for n in [45, 38, 9]:
@@ -798,7 +825,7 @@ at(700, 'gitReviewThreads', project='storefront', number=42)
 # and sent, the list again; and on storefront's own #42, reviewers and Update Branch twice
 for p in ['storefront', 'blog']:
     at(700, 'prReviewRequests', project=p)
-for n in [418, 421, 7]:
+for n in [418, 423, 421, 7]:
     at(700, 'prReview', project='storefront', number=n)
     at(700, 'prFiles', project='storefront', number=n)
 at(700, 'prReview', project='blog', number=418)

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The review's extras, reached as `model.gitExtras`: the look for secrets before
-/// a commit, the branch's own changes, the review on its pull request and the
+/// a commit, the last turn's changes, the branch's own, the review on its pull request and the
 /// comments still open on it, why a check failed, and saving an edit from the
 /// file preview. Each asks the Mac only
 /// when its `features` says it answers.
@@ -23,6 +23,15 @@ final class GitExtrasStore {
     var branchLoaded: Set<String> = []
     var branchLoading: Set<String> = []
     var branchErrors: [String: String] = [:]
+
+    // What the last turn an agent took changed, per project; one loaded with no turn
+    // to show is in `turnLoaded` without one. `turnAgain` holds those to read again
+    // once the answer on its way is in.
+    var turns: [String: LastTurn] = [:]
+    var turnLoaded: Set<String> = []
+    var turnLoading: Set<String> = []
+    var turnErrors: [String: String] = [:]
+    @ObservationIgnored var turnAgain: Set<String> = []
 
     var discussions: [String: PrDiscussion] = [:]
     @ObservationIgnored var discussionAsked: [String: Date] = [:]
@@ -50,6 +59,9 @@ final class GitExtrasStore {
     @ObservationIgnored let issueReads = MacRequests<RepoIssueText>(timeout: .seconds(45))
     @ObservationIgnored let issueStarts = MacRequests<String>(timeout: .seconds(600))
     @ObservationIgnored let saves = MacRequests<FileWriteReply>(timeout: .seconds(30))
+    @ObservationIgnored let partReads = MacRequests<FilePartsReply>(timeout: .seconds(30))
+    /// The last look at a project's picked files, which the next one waits for.
+    @ObservationIgnored var following: [String: Task<Void, Never>] = [:]
     @ObservationIgnored let timeout = GenerationTimeout<String>()
 
     func has(_ feature: String) -> Bool { client?.hostFeatures.contains(feature) == true }
@@ -59,19 +71,27 @@ final class GitExtrasStore {
         scanning = []
         pendingCommits = [:]
         branchLoading = []
+        turnLoading = []
+        turnAgain = []
         checkLogLoading = []
         threadsBusy = [:]
         issueLists.failAll()
         issueReads.failAll()
         issueStarts.failAll()
         saves.failAll()
+        partReads.failAll()
     }
 }
 
 extension AppModel {
     func wireGitExtras(_ c: LpmClient) {
         c.onGitScanSecrets = { [weak self] in self?.gitExtras.applyScan($0) }
+        c.onGitFileParts = { [weak self] in
+            self?.gitExtras.partReads.deliver(reqId: $0.reqId, $0.error == nil ? $0 : nil, error: $0.error)
+        }
         c.onGitBranchFiles = { [weak self] in self?.gitExtras.applyBranchFiles($0) }
+        c.onGitTurnFiles = { [weak self] in self?.gitExtras.applyTurnFiles($0) }
+        c.onGitTurnDiffs = { [weak self] in self?.gitExtras.applyTurnDiffs($0) }
         c.onGitPrDiscussion = { [weak self] in self?.gitExtras.applyDiscussion($0) }
         c.onGitReviewThreads = { [weak self] in self?.gitExtras.applyThreads($0) }
         c.onGitReviewThread = { [weak self] in self?.gitExtras.applyThreadChange($0) }

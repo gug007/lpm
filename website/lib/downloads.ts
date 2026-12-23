@@ -1,5 +1,5 @@
 import { listNames } from "./app-facts";
-import { releaseAsset } from "./links";
+import { ALL_RELEASES_URL, releaseAsset } from "./links";
 
 export type MacDownloadPlatform = "mac-arm" | "mac-intel";
 export type LinuxDownloadPlatform = "linux-deb" | "linux-rpm" | "linux-appimage";
@@ -15,6 +15,7 @@ export type DownloadEntry = {
   filename: string;
   // What older releases call this build, so their downloads still count.
   formerFilename?: string;
+  // The newest release's file, which may not be there: use downloadHref.
   href: string;
   label: string;
   choiceLabel: string;
@@ -144,11 +145,48 @@ export function osRequirements(os: DesktopOs): string {
   return `${OS_NAMES[os]} ${OS_REQUIREMENTS[os]}`;
 }
 
+// One platform's download: the newest full release that has it, which is an
+// older one while the latest is still missing that build.
+export type ReleaseBuild = {
+  version: string;
+  publishedAt: string | null;
+  size: number;
+  href: string;
+};
+
 export type ReleaseSummary = {
   version: string;
   publishedAt: string | null;
-  sizes: Partial<Record<DownloadPlatform, number>>;
+  builds: Partial<Record<DownloadPlatform, ReleaseBuild>>;
 };
+
+export function downloadHref(
+  entry: DownloadEntry,
+  release: ReleaseSummary | null,
+): string {
+  if (!release) return entry.href;
+  return release.builds[entry.platform]?.href ?? ALL_RELEASES_URL;
+}
+
+// The build offered while the latest release doesn't have this one yet.
+export function olderBuild(
+  entry: DownloadEntry,
+  release: ReleaseSummary | null,
+): ReleaseBuild | null {
+  const build = release?.builds[entry.platform];
+  return build && build.version !== release?.version ? build : null;
+}
+
+// The systems the latest release is out for.
+export function releasedSystems(release: ReleaseSummary): string {
+  return listNames(
+    DOWNLOAD_OS_ORDER.filter((os) =>
+      DOWNLOADS_BY_OS[os].some(
+        ({ platform }) => release.builds[platform]?.version === release.version,
+      ),
+    ).map((os) => OS_NAMES[os]),
+  );
+}
 
 export function formatSize(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
@@ -161,12 +199,8 @@ export function downloadDetails(
   release: ReleaseSummary | null,
   lead: string = entry.choiceLabel,
 ): string {
-  const size = release?.sizes[entry.platform];
-  return [
-    lead,
-    size !== undefined && formatSize(size),
-    release && `v${release.version}`,
-  ]
+  const build = release?.builds[entry.platform];
+  return [lead, build && formatSize(build.size), build && `v${build.version}`]
     .filter(Boolean)
     .join(" · ");
 }

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VisualConfigEditor } from "./VisualConfigEditor";
 
+vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
 vi.mock("../hooks/useClaudeAccountsOf", () => ({
   useClaudeAccountsOf: () => ({ accounts: [], statuses: {}, usage: {}, pool: null }),
 }));

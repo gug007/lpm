@@ -1,4 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
+import { isPullNotes } from "../../pullReview";
 import { commentLines } from "../../reviewComments";
 import { useReviewComments } from "../../store/reviewComments";
 import { DiffCommentForm } from "./DiffCommentForm";
@@ -12,6 +13,8 @@ export function DiffLineComment({ project, id }: { project: string; id: string }
   const draft = useReviewComments((s) => s.drafts[id]);
   if (!comment) return null;
   const label = commentLines(comment);
+  const forPull = isPullNotes(project);
+  const what = forPull ? "note" : "comment";
   return (
     <div className="max-w-[640px] overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] font-sans text-[12.5px] shadow-sm">
       {draft !== undefined ? (
@@ -19,14 +22,14 @@ export function DiffLineComment({ project, id }: { project: string; id: string }
       ) : (
         <div className="flex gap-2 py-1.5 pl-2.5 pr-1">
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-[var(--text-muted)]">You · {label}</div>
+            <div className="text-[11px] font-medium text-[var(--text-muted)]">{forPull ? "Your note" : "You"} · {label}</div>
             <p className="m-0 select-text whitespace-pre-wrap break-words leading-[1.45] text-[var(--text-primary)]">
               {comment.body}
             </p>
           </div>
           <button
             type="button"
-            aria-label="Edit comment"
+            aria-label={`Edit ${what}`}
             title="Edit"
             onClick={() => useReviewComments.getState().edit(project, id)}
             className={ICON_BUTTON}
@@ -35,7 +38,7 @@ export function DiffLineComment({ project, id }: { project: string; id: string }
           </button>
           <button
             type="button"
-            aria-label="Delete comment"
+            aria-label={`Delete ${what}`}
             title="Delete"
             onClick={() => useReviewComments.getState().remove(project, id)}
             className={ICON_BUTTON}

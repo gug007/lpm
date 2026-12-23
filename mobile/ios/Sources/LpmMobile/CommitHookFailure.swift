@@ -67,8 +67,9 @@ struct CommitHookFailure: Equatable {
     /// What an agent asked to fix the hook's findings is told: the commit it
     /// stopped, what it printed, and to commit again with the hook running (the
     /// desktop's `commitHookPrompt`).
-    func prompt(message: String, files: [String]) -> String {
-        let subject = message.trimmingCharacters(in: .whitespacesAndNewlines)
+    func prompt(_ commit: PendingCommit) -> String {
+        let partial = commit.picks.filter(\.leavesSome).map(\.path)
+        let subject = commit.message.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: "\n", omittingEmptySubsequences: false).first.map(String.init) ?? ""
         let found = summary.map { " It found: \($0)." } ?? ""
         let printed = output.split(separator: "\n", omittingEmptySubsequences: false)
@@ -80,13 +81,20 @@ struct CommitHookFailure: Equatable {
             printed,
             "```",
             "",
-            "Fix what it found, then commit the same files again with the same message. Let the hook run: don't skip it with --no-verify.",
+            partial.isEmpty
+                ? "Fix what it found, then commit the same files again with the same message. Let the hook run: don't skip it with --no-verify."
+                : "Fix what it found and leave the changes uncommitted, so I can commit again.",
         ]
-        if !files.isEmpty {
-            var shown = files.prefix(Self.promptFiles).map { "- \($0)" }
-            if files.count > Self.promptFiles { shown.append("- and \(files.count - Self.promptFiles) more") }
-            lines += ["", "Files in the commit:"] + shown
+        if !commit.paths.isEmpty { lines += ["", "Files in the commit:"] + Self.fileList(commit.paths) }
+        if !partial.isEmpty {
+            lines += ["", "Only some of the changes in these were in the commit; the rest are for later:"] + Self.fileList(partial)
         }
         return lines.joined(separator: "\n")
+    }
+
+    private static func fileList(_ files: [String]) -> [String] {
+        var shown = files.prefix(promptFiles).map { "- \($0)" }
+        if files.count > promptFiles { shown.append("- and \(files.count - promptFiles) more") }
+        return shown
     }
 }

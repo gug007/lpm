@@ -58,6 +58,28 @@ function settleAsk(jobId: unknown, askId: unknown, answers: unknown): null {
   return changed();
 }
 
+const REPLY_MS = 1400;
+
+// The run carrying on with what it was told, as a reply under it.
+function followUp(jobId: unknown, at: unknown, message: unknown): null {
+  const job = jobs().find((j) => j.id === jobId);
+  const history = (seedData().jobHistory?.[String(jobId)] ?? []) as DemoEntry[];
+  const asked = history.find((e) => e.at === at);
+  if (!job || !asked) return null;
+  setTimeout(() => {
+    history.push({
+      at: Math.floor(Date.now() / 1000),
+      result: "completed",
+      follows: asked.at,
+      question: String(message),
+      output: asked.verified === false ? "Fixed it and ran the check again: it passes now." : "Done — anything else?",
+      durationSecs: 38,
+    });
+    changed();
+  }, REPLY_MS);
+  return null;
+}
+
 export const jobCommands: CommandMap = {
   list_all_jobs: () => jobs(),
   list_jobs: ({ project }) => jobs().filter((j) => j.project === project || j.targets?.includes(String(project))),
@@ -74,6 +96,7 @@ export const jobCommands: CommandMap = {
   },
   answer_job_question: ({ jobId, askId, answers }) => settleAsk(jobId, askId, answers ?? {}),
   dismiss_job_question: ({ jobId, askId }) => settleAsk(jobId, askId, null),
+  send_job_followup: ({ jobId, at, message }) => followUp(jobId, at, message),
   set_job_enabled: ({ jobId, enabled }) => {
     const job = jobs().find((j) => j.id === jobId);
     if (job) job.enabled = Boolean(enabled);

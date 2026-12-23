@@ -3,6 +3,7 @@
 // from one SeedProject, so no two views of it can disagree.
 
 import type { AICLI, ActionAppInfo, ActionPopupInfo, PrCheck, PrReview, ProfileInfo, ReviewThread } from "../../types";
+import type { PullStack } from "../../pullStacks";
 import type { OtherSkill, SkillSource } from "../../lpmCommands";
 import type { AgentRun, Todo } from "../../conversation/types";
 
@@ -56,6 +57,7 @@ export interface SeedService {
   name: string;
   cmd: string;
   port?: number;
+  env?: Record<string, string>;
   dependsOn?: string[];
   log: SeedLine[];
   // Printed again and again once the log has played, like a dev server's requests.
@@ -138,6 +140,8 @@ export interface SeedOpenPull {
   fromFork?: boolean;
   reviewRequested?: boolean;
   mine?: boolean;
+  // Built on another, or has one built on it.
+  stack?: PullStack;
 }
 
 export type SeedProfile = ProfileInfo;
@@ -157,6 +161,13 @@ export interface SeedChange {
   modified: string;
 }
 
+// What an agent changed in its last turn, each file as the turn found and left it.
+export interface SeedTurn {
+  agent: AgentKind;
+  agoMs: number;
+  files: SeedChange[];
+}
+
 export interface SeedIssue {
   number: number;
   title: string;
@@ -173,6 +184,7 @@ export interface SeedGit {
   behind: number;
   branches: SeedBranch[];
   changes: SeedChange[];
+  lastTurn?: SeedTurn;
   pr?: SeedPullRequest;
   // The repository's open pull requests, this branch's own among them.
   pulls?: SeedOpenPull[];
@@ -185,9 +197,11 @@ export interface SeedGit {
 export interface SeedSession {
   kind: AgentKind;
   task: AgentTask;
-  state: "done" | "waiting";
+  state: "done" | "waiting" | "running";
   // How long ago the turn started ("done": how long it took).
   ageMs: number;
+  // For "running": how many of the task's steps are already out.
+  shown?: number;
   // For "waiting": what answering it carries out.
   answer?: { intent?: ReplyIntent; steps: AgentStep[] };
 }

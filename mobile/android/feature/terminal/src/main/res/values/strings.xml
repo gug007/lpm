@@ -450,6 +450,7 @@
     <string name="composer_slow_link">Slow link, %1$d ms. Typing in the terminal may lag. The message field sends whole lines.</string>
     <string name="composer_undo">Undo</string>
     <string name="waiting_prompt_waiting">Prompt · waiting for the %1$s</string>
+    <string name="waiting_prompt_kept">Prompt · sends when the %1$s is back</string>
     <string name="waiting_prompt_expired">Prompt wasn\'t sent</string>
     <string name="waiting_prompt_cancel">Cancel</string>
     <string name="waiting_prompt_retry">Try again</string>

@@ -2941,6 +2941,7 @@ fn to_project_info(
         ),
         "profiles": profiles,
         "activeProfile": active_profile,
+        "lastProfile": crate::lastprofile::of(file_name, &yaml.profiles),
         "statusEntries": [],
         "parentName": yaml.parent_name,
         "worktree": yaml.worktree,

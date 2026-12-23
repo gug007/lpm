@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { PencilIcon, PlayIcon, PlusIcon, RefreshIcon, StopIcon } from "../icons";
 import { serviceCrashed, serviceExitText } from "../../serviceExit";
+import { EVERY_SERVICE } from "../../projectStartProfile";
 import type { ProfileInfo, ServiceInfo } from "../../types";
 import { StateGlyph } from "../StateGlyph";
 
@@ -8,6 +9,10 @@ interface StartMenuProps {
   profiles: ProfileInfo[];
   services: ServiceInfo[];
   activeProfile: string;
+  /** The profile the next Start runs. */
+  lastProfile?: string;
+  /** No `default` of its own names what starts, so every service is a choice too. */
+  offersEveryService: boolean;
   running: boolean;
   runningServiceNames: Set<string> | null;
   // Started services whose command has ended, by name, with the code each
@@ -28,6 +33,8 @@ export function StartMenu({
   profiles,
   services,
   activeProfile,
+  lastProfile,
+  offersEveryService,
   running,
   runningServiceNames,
   exited,
@@ -67,14 +74,25 @@ export function StartMenu({
       )}
       {showProfilesSection && (
         <Section label="Profiles">
+          {offersEveryService && (
+            <ProfileMenuItem
+              name="All services"
+              services={services.map((s) => s.name)}
+              running={running && activeProfile === EVERY_SERVICE}
+              lastUsed={!running && lastProfile === EVERY_SERVICE}
+              onClick={() => onPickProfile(EVERY_SERVICE)}
+            />
+          )}
           {profiles.map((p) => (
             <ProfileMenuItem
               key={p.name}
-              profile={p}
+              name={p.name}
+              services={p.services}
               running={running && activeProfile === p.name}
+              lastUsed={!running && lastProfile === p.name}
               onClick={() => onPickProfile(p.name)}
               onEdit={() => onEditProfile(p)}
-              onContextMenu={onContextMenuProfile}
+              onContextMenu={onContextMenuProfile && ((e) => onContextMenuProfile(e, p))}
             />
           ))}
           <AddMenuItem label="Add profile" onClick={onAddProfile} />
@@ -168,20 +186,23 @@ function ServiceMenuItem({ service, running, ended, onClick, onEdit, onContextMe
 }
 
 interface ProfileMenuItemProps {
-  profile: ProfileInfo;
+  name: string;
+  services: string[];
   running?: boolean;
+  lastUsed?: boolean;
   onClick: () => void;
-  onEdit: () => void;
-  onContextMenu?: (e: MouseEvent, profile: ProfileInfo) => void;
+  /** Absent for a choice that isn't a profile of the project's own. */
+  onEdit?: () => void;
+  onContextMenu?: (e: MouseEvent) => void;
 }
 
-function ProfileMenuItem({ profile, running, onClick, onEdit, onContextMenu }: ProfileMenuItemProps) {
+function ProfileMenuItem({ name, services, running, lastUsed, onClick, onEdit, onContextMenu }: ProfileMenuItemProps) {
   return (
     <div
       className={`group relative flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-[var(--bg-hover)] ${
         running ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
       }`}
-      onContextMenu={onContextMenu ? (e) => onContextMenu(e, profile) : undefined}
+      onContextMenu={onContextMenu}
     >
       <button
         onClick={onClick}
@@ -191,11 +212,12 @@ function ProfileMenuItem({ profile, running, onClick, onEdit, onContextMenu }: P
           {running ? <StateGlyph state="running" size="sm" /> : null}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-[13px] ${running ? "font-medium" : ""}`}>
-            {profile.name}
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className={`truncate text-[13px] ${running ? "font-medium" : ""}`}>{name}</span>
+            {lastUsed && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">Last used</span>}
           </span>
           <span className="truncate text-[11px] text-[var(--text-muted)] font-mono">
-            {profile.services.join(" · ")}
+            {services.join(" · ")}
           </span>
         </span>
       </button>
@@ -213,7 +235,7 @@ function RowActions({
   restart = false,
   alignTop = false,
 }: {
-  onEdit: () => void;
+  onEdit?: () => void;
   onToggle: () => void;
   running?: boolean;
   restart?: boolean;
@@ -223,17 +245,19 @@ function RowActions({
     <span
       className={`flex shrink-0 items-center gap-1 ${alignTop ? "mt-[6px]" : ""}`}
     >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onEdit();
-        }}
-        aria-label="Edit"
-        className="rounded p-1 text-[var(--text-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] group-hover:opacity-100"
-      >
-        <PencilIcon size={12} />
-      </button>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit();
+          }}
+          aria-label="Edit"
+          className="rounded p-1 text-[var(--text-muted)] opacity-0 transition-opacity hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] group-hover:opacity-100"
+        >
+          <PencilIcon size={12} />
+        </button>
+      )}
       <button
         type="button"
         onClick={(e) => {

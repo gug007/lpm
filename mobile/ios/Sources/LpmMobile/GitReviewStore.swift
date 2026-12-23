@@ -54,6 +54,8 @@ final class GitReviewStore {
     // a bumped counter on a successful commit, a drafted PR, a created PR's URL.
     var generatedMessage: [String: String] = [:]
     var commitTick: [String: Int] = [:]
+    /// Counts the times a project's files were said to have changed, or may have.
+    var changeTick: [String: Int] = [:]
     /// The hook that stopped a project's last commit, for the commit sheet's
     /// panel, and that commit as it was asked for.
     var hookFailures: [String: CommitHookFailure] = [:]
@@ -212,6 +214,7 @@ final class GitReviewStore {
             diffError[key] = nil
             recordDiffStamp(project, path: path, key: key)
             noteViewedDiff(project, path: path, key: key, diff: result.diff)
+            model?.gitExtras.followPick(project, path: path)
             if !result.binary && !result.diff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 refreshGaps(project, path: path, diff: result.diff)
             }
@@ -255,37 +258,29 @@ final class GitReviewStore {
         guard let paths = diffPending.removeValue(forKey: project), !paths.isEmpty else { return }
         if let branchOf = GitExtrasStore.branchProject(project) {
             client?.requestBranchDiffs(project: branchOf, paths: Array(paths))
+        } else if let turnOf = GitExtrasStore.turnProject(project) {
+            model?.gitExtras.requestTurnDiffs(turnOf, paths: Array(paths))
         } else {
             client?.requestGitDiffs(project: project, paths: Array(paths))
         }
     }
 
-    func commit(_ project: String, message: String, files: [String], skipHooks: Bool = false) {
+    /// `pending` as it was asked for, pushing once it lands if it was going to. A
+    /// failed push keeps the commit.
+    func commit(_ project: String, _ pending: PendingCommit, skipHooks: Bool = false) {
         guard !committing.contains(project) else { return }
+        if pending.push {
+            guard !pushing.contains(project) else { return }
+            commitPushing.insert(project)
+        }
         committing.insert(project)
         opError[project] = nil
         hookFailures[project] = nil
-        stoppedCommits[project] = PendingCommit(message: message, files: files, push: commitPushing.contains(project))
-        client?.gitCommit(project: project, message: message, files: files, skipHooks: skipHooks)
+        stoppedCommits[project] = pending
+        client?.gitCommit(project: project, pending, skipHooks: skipHooks)
         armTimeout("commit", project, seconds: 120) { [weak self] in
             guard let self, self.committing.contains(project) else { return }
             self.finishCommit(project, error: "Commit timed out. Check your Mac and try again.")
-        }
-    }
-
-    /// Commit, then push once the commit lands. A failed push keeps the commit.
-    func commitAndPush(_ project: String, message: String, files: [String], skipHooks: Bool = false) {
-        guard !committing.contains(project), !pushing.contains(project) else { return }
-        commitPushing.insert(project)
-        commit(project, message: message, files: files, skipHooks: skipHooks)
-    }
-
-    /// `pending` as it was asked for, pushing after if it was going to.
-    func commit(_ project: String, _ pending: PendingCommit, skipHooks: Bool = false) {
-        if pending.push {
-            commitAndPush(project, message: pending.message, files: pending.files, skipHooks: skipHooks)
-        } else {
-            commit(project, message: pending.message, files: pending.files, skipHooks: skipHooks)
         }
     }
 
@@ -308,14 +303,14 @@ final class GitReviewStore {
     }
 
     /// `retry` sends it again after a limit, on another account, agent or model.
-    func genMessage(_ project: String, files: [String], retry: AIRetry? = nil) {
+    func genMessage(_ project: String, files: [String], picks: [CommitPick] = [], retry: AIRetry? = nil) {
         guard !generatingMessage.contains(project) else { return }
         generatingMessage.insert(project)
         opError[project] = nil
         genLimit[project] = nil
         genRetried[project] = nil
         pendingRetry[project] = retry
-        client?.gitGenMessage(project: project, files: files, retry: retry)
+        client?.gitGenMessage(project: project, files: files, picks: picks, retry: retry)
         armTimeout("genMessage", project, seconds: 120) { [weak self] in
             guard let self, self.generatingMessage.remove(project) != nil else { return }
             self.opError[project] = GitOpError(title: "Couldn't write a message", message: "Message generation timed out. Try again.")
@@ -393,6 +388,7 @@ final class GitReviewStore {
     /// Reload the snapshot; the diff reconciliation (which needs the new stamps)
     /// runs in applySnapshot once that snapshot lands.
     func refreshWatched(_ project: String) {
+        changeTick[project, default: 0] += 1
         pendingWatchRefresh.insert(project)
         load(project)
     }
@@ -547,6 +543,7 @@ final class GitReviewStore {
     func finishCommit(_ project: String, error: String?, hook: CommitHookFailure? = nil) {
         clearTimeout("commit", project)
         committing.remove(project)
+        if error != nil { model?.gitExtras.followStopped(project, hook: hook) }
         // A hook that stopped it gets the commit sheet's panel, not an alert.
         if let hook {
             commitPushing.remove(project)

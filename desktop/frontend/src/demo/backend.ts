@@ -27,6 +27,7 @@ import { skillUpdateCommands } from "./commands/skillUpdates";
 import { notesCommands } from "./commands/notes";
 import { projectCommands } from "./commands/projects";
 import { instructionCommands } from "./commands/instructions";
+import { envSecretCommands } from "./commands/envSecrets";
 import { issueCommands } from "./commands/issues";
 import { pullRequestCommands } from "./commands/pullRequest";
 import { pullsCommands } from "./commands/pulls";
@@ -38,6 +39,7 @@ import { serverSetupCommands } from "./commands/serverSetup";
 import { settingsCommands } from "./commands/settings";
 import { statusCommands } from "./commands/status";
 import { signinCommands } from "./commands/signin";
+import { shipCommands } from "./commands/ship";
 import { sitesCommands } from "./commands/sites";
 import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
@@ -61,8 +63,10 @@ export const HANDLERS: CommandMap = {
   ...statusCommands,
   ...gitCommands,
   ...instructionCommands,
+  ...envSecretCommands,
   ...issueCommands,
   ...pullRequestCommands,
+  ...shipCommands,
   ...pullsCommands,
   ...repoSetupCommands,
   ...historyCommands,

@@ -1,7 +1,9 @@
 import { prWords } from "../gitForge";
+import { useFixLoopAt } from "../hooks/useFixLoopAt";
 import { usePrMergeAction } from "../hooks/usePrMergeAction";
 import { baseName } from "../prMerge";
 import type { PrMergeWatch, PullRequestMergeInfo } from "../types";
+import { PrCreatedFixLoop } from "./PrCreatedFixLoop";
 import { PrFixButton } from "./PrFixButton";
 import { PrMergeArmed } from "./PrMergeArmed";
 import { PrMergeButton } from "./PrMergeButton";
@@ -29,6 +31,7 @@ export function PrCreatedMergeBody({
 }) {
   const site = prWords(info).site;
   const action = usePrMergeAction(info, projectPath, onMerged);
+  const loop = useFixLoopAt(projectPath);
   const held = !action.mode && !!(info.fixPrompt ?? info.resolvePrompt);
 
   if (armed) {
@@ -43,6 +46,7 @@ export function PrCreatedMergeBody({
   return (
     <>
       <PrMergeStanding info={info} roomy />
+      {loop && <PrCreatedFixLoop loop={loop} />}
       <PrMergeNotes action={action} />
       <div className="flex flex-wrap items-center gap-2">
         <PrFixButton info={info} projectName={projectName} onClose={onClose} />

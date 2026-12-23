@@ -47,11 +47,13 @@ struct NotificationSettingsView: View {
                 Toggle("Waiting for you", isOn: $model.notifyWaiting)
                 Toggle("Finished", isOn: $model.notifyDone)
                 Toggle("Error", isOn: $model.notifyError)
+                Toggle("Count on the app icon", isOn: $model.notifyCount)
+                    .dimmed(unless: model.notifyWaiting)
             } header: {
                 Text("Agents")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Waiting for you: an agent needs your input or approval. Finished: a run wrapped up. Error: something went wrong.")
+                    Text("Waiting for you: an agent needs your input or approval. Finished: a run wrapped up. Error: something went wrong. Count on the app icon: how many agents are waiting for you to answer.")
                     if !isConnected {
                         Text("Not connected to your \(model.link.noun) — changes apply the next time this phone connects.")
                     }

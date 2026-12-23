@@ -7,6 +7,8 @@ export interface ChangeSpec {
   path: string;
   status: SeedChange["status"];
   diff?: string;
+  // The part of it an agent changed in its last turn; "" for a file that turn added.
+  turn?: string;
 }
 
 interface Hunk {
@@ -38,6 +40,12 @@ function indexOfBlock(lines: readonly string[], block: readonly string[]): numbe
   return -1;
 }
 
+/** The hunk of a file written over whole. */
+export function replaced(before: string, after: string): string {
+  const marked = (mark: string, text: string) => text.split("\n").map((line) => `${mark}${line}`);
+  return ["@@", ...marked("-", before), ...marked("+", after)].join("\n");
+}
+
 /** The file as HEAD has it, by putting each hunk's "-" side back. */
 export function atHead(path: string, working: string, diff: string): string {
   const lines = working.split("\n");
@@ -59,5 +67,15 @@ export function buildChanges(files: Record<string, string>, specs: readonly Chan
       original: status === "added" ? "" : atHead(path, working, diff ?? ""),
       modified: working,
     };
+  });
+}
+
+/** The files the last turn changed, as it found and left them. */
+export function buildTurn(files: Record<string, string>, specs: readonly ChangeSpec[]): SeedChange[] {
+  return specs.flatMap(({ path, turn }) => {
+    if (turn === undefined) return [];
+    const modified = files[path] ?? "";
+    const original = turn === "" ? "" : atHead(path, modified, turn);
+    return [{ path, status: turn === "" ? ("added" as const) : ("modified" as const), original, modified }];
   });
 }

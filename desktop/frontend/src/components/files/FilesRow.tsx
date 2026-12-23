@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useStore } from "zustand";
 import { CheckboxBox, type CheckState } from "../ChangedFilesTree";
-import { UndoIcon } from "../icons";
+import { CheckIcon, UndoIcon } from "../icons";
 import { BASE_LEFT_PX, DirtyDot, INDENT_PX, TreeChevron } from "../treeRow";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { IGNORED_TEXT, decorationOf } from "./gitDecorations";
@@ -34,6 +34,8 @@ interface FilesRowProps {
   onContextMenu: (target: RowTarget) => void;
   // Given only for rows that hold uncommitted changes.
   onDiscard?: (item: Item) => void;
+  // Ticked off in a review: the row steps back, with a tick beside its status.
+  viewed?: boolean;
   // Whether the row goes into a commit, where the rail picks what to commit.
   check?: CheckState;
   onCheck?: (item: Item, select: boolean) => void;
@@ -53,6 +55,7 @@ export const FilesRow = memo(function FilesRow({
   onActivate,
   onContextMenu,
   onDiscard,
+  viewed = false,
   check,
   onCheck,
 }: FilesRowProps) {
@@ -113,7 +116,7 @@ export const FilesRow = memo(function FilesRow({
           <TreeChevron open={expanded} />
         </span>
       )}
-      <span className={`min-w-0 flex-1 truncate text-xs ${nameClass}`}>{name}</span>
+      <span className={`min-w-0 flex-1 truncate text-xs ${nameClass} ${viewed ? "opacity-60" : ""}`}>{name}</span>
       {loading && (
         <span className="shrink-0 text-[10px] text-[var(--text-muted)]" aria-label="Loading">
           …
@@ -132,6 +135,15 @@ export const FilesRow = memo(function FilesRow({
         >
           <UndoIcon />
         </button>
+      )}
+      {viewed && (
+        <span
+          title="Viewed"
+          aria-label="Viewed"
+          className="flex shrink-0 text-[var(--text-secondary)] [&>svg]:h-3 [&>svg]:w-3"
+        >
+          <CheckIcon />
+        </span>
       )}
       {status && (item.isDir ? <ChangeDot status={status} /> : <StatusMark status={status} />)}
       {dirty && <DirtyDot />}

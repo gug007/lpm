@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.feature.projects.R as ProjectsR
+import cx.lpm.mobile.feature.projects.menu.ProfileMenuItems
 import cx.lpm.mobile.feature.projects.menu.WorkStatusSubmenu
 
 /** What a project row's menu and swipe can do; each takes the row's project. */
@@ -87,12 +88,7 @@ fun ProjectRowMenu(
                 title = stringResource(ProjectsR.string.row_start_with_profile),
                 icon = painterResource(R.drawable.ic_play_circle)
             ) {
-                project.profiles.forEach { profile ->
-                    ContextMenuItem(
-                        title = profile.name,
-                        onClick = { actions.start(project, profile.name) }
-                    )
-                }
+                ProfileMenuItems(project) { actions.start(project, it) }
             }
         }
         if (project.canHaveWorkStatus) {

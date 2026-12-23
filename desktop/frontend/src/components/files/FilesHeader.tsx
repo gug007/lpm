@@ -15,6 +15,8 @@ import { decorationOf } from "./gitDecorations";
 import { ancestorsOf } from "./treeModel";
 import type { FileView, FileViewOption } from "./useFileView";
 import { DiffStackControls } from "../review/DiffStackControls";
+import { ViewedToggle } from "../review/ViewedToggle";
+import type { ViewedFiles } from "./useViewedFiles";
 
 interface FilesHeaderProps {
   rootName: string;
@@ -27,6 +29,8 @@ interface FilesHeaderProps {
   view: FileView;
   viewOptions: readonly FileViewOption[] | null;
   onView: (view: FileView) => void;
+  // Set while the open file's changes are up for review, to tick it off.
+  ticks?: ViewedFiles;
   // Every change as one stack of diffs, in place of the open file.
   allChanges: boolean;
   // Reader zoom, for the views that have one: the diff stack and the preview.
@@ -65,6 +69,7 @@ export function FilesHeader({
   view,
   viewOptions,
   onView,
+  ticks,
   allChanges,
   allChangesLabel = "All changes",
   zoom,
@@ -163,6 +168,15 @@ export function FilesHeader({
           )}
         </div>
       </nav>
+      {ticks && path && !allChanges && (
+        <ViewedToggle
+          path={path}
+          viewed={ticks.viewed.has(path)}
+          changedSince={ticks.changed.has(path)}
+          alone
+          onToggle={() => ticks.toggle(path)}
+        />
+      )}
       {zoom && (
         <ZoomControl
           percent={zoom.percent}

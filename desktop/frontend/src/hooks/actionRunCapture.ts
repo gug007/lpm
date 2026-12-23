@@ -1,8 +1,11 @@
 import { EventsOnReady } from "../../bridge/runtime";
+import type { TestReport } from "../testReport";
 
 export interface ActionDone {
   success: boolean;
   error?: string;
+  // What the run's tests came to, when it ran some.
+  tests?: TestReport;
 }
 
 // Absent from an lpm that predates run ids, whose events can't be told apart.
@@ -110,4 +113,11 @@ export async function captureActionRun(runId: string): Promise<ActionRunCapture>
       offs.forEach((off) => off());
     },
   };
+}
+
+// An ended run's output as it stands, without the listeners that captured it.
+export function frozenRun(run: ActionRunCapture): ActionRunCapture {
+  const snap = run.snapshot();
+  run.dispose();
+  return { snapshot: () => snap, subscribe: () => () => {}, dispose: () => {} };
 }

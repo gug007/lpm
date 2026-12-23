@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { trackDownload, type DownloadSource } from "@/lib/analytics";
+import type { DownloadSource } from "@/lib/analytics";
+import { downloadProps } from "@/lib/download-props";
 import {
   DOWNLOAD_OS_ORDER,
   DOWNLOADS_BY_OS,
@@ -9,6 +10,7 @@ import {
   formatReleaseDate,
   formatSize,
   isBetaOs,
+  olderBuild,
   OS_NAMES,
   type DownloadEntry,
   type DownloadPlatform,
@@ -90,18 +92,12 @@ export function DownloadSplitButton({
               )}
             </p>
             {DOWNLOADS_BY_OS[os].map((entry) => {
-              const size = release?.sizes[entry.platform];
+              const size = release?.builds[entry.platform]?.size;
+              const older = olderBuild(entry, release);
               return (
                 <a
                   key={entry.platform}
-                  href={entry.href}
-                  onClick={() =>
-                    trackDownload({
-                      source,
-                      platform: entry.platform,
-                      href: entry.href,
-                    })
-                  }
+                  {...downloadProps(entry, release, source)}
                   className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:bg-white/[0.06]"
                 >
                   <span className="min-w-0 flex-1">
@@ -123,6 +119,7 @@ export function DownloadSplitButton({
                   </span>
                   {size !== undefined && (
                     <span className="shrink-0 font-mono text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+                      {older && `v${older.version} · `}
                       {formatSize(size)}
                     </span>
                   )}

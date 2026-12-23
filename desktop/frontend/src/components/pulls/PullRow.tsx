@@ -7,17 +7,25 @@ import { fullStamp, relativeTime } from "../../relativeTime";
 import { usePulls } from "../../store/pulls";
 import { checkStateIcon } from "../ChecksButton";
 import { PullAction } from "./PullAction";
+import { PullStackPlace } from "./PullStackPlace";
 
 interface PullRowProps {
   pull: ProjectPull;
+  /** How many of the rows above it it's built on. */
+  depth: number;
   projectName: string;
   canCheckOut: boolean;
   onRead: (pull: ProjectPull) => void;
 }
 
+const EDGE = 16;
+const STEP = 22;
+// Past this many, a stack goes straight down.
+const STEPS = 4;
+
 const FACT = "inline-flex shrink-0 items-center gap-1 whitespace-nowrap";
 
-export function PullRow({ pull, projectName, canCheckOut, onRead }: PullRowProps) {
+export function PullRow({ pull, depth, projectName, canCheckOut, onRead }: PullRowProps) {
   const failed = usePulls((s) => {
     const checkout = s.projects[projectName]?.checkouts[pull.number];
     return checkout?.state === "failed" ? checkout.error : "";
@@ -28,9 +36,20 @@ export function PullRow({ pull, projectName, canCheckOut, onRead }: PullRowProps
   });
   const { Icon, color, label } = prLook({ state: "OPEN", isDraft: pull.isDraft });
   const checks = pullChecks(pull);
+  const indent = EDGE + Math.min(depth, STEPS) * STEP;
 
   return (
-    <li className="flex items-center gap-2.5 px-4 py-2 transition-colors hover:bg-[var(--bg-hover)]">
+    <li
+      style={{ paddingLeft: indent }}
+      className="relative flex items-center gap-2.5 py-2 pr-4 transition-colors hover:bg-[var(--bg-hover)]"
+    >
+      {depth > 0 && (
+        <span
+          aria-hidden="true"
+          style={{ left: indent - STEP + 6 }}
+          className="absolute top-0 h-1/2 w-2.5 rounded-bl-[5px] border-b border-l border-[var(--text-muted)] opacity-50"
+        />
+      )}
       <Icon size={14} style={{ color }} aria-label={label} className="shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-baseline gap-2">
@@ -60,6 +79,7 @@ export function PullRow({ pull, projectName, canCheckOut, onRead }: PullRowProps
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-muted)]">
           <span className="shrink-0">{pull.mine ? "you" : pull.author}</span>
+          {pull.stack && <PullStackPlace stack={pull.stack} />}
           <span className="relative top-px min-w-0 truncate font-mono text-[11px]" title={pull.branch}>
             {pull.branch}
           </span>

@@ -118,7 +118,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `sparkles` | `auto_awesome` | 22 dp | Auto Commit / Auto Create PR | |
 | `arrow.uturn.backward` | `undo` | 22 dp | Undo Auto Pull | |
 | `terminal` | `terminal` | 56 dp | "No Terminals" | |
-| `minus.circle.fill` | `do_not_disturb_on` (fill) | 22 dp | edit-mode delete ("Delete") | |
+| `minus.circle.fill` | `do_not_disturb_on` (fill) | 22 dp, 24 dp in the commit sheet | edit-mode delete ("Delete"), a file with only some of its changes in the commit | |
 | `line.3.horizontal` | `drag_handle` | 22 dp | edit-mode reorder ("Reorder") | |
 | `chevron.up` | `keyboard_arrow_up` | 22 dp | terminal key bar | "Up" |
 | `chevron.left` (key) | `chevron_left` | 22 dp | terminal key bar | "Left" |

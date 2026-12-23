@@ -25,7 +25,11 @@ class AutomationConversationViewModelTest {
     private val jobId = "nightly-tests"
 
     /** The demo's runs of Nightly tests, oldest first. */
-    private fun runs(t: TestSession): List<Long> {
+    private fun runs(
+        t: TestSession,
+        project: String = this.project,
+        jobId: String = this.jobId
+    ): List<Long> {
         val store = t.store<AutomationsStore>()
         store.loadHistory(project, jobId)
         t.settle()
@@ -34,7 +38,9 @@ class AutomationConversationViewModelTest {
 
     private fun TestScope.conversation(
         t: TestSession,
-        rootAt: Long
+        rootAt: Long,
+        project: String = this@AutomationConversationViewModelTest.project,
+        jobId: String = this@AutomationConversationViewModelTest.jobId
     ): AutomationConversationViewModel {
         val vm = AutomationConversationViewModel(
             AutomationRunKey(project, jobId, rootAt),
@@ -91,6 +97,27 @@ class AutomationConversationViewModelTest {
         assertFalse(state.sending)
         assertEquals(2, state.messages.size)
         assertEquals("Why did it pass?", state.messages.last().question)
+    }
+
+    @Test
+    fun `a failed check goes back to the agent until something follows it`() = runTest {
+        val t = demoSession()
+        val oldest = runs(t, "blog", "release-notes").min()
+        val vm = conversation(t, oldest, "blog", "release-notes")
+        val check = vm.uiState.value.messages.single().check!!
+        assertEquals("npm run check-links", check.command)
+        assertEquals("exit 1", check.exit)
+        assertEquals("Claude", check.agent)
+        assertTrue(check.said.endsWith("1 broken link"))
+
+        vm.send(check.prompt!!)
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.messages.single().check?.prompt)
+        t.settle(18_000)
+        val state = vm.uiState.value
+        assertEquals(2, state.messages.size)
+        assertEquals(check.prompt, state.messages.last().question)
+        assertNull(state.messages.first().check?.prompt)
     }
 
     @Test

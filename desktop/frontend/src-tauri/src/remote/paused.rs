@@ -61,6 +61,7 @@ pub(crate) fn push_pause_notice(
                 &news.project,
                 &job,
                 &json!({ "summary": summary }),
+                None,
             )
         },
     );
@@ -90,6 +91,7 @@ mod tests {
             "Web",
             &job,
             &json!({ "summary": summary }),
+            None,
         ))
         .unwrap();
         assert_eq!(payload["target"], "terminal");

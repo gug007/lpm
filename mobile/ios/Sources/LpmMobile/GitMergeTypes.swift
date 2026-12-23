@@ -86,10 +86,12 @@ struct GitMergeWatch: Equatable {
 
     var waiting: Bool { state == "waiting" }
 
-    /// What it will do, as the desktop's PR card says it (`armedText`).
-    func armedText(base: String, site: String) -> String {
+    /// What it will do, as the desktop's PR card says it (`armedText`). `fixer` is
+    /// the agent that failed checks go to meanwhile.
+    func armedText(base: String, site: String, fixer: String? = nil) -> String {
         let branch = deleteBranch ? ", then delete the branch on \(site)" : ""
-        return "\(method.label) once the running checks pass\(bypassing(bypass, base))\(branch). Stops if a check fails."
+        let failed = fixer.map { "\($0) fixes a check that fails." } ?? "Stops if a check fails."
+        return "\(method.label) once the running checks pass\(bypassing(bypass, base))\(branch). \(failed)"
     }
 }
 

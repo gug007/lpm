@@ -3,10 +3,10 @@ import { count } from "../../count";
 import { coAuthorName, commitAgent, commitBody, lineTotals, type HistoryCommit } from "../../gitHistory";
 import { toast } from "../../notifications/toast";
 import { fullStamp } from "../../relativeTime";
-import { DiffViewer } from "../DiffViewer";
 import { ClipboardIcon } from "../icons";
 import { LineCounts } from "../LineCounts";
 import { AgentGlyph } from "../terminal/AgentGlyph";
+import { CommitFileChanges } from "./CommitFileChanges";
 import { HistoryFileRow } from "./HistoryFileRow";
 import { useCommitFiles } from "./useCommitFiles";
 
@@ -83,7 +83,15 @@ export function HistoryCommitDetail({ projectPath, commit }: { projectPath: stri
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        {selected && <DiffViewer diff={patch} loading={patchLoading} filePath={selected.path} />}
+        {selected && (
+          <CommitFileChanges
+            projectPath={projectPath}
+            hash={commit.hash}
+            file={selected}
+            patch={patch}
+            loading={patchLoading}
+          />
+        )}
       </div>
     </div>
   );

@@ -85,6 +85,11 @@ const SERVICES: SeedService[] = [
     name: "api",
     cmd: "bin/rails s -p 3001",
     port: 3001,
+    env: {
+      RAILS_ENV: "development",
+      STRIPE_SECRET_KEY: "op://Dev/Stripe/secret key",
+      DATABASE_URL: "keychain://saas-app/DATABASE_URL",
+    },
     log: [
       { text: "$ bin/rails s -p 3001", color: "green", at: 50 },
       { text: "=> Booting Puma", color: "muted", at: 400 },
@@ -207,8 +212,12 @@ const CHANGES: ChangeSpec[] = [
        <h3>{plan.name}</h3>
        <p className="text-2xl font-semibold">{plan.price}</p>
        <button className="mt-4 w-full rounded-md bg-black py-2 text-white">`,
+    turn: `@@ -10,3 +10,4 @@ export function PlanCard({ plan }: Props) {
+     <div className="rounded-xl border p-5 shadow-sm">
++      {plan.popular && <Badge>Most popular</Badge>}
+       <h3>{plan.name}</h3>`,
   },
-  { path: "src/lib/stripe-webhook.ts", status: "added" },
+  { path: "src/lib/stripe-webhook.ts", status: "added", turn: "" },
 ];
 
 export const SAAS_APP: SeedProject = defineProject({

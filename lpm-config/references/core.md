@@ -149,7 +149,7 @@ services:
 | `cwd` | string | Relative to `root`, `~`-expanded, or absolute. Must exist for local projects. |
 | `port` | integer | Single listening port from 0 to 65535; nonzero ports must be unique across services. lpm checks it and reads it but doesn't pass it to the command, unless the original sets `copyPorts` (see [Ports in copies](#ports-in-copies)). |
 | `portConflict` | string | `ask`, `free`, or `fail`; defaults to `ask`. |
-| `env` | string map | Environment variables. |
+| `env` | string map | Environment variables. A value can name where a secret is kept instead of holding it; see [Secrets](#secrets). |
 | `dependsOn` | string list | Services that start first. `depends_on` is also accepted, but never both on one service. In a project file the app then fails to load the project; in a repo `.lpm.yml` it silently drops every service and profile from that file. |
 | `ready` | see below | When the service counts as ready. Services that depend on it start once it is. |
 | `restart` | string | `on-crash` starts the service again when it crashes; `never` (the default) leaves it down. |
@@ -181,6 +181,31 @@ A service starts once every service in its `dependsOn` is ready. A dependency wi
 With `restart: on-crash`, a service whose command ends with an error code starts again in its tab after 2 seconds, then after 4, 8, 16 and 32 if it keeps crashing. After five tries lpm leaves it crashed; once it has stayed up for a minute, the count starts over. A service that exits with code 0, or is stopped by hand, by Ctrl+C or by a terminate signal, stays stopped. lpm does this while the app is open, on the computer that runs the service. Crash alerts and `serviceCrashed` automations wait until lpm gives up.
 
 A project-file service with the same key as a repo `.lpm.yml` service wins field by field: an empty `cwd`, zero `port`, empty `portConflict`, empty `env`, no `ready`, or no `restart` falls back to the lower file (`restart: never` turns off its `on-crash`), and a non-empty `env` replaces it whole. Repeat `dependsOn` in the overriding entry when the service needs dependencies. `global.yml` and templates hold no services.
+
+### Secrets
+
+An `env` value of a service, action or terminal can point at a secret, so the config carries only the reference:
+
+```yaml
+services:
+  api:
+    cmd: bin/rails s
+    env:
+      STRIPE_SECRET_KEY: op://Dev/Stripe/secret key
+      DATABASE_URL: keychain://saas-app/DATABASE_URL
+```
+
+| Form | Read from |
+|---|---|
+| `op://<vault>/<item>/[section/]<field>` | 1Password, with its command line tool (`op`), which must be installed and signed in on the computer lpm runs on. This is what **Copy Secret Reference** gives in 1Password. |
+| `keychain://<name>` | That computer's own store: the Keychain on macOS, Credential Manager on Windows, a private file under `~/.lpm` on Linux. The value is put there from the app: **Config**, **Form**, the key button beside the value. |
+
+- lpm reads the value when the service, action or terminal starts. If it can't, nothing starts and the error names the variable. A service brought back by `restart: on-crash` uses the value read before.
+- The value never appears in the config, the terminal's text, the logs or the command line. On an SSH project it reaches the host through a private file that's deleted as it's read.
+- The whole value must be the reference; it isn't filled in inside a longer string. A plain value that starts with `op://` is always read as a reference, so a command needs no `op run` around it.
+- Each computer reads its own store: a teammate who gets the config adds their own value for a `keychain://` name.
+- Label commands (`$(…)`) never read secrets, so those variables are unset in them.
+- Never write a secret a user gives you into YAML. Point the value at one of these and ask the user to put the secret there.
 
 ## Profiles
 

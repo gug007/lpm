@@ -65,6 +65,7 @@ pub(crate) mod away;
 mod chat_size;
 pub(crate) mod check_log;
 mod ci_push;
+mod commit_parts;
 mod conflicts;
 mod conversation;
 mod copy_scripts;
@@ -74,12 +75,17 @@ mod drafts;
 mod duplicate;
 mod file_write;
 mod generate;
+mod git_pictures;
+mod icon_count;
 mod issue_start;
 mod issues;
+mod env_secrets;
+mod last_turn;
 mod live;
 mod mac_alert;
 mod mcp_text;
 mod mentions;
+mod merged_copies;
 mod notify_levels;
 mod open_tab;
 mod own_answer;
@@ -245,6 +251,8 @@ const PHONE_FEATURES: &[&str] = &[
     conflicts::FEATURE,
     live::FEATURE,
     live::START_FEATURE,
+    live::REFRESH_FEATURE,
+    icon_count::FEATURE,
     crate::weekly_recap::PHONE_FEATURE,
     crate::weekly_recap::PHONE_MONTH_FEATURE,
     crate::remote_seen::FEATURE,
@@ -276,12 +284,17 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_popup::FEATURE,
     crate::remote_popup::APP_FEATURE,
     review::SECRETS_FEATURE,
+    commit_parts::FEATURE,
     review::BRANCH_FEATURE,
+    last_turn::FEATURE,
+    env_secrets::FEATURE,
     review::DISCUSSION_FEATURE,
     issues::FEATURE,
+    merged_copies::FEATURE,
     check_log::FEATURE,
     pr_threads::FEATURE,
     pr_review::FEATURE,
+    git_pictures::FEATURE,
     issue_start::FEATURE,
     file_write::FEATURE,
     talk::FEATURE,
@@ -348,6 +361,7 @@ struct PushPreferences {
     generate: bool,
     signin: bool,
     share: bool,
+    count: bool,
 }
 
 impl PushPreferences {
@@ -372,6 +386,7 @@ impl PushPreferences {
             generate: pref("generate", false),
             signin: pref("signin", false),
             share: pref("share", false),
+            count: pref("count", false),
         }
     }
 }
@@ -518,6 +533,9 @@ struct HubInner {
     // is a transition fact, not per-device); recomputed on every status-changed.
     push_dedup: Mutex<HashMap<(String, String), (String, i64)>>,
     withdrawals: withdraw::Withdrawals,
+    icon_count: icon_count::IconCount,
+    prompts_taken: queued::Taken,
+    merged_copies: merged_copies::Lookups,
     config: Mutex<RemoteConfig>,
     // When the shared device list was last re-read from disk, throttling the
     // refresh a connection does before it evaluates an `auth` frame and the slower
@@ -1025,7 +1043,7 @@ pub(crate) fn farewell(hub: &RemoteHub, reason: &str) {
         hub.inner.quitting.store(true, Ordering::SeqCst);
     }
     let wait = if reason == "off" { Duration::ZERO } else { WITHDRAW_WAIT };
-    withdraw::send_now(hub, wait);
+    withdraw::send_now(hub, wait, reason != "sleep");
     let enabled = hub.inner.enabled.load(Ordering::Relaxed);
     // A relayed phone came in over a peer link, so turning this machine's own
     // phone server off doesn't end it; sleeping or quitting does.
@@ -2428,6 +2446,8 @@ pub(crate) fn git_push_flags() -> Vec<String> {
 /// `"<size>-<mtime_nanos>"` for a file on disk, `"gone"` for a missing path (a
 /// deleted file), `"0"` on any other metadata error (the phone treats an
 /// unknown/changed stamp as stale, so always-refetch is the safe degradation).
+/// The `git` reply puts HEAD after it: a commit of only some of the file's changes
+/// leaves the file as it is and still changes its diff.
 fn file_stamp(cwd: &str, path: &str) -> String {
     match std::fs::metadata(std::path::Path::new(cwd).join(path)) {
         Ok(m) => {
@@ -2568,6 +2588,12 @@ pub(crate) fn run_todo(app: &AppHandle, v: &Value) -> Result<(), String> {
 fn queue_run_action(hub: &RemoteHub, app: &AppHandle, req: Value) {
     hub.inner.pending_run_actions.lock().unwrap().push(req);
     let _ = app.emit("remote-run-action", ());
+}
+
+/// Opens a tab in a project the way a phone's run action does, for something on
+/// this computer that no window asked for.
+pub(crate) fn request_run_action(app: &AppHandle, req: Value) {
+    queue_run_action(&app.state::<RemoteHub>(), app, req);
 }
 
 /// Build the `readConfig` reply for one layer. Project/global missing files read
@@ -2768,6 +2794,7 @@ fn handle_msg(
             let project = str_field("project").unwrap_or_default();
             let path = str_field("path").unwrap_or_default();
             let page = str_field("page").filter(|page| !page.is_empty());
+            let git = v.get("git").filter(|git| git.is_object()).cloned();
             let offset = v.get("offset").and_then(Value::as_u64).unwrap_or(0);
             let length = v
                 .get("length")
@@ -2776,14 +2803,19 @@ fn handle_msg(
             let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
             let out = out.clone();
             std::thread::spawn(move || {
-                let reply = crate::phonefile::chunk_reply(
-                    &project,
-                    &path,
-                    page.as_deref(),
-                    offset,
-                    length,
-                    req_id,
-                );
+                let reply = match git {
+                    Some(git) => {
+                        git_pictures::chunk_reply(&project, &path, &git, offset, length, req_id)
+                    }
+                    None => crate::phonefile::chunk_reply(
+                        &project,
+                        &path,
+                        page.as_deref(),
+                        offset,
+                        length,
+                        req_id,
+                    ),
+                };
                 let _ = out.try_send(reply.to_string());
             });
         }
@@ -3296,7 +3328,11 @@ fn handle_msg(
             // carry the real result rather than a fixed true.
             Ok(reg) => {
                 let stored = set_push_token(hub, device_id, &reg);
-                send(ws, json!({ "t": t, "ok": stored }))?;
+                let mut ack = json!({ "t": t, "ok": stored });
+                if let Some(count) = icon_count::registered(hub, device_id) {
+                    count.write(&mut ack);
+                }
+                send(ws, ack)?;
             }
             Err(e) => send(ws, json!({ "t": t, "ok": false, "error": e }))?,
         },
@@ -3482,8 +3518,7 @@ fn handle_msg(
         // folders are deleted from disk). Also a direct config/disk op;
         // remove_project refuses to delete an original that still has duplicates.
         "remove" => {
-            let name = str_field("name").unwrap_or_default();
-            remove_copy::handle(app, out, device_id, name);
+            remove_copy::handle(app, out, device_id, &v);
         }
         // Rename a project's display label, reusing the desktop's set_project_label
         // (writes the project's own YAML, emits `projects-changed` so the desktop
@@ -3617,7 +3652,7 @@ fn handle_msg(
                 Some(s) => json!({ "t": "actionBgOutput", "ok": true, "found": true,
                     "runId": s.run_id, "project": s.project, "label": s.label,
                     "startedAt": s.started_at, "text": s.text, "running": s.running,
-                    "success": s.success, "error": s.error }),
+                    "success": s.success, "error": s.error, "tests": s.tests, "cwd": s.cwd }),
                 None => {
                     json!({ "t": "actionBgOutput", "ok": true, "found": false, "runId": run_id })
                 }
@@ -3816,13 +3851,16 @@ fn handle_msg(
                             // Enrich each ChangedFile with a `stamp` (a working-tree
                             // fingerprint) so the phone can skip refetching diffs of
                             // files that didn't change between `git-changed` snapshots.
+                            let head = crate::git::git_out(&cwd, &["rev-parse", "--short", "HEAD"])
+                                .unwrap_or_default();
                             let files: Vec<Value> = changed
                                 .iter()
                                 .map(|f| {
                                     let mut o =
                                         serde_json::to_value(f).unwrap_or_else(|_| json!({}));
                                     if let Some(m) = o.as_object_mut() {
-                                        m.insert("stamp".into(), json!(file_stamp(&cwd, &f.path)));
+                                        let stamp = file_stamp(&cwd, &f.path);
+                                        m.insert("stamp".into(), json!(format!("{stamp}-{head}")));
                                     }
                                     o
                                 })
@@ -3949,9 +3987,12 @@ fn handle_msg(
                 })
                 .unwrap_or_default();
             let skip_hooks = v.get("skipHooks").and_then(Value::as_bool).unwrap_or(false);
-            match config::project_root(&project) {
-                Ok((cwd, _)) => {
-                    let r = crate::git::commit_files(&cwd, &message, &files, skip_hooks);
+            let root = commit_parts::picked(&v)
+                .and_then(|parts| config::project_root(&project).map(|(cwd, _)| (cwd, parts)));
+            match root {
+                Ok((cwd, parts)) => {
+                    let r =
+                        crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks);
                     send(ws, commit_reply(&project, r))?;
                 }
                 Err(e) => send(
@@ -4207,8 +4248,10 @@ fn handle_msg(
                         .collect()
                 })
                 .unwrap_or_default();
-            match config::project_root(&project) {
-                Ok((cwd, _)) => {
+            let root = commit_parts::picked(&v)
+                .and_then(|parts| config::project_root(&project).map(|(cwd, _)| (cwd, parts)));
+            match root {
+                Ok((cwd, parts)) => {
                     let (app, out, ask) = (app.clone(), out.clone(), v.clone());
                     std::thread::spawn(move || {
                         let (result, retried) =
@@ -4224,6 +4267,7 @@ fn handle_msg(
                                     files.clone(),
                                     String::new(),
                                     crate::aigen_limit::gen_on(account),
+                                    Some(parts.clone()),
                                 )
                             });
                         let reply = match result {
@@ -5075,10 +5119,16 @@ fn handle_msg(
         }
         "actionPopup" => crate::remote_popup::handle(out, &v, crate::config::popup::View::Popup),
         "actionApp" => crate::remote_popup::handle(out, &v, crate::config::popup::View::App),
-        "gitScanSecrets" | "gitBranchFiles" | "gitBranchDiffs" | "gitPrDiscussion" => {
+        "gitTurnFiles" | "gitTurnDiffs" => last_turn::handle(app, out, t, &v),
+        "envSecrets" | "envSecretSave" | "onePasswordItems" | "onePasswordFields" => {
+            env_secrets::handle(out, t, &v)
+        }
+        "gitScanSecrets" | "gitFileParts" | "gitBranchFiles" | "gitBranchDiffs"
+        | "gitPrDiscussion" => {
             review::handle(out, t, &v)
         }
         "gitIssues" | "gitIssue" => issues::handle(out, t, &v),
+        "mergedCopies" => merged_copies::handle(hub, app, out, &v),
         "startFromIssue" => issue_start::handle(hub, app, out, &v),
         "talkPlan" => talk::plan(out, app, &v),
         "talkRun" => send(ws, talk::run(hub, app, &v))?,
@@ -5707,6 +5757,7 @@ fn apply_push_token(devices: &mut [Device], device_id: &str, reg: &PushRegistrat
             d.push_generate = reg.prefs.generate;
             d.push_signin = reg.prefs.signin;
             d.push_share = reg.prefs.share;
+            d.push_count = reg.prefs.count;
             d.push_projects = reg.projects.clone();
         } else if d.apns_token == reg.token && d.push_platform == reg.platform {
             d.apns_token.clear();
@@ -5812,6 +5863,7 @@ struct PushDevice {
     push_generate: bool,
     push_signin: bool,
     push_share: bool,
+    push_count: bool,
     projects: notify_levels::ProjectLevels,
 }
 
@@ -5842,6 +5894,12 @@ impl PushDevice {
     /// the user as a waiting agent does; only a phone that can show it is told.
     fn wants_share(&self) -> bool {
         self.push_waiting && self.push_share
+    }
+
+    /// Its app icon shows how many agents wait, which only the alerts about them
+    /// can raise.
+    fn counts(&self) -> bool {
+        self.push_waiting && self.push_count
     }
 
     fn wants_automation_in(&self, project: &str, result: &str) -> bool {
@@ -5904,13 +5962,15 @@ struct PushJob {
 /// project on another paired Mac isn't confused with this one. `project` stays
 /// the file name every match keys off; `projectLabel` is what the phone shows,
 /// since a duplicate's file name is an id. `detail` adds what a finish says
-/// (push_detail.rs), its answer cut to fit one push (push_fit.rs).
+/// (push_detail.rs), its answer cut to fit one push (push_fit.rs), and `count` the
+/// number for the phone's app icon.
 fn alert_payload(
     server_id: &str,
     project: &str,
     project_label: &str,
     job: &PushJob,
     detail: &Value,
+    count: Option<icon_count::Count>,
 ) -> String {
     let mut payload = json!({
         "serverId": server_id,
@@ -5930,6 +5990,9 @@ fn alert_payload(
         for (field, value) in fields {
             payload[field] = value.clone();
         }
+    }
+    if let Some(count) = count {
+        count.write(&mut payload);
     }
     push_fit::fit(&mut payload);
     payload.to_string()
@@ -5984,6 +6047,7 @@ fn make_push_device(d: &Device) -> Option<PushDevice> {
         push_generate: d.push_generate,
         push_signin: d.push_signin,
         push_share: d.push_share,
+        push_count: d.push_count,
         projects: d.push_projects.clone(),
     })
 }
@@ -6174,7 +6238,8 @@ fn send_alert_pushes(
             .iter()
             .filter(|(j, _)| dev.wants_in(project, &j.value))
         {
-            let plaintext = alert_payload(server_id, project, project_label, job, detail);
+            let count = icon_count::of(hub, dev);
+            let plaintext = alert_payload(server_id, project, project_label, job, detail, count);
             let Some(blob) = seal_push(&dev.key, plaintext.as_bytes()) else {
                 continue;
             };
@@ -6299,9 +6364,11 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     // Update the dedup map on every event (a transition fact, independent of who's
     // connected): the new/changed entries to alert on, and the keys that vanished
     // and whose delivered notifications now need withdrawing.
-    let (deltas, vanished_keys) = {
+    let (deltas, vanished_keys, stopped_waiting) = {
         let mut seen = hub.inner.push_dedup.lock().unwrap();
-        dedup_status_pushes(&mut seen, project, &plain)
+        let stopped = withdraw::stopped_waiting(&seen, project, &plain);
+        let (deltas, vanished) = dedup_status_pushes(&mut seen, project, &plain);
+        (deltas, vanished, stopped)
     };
     let appeared: Vec<String> = deltas.iter().map(|(key, _, _)| key.clone()).collect();
     hub.inner
@@ -6360,6 +6427,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     if want_clear {
         withdraw::vanished(hub, project, &vanished_keys, &scoped);
     }
+    withdraw::moved_on(hub, project, &stopped_waiting, &scoped, &connected);
     if recipients.is_empty() && deferred_deltas.is_empty() {
         return;
     }
@@ -6606,6 +6674,7 @@ fn deliver_push(
 
 fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     tabs::install(hub, app);
+    icon_count::install(hub, app);
     reminders::install(hub, app);
     todos::install(hub, app);
     queued::install(hub, app);
@@ -8568,6 +8637,7 @@ mod tests {
             generate: true,
             signin: true,
             share: true,
+            count: true,
         };
         let reg = |token: &str| PushRegistration {
             platform: "",
@@ -8703,6 +8773,7 @@ mod tests {
                 push_generate: true,
                 push_signin: true,
                 push_share: true,
+                push_count: true,
                 push_projects: [("blog".to_string(), "off".to_string())].into(),
                 live_updates: true,
                 live_token: String::new(),
@@ -8847,6 +8918,7 @@ mod tests {
             "older phones can't show the recap"
         );
         assert!(!apns.prefs.ci, "older phones can't show CI results");
+        assert!(!apns.prefs.count, "older phones show no count");
 
         // `apnsToken` stays APNs even if it names another platform.
         assert!(push_registration(
@@ -8860,12 +8932,13 @@ mod tests {
             &json!({
                 "t": "pushToken", "platform": "fcm", "token": "cZ1:APA91b-x_y",
                 "env": "production", "key": key,
-                "notify": { "waiting": false, "automationDone": true, "weeklyRecap": true, "ci": true },
+                "notify": { "waiting": false, "automationDone": true, "weeklyRecap": true, "ci": true, "count": true },
             }),
         )
         .unwrap();
         assert!(fcm.prefs.weekly_recap);
         assert!(fcm.prefs.ci);
+        assert!(fcm.prefs.count);
         assert_eq!(fcm.platform, PUSH_PLATFORM_FCM);
         assert_eq!(fcm.token, "cZ1:APA91b-x_y");
         assert_eq!(fcm.env, "", "FCM has no environment");
@@ -9163,6 +9236,7 @@ mod tests {
             "Web App-a1b2c3",
             &job,
             &Value::Null,
+            None,
         ))
         .unwrap();
         assert!(v.get("actions").is_none(), "no answers offered, no key");
@@ -9175,8 +9249,11 @@ mod tests {
             "Web App-a1b2c3",
             &job,
             &detail,
+            Some(icon_count::Count { waiting: 2, at: 5 }),
         ))
         .unwrap();
+        assert!(v.get("waiting").is_none(), "a phone that shows no count");
+        assert_eq!((&done["waiting"], &done["waitingAt"]), (&json!(2), &json!(5)));
         assert_eq!(done["summary"], "Ship it?");
         assert_eq!(done["changes"]["added"], 9);
         assert_eq!(
@@ -9265,6 +9342,7 @@ mod tests {
             push_generate: generate,
             push_signin: false,
             push_share: false,
+            push_count: false,
             projects: [("blog".to_string(), "off".to_string())].into(),
         };
         assert!(dev(true, true).wants_generate_in("web"));
@@ -9292,6 +9370,7 @@ mod tests {
             push_generate: false,
             push_signin: signin,
             push_share: false,
+            push_count: false,
             projects: [("blog".to_string(), "off".to_string())].into(),
         };
         assert!(dev(true, true).wants_signin_in("web"));
@@ -9319,6 +9398,7 @@ mod tests {
             push_generate: false,
             push_signin: false,
             push_share: false,
+            push_count: false,
             projects: Default::default(),
         };
         let jobs = [STATUS_WAITING, STATUS_DONE, STATUS_ERROR];
@@ -9357,6 +9437,7 @@ mod tests {
             push_generate: false,
             push_signin: false,
             push_share: false,
+            push_count: false,
             projects: Default::default(),
         };
 

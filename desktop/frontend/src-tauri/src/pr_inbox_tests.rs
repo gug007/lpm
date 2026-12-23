@@ -91,7 +91,7 @@ fn details_know_whose_pull_request_it_is() {
 fn files_carry_their_hunks_and_say_why_one_has_none() {
     let json = json!([
         {"filename": "src/retry.ts", "status": "modified", "additions": 2, "deletions": 1,
-         "patch": "@@ -1,2 +1,3 @@\n a\n-b\n+c\n+d"},
+         "patch": "@@ -1,2 +1,3 @@\n a\n-b\n+c\n+d", "sha": "5f3e"},
         {"filename": "logo.png", "status": "added", "additions": 0, "deletions": 0},
         {"filename": "big.json", "status": "added", "additions": 90000, "deletions": 0},
         {"filename": "new/name.ts", "previous_filename": "old/name.ts", "status": "renamed",
@@ -103,6 +103,8 @@ fn files_carry_their_hunks_and_say_why_one_has_none() {
     let files = parse_files(&json).unwrap().files;
     assert!(files[0].diff.starts_with("@@ -1,2 +1,3 @@"));
     assert!(!files[0].binary && !files[0].too_big);
+    assert_eq!(files[0].contents.as_deref(), Some("5f3e"));
+    assert_eq!(files[1].contents, None);
     assert!(files[1].binary && !files[1].too_big);
     assert!(files[2].too_big && !files[2].binary);
     assert_eq!(files[3].status, "renamed");

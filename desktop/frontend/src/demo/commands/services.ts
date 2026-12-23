@@ -143,9 +143,10 @@ function withProject(name: unknown, act: (p: Project) => void): null {
 
 export const serviceCommands: CommandMap = {
   start_project: ({ name, profile }) =>
-    withProject(name, (p) =>
-      runOnly(p, withDeps(p, profileServices(p, String(profile ?? ""))), String(profile ?? "")),
-    ),
+    withProject(name, (p) => {
+      if (profile) p.lastProfile = String(profile);
+      runOnly(p, withDeps(p, profileServices(p, String(profile ?? ""))), String(profile ?? ""));
+    }),
   start_project_with_services: ({ name, services }) =>
     withProject(name, (p) => runOnly(p, withDeps(p, services as string[]))),
   stop_project: ({ name }) => withProject(name, (p) => runOnly(p, [])),

@@ -14,6 +14,7 @@ import { useMacChip, type Platform } from "@/lib/use-platform";
 import { BetaTag } from "./beta-tag";
 import { DownloadLink } from "./download-link";
 import { eyebrow, note } from "./download-note";
+import { OlderBuildNote } from "./older-build-note";
 import { OsIcon } from "./os-icon";
 import { OtherDownloads } from "./other-downloads";
 import { SignedNote } from "./signed-note";
@@ -62,6 +63,7 @@ export function RecommendedDownload({
             os={entry.os}
             className="mt-0.5 text-gray-500 dark:text-gray-400"
           />
+          <OlderBuildNote entry={entry} className="mt-1" />
         </div>
         <DownloadLink
           entry={entry}

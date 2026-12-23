@@ -146,7 +146,9 @@ extension DemoServer {
             return Self.demoTold(name, "was stopped", seconds: Int(stopped - run.startedRef))
         }
         guard now - run.startedRef >= run.duration else { return nil }
-        return Self.demoTold(name, "succeeded", seconds: Int(run.duration))
+        return run.testsFailed
+            ? Self.demoTold(name, "failed", seconds: Int(run.duration), why: ": exit code 1")
+            : Self.demoTold(name, "succeeded", seconds: Int(run.duration))
     }
 
     private func demoTell(_ id: String, project: String, body: String, terminal: Bool) {
@@ -158,9 +160,9 @@ extension DemoServer {
               terminal ? "terminal" : "runId": id])
     }
 
-    private static func demoTold(_ name: String, _ how: String, seconds: Int) -> String {
-        guard seconds > 0 else { return "\(name) \(how)." }
+    private static func demoTold(_ name: String, _ how: String, seconds: Int, why: String = "") -> String {
+        guard seconds > 0 else { return "\(name) \(how)\(why)." }
         let took = seconds < 60 ? "\(seconds)s" : "\(seconds / 60)m\(seconds % 60 == 0 ? "" : " \(seconds % 60)s")"
-        return "\(name) \(how) after \(took)."
+        return "\(name) \(how) after \(took)\(why)."
     }
 }

@@ -4,6 +4,7 @@ fn note(path: &str, line: u64, side: &str, body: &str) -> LineNote {
     LineNote {
         path: path.into(),
         line,
+        start_line: None,
         side: side.into(),
         body: body.into(),
     }
@@ -26,6 +27,24 @@ fn a_review_carries_its_verdict_commit_and_line_notes() {
         json!([
             {"path": "src/retry.ts", "line": 18, "side": "RIGHT", "body": "Cap the jitter."},
             {"path": "src/old.ts", "line": 4, "side": "LEFT", "body": "Why remove this?"}
+        ])
+    );
+}
+
+#[test]
+fn a_note_on_several_lines_says_where_it_begins() {
+    let from = |start: u64, line: u64| LineNote {
+        start_line: Some(start),
+        ..note("a.ts", line, "LEFT", "x")
+    };
+    let review = payload("comment", "", "", &[from(3, 5), from(5, 5), from(0, 5)]).unwrap();
+    let whole = json!({"path": "a.ts", "line": 5, "side": "LEFT", "body": "x"});
+    assert_eq!(
+        review["comments"],
+        json!([
+            {"path": "a.ts", "line": 5, "side": "LEFT", "body": "x", "start_line": 3, "start_side": "LEFT"},
+            whole,
+            whole
         ])
     );
 }

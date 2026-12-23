@@ -12,6 +12,7 @@ interface Props {
   projectName: string;
   projectPath: string;
   selected: Set<string>;
+  partial: ReadonlySet<string>;
   onSetSelection: (paths: string[], select: boolean) => void;
 }
 
@@ -23,6 +24,7 @@ export function SideBySideDiffModal({
   projectName,
   projectPath,
   selected,
+  partial,
   onSetSelection,
 }: Props) {
   const [dirtyCount, setDirtyCount] = useState(0);
@@ -39,11 +41,12 @@ export function SideBySideDiffModal({
   const review = useMemo<CommitReview>(
     () => ({
       selected,
+      partial,
       onSetSelection,
       onClose: () => (dirtyCount > 0 ? setConfirmDiscard(true) : onClose()),
       dialogZIndexClassName: "z-[120]",
     }),
-    [selected, onSetSelection, dirtyCount, onClose],
+    [selected, partial, onSetSelection, dirtyCount, onClose],
   );
 
   return (

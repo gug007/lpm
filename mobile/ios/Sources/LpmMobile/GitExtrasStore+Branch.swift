@@ -13,6 +13,15 @@ extension GitExtrasStore {
         key.hasSuffix(branchSuffix) ? String(key.dropLast(branchSuffix.count)) : nil
     }
 
+    /// Every key a project's reviews are under: uncommitted, the last turn's and the branch's.
+    nonisolated static func reviewKeys(_ project: String) -> [String] {
+        [project, turnKey(project), branchKey(project)]
+    }
+
+    nonisolated static func reviewedProject(_ key: String) -> String {
+        branchProject(key) ?? turnProject(key) ?? key
+    }
+
     var canBranchScope: Bool { has(LpmClient.gitBranchDiffFeature) }
 
     func loadBranch(_ project: String) {

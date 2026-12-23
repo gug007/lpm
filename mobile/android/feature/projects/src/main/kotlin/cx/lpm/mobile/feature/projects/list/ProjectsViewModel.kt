@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.allowCopyScripts
@@ -82,8 +83,9 @@ class ProjectsViewModel @Inject constructor(
     private val git: GitStore = session.store()
     private val dialogs: AgentDialogStore = session.store()
     private val icons: LinkIconStore = session.store()
+    private val merged: MergedCopiesStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    private val removing = MutableStateFlow<String?>(null)
+    private val removing = MutableStateFlow<Set<String>>(emptySet())
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
 
@@ -120,10 +122,17 @@ class ProjectsViewModel @Inject constructor(
         buildState(s, linkState, view, p, sections, extras, asks)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectsUiState())
 
-    /** The copy whose Remove is being confirmed: its git status, for the work only it has. */
-    val removal: StateFlow<CopyRemovalCheck?> = combine(removing, git.state) { name, g ->
-        name?.let { CopyRemovalCheck(g.snapshots[it], checking = it in g.loading) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** The copies whose Remove is being confirmed: their git status, for the work only they have. */
+    val removals: StateFlow<Map<String, CopyRemovalCheck>> =
+        combine(removing, git.state) { names, g ->
+            names.associateWith { CopyRemovalCheck(g.snapshots[it], checking = it in g.loading) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** The merged copies the list offers to remove. */
+    val mergedOffer: StateFlow<MergedOffer?> =
+        combine(session.state, projects.state, merged.state) { s, p, m ->
+            MergedOffer.of(p.projects, m).takeIf { s.isReady }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         // Terminal rows are named after their tabs, and only the Mac knows those
@@ -187,6 +196,7 @@ class ProjectsViewModel @Inject constructor(
             ),
             macs = s.macs.map { macChoice(it, s, link, view, extras.shownMachines) },
             demoMode = s.demoMode,
+            linkReady = ready,
             rows = rows,
             pinned = p.pinnedRows(inputs),
             tip = extras.closedTips.firstOpen(listOf(AppTip.ProjectMenu))
@@ -313,16 +323,24 @@ class ProjectsViewModel @Inject constructor(
 
     fun requestLinkIcon(link: AboutLink) = icons.request(link)
 
-    /** Remove was asked for: read the copy's git status for what only it holds. */
-    fun checkRemoval(project: Project) {
-        removing.value = project.name
-        git.load(project.name)
-        projects.loadCopyScripts(project)
+    /** Remove was asked for: read each copy's git status for what only it holds. */
+    fun checkRemoval(copies: List<Project>) {
+        removing.value = copies.map { it.name }.toSet()
+        copies.forEach {
+            git.load(it.name)
+            projects.loadCopyScripts(it)
+        }
     }
 
     fun endRemovalCheck() {
-        removing.value = null
+        removing.value = emptySet()
     }
+
+    fun askMergedCopies() = merged.ask()
+
+    fun dismissMerged(copies: List<Project>) = merged.dismiss(copies)
+
+    fun removeMerged(copies: List<Project>) = merged.remove(copies)
 
     fun moveToFolder(project: Project, folder: String?) = projects.moveProject(project, folder)
 

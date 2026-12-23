@@ -1,0 +1,39 @@
+
+[0m[0m
+[32m  [32m✔[39m[0m[90m top level[0m
+[0m  total[0m
+  [31m  1) adds tax[0m
+  [32m  [32m✔[39m[0m[90m zero[0m
+[0m    with a coupon[0m
+    [31m  2) takes 10% off[0m
+    [36m  - stacks[0m
+
+
+[92m [0m[32m 2 passing[0m[90m (7ms)[0m
+[36m [0m[36m 1 pending[0m
+[31m  2 failing[0m
+
+[0m  1) total
+       adds tax:
+
+      [31mAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+200 !== 210
+[0m
+      [32m+ expected[0m [31m- actual[0m
+
+      [31m-200[0m
+      [32m+210[0m
+      [0m[90m
+      at Context.<anonymous> (test/price.js:3:33)
+      at process.processImmediate (node:internal/timers:574:21)
+[0m
+[0m  2) total
+       with a coupon
+         takes 10% off:
+[0m[31m     Error: no coupon[0m[90m
+      at Context.<anonymous> (test/price.js:5:71)
+      at process.processImmediate (node:internal/timers:574:21)
+[0m
+
+

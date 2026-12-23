@@ -8,18 +8,23 @@ export interface SeedChoice {
   seed: Seed;
   omit: string[];
   selected?: string;
+  // The project that opens with its services running and its agents mid-task.
+  working?: string;
   // One project, shaped by the config a docs page sends it.
   preview?: boolean;
 }
 
 // `?seed=sample` opens the sample workspace (`&omit=a,b` leaves projects out for
-// a tour to add); `?config=preview` a fresh install holding one project for a
+// a tour to add, `&working=a` opens that one with its services running and its
+// agents mid-task); `?config=preview` a fresh install holding one project for a
 // config editor to shape; anything else is a fresh install, which leaves out
 // every project so the folder picker hands them out.
 export function seedFor(params: URLSearchParams): SeedChoice {
   if (params.get("seed") === "sample") {
     const omit = (params.get("omit") ?? "").split(",").filter(Boolean);
-    return { seed: SAMPLE, omit, selected: SAMPLE.projects.find((p) => !omit.includes(p.name))?.name };
+    const working = params.get("working") || undefined;
+    const selected = working ?? SAMPLE.projects.find((p) => !omit.includes(p.name))?.name;
+    return { seed: SAMPLE, omit, selected, working };
   }
   const fresh: SeedChoice = {
     seed: { ...SAMPLE, usage: EMPTY_USAGE, stats: emptyStats, recap: emptyRecap },

@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.Haptic
@@ -77,6 +78,7 @@ class GitChecksViewModelTest {
                 SessionStore.Factory(::AgentLaunchStore),
                 SessionStore.Factory(::ActionsStore),
                 SessionStore.Factory(::GitChecksStore),
+                SessionStore.Factory(::MergedCopiesStore),
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
                 SessionStore.Factory(::PrReviewStore)

@@ -4,10 +4,14 @@
 // merges the moment the last one passes. One wait per checkout, for as long as
 // lpm runs; it ends when it merges, something stops it, or it is cancelled. It
 // follows its pull request by number, so the checkout may move to another
-// branch meanwhile.
+// branch meanwhile. With a fix loop running in the checkout (ci_fix_loop.rs) it
+// waits for that: a failed check is the loop's to fix, and when the loop gives
+// up, the merge goes with it.
+use crate::ci_fix_loop::{cancel_at, passed_on, phase_at};
 use crate::notifychannels::NotificationEvent;
+use crate::pr_merge_rules::{decide, failing, Next, Seen};
 use crate::pull_request::{pull_request_with_merge, PullRequestInfo};
-use crate::pull_request_merge::{held_by_rules, merge, method_flag};
+use crate::pull_request_merge::{merge, method_flag};
 use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
 use serde::Serialize;
@@ -20,13 +24,12 @@ use tauri::Emitter;
 pub const EVENT: &str = "pr-merge-watch";
 
 const POLL_EVERY: Duration = Duration::from_secs(20);
-/// Checks still running after this long are taken to be stuck.
-const GIVE_UP_AFTER: Duration = Duration::from_secs(6 * 60 * 60);
-/// GitHub lists a push's checks a moment after it lands. With none listed for
-/// less than this, they are taken to be on their way, not to have passed.
-const CHECKS_LISTED_WITHIN: Duration = Duration::from_secs(60);
+/// While a fix loop runs only its own end, or the pull request's, is news.
+const POLL_WHILE_FIXING: Duration = Duration::from_secs(60);
 /// `gh` failing this many times in a row (offline, signed out) ends the wait.
 const MAX_MISSES: u32 = 15;
+/// The push watcher reads a failure within this long of the merge that said it.
+const TOLD_FOR: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -39,16 +42,24 @@ pub struct MergeWatch {
     /// Merge past the base branch's rules if they still hold it back once the
     /// checks pass. Only set when GitHub said this person may.
     pub bypass: bool,
+    /// A commit no check runs on isn't merged: whoever armed it was promised
+    /// that the checks would pass first.
+    pub needs_checks: bool,
     /// "waiting", then "merged", "stopped" or "cancelled".
     pub state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub deleted_branch: bool,
+    /// Stopped by a failed check: what a Fix with … agent is told.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix_prompt: Option<String>,
 }
 
 struct Armed {
     id: u64,
     watch: MergeWatch,
+    /// The pull request's newest commit, once it has been read.
+    head: String,
 }
 
 fn armed() -> &'static Mutex<HashMap<String, Armed>> {
@@ -73,6 +84,7 @@ pub fn merge_pull_request_when_ready(
     method: String,
     delete_branch: bool,
     bypass: bool,
+    needs_checks: Option<bool>,
 ) -> Result<(), String> {
     if number == 0 {
         return Err("No pull request to merge".into());
@@ -87,15 +99,18 @@ pub fn merge_pull_request_when_ready(
         method,
         delete_branch,
         bypass,
+        needs_checks: needs_checks.unwrap_or(false),
         state: "waiting",
         reason: None,
         deleted_branch: false,
+        fix_prompt: None,
     };
     let earlier = armed().lock().unwrap().insert(
         cwd.clone(),
         Armed {
             id,
             watch: watch.clone(),
+            head: String::new(),
         },
     );
     let stopped = earlier.and_then(|e| replaced(e.watch, number));
@@ -119,14 +134,40 @@ fn replaced(earlier: MergeWatch, number: u64) -> Option<MergeWatch> {
 
 #[tauri::command]
 pub fn cancel_pull_request_merge(app: AppHandle, cwd: String) {
-    let removed = armed().lock().unwrap().remove(&cwd);
-    if let Some(a) = removed {
-        let cancelled = MergeWatch {
-            state: "cancelled",
-            ..a.watch
-        };
-        tell(&app, &[cancelled]);
+    if let Some(watch) = take(&cwd) {
+        tell_cancelled(&app, watch);
     }
+}
+
+/// Takes the wait armed for the checkout at `path` away, without a word yet.
+pub(crate) fn take(path: &str) -> Option<MergeWatch> {
+    armed().lock().unwrap().remove(path).map(|a| a.watch)
+}
+
+pub(crate) fn tell_cancelled(app: &AppHandle, watch: MergeWatch) {
+    let cancelled = MergeWatch {
+        state: "cancelled",
+        ..watch
+    };
+    tell(app, &[cancelled]);
+}
+
+/// The commits whose failed check stopped a merge lately, which said so.
+fn told() -> &'static Mutex<Vec<(String, Instant)>> {
+    static TOLD: OnceLock<Mutex<Vec<(String, Instant)>>> = OnceLock::new();
+    TOLD.get_or_init(Default::default)
+}
+
+/// Whether a merge says, or just said, that a check failed on `sha`, so the push
+/// watcher needn't say it too.
+pub(crate) fn tells_failure(sha: &str) -> bool {
+    let waiting = armed().lock().unwrap().values().any(|a| a.head == sha);
+    waiting
+        || told()
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(head, at)| head == sha && at.elapsed() < TOLD_FOR)
 }
 
 /// Every window, and every phone showing a project at that checkout, in order.
@@ -143,32 +184,36 @@ pub fn pull_request_merge_watch(cwd: String) -> Option<MergeWatch> {
     armed().lock().unwrap().get(&cwd).map(|a| a.watch.clone())
 }
 
-#[derive(Debug, PartialEq)]
-enum Next {
-    Wait,
-    Merge { head: String, bypass: bool },
-    Merged,
-    Stop(String),
-}
-
 fn follow(app: AppHandle, path: String, id: u64) {
-    let started = Instant::now();
+    let mut waiting_since = Instant::now();
     let mut misses = 0;
-    let mut unlisted_since = None;
+    let mut head = (String::new(), Instant::now());
     loop {
         let Some(watch) = current(&path, id) else {
             return;
         };
-        let next = match pull_request_with_merge(&path, watch.number) {
+        let fixing = phase_at(&path);
+        let pr = pull_request_with_merge(&path, watch.number);
+        // A loop that ended while GitHub answered may have moved the branch on
+        // since: its commit is for the next look.
+        let fixing = fixing.or_else(|| phase_at(&path));
+        if fixing.is_some() {
+            waiting_since = Instant::now();
+        }
+        let next = match &pr {
             Some(pr) => {
                 misses = 0;
-                if !pr.checks.is_empty() {
-                    unlisted_since = None;
+                if pr.merge.head != head.0 {
+                    head = (pr.merge.head.clone(), Instant::now());
+                    note_head(&path, id, &head.0);
                 }
-                let unlisted = pr.checks.is_empty()
-                    && unlisted_since.get_or_insert_with(Instant::now).elapsed()
-                        < CHECKS_LISTED_WITHIN;
-                decide(&pr, &watch, started.elapsed(), unlisted)
+                let seen = Seen {
+                    waited: waiting_since.elapsed(),
+                    head_for: head.1.elapsed(),
+                    settled: passed_on(&path, &head.0),
+                    fixing,
+                };
+                decide(pr, &watch, seen)
             }
             None => {
                 misses += 1;
@@ -183,9 +228,19 @@ fn follow(app: AppHandle, path: String, id: u64) {
             return;
         }
         match next {
-            Next::Wait => sleep_while_current(&path, id, POLL_EVERY),
-            Next::Merged => return finish(&app, &path, id, Ok(false)),
-            Next::Stop(reason) => return finish(&app, &path, id, Err(reason)),
+            Next::Wait => sleep_while_current(&path, id, fixing.is_some()),
+            Next::Merged => {
+                cancel_at(&app, &path);
+                return finish(&app, &path, id, Ok(false), None);
+            }
+            Next::Stop(reason) => {
+                let closed = pr.as_ref().is_some_and(|pr| pr.state == "CLOSED");
+                if closed {
+                    cancel_at(&app, &path);
+                }
+                let fix = pr.filter(|pr| !closed && failing(pr));
+                return finish(&app, &path, id, Err(reason), fix);
+            }
             Next::Merge { head, bypass } => {
                 let result = merge(
                     &path,
@@ -195,8 +250,26 @@ fn follow(app: AppHandle, path: String, id: u64) {
                     watch.delete_branch,
                     bypass,
                 );
-                return finish(&app, &path, id, result);
+                match result {
+                    Err(_) if moved_on(&path, watch.number, &head) => continue,
+                    result => return finish(&app, &path, id, result, None),
+                }
             }
+        }
+    }
+}
+
+/// Whether a refused merge was of a commit that isn't the newest any more: the
+/// new one's checks are to be waited for as well.
+fn moved_on(path: &str, number: u64, head: &str) -> bool {
+    pull_request_with_merge(path, number)
+        .is_some_and(|pr| pr.state == "OPEN" && !pr.merge.head.is_empty() && pr.merge.head != head)
+}
+
+fn note_head(path: &str, id: u64, head: &str) {
+    if let Some(a) = armed().lock().unwrap().get_mut(path) {
+        if a.id == id {
+            a.head = head.to_string();
         }
     }
 }
@@ -209,77 +282,36 @@ fn current(path: &str, id: u64) -> Option<MergeWatch> {
         .map(|a| a.watch.clone())
 }
 
-fn sleep_while_current(path: &str, id: u64, total: Duration) {
+/// Sleeps until the next look, or until a fix loop in the checkout ends or starts.
+fn sleep_while_current(path: &str, id: u64, fixing: bool) {
     let step = Duration::from_secs(1);
+    let total = if fixing {
+        POLL_WHILE_FIXING
+    } else {
+        POLL_EVERY
+    };
     let mut slept = Duration::ZERO;
-    while slept < total && is_current(path, id) {
+    while slept < total && is_current(path, id) && phase_at(path).is_some() == fixing {
         std::thread::sleep(step);
         slept += step;
     }
 }
 
-/// What to do about `pr`, armed as `watch`, `waited` after arming. `unlisted`:
-/// GitHub shows no checks for it yet.
-fn decide(pr: &PullRequestInfo, watch: &MergeWatch, waited: Duration, unlisted: bool) -> Next {
-    match pr.state.as_str() {
-        "MERGED" => return Next::Merged,
-        "CLOSED" => return Next::Stop("The pull request was closed.".into()),
-        _ => {}
-    }
-    let merge = &pr.merge;
-    let base = if merge.base.is_empty() {
-        "its base branch"
-    } else {
-        merge.base.as_str()
-    };
-    if pr.is_draft || merge.state == "DRAFT" {
-        return Next::Stop("It was turned back into a draft.".into());
-    }
-    let failed: Vec<&str> = pr
-        .checks
-        .iter()
-        .filter(|c| c.state == "fail")
-        .map(|c| c.name.as_str())
-        .collect();
-    match failed.as_slice() {
-        [] => {}
-        [one] => return Next::Stop(format!("{one} failed.")),
-        many => return Next::Stop(format!("{} checks failed.", many.len())),
-    }
-    let waiting = unlisted || pr.checks.iter().any(|c| c.state == "pending");
-    if merge.conflicts() {
-        return Next::Stop(format!("It conflicts with {base}."));
-    }
-    let settled =
-        matches!(merge.state.as_str(), "CLEAN" | "HAS_HOOKS" | "UNSTABLE") || held_by_rules(merge);
-    if waiting || !settled {
-        return if waited >= GIVE_UP_AFTER {
-            Next::Stop("Its checks were still running after 6 hours.".into())
-        } else {
-            Next::Wait
-        };
-    }
-    let head = merge.head.clone();
-    if !held_by_rules(merge) {
-        return Next::Merge {
-            head,
-            bypass: false,
-        };
-    }
-    match merge.review.as_str() {
-        "CHANGES_REQUESTED" => Next::Stop("A reviewer asked for changes.".into()),
-        "REVIEW_REQUIRED" => Next::Stop("A review is required before merging.".into()),
-        _ if watch.bypass => Next::Merge { head, bypass: true },
-        _ if merge.state == "BEHIND" => Next::Stop(format!(
-            "The branch is behind {base}. Update it, then merge."
-        )),
-        _ => Next::Stop(format!("The rules on {base} don't allow merging yet.")),
-    }
-}
-
 /// Ends the wait with how it went (Ok: merged, and whether the branch went
-/// too), says so in the app, on connected Macs, and in a banner.
-fn finish(app: &AppHandle, path: &str, id: u64, result: Result<bool, String>) {
+/// too), says so in the app, on connected Macs, and in a banner. `failed` is the
+/// pull request whose failed check stopped it.
+fn finish(
+    app: &AppHandle,
+    path: &str,
+    id: u64,
+    result: Result<bool, String>,
+    failed: Option<PullRequestInfo>,
+) {
+    if let Some(pr) = &failed {
+        let mut told = told().lock().unwrap();
+        told.retain(|(_, at)| at.elapsed() < TOLD_FOR);
+        told.push((pr.merge.head.clone(), Instant::now()));
+    }
     let Some(armed) = ({
         let mut map = armed().lock().unwrap();
         match map.get(path) {
@@ -298,6 +330,7 @@ fn finish(app: &AppHandle, path: &str, id: u64, result: Result<bool, String>) {
         Err(reason) => MergeWatch {
             state: "stopped",
             reason: Some(reason),
+            fix_prompt: failed.and_then(|pr| pr.fix_prompt),
             ..armed.watch
         },
     };

@@ -18,6 +18,9 @@ sealed interface ProjectsDialog {
     /** Removing deletes the duplicate's folder from disk, so it's always confirmed. */
     data class RemoveDuplicate(val project: Project) : ProjectsDialog
 
+    /** The same for the copies the list offered, whose pull requests have merged. */
+    data class RemoveMerged(val projects: List<Project>) : ProjectsDialog
+
     data class Duplicate(val project: Project) : ProjectsDialog
 
     /** The project's About: to read from its row's link icons, to edit from its menu. */

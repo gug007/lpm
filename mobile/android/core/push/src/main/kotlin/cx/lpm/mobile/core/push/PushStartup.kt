@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
  * Push, once the app has loaded its stored keys: the channels, the token, the
  * registration with every Mac, the agents-at-work card, lpm Link on the watch, the
  * banners for another agent starting to wait and for a command it was asked to tell
- * the end of while the app is open, and withdrawing
+ * the end of while the app is open, the prompts kept while a Mac was away, and withdrawing
  * what the live Mac's projects say is over — a backstop for withdrawals that never
  * arrived (a stopped app gets no FCM).
  */
@@ -36,6 +36,7 @@ class PushStartup @Inject constructor(
     private val headsUp: WaitingHeadsUpNotifier,
     private val tellWhen: TellWhenNotifier,
     private val reminders: DefaultAgentReminders,
+    private val prompts: KeptPromptsPublisher,
     private val watch: WatchFeed,
     private val session: MacSession,
     @param:ApplicationScope private val scope: CoroutineScope
@@ -48,6 +49,7 @@ class PushStartup @Inject constructor(
         headsUp.start()
         tellWhen.start()
         watch.start()
+        prompts.start()
         scope.launch {
             session.store<ProjectsStore>().state
                 .map { it.projects }

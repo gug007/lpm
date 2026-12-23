@@ -10,16 +10,16 @@ import { useAppStore } from "./store/app";
  *  Fix with …, Try again with the same message, and Commit without hooks. */
 export function showCommitHookToast(
   id: ToastId,
-  run: { projectName: string; message: string; paths: string[]; failure: HookFailure },
+  run: { projectName: string; message: string; paths: string[]; partial: ReadonlySet<string>; failure: HookFailure },
   retry: (skipHooks: boolean) => void,
 ): void {
-  const { projectName, message, paths, failure } = run;
+  const { projectName, message, paths, partial, failure } = run;
   const fix = preferredFixOption(fixTabs(projectName));
   const again = { label: retryLabel(failure), onClick: () => retry(false) };
   const fixAction = fix
     ? {
         label: `Fix with ${fix.label}`,
-        onClick: () => startFix(projectName, fix, commitHookPrompt(failure, { message, files: paths })),
+        onClick: () => startFix(projectName, fix, commitHookPrompt(failure, { message, files: paths, partial })),
       }
     : undefined;
   toast.error(hookHeadline(failure), {

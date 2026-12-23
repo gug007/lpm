@@ -12,8 +12,8 @@ import { InstallStepsList } from "./install-steps-list";
 
 const RELEASES_PREFIX = `${REPO_URL}/releases/`;
 
-// Download buttons point at /releases/latest/download/<file> and the checksum
-// list at /releases/download/<tag>/<file>; both end in the build's file name.
+// Download links point at /releases/download/<tag>/<file>, or without release
+// data at /releases/latest/download/<file>; both end in the build's file name.
 function downloadedEntry(target: EventTarget | null): DownloadEntry | undefined {
   const link = target instanceof Element ? target.closest("a[href]") : null;
   if (!(link instanceof HTMLAnchorElement)) return undefined;

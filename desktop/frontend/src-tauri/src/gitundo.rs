@@ -1,5 +1,6 @@
 use crate::git::git_out;
 use crate::githook::Stopped;
+use crate::gitparts::PickedParts;
 use serde::Serialize;
 
 #[derive(Serialize, Debug)]
@@ -77,15 +78,17 @@ pub fn git_amend_commit(
     files: Vec<String>,
     hash: String,
 ) -> Result<(), String> {
-    amend_files(&cwd, &message, &files, &hash, false).map_err(Stopped::into_message)
+    amend_picked(&cwd, &message, &files, &[], &hash, false).map_err(Stopped::into_message)
 }
 
-/// The amend behind `git_amend_commit`; `skip_hooks` passes `--no-verify`, and
+/// The amend behind `git_amend_commit`, with only some changes of the files in
+/// `parts`; `skip_hooks` passes `--no-verify`, and
 /// a hook that stops it is told apart from other errors.
-pub(crate) fn amend_files(
+pub(crate) fn amend_picked(
     cwd: &str,
     message: &str,
     files: &[String],
+    parts: &[PickedParts],
     hash: &str,
     skip_hooks: bool,
 ) -> Result<(), Stopped> {
@@ -100,21 +103,10 @@ pub(crate) fn amend_files(
     if !files.is_empty() {
         crate::gitconflict::check_commit(cwd, files)?;
     }
-    let removals = crate::gitstage::Removals::staged(cwd);
-    git_out(cwd, &["reset", "-q", "HEAD"])?;
-    let amended = removals
-        .add(cwd, files)
-        .map_err(|e| Stopped::Other(format!("staging files: {e}")))
-        .and_then(|()| {
-            crate::githook::commit(
-                cwd,
-                &["commit", "--amend", "-m", message],
-                skip_hooks,
-                files,
-            )
-        });
-    removals.keep(cwd, files);
-    amended
+    let args = ["commit", "--amend", "-m", message];
+    crate::gitstage::commit_only(cwd, files, parts, &args, skip_hooks, || {
+        git_out(cwd, &["reset", "-q", "HEAD"]).map(|_| ())
+    })
 }
 
 #[cfg(test)]

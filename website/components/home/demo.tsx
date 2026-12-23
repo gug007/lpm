@@ -346,6 +346,7 @@ function DemoStage({
               placeholder={(load) => (
                 <DemoSkeleton
                   load={load}
+                  working={script.working}
                   status={
                     <DemoLoadStatus
                       load={load}
@@ -377,6 +378,7 @@ function DemoStage({
             >
               <DemoSkeleton
                 load={NOT_LOADING}
+                working={script.working}
                 status={<DemoLoadStatus load={NOT_LOADING} />}
               />
             </div>
@@ -407,7 +409,7 @@ export type PageDemo = {
 // straight after it, with the steps underneath and no heading of its own.
 export function DemoSection({
   tour = HOME_TOUR,
-  heading = "Start a project, then hand it to Claude Code or Codex — one click each",
+  heading = "Claude Code and Codex at work, next to your dev servers",
   blurb = "Click a step to run it, or anything in the window. It all runs in your browser.",
   lesson = "lpm-in-3-minutes",
   clip,

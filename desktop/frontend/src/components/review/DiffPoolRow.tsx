@@ -1,24 +1,38 @@
 import { memo } from "react";
 import { useStore } from "zustand";
 import { STATUS_DISPLAY, DEFAULT_STATUS } from "../ChangedFilesTree";
+import { isSourceImage } from "../fileMedia";
 import { DirtyDot } from "../treeRow";
 import { DiffConflictBanner } from "./DiffConflictBanner";
 import { BinaryFilePlaceholder } from "./BinaryFilePlaceholder";
+import { isChangedImage, type ImageReview } from "./changedImage";
 import { EMPTY_ROW, type DiffRowsStore } from "./diffPoolRows";
+import { ImageDiff } from "./ImageDiff";
+import { useImageDiffWay } from "./imageDiffWay";
 import { isPathEditable, type ReviewMode } from "./reviewSource";
+import { SvgViewToggle } from "./SvgViewToggle";
+import { ViewedToggle } from "./ViewedToggle";
 
 export type ConflictResolution = "overwrite" | "theirs" | "dismiss";
 
 interface DiffPoolRowProps {
   path: string;
   status: string;
+  oldPath?: string;
   mode: ReviewMode;
+  // Where a changed picture's two versions are read from.
+  images: ImageReview;
   excluded: boolean;
+  // Ticked off, which folds the file away.
+  viewed: boolean;
+  changedSinceViewed: boolean;
   store: DiffRowsStore;
   frameRef: (el: HTMLDivElement | null) => void;
   bodyRef: (el: HTMLDivElement | null) => void;
   onSave: (path: string) => void;
   onResolve: (path: string, kind: ConflictResolution) => void;
+  // Absent where files aren't ticked off.
+  onToggleViewed?: (path: string) => void;
 }
 
 // One changed-file row. It reads its own height/reveal/dirty state from the
@@ -28,18 +42,27 @@ interface DiffPoolRowProps {
 function DiffPoolRowInner({
   path,
   status,
+  oldPath,
   mode,
+  images,
   excluded,
+  viewed,
+  changedSinceViewed,
   store,
   frameRef,
   bodyRef,
   onSave,
   onResolve,
+  onToggleViewed,
 }: DiffPoolRowProps) {
   const row = useStore(store, (s) => s.rows[path]) ?? EMPTY_ROW;
   const { dirty, binary, tooLarge, theirs, height } = row;
   const editable = isPathEditable(mode, status, binary || tooLarge);
   const { dot } = STATUS_DISPLAY[status] ?? DEFAULT_STATUS;
+  const svg = isSourceImage(path) && !binary && !tooLarge;
+  const svgPicture = useImageDiffWay((s) => svg && s.svgPicture);
+  const picture = svgPicture || ((binary || tooLarge) && isChangedImage(path));
+  const body = <div ref={bodyRef} className="relative w-full" style={{ minHeight: height }} />;
   return (
     <div
       data-path={path}
@@ -72,6 +95,15 @@ function DiffPoolRowInner({
             Save
           </button>
         )}
+        {svg && !viewed && <SvgViewToggle />}
+        {onToggleViewed && (
+          <ViewedToggle
+            path={path}
+            viewed={viewed}
+            changedSince={changedSinceViewed}
+            onToggle={() => onToggleViewed(path)}
+          />
+        )}
       </div>
       {theirs !== undefined && (
         <DiffConflictBanner
@@ -81,17 +113,27 @@ function DiffPoolRowInner({
           onDismiss={() => onResolve(path, "dismiss")}
         />
       )}
-      {binary || tooLarge ? (
+      {!viewed && (binary || tooLarge) && !picture && (
         <div className="py-6">
           <BinaryFilePlaceholder
             path={path}
             message={tooLarge ? "File too large to diff" : undefined}
           />
         </div>
-      ) : (
-        // The diff's full height: its editor is a window over it, out of flow.
-        <div ref={bodyRef} className="relative w-full" style={{ minHeight: height }} />
       )}
+      {/* The diff's full height: its editor is a window over it, out of flow.
+          Behind a picture it stays where it is, taking no room. */}
+      {!viewed &&
+        !binary &&
+        !tooLarge &&
+        (svg ? (
+          <div inert={svgPicture} className={svgPicture ? "h-0 overflow-hidden" : undefined}>
+            {body}
+          </div>
+        ) : (
+          body
+        ))}
+      {!viewed && picture && <ImageDiff review={images} path={path} status={status} oldPath={oldPath} />}
     </div>
   );
 }

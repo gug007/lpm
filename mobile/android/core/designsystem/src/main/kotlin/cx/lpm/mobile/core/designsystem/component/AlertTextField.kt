@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
@@ -41,6 +42,7 @@ fun AlertTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     focused: Boolean = true,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     onSubmit: (() -> Unit)? = null
 ) {
     val focus = remember { FocusRequester() }
@@ -66,6 +68,7 @@ fun AlertTextField(
         textStyle = style,
         singleLine = true,
         cursorBrush = SolidColor(colors.tint),
+        visualTransformation = visualTransformation,
         keyboardOptions = if (onSubmit != null) {
             keyboardOptions.copy(imeAction = ImeAction.Done)
         } else {

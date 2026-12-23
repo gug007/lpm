@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.data.git.GitExtrasState
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -22,6 +23,7 @@ import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.ui.diff.DiffLine
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.promptDiff
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.data.CommitDraft
 import cx.lpm.mobile.feature.git.data.DiffGapsState
 import cx.lpm.mobile.feature.git.data.DiffGapsStore
@@ -56,20 +58,18 @@ import kotlinx.coroutines.launch
  * lives in [ReviewDraftsStore], so leaving the screen keeps it.
  */
 private data class ReviewLocal(
-    val folds: Folds = Folds(),
+    val folds: Map<ReviewScope, Folds> = emptyMap(),
     // The draft as it stood when the Mac was asked for a message: a reply that lands
     // after the user typed is dropped, so their text wins.
     val draftAtGenerate: String? = null,
     val autoDraftTried: Boolean = false,
     val focus: String? = null,
-    val scope: ReviewScope = ReviewScope.Uncommitted,
-    val branchFolds: Folds = Folds()
+    val scope: ReviewScope = ReviewScope.Uncommitted
 ) {
-    fun withFolds(scope: ReviewScope, change: (Folds) -> Folds) = if (scope == ReviewScope.Branch) {
-        copy(branchFolds = change(branchFolds))
-    } else {
-        copy(folds = change(folds))
-    }
+    fun foldsIn(scope: ReviewScope) = folds[scope] ?: Folds()
+
+    fun withFolds(scope: ReviewScope, change: (Folds) -> Folds) =
+        copy(folds = folds + (scope to change(foldsIn(scope))))
 }
 
 /**
@@ -97,24 +97,24 @@ class GitReviewViewModel @AssistedInject constructor(
     private val drafts: ReviewDraftsStore? = session?.store()
     private val extras: GitExtrasStore? = session?.store()
     private val checks: GitChecksStore? = session?.store()
-    private val branchKey = GitExtrasStore.branchKey(project)
+    private val keys = mapOf(
+        ReviewScope.Uncommitted to project,
+        ReviewScope.LastTurn to GitExtrasStore.turnKey(project),
+        ReviewScope.Branch to GitExtrasStore.branchKey(project)
+    )
     private val local = MutableStateFlow(ReviewLocal())
     private val gaps: DiffGapsStore? = session?.store()
-    private val parses = DiffParses(viewModelScope, parseDispatcher) { path, fits ->
-        gaps?.shown(GitDiffKey(project, path), fits)
+    private val parses = keys.mapValues { (_, key) ->
+        DiffParses(viewModelScope, parseDispatcher) { path, fits ->
+            gaps?.shown(GitDiffKey(key, path), fits)
+        }
     }
-    private val branchParses = DiffParses(viewModelScope, parseDispatcher) { path, fits ->
-        gaps?.shown(GitDiffKey(branchKey, path), fits)
-    }
-    private val scopeKey: String get() = if (local.value.scope ==
-        ReviewScope.Branch
-    ) {
-        branchKey
-    } else {
-        project
-    }
+    private val scopeKey: String get() = keys.getValue(local.value.scope)
 
     private val aiLimits = AILimitSource(session, project)
+
+    /** The changed pictures the list shows. */
+    val pictures = ChangedPictures(prefs, project) { session }
 
     /** The project as the projects list names it, for the confirmations. */
     val projectLabel: String
@@ -127,7 +127,10 @@ class GitReviewViewModel @AssistedInject constructor(
     val secrets = SecretCheck(project, extras, drafts)
 
     /** The commit sheet's answers to a git hook that stopped the commit. */
-    val hook = CommitHookCheck(project, git, extras) { draft.message.trim() to selectedPaths }
+    val hook = CommitHookCheck(project, git, extras, drafts) { pending(push = false) }
+
+    /** The commit sheet's ticks on one file's changes. */
+    val picking = CommitPicking(project, git, extras, drafts, parseDispatcher)
 
     /** The comments on the changes' lines, and sending them to an agent. */
     val comments = ReviewCommenting(
@@ -159,10 +162,10 @@ class GitReviewViewModel @AssistedInject constructor(
                 ?.distinctUntilChanged() ?: flowOf(null)
         ) { t, pr -> t to pr },
         combine(local, comments.view, gaps?.state ?: flowOf(DiffGapsState()), ::Triple),
-        combine(parses.parsed, branchParses.parsed) { p, bp -> p to bp },
+        combine(parses.map { (scope, each) -> each.parsed.map { scope to it } }) { it.toMap() },
         combine(wrap, away, ::Pair)
-    ) { (g, d, e), (t, pr), (l, c, gaps), (p, bp), (w, away) ->
-        build(g, d, e, t, pr, l, c, ReviewAdditions(c.state.byKey, gaps), p, bp, w, away)
+    ) { (g, d, e), (t, pr), (l, c, gaps), p, (w, away) ->
+        build(g, d, e, t, pr, l, c, ReviewAdditions(c.state.byKey, gaps), p, w, away)
     }
         .stateIn(
             viewModelScope,
@@ -172,14 +175,14 @@ class GitReviewViewModel @AssistedInject constructor(
 
     init {
         git?.let { store ->
-            follow(store, project, parses)
-            follow(store, branchKey, branchParses)
+            keys.forEach { (scope, key) -> follow(store, key, parses.getValue(scope)) }
             viewModelScope.launch {
                 store.state.map { it.commitTick[project] to it.snapshots[project]?.branch }
                     .distinctUntilChanged().drop(1).collect {
                         if (local.value.scope == ReviewScope.Branch) extras?.loadBranch(project)
                     }
             }
+            viewModelScope.launch { followTurn(store) }
             viewModelScope.launch {
                 store.state.map { it.generatedMessage[project] }.distinctUntilChanged()
                     .filterNotNull().collect { message ->
@@ -207,18 +210,31 @@ class GitReviewViewModel @AssistedInject constructor(
         }
         // A file changed again since it was viewed opens back up.
         drafts?.let { store ->
-            viewModelScope.launch {
-                store.state.map { it.changedSinceViewed[project] }.distinctUntilChanged()
-                    .filterNotNull()
-                    .collect { changed ->
-                        local.update {
-                            it.withFolds(ReviewScope.Uncommitted) { f ->
-                                f.copy(collapsed = f.collapsed - changed.keys)
+            keys.forEach { (scope, key) ->
+                viewModelScope.launch {
+                    store.state.map { it.changedSinceViewed[key] }.distinctUntilChanged()
+                        .filterNotNull()
+                        .collect { changed ->
+                            local.update {
+                                it.withFolds(scope) { f ->
+                                    f.copy(collapsed = f.collapsed - changed.keys)
+                                }
                             }
                         }
-                    }
+                }
             }
         }
+    }
+
+    /** The Last Turn scope keeps up with a turn still going, and hears when it's over. */
+    private suspend fun followTurn(store: GitStore) {
+        val agents = session?.store<ProjectsStore>()?.state?.map { s ->
+            s.projects.firstOrNull { it.name == project }?.statusEntries?.map { it.value }
+        } ?: flowOf(null)
+        combine(store.state.map { it.changeTick[project] }, agents, ::Pair)
+            .distinctUntilChanged().drop(1).collect {
+                if (local.value.scope == ReviewScope.LastTurn) extras?.loadTurn(project)
+            }
     }
 
     /** [into] parses the diffs kept under [key], with the gaps opened in them. */
@@ -251,8 +267,7 @@ class GitReviewViewModel @AssistedInject constructor(
         l: ReviewLocal,
         c: CommentsView,
         additions: ReviewAdditions,
-        parsed: Map<String, ParsedDiff>,
-        branchParsed: Map<String, ParsedDiff>,
+        parsed: Map<ReviewScope, Map<String, ParsedDiff>>,
         wrap: Boolean,
         away: Boolean
     ): GitReviewUiState {
@@ -262,45 +277,55 @@ class GitReviewViewModel @AssistedInject constructor(
             d = d,
             e = e,
             terminals = t.terminals[project].orEmpty(),
-            folds = l.folds,
-            listed = l.scope != ReviewScope.Branch,
+            folds = l.foldsIn(ReviewScope.Uncommitted),
+            listed = l.scope == ReviewScope.Uncommitted,
             focus = l.focus,
-            parsed = parsed,
+            parsed = parsed[ReviewScope.Uncommitted].orEmpty(),
             additions = additions,
             wrap = wrap,
             canDiscardFiles = git?.canDiscardFiles == true,
             canResolveConflicts = git?.canResolveConflicts == true,
+            canCommitParts = extras?.canCommitParts == true,
             away = away
         )
         val branch = e.branchScopes[project]
         val ready = base.copy(
-            scopeAvailable = extras?.canBranchScope == true && g.snapshots[project]?.isRepo == true,
+            scopes = if (g.snapshots[project]?.isRepo == true) scopes() else emptyList(),
             scope = l.scope,
+            turnFiles = e.turns[project]?.files?.size,
             branchFiles = branch?.files?.size,
             branchBase = branch?.base.orEmpty(),
             openPr = openPr,
             comments = comments.bar(c.state, t),
             commentHint = !c.commented
         )
-        if (l.scope != ReviewScope.Branch) return ready
-        return branchReviewState(
-            ready,
-            project,
-            g,
-            d,
-            e,
-            l.branchFolds,
-            branchParsed,
-            additions
-        )
+        val folds = l.foldsIn(l.scope)
+        val shown = parsed[l.scope].orEmpty()
+        return when (l.scope) {
+            ReviewScope.Uncommitted -> ready
+
+            ReviewScope.LastTurn -> {
+                val now = System.currentTimeMillis() / 1_000
+                turnReviewState(ready, project, g, d, e, folds, shown, additions, now)
+            }
+
+            ReviewScope.Branch ->
+                branchReviewState(ready, project, g, d, e, folds, shown, additions)
+        }
     }
 
-    private val selectedPaths: List<String>
-        get() {
-            val deselected = draft.deselected
-            val files = git?.state?.value?.snapshots?.get(project)?.files.orEmpty()
-            return files.map { it.path }.filterNot { it in deselected }
-        }
+    /** What the Mac can review; Uncommitted alone needs no switch. */
+    private fun scopes(): List<ReviewScope> = buildList {
+        add(ReviewScope.Uncommitted)
+        if (extras?.canTurnScope == true) add(ReviewScope.LastTurn)
+        if (extras?.canBranchScope == true) add(ReviewScope.Branch)
+    }
+
+    private fun pending(push: Boolean): PendingCommit {
+        val changed = git?.state?.value?.snapshots?.get(project)?.files.orEmpty()
+        val (files, picks) = draft.contents(changed)
+        return PendingCommit(draft.message.trim(), files, push, picks)
+    }
 
     /**
      * The screen came up: follow the working tree while it's open. The watch only
@@ -323,12 +348,10 @@ class GitReviewViewModel @AssistedInject constructor(
     }
 
     fun load() {
-        if (local.value.scope ==
-            ReviewScope.Branch
-        ) {
-            extras?.loadBranch(project)
-        } else {
-            git?.load(project)
+        when (local.value.scope) {
+            ReviewScope.Uncommitted -> git?.load(project)
+            ReviewScope.LastTurn -> extras?.loadTurn(project)
+            ReviewScope.Branch -> extras?.loadBranch(project)
         }
     }
 
@@ -338,10 +361,10 @@ class GitReviewViewModel @AssistedInject constructor(
         delay(REFRESH_HOLD_MS)
     }
 
-    /** The switch at the top: the Branch scope loads what the branch changed. */
+    /** The switch at the top: the other scopes load what the last turn or the branch changed. */
     fun setScope(scope: ReviewScope) {
         local.update { it.copy(scope = scope) }
-        if (scope == ReviewScope.Branch) extras?.loadBranch(project)
+        if (scope != ReviewScope.Uncommitted) load()
     }
 
     /** A file came into view: fetch its diff if nothing has yet. */
@@ -357,17 +380,18 @@ class GitReviewViewModel @AssistedInject constructor(
     }
 
     fun toggleSelected(path: String) {
-        drafts?.updateDraft(project) {
-            val deselected = it.deselected
-            it.copy(deselected = if (path in deselected) deselected - path else deselected + path)
-        }
+        drafts?.updateDraft(project) { it.toggle(path) }
     }
 
     /** "Select All" / "Deselect All" in the commit sheet. */
     fun selectAll(selected: Boolean) {
         val paths = git?.state?.value?.snapshots?.get(project)?.files.orEmpty().map { it.path }
         drafts?.updateDraft(project) {
-            it.copy(deselected = if (selected) emptySet() else paths.toSet())
+            it.copy(
+                deselected = if (selected) emptySet() else paths.toSet(),
+                picks = emptyMap(),
+                moved = emptySet()
+            )
         }
     }
 
@@ -421,10 +445,10 @@ class GitReviewViewModel @AssistedInject constructor(
     /** [retry] sends it again after a Claude limit, on another account, agent or model. */
     fun generateMessage(retry: AIRetry? = null) {
         val store = git ?: return
-        val paths = selectedPaths
-        if (paths.isEmpty() || project in store.state.value.generatingMessage) return
+        val asked = pending(push = false)
+        if (asked.paths.isEmpty() || project in store.state.value.generatingMessage) return
         local.update { it.copy(draftAtGenerate = draft.message) }
-        store.genMessage(project, paths, retry)
+        store.genMessage(project, asked.files, asked.picks, retry)
     }
 
     fun dismissAILimit() {
@@ -439,18 +463,18 @@ class GitReviewViewModel @AssistedInject constructor(
      */
     fun commitOpened() {
         if (local.value.autoDraftTried || draft.message.isNotBlank()) return
-        if (selectedPaths.isEmpty()) return
+        if (pending(push = false).paths.isEmpty()) return
         if (project in git?.state?.value?.generatingMessage.orEmpty()) return
         local.update { it.copy(autoDraftTried = true) }
         generateMessage()
     }
 
     fun commit() {
-        extras?.commit(project, draft.message.trim(), selectedPaths, push = false)
+        extras?.commit(project, pending(push = false))
     }
 
     fun commitAndPush() {
-        extras?.commit(project, draft.message.trim(), selectedPaths, push = true)
+        extras?.commit(project, pending(push = true))
     }
 
     fun dismissOpError() {

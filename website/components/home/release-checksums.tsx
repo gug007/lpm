@@ -65,7 +65,10 @@ export function ReleaseChecksums({
               >
                 {asset.label} ({asset.architecture})
               </TrackedAssetLink>
-              <span className="text-[11px]">{formatSize(asset.size)}</span>
+              <span className="text-[11px]">
+                {asset.tag !== release.tag && `${asset.tag} · `}
+                {formatSize(asset.size)}
+              </span>
             </dt>
             <dd className="mt-1 break-all font-mono text-[10px]">{asset.sha256}</dd>
           </div>

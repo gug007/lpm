@@ -1,5 +1,5 @@
 // The internal/auth package: signing, verification and key rotation. Every
-// transcript, diff and action in this project is about these four files, so
+// transcript, diff and action in this project is about these files, so
 // they live apart from the project's scaffolding.
 export const AUTH_PACKAGE: Record<string, string> = {
   "internal/auth/keys.go": `package auth
@@ -104,6 +104,50 @@ func (m *Manager) unexpired(now time.Time) []signingKey {
 		}
 	}
 	return kept
+}
+`,
+  "internal/auth/rotation_test.go": `package auth
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+type memoryStore struct{ keys []signingKey }
+
+func (s *memoryStore) Put(_ context.Context, keys []signingKey) error {
+	s.keys = keys
+	return nil
+}
+
+var start = time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+
+func rotate(t *testing.T, m *Manager, now time.Time) string {
+	t.Helper()
+	if err := m.Rotate(context.Background(), now); err != nil {
+		t.Fatal(err)
+	}
+	return m.activeKID
+}
+
+func TestRotateKeepsTheOutgoingKey(t *testing.T) {
+	m := &Manager{store: &memoryStore{}}
+	old := rotate(t, m, start)
+	rotate(t, m, start.Add(time.Hour))
+	if _, ok := m.keys.ByID(old); !ok {
+		t.Error("the outgoing key was dropped, want it kept for its grace window")
+	}
+}
+
+func TestGraceWindowIncludesItsLastMoment(t *testing.T) {
+	m := &Manager{store: &memoryStore{}, graceWindow: time.Hour}
+	old := rotate(t, m, start)
+	rotate(t, m, start)
+	rotate(t, m, start.Add(time.Hour))
+	if _, ok := m.keys.ByID(old); !ok {
+		t.Errorf("%d keys after an hour, want the outgoing key until its hour is over", len(m.keys))
+	}
 }
 `,
   "internal/auth/jwt.go": `package auth

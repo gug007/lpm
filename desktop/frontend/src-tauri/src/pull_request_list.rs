@@ -4,6 +4,7 @@
 //! GitHub only.
 use crate::pr_worktree::Checkouts;
 use crate::pull_request::{checks_from_rollup, gh_out};
+use crate::pull_stacks::{places, Link, StackPlace};
 use crate::ttl_cache::TtlCache;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -14,7 +15,7 @@ use std::time::Duration;
 const FRESH: Duration = Duration::from_secs(30);
 
 const QUERY: &str = "\
-fragment Pull on PullRequest{number title url isDraft createdAt headRefName isCrossRepository \
+fragment Pull on PullRequest{number title url isDraft createdAt headRefName baseRefName isCrossRepository \
 changedFiles additions deletions \
 author{login} reviewThreads(first:100){nodes{isResolved}} \
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename \
@@ -50,6 +51,8 @@ pub struct ProjectPull {
     pub url: String,
     pub author: String,
     pub branch: String,
+    /// The branch it merges into.
+    pub base: String,
     pub is_draft: bool,
     pub from_fork: bool,
     /// Unix seconds.
@@ -64,6 +67,9 @@ pub struct ProjectPull {
     pub mine: bool,
     /// The project, this one or a copy of it, that has its branch checked out.
     pub checked_out_in: Option<String>,
+    /// Where it stands among the ones built on one another.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stack: Option<StackPlace>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Clone)]
@@ -193,7 +199,20 @@ fn parse(json: &str) -> Result<ProjectPulls, String> {
     add(&data.requested.nodes, |p| p.review_requested = true);
     add(&data.mine.nodes, |p| p.mine = true);
     add(&open.nodes, |_| {});
-    let pulls: Vec<ProjectPull> = pulls.into_values().rev().collect();
+    let mut pulls: Vec<ProjectPull> = pulls.into_values().rev().collect();
+    let links: Vec<Link> = pulls
+        .iter()
+        .map(|p| Link {
+            number: p.number,
+            branch: &p.branch,
+            base: &p.base,
+            from_fork: p.from_fork,
+        })
+        .collect();
+    let mut stacks = places(&links);
+    for pull in &mut pulls {
+        pull.stack = stacks.remove(&pull.number);
+    }
     Ok(ProjectPulls {
         problem: None,
         total: open.total_count.max(pulls.len() as u64),
@@ -221,6 +240,7 @@ fn pull_of(node: &Value) -> Option<ProjectPull> {
             .unwrap_or("ghost")
             .to_string(),
         branch: text("/headRefName").to_string(),
+        base: text("/baseRefName").to_string(),
         is_draft: flag("/isDraft"),
         from_fork: flag("/isCrossRepository"),
         created_at: chrono::DateTime::parse_from_rfc3339(text("/createdAt"))
@@ -237,6 +257,7 @@ fn pull_of(node: &Value) -> Option<ProjectPull> {
         review_requested: false,
         mine: false,
         checked_out_in: None,
+        stack: None,
     })
 }
 

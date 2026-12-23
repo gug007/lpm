@@ -1,9 +1,10 @@
 import type { SeedAction, SeedProject, SeedService } from "../types";
 import { claudeAction, codexAction } from "./agents";
-import type { ChangeSpec } from "./changes";
+import { replaced, type ChangeSpec } from "./changes";
 import { DAY, HOUR, WATCH_T0, WATCH_T1, WEEK } from "./clock";
 import { defineProject } from "./define";
 import { MOBILE_APP_FILES } from "./mobile-app-files";
+import { ICON_AFTER, ICON_BEFORE, LOGO_AFTER, LOGO_BEFORE } from "./pictures";
 
 const SERVICES: SeedService[] = [
   {
@@ -163,6 +164,8 @@ const CHANGES: ChangeSpec[] = [
      marginTop: 16,
      borderRadius: 12,`,
   },
+  { path: "assets/icon.png", status: "modified", diff: replaced(ICON_BEFORE, ICON_AFTER) },
+  { path: "assets/logo.svg", status: "modified", diff: replaced(LOGO_BEFORE, LOGO_AFTER) },
 ];
 
 export const MOBILE_APP: SeedProject = defineProject({

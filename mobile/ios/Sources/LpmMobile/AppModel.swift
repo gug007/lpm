@@ -219,6 +219,7 @@ final class AppModel {
     // so composer drafts survive leaving/re-entering a terminal. Not observed here:
     // each store is observed individually by its composer.
     @ObservationIgnored private var composerStores: [String: ComposerStore] = [:]
+    @ObservationIgnored let outbox = PromptOutbox()
     // Read-aloud playback. Held here rather than in a view so speech keeps going
     // after leaving the screen that started it.
     @ObservationIgnored let speech = SpeechStore()
@@ -261,6 +262,9 @@ final class AppModel {
         didSet { persistNotifyPrefs(); syncPushRegistration() }
     }
     var notifyCi: Bool = AppModel.loadBoolPref(AppModel.notifyCiKey) {
+        didSet { persistNotifyPrefs(); syncPushRegistration() }
+    }
+    var notifyCount: Bool = AppModel.loadBoolPref(AppModel.notifyCountKey) {
         didSet { persistNotifyPrefs(); syncPushRegistration() }
     }
     // How much each project is heard about: "waiting" (only when it needs you) or
@@ -448,6 +452,7 @@ final class AppModel {
     var gitChecks = GitChecksStore()
     // The review's extras: secrets, branch scope, PR review, check logs, saves.
     var gitExtras = GitExtrasStore()
+    var envSecrets = EnvSecretStore()
     // Reviewing pull requests from the phone (`model.prReview`), same split.
     var prReview = PrReviewStore()
     // Comments on a project's changes for its agent (`model.reviewComments`), same split.
@@ -468,6 +473,8 @@ final class AppModel {
     var todos = TodosStore()
     // Prompts waiting on the Mac for their tab's agent to finish (`model.queued`).
     var queued = QueuedPromptsStore()
+    // The Mac's copies whose pull request has merged (`model.mergedCopies`).
+    var mergedCopies = MergedCopiesStore()
     // Site icons for the About links on project rows.
     var linkIcons = LinkIconStore()
     // The other machines saved here, while the list shows them all.
@@ -577,6 +584,7 @@ final class AppModel {
         gitHistory.model = self
         gitChecks.model = self
         gitExtras.model = self
+        envSecrets.model = self
         prReview.model = self
         reviewComments.model = self
         agentDialogs.model = self
@@ -587,11 +595,13 @@ final class AppModel {
         tellWhen.model = self
         todos.model = self
         queued.model = self
+        mergedCopies.model = self
         linkIcons.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
                                 platform: platform)
         }
+        pushRegistrar.onCount = { [weak self] localId, count in self?.noteIconCount(count, of: localId) }
         machineImporter.requestMachines = { [weak self] in
             guard let self, case .ready = self.connection else { return }
             self.client?.requestMachines()
@@ -1245,6 +1255,8 @@ final class AppModel {
         for removed in gone {
             Keychain.delete(for: removed)
             PushRegistrar.forget(removed)
+            outbox.forget(removed)
+            MergedCopiesStore.forget(removed)
             link.snapshots.remove(removed)
             link.agentTabs.remove(removed)
             link.reach[removed] = nil
@@ -1592,6 +1604,9 @@ final class AppModel {
         gitExtras.handleConnectionReset()
         gitExtras = GitExtrasStore()
         gitExtras.model = self
+        envSecrets.handleConnectionReset()
+        envSecrets = EnvSecretStore()
+        envSecrets.model = self
         prReview.handleConnectionReset()
         prReview = PrReviewStore()
         prReview.model = self
@@ -1614,6 +1629,8 @@ final class AppModel {
         todos.model = self
         queued = QueuedPromptsStore()
         queued.model = self
+        mergedCopies = MergedCopiesStore()
+        mergedCopies.model = self
         linkIcons = LinkIconStore()
         linkIcons.model = self
         copyScripts = [:]
@@ -1686,6 +1703,7 @@ final class AppModel {
                              notifyAutomationError: payload.automationError,
                              notifyWeeklyRecap: payload.weeklyRecap,
                              notifyCi: payload.ci,
+                             notifyCount: payload.count,
                              notifyProjects: payload.projects)
     }
 
@@ -1706,6 +1724,7 @@ final class AppModel {
             automationError: notifyEnabled && notifyAutomationError,
             weeklyRecap: notifyEnabled && notifyWeeklyRecap,
             ci: notifyEnabled && notifyCi,
+            count: countsOnIcon,
             projects: notifyEnabled ? notifyProjectLevels : [:],
             live: liveActivitiesEnabled,
             liveStart: liveStartToken)
@@ -1763,6 +1782,7 @@ final class AppModel {
     static let notifyAutomationErrorKey = "lpm.notify.automation.error"
     static let notifyWeeklyRecapKey = "lpm.notify.weeklyRecap"
     static let notifyCiKey = "lpm.notify.ci"
+    static let notifyCountKey = "lpm.notify.count"
     static let notifyProjectsKey = "lpm.notify.projects"
     static let liveActivitiesKey = "lpm.notify.liveActivity"
 
@@ -1785,6 +1805,7 @@ final class AppModel {
         d.set(notifyAutomationError, forKey: Self.notifyAutomationErrorKey)
         d.set(notifyWeeklyRecap, forKey: Self.notifyWeeklyRecapKey)
         d.set(notifyCi, forKey: Self.notifyCiKey)
+        d.set(notifyCount, forKey: Self.notifyCountKey)
     }
 
     // Terminal wiring used by TerminalScreen. Every screen subscribes on open, so
@@ -2564,8 +2585,21 @@ final class AppModel {
     func composerStore(for id: String, project: String, label: String) -> ComposerStore {
         if let s = composerStores[id] { return s }
         let s = ComposerStore(termId: id, project: project, label: label, model: self)
+        s.waiting = waitingPrompts(terminal: id, project: project)
         composerStores[id] = s
         return s
+    }
+
+    /// A kept prompt reached its Mac, or left for the project's drafts.
+    func composerDropped(_ prompt: UUID) {
+        for store in composerStores.values { store.waiting.removeAll { $0.id == prompt } }
+    }
+
+    /// A kept prompt won't go by itself any more.
+    func composerStopped(_ prompt: UUID) {
+        for store in composerStores.values {
+            if let index = store.waiting.firstIndex(where: { $0.id == prompt }) { store.waiting[index].expired = true }
+        }
     }
 
     /// Hand what was typed for a tab to the tab lpm reopened in its place.
@@ -2688,6 +2722,7 @@ final class AppModel {
         gitHistory.handleConnectionReset()
         gitChecks.handleConnectionReset()
         gitExtras.handleConnectionReset()
+        envSecrets.handleConnectionReset()
         prReview.handleConnectionReset()
         fileFetches.handleConnectionReset()
         agentDialogs.handleConnectionReset()
@@ -2927,6 +2962,7 @@ final class AppModel {
         wireGitHistory(c)
         wireGitChecks(c)
         wireGitExtras(c)
+        wireEnvSecrets(c)
         wirePrReview(c)
         wireAgentDialogs(c)
         wireGitDiscardFiles(c)
@@ -2939,6 +2975,7 @@ final class AppModel {
         wireAbout(c)
         wireCopyPorts(c)
         wireCopyScripts(c)
+        wireMergedCopies(c)
         wireUndoTurn(c)
         wireMcpServers(c)
         wireRevealTab(c)
@@ -3074,7 +3111,7 @@ final class AppModel {
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)
         }
-        c.onApnsToken = { [weak self, weak c] ok in
+        c.onApnsToken = { [weak self, weak c] ok, _ in
             guard let self else { return }
             guard ok else {
                 print("apns: server rejected token registration")

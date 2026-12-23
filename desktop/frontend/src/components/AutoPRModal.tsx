@@ -54,6 +54,8 @@ interface AutoPRModalProps {
   ai: AutoPRAIParams | null;
   onClose: () => void;
   onChanged: () => void;
+  /** The pull request is open, and nobody called it off on the way. */
+  onOpened?: (opened: AutoPRResult) => void;
 }
 
 type Phase = "running" | "done" | "failed" | "canceled";
@@ -76,6 +78,7 @@ export function AutoPRModal({
   ai,
   onClose,
   onChanged,
+  onOpened,
 }: AutoPRModalProps) {
   const host = useGitHost(projectPath, open);
   const words = forgeWords(host?.kind);
@@ -213,6 +216,7 @@ export function AutoPRModal({
       if (!alive()) return;
       setResult(res);
       setPhase("done");
+      if (!cancelRef.current) onOpened?.(res);
     } catch (err) {
       onChanged();
       if (!alive()) return;

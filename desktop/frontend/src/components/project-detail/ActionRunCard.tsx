@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, CircleAlert, CircleStop, Copy, Loader2, RotateCcw, Square, X } from "lucide-react";
+import { Check, CircleAlert, CircleStop, Copy, Loader2, RotateCcw, Square, X } from "lucide-react";
 import { AnsiLine } from "../AnsiLine";
 import { failureText } from "../backgroundRunToastText";
 import { copyToClipboard } from "../../copyToClipboard";
 import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { useSecondsClock } from "../../hooks/useSecondsClock";
 import type { ActionRunCapture } from "../../hooks/actionRunCapture";
+import { openingTab, type ReportTab, type TestFailure } from "../../testReport";
 import { FixWithAgentButton } from "../FixWithAgentButton";
 import { actionFailurePrompt } from "./actionFailurePrompt";
+import { RunCardExpandToggle } from "./RunCardExpandToggle";
 import {
   RUN_CARD_AUTO_CLOSE_MS,
   RUN_CARD_WIDTH,
@@ -17,6 +19,9 @@ import {
   runState,
   type RunCardPlacement,
 } from "./runCardPlacement";
+import { TestFailures } from "./test-report/TestFailures";
+import { TestPasses } from "./test-report/TestPasses";
+import { TestReportTabs } from "./test-report/TestReportTabs";
 
 interface ActionRunCardProps {
   label: string;
@@ -35,6 +40,12 @@ interface ActionRunCardProps {
   large?: boolean;
   // Where a failed run can be handed to an agent, and the command it ran.
   fix?: { projectName: string; cmd?: string };
+  // The run was of the tests that failed the time before.
+  failedOnly?: boolean;
+  // Runs only the tests that failed, with the command their report gives.
+  onRunFailed?: (rerun: string) => void;
+  // Opens a failed test's file at its line.
+  onOpenFailure?: (failure: TestFailure) => void;
 }
 
 const SMALL_BUTTON =
@@ -54,6 +65,9 @@ export function ActionRunCard({
   onStop,
   large = false,
   fix,
+  failedOnly = false,
+  onRunFailed,
+  onOpenFailure,
 }: ActionRunCardProps) {
   const { lines, done, dropped, endedAt } = useSyncExternalStore(run.subscribe, run.snapshot);
   const now = useSecondsClock(done !== null);
@@ -61,6 +75,9 @@ export function ActionRunCard({
   const [expanded, setExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [copied, flashCopied] = useConfirmFlash();
+  const [pickedTab, setPickedTab] = useState<ReportTab | null>(null);
+  const tests = done?.tests;
+  const tab = tests ? (pickedTab ?? openingTab(tests, done.success)) : "output";
   const outputRef = useRef<HTMLDivElement>(null);
   const drainRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -82,7 +99,7 @@ export function ActionRunCard({
   useEffect(() => {
     const el = outputRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [lines, expanded]);
+  }, [lines, expanded, tab]);
 
   const autoClose = done?.success === true && !hovered && !expanded;
   useEffect(() => {
@@ -124,6 +141,14 @@ export function ActionRunCard({
     failed: `Failed after ${took}`,
   }[state];
 
+  const boxHeight = expanded ? (large ? "max-h-[70vh]" : "max-h-[50vh]") : large ? "max-h-80" : tests ? "max-h-52" : "max-h-36";
+  const listClass = `mx-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] ${boxHeight}`;
+  const canRunFailed = !!tests?.rerun && !!onRunFailed;
+  // Next to Run failed only, a narrow card has room for its icon alone.
+  const copyShort = canRunFailed && !large;
+  const copyLabel = copied ? "Copied" : "Copy output";
+  const toggle = <RunCardExpandToggle expanded={expanded} onToggle={() => setExpanded((v) => !v)} />;
+
   return (
     <div
       data-action-run-card
@@ -147,7 +172,10 @@ export function ActionRunCard({
           )}
         </span>
         <span className="min-w-0 truncate text-[12.5px] font-semibold text-[var(--text-primary)]">{label}</span>
-        <span className="shrink-0 text-[11.5px] tabular-nums text-[var(--text-muted)]">{status}</span>
+        <span className="shrink-0 text-[11.5px] tabular-nums text-[var(--text-muted)]">
+          {status}
+          {failedOnly && " · failed only"}
+        </span>
         <button
           type="button"
           onClick={onClose}
@@ -157,27 +185,44 @@ export function ActionRunCard({
           <X size={13} />
         </button>
       </div>
-      {state === "failed" && done?.error && (
+      {state === "failed" && done?.error && !tests?.failures.length && (
         <div className="break-words px-3 pb-2 text-[11px] leading-snug text-[var(--accent-red)]">
           {failureText(done.error, lines.length > 0)}
         </div>
       )}
-      <div
-        ref={outputRef}
-        className={`mx-3 select-text overflow-y-auto rounded-lg bg-[var(--terminal-bg)] px-2.5 py-2 font-mono leading-relaxed text-[var(--terminal-fg)] ${
-          large ? "text-[12px]" : "text-[10.5px]"
-        } ${expanded ? (large ? "max-h-[70vh]" : "max-h-[50vh]") : large ? "max-h-80" : "max-h-36"}`}
-      >
-        {dropped ? (
-          <div className="text-[var(--text-muted)]">{dropped.toLocaleString()} earlier lines not shown</div>
-        ) : null}
-        {lines.length === 0 ? (
-          <span className="text-[var(--text-muted)]">{state === "running" ? "Waiting for output…" : "No output"}</span>
-        ) : (
-          output
-        )}
-      </div>
-      <div className="flex items-center gap-1.5 px-3 pb-2.5 pt-2">
+      {tests && (
+        <TestReportTabs report={tests} tab={tab} onPick={setPickedTab}>
+          {toggle}
+        </TestReportTabs>
+      )}
+      {tests && tab === "failed" && (
+        <TestFailures
+          failures={tests.failures}
+          note={tests.failuresNote}
+          onOpen={onOpenFailure}
+          full={expanded}
+          className={listClass}
+        />
+      )}
+      {tests && tab === "passed" && <TestPasses passes={tests.passes} note={tests.passesNote} className={listClass} />}
+      {tab === "output" && (
+        <div
+          ref={outputRef}
+          className={`mx-3 select-text overflow-y-auto rounded-lg bg-[var(--terminal-bg)] px-2.5 py-2 font-mono leading-relaxed text-[var(--terminal-fg)] ${
+            large ? "text-[12px]" : "text-[10.5px]"
+          } ${boxHeight}`}
+        >
+          {dropped ? (
+            <div className="text-[var(--text-muted)]">{dropped.toLocaleString()} earlier lines not shown</div>
+          ) : null}
+          {lines.length === 0 ? (
+            <span className="text-[var(--text-muted)]">{state === "running" ? "Waiting for output…" : "No output"}</span>
+          ) : (
+            output
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5 pt-2">
         {fix && state === "failed" && (
           <FixWithAgentButton
             projectName={fix.projectName}
@@ -198,19 +243,23 @@ export function ActionRunCard({
             Run again
           </button>
         )}
-        <button type="button" onClick={() => void copyOutput()} disabled={lines.length === 0} className={SMALL_BUTTON}>
-          {copied ? <Check size={12} className="text-[var(--accent-green)]" /> : <Copy size={12} />}
-          {copied ? "Copied" : "Copy output"}
-        </button>
+        {canRunFailed && (
+          <button type="button" onClick={() => onRunFailed(tests.rerun!)} className={SMALL_BUTTON}>
+            Run failed only
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="ml-auto inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          onClick={() => void copyOutput()}
+          disabled={lines.length === 0}
+          aria-label={copyLabel}
+          title={copyShort ? copyLabel : undefined}
+          className={`${SMALL_BUTTON} ${copyShort ? "self-stretch" : ""}`}
         >
-          {expanded ? "Show less" : "Show more"}
-          <ChevronDown size={12} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
+          {copied ? <Check size={12} className="text-[var(--accent-green)]" /> : <Copy size={12} />}
+          {!copyShort && copyLabel}
         </button>
+        {!tests && toggle}
       </div>
       {state === "passed" && (
         <div className="h-0.5 bg-[var(--border)]">

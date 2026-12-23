@@ -5,6 +5,7 @@
 // rebuilt from the panes' service labels on every read. Remote projects run each pane
 // through ssh (see config::ssh_command_line). Deferred to Phase 4b: port
 // pollers/forwards and the unix-socket status server.
+use crate::envsecret::{self, Read};
 use crate::rt::AppHandle;
 use crate::{config, sessions};
 use std::collections::{HashMap, HashSet};
@@ -76,15 +77,33 @@ impl ServiceState {
     }
 }
 
-/// Build (cmd, cwd, env) tuples for the given service names, in order.
-fn tuples_for(info: &config::SpawnInfo, names: &[String]) -> Vec<sessions::ServiceTuple> {
+/// Build (cmd, cwd, env) tuples for the given service names, in order. One in
+/// `deferred` gets its line when it's let go (readiness.rs).
+fn tuples_for(
+    info: &config::SpawnInfo,
+    names: &[String],
+    deferred: &HashSet<String>,
+) -> Result<Vec<sessions::ServiceTuple>, String> {
     names
         .iter()
         .map(|n| {
             let s = info.services.get(n).cloned().unwrap_or_default();
-            (n.clone(), s.cmd, s.cwd, s.env)
+            if deferred.contains(n) {
+                return Ok((n.clone(), s.cmd, s.cwd, s.env));
+            }
+            let (env, cmd) = envsecret::service_line(info, n, &s, Read::Kept)?;
+            Ok((n.clone(), cmd, s.cwd, env))
         })
         .collect()
+}
+
+/// Reads the secrets these services need, so one that can't be read stops the
+/// start before it has touched anything.
+fn secrets_ready(info: &config::SpawnInfo, names: &[String]) -> Result<(), String> {
+    let services = names
+        .iter()
+        .filter_map(|n| info.services.get(n).map(|s| (n.as_str(), &s.env)));
+    envsecret::ready(services, Read::Now)
 }
 
 pub fn run_state_from_session<'a>(
@@ -231,14 +250,16 @@ fn start_session(
     info: &config::SpawnInfo,
     services: &[String],
 ) -> Result<(), String> {
+    secrets_ready(info, services)?;
     crate::copy_reinstall::reinstall_before_start(name)?;
     clear_runs(name);
     let gate = crate::readiness::gate(&info.services, services, &[]);
     let deferred = gate.as_ref().map(|g| g.deferred()).unwrap_or_default();
+    let tuples = tuples_for(info, services, &deferred)?;
     if let Err(e) = sessions::start_project_services_gated(
         &info.session,
         &info.root,
-        &tuples_for(info, services),
+        &tuples,
         ssh_of(info),
         &deferred,
     ) {
@@ -320,6 +341,7 @@ pub fn start_project(
     let services = config::expand_service_deps(&info.services, &services)?;
     crate::ports::ensure_own_ports(&info.services, &services)?;
     start_session(&app, &state, &name, &info, &services)?;
+    crate::lastprofile::remember(&name, &profile, &info.profiles);
     state.set(
         &name,
         RunState {
@@ -452,13 +474,15 @@ fn do_set_service_running(
         // splitting a pane for each in dependency order (the target last).
         let want = config::expand_service_deps(&info.services, &[service_name.to_string()])?;
         let missing: Vec<String> = want.into_iter().filter(|s| !running.contains(s)).collect();
+        secrets_ready(&info, &missing)?;
         let gate = crate::readiness::gate(&info.services, &missing, &running);
+        let deferred = gate.as_ref().map(|g| g.deferred()).unwrap_or_default();
         sessions::split_session_services(
             &info.session,
             &info.root,
-            &tuples_for(&info, &missing),
+            &tuples_for(&info, &missing, &deferred)?,
             ssh_of(&info),
-            &gate.as_ref().map(|g| g.deferred()).unwrap_or_default(),
+            &deferred,
         )?;
         crate::dailyping::step(crate::dailyping::Step::Service);
         if let Some(gate) = gate {
@@ -558,7 +582,7 @@ pub(crate) fn restart_crashed(
         .iter()
         .position(|s| s == &due.service)
         .ok_or_else(|| "that service is not running".to_string())?;
-    rerun_service_at(app, &info, &running, idx)
+    rerun_service_at(app, &info, &running, idx, Read::Kept)
 }
 
 /// Run the `idx`-th running service's command again in its pane because someone
@@ -572,7 +596,7 @@ fn restart_service_at(
     if let Some(service) = running.get(idx) {
         crate::autorestart::forget(&info.file_name, service);
     }
-    rerun_service_at(app, info, running, idx)
+    rerun_service_at(app, info, running, idx, Read::Now)
 }
 
 /// Run the `idx`-th running service's command again in its pane, stopping
@@ -583,6 +607,7 @@ fn rerun_service_at(
     info: &config::SpawnInfo,
     running: &[String],
     idx: usize,
+    secrets: Read,
 ) -> Result<(), String> {
     let svc_name = running
         .get(idx)
@@ -593,14 +618,8 @@ fn rerun_service_at(
         PaneLookup::Gone => return Err(format!("service {svc_name:?} is not running")),
         PaneLookup::Unidentifiable => return Err(unidentifiable_pane_error(svc_name)),
     };
-    sessions::restart_service_pane(
-        &pane_id,
-        &info.root,
-        &svc.cwd,
-        &svc.env,
-        &svc.cmd,
-        ssh_of(info),
-    )?;
+    let (env, cmd) = envsecret::service_line(info, svc_name, &svc, secrets)?;
+    sessions::restart_service_pane(&pane_id, &info.root, &svc.cwd, &env, &cmd, ssh_of(info))?;
     watch_restart(app, info, svc_name);
     Ok(())
 }

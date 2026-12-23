@@ -10,6 +10,7 @@ import { branchPull } from "./pullRequest";
 import { addProject, freeName, project, projectAt, projects, type Project } from "./state";
 
 const CHECKOUT_MS = 1400;
+const REVIEW_MS = 700;
 
 const urlOf = (number: number) => `https://github.com/acme/saas-app/pull/${number}`;
 
@@ -61,8 +62,20 @@ function pullOf(from: Project | undefined, number: unknown): SeedOpenPull {
 }
 
 function changes({ cwd, number }: Record<string, unknown>): PullChanges {
-  const { files } = pullOf(projectAt(String(cwd)), number);
-  return { base: "main", head: `pull-${number}`, files: files.map(({ path, status }) => ({ path, status })) };
+  const { files, mine = false } = pullOf(projectAt(String(cwd)), number);
+  return { base: "main", head: `pull-${number}`, files: files.map(({ path, status }) => ({ path, status })), mine };
+}
+
+async function submitReview({ cwd, number }: Record<string, unknown>): Promise<void> {
+  const pull = pullOf(projectAt(String(cwd)), number);
+  await new Promise((done) => setTimeout(done, REVIEW_MS));
+  pull.reviewRequested = false;
+}
+
+/** Both sides of a file the pull request changes. */
+export function pullChange(cwd: unknown, head: string, path: string) {
+  const { files } = pullOf(projectAt(String(cwd)), head.replace("pull-", ""));
+  return files.find((f) => f.path === path);
 }
 
 /** Both sides of each file, for the `head` that `changes` named. */
@@ -92,7 +105,7 @@ async function copyOnto({ name: source, number }: Record<string, unknown>, workt
     branches: [{ name: branch, ageMs: pull.ageMs }, ...copy.git.branches],
     pr: isDraft
       ? undefined
-      : { number: pull.number, title, url: urlOf(pull.number), base: "main", checks: [], passAfterMs: 0 },
+      : { number: pull.number, title, url: urlOf(pull.number), base: pull.stack?.base ?? "main", checks: [], passAfterMs: 0 },
   };
   giveSlot(copy);
   addProject(copy);
@@ -105,6 +118,7 @@ const duplicateOnto = (args: Record<string, unknown>) => copyOnto(args, false);
 export const pullsCommands: CommandMap = {
   project_pull_requests: list,
   pull_request_changes: changes,
+  submit_pull_request_review: submitReview,
   duplicate_onto_pull_request: duplicateOnto,
   start_duplicate_onto_pull_request: duplicateOnto,
   check_out_pull_request: checkOut,

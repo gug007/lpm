@@ -2,6 +2,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ActionInputsModal } from "./ActionInputsModal";
 import { ActionRunCard } from "./ActionRunCard";
 import type { ProjectActionsModals } from "../../hooks/useProjectActions";
+import { openTestFile } from "../../openTestFile";
 
 interface ModalsProps {
   projectName: string;
@@ -43,7 +44,10 @@ export function Modals({ projectName, actionModals }: ModalsProps) {
           startedAt={running.shown.startedAt}
           onClose={running.onClose}
           onRunAgain={running.onRunAgain}
-          fix={{ projectName, cmd: running.shown.action.cmd }}
+          fix={{ projectName, cmd: running.shown.failedOnly ?? running.shown.action.cmd }}
+          failedOnly={running.shown.failedOnly !== undefined}
+          onRunFailed={running.onRunFailed}
+          onOpenFailure={(failure) => void openTestFile(projectName, failure, running.shown?.action.cwd)}
         />
       )}
     </>

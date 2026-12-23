@@ -49,13 +49,14 @@ internal fun ReviewOverlayContent(
     when (val overlay = state.overlay ?: return) {
         ReviewOverlay.Skeleton -> ReviewSkeleton(modifier)
 
-        ReviewOverlay.Unreachable, ReviewOverlay.BranchUnreachable -> Centered(modifier) {
+        ReviewOverlay.Unreachable, ReviewOverlay.TurnUnreachable,
+        ReviewOverlay.BranchUnreachable -> Centered(modifier) {
             EmptyState(
                 title = stringResource(
-                    if (overlay == ReviewOverlay.Unreachable) {
-                        R.string.git_review_unreachable
-                    } else {
-                        R.string.git_branch_unreachable
+                    when (overlay) {
+                        ReviewOverlay.TurnUnreachable -> R.string.git_turn_unreachable
+                        ReviewOverlay.BranchUnreachable -> R.string.git_branch_unreachable
+                        else -> R.string.git_review_unreachable
                     }
                 ),
                 icon = painterResource(DesignR.drawable.ic_wifi_off),
@@ -106,6 +107,13 @@ internal fun ReviewOverlayContent(
                 }
             )
         }
+
+        ReviewOverlay.TurnNothing -> Message(
+            stringResource(R.string.git_turn_nothing),
+            DesignR.drawable.ic_auto_awesome,
+            stringResource(R.string.git_turn_nothing_message),
+            modifier
+        )
 
         ReviewOverlay.BranchNothing -> Message(
             stringResource(R.string.git_branch_nothing),

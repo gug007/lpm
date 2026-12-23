@@ -28,7 +28,8 @@ data class WaitingPr(
     val deletions: Int,
     val changedFiles: Int,
     val isDraft: Boolean,
-    val checks: PrChecks
+    val checks: PrChecks,
+    val stack: PrStack? = null
 ) {
     companion object {
         fun parse(o: JsonObject): WaitingPr? {
@@ -41,7 +42,27 @@ data class WaitingPr(
                 deletions = o.int("deletions") ?: 0,
                 changedFiles = o.int("changedFiles") ?: 0,
                 isDraft = o.bool("isDraft") ?: false,
-                checks = PrChecks.of(o.string("checks"))
+                checks = PrChecks.of(o.string("checks")),
+                stack = o.obj("stack")?.let(PrStack::parse)
+            )
+        }
+    }
+}
+
+/**
+ * Where a pull request stands among the open ones built on one another: [place] is 1 for
+ * the one to merge first, [on] the one it's built on (null for the first), [base] the
+ * branch it merges into. The Mac leaves it out for one that stands alone, and an older Mac
+ * for all of them.
+ */
+data class PrStack(val place: Int, val of: Int, val on: Int?, val base: String) {
+    companion object {
+        fun parse(o: JsonObject): PrStack? {
+            return PrStack(
+                place = o.int("place") ?: return null,
+                of = o.int("of") ?: return null,
+                on = o.int("on"),
+                base = o.string("base").orEmpty()
             )
         }
     }
@@ -125,7 +146,9 @@ data class PrFile(
     val diff: String,
     val binary: Boolean,
     val truncated: Boolean,
-    val tooBig: Boolean
+    val tooBig: Boolean,
+    /** Names what the file holds; null from a Mac that doesn't say. */
+    val contents: String? = null
 ) {
     val name: String get() = path.substringAfterLast('/')
     val directory: String get() = if ('/' in path) path.substringBeforeLast('/') else ""
@@ -142,7 +165,8 @@ data class PrFile(
                 diff = o.string("diff").orEmpty(),
                 binary = o.bool("binary") ?: false,
                 truncated = o.bool("truncated") ?: false,
-                tooBig = o.bool("tooBig") ?: false
+                tooBig = o.bool("tooBig") ?: false,
+                contents = o.string("contents")
             )
         }
     }

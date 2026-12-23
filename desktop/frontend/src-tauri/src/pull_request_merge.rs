@@ -40,18 +40,21 @@ impl Default for RepoSettings {
 }
 
 impl RepoSettings {
-    /// The methods GitHub offers for this repository, in the order its merge
-    /// button lists them.
     fn methods(&self) -> Vec<&'static str> {
-        [
-            ("merge", self.merge_commit_allowed),
-            ("squash", self.squash_merge_allowed),
-            ("rebase", self.rebase_merge_allowed),
-        ]
+        methods(
+            self.merge_commit_allowed,
+            self.squash_merge_allowed,
+            self.rebase_merge_allowed,
+        )
+    }
+}
+
+/// The methods a repository allows, in the order GitHub's merge button lists them.
+pub(crate) fn methods(merge: bool, squash: bool, rebase: bool) -> Vec<&'static str> {
+    [("merge", merge), ("squash", squash), ("rebase", rebase)]
         .into_iter()
         .filter_map(|(method, allowed)| allowed.then_some(method))
         .collect()
-    }
 }
 
 fn cache() -> &'static Mutex<HashMap<String, (RepoSettings, Instant)>> {

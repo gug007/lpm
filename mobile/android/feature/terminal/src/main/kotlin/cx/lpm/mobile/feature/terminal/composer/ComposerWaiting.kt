@@ -1,7 +1,9 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.data.link.QueuedAction
+import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.KeptPrompt
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -11,8 +13,8 @@ import kotlinx.coroutines.launch
 /**
  * A prompt sent while the Mac wasn't connected. It waits above the composer, as a
  * Start or Stop waits on its project, and goes in once the Mac sends the terminal's
- * screen again; after [QueuedAction.LIFETIME_MS] it stops waiting. Kept in step with
- * iOS's `WaitingPrompt`.
+ * screen again; after [QueuedAction.LIFETIME_MS] it stops waiting, an agent's after
+ * [KeptPrompt.LIFETIME_MS]. Kept in step with iOS's `WaitingPrompt`.
  */
 data class WaitingPrompt(
     val text: String,
@@ -20,8 +22,19 @@ data class WaitingPrompt(
     val expired: Boolean = false,
     val id: String = UUID.randomUUID().toString(),
     /** The to-do it is, if any, which runs once it goes in. */
-    val todo: String? = null
-)
+    val todo: String? = null,
+    /** It's an agent's, kept on the phone ([KeptPromptsStore]). */
+    val kept: Boolean = false
+) {
+    internal constructor(prompt: KeptPrompt) : this(
+        text = prompt.text,
+        queuedAt = prompt.queuedAt,
+        expired = prompt.failure != null,
+        id = prompt.id,
+        todo = prompt.todo,
+        kept = true
+    )
+}
 
 /**
  * Sends the terminal's waiting prompts, oldest first, once the Mac sends its screen
@@ -32,11 +45,15 @@ data class WaitingPrompt(
 internal class ComposerWaiting(
     private val store: ComposerStore?,
     private val terminals: TerminalsStore?,
-    private val termId: String,
+    private val kept: KeptPromptsStore?,
+    private val target: ComposerTarget,
     private val scope: CoroutineScope,
     private val linkReady: () -> Boolean,
     private val onSent: (String) -> Unit
 ) {
+    private val termId = target.termId
+    private val project = target.project
+
     init {
         terminals?.let { t ->
             scope.launch {
@@ -46,12 +63,28 @@ internal class ComposerWaiting(
                 }
             }
         }
+        if (store != null && kept != null) {
+            scope.launch {
+                kept.prompts(termId, project).collect { list ->
+                    store.update { s ->
+                        val here = s.waiting.filterNot { it.kept }
+                        s.copy(
+                            waiting = (here + list.map(::WaitingPrompt)).sortedBy {
+                                it.queuedAt
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /** A send that couldn't go out now: true when it waits for the Mac instead. */
     fun queueIfAway(text: String, todo: String? = null): Boolean {
         val store = store ?: return false
         if (terminals?.promptCanWait(termId) != true) return false
+        val shell = ComposerShell.runsAsShell(terminals.state.value.cli(target), text)
+        if (!shell && kept?.keep(text, termId, project, target.label, todo) == true) return true
         val prompt = WaitingPrompt(text, store.now(), todo = todo)
         store.update { it.copy(waiting = it.waiting + prompt) }
         armExpiry(store, prompt.id)
@@ -62,6 +95,7 @@ internal class ComposerWaiting(
     fun edit(id: String) {
         val store = store ?: return
         val prompt = store.current.waiting.firstOrNull { it.id == id } ?: return
+        if (prompt.kept && kept?.take(id) != true) return
         drop(store, id)
         if (store.current.text.isNotBlank()) store.newTab()
         store.setText(prompt.text)
@@ -70,6 +104,7 @@ internal class ComposerWaiting(
 
     fun retry(id: String) {
         val store = store ?: return
+        val again = store.current.waiting.firstOrNull { it.id == id } ?: return
         store.update { s ->
             s.copy(
                 waiting = s.waiting.map {
@@ -77,7 +112,7 @@ internal class ComposerWaiting(
                 }
             )
         }
-        armExpiry(store, id)
+        if (again.kept) kept?.retry(id) else armExpiry(store, id)
         send()
     }
 
@@ -86,7 +121,9 @@ internal class ComposerWaiting(
     private fun send() {
         val store = store ?: return
         while (true) {
-            val prompt = store.current.waiting.firstOrNull { !it.expired } ?: return
+            val prompt = store.current.waiting.firstOrNull {
+                !it.expired && !(it.kept && kept?.leavesToOutbox(it.id, termId, project) != false)
+            } ?: return
             if (terminals?.submit(termId, prompt.text, todo = prompt.todo) != true) {
                 if (linkReady()) {
                     scope.launch {
@@ -96,6 +133,7 @@ internal class ComposerWaiting(
                 }
                 return
             }
+            if (prompt.kept) kept?.take(prompt.id)
             drop(store, prompt.id)
             onSent(prompt.text)
         }

@@ -43,6 +43,8 @@ export interface LaneGit {
   files: number;
   /** Its branch's standing on origin, once checked. */
   origin?: OriginStatus;
+  /** Shipping its pull request got stuck, which is the user's to sort out. */
+  stuck?: boolean;
 }
 
 /** What a branch with no pull request has left to ship: its commits pushed,
@@ -64,14 +66,15 @@ export function canOpenPr(origin: OriginStatus | undefined): boolean {
 
 /** The agent's own state first: one that asks or failed needs the user, one at
  *  work is working whatever its branch holds. A finished one goes by its
- *  branch's pull request, or with none by what its checkout still holds, and
- *  is done once the user says so. */
+ *  branch's pull request, back to the user when shipping that got stuck, or
+ *  with none by what its checkout still holds, and is done once the user says
+ *  so. */
 export function boardLaneOf(group: BoardGroup, git: LaneGit, done: boolean): BoardLane {
   if (group === "needs-you" || group === "error") return "needs-you";
   if (group === "working") return "working";
   if (git.origin?.conflicted) return "needs-you";
   if (git.pr?.state === "MERGED") return "done";
-  if (git.pr?.state === "OPEN") return "ship";
+  if (git.pr?.state === "OPEN") return git.stuck ? "needs-you" : "ship";
   if (git.files > 0) return "review";
   return done && shipStep(git.origin) === "done" ? "done" : "ship";
 }

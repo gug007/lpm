@@ -13,6 +13,7 @@ import { useImagePreview } from "../imagePreview";
 import { useMediaPreview } from "../mediaPreview";
 import { usePdfPreview } from "../pdfPreview";
 import { BinaryFilePlaceholder } from "../review/BinaryFilePlaceholder";
+import { ImageDiff, type ChangedImage } from "../review/ImageDiff";
 import { EmptyState } from "../ui/EmptyState";
 import { FileOpenActions } from "./FileOpenActions";
 import { FilesDiffEditor } from "./FilesDiffEditor";
@@ -29,6 +30,8 @@ interface FilesEditorProps {
   host: HostFile | null;
   // Set to show the file against HEAD instead of on its own.
   diff: DiffSource | null;
+  // Set to show the file as the pictures it was and is.
+  images: ChangedImage | null;
   // Set to render the file (Markdown) instead of editing its source.
   markdown: MarkdownPreviewOptions | null;
   onChange: (text: string) => void;
@@ -59,6 +62,7 @@ export function FilesEditor({
   absPath,
   host,
   diff,
+  images,
   markdown,
   onChange,
   onSave,
@@ -66,7 +70,7 @@ export function FilesEditor({
 }: FilesEditorProps) {
   const media = mediaOf(file?.path ?? null);
   // A preview stays decoded while its tab is hidden; a tab comes back often.
-  const preview = useImagePreview(absPath, media === "image", host, focused);
+  const preview = useImagePreview(absPath, media === "image" && !images, host, focused);
   const playback = useMediaPreview(absPath, media === "video" || media === "audio" ? media : null, !!host);
   const pdf = usePdfPreview(absPath, media === "pdf", host, focused);
 
@@ -82,6 +86,7 @@ export function FilesEditor({
     );
   }
   if (file.loading) return LOADING;
+  if (images) return <ImageDiff key={file.path} {...images} fill />;
   if (diff) {
     const { head, deleted } = diff;
     if (head.status === "loading") return LOADING;

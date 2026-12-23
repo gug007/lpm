@@ -251,7 +251,7 @@ pub(crate) fn forget(cwd: &str, ids: &[String]) {
 }
 
 /// Raw stdout of git, `input` on its stdin; stderr as the error.
-fn run(cwd: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+pub(crate) fn run(cwd: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
     let mut cmd = git_command(cwd, args, &[]);
     cmd.stdin(if input.is_some() {
         Stdio::piped()
@@ -288,4 +288,4 @@ fn run(cwd: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String
 
 #[cfg(test)]
 #[path = "agent_checkpoint_git_tests.rs"]
-mod tests;
+pub(crate) mod tests;

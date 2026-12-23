@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,14 +61,23 @@ class CommitActions(
     val commitAndPush: () -> Unit = {}
 )
 
-/** A page of the commit sheet: the form, or the files pushed from its Files row. */
-private enum class CommitPage { Form, Files }
+/**
+ * A page of the commit sheet: the form, the files pushed from its Files row, or one of
+ * those files' changes.
+ */
+private sealed interface CommitPage {
+    data object Form : CommitPage
+
+    data object Files : CommitPage
+
+    data class Changes(val file: CommitFile) : CommitPage
+}
 
 /**
  * The commit sheet (iOS `GitCommitSheet`), the phone's take on the desktop's Commit
  * dialog: the message, which the Mac drafts from the diff as the sheet opens when
- * there's none yet, a Files row opening the list of changed files to include or
- * leave out, the branch and where it pushes, then Commit and Push or Commit only.
+ * there's none yet, a Files row opening the list of changed files and their changes to
+ * include or leave out, the branch and where it pushes, then Commit and Push or Commit only.
  * The message and selection live with the review, so closing the sheet keeps the
  * draft; a commit that lands (with its push, if it pushes) closes it. A git hook that
  * stops it gets its panel in place of the buttons, whose [fixRows] close the sheet as
@@ -79,6 +89,7 @@ internal fun GitCommitSheet(
     actions: CommitActions,
     secrets: SecretCheck,
     hook: CommitHookCheck,
+    picking: CommitPicking,
     onDismiss: () -> Unit,
     fixRows: @Composable (onStart: () -> Unit) -> Unit = {},
     limitContext: AILimitContext = AILimitContext()
@@ -90,7 +101,7 @@ internal fun GitCommitSheet(
         }
     }
     val sheet = rememberModalSheetState()
-    val pages = rememberSheetNavigator(CommitPage.Form)
+    val pages = rememberSheetNavigator<CommitPage>(CommitPage.Form)
     val opened = remember { state.commitTick }
     val committed = state.commitTick != opened
     // A push that failed after its commit closes the sheet once its alert is read.
@@ -128,7 +139,15 @@ internal fun GitCommitSheet(
                 CommitPage.Files -> CommitFilesPage(
                     files = state.commitFiles,
                     onToggle = actions.toggleSelected,
+                    onOpen = { pages.push(CommitPage.Changes(it)) },
                     onSelectAll = actions.selectAll,
+                    onBack = pages::back
+                )
+
+                is CommitPage.Changes -> CommitChangesPage(
+                    file = state.commitFiles.firstOrNull { it.file.path == page.file.file.path }
+                        ?: page.file,
+                    picking = picking,
                     onBack = pages::back
                 )
             }
@@ -166,6 +185,7 @@ private fun CommitFormPage(
             state.hook?.let { hookSection(it) }
             if (state.findings.isNotEmpty()) SecretFindingsSection(state.findings, secrets)
             if (state.conflicted.isNotEmpty()) ConflictSection(state.conflicted)
+            if (state.moved.isNotEmpty()) MovedSection(state.moved)
             ListSection {
                 TextFieldRow(
                     value = state.message,
@@ -268,6 +288,32 @@ private fun ConflictSection(paths: List<String>) {
     } else {
         paths.joinToString(", ")
     }
+    WarningSection(
+        pluralStringResource(R.plurals.git_commit_conflicts, paths.size, named),
+        LpmTheme.colors.red
+    )
+}
+
+/** The picked files that changed so that a tick has no change to go to. */
+@Composable
+private fun MovedSection(paths: List<String>) {
+    val named = if (paths.size == 1) {
+        paths[0]
+    } else {
+        stringResource(
+            R.string.git_commit_moved_and,
+            paths.dropLast(1).joinToString(", "),
+            paths.last()
+        )
+    }
+    WarningSection(
+        pluralStringResource(R.plurals.git_commit_moved, paths.size, named),
+        LpmTheme.colors.orange
+    )
+}
+
+@Composable
+private fun WarningSection(text: String, color: Color) {
     ListSection {
         ListRow(
             leadingSlot = ListLeadingSlot(width = 20.dp, spacing = 12.dp),
@@ -275,16 +321,12 @@ private fun ConflictSection(paths: List<String>) {
                 Icon(
                     painter = painterResource(DesignR.drawable.ic_warning_fill),
                     contentDescription = null,
-                    tint = LpmTheme.colors.red,
+                    tint = color,
                     modifier = Modifier.size(18.dp)
                 )
             }
         ) {
-            Text(
-                text = pluralStringResource(R.plurals.git_commit_conflicts, paths.size, named),
-                style = LpmTheme.typography.footnote,
-                color = LpmTheme.colors.red
-            )
+            Text(text = text, style = LpmTheme.typography.footnote, color = color)
         }
     }
 }

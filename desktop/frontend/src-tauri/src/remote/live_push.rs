@@ -59,11 +59,21 @@ pub(super) fn targets(
 /// the machine the activity is for, as the app's own activities do; everything
 /// else about it stays sealed. `urgent` asks for immediate delivery — something
 /// newly waits on the user, or it started or ended — and the rest go at a lower
-/// priority, which APNs budgets less tightly.
-pub(super) fn relay_body(dev: &PushDevice, blob: String, event: Event, urgent: bool) -> String {
+/// priority, which APNs budgets less tightly. After `stale_at`, in unix millis, an
+/// iPhone shows it as out of date.
+pub(super) fn relay_body(
+    dev: &PushDevice,
+    blob: String,
+    event: Event,
+    urgent: bool,
+    stale_at: Option<i64>,
+) -> String {
     let mut body = relay_envelope(dev, blob);
     body["type"] = json!("liveactivity");
     body["urgent"] = json!(urgent);
+    if let Some(at) = stale_at {
+        body["staleAt"] = json!(at / 1000);
+    }
     match event {
         Event::Update => body["event"] = json!("update"),
         Event::End(at) => {

@@ -17,7 +17,7 @@ tags: [demo, projects, git]
 - extendedWaitUntil:
     visible: "2 commits since main"
     timeout: 10000
-- assertVisible: "Branch · 4 files"
+- assertVisible: "Branch · 4"
 - extendedWaitUntil:
     visible: "Open Pull Request #42"
     timeout: 10000

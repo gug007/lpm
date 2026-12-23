@@ -144,7 +144,12 @@ private fun DemoServer.demoNews(run: DemoWorld.BgRun, name: String): String? {
         return demoTold(name, "was stopped", seconds = (it - run.startedRef).toLong())
     }
     if (nowInterval() - run.startedRef < run.duration) return null
-    return demoTold(name, "succeeded", seconds = run.duration.toLong())
+    val seconds = run.duration.toLong()
+    return if (run.testsFailed) {
+        demoTold(name, "failed", seconds, why = ": exit code 1")
+    } else {
+        demoTold(name, "succeeded", seconds)
+    }
 }
 
 private fun DemoServer.demoTell(id: String, project: String, body: String, terminal: Boolean) {
@@ -163,11 +168,11 @@ private fun DemoServer.demoTell(id: String, project: String, body: String, termi
     )
 }
 
-private fun demoTold(name: String, how: String, seconds: Long): String {
-    if (seconds <= 0) return "$name $how."
+private fun demoTold(name: String, how: String, seconds: Long, why: String = ""): String {
+    if (seconds <= 0) return "$name $how$why."
     val rest = if (seconds % 60 == 0L) "" else " ${seconds % 60}s"
     val took = if (seconds < 60) "${seconds}s" else "${seconds / 60}m$rest"
-    return "$name $how after $took."
+    return "$name $how after $took$why."
 }
 
 private const val NAME_WORDS = 3

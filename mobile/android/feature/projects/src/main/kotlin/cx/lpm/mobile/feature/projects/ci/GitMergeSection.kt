@@ -106,7 +106,8 @@ internal fun GitMergeSection(
         footerColor = if (error != null) colors.red else colors.secondaryLabel
     ) {
         if (armed != null) {
-            val text = armed.armedText(offer.baseName, pr.site)
+            val fixer = state.fixLoop?.takeIf { it.running }?.agent
+            val text = armed.armedText(offer.baseName, pr.site, fixer)
             ArmedMergeRow(
                 if (closable) stringResource(R.string.ci_merge_armed_closable, text) else text
             )

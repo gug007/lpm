@@ -85,6 +85,7 @@ fun GitReviewRoute(
         state = state,
         refreshing = refreshing,
         modifier = modifier,
+        pictures = viewModel.pictures,
         actions = ReviewActions(
             back = onBack,
             refresh = {
@@ -165,6 +166,7 @@ fun GitReviewRoute(
             ),
             secrets = viewModel.secrets,
             hook = viewModel.hook,
+            picking = viewModel.picking,
             onDismiss = { committing = false },
             fixRows = { onStart ->
                 slots.fixRows(

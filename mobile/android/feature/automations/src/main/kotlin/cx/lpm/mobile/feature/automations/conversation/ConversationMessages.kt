@@ -61,6 +61,8 @@ fun AutomationMessage(
     modifier: Modifier = Modifier,
     reading: BlockReading? = null,
     readAloud: @Composable () -> Unit = {},
+    sending: Boolean = false,
+    onSendCheck: (String) -> Unit = {},
     askCard: @Composable (AutomationAsk) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -79,6 +81,7 @@ fun AutomationMessage(
                 readAloud()
             }
         }
+        message.check?.let { CheckFailure(it, sending, onSendCheck) }
         message.asks.forEach { askCard(it) }
         if (message.quiet) MessageMeta(message)
     }

@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { trackDownload } from "@/lib/analytics";
+import { useRelease } from "@/components/release-context";
+import { downloadProps } from "@/lib/download-props";
 import type { DownloadEntry } from "@/lib/downloads";
 
 export function DownloadLink({
@@ -13,16 +14,10 @@ export function DownloadLink({
   className?: string;
   children: ReactNode;
 }) {
+  const { release } = useRelease();
   return (
     <a
-      href={entry.href}
-      onClick={() =>
-        trackDownload({
-          source: "downloads",
-          platform: entry.platform,
-          href: entry.href,
-        })
-      }
+      {...downloadProps(entry, release, "downloads")}
       className={className}
     >
       {children}

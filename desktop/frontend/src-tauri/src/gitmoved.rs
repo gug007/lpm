@@ -8,6 +8,8 @@ use serde_json::json;
 use std::sync::OnceLock;
 use tauri::Emitter;
 
+pub(crate) const TURN_SAVED_EVENT: &str = "agent-turn-saved";
+
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 pub fn init(app: &AppHandle) {
@@ -20,4 +22,13 @@ pub fn announce(cwd: &str) {
     if let Some(app) = APP.get() {
         let _ = app.emit("git-changed", json!({ "path": cwd, "files": null }));
     }
+}
+
+/// An agent's turn in `project` was saved as over. It moved no file, so only a review
+/// of that turn hears of it.
+pub(crate) fn announce_turn(project: &str) {
+    let (Some(app), Ok((root, _))) = (APP.get(), crate::config::project_root(project)) else {
+        return;
+    };
+    let _ = app.emit(TURN_SAVED_EVENT, json!({ "path": root }));
 }

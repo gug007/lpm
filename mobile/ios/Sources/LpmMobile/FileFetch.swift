@@ -48,6 +48,9 @@ final class FileFetch {
     /// The action page (its `files` token) `path` is beside; such a file is
     /// fetched whole, text included, as the page loads it.
     let page: String?
+    /// The version of a changed picture this fetches (`ChangedPicture.wire`), in
+    /// place of the file on disk.
+    let git: [String: Any]?
     /// The reading of the path being fetched; see `candidates`.
     private(set) var path: String
     /// Where the Mac says the file sits in the project, "" outside it; nil until
@@ -56,6 +59,8 @@ final class FileFetch {
     /// The file's absolute path as the Mac resolved it; nil until the file arrives.
     private(set) var absolutePath: String?
     private(set) var phase: Phase = .loading
+    /// The Mac has no such file, or no such version of it.
+    private(set) var missing = false
     private(set) var received: Int64 = 0
     /// Bytes this preview will fetch — the whole file, or the head of a long text.
     private(set) var total: Int64?
@@ -66,8 +71,8 @@ final class FileFetch {
     @ObservationIgnored private(set) var token = UUID().uuidString
     // Readings of a tapped path, most likely first; the first that exists wins.
     @ObservationIgnored private let candidates: [String]
-    @ObservationIgnored private var size: Int64 = 0
-    @ObservationIgnored private var mtime: Int64 = 0
+    @ObservationIgnored private(set) var size: Int64 = 0
+    @ObservationIgnored private(set) var mtime: Int64 = 0
     @ObservationIgnored private var kind: FilePreviewKind = .document
     @ObservationIgnored private var nextOffset: Int64 = 0
     @ObservationIgnored private var pending: [Int64: Int64] = [:]
@@ -83,9 +88,10 @@ final class FileFetch {
     private static let stallTimeout: Duration = .seconds(20)
     private static let maxStalls = 2
 
-    init(project: String, candidates: [String], page: String? = nil) {
+    init(project: String, candidates: [String], page: String? = nil, git: [String: Any]? = nil) {
         self.project = project
         self.page = page
+        self.git = git
         self.candidates = candidates
         path = candidates.first ?? ""
     }
@@ -106,6 +112,7 @@ final class FileFetch {
         absolutePath = nil
         token = UUID().uuidString
         phase = .loading
+        missing = false
         received = 0
         total = nil
         nextOffset = 0
@@ -128,6 +135,7 @@ final class FileFetch {
             if chunk.missing, total == nil, next < candidates.count {
                 restart(with: candidates[next])
             } else {
+                missing = chunk.missing
                 fail(error)
             }
             return
@@ -227,7 +235,7 @@ final class FileFetch {
 
     private func send(offset: Int64, length: Int64) {
         model?.client?.fileChunk(reqId: "\(token):\(offset)", project: project,
-                                 path: path, offset: offset, length: length, page: page)
+                                 path: path, offset: offset, length: length, page: page, git: git)
     }
 
     /// A reply can be lost (a full queue on the Mac, a dropped link): re-ask for

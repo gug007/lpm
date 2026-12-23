@@ -51,6 +51,7 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let project = payload["project"] as? String, !project.isEmpty else { return nil }
         AgentWidgetStore.apply(push: payload)
         AgentAnswerStore.apply(push: payload)
+        if let count = AgentIconCount.apply(push: payload) { mutable.badge = count as NSNumber }
         buttons = AgentAlertContent.fill(mutable, from: payload)
         return quieted(mutable, status: payload["status"] as? String ?? "")
     }

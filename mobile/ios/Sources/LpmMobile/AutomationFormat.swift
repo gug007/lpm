@@ -123,6 +123,11 @@ func automationAgentText(_ job: AutomationJob) -> String {
     return parts.joined(separator: " · ")
 }
 
+/// Who a run's conversation is with; the Mac's default agent isn't known here.
+func automationAgentAddressed(_ agent: String) -> String {
+    agent.isEmpty ? "the agent" : automationAgentName(agent)
+}
+
 private func automationAgentName(_ agent: String) -> String {
     switch agent {
     case "": return "Default"
@@ -337,7 +342,7 @@ let automationWaitingLabel = "Waiting for your answer"
 /// and a finished run whose checks failed is a failure.
 func automationEntryColor(_ entry: AutomationHistoryEntry) -> Color {
     if entry.waiting { return .orange }
-    if entry.result == "completed" && entry.verified == false { return .red }
+    if entry.checkFailed { return .red }
     return automationResultColor(entry.result)
 }
 

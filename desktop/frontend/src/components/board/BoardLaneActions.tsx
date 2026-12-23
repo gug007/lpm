@@ -1,5 +1,6 @@
 import type { SyntheticEvent } from "react";
 import type { BoardLane } from "../../boardLanes";
+import { useStuckShipping } from "../../hooks/useStuckShipping";
 import type { ProjectInfo } from "../../types";
 import { BoardLaneCleanUp } from "./BoardLaneCleanUp";
 import { BoardLaneCommit } from "./BoardLaneCommit";
@@ -17,12 +18,14 @@ interface BoardLaneActionsProps {
 }
 
 /** The next step a card's lane asks for. An agent that needs the user has the
- *  card's own reply box, and one at work has nothing to do yet. */
+ *  card's own reply box, unless it's there because shipping got stuck, and one
+ *  at work has nothing to do yet. */
 export function BoardLaneActions({ lane, cardKey, project, projectLabel }: BoardLaneActionsProps) {
+  const stuck = useStuckShipping(project);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 pb-2.5 pt-0.5 empty:hidden" onClick={keep}>
       {lane === "review" && <BoardLaneCommit project={project} projectLabel={projectLabel} />}
-      {lane === "ship" && <BoardLaneMerge project={project} />}
+      {(lane === "ship" || (lane === "needs-you" && stuck)) && <BoardLaneMerge project={project} />}
       {lane === "ship" && <BoardLaneShip cardKey={cardKey} project={project} projectLabel={projectLabel} />}
       {lane === "done" && <BoardLaneCleanUp project={project} />}
     </div>

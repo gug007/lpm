@@ -5,6 +5,7 @@ import {
   type LaunchpadOption,
   type LaunchpadTab,
 } from "./launchpadAgentActions";
+import type { RemoteAgentLaunch } from "./remoteAgentTabs";
 import { newTabAgent, startPromptInNewTab } from "./sendToNewTab";
 import { useAppStore } from "./store/app";
 
@@ -24,7 +25,7 @@ function loadFixPick(): FixPick | null {
   }
 }
 
-function saveFixPick(option: LaunchpadOption): void {
+export function saveFixPick(option: LaunchpadOption): void {
   try {
     window.localStorage.setItem(KEY, JSON.stringify({ id: option.id, agent: option.agent }));
   } catch {
@@ -55,6 +56,26 @@ export function preferredFixOption(tabs: LaunchpadTab[]): LaunchpadOption | null
     leads[0] ||
     null
   );
+}
+
+/** How the fix tab opens when nobody is there to press for it
+ *  (ci_fix_loop/armed.rs): a project's action, or an agent it has none for. */
+export type FixLaunch = { action: string } | { agent: RemoteAgentLaunch };
+
+export function fixLaunch({ action, agent }: LaunchpadOption): FixLaunch {
+  return action ? { action: action.name } : { agent: newTabAgent(agent).launch };
+}
+
+/** The tabs of `fixTabs` that can start with nobody there: none of an action
+ *  that asks for something first, nor an agent the machine doesn't have. */
+export function unattendedTabs(tabs: LaunchpadTab[], installed: Record<string, boolean>): LaunchpadTab[] {
+  const starts = ({ action, agent }: LaunchpadOption) =>
+    action ? !action.inputs?.length && !action.confirm : installed[agent] !== false;
+  return tabs.flatMap((tab) => {
+    const options = tab.options.filter(starts);
+    const primary = tab.primary && options.includes(tab.primary) ? tab.primary : null;
+    return options.length > 0 ? [{ ...tab, options, primary }] : [];
+  });
 }
 
 /** Starts `option` in a new tab of `projectName` with `prompt` as its first

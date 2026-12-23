@@ -55,7 +55,10 @@ class InboundCoverageTest {
         "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate",
         "lpmCommandsChanged", "dictation", "gitDiscardFiles", "agentDialog", "actionPopup",
         "actionApp",
-        "gitScanSecrets", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion", "gitCheckLog",
+        "gitScanSecrets", "gitFileParts", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion",
+        "gitCheckLog",
+        "gitTurnFiles", "gitTurnDiffs", "envSecrets", "envSecretSave", "onePasswordItems",
+        "onePasswordFields",
         "gitReviewThreads", "gitReviewReply", "gitReviewResolve",
         "gitIssues", "gitIssue", "startFromIssue", "writeFile", "generateRequests",
         "answerGenerate",
@@ -67,7 +70,7 @@ class InboundCoverageTest {
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
         "terminalRun", "tellWhens", "tellWhen", "tellWhenDone",
-        "todos", "queued", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "todos", "queued", "mergedCopies", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
         "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers",
@@ -79,7 +82,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(266, iosTypes.size)
+        assertEquals(274, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -94,6 +97,7 @@ class InboundCoverageTest {
             automationParsers,
             gitParsers,
             gitExtrasParsers,
+            envSecretParsers,
             memoryNotesParsers,
             serviceParsers,
             commandParsers,
@@ -103,6 +107,7 @@ class InboundCoverageTest {
             tellWhenParsers,
             todoParsers,
             queuedParsers,
+            mergedCopiesParsers,
             mcpParsers,
             startCheckParsers,
             tabShareParsers,

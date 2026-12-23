@@ -32,6 +32,9 @@ final class PrReviewStore {
     /// Each file's diff parsed off the main thread, by path.
     var parsed: [PrKey: [String: ParsedDiff]] = [:]
 
+    /// The files marked viewed, and what each held then, by path.
+    var viewed: [PrKey: [String: String]] = [:]
+
     /// Notes on lines and the review being written; kept until it's sent.
     var notes: [PrKey: [PrLineNote]] = [:]
     var drafts: [PrKey: PrReviewDraft] = [:]

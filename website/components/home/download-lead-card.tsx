@@ -14,6 +14,7 @@ import { isDownloadPlatform, useMacChip, type Platform } from "@/lib/use-platfor
 import { BetaTag } from "./beta-tag";
 import { DownloadLink } from "./download-link";
 import { eyebrow, note } from "./download-note";
+import { OlderBuildNote } from "./older-build-note";
 import { OsIcon } from "./os-icon";
 import { SignedNote } from "./signed-note";
 
@@ -53,6 +54,7 @@ export function DownloadLeadCard({ entry, platform, release }: Props) {
         {downloadDetails(entry, release, osRequirements(entry.os))}
       </p>
       <SignedNote os={entry.os} className="mt-1 text-gray-600 dark:text-gray-300" />
+      <OlderBuildNote entry={entry} className="mt-1" />
       <DownloadLink
         entry={entry}
         className="group mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-gray-900 px-5 py-3.5 text-[16px] font-semibold text-white shadow-sm transition-colors hover:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 dark:focus-visible:ring-white dark:focus-visible:ring-offset-gray-950"

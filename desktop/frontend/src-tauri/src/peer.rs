@@ -148,6 +148,7 @@ const FORWARDED_EVENTS: &[&str] = &[
     "projects-changed",
     "status-changed",
     "git-changed",
+    crate::gitmoved::TURN_SAVED_EVENT,
     "ports-changed",
     // An SSH project's port forwarded on its own, or not, so a Mac showing the
     // project can open it.

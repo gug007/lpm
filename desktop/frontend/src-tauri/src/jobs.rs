@@ -1328,6 +1328,20 @@ struct HistoryEntry {
         skip_serializing_if = "Option::is_none"
     )]
     verify_output: Option<String>,
+    /// The verify command as it ran: the job's may have changed since.
+    #[serde(
+        default,
+        rename = "verifyCommand",
+        skip_serializing_if = "Option::is_none"
+    )]
+    verify_command: Option<String>,
+    /// How the verify command exited; none when it never exited by itself.
+    #[serde(
+        default,
+        rename = "verifyExitCode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    verify_exit_code: Option<i32>,
     /// What the run asked the user, with the answers once given.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     asks: Vec<Ask>,
@@ -1897,7 +1911,7 @@ fn kill_group(pid: i32) {
 }
 
 enum WaitVerdict {
-    Exited(bool),
+    Exited(std::process::ExitStatus),
     TimedOut,
     Canceled,
 }
@@ -1928,7 +1942,7 @@ fn wait_or_kill(
         }
         last = now;
         match child.try_wait().map_err(|e| e.to_string())? {
-            Some(status) => return Ok(WaitVerdict::Exited(status.success())),
+            Some(status) => return Ok(WaitVerdict::Exited(status)),
             None if now >= deadline => {
                 kill_group(pid);
                 let _ = child.wait();
@@ -1962,6 +1976,27 @@ fn run_check(
     env: &[(String, String)],
     accounts: &AgentEnv,
 ) -> Result<CheckOutcome, String> {
+    let (verdict, output) = watch_check(root, check, timeout, key, env, accounts)?;
+    match verdict {
+        WaitVerdict::Exited(status) => Ok(CheckOutcome {
+            work: status.success(),
+            output,
+        }),
+        WaitVerdict::TimedOut => Err("check timed out".into()),
+        WaitVerdict::Canceled => Err("check stopped".into()),
+    }
+}
+
+/// Runs a check to its end and gives how it ended with what it printed, which a
+/// check stopped halfway has too.
+fn watch_check(
+    root: &str,
+    check: &str,
+    timeout: Duration,
+    key: Option<&str>,
+    env: &[(String, String)],
+    accounts: &AgentEnv,
+) -> Result<(WaitVerdict, Option<String>), String> {
     // Jobs check concurrently, so the file has to be unique per call — a shared
     // one would hand a job another job's output.
     static CHECK_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1993,11 +2028,7 @@ fn run_check(
         let trimmed = said.trim();
         (!trimmed.is_empty()).then(|| tail_chars(trimmed, CHECK_OUTPUT_CAP_CHARS))
     };
-    match verdict? {
-        WaitVerdict::Exited(work) => Ok(CheckOutcome { work, output }),
-        WaitVerdict::TimedOut => Err("check timed out".into()),
-        WaitVerdict::Canceled => Err("check stopped".into()),
-    }
+    Ok((verdict?, output))
 }
 
 /// A job-created copy has never been visited, so its ProjectDetail isn't mounted
@@ -2630,7 +2661,7 @@ fn reap_run(
         Ok(WaitVerdict::Canceled) => CANCELED,
         _ if canceled => CANCELED,
         Ok(WaitVerdict::TimedOut) => TIMED_OUT,
-        Ok(WaitVerdict::Exited(true)) => COMPLETED,
+        Ok(WaitVerdict::Exited(status)) if status.success() => COMPLETED,
         // The limit error can land on stderr outside the rendered message, so
         // the raw log is what's checked.
         _ if is_reply && hit_context_limit(Some(&raw)) => CONTEXT_FULL,
@@ -2810,7 +2841,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     return;
                 }
                 let at = now_secs();
-                let (verified, verify_output) = (checks.passed, checks.said);
+                let verified = checks.passed;
                 let detail = notification_detail(output.as_deref(), cost)
                     .into_iter()
                     .chain(verify_note(verified))
@@ -2833,7 +2864,9 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     cost_usd: cost,
                     count: None,
                     verified,
-                    verify_output,
+                    verify_output: checks.said,
+                    verify_command: verified.and(verify),
+                    verify_exit_code: checks.code,
                     asks: Vec::new(),
                     answer_to,
                     ran_on: None,
@@ -3762,6 +3795,8 @@ fn orphan_entry(
         // left to check, so it is unverified rather than passed or failed.
         verified: None,
         verify_output: None,
+        verify_command: None,
+        verify_exit_code: None,
         result: result.to_string(),
         copy: run.copy.clone(),
         ran_in: run.ran_in.clone(),

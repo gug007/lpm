@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentLaunch
+import cx.lpm.mobile.core.model.ChangedPicture
+import cx.lpm.mobile.core.model.PictureReview
 import org.junit.Test
 
 class WireTerminalsTest {
@@ -162,6 +164,18 @@ class WireTerminalsTest {
         assertFrame(
             """{ "t": "fileChunk", "reqId": "f-2", "project": "api", "path": "stories/one.mp3", "offset": 0, "length": 262144, "page": "4f2a" }""",
             Wire.fileChunk("f-2", "api", "stories/one.mp3", 0, 262_144, page = "4f2a")
+        )
+        val logo = ChangedPicture("api", "logo.png", "modified", null, PictureReview.Commit("abc"))
+        assertFrame(
+            """{ "t": "fileChunk", "reqId": "f-3", "project": "api", "path": "logo.png", "offset": 0, "length": 262144, "git": { "from": "commit", "commit": "abc", "side": "old", "status": "modified" } }""",
+            Wire.fileChunk(
+                "f-3",
+                "api",
+                "logo.png",
+                0,
+                262_144,
+                git = logo.wire(ChangedPicture.Side.Old)
+            )
         )
     }
 

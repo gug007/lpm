@@ -1,13 +1,21 @@
 package cx.lpm.mobile.feature.actions.run
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.BackgroundRunInfo
+import cx.lpm.mobile.core.model.TestReport
 import cx.lpm.mobile.feature.actions.action
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -77,5 +85,58 @@ class RunSheetsTest {
         compose.onNodeWithText("Failed").assertExists()
         compose.onNodeWithText("Run b").performClick()
         assertEquals(listOf("b"), opened)
+    }
+
+    @Test
+    fun aFailedTestOpensItsFileWhereThePhoneCanGetToIt() {
+        val report = TestReport(
+            failedLabel = "1 failed, 1 not run",
+            passedLabel = "4 passed",
+            failures = listOf(
+                TestReport.Failure("cart > adds", "src/cart.test.ts", 12, "expected 1 to be 2", ""),
+                TestReport.Failure(
+                    "src/pay.test.ts",
+                    "src/pay.test.ts",
+                    null,
+                    "No module",
+                    "Not run"
+                )
+            ),
+            passes = listOf(TestReport.Pass("src/list.test.ts", 4)),
+            passesNote = "And 2 more"
+        )
+        val opened = mutableListOf<String>()
+        var reaches by mutableStateOf(true)
+        var tab by mutableStateOf(TestReport.Tab.Failed)
+        compose.setContent {
+            LpmTheme {
+                Column {
+                    TestReportTabs(report, tab, onPick = { tab = it })
+                    if (tab == TestReport.Tab.Failed) {
+                        val open = { failure: TestReport.Failure ->
+                            opened += failure.place
+                        }
+                        TestFailuresList(report, open.takeIf { reaches })
+                    } else {
+                        TestPassesList(report)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("cart > adds").assertExists()
+        compose.onNodeWithText("expected 1 to be 2").assertExists()
+        compose.onNodeWithText("Not run").assertExists()
+        compose.onNodeWithText("src/cart.test.ts:12").performClick()
+        assertEquals(listOf("src/cart.test.ts:12"), opened)
+        compose.onAllNodesWithText("src/pay.test.ts").assertCountEquals(2)
+
+        reaches = false
+        compose.onNodeWithText("src/cart.test.ts:12").assertHasNoClickAction()
+        compose.onAllNodesWithText("src/pay.test.ts").assertCountEquals(1)
+
+        compose.onNodeWithText("4 passed").performClick()
+        compose.onNodeWithText("src/list.test.ts").assertExists()
+        compose.onNodeWithText("4").assertExists()
+        compose.onNodeWithText("And 2 more").assertExists()
     }
 }

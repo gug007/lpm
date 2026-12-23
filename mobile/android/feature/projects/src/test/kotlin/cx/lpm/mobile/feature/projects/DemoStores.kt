@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
+import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
@@ -17,6 +18,7 @@ import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.machines.MachineImporter
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsStore
@@ -35,6 +37,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::GitStore),
     SessionStore.Factory(::GitChecksStore),
     SessionStore.Factory(::GitExtrasStore),
+    SessionStore.Factory(::EnvSecretStore),
     SessionStore.Factory(::PrReviewStore),
     SessionStore.Factory(::GitHistoryStore),
     SessionStore.Factory(::GitAutoStore),
@@ -54,6 +57,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::TodosStore),
     SessionStore.Factory(::TellWhenStore),
     SessionStore.Factory(::QueuedPromptsStore),
+    SessionStore.Factory(::MergedCopiesStore),
     SessionStore.Factory(::LinkIconStore)
 )
 

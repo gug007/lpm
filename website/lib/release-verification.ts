@@ -8,24 +8,22 @@ import {
 } from "./downloads";
 import { REPO_API_URL } from "./links";
 
-const LATEST_RELEASE_API = `${REPO_API_URL}/releases/latest`;
+// Far enough back to reach the last release that has every build.
+const RELEASES_API = `${REPO_API_URL}/releases?per_page=20`;
 
 type ExpectedAsset = {
   platform: DownloadPlatform;
   label: string;
   architecture: string;
-  required: boolean;
 };
 
-// The Windows and Linux files are attached by later release jobs, so for a
-// while after each release (or for good if a job fails) only the DMGs exist.
 const EXPECTED_ASSETS: ExpectedAsset[] = [
-  { platform: "mac-arm", label: "macOS Apple Silicon", architecture: "arm64", required: true },
-  { platform: "mac-intel", label: "macOS Intel", architecture: "x86_64", required: true },
-  { platform: "windows-x64", label: "Windows installer", architecture: "x64", required: false },
-  { platform: "linux-deb", label: "Linux .deb", architecture: "amd64", required: false },
-  { platform: "linux-rpm", label: "Linux .rpm", architecture: "amd64", required: false },
-  { platform: "linux-appimage", label: "Linux AppImage", architecture: "amd64", required: false },
+  { platform: "mac-arm", label: "macOS Apple Silicon", architecture: "arm64" },
+  { platform: "mac-intel", label: "macOS Intel", architecture: "x86_64" },
+  { platform: "windows-x64", label: "Windows installer", architecture: "x64" },
+  { platform: "linux-deb", label: "Linux .deb", architecture: "amd64" },
+  { platform: "linux-rpm", label: "Linux .rpm", architecture: "amd64" },
+  { platform: "linux-appimage", label: "Linux AppImage", architecture: "amd64" },
 ];
 
 type RawAsset = {
@@ -39,6 +37,8 @@ type RawRelease = {
   tag_name: string;
   published_at: string | null;
   html_url: string;
+  draft: boolean;
+  prerelease: boolean;
   assets: RawAsset[];
 };
 
@@ -51,6 +51,8 @@ export type ReleaseVerificationAsset = {
   sha256: string;
   size: number;
   downloadUrl: string;
+  tag: string;
+  publishedAt: string | null;
 };
 
 export type ReleaseVerification = {
@@ -66,44 +68,62 @@ function parseSha256(digest: string | null): string | null {
   return /^[a-f0-9]{64}$/.test(sha256) ? sha256 : null;
 }
 
+function findAsset(
+  release: RawRelease,
+  { platform, label, architecture }: ExpectedAsset,
+): ReleaseVerificationAsset | null {
+  const entry = DOWNLOAD_ENTRIES[platform];
+  for (const name of assetNames(entry)) {
+    const asset = release.assets.find((a) => a.name === name);
+    const sha256 = parseSha256(asset?.digest ?? null);
+    if (!asset || !sha256) continue;
+    return {
+      filename: asset.name,
+      platform,
+      os: entry.os,
+      label,
+      architecture,
+      sha256,
+      size: asset.size,
+      downloadUrl: asset.browser_download_url,
+      tag: release.tag_name,
+      publishedAt: release.published_at,
+    };
+  }
+  return null;
+}
+
+// The latest full release, with each platform's newest build. Windows and
+// Linux files are attached after the DMGs, so for a while after a release (or
+// for good if a job fails) a platform's newest build is in an older one.
 export async function getLatestReleaseVerification(): Promise<ReleaseVerification | null> {
   try {
-    const response = await fetch(LATEST_RELEASE_API, {
+    const response = await fetch(RELEASES_API, {
       headers: { Accept: "application/vnd.github+json" },
       next: { revalidate: 300 },
     });
     if (!response.ok) return null;
 
-    const release = (await response.json()) as RawRelease;
-    const assets: ReleaseVerificationAsset[] = [];
+    const releases = ((await response.json()) as RawRelease[]).filter(
+      ({ draft, prerelease }) => !draft && !prerelease,
+    );
+    const latest = releases.find((release) =>
+      EXPECTED_ASSETS.some((expected) => findAsset(release, expected)),
+    );
+    if (!latest) return null;
 
-    for (const expected of EXPECTED_ASSETS) {
-      const entry = DOWNLOAD_ENTRIES[expected.platform];
-      const asset = assetNames(entry)
-        .map((name) => release.assets.find((a) => a.name === name))
-        .find((found) => found !== undefined);
-      const sha256 = parseSha256(asset?.digest ?? null);
-      if (!asset || !sha256) {
-        if (expected.required) return null;
-        continue;
+    const assets = EXPECTED_ASSETS.flatMap((expected) => {
+      for (const release of releases) {
+        const asset = findAsset(release, expected);
+        if (asset) return [asset];
       }
-
-      assets.push({
-        filename: asset.name,
-        platform: expected.platform,
-        os: entry.os,
-        label: expected.label,
-        architecture: expected.architecture,
-        sha256,
-        size: asset.size,
-        downloadUrl: asset.browser_download_url,
-      });
-    }
+      return [];
+    });
 
     return {
-      tag: release.tag_name,
-      publishedAt: release.published_at,
-      releaseUrl: release.html_url,
+      tag: latest.tag_name,
+      publishedAt: latest.published_at,
+      releaseUrl: latest.html_url,
       assets,
     };
   } catch {
@@ -111,14 +131,19 @@ export async function getLatestReleaseVerification(): Promise<ReleaseVerificatio
   }
 }
 
+const versionOf = (tag: string) => tag.replace(/^v/, "");
+
 export async function getReleaseSummary(): Promise<ReleaseSummary | null> {
   const release = await getLatestReleaseVerification();
   if (!release) return null;
   return {
-    version: release.tag.replace(/^v/, ""),
+    version: versionOf(release.tag),
     publishedAt: release.publishedAt,
-    sizes: Object.fromEntries(
-      release.assets.map(({ platform, size }) => [platform, size]),
+    builds: Object.fromEntries(
+      release.assets.map(({ platform, tag, publishedAt, size, downloadUrl }) => [
+        platform,
+        { version: versionOf(tag), publishedAt, size, href: downloadUrl },
+      ]),
     ),
   };
 }

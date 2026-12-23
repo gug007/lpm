@@ -7,10 +7,12 @@ import { DownloadLink } from "./download-link";
 type RowProps = {
   entry: DownloadEntry;
   size: number | undefined;
+  // Set when this build is behind the latest release.
+  olderVersion?: string;
   recommended: boolean;
 };
 
-export function DownloadRow({ entry, size, recommended }: RowProps) {
+export function DownloadRow({ entry, size, olderVersion, recommended }: RowProps) {
   const sizeLabel = size === undefined ? null : formatSize(size);
   return (
     <div
@@ -33,6 +35,7 @@ export function DownloadRow({ entry, size, recommended }: RowProps) {
         </p>
         <p className="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">
           {entry.choiceDescription}
+          {olderVersion && ` · v${olderVersion}`}
           {sizeLabel && <span className="sm:hidden"> · {sizeLabel}</span>}
         </p>
       </div>

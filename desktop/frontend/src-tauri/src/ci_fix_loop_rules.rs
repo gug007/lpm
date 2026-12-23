@@ -36,6 +36,7 @@ pub struct FixLoop {
     /// The agent fixing, as the Fix with … row named it.
     pub agent: String,
     pub branch: String,
+    /// 0 while nothing has failed yet: a loop armed as its pull request opened.
     pub round: u32,
     pub max_rounds: u32,
     pub state: Phase,
@@ -47,6 +48,10 @@ pub struct FixLoop {
     pub reason: Option<String>,
     /// How far along the rounds it is, 0 to 1.
     pub progress: f64,
+    /// Passed, with the merge of this pull request waiting on it, which says how
+    /// it all went.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merges: Option<u64>,
 }
 
 impl FixLoop {
@@ -195,12 +200,20 @@ pub(crate) fn describe(view: &mut FixLoop) {
     let (detail, step) = match view.state {
         Phase::Starting => (format!("Opening the {agent} tab…"), 0.0),
         Phase::Fixing => (format!("{agent} is fixing {}", view.sha), 1.0),
+        Phase::Watching if round == 0 => (
+            format!(
+                "Checks are running on {}. {agent} fixes any that fail",
+                view.sha
+            ),
+            0.0,
+        ),
         Phase::Watching => (
             format!("{agent} pushed {} · watching the new run", view.sha),
             2.0,
         ),
         Phase::Passed => (
             match round {
+                0 => "Nothing to fix: no check failed".into(),
                 1 => "CI passed after one round".into(),
                 n => format!("CI passed after {n} rounds"),
             },
@@ -211,10 +224,20 @@ pub(crate) fn describe(view: &mut FixLoop) {
     };
     view.detail = detail;
     view.progress = if view.running() {
-        ((round - 1) as f64 + step / 3.0) / max as f64
+        (round.saturating_sub(1) as f64 + step / 3.0) / max as f64
     } else {
         1.0
     };
+}
+
+/// Whether the loop's end is news. A pass that needed no fix isn't, nor one a
+/// waiting merge follows, which says how that went.
+pub(crate) fn tells_end(view: &FixLoop) -> bool {
+    match view.state {
+        Phase::Passed => view.round > 0 && view.merges.is_none(),
+        Phase::Stopped => true,
+        _ => false,
+    }
 }
 
 pub(crate) fn alert_text(view: &FixLoop) -> (String, String) {
@@ -236,6 +259,7 @@ pub(crate) struct Ended {
     pub(crate) at: Instant,
     /// The commit it followed last.
     pub(crate) last: String,
+    pub(crate) path: String,
 }
 
 impl Ended {
