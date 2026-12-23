@@ -48,6 +48,21 @@ export function hasActionBody(entry: unknown): boolean {
   return false;
 }
 
+// A scalar shorthand (`name: cmd`) is widened to a map { cmd } so fields and
+// children have somewhere to attach. Returns the map node to mutate.
+export function asMap(doc: ActionDoc, container: YAML.YAMLMap, key: string): YAML.YAMLMap {
+  const value = container.get(key, true);
+  if (YAML.isMap(value)) return value;
+  if (YAML.isScalar(value) && typeof value.value === "string") {
+    const widened = doc.createNode({ cmd: value.value }) as YAML.YAMLMap;
+    container.set(key, widened);
+    return widened;
+  }
+  const empty = doc.createNode({}) as YAML.YAMLMap;
+  container.set(key, empty);
+  return empty;
+}
+
 // Topmost first. `repoWaits` leaves the repo's file out: until it's allowed to
 // change the user's own action, that one is on screen and an edit belongs in
 // its file.
@@ -180,16 +195,8 @@ export interface ActionPatch {
 export async function replaceAction(projectName: string, key: string, patch: ActionPatch, repoWaits = false) {
   await editFirstLayer(actionLayers(projectName, repoWaits), (doc) => {
     const match = findActionSection(doc, key);
-    if (!match) return false;
-    const raw = match.node.get(key, true);
-    if (!hasActionBody(raw)) return false;
-
-    // Compact `name: cmd-string` form needs to be promoted to a mapping
-    // before fields can be patched onto it.
-    if (!YAML.isMap(raw)) match.node.set(key, doc.createNode(actionEntryToPayload(raw)));
-    const entry = match.node.get(key, true);
-    if (!YAML.isMap(entry)) return false;
-
+    if (!match || !hasActionBody(match.node.get(key, true))) return false;
+    const entry = asMap(doc, match.node, key);
     for (const [k, v] of Object.entries(patch.set)) entry.set(k, v);
     for (const k of patch.remove) entry.delete(k);
     return true;
