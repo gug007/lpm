@@ -2,7 +2,7 @@ import { TransformText } from "../bridge/commands";
 import { isCanceledError, type AIGenerationRunner } from "./hooks/useAIGeneration";
 import { retryOnAccountOrToast } from "./aiLimitToast";
 import { toast } from "./notifications/toast";
-import { keepTitle, TITLE_NOTE } from "./composerTitle";
+import { keepTitle, titleNote } from "./composerTitle";
 import type { ComposerAction } from "./store/composerActions";
 import { getSettings } from "./store/settings";
 import { aiEffectiveEffort, aiEffectiveFast, type AICLI } from "./types";
@@ -105,7 +105,7 @@ interface ActionRewrite {
 // `onVariants`. An empty answer or a failure reads as a toast; a stop is silent.
 export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
   const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, account } = rewrite;
-  const instruction = titled ? action.instruction + TITLE_NOTE : action.instruction;
+  const instruction = titled ? action.instruction + titleNote(value) : action.instruction;
   const kept = (text: string) => (titled ? keepTitle(value, text) : text);
   if (account) gen.onAccount(account);
   try {

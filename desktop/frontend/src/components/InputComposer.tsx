@@ -141,7 +141,8 @@ interface InputComposerProps {
   disabled?: boolean;
   // A menu "@" opens at the caret, such as the To-dos field's projects.
   tokenMenu?: ComposerTokenMenu;
-  // The first line is a title, as a to-do's is: AI actions keep it as written.
+  // The first line is a title, as a to-do's is: AI actions keep it as written,
+  // unless it's too long to be one.
   titled?: boolean;
 }
 
