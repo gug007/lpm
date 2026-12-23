@@ -1,3 +1,4 @@
+import { commandWords } from "./commandWords";
 import { detectAICLI } from "./slashCommands";
 import {
   followsAgentTitle,
@@ -19,7 +20,7 @@ const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
  *  saying what it does. Env assignments ahead of it are left out, and so is
  *  everything from the first flag on, where tokens and passwords tend to go. */
 export function commandName(line: string): string {
-  const words = line.trim().split(/\s+/).filter(Boolean);
+  const words = commandWords(line);
   const start = words.findIndex((w) => !ENV_ASSIGNMENT.test(w));
   if (start < 0) return "";
   const program = words[start].split("/").pop() ?? "";

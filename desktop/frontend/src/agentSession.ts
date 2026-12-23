@@ -1,3 +1,4 @@
+import { commandWords } from "./commandWords";
 import type { TerminalInstance } from "./paneTree";
 import { commandName } from "./path";
 
@@ -59,7 +60,7 @@ export function isValidAgentSessionId(sessionId: string): boolean {
 export function parseAgentCommand(
   command: string | undefined,
 ): ParsedAgentCommand | null {
-  const tokens = (command ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens = commandWords(command);
   const programIdx = tokens.findIndex((token) => !ENV_ASSIGNMENT.test(token));
   if (programIdx === -1) return null;
   return {
