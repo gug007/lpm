@@ -22,16 +22,21 @@ vi.mock("../notifications/toast", () => ({
   toast: Object.assign(vi.fn(), { error: mocks.toastError, info: mocks.toastInfo, success: mocks.toastSuccess }),
 }));
 
-import { addRecentFolders } from "./addRecentFolders";
+import { loadLaunchpadAction } from "../launchpadAgentActions";
+import { saveNewTabMemory, loadNewTabMemory } from "../newTabPick";
+import { addRecentFolders, startInRecentFolder } from "./addRecentFolders";
 import { useAppStore } from "./app";
+import type { ActionInfo, ProjectInfo } from "../types";
 
 let held = 0;
 
 beforeEach(() => {
   vi.clearAllMocks();
   held = 0;
+  window.localStorage.clear();
   useAppStore.setState({
     projects: [],
+    pendingRemoteActions: [],
     selected: null,
     view: "terminals",
     refreshProjects: vi.fn(async () => {
@@ -94,5 +99,45 @@ describe("addRecentFolders", () => {
     expect(useAppStore.getState().refreshProjects).not.toHaveBeenCalled();
     expect(useAppStore.getState().selected).toBeNull();
     expect(held).toBe(0);
+  });
+});
+
+describe("startInRecentFolder", () => {
+  it("opens the new project and starts the agent on screen, on its last model", async () => {
+    mocks.createProject.mockResolvedValue({ name: "shop-2", existing: false, services: [] });
+    saveNewTabMemory({ ...loadNewTabMemory(), claude: { agent: "claude", model: "opus", effort: "" } });
+
+    await startInRecentFolder("/code/shop", "claude", () => {});
+
+    const { selected, view, pendingRemoteActions } = useAppStore.getState();
+    expect({ selected, view }).toEqual({ selected: "shop-2", view: "projects" });
+    expect(pendingRemoteActions).toHaveLength(1);
+    expect(pendingRemoteActions[0]).toMatchObject({
+      projectName: "shop-2",
+      action: null,
+      background: false,
+      tab: { agent: { agent: "claude", model: "opus" } },
+    });
+    expect(loadLaunchpadAction()).toBe("claude");
+  });
+
+  it("remembers the project's own button for the agent", async () => {
+    mocks.createProject.mockResolvedValue({ name: "shop", existing: false, services: [] });
+    const opus = { name: "opus", label: "Opus", type: "terminal", cmd: "claude --model opus" } as ActionInfo;
+    useAppStore.setState({ projects: [{ name: "shop", actions: [opus] } as ProjectInfo] });
+
+    await startInRecentFolder("/code/shop", "claude", () => {});
+
+    expect(loadLaunchpadAction()).toBe("opus");
+  });
+
+  it("starts nothing when the folder can't be added", async () => {
+    mocks.createProject.mockRejectedValue("nope");
+
+    await startInRecentFolder("/code/shop", "codex", () => {});
+
+    expect(useAppStore.getState().pendingRemoteActions).toEqual([]);
+    expect(loadLaunchpadAction()).toBeNull();
+    expect(mocks.toastError).toHaveBeenCalledWith("Couldn't add shop: nope");
   });
 });

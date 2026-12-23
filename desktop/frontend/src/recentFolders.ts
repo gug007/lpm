@@ -1,4 +1,5 @@
 import { relativeAgo } from "./relativeTime";
+import { AI_CLI_OPTIONS, type AICLIOption } from "./types";
 
 export interface RecentUse {
   app: string;
@@ -15,6 +16,11 @@ export interface RecentFolder {
   stack: string | null;
   uses: RecentUse[];
   protectedPlace: string | null;
+}
+
+export interface SuggestedFolder extends RecentFolder {
+  // What Start opens in it.
+  agent: AICLIOption | null;
 }
 
 const APP_COLORS: Record<string, string> = {
@@ -41,6 +47,13 @@ export function usedLine(use: RecentUse, now = Date.now()): string {
   if (!use.usedAt || use.usedAt > now) return use.label;
   const ago = relativeAgo(Math.floor(use.usedAt / 1000));
   return ago ? `${use.label} · ${ago}` : use.label;
+}
+
+// The agent last used in the folder, leaving out any not installed here: an
+// editor extension keeps the same history without its CLI.
+export function lastAgent(folder: RecentFolder, installed: Record<string, boolean>): AICLIOption | null {
+  const app = folder.uses.find((use) => installed[use.app])?.app;
+  return AI_CLI_OPTIONS.find((o) => o.value === app) ?? null;
 }
 
 // Every app, in the order the folders first mention them.

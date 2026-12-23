@@ -4,6 +4,7 @@ import {
   appColor,
   appLabels,
   appsPhrase,
+  lastAgent,
   protectedNote,
   recentFolders,
   usedLine,
@@ -49,6 +50,21 @@ describe("appLabels", () => {
       "Claude Code",
       "Codex",
     ]);
+  });
+});
+
+describe("lastAgent", () => {
+  const all = { claude: true, codex: true, gemini: true, opencode: true };
+  const used = (...apps: string[]) => folder("a", apps);
+  it("is the newest agent used there, past any editor", () => {
+    expect(lastAgent(used("cursor", "codex", "claude"), all)?.value).toBe("codex");
+  });
+  it("leaves out an agent that isn't installed", () => {
+    expect(lastAgent(used("claude", "codex"), { ...all, claude: false })?.value).toBe("codex");
+    expect(lastAgent(used("claude"), {})).toBeNull();
+  });
+  it("is nothing for a folder only editors opened", () => {
+    expect(lastAgent(used("cursor", "vscode"), all)).toBeNull();
   });
 });
 

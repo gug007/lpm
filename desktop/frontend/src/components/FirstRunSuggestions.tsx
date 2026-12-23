@@ -1,32 +1,33 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Lock } from "lucide-react";
 import { MACHINE } from "../machineWords";
-import { isMac } from "../platform";
-import { appLabels, appsPhrase, type RecentFolder } from "../recentFolders";
-import { addRecentFolders, type AddStep } from "../store/addRecentFolders";
+import { appLabels, appsPhrase, type SuggestedFolder } from "../recentFolders";
+import { addRecentFolders, startInRecentFolder, type AddStep } from "../store/addRecentFolders";
+import type { AICLIOption } from "../types";
+import { FirstRunFooter, type FirstRunBusy } from "./FirstRunFooter";
 import { ChevronDownIcon } from "./icons";
 import { RecentFolderRow } from "./RecentFolderRow";
 
 const FIRST_ROWS = 5;
-const ENTER_KEY = isMac ? "↩" : "Enter";
 
 interface Props {
-  folders: RecentFolder[];
+  folders: SuggestedFolder[];
   scanning: boolean;
   className?: string;
 }
 
 // The no-projects screen's checklist of folders other apps say the person
-// worked in lately: check a few, add them in one go, and the first one opens.
+// worked in lately, the latest one already checked. One folder can start the
+// agent last used in it; several are added in one go, and the first one opens.
 export function FirstRunSuggestions({ folders, scanning, className = "" }: Props) {
-  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  // Null until the person changes a check, so the latest folder stays checked.
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [steps, setSteps] = useState<Record<string, AddStep>>({});
-  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<FirstRunBusy>(null);
   const [focusPath, setFocusPath] = useState<string | null>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
 
-  const card = `w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] text-left ${className}`;
+  const card = `group/suggestions w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] text-left ${className}`;
 
   if (scanning) {
     return (
@@ -53,38 +54,38 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
 
   const shown = expanded ? folders : folders.slice(0, FIRST_ROWS);
   const more = folders.length - FIRST_ROWS;
-  const count = checked.size;
+  const checked = chosen ?? new Set(folders.slice(0, 1).map((f) => f.path));
+  const picked = folders.filter((f) => checked.has(f.path));
+  const agent = picked.length === 1 ? picked[0].agent : null;
   const open = shown.filter((f) => !steps[f.path]);
   const allChecked = open.length > 0 && open.every((f) => checked.has(f.path));
   const focusTarget = shown.some((f) => f.path === focusPath) ? focusPath : shown[0]?.path;
 
   const toggle = (path: string) => {
     setFocusPath(path);
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(checked);
+    if (!next.delete(path)) next.add(path);
+    setChosen(next);
   };
 
-  const toggleAll = () => setChecked(allChecked ? new Set() : new Set(open.map((f) => f.path)));
+  const toggleAll = () => setChosen(new Set(allChecked ? [] : open.map((f) => f.path)));
 
   const toggleMore = () => {
     if (expanded) {
       const kept = new Set(folders.slice(0, FIRST_ROWS).map((f) => f.path));
-      setChecked((prev) => new Set([...prev].filter((p) => kept.has(p))));
+      setChosen(new Set([...checked].filter((p) => kept.has(p))));
     }
     setExpanded(!expanded);
   };
 
-  const add = async () => {
-    if (!count || adding) return;
-    setAdding(true);
-    const paths = folders.filter((f) => checked.has(f.path)).map((f) => f.path);
-    await addRecentFolders(paths, (path, step) => setSteps((prev) => ({ ...prev, [path]: step })));
-    setChecked(new Set());
-    setAdding(false);
+  const run = async (starting: AICLIOption | null) => {
+    if (!picked.length || busy) return;
+    setBusy(starting ? "start" : "add");
+    const onStep = (path: string, step: AddStep) => setSteps((prev) => ({ ...prev, [path]: step }));
+    if (starting) await startInRecentFolder(picked[0].path, starting.value, onStep);
+    else await addRecentFolders(picked.map((f) => f.path), onStep);
+    setChosen(new Set());
+    setBusy(null);
   };
 
   const onRowKey = (e: KeyboardEvent<HTMLDivElement>, index: number, path: string) => {
@@ -101,7 +102,7 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
       if (!steps[path]) toggle(path);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      void add();
+      void run(agent);
     }
   };
 
@@ -117,7 +118,7 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
         <button
           type="button"
           onClick={toggleAll}
-          disabled={adding || open.length === 0}
+          disabled={!!busy || open.length === 0}
           className="-mt-px shrink-0 rounded-md px-[7px] py-[3px] text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-45"
         >
           {allChecked ? "Clear" : "Select all"}
@@ -131,7 +132,7 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
             checked={checked.has(folder.path)}
             step={steps[folder.path]}
             focusable={folder.path === focusTarget}
-            onToggle={() => !adding && toggle(folder.path)}
+            onToggle={() => !busy && toggle(folder.path)}
             onKeyDown={(e) => onRowKey(e, i, folder.path)}
           />
         ))}
@@ -140,7 +141,7 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
         <button
           type="button"
           onClick={toggleMore}
-          disabled={adding}
+          disabled={!!busy}
           aria-expanded={expanded}
           className="mx-1.5 mb-1.5 flex w-[calc(100%-12px)] items-center gap-2 rounded-[9px] px-2.5 py-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-45"
         >
@@ -150,25 +151,13 @@ export function FirstRunSuggestions({ folders, scanning, className = "" }: Props
           {expanded ? "Show fewer" : `Show ${more} more`}
         </button>
       )}
-      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--bg-primary)] py-2.5 pl-4 pr-3">
-        <span className="flex min-w-[150px] flex-1 items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
-          <Lock size={12} strokeWidth={2} />
-          Read on {MACHINE.thisMachine} only
-        </span>
-        <button
-          type="button"
-          onClick={() => void add()}
-          disabled={!count || adding}
-          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[var(--text-primary)] px-[13px] py-[7px] text-[12.5px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 disabled:cursor-default disabled:opacity-35"
-        >
-          {adding ? "Adding…" : count ? `Add ${count} project${count === 1 ? "" : "s"}` : "Add projects"}
-          {!adding && count > 0 && (
-            <span className="rounded bg-[color-mix(in_srgb,var(--bg-primary)_18%,transparent)] px-[5px] text-[10.5px] leading-4">
-              {ENTER_KEY}
-            </span>
-          )}
-        </button>
-      </div>
+      <FirstRunFooter
+        count={picked.length}
+        agentLabel={agent?.label}
+        busy={busy}
+        onAdd={() => void run(null)}
+        onStart={() => void run(agent)}
+      />
     </div>
   );
 }
