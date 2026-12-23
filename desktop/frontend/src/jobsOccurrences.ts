@@ -6,6 +6,7 @@
 import { WEEKDAYS, type JobInfo, type JobSchedule, type Weekday } from "./jobsFormat";
 import { dateRuleMatches, hasDateRule } from "./jobsScheduleRules";
 import { cronRunsBetween, parseCron } from "./cronExpr";
+import { clockAt, clockTimes } from "./jobsClock";
 
 export type OccurrenceState =
   | "ran"
@@ -93,15 +94,12 @@ function expandCalendar(
       ? dateRuleMatches(schedule, new Date(day))
       : runsOnDay(schedule.days, weekdayOf(day));
     if (runs) {
+      const start = clockAt(day, schedule.atMinutes);
+      const close = clockAt(day, schedule.untilMinutes ?? schedule.atMinutes);
       // An `until` before `at` would draw a backwards block; treat it as absent
       // rather than inventing a wrap into the next day.
-      const until =
-        schedule.untilMinutes !== undefined &&
-        schedule.untilMinutes > schedule.atMinutes
-          ? day / 1000 + schedule.untilMinutes * 60
-          : undefined;
-      for (const m of until === undefined ? minutes : [schedule.atMinutes]) {
-        const at = day / 1000 + m * 60;
+      const until = close > start ? close : undefined;
+      for (const at of until === undefined ? clockTimes(day, minutes) : [start]) {
         if ((until ?? at) >= window.from && at <= window.to) {
           slots.push({ at, untilAt: until, approximate, count });
         }
@@ -137,8 +135,8 @@ function expandLimitedInterval(
   let day = startOfDay(window.from * 1000);
   while (day <= window.to * 1000 && slots.length < MAX_SLOTS) {
     if (runsOnDay(days, weekdayOf(day))) {
-      const open = day / 1000 + from * 60;
-      const close = day / 1000 + until * 60;
+      const open = clockAt(day, from);
+      const close = clockAt(day, until);
       for (let at = open; at <= close && slots.length < MAX_SLOTS; at += step) {
         if (at >= window.from && at <= window.to) slots.push({ at, approximate, count: 1 });
       }
