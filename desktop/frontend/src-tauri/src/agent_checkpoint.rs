@@ -162,7 +162,9 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
         snap
     };
     let session = session_of(app, &job.key, &job.pane);
-    end_open_turn(job, dir, &snap);
+    if end_open_turn(job, dir, &snap) {
+        crate::gitmoved::announce_turn(&job.project);
+    }
     if let Phase::Start { queued } = job.phase {
         keep(Record {
             id: store::next_id(job.at),
@@ -206,15 +208,15 @@ pub(crate) fn keep(record: Record) {
 }
 
 /// The newest turn of `job`'s agent still open ends at `snap`: one nothing said
-/// the end of is over by the time the next starts.
-fn end_open_turn(job: &Job, dir: &str, snap: &Snap) {
+/// the end of is over by the time the next starts. Whether there was one.
+fn end_open_turn(job: &Job, dir: &str, snap: &Snap) -> bool {
     let open = store::read(|records| {
         let agents_word = job.phase == Phase::End;
         store::open_turn(records, &job.key, &job.project, job.at, agents_word)
             .map(|r| (r.id.clone(), r.start.commit.clone()))
     });
     let Some((id, start)) = open else {
-        return;
+        return false;
     };
     let files = cgit::changed_files(dir, &start, &snap.commit)
         .ok()
@@ -226,6 +228,7 @@ fn end_open_turn(job: &Job, dir: &str, snap: &Snap) {
             r.stopped = job.phase == Phase::Stop;
         }
     });
+    true
 }
 
 /// Saves left behind by a run that stopped before noting them.

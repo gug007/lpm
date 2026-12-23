@@ -7,6 +7,8 @@ use super::*;
 pub(super) struct Verdict {
     pub(super) passed: Option<bool>,
     pub(super) said: Option<String>,
+    /// How the command exited; none when it never exited by itself.
+    pub(super) code: Option<i32>,
     /// Stopped by the user before they finished.
     pub(super) stopped: bool,
 }
@@ -27,24 +29,70 @@ pub(super) fn run(
     env: &[(String, String)],
     accounts: &AgentEnv,
 ) -> Verdict {
-    let checked = run_check(root, cmd, VERIFY_TIMEOUT, Some(key), env, accounts);
+    run_within(VERIFY_TIMEOUT, key, root, cmd, env, accounts)
+}
+
+fn run_within(
+    timeout: Duration,
+    key: &str,
+    root: &str,
+    cmd: &str,
+    env: &[(String, String)],
+    accounts: &AgentEnv,
+) -> Verdict {
+    let checked = watch_check(root, cmd, timeout, Some(key), env, accounts);
     if take_canceled(key) {
         return Verdict {
             stopped: true,
             ..Verdict::default()
         };
     }
-    match checked {
-        Ok(v) => Verdict {
-            passed: Some(v.work),
-            said: v.output,
-            stopped: false,
+    let failed = |why: String, printed: Option<String>| Verdict {
+        passed: Some(false),
+        said: Some(match printed {
+            Some(printed) => format!("{why}\n\n{printed}"),
+            None => why,
+        }),
+        ..Verdict::default()
+    };
+    let (ended, said) = match checked {
+        Ok((ended, said)) => (ended, said.map(|s| plain(&s))),
+        Err(e) => return failed(format!("The check couldn't start: {e}."), None),
+    };
+    match ended {
+        WaitVerdict::Exited(status) => match status.code() {
+            Some(code) => Verdict {
+                passed: Some(status.success()),
+                said,
+                code: Some(code),
+                stopped: false,
+            },
+            None => failed("Something ended the check before it finished.".into(), said),
         },
-        Err(e) => Verdict {
-            passed: Some(false),
-            said: Some(format!("The check after the run couldn't finish: {e}.")),
-            stopped: false,
+        WaitVerdict::TimedOut => failed(
+            format!(
+                "The check was stopped after {}, before it finished.",
+                minutes(timeout)
+            ),
+            said,
+        ),
+        WaitVerdict::Canceled => Verdict {
+            stopped: true,
+            ..Verdict::default()
         },
+    }
+}
+
+/// What a check printed as it reads in a page, without its colours.
+fn plain(said: &str) -> String {
+    crate::action_exec::strip_ansi_keeping(said, |c| !c.is_control() || matches!(c, '\n' | '\t'))
+}
+
+fn minutes(time: Duration) -> String {
+    match time.as_secs() / 60 {
+        0 => format!("{}s", time.as_secs()),
+        1 => "1 minute".into(),
+        n => format!("{n} minutes"),
     }
 }
 

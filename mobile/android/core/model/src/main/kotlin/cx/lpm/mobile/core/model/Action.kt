@@ -165,19 +165,26 @@ data class ActionBgOutput(
     val text: String,
     val running: Boolean,
     val success: Boolean,
-    val error: String
+    val error: String,
+    /** What its tests came to, once it ended, when it ran some. */
+    val tests: TestReport? = null,
+    /** The folder it ran in; empty until it ended. */
+    val cwd: String = ""
 ) {
     companion object {
         fun parse(o: JsonObject?): ActionBgOutput? = o?.let {
+            val running = it.bool("running") ?: false
             ActionBgOutput(
                 runId = it.string("runId").orEmpty(),
                 project = it.string("project").orEmpty(),
                 label = it.string("label").orEmpty(),
                 startedAt = it.long("startedAt") ?: 0,
                 text = it.string("text").orEmpty(),
-                running = it.bool("running") ?: false,
+                running = running,
                 success = it.bool("success") ?: false,
-                error = it.string("error").orEmpty()
+                error = it.string("error").orEmpty(),
+                tests = if (running) null else TestReport.parse(it.obj("tests")),
+                cwd = it.string("cwd").orEmpty()
             )
         }
     }

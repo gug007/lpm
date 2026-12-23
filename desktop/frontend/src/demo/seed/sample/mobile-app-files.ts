@@ -1,4 +1,5 @@
 import type { SampleTree } from "./generate";
+import { ICON_AFTER, LOGO_AFTER } from "./pictures";
 
 export const MOBILE_APP_FILES: SampleTree = {
   paths: [
@@ -28,6 +29,8 @@ export const MOBILE_APP_FILES: SampleTree = {
     "src/screens/UsageScreen.tsx",
   ],
   content: {
+    "assets/icon.png": ICON_AFTER,
+    "assets/logo.svg": LOGO_AFTER,
     "babel.config.js": `module.exports = function (api) {
   api.cache(true);
   return { presets: ["babel-preset-expo"] };

@@ -67,11 +67,22 @@ fn a_history_entry_says_how_its_checks_went() {
     let mut failed = entry(10, COMPLETED);
     failed.verified = Some(false);
     failed.verify_output = Some("3 tests failed".into());
+    failed.verify_command = Some("npm test".into());
+    failed.verify_exit_code = Some(1);
     let o = history_json(&failed, 0);
     assert_eq!(o["verified"], json!(false));
     assert_eq!(o["verifyOutput"], json!("3 tests failed"));
+    assert_eq!(o["verifyCommand"], json!("npm test"));
+    assert_eq!(o["verifyExitCode"], json!(1));
     let plain = history_json(&entry(10, COMPLETED), 0);
-    assert!(plain.get("verified").is_none() && plain.get("verifyOutput").is_none());
+    for key in [
+        "verified",
+        "verifyOutput",
+        "verifyCommand",
+        "verifyExitCode",
+    ] {
+        assert!(plain.get(key).is_none(), "{key}");
+    }
 }
 
 #[test]

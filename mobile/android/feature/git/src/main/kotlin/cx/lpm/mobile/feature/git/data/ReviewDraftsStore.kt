@@ -30,15 +30,18 @@ class ReviewDraftsStore(
     private val viewedDiff = mutableMapOf<GitDiffKey, Int>()
     private var commitTicks: Map<String, Int> = emptyMap()
     private var diffWatch: Job? = null
+    private val picks = CommitPicks(session, { mutable.value.commitDrafts }, ::updateDraft)
 
     private val git: GitStore get() = session.store()
 
     override fun wire(client: LpmClient) {
         if (diffWatch != null) return
         commitTicks = git.state.value.commitTick
+        picks.start()
         diffWatch = session.scope.launch {
             git.state.collect { s ->
                 noteViewedDiffs(s)
+                picks.note(s)
                 clearCommitted(s.commitTick)
             }
         }
@@ -49,6 +52,7 @@ class ReviewDraftsStore(
         diffWatch?.cancel()
         diffWatch = null
         viewedDiff.clear()
+        picks.reset()
         commitTicks = emptyMap()
         mutable.value = ReviewDraftsState()
     }
@@ -67,6 +71,12 @@ class ReviewDraftsStore(
         val others = s.commitDrafts - project
         s.copy(commitDrafts = if (next == CommitDraft()) others else others + (project to next))
     }
+
+    /**
+     * [act] on the commit a hook stopped, once the files it picked changes of are read
+     * again: a hook may have rewritten them.
+     */
+    fun whenPicksRead(project: String, act: () -> Unit) = picks.whenRead(project, act)
 
     fun clearCommitDraft(project: String) =
         mutable.update { it.copy(commitDrafts = it.commitDrafts - project) }

@@ -18,6 +18,13 @@ describe("selectionChecks", () => {
     expect(checks.get("src/lib")).toBe("all");
     expect(selectionChecks(paths, new Set()).get("src")).toBe("none");
   });
+
+  it("shows a file going in with some of its changes as partly ticked, and its folders too", () => {
+    const checks = selectionChecks(paths, new Set(["src/lib/b.ts", "src/lib/c.ts"]), new Set(["src/lib/c.ts"]));
+    expect(checks.get("src/lib/b.ts")).toBe("all");
+    expect(checks.get("src/lib/c.ts")).toBe("some");
+    expect(checks.get("src/lib")).toBe("some");
+  });
 });
 
 describe("changedUnder", () => {

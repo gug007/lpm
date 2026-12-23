@@ -1,16 +1,19 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import { usePullChanges } from "../../hooks/usePullChanges";
 import type { PullTabSeed } from "../../paneTree";
 import { plural } from "../../projectArchive";
+import { pullNotesKey } from "../../pullReview";
+import { usePullTicks, usePullViewed, viewedFiles } from "../../store/pullViewed";
 import { CHANGES_ZOOM_KEY, useDiffLayout } from "../files/useDiffLayout";
 import { DiffStackControls } from "../review/DiffStackControls";
 import { BTN_SECONDARY_SM, ICON_ACTION } from "../ui/buttons";
 import { EmptyState } from "../ui/EmptyState";
 import { ZoomControl } from "../ui/ZoomControl";
 import { PullChangesView } from "./PullChangesView";
+import { PullReviewButton } from "./PullReviewButton";
 
 interface PullChangesTabProps {
   projectName: string;
@@ -34,6 +37,20 @@ export const PullChangesTab = memo(function PullChangesTab({
   const zoom = useContentZoom(focused, CHANGES_ZOOM_KEY);
   const [canSplit, setCanSplit] = useState(true);
   const files = changes?.files.length ?? 0;
+  const { url, number } = pull;
+  const ticks = usePullTicks(url);
+  const seen = useMemo(() => (changes ? viewedFiles(changes, ticks) : null), [changes, ticks]);
+  const toggleViewed = useCallback(
+    (path: string) => {
+      const file = changes?.files.find((f) => f.path === path);
+      if (file && changes) usePullViewed.getState().toggle(url, file, changes.head);
+    },
+    [changes, url],
+  );
+  const reviewed = useMemo(
+    () => ({ project: projectName, root: projectRoot, number, url }),
+    [projectName, projectRoot, number, url],
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-[var(--bg-primary)]">
@@ -48,7 +65,9 @@ export const PullChangesTab = memo(function PullChangesTab({
           {pull.title}
         </button>
         {changes && (
-          <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--text-muted)]">{plural(files, "file")}</span>
+          <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--text-muted)]">
+            {seen && seen.viewed.size > 0 ? `${seen.viewed.size} of ${files} viewed` : plural(files, "file")}
+          </span>
         )}
         <span className="flex-1" />
         {files > 0 && (
@@ -80,6 +99,7 @@ export const PullChangesTab = memo(function PullChangesTab({
         >
           <RefreshCw size={13} className={loading && visible ? "animate-spin" : undefined} />
         </button>
+        {changes && <PullReviewButton pull={reviewed} head={changes.head} mine={changes.mine === true} />}
       </div>
       {error && changes && (
         <p role="alert" className="shrink-0 select-text px-4 py-2 text-[12px] text-[var(--accent-red-text)]">
@@ -87,7 +107,7 @@ export const PullChangesTab = memo(function PullChangesTab({
         </p>
       )}
       <div ref={zoom.surfaceRef} className="min-h-0 flex-1">
-        {changes && files > 0 && (
+        {changes && seen && files > 0 && (
           <PullChangesView
             key={`${changes.base}..${changes.head}`}
             projectRoot={projectRoot}
@@ -96,6 +116,10 @@ export const PullChangesTab = memo(function PullChangesTab({
             zoom={zoom.zoom}
             sideBySide={layout.sideBySide}
             wordWrap={layout.wordWrap}
+            commentsFor={pullNotesKey(projectRoot, number)}
+            viewed={seen.viewed}
+            changedSinceViewed={seen.changed}
+            onToggleViewed={toggleViewed}
             onSplitFitsChange={setCanSplit}
           />
         )}

@@ -18,28 +18,47 @@ tags: [demo, actions]
     timeout: 10000
 - assertVisible: "Stop"
 - assertVisible: "Close"
+# One test fails, so the run ends on what failed, with its file a tap away.
 - extendedWaitUntil:
-    visible: "(?s).*PASS.*"
+    visible: "1 failed"
     timeout: 15000
-- assertVisible: "Done"
+- assertVisible: "Failed"
 - assertNotVisible: "Stop"
+- assertVisible: "TestSearchLimit"
+- assertVisible: "got status 200 on request 61, want 429"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 1-run-done
-# Closed, it stays listed on the project; tapping it reopens the log.
-- tapOn: "Close"
+- takeScreenshot: 1-run-failed
+- tapOn: "internal/routes/search_test.go:21"
 - extendedWaitUntil:
-    visible: "Background runs"
+    visible: "search_test.go"
     timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-failed-file
+- tapOn: "Done"
+- tapOn: "3 packages passed"
+- assertVisible: "api-gateway/internal/auth"
+- takeScreenshot: 3-passed
+- tapOn: "Output"
+- assertVisible: "(?s).*--- FAIL: TestSearchLimit.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-output
+# Closed, it stays listed on the project; tapping it reopens its sheet.
+- tapOn: "Close"
+- scrollUntilVisible:
+    element: "Background runs"
+    direction: DOWN
 - scrollUntilVisible:
     element: "Test"
     direction: DOWN
     centerElement: true
-- assertVisible: "Done"
+- assertVisible: "Failed"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 2-background-runs
+- takeScreenshot: 5-background-runs
 - tapOn: "Test"
 - extendedWaitUntil:
-    visible: "(?s).*PASS.*"
+    visible: "TestSearchLimit"
     timeout: 5000

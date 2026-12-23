@@ -30,10 +30,11 @@ type Line = { label: string; value: ReactNode };
 export function CtaReceipt() {
   const build = offeredDownload(usePlatform());
   const { release } = useRelease();
-  const size = build ? release?.sizes[build.platform] : undefined;
+  const offered = build ? release?.builds[build.platform] : release;
+  const size = build ? release?.builds[build.platform]?.size : undefined;
 
   const subtitle = [
-    release && `v${release.version}`,
+    offered && `v${offered.version}`,
     build ? `${OS_NAMES[build.os]} · ${shortChoiceLabel(build)}` : DESKTOP_SYSTEMS,
   ]
     .filter(Boolean)

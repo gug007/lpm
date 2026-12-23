@@ -1,0 +1,107 @@
+
+> test
+> jest
+
+[0m[7m[1m[31m FAIL [39m[22m[27m[0m [2msrc/[22m[1mthrows.test.js[22m
+[1m[31m  [1m● [22m[1mcharges[39m[22m
+
+    TypeError: card declined
+    second line
+
+[2m    [0m[31m[1m>[22m[2m[39m[90m 1 |[39m [36mfunction[39m charge() { [36mthrow[39m [36mnew[39m [33mTypeError[39m([32m"card declined\nsecond line"[39m)[33m;[39m }[22m
+[2m     [90m   |[39m                           [31m[1m^[22m[2m[39m[22m
+[2m     [90m 2 |[39m it([32m"charges"[39m[33m,[39m () [33m=>[39m { charge()[33m;[39m })[33m;[39m[22m
+[2m     [90m 3 |[39m it([32m"waits"[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mawait[39m [36mnew[39m [33mPromise[39m(() [33m=>[39m {})[33m;[39m }[33m,[39m [35m50[39m)[33m;[39m[22m
+[2m     [90m 4 |[39m[0m[22m
+
+[2m      [2mat charge ([22m[2m[0m[36msrc/throws.test.js[39m[0m[2m:1:27)[22m[2m[22m
+[2m      [2mat Object.charge ([22m[2m[0m[36msrc/throws.test.js[39m[0m[2m:2:23)[22m[2m[22m
+
+[1m[31m  [1m● [22m[1mwaits[39m[22m
+
+    thrown: "Exceeded timeout of 50 ms for a test.
+    Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+[2m      [2mat _getError ([22m[2mnode_modules/jest-circus/build/jestAdapterInit.js[2m:1985:12)[22m[2m[22m
+[2m          at Array.map (<anonymous>)[22m
+
+    Cause:
+        thrown: "Exceeded timeout of 50 ms for a test.
+        Add a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout."
+
+    [2m    [0m [90m 1 |[39m [36mfunction[39m charge() { [36mthrow[39m [36mnew[39m [33mTypeError[39m([32m"card declined\nsecond line"[39m)[33m;[39m }[22m
+    [2m     [90m 2 |[39m it([32m"charges"[39m[33m,[39m () [33m=>[39m { charge()[33m;[39m })[33m;[39m[22m
+    [2m    [31m[1m>[22m[2m[39m[90m 3 |[39m it([32m"waits"[39m[33m,[39m [36masync[39m () [33m=>[39m { [36mawait[39m [36mnew[39m [33mPromise[39m(() [33m=>[39m {})[33m;[39m }[33m,[39m [35m50[39m)[33m;[39m[22m
+    [2m     [90m   |[39m [31m[1m^[22m[2m[39m[22m
+    [2m     [90m 4 |[39m[0m[22m
+
+    [2m      [2mat Object.it ([22m[2m[0m[36msrc/throws.test.js[39m[0m[2m:3:1)[22m[2m[22m
+
+[0m[7m[1m[31m FAIL [39m[22m[27m[0m [2msrc/[22m[1mprice.test.js[22m
+[1m[31m  [1m● [22m[1mtotal › adds tax[39m[22m
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m210[39m
+    Received: [31m200[39m
+
+[2m    [0m [90m 1 |[39m [36mconst[39m total [33m=[39m (n) [33m=>[39m n [33m*[39m [35m2[39m[33m;[39m[22m
+[2m     [90m 2 |[39m describe([32m"total"[39m[33m,[39m () [33m=>[39m {[22m
+[2m    [31m[1m>[22m[2m[39m[90m 3 |[39m   it([32m"adds tax"[39m[33m,[39m () [33m=>[39m { expect(total([35m100[39m))[33m.[39mtoBe([35m210[39m)[33m;[39m })[33m;[39m[22m
+[2m     [90m   |[39m                                             [31m[1m^[22m[2m[39m[22m
+[2m     [90m 4 |[39m   it([32m"is zero for an empty cart"[39m[33m,[39m () [33m=>[39m { expect(total([35m0[39m))[33m.[39mtoBe([35m0[39m)[33m;[39m })[33m;[39m[22m
+[2m     [90m 5 |[39m   describe([32m"with a coupon"[39m[33m,[39m () [33m=>[39m {[22m
+[2m     [90m 6 |[39m     it([32m"takes 10% off"[39m[33m,[39m () [33m=>[39m { expect({ sum[33m:[39m [35m90[39m[33m,[39m currency[33m:[39m [32m"usd"[39m })[33m.[39mtoEqual({ sum[33m:[39m [35m90[39m[33m,[39m currency[33m:[39m [32m"eur"[39m })[33m;[39m })[33m;[39m[0m[22m
+
+[2m      [2mat Object.toBe ([22m[2m[0m[36msrc/price.test.js[39m[0m[2m:3:45)[22m[2m[22m
+
+[1m[31m  [1m● [22m[1mtotal › with a coupon › takes 10% off[39m[22m
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 1[39m
+
+    [2m  Object {[22m
+    [32m-   "currency": "eur",[39m
+    [31m+   "currency": "usd",[39m
+    [2m    "sum": 90,[22m
+    [2m  }[22m
+
+[2m    [0m [90m 4 |[39m   it([32m"is zero for an empty cart"[39m[33m,[39m () [33m=>[39m { expect(total([35m0[39m))[33m.[39mtoBe([35m0[39m)[33m;[39m })[33m;[39m[22m
+[2m     [90m 5 |[39m   describe([32m"with a coupon"[39m[33m,[39m () [33m=>[39m {[22m
+[2m    [31m[1m>[22m[2m[39m[90m 6 |[39m     it([32m"takes 10% off"[39m[33m,[39m () [33m=>[39m { expect({ sum[33m:[39m [35m90[39m[33m,[39m currency[33m:[39m [32m"usd"[39m })[33m.[39mtoEqual({ sum[33m:[39m [35m90[39m[33m,[39m currency[33m:[39m [32m"eur"[39m })[33m;[39m })[33m;[39m[22m
+[2m     [90m   |[39m                                                                      [31m[1m^[22m[2m[39m[22m
+[2m     [90m 7 |[39m     it[33m.[39mskip([32m"stacks"[39m[33m,[39m () [33m=>[39m {})[33m;[39m[22m
+[2m     [90m 8 |[39m   })[33m;[39m[22m
+[2m     [90m 9 |[39m })[33m;[39m[0m[22m
+
+[2m      [2mat Object.toEqual ([22m[2m[0m[36msrc/price.test.js[39m[0m[2m:6:70)[22m[2m[22m
+
+[0m[7m[1m[31m FAIL [39m[22m[27m[0m [2msrc/[22m[1mbroken.test.js[22m
+  [1m● [22mTest suite failed to run
+
+    Cannot find module './missing' from 'src/broken.test.js'
+
+    [0m[31m[1m>[22m[39m[90m 1 |[39m [36mconst[39m { nope } [33m=[39m require([32m"./missing"[39m)[33m;[39m
+     [90m   |[39m                  [31m[1m^[22m[39m
+     [90m 2 |[39m it([32m"never runs"[39m[33m,[39m () [33m=>[39m { nope()[33m;[39m })[33m;[39m
+     [90m 3 |[39m[0m
+
+      [2mat Resolver._throwModNotFoundError ([22mnode_modules/jest-resolve/build/index.js[2m:1031:11)[22m
+      [2mat Object.require ([22m[0m[36msrc/broken.test.js[39m[0m[2m:1:18)[22m
+
+[0m[7m[1m[32m PASS [39m[22m[27m[0m [2msrc/[22m[1mok.test.js[22m
+  [1m● [22mConsole
+
+    [2mconsole.log[22m
+      hello
+[2m[22m
+[2m      [2mat Object.log ([22m[2m[0m[36msrc/ok.test.js[39m[0m[2m:1:29)[22m[2m[22m
+
+
+[1mTest Suites: [22m[1m[31m3 failed[39m[22m, [1m[32m1 passed[39m[22m, 4 total
+[1mTests:       [22m[1m[31m4 failed[39m[22m, [1m[33m1 skipped[39m[22m, [1m[35m1 todo[39m[22m, [1m[32m3 passed[39m[22m, 9 total
+[1mSnapshots:   [22m0 total
+[1mTime:[22m        0.309 s, estimated 1 s
+[2mRan all test suites[22m[2m.[22m

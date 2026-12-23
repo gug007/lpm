@@ -78,13 +78,13 @@ tags: [demo, actions, terminal]
 - takeScreenshot: 5-run
 # It is said over the run's sheet.
 - extendedWaitUntil:
-    visible: "Test succeeded after .*"
+    visible: "Test failed after .*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 6-run-told
 - tapOn: "OK"
 - extendedWaitUntil:
-    visible: "Done"
+    visible: "Failed"
     timeout: 5000
 - assertNotVisible: "Tell Me When It Finishes"

@@ -36,6 +36,7 @@ data class ProjectsUiState(
     val title: MacTitleState = MacTitleState(),
     val macs: List<MacChoice> = emptyList(),
     val demoMode: Boolean = false,
+    val linkReady: Boolean = false,
     val rows: List<ProjectsListRow> = emptyList(),
     /** The Mac's pins there is a project for, above the list as a way back to each. */
     val pinned: List<ProjectsListRow.ProjectEntry> = emptyList(),

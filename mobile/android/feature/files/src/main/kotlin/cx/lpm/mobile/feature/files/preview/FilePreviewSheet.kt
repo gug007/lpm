@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.ByteCount
 import cx.lpm.mobile.feature.files.R
 import cx.lpm.mobile.feature.files.fetch.FileFetch
 import java.io.File

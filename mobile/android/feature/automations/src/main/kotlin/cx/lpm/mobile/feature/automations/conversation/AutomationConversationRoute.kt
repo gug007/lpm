@@ -61,6 +61,7 @@ fun AutomationConversationRoute(
         },
         reading = { message -> slots.blockReading(sourceId(message)) },
         onUserScroll = slots.readingFollow()?.leave ?: {},
+        onSendCheck = viewModel::send,
         readAloud = { message ->
             slots.readAloudButton(
                 ReadAloudRequest(

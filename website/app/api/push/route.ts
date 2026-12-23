@@ -41,6 +41,13 @@ function isValidCollapseId(id: unknown): id is string {
   return typeof id === "string" && /^[\x21-\x7e]{1,64}$/.test(id);
 }
 
+function isUnixSeconds(value: unknown): value is number | undefined {
+  return (
+    value === undefined ||
+    (typeof value === "number" && Number.isInteger(value) && value > 0)
+  );
+}
+
 function isValidBlob(blob: unknown): blob is string {
   return (
     typeof blob === "string" &&
@@ -93,6 +100,7 @@ export async function POST(request: Request): Promise<Response> {
     event,
     urgent,
     dismissAt,
+    staleAt,
     serverId,
   } = body as Record<string, unknown>;
 
@@ -120,7 +128,7 @@ export async function POST(request: Request): Promise<Response> {
   const collapse = typeof collapseId === "string" ? collapseId : undefined;
 
   if (pushType === "liveactivity") {
-    const live = parseLiveUpdate(event, urgent, dismissAt, serverId);
+    const live = parseLiveUpdate(event, urgent, dismissAt, staleAt, serverId);
     if (!live || (fcm && live.event === "start")) return badRequest();
     return fcm
       ? relayToFcm(token, blob, pushType, undefined, live)
@@ -137,11 +145,13 @@ export async function POST(request: Request): Promise<Response> {
 // it, staying up until `dismissAt` (unix seconds) at the latest; `urgent` asks
 // for immediate delivery, which APNs budgets more tightly than the rest.
 // `start` begins an iPhone's Live Activity through its push-to-start token, for
-// the Mac `serverId` names.
+// the Mac `serverId` names. Past `staleAt` (unix seconds) with nothing newer, the
+// iPhone says it's out of date.
 interface LiveUpdate {
   event: "update" | "end" | "start";
   urgent: boolean;
   dismissAt?: number;
+  staleAt?: number;
   serverId?: string;
 }
 
@@ -149,6 +159,7 @@ function parseLiveUpdate(
   event: unknown,
   urgent: unknown,
   dismissAt: unknown,
+  staleAt: unknown,
   serverId: unknown,
 ): LiveUpdate | null {
   if (
@@ -159,21 +170,17 @@ function parseLiveUpdate(
   ) {
     return null;
   }
+  if (!isUnixSeconds(dismissAt) || !isUnixSeconds(staleAt)) return null;
   if (event === "start") {
     if (typeof serverId !== "string" || !SERVER_ID_RE.test(serverId)) return null;
-    return { event, urgent: urgent !== false, serverId };
+    return { event, urgent: urgent !== false, staleAt, serverId };
   }
   if (urgent !== undefined && typeof urgent !== "boolean") return null;
-  if (
-    dismissAt !== undefined &&
-    !(typeof dismissAt === "number" && Number.isInteger(dismissAt) && dismissAt > 0)
-  ) {
-    return null;
-  }
   return {
     event: event === "end" ? "end" : "update",
     urgent: urgent !== false,
-    dismissAt: typeof dismissAt === "number" ? dismissAt : undefined,
+    dismissAt,
+    staleAt,
   };
 }
 
@@ -197,6 +204,7 @@ async function relayLiveToApns(
       ...(live.event === "end" && live.dismissAt
         ? { "dismissal-date": live.dismissAt }
         : {}),
+      ...(live.event !== "end" && live.staleAt ? { "stale-date": live.staleAt } : {}),
       ...(live.event === "start"
         ? {
             "attributes-type": "AgentActivityAttributes",

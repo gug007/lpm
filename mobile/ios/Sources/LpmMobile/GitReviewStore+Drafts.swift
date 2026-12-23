@@ -36,13 +36,3 @@ extension GitReviewStore {
         commitDrafts[project] = nil
     }
 }
-
-/// A commit being written: its message, the files left out of it, and the message
-/// the Mac last drafted.
-struct CommitDraft: Equatable {
-    var message = ""
-    var deselected: Set<String> = []
-    var drafted: String?
-
-    var isEmpty: Bool { message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && deselected.isEmpty }
-}

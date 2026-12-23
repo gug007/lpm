@@ -90,6 +90,7 @@ import {
   removePersistedTabById,
 } from "../terminals";
 import { closeProjectPages } from "../keptPages";
+import { peerLacks } from "../peer/lacks";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
 import { rememberProjectTabs } from "../peer/projectTabs";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
@@ -1771,10 +1772,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // (command name + Tauri's unknown-command shape) so real duplicate failures
     // still surface.
     let legacyPeerDuplicate = false;
-    const isMissingStartCommand = (err: unknown) => {
-      const msg = String(err);
-      return msg.includes("start_duplicate_project") && /not found/i.test(msg);
-    };
+    const isMissingStartCommand = (err: unknown) => peerLacks("start_duplicate_project", err);
     try {
       // Create copies one at a time so each can start working the moment it's
       // ready, instead of waiting for the whole batch. After each copy: queue

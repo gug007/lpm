@@ -6,4 +6,5 @@
     <color name="push_working">#3B82F6</color>
     <!-- The iOS palette's blue, which "Done" wears everywhere. -->
     <color name="push_done">#0088FF</color>
+    <color name="push_unknown">#8E8E93</color>
 </resources>

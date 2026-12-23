@@ -14,7 +14,7 @@ class SecretCheck internal constructor(
     private val drafts: ReviewDraftsStore?
 ) {
     fun leaveOut(path: String) {
-        drafts?.updateDraft(project) { it.copy(deselected = it.deselected + path) }
+        drafts?.updateDraft(project) { it.include(path, false) }
         extras?.leaveOut(project, path)
     }
 
@@ -25,7 +25,9 @@ class SecretCheck internal constructor(
     /** The flagged files out of the selection, and the rest committed as asked. */
     fun leaveOutAndCommit() {
         val flagged = extras?.state?.value?.flaggedFiles(project).orEmpty()
-        drafts?.updateDraft(project) { it.copy(deselected = it.deselected + flagged) }
+        drafts?.updateDraft(project) {
+            flagged.fold(it) { draft, path -> draft.include(path, false) }
+        }
         extras?.leaveOutAndCommit(project)
     }
 

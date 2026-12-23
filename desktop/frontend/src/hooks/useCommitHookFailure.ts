@@ -7,6 +7,8 @@ export interface StoppedCommit {
   failure: HookFailure;
   message: string;
   files: string[];
+  /** Those with only some of their changes in it. */
+  partial: ReadonlySet<string>;
   amend: boolean;
   andPush: boolean;
 }

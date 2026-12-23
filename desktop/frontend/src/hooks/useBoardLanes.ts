@@ -4,9 +4,12 @@ import type { BoardCard } from "../boardModel";
 import { rowPr } from "../sidebarRowDetails";
 import { doneIn, useBoardDone } from "../store/boardDone";
 import { useBranchPr } from "../store/branchPr";
+import { useCiFixLoops } from "../store/ciFixLoop";
 import { useOriginStatus } from "../store/originStatus";
+import { usePrMergeWatch } from "../store/prMergeWatch";
 import { useRowStats } from "../store/rowStats";
 import type { ProjectInfo } from "../types";
+import { shippingStuck } from "./useStuckShipping";
 
 const gitOf = (p: ProjectInfo): LaneGit => {
   const stats = useRowStats.getState().entries[p.root];
@@ -15,6 +18,7 @@ const gitOf = (p: ProjectInfo): LaneGit => {
     pr: rowPr({ ci: useBranchPr.getState().entries[p.root], stats, origin }),
     files: stats?.files ?? 0,
     origin: origin?.status,
+    stuck: shippingStuck(p),
   };
 };
 
@@ -31,8 +35,10 @@ export function useBoardLanes(cards: readonly BoardCard[], on: boolean): LaneCar
   const byStats = useRowStats(placed);
   const byOrigin = useOriginStatus(placed);
   const byDone = useBoardDone(placed);
+  const byFixing = useCiFixLoops(placed);
+  const byMerge = usePrMergeWatch(placed);
   return useMemo(
     () => (on ? boardLanes(cards, gitOf, doneOf) : []),
-    [on, cards, byCi, byStats, byOrigin, byDone],
+    [on, cards, byCi, byStats, byOrigin, byDone, byFixing, byMerge],
   );
 }

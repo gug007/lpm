@@ -26,14 +26,13 @@ internal fun uncommittedReviewState(
     wrap: Boolean,
     canDiscardFiles: Boolean,
     canResolveConflicts: Boolean,
+    canCommitParts: Boolean,
     away: Boolean
 ): GitReviewUiState {
     val snapshot = g.snapshots[project]
     val files = snapshot?.files.orEmpty()
     val draft = d.draft(project)
-    val review = reviewFiles(project, files, g, d, folds, parsed, additions) {
-        it !in draft.deselected
-    }
+    val review = reviewFiles(project, files, g, d, folds, parsed, additions, draft)
     val selected = review.count { it.selected }
     val committing = project in g.committing
     val pushing = project in g.pushing
@@ -70,12 +69,23 @@ internal fun uncommittedReviewState(
         wrap = wrap,
         commitFiles = if (repo) {
             review.map {
-                CommitFile(it.file, it.selected, it.parsed?.addedCount, it.parsed?.removedCount)
+                // Only a changed file can go in in part, and one change is the whole of it.
+                val opens = canCommitParts && it.file.status == "modified" &&
+                    (it.parsed?.changeCount ?: 0) > 1
+                CommitFile(
+                    file = it.file,
+                    selected = it.selected,
+                    added = it.pick?.added ?: it.parsed?.addedCount,
+                    removed = it.pick?.removed ?: it.parsed?.removedCount,
+                    pick = it.pick,
+                    opens = opens
+                )
             }
         } else {
             emptyList()
         },
         conflicted = files.filter { it.isConflicted }.map { it.path },
+        moved = files.map { it.path }.filter { it in draft.moved },
         added = review.added,
         removed = review.removed,
         message = draft.message,

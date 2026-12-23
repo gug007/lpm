@@ -452,7 +452,7 @@ fn read_file_capped(path: &Path, cap: u64) -> Result<Vec<u8>, String> {
 }
 
 /// MIME from extension; falls back to a small magic-byte sniff, else octet-stream.
-fn mime_for(path: &Path, data: &[u8]) -> String {
+pub(crate) fn mime_for(path: &Path, data: &[u8]) -> String {
     if let Some(m) = mime_guess::from_path(path).first() {
         return m.essence_str().to_string();
     }

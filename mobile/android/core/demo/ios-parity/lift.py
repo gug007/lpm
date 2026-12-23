@@ -13,3 +13,5 @@ def between(name, start, end):
 print('import Foundation\n')
 print(between('LpmProtocol.swift', 'private func statInt(', '/// Tokens aggregated under one key'))
 print(between('StatsFormat.swift', 'struct Rate {', '/// Summed estimated cost across every per-model breakdown.'))
+print(between('EnvSecret.swift', 'struct EnvSecret: Equatable {', '/// Where the computer a project runs on'))
+print(between('EnvSecret.swift', 'fileprivate extension String {', '\n}\n') + '\n}')

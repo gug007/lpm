@@ -96,7 +96,7 @@ class WireAutomationsGitTest {
         assertFrame("""{ "t": "gitGenPr", "project": "a" }""", Wire.gitGenPr("a"))
         assertFrame(
             """{ "t": "gitGenMessage", "project": "a", "files": ["x"], "account": "work" }""",
-            Wire.gitGenMessage("a", listOf("x"), AIRetry(account = "work", by = "Work"))
+            Wire.gitGenMessage("a", listOf("x"), retry = AIRetry(account = "work", by = "Work"))
         )
         assertFrame(
             """{ "t": "gitGenPr", "project": "a", "agent": "codex" }""",

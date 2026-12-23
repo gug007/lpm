@@ -4,12 +4,15 @@
 // told at once, as a silent push sent any later could arrive after a newer
 // alert about the same key and take it back. One that only linked up while it
 // was there may hold just what its open app made of it, so that waits a moment
-// for others to end and goes in one push per phone.
+// for others to end and goes in one push per phone. Each also brings the number
+// on a phone's app icon down (icon_count.rs).
 use super::{
+    icon_count::{self, Count},
     make_push_device, post_push, push_fit, relay_body, relay_client, scoped_devices, seal_push,
     PushDevice, RemoteHub,
 };
 use crate::remotestore::{load_config, Device};
+use crate::status::STATUS_WAITING;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{mpsc, Mutex};
@@ -104,6 +107,25 @@ impl Withdrawals {
         st.holders.entry(key).or_default().pushed.insert(device.to_string());
     }
 
+    /// `device` is about to be sent a count that `keys` are in: it holds that
+    /// about each, so it's told when one ends.
+    pub(super) fn counted(&self, device: &str, keys: &[Key]) {
+        let mut st = self.state.lock().unwrap();
+        for key in keys {
+            let held = st.holders.entry(key.clone()).or_default();
+            held.pushed.insert(device.to_string());
+        }
+    }
+
+    /// Whether `device` may hold something about `key`, which it stops holding here.
+    fn let_go(&self, key: &Key, device: &str) -> bool {
+        let mut st = self.state.lock().unwrap();
+        st.holders.get_mut(key).is_some_and(|held| {
+            let pushed = held.pushed.remove(device);
+            pushed | held.linked.remove(device) || held.everyone
+        })
+    }
+
     /// `keys` of `project` are over: each phone that may hold one is to be told,
     /// `everyone` being every phone this Mac pushes to.
     fn ended(&self, project: &str, keys: &[String], everyone: &[String]) -> Ended {
@@ -161,40 +183,101 @@ pub(super) fn vanished(hub: &RemoteHub, project: &str, keys: &[String], scoped: 
     let Ended { now, gather } = hub.inner.withdrawals.ended(project, keys, &everyone);
     if !now.is_empty() {
         let hub = hub.clone();
-        std::thread::spawn(move || send(&hub, now));
+        std::thread::spawn(move || send(&hub, now, false));
     }
     if gather {
         let hub = hub.clone();
         std::thread::spawn(move || {
             std::thread::sleep(GATHER);
-            send(&hub, hub.inner.withdrawals.take(true));
+            send(&hub, hub.inner.withdrawals.take(true), false);
         });
     }
 }
 
+/// The entries of `project` that were last seen Waiting and now say something
+/// else, with what.
+pub(super) fn stopped_waiting(
+    seen: &HashMap<(String, String), (String, i64)>,
+    project: &str,
+    entries: &[(String, String, i64)],
+) -> Vec<(String, String)> {
+    entries
+        .iter()
+        .filter(|(_, value, _)| value != STATUS_WAITING)
+        .filter(|(key, _, _)| {
+            seen.get(&(project.to_string(), key.clone()))
+                .is_some_and(|(before, _)| before == STATUS_WAITING)
+        })
+        .map(|(key, value, _)| (key.clone(), value.clone()))
+        .collect()
+}
+
+/// Agents of `project` went from Waiting to another state, `stopped`, that a phone
+/// didn't ask to hear about: with no alert to replace the one about the wait, it's
+/// withdrawn from the phones that count it, but not from one `on_screen`, which
+/// sees the state for itself.
+pub(super) fn moved_on(
+    hub: &RemoteHub,
+    project: &str,
+    stopped: &[(String, String)],
+    scoped: &[Device],
+    on_screen: &HashSet<String>,
+) {
+    if stopped.is_empty() {
+        return;
+    }
+    let mut due = Due::new();
+    let away = scoped.iter().filter(|d| !on_screen.contains(&d.id));
+    for dev in away.filter_map(make_push_device).filter(PushDevice::counts) {
+        for (key, value) in stopped {
+            let key = (project.to_string(), key.clone());
+            if !dev.wants_in(project, value) && hub.inner.withdrawals.let_go(&key, &dev.id) {
+                add(&mut due, &dev.id, &key);
+            }
+        }
+    }
+    if !due.is_empty() {
+        let hub = hub.clone();
+        std::thread::spawn(move || send(&hub, due, false));
+    }
+}
+
 /// Lpm is quitting, the Mac going to sleep or the phone server turning off: send
-/// what's gathering, waiting at most `wait` for it.
-pub(super) fn send_now(hub: &RemoteHub, wait: Duration) {
-    let pending = hub.inner.withdrawals.take(false);
+/// what's gathering, waiting at most `wait` for it. When `leaving`, phones hear no
+/// more from here, so no agent stays counted on their icons.
+pub(super) fn send_now(hub: &RemoteHub, wait: Duration, leaving: bool) {
+    let mut pending = hub.inner.withdrawals.take(false);
+    if leaving {
+        for device in icon_count::shown_on(hub) {
+            pending.entry(device).or_default();
+        }
+    }
     if pending.is_empty() {
         return;
     }
     let (done, sent) = mpsc::channel();
     let hub = hub.clone();
     std::thread::spawn(move || {
-        send(&hub, pending);
+        send(&hub, pending, leaving);
         let _ = done.send(());
     });
     let _ = sent.recv_timeout(wait);
 }
 
 /// Sent whatever the phone server is doing now: each was due while it ran.
-fn send(hub: &RemoteHub, pending: Due) {
+fn send(hub: &RemoteHub, pending: Due, leaving: bool) {
     if pending.is_empty() {
         return;
     }
     let cfg = load_config();
-    let pushes = plan(&pending, &scoped_devices(&cfg), &cfg.flavor_server_id());
+    let count = |dev: &PushDevice| {
+        if leaving {
+            dev.counts().then(Count::none)
+        } else {
+            icon_count::of(hub, dev)
+        }
+    };
+    let pushes = plan(&pending, &scoped_devices(&cfg), &cfg.flavor_server_id(), count);
     if pushes.is_empty() {
         return;
     }
@@ -221,21 +304,31 @@ fn plan(
     pending: &Due,
     devices: &[Device],
     server_id: &str,
+    count: impl Fn(&PushDevice) -> Option<Count>,
 ) -> Vec<(PushDevice, Vec<String>)> {
     devices
         .iter()
         .filter(|d| !d.apns_token.is_empty())
         .filter_map(|d| {
             let keys = pending.get(&d.id)?;
-            Some((make_push_device(d)?, payloads(server_id, keys)))
+            let dev = make_push_device(d)?;
+            let payloads = payloads(server_id, keys, count(&dev));
+            Some((dev, payloads))
         })
         .collect()
 }
 
-/// The sealed plaintexts that withdraw `keys`, each within what a push carries.
-pub(super) fn payloads(server_id: &str, keys: &[Key]) -> Vec<String> {
+/// The sealed plaintexts that withdraw `keys`, each within what a push carries and
+/// with the phone's `count`, which goes even with nothing to withdraw.
+pub(super) fn payloads(server_id: &str, keys: &[Key], count: Option<Count>) -> Vec<String> {
     let entry = |(project, key): &Key| json!({ "project": project, "key": key });
-    let payload = |clear: Vec<Value>| json!({ "serverId": server_id, "clear": clear }).to_string();
+    let payload = |clear: Vec<Value>| {
+        let mut payload = json!({ "serverId": server_id, "clear": clear });
+        if let Some(count) = count {
+            count.write(&mut payload);
+        }
+        payload.to_string()
+    };
     let base = payload(Vec::new()).len();
     let mut out = Vec::new();
     let (mut batch, mut size) = (Vec::new(), base);
@@ -249,7 +342,7 @@ pub(super) fn payloads(server_id: &str, keys: &[Key]) -> Vec<String> {
         size += len;
         batch.push(entry);
     }
-    if !batch.is_empty() {
+    if !batch.is_empty() || (out.is_empty() && count.is_some()) {
         out.push(payload(batch));
     }
     out

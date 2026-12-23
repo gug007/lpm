@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -28,7 +29,8 @@ import kotlinx.coroutines.launch
  * The live link's half of the agents-at-work notification (iOS
  * `LiveActivityPublisher`): while the app talks to a Mac that offers live updates,
  * its agents as they change. Once the app is away the Mac pushes the same snapshots
- * itself, so a link that drops leaves the card alone.
+ * itself, so a link that drops leaves the card alone. As the app leaves the screen the
+ * card is stamped once more, for the Mac to keep current from there.
  */
 @Singleton
 class LivePublisher @Inject constructor(
@@ -37,6 +39,8 @@ class LivePublisher @Inject constructor(
     private val live: LiveNotifier,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
+    private var last: Pair<String, LiveSnapshot>? = null
+
     fun start() {
         scope.launch {
             combine(
@@ -51,12 +55,15 @@ class LivePublisher @Inject constructor(
                 // A gap (switched off, a link that came back) shows the same card again.
                 .distinctUntilChanged()
                 .collectLatest { reading ->
-                    val (macId, snapshot) = reading ?: return@collectLatest
+                    last = null
+                    if (reading == null) return@collectLatest
                     // Settled for a second first, so a burst of status changes is one update.
                     delay(SETTLE_MS)
-                    live.show(macId, snapshot, appOnScreen())
+                    last = reading
+                    again()
                 }
         }
+        scope.launch { session.foreground.filter { !it }.collect { again() } }
         scope.launch {
             prefs.notificationPrefsFlow()
                 .map { it.liveActivity }
@@ -64,6 +71,16 @@ class LivePublisher @Inject constructor(
                 .drop(1)
                 .collect { on -> if (!on) live.removeAll() }
         }
+    }
+
+    /** Show the live Mac's card as it was just read; a Mac that refreshes it keeps it current. */
+    fun again() {
+        val (macId, snapshot) = last ?: return
+        val now = System.currentTimeMillis()
+        val refreshes =
+            session.client?.hostFeatures?.contains(LpmClient.LIVE_ACTIVITY_REFRESH_FEATURE) == true
+        val staleAt = if (refreshes) now + LiveSnapshot.FRESH_MS else null
+        live.show(macId, snapshot.copy(staleAt = staleAt), appOnScreen(), now)
     }
 
     private companion object {

@@ -3,6 +3,8 @@
 //! this machine and registers it with `liveActivity`; from then on, whenever the
 //! app is off screen, each burst of status changes seals a snapshot of the agents
 //! at work here under the phone's push key and sends it through the push relay.
+//! While agents work it goes again every few minutes even when nothing changed,
+//! since the phone counts what it shows as out of date after ten without word.
 //! The snapshot that finds nothing left at work ends it. An Android phone posts
 //! its card from the first push; an iPhone that registered its push-to-start
 //! token gets its Live Activity started from here when an agent sets to work
@@ -32,6 +34,8 @@ pub(super) const FEATURE: &str = "liveActivity";
 /// `liveActivity` also takes an iPhone's push-to-start token and `dismissed`,
 /// and a registration without an activity token keeps the one held.
 pub(super) const START_FEATURE: &str = "liveActivityStart";
+/// The snapshots are kept fresh, and say when they stop being so (`staleAt`).
+pub(super) const REFRESH_FEATURE: &str = "liveActivityRefresh";
 
 /// A tool call is a Running and a Running again: one snapshot per burst.
 const COALESCE: Duration = Duration::from_millis(800);
@@ -42,12 +46,26 @@ const MAX_AGENTS: usize = 4;
 const RECENT_MS: i64 = 30 * 60 * 1000;
 /// How long the final snapshot stays up once nothing is at work.
 const LINGER_SECS: i64 = 15 * 60;
+/// An unchanged snapshot is sent again after this long.
+const REFRESH_MS: i64 = 4 * 60 * 1000;
+/// A snapshot with nothing newer after it is out of date this long after it was
+/// sent: two refreshes were missed.
+const STALE_MS: i64 = 10 * 60 * 1000;
 static PENDING: AtomicBool = AtomicBool::new(false);
+static REFRESHING: AtomicBool = AtomicBool::new(false);
 
-/// What a device was last sent, so an unchanged snapshot isn't resent.
+/// What a device was last sent, so an unchanged snapshot isn't resent until it's
+/// due again.
 struct Sent {
     digest: String,
     waiting: u64,
+    at: i64,
+}
+
+impl Sent {
+    fn says(&self, digest: &str, now: i64) -> bool {
+        self.digest == digest && now - self.at < REFRESH_MS
+    }
 }
 
 fn sent() -> &'static Mutex<HashMap<String, Sent>> {
@@ -152,6 +170,31 @@ pub(super) fn schedule(hub: &RemoteHub, app: &AppHandle) {
     });
 }
 
+/// Send again once what a phone shows is due a refresh. One timer at a time, and
+/// none once nothing is at work or no phone shows it.
+fn refresh_later(hub: &RemoteHub, app: &AppHandle, shown: &[String], now: i64) {
+    if REFRESHING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let wait = {
+        let sent = sent().lock().unwrap();
+        next_refresh(shown.iter().filter_map(|id| sent.get(id)), now)
+    };
+    let (hub, app) = (hub.clone(), app.clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        REFRESHING.store(false, Ordering::Release);
+        schedule(&hub, &app);
+    });
+}
+
+/// How long until the oldest of these is due again; one that couldn't be sent is
+/// tried again in a minute.
+fn next_refresh<'a>(sent: impl Iterator<Item = &'a Sent>, now: i64) -> Duration {
+    let due = sent.map(|s| s.at).min().unwrap_or(now) + REFRESH_MS;
+    Duration::from_millis((due - now).max(60_000) as u64)
+}
+
 fn send_all(hub: &RemoteHub, app: &AppHandle) {
     // A pass still on the network when the next burst comes in finishes first,
     // so a device can't be sent the same update twice.
@@ -196,9 +239,14 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
         return;
     };
     let relay = cfg.effective_relay();
+    let shown: Vec<String> = targets
+        .iter()
+        .filter(|(_, route)| live && *route == Route::Update)
+        .map(|(dev, _)| dev.id.clone())
+        .collect();
     for (dev, route) in targets {
         let previous_waiting = match sent().lock().unwrap().get(&dev.id) {
-            Some(last) if route == Route::Update && last.digest == digest => continue,
+            Some(last) if route == Route::Update && last.says(&digest, now) => continue,
             last => last.map(|l| l.waiting),
         };
         // Nothing was at work when it was last told, and still nothing is.
@@ -213,11 +261,16 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
         let urgent = route == Route::Start || ended || waiting > previous_waiting.unwrap_or(0);
         let mut plaintext = snap.clone();
         plaintext["serverId"] = json!(server_id);
-        plaintext["ts"] = json!(now_millis());
+        let at = now_millis();
+        plaintext["ts"] = json!(at);
+        let stale_at = live.then_some(at + STALE_MS);
+        if let Some(stale_at) = stale_at {
+            plaintext["staleAt"] = json!(stale_at);
+        }
         let Some(blob) = seal_push(&dev.key, plaintext.to_string().as_bytes()) else {
             continue;
         };
-        match post_relay(client, &relay, relay_body(&dev, blob, event, urgent)) {
+        match post_relay(client, &relay, relay_body(&dev, blob, event, urgent, stale_at)) {
             Delivery::Sent if ended => {
                 sent().lock().unwrap().remove(&dev.id);
                 // An ended Live Activity's token is spent; the phone registers
@@ -236,6 +289,7 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
                 let last = Sent {
                     digest: digest.clone(),
                     waiting,
+                    at,
                 };
                 sent().lock().unwrap().insert(dev.id.clone(), last);
             }
@@ -245,6 +299,9 @@ fn send_all(hub: &RemoteHub, app: &AppHandle) {
             }
             Delivery::Failed => {}
         }
+    }
+    if !shown.is_empty() {
+        refresh_later(hub, app, &shown, now_millis());
     }
 }
 

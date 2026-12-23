@@ -5,7 +5,7 @@ import XCTest
 final class QueuedPromptsTests: XCTestCase {
     func testTheListIsReadAndKeptPerTab() {
         let frame = #"{"t":"queued","rev":4,"ok":true,"items":[{"id":"a","project":"app","tabKey":"k1","text":"Bump the version","agent":"claude","at":1},{"id":"b","project":"app","tabKey":"k2","text":"Open a PR","at":2}]}"#
-        guard case let .queued(rev, items, refused) = Wire.Inbound.parse(frame) else {
+        guard case let .queued(rev, items, refused, _) = Wire.Inbound.parse(frame) else {
             return XCTFail("not read as the queue")
         }
         let store = QueuedPromptsStore()
@@ -19,7 +19,7 @@ final class QueuedPromptsTests: XCTestCase {
 
     func testAPromptTheMacWouldNotQueueComesBackToItsTab() {
         let frame = #"{"t":"queued","rev":5,"ok":false,"error":"That tab isn't open on the Mac any more.","terminalId":"lpm-3","text":"Run the tests","items":[]}"#
-        guard case let .queued(_, _, refused) = Wire.Inbound.parse(frame) else {
+        guard case let .queued(_, _, refused, _) = Wire.Inbound.parse(frame) else {
             return XCTFail("not read as the queue")
         }
         XCTAssertEqual(refused?.terminal, "lpm-3")

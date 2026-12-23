@@ -51,6 +51,7 @@ extension DemoServer {
                 self.world.projects[idx].running = true
                 self.world.projects[idx].activeProfile =
                     self.world.projects[idx].profiles.contains(where: { $0.name == profile }) ? profile : ""
+                if !profile.isEmpty { self.world.projects[idx].lastProfile = profile }
                 if let first = self.startTargets(idx, profile: profile).first {
                     self.world.projects[idx].services[first].start()
                 }
@@ -146,15 +147,22 @@ extension DemoServer {
         register("fileChunk") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let path = o["path"] as? String else { return }
-            let bytes = path == Self.summaryCardPath ? demoSummaryCardPNG()
-                : Data(self.demoFileContent(project: project, path: path).utf8)
+            let git = o["git"] as? [String: Any]
+            let version = git.flatMap { DemoPictures.version(path: path, git: $0) }
+            if git != nil, version == nil {
+                self.push(["t": "fileChunk", "reqId": o["reqId"] ?? "", "ok": false, "missing": true,
+                           "error": "There's no such version of this picture."])
+                return
+            }
+            let bytes = version ?? (path == Self.summaryCardPath ? demoSummaryCardPNG()
+                : Data(self.demoFileContent(project: project, path: path).utf8))
             let offset = min((o["offset"] as? NSNumber)?.intValue ?? 0, bytes.count)
             let length = (o["length"] as? NSNumber)?.intValue ?? bytes.count
             // Every sample file is the project's; a path that names its own place isn't.
             let inProject = path.hasPrefix("/") || path.hasPrefix("~") ? ""
                 : path.hasPrefix("./") ? String(path.dropFirst(2)) : path
             self.push(["t": "fileChunk", "reqId": o["reqId"] ?? "", "ok": true, "path": path,
-                       "projectPath": inProject, "size": bytes.count, "mtime": 1, "offset": offset,
+                       "projectPath": inProject, "size": bytes.count, "mtime": version == nil ? 1 : bytes.count, "offset": offset,
                        "data": bytes.subdata(in: offset..<min(bytes.count, offset + length))
                            .base64EncodedString()])
         }
@@ -207,19 +215,14 @@ extension DemoServer {
             self.pushAfter(0.1) { ["t": "projects-changed"] }
         }
         register("remove") { [weak self] o in
-            guard let self, let name = o["name"] as? String else { return }
-            guard !self.world.projects.contains(where: { $0.parentName == name }) else {
+            guard let self else { return }
+            let names = o["names"] as? [String] ?? (o["name"] as? String).map { [$0] } ?? []
+            guard !self.world.projects.contains(where: { names.contains($0.parentName) }) else {
                 self.push(["t": "remove", "ok": false,
                            "error": "Remove this project's duplicates first."])
                 return
             }
-            self.world.projects.removeAll { $0.name == name }
-            self.world.terminals[name] = nil
-            self.world.backgroundRuns.removeAll { $0.project == name }
-            self.world.sidebarOrder.removeAll { $0 == name }
-            for i in self.world.folders.indices {
-                self.world.folders[i].members.removeAll { $0 == name }
-            }
+            names.forEach(self.demoForgetProject)
             self.push(["t": "remove", "ok": true])
             self.pushAfter(0.1) { ["t": "projects-changed"] }
         }
@@ -547,6 +550,7 @@ extension DemoServer {
                     var d = self.bgRunSnapshot(run)
                     d.removeValue(forKey: "project")
                     d.removeValue(forKey: "text")
+                    d.removeValue(forKey: "tests")
                     return d
                 }
             self.push(["t": "backgroundRuns", "ok": true, "project": project, "runs": runs])
@@ -559,10 +563,14 @@ extension DemoServer {
         let running = run.cancelledAt == nil && now - run.startedRef < run.duration
         let cancelled = run.cancelledAt != nil
         let text = run.lines.filter { $0.at <= cutoff }.map(\.text).joined(separator: "\n")
-        return ["runId": run.runId, "project": run.project, "label": run.label,
-                "startedAt": run.startedAt, "text": text.isEmpty ? text : text + "\n",
-                "running": running, "success": !cancelled && !running,
-                "error": cancelled ? "cancelled" : ""]
+        let failed = !running && run.testsFailed
+        var snapshot: [String: Any] = [
+            "runId": run.runId, "project": run.project, "label": run.label,
+            "startedAt": run.startedAt, "text": text.isEmpty ? text : text + "\n",
+            "running": running, "success": !cancelled && !running && !failed,
+            "error": cancelled ? "cancelled" : failed ? "exit status 1" : ""]
+        if failed { snapshot["tests"] = Self.demoTestReport(run) }
+        return snapshot
     }
 
     private func reapExpiredRuns() {
@@ -580,16 +588,7 @@ extension DemoServer {
             DemoWorld.BgRunLine(at: at, text: text)
         }
         let c = cmd.lowercased()
-        if c.contains("go test") {
-            return (6.0, [
-                line(0, "$ \(cmd)"),
-                line(1.1, "ok  \(project)/internal/auth  0.31s"),
-                line(2.3, "ok  \(project)/internal/routes  0.58s"),
-                line(3.6, "ok  \(project)/internal/store  0.74s"),
-                line(4.8, "ok  \(project)/cmd/server  0.22s"),
-                line(5.7, "PASS"),
-            ])
-        }
+        if c.contains("go test") { return Self.demoTestRun(cmd: cmd, project: project) }
         if c.contains("release") {
             return (5.0, [
                 line(0, "$ \(cmd)"),
@@ -658,6 +657,18 @@ extension DemoServer {
     }
 
     // MARK: cross-domain hooks
+
+    private func demoForgetProject(_ name: String) {
+        world.projects.removeAll { $0.name == name }
+        world.terminals[name] = nil
+        world.backgroundRuns.removeAll { $0.project == name }
+        world.sidebarOrder.removeAll { $0 == name }
+        world.ciCreated[name] = nil
+        world.ciMerged.remove(name)
+        for i in world.folders.indices {
+            world.folders[i].members.removeAll { $0 == name }
+        }
+    }
 
     /// Add a project to the world — a fresh project (`copyOf` nil) or a duplicate
     /// of an existing one. Called by createProject/duplicate. An `empty` folder
@@ -818,6 +829,7 @@ extension DemoServer {
         case "components/CheckoutForm.tsx": return Self.checkoutFormTsx
         case "app/checkout/page.tsx": return Self.checkoutPageTsx
         case "lib/payments.ts": return Self.paymentsTs
+        case Self.demoTestFile: return Self.demoSearchTestGo
         case "README.md" where project.hasPrefix("storefront"):
             return Self.storefrontReadme
         default: return fallbackFile(project: project, path: path)

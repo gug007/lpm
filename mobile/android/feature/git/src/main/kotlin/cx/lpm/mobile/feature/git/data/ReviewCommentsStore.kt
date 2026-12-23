@@ -145,4 +145,4 @@ class ReviewCommentsStore(private val session: MacSession) : SessionStore {
     }
 }
 
-private fun scopeKeys(project: String) = listOf(project, GitExtrasStore.branchKey(project))
+private fun scopeKeys(project: String) = GitExtrasStore.reviewKeys(project)

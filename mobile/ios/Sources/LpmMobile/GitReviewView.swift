@@ -35,20 +35,9 @@ struct GitReviewView: View {
     private var name: String { project.name }
 
     // The commit being written lives in the store, so leaving the screen keeps it.
-    private var message: String {
-        get { model.git.commitDrafts[name]?.message ?? "" }
-        nonmutating set { model.git.commitDrafts[name, default: CommitDraft()].message = newValue }
-    }
-    // Files the user explicitly unchecked. Everything else stays selected, so new
-    // changes are picked up automatically and deselections survive a refresh.
-    private var deselected: Set<String> {
-        get { model.git.commitDrafts[name]?.deselected ?? [] }
-        nonmutating set { model.git.commitDrafts[name, default: CommitDraft()].deselected = newValue }
-    }
-    // The message the Mac last drafted.
-    private var drafted: String? {
-        get { model.git.commitDrafts[name]?.drafted }
-        nonmutating set { model.git.commitDrafts[name, default: CommitDraft()].drafted = newValue }
+    private var draft: CommitDraft {
+        get { model.git.commitDrafts[name] ?? CommitDraft() }
+        nonmutating set { model.git.commitDrafts[name] = newValue }
     }
     private var snapshot: GitSnapshot? { model.git.snapshots[name] }
     private var loadError: String? { model.git.loadError[name] }
@@ -59,23 +48,38 @@ struct GitReviewView: View {
     }
 
     private var selectedCount: Int {
-        (snapshot?.files ?? []).filter { !deselected.contains($0.path) }.count
+        (snapshot?.files ?? []).filter { draft.includes($0.path) }.count
     }
 
-    private var showsScope: Bool { model.gitExtras.canBranchScope && snapshot?.isRepo == true }
+    private var scopes: [ReviewScope] {
+        guard snapshot?.isRepo == true else { return [] }
+        return [.uncommitted] + (model.gitExtras.canTurnScope ? [.turn] : [])
+            + (model.gitExtras.canBranchScope ? [.branch] : [])
+    }
+
+    private func fileCount(_ scope: ReviewScope) -> Int? {
+        switch scope {
+        case .uncommitted: nil
+        case .turn: model.gitExtras.turns[name]?.files.count
+        case .branch: model.gitExtras.branchScopes[name]?.files.count
+        }
+    }
 
     var body: some View {
         Group {
-            if scope == .branch {
+            switch scope {
+            case .uncommitted: uncommittedList
+            case .turn:
+                GitTurnReviewList(project: project, onAsk: { asking = $0 }, onComment: { commenting = $0 },
+                                  commentsBar: commentsBar)
+            case .branch:
                 GitBranchReviewList(project: project, onCreatePr: { showPrSheet = true }, onAsk: { asking = $0 },
                                     onComment: { commenting = $0 }, commentsBar: commentsBar)
-            } else {
-                uncommittedList
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if showsScope {
-                ReviewScopePicker(scope: $scope, branchFiles: model.gitExtras.branchScopes[name]?.files.count)
+            if scopes.count > 1 {
+                ReviewScopePicker(scope: $scope, scopes: scopes, files: fileCount)
             }
         }
         .navigationTitle("Changes")
@@ -83,11 +87,13 @@ struct GitReviewView: View {
         .gitNotice(project: name, isActive: isVisible)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if scope == .branch {
+                switch scope {
+                case .uncommitted: ChangesTitle(project: name)
+                case .turn:
+                    ChangesTitle(project: GitExtrasStore.turnKey(name), files: model.gitExtras.turns[name]?.files ?? [])
+                case .branch:
                     ChangesTitle(project: GitExtrasStore.branchKey(name),
                                  files: model.gitExtras.branchScopes[name]?.files ?? [])
-                } else {
-                    ChangesTitle(project: name)
                 }
             }
         }
@@ -110,15 +116,15 @@ struct GitReviewView: View {
             if phase == .active { model.git.refreshWatched(name) }
         }
         .onChange(of: model.git.generatingMessage.contains(name)) { _, generating in
-            if generating { draftAtGenerate = message }
+            if generating { draftAtGenerate = draft.message }
         }
         .onChange(of: model.git.generatedMessage[name]) { _, m in
             guard let m else { return }
             model.git.consumeGeneratedMessage(name)
             autoDraftTried = false
-            if message == draftAtGenerate {
-                message = m
-                drafted = m
+            if draft.message == draftAtGenerate {
+                draft.message = m
+                draft.drafted = m
             }
             draftAtGenerate = nil
         }
@@ -146,9 +152,8 @@ struct GitReviewView: View {
         }
         .sheet(isPresented: $showCommit) {
             GitCommitSheet(project: name,
-                           message: Binding(get: { message }, set: { message = $0 }),
-                           deselected: Binding(get: { deselected }, set: { deselected = $0 }),
-                           drafted: drafted, autoDraftTried: $autoDraftTried,
+                           draft: Binding(get: { draft }, set: { draft = $0 }),
+                           autoDraftTried: $autoDraftTried,
                            onSpawnedTerminal: { term in
                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { openTerminal = term }
                            })
@@ -204,9 +209,12 @@ struct GitReviewView: View {
                         GitFileSection(
                             project: name,
                             file: file,
-                            selected: !deselected.contains(file.path),
+                            picture: ChangedPicture(project: name, path: file.path, status: file.status,
+                                                    oldPath: file.oldPath, review: .working, stamp: file.stamp),
+                            selected: draft.includes(file.path),
+                            pick: draft.picks[file.path],
                             collapsed: isCollapsed(file.path),
-                            toggleSelected: { toggleSelected(file.path) },
+                            toggleSelected: { draft.toggle(file.path) },
                             toggleCollapsed: { toggleCollapsed(file.path) },
                             toggleViewed: {
                                 toggleViewedInPlace(model.git, key: name, path: file.path,
@@ -341,10 +349,6 @@ struct GitReviewView: View {
     }
 
     // MARK: actions
-
-    private func toggleSelected(_ path: String) {
-        if deselected.contains(path) { deselected.remove(path) } else { deselected.insert(path) }
-    }
 
     private func toggleCollapsed(_ path: String) {
         let now = !isCollapsed(path)

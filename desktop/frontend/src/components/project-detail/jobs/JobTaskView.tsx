@@ -20,6 +20,7 @@ import { JobLiveConversation } from "./JobLiveConversation";
 import { JobTakeOverButton } from "./JobTakeOverButton";
 import { JobAskCard } from "./JobAskCard";
 import { JobAskCards } from "./JobAskCards";
+import { JobCheckFailure, type JobCheckSend } from "./JobCheckFailure";
 import { CopyMessageButton } from "./CopyMessageButton";
 import { JobRunPageHeader } from "./JobRunPageHeader";
 import { JobStopButton } from "./JobStopButton";
@@ -55,6 +56,7 @@ import {
 } from "../../../jobsFormat";
 import { isImeComposing } from "../../../imeComposing";
 import { runningRunAsks } from "../../../jobLive";
+import { jobCheckAgent, jobCheckFailed, jobCheckPrompt } from "../../../jobCheck";
 
 interface JobTaskViewProps {
   project: string;
@@ -175,10 +177,9 @@ export function JobTaskView({
   // Sending mid-save would drop an attachment that isn't on disk yet.
   const canSend = draft.text.trim() !== "" && !draft.pending && !locked;
 
-  const send = async () => {
-    if (!thread || !canSend) return;
-    const message = composerValueToText(draft);
-    if (!message) return;
+  // Whether the message is on its way to the agent.
+  const reply = async (message: string): Promise<boolean> => {
+    if (!thread) return false;
     setSendError(null);
     try {
       await SendJobFollowup(
@@ -191,14 +192,33 @@ export function JobTaskView({
         effort,
       );
       setPending({ text: message, baseCount: replies.length });
-      // Only a send that landed clears the field — a failed one keeps the text
-      // so it can be retried.
-      setDraft(EMPTY_COMPOSER);
-      setComposerSession((n) => n + 1);
+      return true;
     } catch (err) {
       setSendError(err instanceof Error ? err.message : String(err));
+      return false;
     }
   };
+
+  const send = async () => {
+    if (!canSend) return;
+    const message = composerValueToText(draft);
+    // Only a send that landed clears the field — a failed one keeps the text
+    // so it can be retried.
+    if (!message || !(await reply(message))) return;
+    setDraft(EMPTY_COMPOSER);
+    setComposerSession((n) => n + 1);
+  };
+
+  // A failed check goes back to the agent while it's the last word: once
+  // something followed it, what it said may no longer be so.
+  const checkSend = (entry: JobHistoryEntry) =>
+    canReply && !pending && thread && jobThreadTail(thread).at === entry.at
+      ? {
+          agent: jobCheckAgent(agent, job.host !== undefined),
+          disabled: locked,
+          onSend: () => reply(jobCheckPrompt(entry)),
+        }
+      : undefined;
 
   // A question the conversation is waiting on: its card answers it, and a
   // plain reply answers it in the user's own words.
@@ -275,19 +295,21 @@ export function JobTaskView({
               onAnswered={answered}
               onOpenCopy={onOpenCopy}
               onOpenProject={() => onOpenCopy(project)}
+              checkSend={checkSend(thread.root)}
               first
             />
-            {replies.map((reply, i) => (
+            {replies.map((entry, i) => (
               <EntryBody
-                key={`${reply.at}-${i}`}
-                entry={reply}
+                key={`${entry.at}-${i}`}
+                entry={entry}
                 project={project}
                 jobId={job.id}
                 onAnswered={answered}
                 onOpenCopy={onOpenCopy}
                 onOpenProject={() => onOpenCopy(project)}
+                checkSend={checkSend(entry)}
                 onRemove={
-                  locked ? undefined : () => setRemoving({ at: reply.at, whole: false })
+                  locked ? undefined : () => setRemoving({ at: entry.at, whole: false })
                 }
               />
             ))}
@@ -683,6 +705,7 @@ function EntryBody({
   onOpenCopy,
   onOpenProject,
   onRemove,
+  checkSend,
   first,
 }: {
   entry: JobHistoryEntry;
@@ -692,11 +715,13 @@ function EntryBody({
   onOpenCopy: (project: string) => void;
   onOpenProject?: () => void;
   onRemove?: () => void;
+  checkSend?: JobCheckSend;
   first?: boolean;
 }) {
   // A reply that simply succeeded reads as chat — its answer speaks for
   // itself; the status line stays for the run itself and anything unusual.
-  const quiet = !first && entry.result === "completed";
+  const checkFailed = jobCheckFailed(entry);
+  const quiet = !first && entry.result === "completed" && !checkFailed;
 
   return (
     <div className={`group ${first ? "" : "mt-6"}`}>
@@ -716,6 +741,7 @@ function EntryBody({
         />
       )}
       {entry.output && <EntryOutput text={entry.output} />}
+      {checkFailed && <JobCheckFailure entry={entry} send={checkSend} />}
       {entry.asks?.map((ask) => (
         <div key={ask.id} className="mt-3">
           <JobAskCard ask={ask} project={project} jobId={jobId} onAnswered={onAnswered} />

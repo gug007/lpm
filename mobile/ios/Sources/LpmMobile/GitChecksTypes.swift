@@ -207,6 +207,7 @@ struct CiFixLoop: Equatable {
     let project: String
     let agent: String
     let branch: String
+    /// 0 while nothing has failed yet: a loop armed as its pull request opened.
     let round: Int
     let maxRounds: Int
     /// "starting", "fixing", "watching", then "passed", "stopped" or "cancelled".
@@ -217,7 +218,7 @@ struct CiFixLoop: Equatable {
     let progress: Double
 
     var running: Bool { ["starting", "fixing", "watching"].contains(state) }
-    var roundLabel: String { "Round \(round) of \(maxRounds)" }
+    var roundLabel: String { round == 0 ? "Nothing has failed" : "Round \(round) of \(maxRounds)" }
 
     init?(_ o: [String: Any]) {
         guard let project = o["project"] as? String, !project.isEmpty,

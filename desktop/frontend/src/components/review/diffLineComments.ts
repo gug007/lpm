@@ -1,9 +1,11 @@
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type * as monacoNs from "monaco-editor";
+import { isPullNotes } from "../../pullReview";
 import type { ReviewComment } from "../../reviewComments";
 import { useReviewComments } from "../../store/reviewComments";
 import { DiffLineComment } from "./DiffLineComment";
+import { inDiff } from "./diffHunks";
 import { unifiedSpot } from "./unifiedSpot";
 
 type Monaco = typeof monacoNs;
@@ -61,9 +63,19 @@ export function attachLineComments(
   const subs: monacoNs.IDisposable[] = [];
   const zones = new Map<string, Zone>();
 
-  const start = (side: Side, editor: CodeEditor, at: number, sel: monacoNs.Selection | null) => {
-    const model = editor.getModel();
-    if (!model) return;
+  const forPull = isPullNotes(project);
+  const takes = (side: Side, first: number, last = first) =>
+    !forPull || inDiff(diff.getLineChanges(), side, first, last);
+  // GitHub takes a note on the old side only for a removed line; on any other,
+  // it goes on the line it became.
+  const onNewSide = (line: number) => {
+    const at = unifiedSpot(diff.getLineChanges() ?? [], line);
+    return at.removed ? null : at.after;
+  };
+
+  const start = (clicked: Side, line: number, sel: monacoNs.Selection | null) => {
+    let side = clicked;
+    let at = line;
     let first = at;
     let last = at;
     if (sel && !sel.isEmpty()) {
@@ -73,6 +85,18 @@ export function attachLineComments(
         last = end;
       }
     }
+    if (forPull && side === "old") {
+      const now = onNewSide(last);
+      if (now !== null) {
+        first = onNewSide(first) ?? now;
+        last = now;
+        at = onNewSide(at) ?? now;
+        side = "new";
+      }
+    }
+    if (!takes(side, first, last)) first = last = at;
+    const model = editors[side].getModel();
+    if (!model || !takes(side, first, last)) return;
     const code = model.getValueInRange(new monaco.Range(first, 1, last, model.getLineMaxColumn(last)));
     useReviewComments.getState().start(project, { path, side, line: first, endLine: last > first ? last : undefined, code });
   };
@@ -95,7 +119,8 @@ export function attachLineComments(
     const hover = editor.createDecorationsCollection();
     let shown = 0;
     let pressed: { line: number; sel: monacoNs.Selection | null } | null = null;
-    const show = (line: number) => {
+    const show = (under: number) => {
+      const line = under && takes(side, under) ? under : 0;
       if (line === shown) return;
       shown = line;
       hover.set(
@@ -122,7 +147,7 @@ export function attachLineComments(
         const down = pressed;
         pressed = null;
         const glyph = e.target.type === MouseTargetType.GUTTER_GLYPH_MARGIN && e.target.position;
-        if (down && glyph && glyph.lineNumber === down.line) start(side, editor, down.line, down.sel);
+        if (down && glyph && glyph.lineNumber === down.line) start(side, down.line, down.sel);
       }),
       { dispose: () => hover.clear() },
     );

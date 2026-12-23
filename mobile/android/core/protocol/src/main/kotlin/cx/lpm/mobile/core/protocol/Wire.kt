@@ -27,6 +27,7 @@ object Wire :
     WireNotes,
     WireCommands,
     WireGitExtras,
+    WireEnvSecrets,
     WireConversation,
     WireTalk,
     WireRunAfter,

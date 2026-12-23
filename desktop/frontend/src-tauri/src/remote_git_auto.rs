@@ -459,6 +459,7 @@ fn commit_all(t: &Tracker, cwd: &str) -> Result<String, String> {
                 paths.clone(),
                 String::new(),
                 gen_id,
+                None,
             )
         })?
         .trim()

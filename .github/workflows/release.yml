@@ -729,3 +729,21 @@ jobs:
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The jobs above publish what they can, so a release can go out without its
+  # Windows or Linux files. This says so instead of leaving it to be noticed.
+  check-builds:
+    needs: [release, release-linux-desktop, release-windows]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that every build is there
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/check-release-builds.sh "$GITHUB_REF_NAME"

@@ -9,11 +9,52 @@ fn check(key: &str, cmd: &str) -> Verdict {
 #[test]
 fn the_checks_pass_or_fail_and_keep_what_they_said() {
     let passed = check("test-verify/pass", "echo fine");
-    assert_eq!(passed.passed, Some(true));
+    assert_eq!((passed.passed, passed.code), (Some(true), Some(0)));
     assert!(passed.said.unwrap().contains("fine"));
-    let failed = check("test-verify/fail", "echo broken; exit 1");
+    let failed = check("test-verify/fail", "echo broken; exit 3");
     assert_eq!((failed.passed, failed.stopped), (Some(false), false));
+    assert_eq!(failed.code, Some(3));
     assert!(failed.said.unwrap().contains("broken"));
+}
+
+#[test]
+fn a_check_that_never_ended_by_itself_says_so_and_has_no_exit_code() {
+    let root = std::env::temp_dir().to_string_lossy().into_owned();
+    let slow = run_within(
+        Duration::from_secs(4),
+        "test-verify/slow",
+        &root,
+        "echo halfway; sleep 30",
+        &[],
+        &AgentEnv::default(),
+    );
+    assert_eq!((slow.passed, slow.code), (Some(false), None));
+    assert_eq!(
+        slow.said.as_deref(),
+        Some("The check was stopped after 4s, before it finished.\n\nhalfway")
+    );
+    let nowhere = run(
+        "test-verify/nowhere",
+        "/no/such/folder",
+        "true",
+        &[],
+        &AgentEnv::default(),
+    );
+    assert_eq!((nowhere.passed, nowhere.code), (Some(false), None));
+    assert!(nowhere
+        .said
+        .unwrap()
+        .starts_with("The check couldn't start"));
+}
+
+#[test]
+fn what_a_check_printed_loses_its_colours() {
+    let said = check(
+        "test-verify/colours",
+        "printf '\\033[31mFAIL\\033[0m a.test\\n'; exit 1",
+    )
+    .said;
+    assert_eq!(said.as_deref(), Some("FAIL a.test"));
 }
 
 #[test]

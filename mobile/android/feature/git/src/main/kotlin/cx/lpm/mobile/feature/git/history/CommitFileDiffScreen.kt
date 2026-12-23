@@ -19,16 +19,19 @@ import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ChangedPicture
+import cx.lpm.mobile.core.ui.TogglePill
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.DiffCodeBlock
 import cx.lpm.mobile.core.ui.diff.DiffColors
 import cx.lpm.mobile.core.ui.diff.HunkSeparator
 import cx.lpm.mobile.core.ui.diff.WrappedDiffCodeBlock
 import cx.lpm.mobile.core.ui.diff.rememberDiffColors
+import cx.lpm.mobile.core.ui.picture.ChangedPictureView
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.review.FileNote
 import cx.lpm.mobile.feature.git.review.FileNoteRow
-import cx.lpm.mobile.feature.git.review.TogglePill
 
 /** One file's patch in a commit (iOS `CommitFileDiffScreen`), drawn the way Review Changes draws a diff. */
 @Composable
@@ -37,7 +40,9 @@ fun CommitFileDiffScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onToggleWrap: () -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    picture: ChangedPicture? = null,
+    pictures: ChangedPictures? = null
 ) {
     val colors = rememberDiffColors()
     Column(
@@ -71,7 +76,7 @@ fun CommitFileDiffScreen(
                 .underTabBar(),
             contentPadding = PaddingValues(bottom = 24.dp + LocalTabBarRoom.current)
         ) {
-            patchRows(state, colors, onRetry)
+            patchRows(state, colors, onRetry, picture, pictures)
             if (state.patch.result?.truncated == true) {
                 item(key = "truncated") {
                     InlineNote(
@@ -87,12 +92,20 @@ fun CommitFileDiffScreen(
 private fun LazyListScope.patchRows(
     state: CommitFileDiffUiState,
     colors: DiffColors,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    picture: ChangedPicture?,
+    pictures: ChangedPictures?
 ) {
     val parsed = state.parsed
     val error = state.patch.error
     when {
-        state.file.isBinary -> item(key = "note") { FileNoteRow(FileNote.Binary, onRetry) }
+        state.file.isBinary -> item(key = "note") {
+            if (picture != null && pictures != null) {
+                ChangedPictureView(picture, pictures)
+            } else {
+                FileNoteRow(FileNote.Binary, onRetry)
+            }
+        }
 
         parsed != null -> {
             if (parsed.blocks.isEmpty()) {

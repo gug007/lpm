@@ -46,7 +46,8 @@ fun ProjectsRoute(
     val talk = talkViewModel.uiState.collectAsStateWithLifecycle()
     val talkOffered by remember(talk) { derivedStateOf { talk.value.offered } }
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
-    val removal by viewModel.removal.collectAsStateWithLifecycle()
+    val removals by viewModel.removals.collectAsStateWithLifecycle()
+    val mergedOffer by viewModel.mergedOffer.collectAsStateWithLifecycle()
     val unreadReplies by viewModel.unreadReplies.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ProjectsDialog?>(null) }
     var refreshing by remember { mutableStateOf(false) }
@@ -69,6 +70,7 @@ fun ProjectsRoute(
             delay(REACH_REFRESH_MS)
         }
     }
+    MergedCopiesWatch(ready = state.linkReady, ask = viewModel::askMergedCopies)
     HapticEffect(state.dialogFeedback)
 
     ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
@@ -128,7 +130,7 @@ fun ProjectsRoute(
                 },
                 openLinks = { dialog = ProjectsDialog.About(it, editing = false) },
                 remove = {
-                    viewModel.checkRemoval(it)
+                    viewModel.checkRemoval(listOf(it))
                     dialog = ProjectsDialog.RemoveDuplicate(it)
                 },
                 openTerminal = { project, id -> onNavigate(TerminalKey(project.name, id)) },
@@ -181,6 +183,18 @@ fun ProjectsRoute(
                 viewModel.undoArchive()
             },
             onCloseTip = viewModel::closeTip,
+            mergedCopies = mergedOffer?.let { offer ->
+                {
+                    MergedOfferCard(
+                        offer = offer,
+                        onRemove = {
+                            viewModel.checkRemoval(offer.copies)
+                            dialog = ProjectsDialog.RemoveMerged(offer.copies)
+                        },
+                        onNotNow = { viewModel.dismissMerged(offer.copies) }
+                    )
+                }
+            },
             talkButton = if (talkOffered) {
                 {
                     TalkButton(
@@ -201,13 +215,14 @@ fun ProjectsRoute(
         ProjectsDialogHost(
             dialog = dialog,
             duplicateDefaults = state.duplicateDefaults,
-            removal = removal,
+            removals = removals,
             actions = ProjectsDialogActions(
                 createFolder = viewModel::createFolder,
                 moveToFolder = viewModel::moveToFolder,
                 renameFolder = viewModel::renameFolder,
                 deleteFolder = viewModel::deleteFolder,
                 remove = viewModel::remove,
+                removeMerged = viewModel::removeMerged,
                 duplicate = viewModel::duplicate,
                 setWorkStatus = viewModel::setWorkStatus,
                 setAbout = if (state.canEditAbout) viewModel::setAbout else null,
@@ -217,7 +232,7 @@ fun ProjectsRoute(
             projects = state.projects,
             copyScripts = state.copyScripts,
             onDismiss = {
-                if (dialog is ProjectsDialog.RemoveDuplicate) viewModel.endRemovalCheck()
+                viewModel.endRemovalCheck()
                 dialog = null
             }
         )

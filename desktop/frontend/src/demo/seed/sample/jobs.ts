@@ -38,6 +38,8 @@ interface Run {
   durationSecs: number;
   costUsd?: number;
   unread?: boolean;
+  // How the job's own check of the work went.
+  check?: { passed: boolean; command: string; exitCode: number; said: string };
   // A question the run left waiting on the user.
   ask?: { id: string; questions: Record<string, unknown>[] };
 }
@@ -57,6 +59,14 @@ function entry(run: Run) {
     output: run.output,
     durationSecs: run.durationSecs,
     ...(run.costUsd ? { costUsd: run.costUsd } : {}),
+    ...(run.check
+      ? {
+          verified: run.check.passed,
+          verifyOutput: run.check.said,
+          verifyCommand: run.check.command,
+          verifyExitCode: run.check.exitCode,
+        }
+      : {}),
     ...(ask ? { asks: [ask] } : {}),
   };
 }
@@ -120,7 +130,7 @@ function row(job: JobSpec) {
 }
 
 const [triageLast, triageBefore] = fires(WEEKDAYS, 9 * 60, -1, 2);
-const [bumpLast] = fires(EVERY_DAY, 2 * 60, -1, 1);
+const [bumpLast, bumpBefore] = fires(EVERY_DAY, 2 * 60, -1, 2);
 const [notesLast] = fires(["fri"], 17 * 60, -1, 1);
 const flakyRun = fireOn(-2, 21 * 60 + 12);
 const ciFixRun = new Date(Date.now() - 3 * 3600 * 1000);
@@ -180,12 +190,36 @@ const JOBS: JobSpec[] = [
     scope: { targets: ["saas-app", "docs-site", "mobile-app"] },
     runs: [
       {
+        at: bumpBefore,
+        result: "completed",
+        output: "Updated zod to 4.2 and stripe to 21.0 in saas-app. No code had to change.",
+        durationSecs: 312,
+        costUsd: 0.44,
+        check: {
+          passed: false,
+          command: "pnpm test",
+          exitCode: 1,
+          said: [
+            " FAIL  src/billing/invoice.test.ts > formats a past-due total",
+            "AssertionError: expected '$1,240' to be '$1,240.00'",
+            "",
+            "  src/billing/invoice.test.ts:42:31",
+            "    41|     const invoice = makeInvoice({ totalCents: 124000 });",
+            "    42|     expect(formatTotal(invoice)).toBe(\"$1,240.00\");",
+            "",
+            " Test Files  1 failed | 11 passed (12)",
+            "      Tests  1 failed | 86 passed (87)",
+          ].join("\n"),
+        },
+      },
+      {
         at: bumpLast,
         result: "completed",
         output: `Bumped 14 packages across 3 projects, test suites green.\n\nOpened branch chore/deps-${SEED_BRANCH_DAY} in saas-app.`,
         durationSecs: 548,
         costUsd: 0.91,
         unread: true,
+        check: { passed: true, command: "pnpm test", exitCode: 0, said: "Tests  87 passed (87)" },
       },
     ],
   },

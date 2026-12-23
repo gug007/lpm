@@ -15,6 +15,8 @@ final class LiveActivityController {
     /// How long the last reading stays up once nothing is at work — when it still
     /// lists an agent; with none left it goes at once.
     private static let linger: TimeInterval = 15 * 60
+    /// How long a reading counts as current with nothing newer, as on the Mac's updates.
+    private static let fresh: TimeInterval = 10 * 60
 
     var onToken: ((_ serverId: String, _ token: String) -> Void)?
     var onStartToken: (() -> Void)?
@@ -51,12 +53,17 @@ final class LiveActivityController {
     }
 
     /// Show the live Mac's reading: start an activity once something is at work,
-    /// update it as that changes, end it when nothing is left.
-    func show(_ snapshot: LiveSnapshot, serverId: String, macName: String) async {
+    /// update it as that changes, end it when nothing is left. `leaving` stamps an
+    /// unchanged one again as the app leaves the screen, for the Mac to keep current
+    /// from there. A Mac that doesn't refresh its updates leaves it current for good.
+    func show(_ snapshot: LiveSnapshot, serverId: String, macName: String, refreshes: Bool,
+              leaving: Bool = false) async {
         let current = activity(for: serverId)
-        guard snapshot != shown[serverId] || current == nil,
-              let blob = snapshot.sealed() else { return }
-        let content = ActivityContent(state: AgentActivityAttributes.ContentState(blob: blob), staleDate: nil)
+        let now = Date()
+        guard snapshot != shown[serverId] || current == nil || (leaving && snapshot.live),
+              let blob = snapshot.sealed(readAt: now) else { return }
+        let content = ActivityContent(state: AgentActivityAttributes.ContentState(blob: blob),
+                                      staleDate: refreshes && snapshot.live ? now + Self.fresh : nil)
         if let current {
             if snapshot.live {
                 await current.update(content)
@@ -100,7 +107,7 @@ final class LiveActivityController {
     /// so the Lock Screen never shows the same Mac twice.
     private func dismissEnded(_ serverId: String) async {
         for activity in AgentActivity.activities
-        where activity.attributes.serverId == serverId && activity.activityState != .active {
+        where activity.attributes.serverId == serverId && !activity.activityState.isUp {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
@@ -119,7 +126,7 @@ final class LiveActivityController {
 
     private func activity(for serverId: String) -> AgentActivity? {
         AgentActivity.activities.first {
-            $0.attributes.serverId == serverId && $0.activityState == .active
+            $0.attributes.serverId == serverId && $0.activityState.isUp
         }
     }
 
@@ -134,7 +141,7 @@ final class LiveActivityController {
             }
         }
         Task { [weak self] in
-            for await state in activity.activityStateUpdates where state != .active && state != .stale {
+            for await state in activity.activityStateUpdates where !state.isUp {
                 self?.watching.remove(activity.id)
                 self?.shown[serverId] = nil
                 if self?.activity(for: serverId) == nil { self?.tokens[serverId] = nil }
@@ -143,4 +150,9 @@ final class LiveActivityController {
             }
         }
     }
+}
+
+private extension ActivityState {
+    /// An out-of-date one is still up, and current again with the next update.
+    var isUp: Bool { self == .active || self == .stale }
 }

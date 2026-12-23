@@ -1,5 +1,8 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
+import type { SeedChange } from "../seed/types";
+import { ICON_AFTER } from "../seed/sample/pictures";
+import { diff, isPicture } from "./changeText";
 import { projectAt, type Project } from "./state";
 
 const CLAUDE = "Claude Opus 5.5 <noreply@anthropic.com>";
@@ -55,6 +58,7 @@ const SAMPLES: SampleCommit[] = [
     files: [
       { path: "src/billing/PlanPicker.tsx", status: "A", before: [], after: ["export function PlanPicker({ plans }: { plans: Plan[] }) {", "  return <ul>{plans.map((p) => <li key={p.id}>{p.name}</li>)}</ul>;", "}"] },
       { path: "src/billing/index.ts", status: "M", before: ["export * from \"./usage\";"], after: ["export * from \"./usage\";", "export * from \"./PlanPicker\";"] },
+      { path: "public/plan-picker.png", status: "A", before: [], after: [ICON_AFTER] },
     ],
   },
   {
@@ -152,9 +156,19 @@ function sampleFor(cwd: unknown, hash: unknown): SampleCommit | undefined {
   return p && SAMPLES.find((_, i) => hashOf(p.name, i) === hash);
 }
 
+export type Sides = Pick<SeedChange, "original" | "modified">;
+
+const sidesOf = ({ before, after }: Pick<SampleFile, "before" | "after">): Sides => ({
+  original: before.join("\n"),
+  modified: after.join("\n"),
+});
+
+const isPictureFile = (f: SampleFile) => isPicture(f.before[0]) || isPicture(f.after[0]);
+
 function patch(f: SampleFile): string {
   const from = f.status === "A" ? "/dev/null" : `a/${f.path}`;
   const to = f.status === "D" ? "/dev/null" : `b/${f.path}`;
+  if (isPictureFile(f)) return `Binary files ${from} and ${to} differ`;
   const lines = [
     ...f.before.filter((l) => !f.after.includes(l)).map((l) => `-${l}`),
     ...f.after.map((l) => (f.before.includes(l) ? ` ${l}` : `+${l}`)),
@@ -190,15 +204,21 @@ function branchFiles(p: Project): Map<string, { status: SampleFile["status"]; be
   return files;
 }
 
-export function branchFileDiffs(cwd: unknown, paths: string[]): Record<string, { original: string; modified: string; binary: boolean; tooLarge: boolean }> {
+/** Both sides of a file the branch changed. */
+export function branchChange(cwd: unknown, path: string): Sides | undefined {
   const p = projectAt(String(cwd));
-  const files = p ? branchFiles(p) : new Map();
-  return Object.fromEntries(
-    paths.map((path) => {
-      const f = files.get(path);
-      return [path, { original: (f?.before ?? []).join("\n"), modified: (f?.after ?? []).join("\n"), binary: false, tooLarge: false }];
-    }),
-  );
+  const file = p && branchFiles(p).get(path);
+  return file && sidesOf(file);
+}
+
+/** Both sides of a file one commit changed. */
+export function commitChange(cwd: unknown, hash: unknown, path: string): Sides | undefined {
+  const file = sampleFor(cwd, hash)?.files.find((f) => f.path === path);
+  return file && sidesOf(file);
+}
+
+export function branchFileDiffs(cwd: unknown, paths: string[]) {
+  return Object.fromEntries(paths.map((path) => [path, diff(branchChange(cwd, path))]));
 }
 
 // What the sample's pushed commits did on CI, newest first.
@@ -257,8 +277,8 @@ export const historyCommands: CommandMap = {
       path: f.path,
       oldPath: null,
       status: STATUS_LABEL[f.status],
-      added: f.after.filter((l) => !f.before.includes(l)).length,
-      removed: f.before.filter((l) => !f.after.includes(l)).length,
+      added: isPictureFile(f) ? null : f.after.filter((l) => !f.before.includes(l)).length,
+      removed: isPictureFile(f) ? null : f.before.filter((l) => !f.after.includes(l)).length,
     })),
   git_commit_file_patch: ({ cwd, hash, path }) => {
     const file = sampleFor(cwd, hash)?.files.find((f) => f.path === path);

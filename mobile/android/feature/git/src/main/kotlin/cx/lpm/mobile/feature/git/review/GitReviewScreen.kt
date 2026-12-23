@@ -23,7 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.PictureReview
 import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
@@ -43,6 +43,8 @@ import cx.lpm.mobile.core.ui.diff.DiffColors
 import cx.lpm.mobile.core.ui.diff.DiffLine
 import cx.lpm.mobile.core.ui.diff.HunkSeparator
 import cx.lpm.mobile.core.ui.diff.rememberDiffColors
+import cx.lpm.mobile.core.ui.picture.ChangedPictureView
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ui.GitNoticeBanner
 import kotlinx.coroutines.delay
@@ -106,7 +108,8 @@ fun GitReviewScreen(
     refreshing: Boolean,
     modifier: Modifier = Modifier,
     actions: ReviewActions = ReviewActions(),
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    pictures: ChangedPictures? = null
 ) {
     val scope = rememberCoroutineScope()
     val headers = state.rows.filterIsInstance<ReviewRow.FileHeader>()
@@ -136,7 +139,7 @@ fun GitReviewScreen(
                 }
             }
         ) { ChangesTitle(state.added, state.removed) }
-        if (state.scopeAvailable) ScopePicker(state, actions.setScope)
+        if (state.scopes.size > 1) ScopePicker(state, actions.setScope)
         Box(Modifier.weight(1f)) {
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -147,6 +150,7 @@ fun GitReviewScreen(
                     state = state,
                     actions = actions,
                     listState = listState,
+                    pictures = pictures,
                     onViewedToggle = { header ->
                         val index = state.rows.indexOf(header)
                         val pinned = index >= 0 && listState.firstVisibleItemIndex > index
@@ -175,15 +179,21 @@ fun GitReviewScreen(
                 onDiscard = actions.discardComments
             )
         }
-        if (headers.isNotEmpty() && state.scope == ReviewScope.Branch) {
-            if (state.ghCli) PullRequestBar(state.openPr, actions)
-        } else if (headers.isNotEmpty()) {
-            state.draft?.let { CommitDraftChip(it, onClear = actions.clearDraft) }
-            CommitBar(
-                selected = state.selectedCount,
-                committing = state.committing,
-                onClick = actions.openCommit
-            )
+        if (headers.isNotEmpty()) {
+            when (state.scope) {
+                ReviewScope.Uncommitted -> {
+                    state.draft?.let { CommitDraftChip(it, onClear = actions.clearDraft) }
+                    CommitBar(
+                        selected = state.selectedCount,
+                        committing = state.committing,
+                        onClick = actions.openCommit
+                    )
+                }
+
+                ReviewScope.LastTurn -> Unit
+
+                ReviewScope.Branch -> if (state.ghCli) PullRequestBar(state.openPr, actions)
+            }
         }
     }
 }
@@ -191,18 +201,29 @@ fun GitReviewScreen(
 /** What Changes reviews (iOS `ReviewScopePicker`). */
 @Composable
 private fun ScopePicker(state: GitReviewUiState, onSelect: (ReviewScope) -> Unit) {
-    val branch = state.branchFiles?.let {
-        pluralStringResource(R.plurals.git_scope_branch_files, it, it)
-    } ?: stringResource(R.string.git_scope_branch)
     SegmentedControl(
-        options = listOf(stringResource(R.string.git_scope_uncommitted), branch),
-        selectedIndex = if (state.scope == ReviewScope.Branch) 1 else 0,
-        onSelect = { onSelect(if (it == 1) ReviewScope.Branch else ReviewScope.Uncommitted) },
+        options = state.scopes.map { scope ->
+            when (scope) {
+                ReviewScope.Uncommitted -> stringResource(R.string.git_scope_uncommitted)
+
+                ReviewScope.LastTurn ->
+                    counted(stringResource(R.string.git_scope_turn), state.turnFiles)
+
+                ReviewScope.Branch ->
+                    counted(stringResource(R.string.git_scope_branch), state.branchFiles)
+            }
+        },
+        selectedIndex = state.scopes.indexOf(state.scope),
+        onSelect = { onSelect(state.scopes[it]) },
         modifier = Modifier
             .barBackground()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
+
+@Composable
+private fun counted(scope: String, files: Int?): String =
+    files?.let { stringResource(R.string.git_scope_files, scope, it) } ?: scope
 
 /** The Branch scope's last step: its open pull request, or a new one. */
 @Composable
@@ -246,6 +267,7 @@ private fun ReviewList(
     state: GitReviewUiState,
     actions: ReviewActions,
     listState: LazyListState,
+    pictures: ChangedPictures?,
     onViewedToggle: (ReviewRow.FileHeader) -> Unit
 ) {
     val colors = rememberDiffColors()
@@ -269,7 +291,7 @@ private fun ReviewList(
                 }
             } else {
                 item(key = row.key, contentType = row::class) {
-                    ReviewItem(row, state.wrap, state.commentHint, actions, colors)
+                    ReviewItem(row, state, actions, colors, pictures)
                 }
             }
         }
@@ -279,15 +301,15 @@ private fun ReviewList(
 @Composable
 private fun ReviewItem(
     row: ReviewRow,
-    wrap: Boolean,
-    commentHint: Boolean,
+    state: GitReviewUiState,
     actions: ReviewActions,
-    colors: DiffColors
+    colors: DiffColors,
+    pictures: ChangedPictures?
 ) {
     when (row) {
         is ReviewRow.MergeConflicts -> MergeConflictsCard(row, actions)
 
-        is ReviewRow.Summary -> ReviewSummary(row, commentHint)
+        is ReviewRow.Summary -> ReviewSummary(row, state.commentHint)
 
         is ReviewRow.FileHeader -> Unit
 
@@ -299,7 +321,7 @@ private fun ReviewItem(
         } else {
             CommentableDiffBlock(
                 row,
-                wrap,
+                state.wrap,
                 colors,
                 onLine = { actions.commentOn(row.path, it) },
                 onEdit = actions.editComment
@@ -315,7 +337,24 @@ private fun ReviewItem(
             onOpen = { actions.openGap(row) }
         )
 
-        is ReviewRow.Note -> FileNoteRow(row.note, onRetry = { actions.retryDiff(row.path) })
+        is ReviewRow.Note -> {
+            val picture = pictures?.takeIf { row.note == FileNote.Binary }?.of(
+                path = row.path,
+                status = row.file.status,
+                oldPath = row.file.oldPath,
+                review = when (state.scope) {
+                    ReviewScope.Uncommitted -> PictureReview.Working
+                    ReviewScope.LastTurn -> state.turn ?: PictureReview.Working
+                    ReviewScope.Branch -> PictureReview.Branch
+                },
+                stamp = row.file.stamp
+            )
+            if (picture != null) {
+                ChangedPictureView(picture, pictures)
+            } else {
+                FileNoteRow(row.note, onRetry = { actions.retryDiff(row.path) })
+            }
+        }
 
         is ReviewRow.ShowAll -> ShowAllRow(row, onClick = { actions.showAll(row.path) })
 

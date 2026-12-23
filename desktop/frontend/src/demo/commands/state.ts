@@ -3,6 +3,7 @@ import type { ZoneInfo } from "../../types";
 import { uniqueKey } from "../../uniqueKey";
 import { parseLaunch } from "../agents/parse";
 import { emitEvent } from "../ipc";
+import { sessionsUnderWay } from "../seed/underWay";
 import { PLACEHOLDER } from "../seed/sample/folders";
 import type {
   AgentKind,
@@ -44,10 +45,12 @@ export interface Project {
   configText?: string;
   running: Set<string>;
   activeProfile: string;
+  lastProfile?: string;
   git: SeedGit;
   files: Record<string, string>;
   reply?: ReplyContext;
-  session?: SeedSession;
+  // The agent tabs already open when it is first shown.
+  sessions?: SeedSession[];
   toolSetup?: SeedToolSetup;
 }
 
@@ -70,11 +73,11 @@ const asFolder = (p: SeedProject): SeedFolder => ({
 
 // Seeded projects a tour leaves out become folders it can add back; a folder
 // the seed names explicitly wins over the project of the same name.
-export function loadSeed(next: Seed, omit: string[] = []): void {
+export function loadSeed(next: Seed, omit: string[] = [], working?: string): void {
   seed = next;
   omitted = omit;
   projects.clear();
-  for (const p of next.projects) if (!omit.includes(p.name)) projects.set(p.name, fromSeed(p));
+  for (const p of next.projects) if (!omit.includes(p.name)) projects.set(p.name, fromSeed(p, p.name === working));
   const named = new Set(next.folders.map((f) => f.name));
   const left = next.projects.filter((p) => omit.includes(p.name) && !named.has(p.name));
   folders = [...next.folders, ...left.map(asFolder)];
@@ -94,8 +97,9 @@ export const cloneGit = (git: SeedGit): SeedGit => ({
   changes: git.changes.map((c) => ({ ...c })),
 });
 
-function fromSeed(p: SeedProject): Project {
-  return { ...build(p.name, p.root, asFolder(p)), label: p.label, about: p.about, session: p.session };
+function fromSeed(p: SeedProject, working: boolean): Project {
+  const sessions = working ? sessionsUnderWay(p) : p.session ? [p.session] : [];
+  return { ...build(p.name, p.root, asFolder(p)), label: p.label, about: p.about, sessions };
 }
 
 function build(name: string, root: string, folder: SeedFolder | undefined, remote = false): Project {

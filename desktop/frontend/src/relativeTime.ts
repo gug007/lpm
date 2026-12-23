@@ -28,6 +28,14 @@ export function shortStamp(ms: number): string {
   return ms > 0 ? STAMP.format(new Date(ms)) : "";
 }
 
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** shortStamp, with the day left out while it's today. */
+export function dayStamp(ms: number): string {
+  if (ms <= 0) return "";
+  return new Date(ms).toDateString() === new Date().toDateString() ? TIME.format(new Date(ms)) : shortStamp(ms);
+}
+
 const FULL_STAMP = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // "Nov 4, 2026, 9:21 PM" from unix seconds.

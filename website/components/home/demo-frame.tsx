@@ -35,7 +35,8 @@ function appUrl(tour?: Tour) {
   const omit = tour.omitProjects?.length
     ? `&omit=${tour.omitProjects.join(",")}`
     : "";
-  return `/demo-app/index.html?seed=sample${omit}`;
+  const working = tour.working ? `&working=${tour.working}` : "";
+  return `/demo-app/index.html?seed=sample${omit}${working}`;
 }
 
 // The desktop app's own UI, built from desktop/frontend against an in-memory

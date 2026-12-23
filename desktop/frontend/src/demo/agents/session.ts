@@ -53,6 +53,9 @@ const EXIT_ARM_MS = 2000;
 const CLEAR_ARM_MS = 800;
 // What a reopened turn that stopped on a question spent before it asked.
 const SEEDED_TURN_MS = 52_000;
+// A turn reopened mid-task takes its time over what is left, so it is still at
+// work when the page has loaded.
+const UNDER_WAY_PACE = 5;
 
 interface Turn {
   id: number;
@@ -60,6 +63,8 @@ interface Turn {
   revealed: number;
   startedAt: number;
   keepBusy: boolean;
+  // How many times slower than usual its steps come out.
+  pace?: number;
   intent?: ReplyIntent;
   // Steps from here on are the closing message Codex rules off.
   closingFrom: number;
@@ -258,7 +263,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
         revealNext(t);
         paint();
         advance();
-      }, stepDelay(t.steps[t.revealed]));
+      }, stepDelay(next) * (t.pace ?? 1));
       return;
     }
     if (t.ask) return holdOnAsk(t, t.ask);
@@ -328,23 +333,39 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     }
   }
 
-  // A reopened conversation: its turn drawn as it was left, finished or
-  // stopped on a question that a yes now answers.
+  // A reopened conversation: its turn drawn as it was left, finished, stopped
+  // on a question that a yes now answers, or still at work.
   function reopen(seed: SeedSession) {
     const now = Date.now();
     const id = ++turns;
     const lines = look.turn(ctx);
-    const ms = seed.state === "done" ? seed.ageMs : Math.min(seed.ageMs, SEEDED_TURN_MS);
-    const closingFrom = closingStart(seed.task.steps);
+    const working = seed.state === "running";
+    const ms = seed.state === "waiting" ? Math.min(seed.ageMs, SEEDED_TURN_MS) : seed.ageMs;
+    const steps = working ? seed.task.steps.slice(0, seed.shown) : seed.task.steps;
+    const closingFrom = working ? Infinity : closingStart(steps);
     fresh = false;
     commit.push(...look.query(seed.task.prompt, ctx()));
     const askedAt = now - seed.ageMs;
     recordPrompt(sessionId, seed.task.prompt, askedAt, demoTurn(launch.kind, model, effort));
-    seed.task.steps.forEach((step, i) => {
+    steps.forEach((step, i) => {
       if (step.kind === "tool") work++;
-      recordStep(sessionId, step, askedAt + Math.round((ms * (i + 1)) / seed.task.steps.length));
+      recordStep(sessionId, step, askedAt + Math.round((ms * (i + 1)) / steps.length));
       commit.push(...lines.reveal(step, { closing: i >= closingFrom, ms }));
     });
+    if (working) {
+      turn = {
+        id,
+        steps: [...seed.task.steps],
+        revealed: steps.length,
+        startedAt: askedAt,
+        keepBusy: !!seed.task.keepBusy,
+        pace: UNDER_WAY_PACE,
+        closingFrom,
+        lines,
+        frame: 0,
+      };
+      return animate(turn);
+    }
     commit.push(...lines.end({ ms, interrupted: false, seed: id }));
     if (seed.state === "done") {
       host.status({ value: "Done", turnStart: now - seed.ageMs, endedAt: now });

@@ -106,6 +106,7 @@ export function ReviewGuide() {
 
       <GuideMore
         links={[
+          { href: `${docsPath("todos-and-board")}#lanes`, label: "reviewing and shipping from the board" },
           { href: REVIEW_CHANGES_PATH, label: "reviewing changes in the terminal" },
           { href: GIT_TERMINAL_MAC_PATH, label: "Git in lpm" },
         ]}

@@ -7,10 +7,12 @@ struct DemoWaitingPr {
     let author: String
     let body: String
     let head: String
+    var base = "main"
     let checks: String
     let files: [(path: String, status: String, diff: String)]
     let notes: [[String: Any]]
     let reviewers: [[String: Any]]
+    var stack: [String: Any]?
 
     static let headSha = "9f2c41d7e8a3b6c5d4e1f0a9b8c7d6e5f4a3b2c1"
 
@@ -23,14 +25,17 @@ struct DemoWaitingPr {
     }
 
     var listed: [String: Any] {
-        ["number": number, "title": title, "author": author, "additions": additions,
-         "deletions": deletions, "changedFiles": files.count, "isDraft": false, "checks": checks]
+        var o: [String: Any] = [
+            "number": number, "title": title, "author": author, "additions": additions,
+            "deletions": deletions, "changedFiles": files.count, "isDraft": false, "checks": checks]
+        o["stack"] = stack
+        return o
     }
 
     var details: [String: Any] {
         ["number": number, "title": title, "url": url, "body": body, "author": author, "additions": additions,
          "deletions": deletions, "changedFiles": files.count, "isDraft": false, "state": "OPEN",
-         "headSha": Self.headSha, "base": "main", "head": head,
+         "headSha": Self.headSha, "base": base, "head": head,
          "checks": checks, "mine": false, "reviewers": reviewers]
     }
 
@@ -99,7 +104,26 @@ struct DemoWaitingPr {
                 ["kind": "review", "author": "samlee", "body": "Much simpler than the queue idea.",
                  "state": "APPROVED", "path": "", "createdAt": "2026-12-14T17:02:00Z"],
             ],
-            reviewers: [["login": "you", "state": "waiting"], ["login": "samlee", "state": "approved"]]),
+            reviewers: [["login": "you", "state": "waiting"], ["login": "samlee", "state": "approved"]],
+            stack: ["place": 1, "of": 2, "base": "main"]),
+        DemoWaitingPr(
+            number: 423, title: "List failed webhooks in the admin", author: "dana",
+            body: "With retries in, a webhook that still fails after five attempts is worth a look. This lists them.",
+            head: "dana/failed-webhooks", base: "dana/webhook-retries", checks: "pass",
+            files: [
+                ("app/admin/webhooks/page.tsx", "added", """
+                @@ -0,0 +1,6 @@
+                +import { failedWebhooks } from "@/lib/webhooks/failed"
+                +
+                +export default async function Page() {
+                +  const hooks = await failedWebhooks({ days: 7 })
+                +  return <FailedWebhooks hooks={hooks} />
+                +}
+                """),
+            ],
+            notes: [],
+            reviewers: [["login": "you", "state": "waiting"]],
+            stack: ["place": 2, "of": 2, "on": 418, "base": "dana/webhook-retries"]),
         DemoWaitingPr(
             number: 421, title: "Cache product images at the edge", author: "samlee",
             body: "Product images were fetched again on every visit. This keeps them for a day.",
@@ -122,7 +146,7 @@ struct DemoWaitingPr {
     ]
 }
 
-/// Demo answers for reviewing pull requests from the phone: storefront's two
+/// Demo answers for reviewing pull requests from the phone: storefront's three
 /// waiting on you, one opened with its files and discussion, the review sent
 /// back, and on its own #42, reviewers and Update Branch. Mirrored in the
 /// Android demo.

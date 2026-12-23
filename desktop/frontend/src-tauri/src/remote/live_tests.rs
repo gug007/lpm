@@ -226,13 +226,49 @@ fn a_start_names_the_machine_and_goes_at_once() {
         ..Default::default()
     };
     let (dev, _) = targets(&[iphone], &Default::default(), true).remove(0);
-    let body = relay_body(&dev, "YmxvYg==".into(), Event::Start("srv-1"), true);
+    let body = relay_body(
+        &dev,
+        "YmxvYg==".into(),
+        Event::Start("srv-1"),
+        true,
+        Some(9_999),
+    );
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["event"], "start");
     assert_eq!(body["type"], "liveactivity");
     assert_eq!(body["serverId"], "srv-1");
     assert_eq!(body["token"], "cc33");
     assert_eq!(body["urgent"], true);
+    assert_eq!(body["staleAt"], 9, "the relay takes seconds");
+}
+
+#[test]
+fn an_unchanged_snapshot_goes_again_only_once_it_is_due() {
+    let last = Sent {
+        digest: "a".into(),
+        waiting: 0,
+        at: 1_000,
+    };
+    assert!(last.says("a", 1_000 + REFRESH_MS - 1));
+    assert!(!last.says("b", 1_001));
+    assert!(!last.says("a", 1_000 + REFRESH_MS));
+    let missed_two = 2 * REFRESH_MS;
+    assert!(missed_two < STALE_MS, "one lost refresh isn't out of date");
+}
+
+#[test]
+fn the_next_refresh_waits_for_the_oldest_card() {
+    let sent = |at| Sent {
+        digest: String::new(),
+        waiting: 0,
+        at,
+    };
+    let now = 10 * REFRESH_MS;
+    let cards = [sent(now - 1_000), sent(now - 90_000)];
+    let ms = |cards: &[Sent]| next_refresh(cards.iter(), now).as_millis() as i64;
+    assert_eq!(ms(&cards), REFRESH_MS - 90_000);
+    assert_eq!(ms(&[]), REFRESH_MS);
+    assert_eq!(ms(&[sent(0)]), 60_000, "one that failed waits a minute");
 }
 
 #[test]

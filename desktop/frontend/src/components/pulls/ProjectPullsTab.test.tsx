@@ -111,6 +111,24 @@ describe("ProjectPullsTab", () => {
     expect(container.textContent).toContain("Fork");
   });
 
+  it("shows one built on another under it, with the place of each", async () => {
+    mocks.read.mockResolvedValue(
+      listOf([
+        pull(62, { reviewRequested: true, stack: { place: 2, of: 3, on: 61, base: "feat/61" } }),
+        pull(63, { mine: true, stack: { place: 3, of: 3, on: 62, base: "feat/62" } }),
+        pull(61, { reviewRequested: true, stack: { place: 1, of: 3, base: "main" } }),
+        pull(57, { reviewRequested: true }),
+      ]),
+    );
+    await show();
+    const rows = [...container.querySelectorAll("section li")].map((li) => li.textContent!);
+    expect(rows.map((text) => text.match(/^#\d+/)![0])).toEqual(["#61", "#62", "#57", "#63"]);
+    expect(rows[0]).toContain("1 of 3 · merges into main");
+    expect(rows[1]).toContain("2 of 3 · on #61");
+    expect(rows[2]).not.toContain(" of ");
+    expect(rows[3]).toContain("3 of 3 · on #62");
+  });
+
   it("folds a group, and opens a title on GitHub", async () => {
     mocks.read.mockResolvedValue(listOf([pull(57, { reviewRequested: true })]));
     await show();

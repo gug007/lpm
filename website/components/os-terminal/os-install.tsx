@@ -1,5 +1,6 @@
 import { ArrowDown } from "lucide-react";
 import { DownloadLink } from "@/components/home/download-link";
+import { OlderBuildNote } from "@/components/home/older-build-note";
 import { InstallStepsList } from "@/components/install-steps-list";
 import { SectionHeader } from "@/components/section-header";
 import { DOWNLOADS_BY_OS, type DesktopOs } from "@/lib/downloads";
@@ -34,6 +35,7 @@ export function OsInstall({ os, title, description }: Props) {
                   <p className="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">
                     {entry.choiceDescription}
                   </p>
+                  <OlderBuildNote entry={entry} className="mt-0.5" />
                 </div>
                 <DownloadLink
                   entry={entry}

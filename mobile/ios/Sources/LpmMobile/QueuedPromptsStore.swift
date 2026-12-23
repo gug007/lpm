@@ -101,5 +101,6 @@ extension AppModel {
             guard let self, let c, c === self.client else { return }
             self.queued.apply(rev: rev, items: items, refused: refused)
         }
+        c.onPromptAnswer = { [weak self] reqId, answer in self?.outbox.answered(reqId, answer) }
     }
 }

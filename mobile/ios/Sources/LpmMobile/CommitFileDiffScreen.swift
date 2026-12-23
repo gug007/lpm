@@ -41,7 +41,10 @@ struct CommitFileDiffScreen: View {
     @ViewBuilder
     private func content(_ patch: GitHistoryStore.Patch) -> some View {
         if file.isBinary {
-            row { InlineNote(icon: "doc.badge.gearshape", text: "Binary file") }
+            row {
+                BinaryFileRow(picture: ChangedPicture(project: project, path: file.path, status: file.status,
+                                                      oldPath: file.oldPath, review: .commit(commit.hash)))
+            }
         } else if let parsed = patch.parsed {
             if parsed.blocks.isEmpty {
                 row { InlineNote(icon: "doc.plaintext", text: "No changes to show") }

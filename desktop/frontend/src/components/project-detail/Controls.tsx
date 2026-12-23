@@ -4,13 +4,13 @@ import { ChevronDownIcon } from "../icons";
 import { NO_DRAG_STYLE } from "./constants";
 import { PortsButton } from "./PortsButton";
 import { StartMenu } from "./StartMenu";
+import { offersEveryService, startLabelProfile } from "../../projectStartProfile";
 import type { ProfileInfo, ProjectInfo, ServiceInfo } from "../../types";
 
 interface ControlsProps {
   project: ProjectInfo;
   peerViaSsh: boolean;
   loading: boolean;
-  activeProfile: string;
   runningServiceNames: Set<string> | null;
   showProfileMenu: boolean;
   profileMenuRef: RefObject<HTMLDivElement | null>;
@@ -32,7 +32,6 @@ export function Controls({
   project,
   peerViaSsh,
   loading,
-  activeProfile,
   runningServiceNames,
   showProfileMenu,
   profileMenuRef,
@@ -58,7 +57,6 @@ export function Controls({
       <StartStopGroup
         project={project}
         loading={loading}
-        activeProfile={activeProfile}
         runningServiceNames={runningServiceNames}
         showProfileMenu={showProfileMenu}
         profileMenuRef={profileMenuRef}
@@ -82,7 +80,6 @@ export function Controls({
 interface StartStopGroupProps {
   project: ProjectInfo;
   loading: boolean;
-  activeProfile: string;
   runningServiceNames: Set<string> | null;
   showProfileMenu: boolean;
   profileMenuRef: RefObject<HTMLDivElement | null>;
@@ -103,7 +100,6 @@ interface StartStopGroupProps {
 function StartStopGroup({
   project,
   loading,
-  activeProfile,
   runningServiceNames,
   showProfileMenu,
   profileMenuRef,
@@ -133,6 +129,7 @@ function StartStopGroup({
       ),
     [project.running, project.services],
   );
+  const startsProfile = project.running ? "" : startLabelProfile(project);
   const segmentHover = project.running
     ? "hover:bg-black/10"
     : "hover:bg-[var(--bg-primary)]/15";
@@ -149,9 +146,11 @@ function StartStopGroup({
           <button
             onClick={project.running ? onStop : onStart}
             disabled={loading}
+            title={startsProfile ? `Start ${startsProfile}, the profile you used last` : undefined}
             className={`flex items-center rounded-l-lg px-3.5 text-xs font-medium transition-all duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${segmentHover}`}
           >
             {project.running ? "Stop" : "Start"}
+            {startsProfile && <span className="ml-1 max-w-[9rem] truncate opacity-70">{startsProfile}</span>}
           </button>
           <button
             onClick={onToggleProfileMenu}
@@ -182,7 +181,9 @@ function StartStopGroup({
         <StartMenu
           profiles={project.profiles}
           services={project.allServices}
-          activeProfile={activeProfile}
+          activeProfile={project.activeProfile}
+          lastProfile={project.lastProfile}
+          offersEveryService={offersEveryService(project)}
           running={project.running}
           runningServiceNames={runningServiceNames}
           exited={exited}

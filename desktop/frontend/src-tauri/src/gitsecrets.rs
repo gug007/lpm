@@ -3,12 +3,18 @@
 use crate::secretscan::{scan_diff, SecretFinding};
 
 #[tauri::command(async)]
-pub fn git_scan_secrets(cwd: String, files: Vec<String>) -> Result<Vec<SecretFinding>, String> {
-    if files.is_empty() {
-        return Ok(Vec::new());
-    }
+pub fn git_scan_secrets(
+    cwd: String,
+    files: Vec<String>,
+    parts: Option<Vec<crate::gitparts::PickedParts>>,
+) -> Result<Vec<SecretFinding>, String> {
     let place = crate::gitpaths::Place::of(&cwd);
-    let mut found = scan_diff(&crate::git::git_diff(cwd, files)?);
+    let some = crate::gitparts::secrets(&cwd, &parts.unwrap_or_default())?;
+    let mut found = match files.is_empty() {
+        true => Vec::new(),
+        false => scan_diff(&crate::git::git_diff(cwd, files)?),
+    };
+    found.extend(some);
     for f in &mut found {
         f.path = place.from_top(&f.path);
     }
@@ -66,7 +72,7 @@ mod tests {
             "new.ts".to_string(),
             ".env".to_string(),
         ];
-        let mut found = git_scan_secrets(cwd, files).unwrap();
+        let mut found = git_scan_secrets(cwd, files, None).unwrap();
         found.sort_by(|a, b| a.path.cmp(&b.path));
         let summary: Vec<(&str, u32, &str)> = found
             .iter()
@@ -93,7 +99,7 @@ mod tests {
         std::fs::write(root.join("new.ts"), format!("const k = \"{key}\";\n")).unwrap();
         git(root, &["add", "."]);
         let cwd = root.to_string_lossy().to_string();
-        let found = git_scan_secrets(cwd, vec!["new.ts".to_string()]).unwrap();
+        let found = git_scan_secrets(cwd, vec!["new.ts".to_string()], None).unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].path.as_str(), found[0].line), ("new.ts", 1));
     }

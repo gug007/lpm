@@ -232,15 +232,11 @@ fn launch(app: &AppHandle, info: &SpawnInfo, name: &str, batch: u64) {
         return;
     };
     let ssh = info.is_remote.then_some(&info.ssh);
-    if let Err(error) = sessions::run_service_line(
-        &info.session,
-        name,
-        &info.root,
-        &svc.cwd,
-        &svc.env,
-        &svc.cmd,
-        ssh,
-    ) {
+    let started = crate::envsecret::service_line(info, name, svc, crate::envsecret::Read::Kept)
+        .and_then(|(env, cmd)| {
+            sessions::run_service_line(&info.session, name, &info.root, &svc.cwd, &env, &cmd, ssh)
+        });
+    if let Err(error) = started {
         eprintln!("[ready] could not start {name}: {error}");
     }
 }

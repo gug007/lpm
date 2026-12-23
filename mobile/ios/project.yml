@@ -113,9 +113,13 @@ targets:
         # Wake the app for silent background pushes that withdraw delivered
         # notifications (agent status cleared on the Mac). `audio` keeps read-aloud
         # speaking with the screen locked — the point of reading a result out loud.
+        # `fetch` sends the prompts written while a computer was away.
         UIBackgroundModes:
           - remote-notification
           - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - cx.lpm.mobile.prompts
         # The live Mac's agents on the Lock Screen and in the Dynamic Island,
         # updated by the Mac through the push relay while the app is away.
         NSSupportsLiveActivities: true

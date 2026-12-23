@@ -3,7 +3,9 @@ package cx.lpm.mobile.feature.projects.prreview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PrReviewState
 import cx.lpm.mobile.core.data.git.PrReviewStore
+import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.PrDetails
@@ -17,6 +19,7 @@ import cx.lpm.mobile.core.model.PrVerdict
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.extension
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -48,6 +51,9 @@ data class PullRequestUiState(
     val filesError: String? = null,
     /** A push changed them since Files was last opened. */
     val newCommits: Boolean = false,
+    /** Paths marked viewed, and the ones a push changed after. */
+    val viewed: Set<String> = emptySet(),
+    val changedSinceViewed: Set<String> = emptySet(),
     val notes: List<PrLineNote> = emptyList(),
     val draft: PrReviewDraft? = null,
     val submitting: Boolean = false,
@@ -75,7 +81,8 @@ class PullRequestViewModel @AssistedInject constructor(
     @Assisted project: String,
     @Assisted number: Int,
     @Assisted sessionKey: SessionKey,
-    private val sessions: MacSessions
+    private val sessions: MacSessions,
+    prefs: AppPreferences
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -86,6 +93,9 @@ class PullRequestViewModel @AssistedInject constructor(
     private val sessionKey = sessionKey
     private val session: MacSession? get() = sessions[sessionKey]
     private val store: PrReviewStore? get() = session?.store()
+
+    /** The changed pictures the Files screen shows. */
+    val pictures = ChangedPictures(prefs, project) { session }
 
     init {
         // One sent from a screen that was left before its answer would close this one.
@@ -127,6 +137,8 @@ class PullRequestViewModel @AssistedInject constructor(
             filesMore = r.filesMore[key] ?: false,
             filesError = r.filesErrors[key],
             newCommits = key in r.newCommits,
+            viewed = r.pathsOf { isViewed(key, it) },
+            changedSinceViewed = r.pathsOf { changedSinceViewed(key, it) },
             notes = r.notes[key].orEmpty(),
             draft = r.drafts[key],
             submitting = key in r.submitting,
@@ -138,6 +150,13 @@ class PullRequestViewModel @AssistedInject constructor(
             reviewerError = r.reviewerErrors[key],
             reviewersSaved = key in r.reviewersSaved
         )
+    }
+
+    private inline fun PrReviewState.pathsOf(test: PrReviewState.(PrFile) -> Boolean): Set<String> =
+        files[key].orEmpty().filter { test(it) }.mapTo(mutableSetOf()) { it.path }
+
+    fun toggleViewed(file: PrFile) {
+        store?.toggleViewed(key, file)
     }
 
     /** The screen came up on a live link: the details, and the files once. */

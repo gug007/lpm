@@ -62,6 +62,7 @@ export type AppMessage =
   | { source: typeof SOURCE; type: "agent"; project: string; agent: string; state: "done" | "waiting" };
 
 // The iframe's URL picks its data: `?seed=sample` for the sample workspace
-// (`&omit=a,b` leaves projects out so a tour can add them), `?config=preview`
-// for one project the page's config editor drives, anything else for an empty
-// workspace.
+// (`&omit=a,b` leaves projects out so a tour can add them, `&working=a` opens
+// that one with its services running and its agents mid-task),
+// `?config=preview` for one project the page's config editor drives, anything
+// else for an empty workspace.

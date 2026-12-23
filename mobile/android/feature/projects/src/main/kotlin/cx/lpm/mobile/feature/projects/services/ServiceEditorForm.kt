@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
@@ -47,7 +48,9 @@ import cx.lpm.mobile.feature.projects.ui.PlainKeyboard
 fun ServiceForm(
     state: ServiceEditorUiState,
     onEdit: ((ServiceDraft) -> ServiceDraft) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    project: String = "",
+    secrets: EnvSecretStore? = null
 ) {
     val draft = state.draft
     ListSection(footer = stringResource(ProjectsR.string.service_name_footer)) {
@@ -96,7 +99,7 @@ fun ServiceForm(
     if (draft.port.trimmingWhitespace().isNotEmpty()) PortConflictSection(draft, onEdit)
     if (state.otherServices.isNotEmpty()) DependsOnSection(draft, state.otherServices, onEdit)
     if (state.restartsNow != null) RestartSection(draft, onEdit)
-    EnvSection(draft, onEdit)
+    EnvSection(draft, onEdit, project, secrets)
     if (state.editing) {
         ListSection {
             ButtonRow(
@@ -178,7 +181,12 @@ private fun RestartSection(draft: ServiceDraft, onEdit: ((ServiceDraft) -> Servi
 }
 
 @Composable
-private fun EnvSection(draft: ServiceDraft, onEdit: ((ServiceDraft) -> ServiceDraft) -> Unit) {
+private fun EnvSection(
+    draft: ServiceDraft,
+    onEdit: ((ServiceDraft) -> ServiceDraft) -> Unit,
+    project: String,
+    secrets: EnvSecretStore?
+) {
     val delete = stringResource(ProjectsR.string.service_env_delete)
     val style = LpmTheme.typography.callout.copy(fontFamily = FontFamily.Monospace)
     ListSection(
@@ -223,12 +231,11 @@ private fun EnvSection(draft: ServiceDraft, onEdit: ((ServiceDraft) -> ServiceDr
                             .height(22.dp)
                             .background(LpmTheme.colors.listSeparator)
                     )
-                    PlainTextField(
-                        value = row.value,
-                        onValueChange = { change(row.copy(value = it)) },
-                        placeholder = "value",
-                        textStyle = style,
-                        keyboardOptions = PlainKeyboard,
+                    EnvValueCell(
+                        project = project,
+                        row = row,
+                        onValue = { change(row.copy(value = it)) },
+                        secrets = secrets,
                         modifier = Modifier.weight(1f)
                     )
                 }

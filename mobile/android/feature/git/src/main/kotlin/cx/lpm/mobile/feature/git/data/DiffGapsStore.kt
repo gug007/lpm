@@ -54,7 +54,7 @@ class DiffGapsStore(private val session: MacSession) : SessionStore {
 
     override fun wire(client: LpmClient) {
         client.onFile = { project, path, text ->
-            for (scope in listOf(project, GitExtrasStore.branchKey(project))) {
+            for (scope in GitExtrasStore.reviewKeys(project)) {
                 apply(GitDiffKey(scope, path), text?.let(::fileLines))
             }
         }
@@ -126,7 +126,7 @@ class DiffGapsStore(private val session: MacSession) : SessionStore {
 
     private fun ask(key: GitDiffKey, done: (List<String>?) -> Unit) {
         waiting[key] = done
-        val project = GitExtrasStore.branchProject(key.project) ?: key.project
+        val project = GitExtrasStore.reviewedProject(key.project)
         session.client?.readFile(project, key.path)
         timeout.arm(key, READ_TIMEOUT_MS) { apply(key, null) }
     }

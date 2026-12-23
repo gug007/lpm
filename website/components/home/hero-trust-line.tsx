@@ -3,7 +3,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { GithubMark } from "@/components/github-mark";
 import { useRelease } from "@/components/release-context";
 import { trackGithubVisit } from "@/lib/analytics";
-import type { DesktopOs } from "@/lib/downloads";
+import type { DownloadEntry } from "@/lib/downloads";
 import { REPO_URL, SECURITY_PATH } from "@/lib/links";
 import { DotRow } from "./dot-row";
 import { HeroPlatforms } from "./hero-platforms";
@@ -14,23 +14,26 @@ const ITEM =
 const ICON = "h-3.5 w-3.5 shrink-0";
 
 // What people check before installing, on one readable line. The build being
-// offered decides the signing claim: only the Mac builds are signed. The other
-// systems only join where the whole line still fits on one row.
+// offered decides the date and the signing claim: only the Mac builds are
+// signed. The other systems only join where the whole line still fits on one
+// row.
 // compactOnPhone keeps a phone, which can't install anyway, to the one row that
 // fits it instead of a stack.
 export function HeroTrustLine({
-  os,
+  entry,
   withPlatforms = false,
   compactOnPhone = false,
   licenseLabel,
 }: {
-  os: DesktopOs | null;
+  entry: DownloadEntry | null;
   withPlatforms?: boolean;
   compactOnPhone?: boolean;
   licenseLabel?: string;
 }) {
   const { release, downloads } = useRelease();
-  const updatedAt = release?.publishedAt;
+  const os = entry?.os;
+  const offered = entry ? release?.builds[entry.platform] : release;
+  const updatedAt = offered?.publishedAt;
   const license = (label: string) => (
     <a
       key="license"

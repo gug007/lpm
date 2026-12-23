@@ -1,0 +1,13 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/work/shop[39m
+
+[90mstdout[2m | src/deep/ok.test.ts[2m > [22m[2mworks twice
+[22m[39mnoise ✓ 3 passed
+
+ [32m✓[39m src/deep/ok.test.ts [2m([22m[2m3 tests[22m[2m | [22m[90m1 todo[39m[2m)[22m[32m 3[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m2 passed[39m[22m[2m | [22m[90m1 todo[39m[90m (3)[39m
+[2m   Start at [22m 21:29:11
+[2m   Duration [22m 108ms[2m (import 44%, transform 21%, worker 19%, tests 16%)[22m
+

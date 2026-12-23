@@ -22,7 +22,8 @@ pub(super) fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
         let reply = match crate::config::project_root(&project) {
             Err(error) => super::git_result_reply(&verb, &project, Err(error)),
             Ok((root, _)) => match verb.as_str() {
-                "gitScanSecrets" => scan_reply(&project, root, strings(&v["files"])),
+                "gitScanSecrets" => scan_reply(&project, root, &v),
+                "gitFileParts" => super::commit_parts::file_reply(&project, root, &v),
                 "gitBranchFiles" => branch_files_reply(&project, &root),
                 "gitBranchDiffs" => branch_diffs_reply(&project, &root, &strings(&v["paths"])),
                 _ => discussion_reply(&project, root),
@@ -42,8 +43,11 @@ pub(super) fn strings(v: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn scan_reply(project: &str, root: String, files: Vec<String>) -> Value {
-    match crate::gitsecrets::git_scan_secrets(root, files) {
+fn scan_reply(project: &str, root: String, v: &Value) -> Value {
+    let found = super::commit_parts::picked(v).and_then(|parts| {
+        crate::gitsecrets::git_scan_secrets(root, strings(&v["files"]), Some(parts))
+    });
+    match found {
         Ok(findings) => {
             json!({ "t": "gitScanSecrets", "project": project, "ok": true, "findings": findings })
         }

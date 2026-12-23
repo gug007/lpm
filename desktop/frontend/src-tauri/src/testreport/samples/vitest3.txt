@@ -1,0 +1,132 @@
+
+> test
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90m/work/shop[39m
+
+[90mstdout[2m | src/deep/ok.test.ts[2m > [22m[2mworks twice
+[22m[39mnoise ✓ 3 passed
+
+ [32m✓[39m src/deep/ok.test.ts [2m([22m[2m3 tests[22m[2m | [22m[33m1 skipped[39m[2m)[22m[32m 3[2mms[22m[39m
+ [31m❯[39m src/price.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m2 failed[39m[2m | [22m[33m1 skipped[39m[2m)[22m[32m 6[2mms[22m[39m
+[31m   [31m×[31m total[2m > [22madds tax[39m[32m 4[2mms[22m[39m
+[31m     → expected 200 to be 210 // Object.is equality[39m
+   [32m✓[39m total[2m > [22mis zero for an empty cart[32m 0[2mms[22m[39m
+[31m   [31m×[31m total[2m > [22mwith a coupon[2m > [22mtakes 10% off[39m[32m 1[2mms[22m[39m
+[31m     → expected { sum: 90, currency: 'usd' } to deeply equal { sum: 90, currency: 'eur' }[39m
+   [2m[90m↓[39m[22m total[2m > [22mwith a coupon[2m > [22mstacks
+ [31m❯[39m src/throws.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[32m 55[2mms[22m[39m
+[31m   [31m×[31m charges[39m[32m 2[2mms[22m[39m
+[31m     → card declined
+second line[39m
+[31m   [31m×[31m waits[39m[32m 52[2mms[22m[39m
+[31m     → Test timed out in 50ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+   [32m✓[39m case 1[32m 0[2mms[22m[39m
+[31m   [31m×[31m case 2[39m[32m 0[2mms[22m[39m
+[31m     → two is bad[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Suites 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/broken.test.ts[2m [ src/broken.test.ts ][22m
+[31m[1mError[22m: Cannot find module './missing' imported from '/work/shop/src/broken.test.ts'[39m
+[36m [2m❯[22m src/broken.test.ts:[2m2:1[22m[39m
+    [90m  1| [39m[35mimport[39m { it } [35mfrom[39m [32m"vitest"[39m[33m;[39m
+    [90m  2| [39m[35mimport[39m { nope } [35mfrom[39m [32m"./missing"[39m[33m;[39m
+    [90m   | [39m[31m^[39m
+    [90m  3| [39m[34mit[39m([32m"never runs"[39m[33m,[39m () [33m=>[39m { [34mnope[39m()[33m;[39m })[33m;[39m
+    [90m  4| [39m
+
+[31m[1mCaused by: Error[22m: Failed to load url ./missing (resolved id: ./missing) in /work/shop/src/broken.test.ts. Does the file exist?[39m
+[90m [2m❯[22m loadAndTransform node_modules/vite/dist/node/chunks/config.js:[2m22907:33[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 5 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/price.test.ts[2m > [22mtotal[2m > [22madds tax
+[31m[1mAssertionError[22m: expected 200 to be 210 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 210[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m src/price.test.ts:[2m4:45[22m[39m
+    [90m  2| [39m[35mconst[39m total [33m=[39m (n[33m:[39m number) [33m=>[39m n [33m*[39m [34m2[39m[33m;[39m
+    [90m  3| [39m[34mdescribe[39m([32m"total"[39m[33m,[39m () [33m=>[39m {
+    [90m  4| [39m  [34mit[39m([32m"adds tax"[39m[33m,[39m () [33m=>[39m { [34mexpect[39m([34mtotal[39m([34m100[39m))[33m.[39m[34mtoBe[39m([34m210[39m)[33m;[39m })[33m;[39m
+    [90m   | [39m                                            [31m^[39m
+    [90m  5| [39m  [34mit[39m([32m"is zero for an empty cart"[39m[33m,[39m () [33m=>[39m { [34mexpect[39m([34mtotal[39m([34m0[39m))[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m })[33m;[39m
+    [90m  6| [39m  [34mdescribe[39m([32m"with a coupon"[39m[33m,[39m () [33m=>[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/price.test.ts[2m > [22mtotal[2m > [22mwith a coupon[2m > [22mtakes 10% off
+[31m[1mAssertionError[22m: expected { sum: 90, currency: 'usd' } to deeply equal { sum: 90, currency: 'eur' }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "currency": "eur",[39m
+[31m+   "currency": "usd",[39m
+[2m    "sum": 90,[22m
+[2m  }[22m
+
+[36m [2m❯[22m src/price.test.ts:[2m7:70[22m[39m
+    [90m  5| [39m  [34mit[39m([32m"is zero for an empty cart"[39m[33m,[39m () [33m=>[39m { [34mexpect[39m([34mtotal[39m([34m0[39m))[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m })[33m;[39m
+    [90m  6| [39m  [34mdescribe[39m([32m"with a coupon"[39m[33m,[39m () [33m=>[39m {
+    [90m  7| [39m    it("takes 10% off", () => { expect({ sum: 90, currency: "usd" }).t…
+    [90m   | [39m                                                                     [31m^[39m
+    [90m  8| [39m    it[33m.[39m[34mskip[39m([32m"stacks"[39m[33m,[39m () [33m=>[39m {})[33m;[39m
+    [90m  9| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/throws.test.ts[2m > [22mcharges
+[31m[1mTypeError[22m: card declined
+second line[39m
+[36m [2m❯[22m charge src/throws.test.ts:[2m2:27[22m[39m
+    [90m  1| [39m[35mimport[39m { it } [35mfrom[39m [32m"vitest"[39m[33m;[39m
+    [90m  2| [39mfunction charge() { throw new TypeError("card declined\nsecond line");…
+    [90m   | [39m                          [31m^[39m
+    [90m  3| [39m[34mit[39m([32m"charges"[39m[33m,[39m () [33m=>[39m { [34mcharge[39m()[33m;[39m })[33m;[39m
+    [90m  4| [39m[34mit[39m([32m"waits"[39m[33m,[39m [35masync[39m () [33m=>[39m { [35mawait[39m [35mnew[39m [33mPromise[39m(() [33m=>[39m {})[33m;[39m }[33m,[39m [34m50[39m)[33m;[39m
+[90m [2m❯[22m src/throws.test.ts:[2m3:23[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/throws.test.ts[2m > [22mwaits
+[31m[1mError[22m: Test timed out in 50ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+[36m [2m❯[22m src/throws.test.ts:[2m4:1[22m[39m
+    [90m  2| [39mfunction charge() { throw new TypeError("card declined\nsecond line");…
+    [90m  3| [39m[34mit[39m([32m"charges"[39m[33m,[39m () [33m=>[39m { [34mcharge[39m()[33m;[39m })[33m;[39m
+    [90m  4| [39m[34mit[39m([32m"waits"[39m[33m,[39m [35masync[39m () [33m=>[39m { [35mawait[39m [35mnew[39m [33mPromise[39m(() [33m=>[39m {})[33m;[39m }[33m,[39m [34m50[39m)[33m;[39m
+    [90m   | [39m[31m^[39m
+    [90m  5| [39mit.each([1, 2])("case %i", (n) => { if (n === 2) throw new Error("two …
+    [90m  6| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/throws.test.ts[2m > [22mcase 2
+[31m[1mError[22m: two is bad[39m
+[36m [2m❯[22m src/throws.test.ts:[2m5:56[22m[39m
+    [90m  3| [39m[34mit[39m([32m"charges"[39m[33m,[39m () [33m=>[39m { [34mcharge[39m()[33m;[39m })[33m;[39m
+    [90m  4| [39m[34mit[39m([32m"waits"[39m[33m,[39m [35masync[39m () [33m=>[39m { [35mawait[39m [35mnew[39m [33mPromise[39m(() [33m=>[39m {})[33m;[39m }[33m,[39m [34m50[39m)[33m;[39m
+    [90m  5| [39mit.each([1, 2])("case %i", (n) => { if (n === 2) throw new Error("two …
+    [90m   | [39m                                                       [31m^[39m
+    [90m  6| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[2m | [22m[33m1 skipped[39m[2m | [22m[90m1 todo[39m[90m (11)[39m
+[2m   Start at [22m 21:29:12
+[2m   Duration [22m 457ms[2m (transform 295ms, setup 0ms, collect 240ms, tests 64ms, environment 0ms, prepare 256ms)[22m
+

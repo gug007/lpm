@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.IssueStartRequest
 import kotlinx.serialization.json.put
 
@@ -8,9 +9,21 @@ import kotlinx.serialization.json.put
  * check logs, saving a file.
  */
 sealed interface WireGitExtras {
-    fun gitScanSecrets(project: String, files: List<String>): String = frame("gitScanSecrets") {
+    fun gitScanSecrets(
+        project: String,
+        files: List<String>,
+        picks: List<CommitPick> = emptyList()
+    ): String = frame("gitScanSecrets") {
         put("project", project)
         putStrings("files", files)
+        putPicks(picks)
+    }
+
+    /** A changed file's separate changes, to commit only some of them. */
+    fun gitFileParts(project: String, path: String, reqId: String): String = frame("gitFileParts") {
+        put("project", project)
+        put("path", path)
+        put("reqId", reqId)
     }
 
     fun gitBranchFiles(project: String): String = frame("gitBranchFiles") {
@@ -21,6 +34,18 @@ sealed interface WireGitExtras {
         put("project", project)
         putStrings("paths", paths)
     }
+
+    fun gitTurnFiles(project: String): String = frame("gitTurnFiles") {
+        put("project", project)
+    }
+
+    fun gitTurnDiffs(project: String, base: String, head: String, paths: List<String>): String =
+        frame("gitTurnDiffs") {
+            put("project", project)
+            put("base", base)
+            put("head", head)
+            putStrings("paths", paths)
+        }
 
     fun gitPrDiscussion(project: String): String = frame("gitPrDiscussion") {
         put("project", project)

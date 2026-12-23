@@ -67,6 +67,9 @@ export function CommitSplitView({ split, onClose, onDone }: CommitSplitViewProps
                   <span className="min-w-0 flex-1 truncate font-mono text-[var(--text-secondary)]" title={file}>
                     {file}
                   </span>
+                  {split.partial.has(file) && (
+                    <span className="shrink-0 text-[11px] text-[var(--text-muted)]">only its ticked changes</span>
+                  )}
                   <select
                     value={i}
                     disabled={busy}

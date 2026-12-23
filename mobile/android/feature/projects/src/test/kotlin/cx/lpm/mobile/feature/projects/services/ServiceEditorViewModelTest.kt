@@ -55,6 +55,16 @@ class ServiceEditorViewModelTest {
     }
 
     @Test
+    fun `opening a service says which of its secrets the Mac has`() = runTest {
+        val vm = editor(demoSession(), "api")
+        val rows = vm.uiState.value.draft.env.associate { it.key to it.value }
+        assertEquals("op://Dev/Stripe/secret key", rows["STRIPE_SECRET_KEY"])
+        val states = vm.secrets?.state?.value?.states.orEmpty()
+        assertEquals("found", states["keychain://storefront/DATABASE_URL"]?.state)
+        assertEquals("unknown", states["op://Dev/Stripe/secret key"]?.state)
+    }
+
+    @Test
     fun `a copy on its own ports edits the config's port and says where it runs`() = runTest {
         val t = demoSession()
         val projects = t.store<ProjectsStore>()

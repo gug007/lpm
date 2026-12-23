@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.push
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -8,6 +9,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
 import android.text.Spanned
+import android.text.format.DateFormat
 import android.text.style.StyleSpan
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.mac.MacRecord
@@ -19,6 +21,7 @@ import cx.lpm.mobile.core.data.push.LiveSnapshot
 import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.testing.InMemoryDataStore
+import java.util.Date
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -140,6 +143,32 @@ class LiveNotifierTest {
         assertEquals("t-Claude", open.getStringExtra("terminalId"))
         assertEquals("terminal", open.getStringExtra("target"))
         assertEquals("srv-1", open.getStringExtra("serverId"))
+    }
+
+    @Test
+    fun aCardWhoseMacWentQuietSaysSoUntilTheNextUpdate() = runTest {
+        val (live, _) = notifier()
+        val staleAt = now + LiveSnapshot.FRESH_MS
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        live.post("srv-1", waiting.copy(ts = now, staleAt = staleAt), onScreen = false)
+        assertEquals(staleAt, alarms.scheduledAlarms.single().triggerAtMs)
+
+        live.wentQuiet("srv-1", staleAt - 1)
+        assertNull(card().notification.extras.getString(Notification.EXTRA_SUB_TEXT))
+
+        live.wentQuiet("srv-1", staleAt)
+        val n = card().notification
+        val heard = DateFormat.getTimeFormat(app).format(Date(now))
+        assertEquals("Last heard at $heard", n.extras.getString(Notification.EXTRA_SUB_TEXT))
+        assertTrue(n.actions.isNullOrEmpty())
+        assertFalse(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(0xFF8E8E93.toInt(), n.color)
+        assertTrue("it still lists what it last heard", "Rate limiting" in bigText(n))
+
+        live.post("srv-1", working.copy(ts = now, staleAt = staleAt), onScreen = false)
+        assertNull(card().notification.extras.getString(Notification.EXTRA_SUB_TEXT))
+        live.post("srv-1", finished, onScreen = false)
+        assertTrue("a finished card doesn't go out of date", alarms.scheduledAlarms.isEmpty())
     }
 
     @Test

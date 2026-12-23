@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.model.BranchScope
 import cx.lpm.mobile.core.model.CheckLog
 import cx.lpm.mobile.core.model.FileWriteResult
 import cx.lpm.mobile.core.model.IssueStartRequest
+import cx.lpm.mobile.core.model.LastTurn
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ReviewThreadWork
@@ -21,6 +22,7 @@ import cx.lpm.mobile.core.model.SecretFinding
 import cx.lpm.mobile.core.protocol.BranchDiffsReply
 import cx.lpm.mobile.core.protocol.BranchFilesReply
 import cx.lpm.mobile.core.protocol.CheckLogReply
+import cx.lpm.mobile.core.protocol.FilePartsReply
 import cx.lpm.mobile.core.protocol.FileWriteReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.IssueStartReply
@@ -30,17 +32,13 @@ import cx.lpm.mobile.core.protocol.RepoIssuesReply
 import cx.lpm.mobile.core.protocol.ReviewThreadChange
 import cx.lpm.mobile.core.protocol.ReviewThreadsReply
 import cx.lpm.mobile.core.protocol.SecretScanReply
+import cx.lpm.mobile.core.protocol.TurnDiffsReply
+import cx.lpm.mobile.core.protocol.TurnFilesReply
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-
-/**
- * A commit as it was asked for: held while the look for secrets runs, and kept while
- * a hook's panel offers it again.
- */
-data class PendingCommit(val message: String, val files: List<String>, val push: Boolean)
 
 data class GitExtrasState(
     val scanning: Set<String> = emptySet(),
@@ -51,6 +49,11 @@ data class GitExtrasState(
     val branchLoaded: Set<String> = emptySet(),
     val branchLoading: Set<String> = emptySet(),
     val branchErrors: Map<String, String> = emptyMap(),
+    /** What the last turn an agent took changed; loaded with none to show, only in [turnLoaded]. */
+    val turns: Map<String, LastTurn> = emptyMap(),
+    val turnLoaded: Set<String> = emptySet(),
+    val turnLoading: Set<String> = emptySet(),
+    val turnErrors: Map<String, String> = emptyMap(),
     val discussions: Map<String, PrDiscussion> = emptyMap(),
     /** The review comments still open on each project's pull request. */
     val reviewThreads: Map<String, ReviewThreads> = emptyMap(),
@@ -73,7 +76,7 @@ data class GitExtrasState(
     /** Files the waiting commit keeps once the flagged ones are left out. */
     fun cleanFiles(project: String): List<String> {
         val flagged = flaggedFiles(project).toSet()
-        return pendingCommits[project]?.files.orEmpty().filter { it !in flagged }
+        return pendingCommits[project]?.paths.orEmpty().filter { it !in flagged }
     }
 
     fun pendingPushes(project: String): Boolean = pendingCommits[project]?.push == true
@@ -81,7 +84,7 @@ data class GitExtrasState(
 
 /**
  * The review's extras (iOS `GitExtrasStore`): the look for secrets before a
- * commit, the branch's own changes, the review on its pull request and the comments
+ * commit, the last turn's changes, the branch's own, the review on its pull request and the comments
  * still open on it, its issues, why a check failed, and saving an edit from the file
  * preview. Each asks the Mac only
  * when its `features` says it answers. A Mac that can't scan, or a scan that fails,
@@ -97,6 +100,8 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
     private val saves = mutableMapOf<String, (FileWriteResult) -> Unit>()
     private val issues = GitIssues(session, mutable)
     private val threads = GitReviewThreads(session, mutable)
+    private val parts = GitCommitParts(session)
+    private val turns = GitTurns(session, mutable)
 
     private val client: LpmClient? get() = session.client
     private val git: GitStore get() = session.store()
@@ -104,7 +109,9 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
     private fun has(feature: String) = client?.hostFeatures?.contains(feature) == true
 
     val canScanSecrets: Boolean get() = has(LpmClient.GIT_SCAN_SECRETS_FEATURE)
+    val canCommitParts: Boolean get() = parts.available
     val canBranchScope: Boolean get() = has(LpmClient.GIT_BRANCH_DIFF_FEATURE)
+    val canTurnScope: Boolean get() = turns.available
     val canReadDiscussion: Boolean get() = has(LpmClient.GIT_PR_DISCUSSION_FEATURE)
     val canAnswerThreads: Boolean get() = threads.canAnswer
     val canReadCheckLogs: Boolean get() = has(LpmClient.GIT_CHECK_LOG_FEATURE)
@@ -119,7 +126,9 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
         ignored.clear()
         discussionAsked.clear()
         issues.reset()
+        parts.failReads()
         threads.reset()
+        turns.reset()
         failSaves()
         mutable.value = GitExtrasState()
     }
@@ -127,12 +136,15 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
     override fun onConnectionReset() {
         timeout.cancelAll()
         issues.failReads()
+        parts.failReads()
+        turns.reset()
         failSaves()
         mutable.update {
             it.copy(
                 scanning = emptySet(),
                 pendingCommits = emptyMap(),
                 branchLoading = emptySet(),
+                turnLoading = emptySet(),
                 checkLogLoading = emptySet(),
                 threadsBusy = emptyMap()
             )
@@ -143,11 +155,17 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
         when (frame) {
             is SecretScanReply -> applyScan(frame)
 
+            is FilePartsReply -> parts.apply(frame)
+
             is BranchFilesReply -> applyBranchFiles(frame)
 
             is BranchDiffsReply -> frame.entries.forEach {
                 git.applyDiff(branchKey(frame.project), it.path, it.result, it.error)
             }
+
+            is TurnFilesReply -> turns.apply(frame)
+
+            is TurnDiffsReply -> turns.apply(frame)
 
             is PrDiscussionReply -> if (frame.error == null) {
                 mutable.update { s ->
@@ -182,8 +200,7 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
 
     // MARK: secrets
 
-    fun commit(project: String, message: String, files: List<String>, push: Boolean) {
-        val pending = PendingCommit(message, files, push)
+    fun commit(project: String, pending: PendingCommit) {
         if (!canScanSecrets) return git.commit(project, pending)
         mutable.update {
             it.copy(
@@ -192,7 +209,7 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
                 scanning = it.scanning + project
             )
         }
-        client?.scanSecrets(project, files)
+        client?.scanSecrets(project, pending.files, pending.picks)
         timeout.arm("scan\u0000$project", SCAN_TIMEOUT_MS) {
             if (project in state.value.scanning) take(project)?.let { git.commit(project, it) }
         }
@@ -204,7 +221,7 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
         val pending = state.value.pendingCommits[project]
         if (project !in state.value.scanning || pending == null) return
         val skip = ignored[project].orEmpty()
-        val open = reply.findings.filter { it.path in pending.files && it.id !in skip }
+        val open = reply.findings.filter { it.path in pending.paths && it.id !in skip }
         if (open.isEmpty()) {
             take(project)
             git.commit(project, pending)
@@ -228,9 +245,14 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
 
     /** The flagged files out, the rest committed as asked. */
     fun leaveOutAndCommit(project: String) {
-        val files = state.value.cleanFiles(project)
+        val clean = state.value.cleanFiles(project).toSet()
         val pending = take(project)
-        if (pending != null && files.isNotEmpty()) git.commit(project, pending.copy(files = files))
+        if (pending == null || clean.isEmpty()) return
+        val left = pending.copy(
+            files = pending.files.filter { it in clean },
+            picks = pending.picks.filter { it.path in clean }
+        )
+        git.commit(project, left)
     }
 
     fun commitAnyway(project: String) {
@@ -270,7 +292,16 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
         return pending
     }
 
-    // MARK: branch scope
+    /** A changed file's separate changes, to commit only some of them. */
+    suspend fun fileChanges(project: String, path: String): FileChangesRead =
+        parts.read(project, path)
+
+    // MARK: last turn and branch scopes
+
+    fun loadTurn(project: String) = turns.load(project)
+
+    internal fun requestTurnDiffs(project: String, paths: List<String>) =
+        turns.requestDiffs(project, paths)
 
     fun loadBranch(project: String) {
         if (!canBranchScope || project in state.value.branchLoading) return
@@ -453,6 +484,7 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
 
     companion object {
         private const val BRANCH_SUFFIX = "\u0001branch"
+        private const val TURN_SUFFIX = "\u0001turn"
         private const val SCAN_TIMEOUT_MS = 45_000L
         private const val LOAD_TIMEOUT_MS = 30_000L
         private const val LOG_TIMEOUT_MS = 45_000L
@@ -468,5 +500,17 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
         /** The project a branch key stands for; null for a project's own key. */
         fun branchProject(key: String): String? =
             if (key.endsWith(BRANCH_SUFFIX)) key.dropLast(BRANCH_SUFFIX.length) else null
+
+        /** Where a project's Last Turn scope keeps its diffs and Viewed marks. */
+        fun turnKey(project: String) = project + TURN_SUFFIX
+
+        fun turnProject(key: String): String? =
+            if (key.endsWith(TURN_SUFFIX)) key.dropLast(TURN_SUFFIX.length) else null
+
+        /** Every key a project's reviews are under: uncommitted, the last turn's, the branch's. */
+        fun reviewKeys(project: String): List<String> =
+            listOf(project, turnKey(project), branchKey(project))
+
+        fun reviewedProject(key: String): String = branchProject(key) ?: turnProject(key) ?: key
     }
 }

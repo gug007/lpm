@@ -82,6 +82,16 @@ export function PhoneGuide() {
           "Answer what an agent waits on: a permission prompt, a plan to approve, or a question, and say yes or no when an agent asks to make an image or audio with your keys.",
           "Start and stop projects, run actions, and make copies of a project.",
           <>
+            Tell your computer what to do in one sentence with{" "}
+            <DocLink href={docsPath("talk")}>Talk</DocLink>, and add or run{" "}
+            <DocLink href={docsPath("todos-and-board")}>to-dos</DocLink>.
+          </>,
+          <>
+            Let an agent{" "}
+            <DocLink href={docsPath("browser-tab")}>sign in to a website</DocLink>
+            , or deny it.
+          </>,
+          <>
             Create, run, pause and answer{" "}
             <DocLink href={docsPath("automations")}>automations</DocLink>, and
             check Claude and Codex usage limits.

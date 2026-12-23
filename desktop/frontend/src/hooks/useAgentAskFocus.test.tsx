@@ -8,6 +8,7 @@ const placeCaretAtEnd = vi.hoisted(() => vi.fn());
 vi.mock("../components/InteractivePane", () => ({ interactiveSessions: sessions }));
 vi.mock("../components/composerEditor", () => ({ placeCaretAtEnd }));
 
+import { openToReply } from "../store/composerDrafts";
 import { useAgentAskFocus } from "./useAgentAskFocus";
 
 let container: HTMLDivElement;
@@ -131,5 +132,15 @@ describe("useAgentAskFocus", () => {
     inputEl().focus();
     render({ asking: true, shown: false });
     expect(document.activeElement).toBe(inputEl());
+  });
+
+  it("leaves the input the focus in a tab opened to reply", () => {
+    openToReply("t1");
+    render({ asking: true, focusOnMount: true });
+    expect(document.activeElement).toBe(inputEl());
+    vi.advanceTimersByTime(60_000);
+    render({ asking: false });
+    render({ asking: true });
+    expect(document.activeElement).toBe(terminal);
   });
 });

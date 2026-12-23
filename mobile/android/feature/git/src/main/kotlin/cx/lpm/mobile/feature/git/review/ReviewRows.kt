@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.git.review
 
 import androidx.compose.runtime.Immutable
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitConflictSide
 import cx.lpm.mobile.core.model.GitDiffResult
@@ -71,7 +72,9 @@ sealed interface ReviewRow {
         /** False for a file already committed (the Branch scope): no Exclude. */
         val committable: Boolean = true,
         /** How many comments its lines have, waiting to go to an agent. */
-        val comments: Int = 0
+        val comments: Int = 0,
+        /** "1 of 2 changes", when only some of them go in the commit. */
+        val inPart: String? = null
     ) : ReviewRow {
         val path: String get() = file.path
         override val key get() = "h:$path"
@@ -107,7 +110,8 @@ sealed interface ReviewRow {
         override val key get() = "c:${comment.id}"
     }
 
-    data class Note(val path: String, val note: FileNote) : ReviewRow {
+    data class Note(val file: GitFile, val note: FileNote) : ReviewRow {
+        val path: String get() = file.path
         override val key get() = "n:$path"
     }
 
@@ -146,7 +150,9 @@ internal class ReviewFile(
     val comments: List<ReviewComment> = emptyList(),
     /** How many lines the file has, once its text is here for an opened gap. */
     val fileLines: Int? = null,
-    val gapStep: GapStep? = null
+    val gapStep: GapStep? = null,
+    /** The changes ticked in it, once it no longer goes in or stays out as a whole. */
+    val pick: CommitPick? = null
 )
 
 /**
@@ -166,8 +172,8 @@ internal fun reviewRows(
     if (ghCli) add(ReviewRow.CreatePullRequest)
 }
 
-/** The Branch scope's list: its heading over the files, read only. */
-internal fun branchRows(files: List<ReviewFile>, heading: String): List<ReviewRow> = buildList {
+/** The Last Turn and Branch scopes' list: its heading over the files, read only. */
+internal fun readOnlyRows(files: List<ReviewFile>, heading: String): List<ReviewRow> = buildList {
     if (files.isEmpty()) return@buildList
     add(ReviewRow.Summary(files.size, files.count { it.viewed }, heading))
     files.forEach { addFile(it, committable = false) }
@@ -185,7 +191,8 @@ private fun MutableList<ReviewRow>.addFile(f: ReviewFile, committable: Boolean =
             removed = f.parsed?.removedCount,
             changedSince = f.changedSince,
             committable = committable,
-            comments = f.comments.size
+            comments = f.comments.size,
+            inPart = f.pick?.leftText
         )
     )
     if (f.collapsed) return
@@ -198,7 +205,7 @@ private fun MutableList<ReviewRow>.addFile(f: ReviewFile, committable: Boolean =
         else -> null
     }
     if (note != null) {
-        add(ReviewRow.Note(path, note))
+        add(ReviewRow.Note(f.file, note))
         return
     }
     val parsed = f.parsed ?: return

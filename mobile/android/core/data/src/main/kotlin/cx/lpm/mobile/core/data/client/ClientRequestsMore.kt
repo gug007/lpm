@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.client
 
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitMergeWatch
 import cx.lpm.mobile.core.protocol.Wire
@@ -172,16 +173,21 @@ fun LpmClient.gitCommit(
     project: String,
     message: String,
     files: List<String>,
+    picks: List<CommitPick> = emptyList(),
     skipHooks: Boolean = false
-) = send(Wire.gitCommit(project, message, files, skipHooks))
+) = send(Wire.gitCommit(project, message, files, picks, skipHooks))
 
 fun LpmClient.gitPush(project: String) = send(Wire.gitPush(project))
 
 /** The Mac sends a stop with its reply, and takes an account, agent or model to run on. */
 val LpmClient.hasAILimit: Boolean get() = LpmClient.AI_LIMIT_FEATURE in hostFeatures
 
-fun LpmClient.gitGenMessage(project: String, files: List<String>, retry: AIRetry? = null) =
-    send(Wire.gitGenMessage(project, files, retry.takeIf { hasAILimit }))
+fun LpmClient.gitGenMessage(
+    project: String,
+    files: List<String>,
+    picks: List<CommitPick> = emptyList(),
+    retry: AIRetry? = null
+) = send(Wire.gitGenMessage(project, files, picks, retry.takeIf { hasAILimit }))
 
 fun LpmClient.gitGenPr(project: String, retry: AIRetry? = null) =
     send(Wire.gitGenPr(project, retry.takeIf { hasAILimit }))

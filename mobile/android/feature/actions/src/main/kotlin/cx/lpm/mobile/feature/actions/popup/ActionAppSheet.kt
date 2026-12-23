@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ActionPageView
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.PresentationScope
 
 /**
@@ -19,7 +20,8 @@ import cx.lpm.mobile.core.navigation.PresentationScope
  * running a command: the page the Mac made filling a full-height sheet under a bar with
  * its title, how old its data is, Refresh and Done. It asks again every `refresh`
  * seconds while it's open, and runs the project's actions the page asks for; one that
- * opens a terminal closes the sheet for [onSpawnedTerminal].
+ * opens a terminal closes the sheet for [onSpawnedTerminal]. [onOpenFile] shows a failed
+ * test's file.
  */
 @Composable
 fun ActionAppSheet(
@@ -27,11 +29,20 @@ fun ActionAppSheet(
     action: Action,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier,
     onSpawnedTerminal: ((TerminalInfo) -> Unit)? = null
 ) {
     PresentationScope {
-        ActionAppSheetContent(project, action, session, onDismiss, onSpawnedTerminal, modifier)
+        ActionAppSheetContent(
+            project,
+            action,
+            session,
+            onDismiss,
+            onOpenFile,
+            onSpawnedTerminal,
+            modifier
+        )
     }
 }
 
@@ -41,6 +52,7 @@ private fun ActionAppSheetContent(
     action: Action,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     onSpawnedTerminal: ((TerminalInfo) -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: ActionPopupViewModel =
@@ -81,6 +93,7 @@ private fun ActionAppSheetContent(
         onSubmitInputs = runs::submitInputs,
         onConfirm = runs::confirm,
         onDismiss = runs::dismiss,
+        onOpenFile = onOpenFile,
         onSpawnedTerminal = onSpawnedTerminal
     )
 }

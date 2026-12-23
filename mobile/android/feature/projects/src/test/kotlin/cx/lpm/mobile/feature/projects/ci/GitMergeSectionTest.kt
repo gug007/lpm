@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CiCheck
+import cx.lpm.mobile.core.model.CiFixLoop
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeOffer
@@ -278,6 +279,30 @@ class GitMergeSectionTest {
             hasText("Cancel Merge") and hasClickAction()
         ).performScrollTo().performClick()
         assertEquals(listOf("cancel"), events)
+    }
+
+    @Test
+    fun anArmedWaitNamesTheAgentKeepingItsChecksGreen() {
+        val watch =
+            GitMergeWatch(
+                42,
+                "Checkout",
+                GitMergeMethod.SQUASH,
+                deleteBranch = false,
+                bypass = false
+            )
+        show(
+            GitChecksUiState(
+                canMerge = true,
+                canMergeWhenReady = true,
+                checks = checks(offer(state = "BLOCKED"), CiCheck.State.PENDING, watch),
+                fixLoop =
+                    CiFixLoop("web", "Claude Code", "feat/x", 0, 3, "watching", "4b8e2f1", "", 0.0)
+            )
+        )
+        compose.onNodeWithText(
+            "Squash and merge once the running checks pass. Claude Code fixes a check that fails."
+        ).assertExists()
     }
 
     @Test

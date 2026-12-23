@@ -48,6 +48,7 @@ private fun DemoServer.registerLifecycleHandlers() {
             val p = world.projects[idx]
             p.running = true
             p.activeProfile = if (p.profiles.any { it.name == profile }) profile else ""
+            if (profile.isNotEmpty()) p.lastProfile = profile
             startTargets(idx, profile).firstOrNull()?.let { p.services[it].start() }
             mapOf("t" to "projects-changed")
         }
@@ -164,9 +165,21 @@ private fun DemoServer.registerServiceHandlers() {
     register("fileChunk") { o ->
         val project = o.string("project") ?: return@register
         val path = o.string("path") ?: return@register
-        val bytes = if (path ==
-            SUMMARY_CARD_PATH
-        ) {
+        val git = o.dict("git")
+        val version = git?.let { DemoPictures.version(path, it) }
+        if (git != null && version == null) {
+            push(
+                mapOf(
+                    "t" to "fileChunk",
+                    "reqId" to (o["reqId"] ?: ""),
+                    "ok" to false,
+                    "missing" to true,
+                    "error" to "There's no such version of this picture."
+                )
+            )
+            return@register
+        }
+        val bytes = version ?: if (path == SUMMARY_CARD_PATH) {
             summaryCardPng()
         } else {
             demoFileText(project, path).toByteArray()
@@ -190,7 +203,7 @@ private fun DemoServer.registerServiceHandlers() {
                 "path" to path,
                 "projectPath" to inProject,
                 "size" to bytes.size,
-                "mtime" to 1,
+                "mtime" to if (version == null) 1 else bytes.size,
                 "offset" to offset,
                 "data" to Base64.getEncoder().encodeToString(bytes.copyOfRange(offset, end))
             )
@@ -251,8 +264,8 @@ private fun DemoServer.registerProjectMutationHandlers() {
         pushAfter(0.1) { mapOf("t" to "projects-changed") }
     }
     register("remove") { o ->
-        val name = o.string("name") ?: return@register
-        if (world.projects.any { it.parentName == name }) {
+        val names = o.strings("names") ?: listOfNotNull(o.string("name"))
+        if (world.projects.any { it.parentName in names }) {
             push(
                 mapOf(
                     "t" to "remove",
@@ -262,15 +275,21 @@ private fun DemoServer.registerProjectMutationHandlers() {
             )
             return@register
         }
-        world.projects.removeAll { it.name == name }
-        world.terminals.remove(name)
-        world.backgroundRuns.removeAll { it.project == name }
-        world.sidebarOrder.removeAll { it == name }
-        for (folder in world.folders) folder.members = folder.members.filter { it != name }
+        names.forEach(::forgetProject)
         push(mapOf("t" to "remove", "ok" to true))
         pushAfter(0.1) { mapOf("t" to "projects-changed") }
     }
     register("duplicate") { o -> duplicate(o) }
+}
+
+private fun DemoServer.forgetProject(name: String) {
+    world.projects.removeAll { it.name == name }
+    world.terminals.remove(name)
+    world.backgroundRuns.removeAll { it.project == name }
+    world.sidebarOrder.removeAll { it == name }
+    world.ciCreated.remove(name)
+    world.ciMerged.remove(name)
+    for (folder in world.folders) folder.members = folder.members.filter { it != name }
 }
 
 private fun DemoServer.duplicate(o: Dict) {

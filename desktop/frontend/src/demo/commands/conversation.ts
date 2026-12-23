@@ -2,10 +2,12 @@ import type { CommandMap } from "../backend";
 import type { ChatPin } from "../../conversation/chatPins";
 import type { ConversationItem } from "../../conversation/types";
 import { demoAgentConversation, demoConversation, demoEdits, demoStepParts, forkConversation } from "../agents/transcript";
+import { savedChat } from "../agents/savedChat";
 import { demoUsage } from "../agents/turnTokens";
 import { chatPinCommands, demoPins } from "./chatPins";
 import { checkpointCommands } from "./checkpoints";
 import { project } from "./state";
+import { seededSession } from "./terminals";
 
 // Each open Conversation view: the session list it read, how much of it it
 // was sent, the last edit it saw and the pins it was told of. A poll sends what was added or changed
@@ -15,6 +17,12 @@ const watched = new Map<string, { items: ConversationItem[]; sent: number; edit:
 // An agent whose transcript isn't there yet reads as empty, as on the Mac,
 // which keeps looking.
 const UNSEEN: ConversationItem[] = [];
+
+function chatOf(sessionId: string): ConversationItem[] {
+  const items = demoConversation(sessionId);
+  const seed = items.length === 0 ? seededSession(sessionId) : undefined;
+  return seed ? savedChat(sessionId, seed) : items;
+}
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -27,7 +35,7 @@ export const conversationCommands: CommandMap = {
       watched.set(str(args.watch), { items, sent: items.length, edit: 0 });
       return { ok: true, reset: true, items: structuredClone(items), more: false };
     }
-    const items = demoConversation(sessionId);
+    const items = chatOf(sessionId);
     const last = watched.get(str(args.watch));
     const reset = last?.items !== items;
     const edits = demoEdits(sessionId, reset ? 0 : last.edit);
@@ -41,7 +49,7 @@ export const conversationCommands: CommandMap = {
   },
   // The newest reply in a sample session, as the Mac reads it from the transcript.
   agent_last_answer: (args) => {
-    const reply = demoConversation(str(args.sessionId)).findLast((item) => item.kind === "text");
+    const reply = chatOf(str(args.sessionId)).findLast((item) => item.kind === "text");
     return reply?.kind === "text" ? reply.text : null;
   },
   agent_conversation_close: (args) => {

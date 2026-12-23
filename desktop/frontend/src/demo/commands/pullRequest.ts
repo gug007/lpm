@@ -65,6 +65,13 @@ export function branchPull(cwd: string): PullRequestInfo | null {
   return found ? info(found.pr, found.state) : null;
 }
 
+/** The pull request open at `cwd`, and how long until its checks pass. */
+export function openPull(cwd: string): { number: number; branch: string; msLeft: number } | null {
+  const found = find(cwd);
+  if (!found || found.state.merged) return null;
+  return { number: found.pr.number, branch: found.branch, msLeft: msLeft(found.pr, found.state) };
+}
+
 function settle(path: string, state: Live, next: PrMergeWatch["state"]) {
   if (!state.watch) return;
   clearTimeout(state.timer);
@@ -164,6 +171,7 @@ export const pullRequestCommands: CommandMap = {
       state: "waiting",
       deletedBranch: false,
     };
+    emitEvent(PR_MERGE_WATCH_EVENT, state.watch);
     clearTimeout(state.timer);
     state.timer = setTimeout(() => {
       state.merged = true;

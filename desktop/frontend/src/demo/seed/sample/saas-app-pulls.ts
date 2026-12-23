@@ -15,6 +15,18 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     fromFork: true,
   },
   {
+    number: 62,
+    title: "Show failed webhooks on the status page",
+    author: "sam",
+    branch: "feat/webhook-status",
+    ageMs: 25 * MINUTE,
+    checks: { failed: 0, pending: 0, passed: 3 },
+    openComments: 0,
+    files: SAAS_APP_PULL_FILES[62],
+    reviewRequested: true,
+    stack: { place: 2, of: 2, on: 61, base: "feat/webhook-retry" },
+  },
+  {
     number: 61,
     title: "Retry failed webhooks with backoff",
     author: "sam",
@@ -24,6 +36,7 @@ export const SAAS_APP_PULLS: SeedOpenPull[] = [
     openComments: 0,
     files: SAAS_APP_PULL_FILES[61],
     reviewRequested: true,
+    stack: { place: 1, of: 2, base: "main" },
   },
   {
     number: 57,

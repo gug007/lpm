@@ -58,7 +58,13 @@ side by side (see `mobile/parity/README.md`).
   marks, so its accent color carries the state and a tab with a problem reads
   "problem" before its time, and its three buttons answer the lead's permission prompt
   with Allow, Deny and "Don't Ask Again" in place of Open when the prompt has it (a tap
-  on the card still opens the tab), where iOS shows Deny, Don't Ask Again and Allow; a
+  on the card still opens the tab), where iOS shows Deny, Don't Ask Again and Allow; once
+  the Mac hasn't been heard from for ten minutes the system draws the text at full
+  strength all the same, so its accent turns gray, "Last heard at 9:12" stands beside the
+  app's name and its buttons go, where iOS dims the card, and a phone asleep then does it
+  as it wakes; a prompt kept for a Mac that was away goes out within minutes of the phone
+  finding a network (`WorkManager`, tried every 15 minutes), where iOS picks the moment of
+  a background refresh; a
   finished agent under a project archives on a full swipe
   (`SwipeToDismissBox`), where iOS can also stop halfway on an Archive button; a reply in
   Messages swipes open onto its Mark as Read or Mark as Unread button (`SwipeActionsBox`),
@@ -66,7 +72,10 @@ side by side (see `mobile/parity/README.md`).
   top or Unpin, where a full swipe on iOS also pins it; Android has
   no Focus filters, so the Quiet hours footer ends after its first sentence, and quiet
   notifications go to a "Quiet hours" channel without sound or heads-up where iOS delivers
-  them passively; the app lock checks with the phone's screen lock (fingerprint, face or
+  them passively; Android gives an app no number to set on its icon (launchers draw
+  their own dot or count, from the notifications still in the shade), so there is no "Count
+  on the app icon" under Agents, its footer doesn't name it, and the phone registers
+  without `count`; the app lock checks with the phone's screen lock (fingerprint, face or
   PIN), so Settings › Security reads "Require screen lock" and the cover's button
   "Unlock" where iOS names Face ID, and the lock also blanks the recent-apps preview; a
   sign-in request's saved login that asks for Face ID on iOS asks for a strong biometric
@@ -100,7 +109,9 @@ a commit's line under its subject (hash ·
   iOS shows a sheet; rows that stack at the largest text sizes do so from a font scale of
   1.5, Android's nearest to iOS's accessibility sizes; an open usage row carries its
   accessible name ("Work, pool") on its header alone, where iOS gives it to the whole open
-  card; a chat title that lists the Mac's agents moves to the next or previous one with
+  card; a failed test's file opened from a run's sheet is light or dark with the app, where
+  on iOS it is dark like the sheet under it; a chat title that lists the Mac's agents
+  moves to the next or previous one with
   TalkBack's "Next agent" and "Previous agent" actions, where VoiceOver swipes up or down
   on it; Siri, Shortcuts and the Action button's actions (What Needs Me, Talk to lpm, Open
   Project, Keep Mac Awake, Let Mac Sleep) have no Android counterpart, and Quick Settings
@@ -331,7 +342,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | Project config → `:feature:config` | ProjectConfigView, YamlConfigEditorSheet, ProfileEditorSheet, AddProjectSheet, DirBrowserView, CodeEditorTextView | 1,192 |
 | Terminal + composer → `:feature:terminal`, `:core:web` | WebTerminalView, WKWebView+NoAccessoryBar, TerminalScreens, TerminalTitle, TerminalTheme, TerminalSettingsSheet, TerminalEndedBanner, TabRow, TabPeek, KeyboardSteadyFrame, WindowTouchObserver, TerminalComposer, ComposerStore(+Files), ComposerAttachments, ComposerTabStrip, ComposerActionsSheet, ComposerVariantsSheet, VideoRequest, HistoryScreen, ChunkedUpload, UploadScratch, PlainPunctuation, HardwareReturn | 3,844 |
 | Agent conversation → `:feature:terminal` (`conversation/`), `:core:data` (`ConversationStore`), `:core:demo` | AgentConversation, AgentConversationView, ConversationRowView, ConversationToolRow, ConversationPartView, ConversationStore, ControlHandoffBar, TerminalBottomBar, TerminalViewMode, AppModel+Conversation, ConversationMode, ConversationModeMenu, DemoConversation, DemoAgentMode | 1,090 |
-| Actions → `:feature:actions` | ActionColorPicker, ActionEditorSheet, ActionInputsSheet, ActionPlacement, ActionTint, ActionZoneView, ActionZones, DesktopActionButton, ProjectActionsSheet(+Host), BackgroundRunSheet | 1,840 |
+| Actions → `:feature:actions` | ActionColorPicker, ActionEditorSheet, ActionInputsSheet, ActionPlacement, ActionTint, ActionZoneView, ActionZones, DesktopActionButton, ProjectActionsSheet(+Host), BackgroundRunSheet, TestReport, TestReportTabs, TestFailuresList, TestFailureRow, TestPassesList | 1,840 |
 | Automations → `:feature:automations` | AutomationConversationView, AutomationDetailRows, AutomationDetailView, AutomationEditorSheet, AutomationFormat, AutomationViews | 2,283 |
 | Git → `:feature:git` | GitReviewView, GitFileSection, GitReviewParts, GitCommitSheet, GitCommitFilesPage, CommitDraftRow, CommitButtons, GitPrSheet, GitReviewStore, GitBranchSheet, GitAutoSheet, GitAutoStore, GitNotice, GitOpError, DiffHighlighter, DiffRendering, DiffGap, DiffExpansion, DiffGapsStore, GitReviewStore+Gaps, HunkSeparator, ReviewComment, ReviewCommentsStore, ReviewCommentSheet, ReviewCommentCard, ReviewCommentsBar, CommentableDiffBlock, DiffBlock+Split, DiffLineRow, LineNoteForm, LineNoteCard, AgentAskSheet, GitConflictTypes, GitReviewStore+Conflicts, MergeConflictsSection | 3,787 |
 | Notes → `:feature:notes` | NotesScreen, NotesChatView, NotesComposer, NotesMessageRow, NotesAttachmentView, NotesSearchStore, NotesStore, NotesTypes, NoteAttachmentStore | 1,736 |
@@ -377,6 +388,7 @@ Port order is top to bottom within each milestone below. Lines are iOS sizes.
 | App Intents (an answer pressed on the Agents widget: `LiveActivityIntent`, or one that opens the app while it locks itself) | `AgentAnswerReceiver`, a broadcast held open while the answer goes to the Mac, or an intent to `MainActivity` (`WidgetAnswerOpener`) |
 | WidgetKit (Usage widget: app-group file the app writes while a Mac is live, with each row's windows so the widget keeps the countdowns moving; a timeline entry a minute for an hour) | Glance (`:feature:usage`): a file in `filesDir` the live session writes, redrawn by an inexact non-wakeup alarm each minute while it has rows |
 | WidgetKit (Token activity widget: app-group file the app writes after a 30-day `stats` read; its pills run an App Intent in the widget; a timeline entry at midnight) | Glance (`:feature:usage`): a file in `filesDir` the live session writes; the pills run an `ActionCallback`; `updatePeriodMillis` of an hour moves "Today" past midnight |
+| `BGAppRefreshTask` `cx.lpm.mobile.prompts` (the prompts kept for a Mac that was away) | `KeptPromptsWorker` (`WorkManager`, once there is a network) |
 | `UIApplicationShortcutItem` (the app icon's quick actions, written as the app leaves the screen) | `ShortcutManagerCompat` dynamic shortcuts (`AppShortcutPublisher`), written when the process stops; a pick opens through `PushNotifier.ACTION_OPEN` as a notification tap does |
 | WatchConnectivity (`sendMessage` with a reply handler; `updateApplicationContext` for the list) | Wearable Data Layer: `MessageClient.sendRequest` to the node with the `lpm_link_phone` capability, answered by `WatchListenerService` (`onRequest`); the list left as an urgent `DataItem` at `/lpm/glance` for a node with `lpm_link_watch`, read by the watch's `GlanceListenerService`. Both apps declare their capability in `android_wear_capabilities`, which a release build drops without its `tools:keep` in `res/raw/wear_keep.xml` (shrinking ignores one in `res/values`) |
 | watchOS app (SwiftUI, `NavigationStack`) | Wear OS app (`:wear`): Compose for Wear OS Material 3, Navigation 3 with `SwipeDismissableSceneStrategy`, Hilt |
@@ -411,9 +423,11 @@ a pinned self-signed cert).
 | UserDefaults | `conversation.seen` (`[terminal, entry]` pairs, the latest tab last, the newest 200 kept; Android: a JSON array string) | where the reader got to in each agent tab's conversation: the "New" divider, and where it opens |
 | UserDefaults | `speech.engine`, `speech.voiceId`, `speech.rate` | read aloud |
 | UserDefaults | `builtInTailscale.enabled`, `pairing.usesTailscaleApp` | Tailscale |
-| UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `gitReview.commented` (missing = off: the Changes summary says a line can be tapped), `codeBlock.wrap` (missing = off: code blocks scroll sideways), `gitMerge.method` (missing = `squash`), `projects.sidebarHidden` (missing = shown; only where there's room for two panes), `macUpdate.dismissed.<id>` | UI memory |
+| UserDefaults | `automation.scheduleOpen`, `automation.setupOpen`, `filePreviewMarkdownSource`, `actionPrimaryLastUsed`, `zoneOpenLayers`, `newTab.lastPick`, `gitReview.wrap` (missing = on), `gitReview.commented` (missing = off: the Changes summary says a line can be tapped), `gitReview.pictures` (`sides`, `swipe` or `fade`; missing = `sides`), `codeBlock.wrap` (missing = off: code blocks scroll sideways), `gitMerge.method` (missing = `squash`), `projects.sidebarHidden` (missing = shown; only where there's room for two panes), `macUpdate.dismissed.<id>` | UI memory |
 | UserDefaults | `lpm.shownMachines`, `lpm.hiddenMachines` (string arrays of saved-machine ids ticked and cleared; one in neither shows when the live Mac lists it, or when the older `lpm.allMachines` was on), `lpm.tips.closed` (a string array; Android keeps both as JSON array strings, like the other lists) | the machines ticked and cleared in the title menu; the tips closed, which Settings › Tips brings back |
 | UserDefaults | `lpm.startAnyway` (an object of `<localId>/<project>` to the ids of what it was started without, sorted; Android: a JSON object string) | what Start anyway chose, so the same things don't hold that project back again |
+| UserDefaults | `lpm.mergedCopies.dismissed.<localId>` (copy → pull request number; Android: `lpm.mergedCopies.dismissed`, one JSON object string by `<localId>`) | the merged copies "Not now" was said about, asked again for a new pull request |
+| Files | `ApplicationSupport/waiting-prompts.json` (Android: `filesDir`) | the prompts kept for Macs that were away, sent within a week; removed with the Mac |
 | Files | `Caches/project-lists/<localId>.json`; `ApplicationSupport/tailnet/` (no backup) | offline project list; tailnet state (`noBackupFilesDir`) |
 | Files | `Caches/agent-tabs/<localId>/` (`tabs.json`, `<sha256 of the terminal id>.json`) | each project's tab list and each agent tab's last screen, for reading them while the Mac is away; removed with the Mac |
 | App group `group.cx.lpm.mobile` | `Library/Caches/agent-answers.json` (Android: `cacheDir`) | the answer each agent tab last ended a turn on, from the live Mac or a finish's push; removed with the Mac |

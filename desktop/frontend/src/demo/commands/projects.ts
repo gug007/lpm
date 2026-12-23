@@ -1,4 +1,5 @@
 import { joinPath } from "../../path";
+import { EVERY_SERVICE } from "../../projectStartProfile";
 import type { ActionInfo, ProjectInfo } from "../../types";
 import type { CommandMap } from "../backend";
 import type { SeedAction, SeedService } from "../seed/types";
@@ -62,6 +63,7 @@ function info(p: Project): ProjectInfo {
     zones: p.zones,
     profiles: p.profiles,
     activeProfile: p.activeProfile,
+    lastProfile: p.lastProfile === EVERY_SERVICE || p.profiles.some((x) => x.name === p.lastProfile) ? p.lastProfile : "",
     statusEntries: statusEntries(p.name),
     seenEntries: seenStatusEntries(p.name),
     parentName: p.parentName,
@@ -75,7 +77,7 @@ function info(p: Project): ProjectInfo {
 function serviceInfo(p: Project, s: SeedService) {
   const port = portIn(p, s.port);
   const moved = port !== (s.port ?? 0) ? { configPort: s.port } : {};
-  return { name: s.name, cmd: s.cmd, cwd: p.root, port, ...moved, dependsOn: s.dependsOn };
+  return { name: s.name, cmd: s.cmd, cwd: p.root, port, ...moved, env: s.env, dependsOn: s.dependsOn };
 }
 
 function globalInfo(): ProjectInfo {

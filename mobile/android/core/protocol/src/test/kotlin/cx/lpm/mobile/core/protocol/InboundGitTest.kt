@@ -546,6 +546,7 @@ class InboundGitTest {
         val loop = f.loop!!
         assertTrue(loop.running)
         assertEquals("Round 2 of 3", loop.roundLabel)
+        assertEquals("Nothing has failed", loop.copy(round = 0).roundLabel)
         assertEquals(0.55, loop.progress, 0.0001)
         assertNull(f.error)
         assertEquals(

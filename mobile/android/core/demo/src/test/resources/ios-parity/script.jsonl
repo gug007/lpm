@@ -46,15 +46,25 @@
 {"at": 600, "frame": {"t": "gitScanSecrets", "project": "storefront", "files": ["lib/payments.ts"]}}
 {"at": 600, "frame": {"t": "gitBranchFiles", "project": "storefront"}}
 {"at": 600, "frame": {"t": "gitPrDiscussion", "project": "storefront"}}
+{"at": 600, "frame": {"t": "gitFileParts", "project": "storefront", "path": "components/CheckoutForm.tsx", "reqId": "parts-storefront"}}
 {"at": 600, "frame": {"t": "gitScanSecrets", "project": "api-gateway", "files": ["lib/payments.ts"]}}
 {"at": 600, "frame": {"t": "gitBranchFiles", "project": "api-gateway"}}
 {"at": 600, "frame": {"t": "gitPrDiscussion", "project": "api-gateway"}}
+{"at": 600, "frame": {"t": "gitFileParts", "project": "api-gateway", "path": "components/CheckoutForm.tsx", "reqId": "parts-api-gateway"}}
 {"at": 600, "frame": {"t": "gitScanSecrets", "project": "blog", "files": ["lib/payments.ts"]}}
 {"at": 600, "frame": {"t": "gitBranchFiles", "project": "blog"}}
 {"at": 600, "frame": {"t": "gitPrDiscussion", "project": "blog"}}
+{"at": 600, "frame": {"t": "gitFileParts", "project": "blog", "path": "components/CheckoutForm.tsx", "reqId": "parts-blog"}}
 {"at": 600, "frame": {"t": "gitScanSecrets", "project": "nope", "files": ["lib/payments.ts"]}}
 {"at": 600, "frame": {"t": "gitBranchFiles", "project": "nope"}}
 {"at": 600, "frame": {"t": "gitPrDiscussion", "project": "nope"}}
+{"at": 600, "frame": {"t": "gitFileParts", "project": "nope", "path": "components/CheckoutForm.tsx", "reqId": "parts-nope"}}
+{"at": 600, "frame": {"t": "gitFileParts", "project": "storefront", "path": "lib/payments.ts", "reqId": "parts-new"}}
+{"at": 600, "frame": {"t": "gitTurnFiles", "project": "storefront"}}
+{"at": 600, "frame": {"t": "gitTurnFiles", "project": "blog"}}
+{"at": 600, "frame": {"t": "gitTurnFiles", "project": "nope"}}
+{"at": 600, "frame": {"t": "envSecrets", "project": "storefront", "values": ["3000", "op://Dev/Stripe/secret key", "keychain://storefront/DATABASE_URL", "keychain://storefront/NOPE"], "ask": false, "reqId": "env-look"}}
+{"at": 600, "frame": {"t": "onePasswordItems", "project": "storefront", "reqId": "op-items"}}
 {"at": 600, "frame": {"t": "gitIssues", "project": "storefront"}}
 {"at": 600, "frame": {"t": "gitIssues", "project": "blog"}}
 {"at": 600, "frame": {"t": "gitIssue", "project": "storefront", "number": 45, "reqId": "issue-45"}}
@@ -102,6 +112,11 @@
 {"at": 650, "frame": {"t": "gitCommitPatch", "project": "storefront", "hash": "deadbeef", "path": "README.md"}}
 {"at": 650, "frame": {"t": "gitCommitPatch", "project": "blog", "hash": "8a2c4e6f0b1d3f5a7c9e2b4d6f8a0c1e3b5d7f90", "path": "README.md"}}
 {"at": 650, "frame": {"t": "gitCommitPatch", "project": "storefront", "hash": "a1f3c9e5b2d84f6a9c0e1b7d3f5a8c2e4b6d9f01"}}
+{"at": 650, "frame": {"t": "gitCommitFiles", "project": "storefront", "hash": "9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634"}}
+{"at": 650, "frame": {"t": "fileChunk", "project": "storefront", "path": "public/cart-icon.png", "reqId": "old", "git": {"from": "commit", "commit": "9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634", "side": "old"}}}
+{"at": 650, "frame": {"t": "fileChunk", "project": "storefront", "path": "public/cart-icon.png", "reqId": "new", "git": {"from": "commit", "commit": "9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634", "side": "new"}}}
+{"at": 650, "frame": {"t": "fileChunk", "project": "storefront", "path": "public/cart-icon.png", "reqId": "new", "git": {"from": "commit", "commit": "c02f6e84a9b1d3f5e7c0a2b4d6f8e1a3c5b7d056", "side": "new"}}}
+{"at": 650, "frame": {"t": "fileChunk", "project": "storefront", "path": "public/cart-icon.png", "reqId": "old", "git": {"from": "commit", "commit": "c02f6e84a9b1d3f5e7c0a2b4d6f8e1a3c5b7d056", "side": "old"}}}
 {"at": 660, "frame": {"t": "gitChecks", "project": "storefront"}}
 {"at": 660, "frame": {"t": "gitChecks", "project": "api-gateway"}}
 {"at": 660, "frame": {"t": "gitChecks", "project": "blog"}}
@@ -117,11 +132,16 @@
 {"at": 700, "frame": {"t": "gitGenMessage", "project": "blog", "files": ["src/x.ts", "y.go"]}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "storefront"}}
 {"at": 700, "frame": {"t": "gitGenPr", "project": "blog"}}
+{"at": 700, "frame": {"t": "gitTurnDiffs", "project": "storefront", "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "paths": ["lib/payments.ts", "nope.ts"]}}
+{"at": 700, "frame": {"t": "envSecrets", "project": "storefront", "values": ["op://Dev/Stripe/secret key"], "ask": true, "reqId": "env-ask"}}
+{"at": 700, "frame": {"t": "onePasswordFields", "project": "storefront", "item": "Stripe", "vault": "Dev", "reqId": "op-fields"}}
 {"at": 700, "frame": {"t": "gitReviewThreads", "project": "storefront", "number": 42}}
 {"at": 700, "frame": {"t": "prReviewRequests", "project": "storefront"}}
 {"at": 700, "frame": {"t": "prReviewRequests", "project": "blog"}}
 {"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 418}}
 {"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 418}}
+{"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 423}}
+{"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 423}}
 {"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 421}}
 {"at": 700, "frame": {"t": "prFiles", "project": "storefront", "number": 421}}
 {"at": 700, "frame": {"t": "prReview", "project": "storefront", "number": 7}}
@@ -147,12 +167,14 @@
 {"at": 800, "frame": {"t": "jobConfig", "project": "x", "jobId": "y"}}
 {"at": 800, "frame": {"t": "jobLiveOutput", "project": "storefront", "jobId": "nightly-tests"}}
 {"at": 800, "frame": {"t": "jobHistory", "project": "blog", "jobId": "release-notes"}}
+{"at": 800, "frame": {"t": "envSecretSave", "project": "storefront", "reference": "keychain://storefront/NOPE", "secret": "s3cret", "reqId": "env-save"}}
 {"at": 900, "frame": {"t": "memory", "project": "storefront"}}
 {"at": 900, "frame": {"t": "memory", "project": "blog"}}
 {"at": 900, "frame": {"t": "memory", "project": "api-gateway"}}
 {"at": 900, "frame": {"t": "memory", "project": "mobile-app"}}
 {"at": 900, "frame": {"t": "memorySession", "project": "storefront", "name": "checkout-redesign"}}
 {"at": 900, "frame": {"t": "memorySession", "project": "storefront", "name": "gone"}}
+{"at": 900, "frame": {"t": "envSecrets", "project": "storefront", "values": ["keychain://storefront/NOPE"], "ask": false, "reqId": "env-kept"}}
 {"at": 950, "frame": {"t": "memorySession", "project": "storefront", "name": "checkout-redesign"}}
 {"at": 950, "frame": {"t": "memorySession", "project": "storefront", "name": "payments-module"}}
 {"at": 950, "frame": {"t": "memorySession", "project": "storefront", "name": "cart-badge-bug"}}
@@ -390,10 +412,13 @@
 {"at": 33400, "frame": {"t": "runJob", "project": "blog", "jobId": "daily2"}}
 {"at": 34000, "frame": {"t": "stopJob", "project": "blog", "jobId": "daily2"}}
 {"at": 34000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "main", "remote": ""}}
+{"at": 34000, "frame": {"t": "gitCommit", "project": "storefront", "message": "m", "files": [], "parts": [{"path": "components/CheckoutForm.tsx", "stamp": "demo-1775", "parts": [0, 2]}]}}
 {"at": 34100, "frame": {"t": "takeOverJob", "project": "blog", "jobId": "daily2"}}
 {"at": 34100, "frame": {"t": "markAllJobsSeen"}}
 {"at": 34200, "frame": {"t": "jobs"}}
 {"at": 34200, "frame": {"t": "jobHistory", "project": "blog", "jobId": "daily2"}}
+{"at": 34400, "frame": {"t": "gitCommit", "project": "storefront", "message": "m", "files": [], "parts": [{"path": "components/CheckoutForm.tsx", "stamp": "demo-1775", "parts": [0, 2]}]}}
+{"at": 34800, "frame": {"t": "gitDiff", "project": "storefront", "path": "components/CheckoutForm.tsx"}}
 {"at": 35000, "frame": {"t": "gitAuto", "project": "storefront", "kind": "pr", "nonce": "n1"}}
 {"at": 35100, "frame": {"t": "gitAuto", "project": "storefront", "kind": "pr", "nonce": "n2"}}
 {"at": 35200, "frame": {"t": "gitAutoState", "project": "storefront"}}
@@ -419,6 +444,7 @@
 {"at": 43500, "frame": {"t": "gitChecks", "project": "api-gateway"}}
 {"at": 43500, "frame": {"t": "ciFixLoop", "project": "nope", "on": false}}
 {"at": 44000, "frame": {"t": "gitChecks", "project": "work-copy"}}
+{"at": 44100, "frame": {"t": "mergedCopies"}}
 {"at": 44150, "frame": {"t": "closeTerminal", "project": "storefront", "id": "demo-storefront-claude", "whenDone": true}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "demo-storefront-claude"}}
 {"at": 44160, "frame": {"t": "keepTerminal", "project": "storefront", "id": "nope"}}
@@ -453,6 +479,7 @@
 {"at": 46000, "frame": {"t": "gitAuto", "project": "mobile-app", "kind": "weird", "nonce": "n5"}}
 {"at": 46000, "frame": {"t": "gitAuto", "project": "api-gateway", "kind": "pr", "nonce": "n6"}}
 {"at": 46000, "frame": {"t": "gitChecks", "project": "work-copy"}}
+{"at": 46000, "frame": {"t": "mergedCopies", "fresh": "work-copy"}}
 {"at": 47000, "frame": {"t": "status", "project": "storefront"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}

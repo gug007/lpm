@@ -22,13 +22,29 @@ const pull = (number: number, extra: Partial<ProjectPull> = {}): ProjectPull => 
 describe("groupPulls", () => {
   it("lists each pull request once, reviews first, and leaves out an empty group", () => {
     const all = [pull(64), pull(57, { reviewRequested: true }), pull(42, { mine: true }), pull(33)];
-    expect(groupPulls(all).map((g) => [g.label, g.pulls.map((p) => p.number)])).toEqual([
+    expect(groupPulls(all).map((g) => [g.label, g.rows.map((r) => r.pull.number)])).toEqual([
       ["Waiting for your review", [57]],
       ["Yours", [42]],
       ["Everyone else's", [64, 33]],
     ]);
     expect(groupPulls([pull(64)]).map((g) => g.id)).toEqual(["others"]);
     expect(groupPulls([])).toEqual([]);
+  });
+
+  it("nests one under the one it's built on in its own group only", () => {
+    const on = (number: number, extra: Partial<ProjectPull> = {}) => ({ stack: { place: 2, of: 2, on: number, base: `feat/${number}` }, ...extra });
+    const all = [
+      pull(63, on(42)),
+      pull(62, on(61, { reviewRequested: true })),
+      pull(61, { reviewRequested: true }),
+      pull(43, on(42, { mine: true })),
+      pull(42, { mine: true }),
+    ];
+    expect(groupPulls(all).map((g) => [g.id, g.rows.map((r) => [r.pull.number, r.depth])])).toEqual([
+      ["review", [[61, 0], [62, 1]]],
+      ["mine", [[42, 0], [43, 1]]],
+      ["others", [[63, 0]]],
+    ]);
   });
 });
 

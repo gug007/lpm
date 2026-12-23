@@ -121,7 +121,7 @@ internal class GitDiffs(
         }
     }
 
-    /** A Branch scope that changed: its files still there load again, the rest go. */
+    /** A Branch or Last Turn scope that changed: its files still there load again, the rest go. */
     fun refresh(key: String, files: Set<String>) {
         val loaded = state.value.diffs.keys.filter { it.project == key }
         val gone = loaded.filter { it.path !in files }.toSet()
@@ -141,12 +141,22 @@ internal class GitDiffs(
             val paths = pending.remove(project)
             if (paths.isNullOrEmpty()) return@launch
             val branchOf = GitExtrasStore.branchProject(project)
-            if (branchOf != null) {
-                session.client?.requestBranchDiffs(branchOf, paths.toList())
-            } else {
-                session.client?.requestGitDiffs(project, paths.toList())
+            val turnOf = GitExtrasStore.turnProject(project)
+            when {
+                branchOf != null -> session.client?.requestBranchDiffs(branchOf, paths.toList())
+
+                turnOf != null ->
+                    session.store<GitExtrasStore>().requestTurnDiffs(turnOf, paths.toList())
+
+                else -> session.client?.requestGitDiffs(project, paths.toList())
             }
         }
+    }
+
+    /** An answer for [key] that's no longer the one wanted: it may be asked for again. */
+    fun forget(key: GitDiffKey) {
+        timeout.cancel(timeoutKey(key))
+        state.update { it.copy(diffLoading = it.diffLoading - key) }
     }
 
     private fun timeoutKey(key: GitDiffKey) = "diff\n" + key.path + "\u0000" + key.project

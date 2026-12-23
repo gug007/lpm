@@ -17,6 +17,8 @@ vi.mock("../../bridge/runtime", () => ({
 }));
 vi.mock("../notifications/toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 
+vi.mock("../stoppedChecks", () => ({ settleStoppedLoop: vi.fn(async () => {}) }));
+
 import { fixLoopRunning, useCiFixLoops } from "../store/ciFixLoop";
 import { useCiFixLoopEvents } from "./useCiFixLoopEvents";
 
@@ -55,6 +57,10 @@ describe("useCiFixLoopEvents", () => {
     emit({ ...WATCHING, state: "passed", detail: "CI passed after 2 rounds", progress: 1 });
     expect(fixLoopRunning(useCiFixLoops.getState().loops.storefront)).toBe(false);
     expect(mocks.success).toHaveBeenCalledWith("CI passed after 2 rounds", expect.objectContaining({ event: "ci" }));
+
+    emit({ ...WATCHING, state: "passed", round: 0 });
+    emit({ ...WATCHING, state: "passed", merges: 42 });
+    expect(mocks.success).toHaveBeenCalledTimes(1);
 
     emit({ ...WATCHING, state: "stopped", detail: "Claude is asking you something." });
     expect(mocks.error).toHaveBeenCalledWith(

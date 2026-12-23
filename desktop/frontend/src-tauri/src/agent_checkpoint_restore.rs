@@ -82,7 +82,7 @@ fn turn(checkpoint: &str) -> Result<(Record, Repo), String> {
 
 /// Where the turn left the files: its own end, else the start of the next
 /// turn of its agent.
-fn end_of(turn: &Record) -> Option<String> {
+pub(crate) fn end_of(turn: &Record) -> Option<String> {
     if let Some(end) = &turn.end {
         return Some(end.commit.clone());
     }

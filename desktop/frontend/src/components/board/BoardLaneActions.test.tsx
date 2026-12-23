@@ -26,6 +26,16 @@ vi.mock("../../store/app", async () => {
 });
 vi.mock("../../gitPushErrors", () => ({ pushBranch: vi.fn(async () => {}), pullAndPush: vi.fn(async () => {}) }));
 vi.mock("../../notifications/toast", () => ({ toast: { success: vi.fn() } }));
+vi.mock("../../hooks/useCiFixLoop", async () => {
+  const { useCiFixLoops } = await import("../../store/ciFixLoop");
+  return { useCiFixLoop: (name: string) => useCiFixLoops((s) => s.loops[name]) };
+});
+const cancel = vi.hoisted(() => ({ merge: vi.fn(async () => {}), fix: vi.fn(async () => {}) }));
+vi.mock("../../../bridge/commands", async (original) => ({
+  ...(await original<typeof import("../../../bridge/commands")>()),
+  CancelPullRequestMerge: cancel.merge,
+  CancelCiFixLoop: cancel.fix,
+}));
 vi.mock("../../hooks/useArmedMerge", async () => {
   const { usePrMergeWatch } = await import("../../store/prMergeWatch");
   return { useArmedMerge: (path: string) => usePrMergeWatch((s) => s.watches[path]) };
@@ -39,16 +49,28 @@ import type { OriginStatus } from "../../originStatus";
 import { useAppStore } from "../../store/app";
 import { useBoardDone } from "../../store/boardDone";
 import { useBranchPr } from "../../store/branchPr";
+import { useCiFixLoops } from "../../store/ciFixLoop";
 import { useMergedCopies } from "../../store/mergedCopies";
 import { useOriginStatus } from "../../store/originStatus";
 import { usePrMergeWatch } from "../../store/prMergeWatch";
 import { useRowStats } from "../../store/rowStats";
-import type { PrCheck, ProjectInfo } from "../../types";
+import type { CiFixLoop, PrCheck, ProjectInfo } from "../../types";
 import { BoardLaneActions } from "./BoardLaneActions";
 
 const copy = { name: "api-2", root: "/p/api-2", parentName: "api", statusEntries: [] } as unknown as ProjectInfo;
 const stats = { branch: "fix", defaultBranch: "main", insertions: 25, deletions: 2, files: 5, lastCommitAt: 0, version: "" };
 const check = (state: PrCheck["state"]) => ({ name: state, state, url: "" }) as PrCheck;
+const loop: CiFixLoop = {
+  project: copy.name,
+  agent: "Claude Code",
+  branch: "fix",
+  round: 0,
+  maxRounds: 3,
+  state: "watching",
+  sha: "7c41e2a",
+  detail: "Claude Code is fixing 7c41e2a",
+  progress: 0,
+};
 const origin = (ahead: number, behind = 0): OriginStatus => ({
   branch: "main",
   hasUpstream: true,
@@ -74,7 +96,8 @@ beforeEach(() => {
   useRowStats.setState({ entries: {} });
   useBranchPr.setState({ entries: {} });
   useMergedCopies.setState({ entries: {} });
-  usePrMergeWatch.setState({ watches: {} });
+  usePrMergeWatch.setState({ watches: {}, stopped: {} });
+  useCiFixLoops.setState({ loops: {}, dismissed: {} });
   useOriginStatus.setState({ entries: {} });
   useBoardDone.setState({ marks: {} });
   vi.mocked(pushBranch).mockClear();
@@ -139,10 +162,41 @@ describe("BoardLaneActions", () => {
     expect(host.textContent).toContain("PR #42 · 1 running");
     expect(buttons()).toEqual(["Merge when green"]);
     act(() => usePrMergeWatch.setState({ watches: { [copy.root]: { number: 42 } as never } }));
-    expect(buttons()).toEqual(["Merges when green"]);
-    press("Merges when green");
+    expect(host.textContent).toContain("Merges when the checks pass");
+    expect(buttons()).toEqual(["Details", "Stop"]);
+    press("Details");
     expect(host.textContent).toContain("merge card");
     expect(opened).toBe(0);
+  });
+
+  it("says which round a card shipped to merged is in, and stops the fixing and the merge together", async () => {
+    const pr = { number: 42, url: "", state: "OPEN" as const, title: "Fix", isDraft: false, checks: [check("fail")] };
+    act(() => {
+      useBranchPr.getState().setEntry(copy.root, { branch: "fix", pr, checkedAt: 0 });
+      useCiFixLoops.setState({ loops: { [copy.name]: { ...loop, state: "fixing", round: 2 } } });
+      usePrMergeWatch.setState({ watches: { [copy.root]: { number: 42 } as never } });
+    });
+    show("ship");
+    expect(host.textContent).toContain("Fixing, round 2 of 3");
+    await act(async () => press("Stop"));
+    expect(cancel.merge).toHaveBeenCalledWith(copy.root);
+    expect(cancel.fix).toHaveBeenCalledWith(copy.name);
+    expect(opened).toBe(0);
+  });
+
+  it("asks for the user with why when shipping got stuck, until told it's seen", () => {
+    const pr = { number: 42, url: "", state: "OPEN" as const, title: "Fix", isDraft: false, checks: [check("fail")] };
+    act(() => useBranchPr.getState().setEntry(copy.root, { branch: "fix", pr, checkedAt: 0 }));
+    show("needs-you");
+    expect(host.textContent).toBe("");
+    act(() =>
+      useCiFixLoops.setState({
+        loops: { [copy.name]: { ...loop, state: "stopped", round: 3, detail: "CI still fails after 3 rounds." } },
+      }),
+    );
+    expect(host.textContent).toContain("StuckCI still fails after 3 rounds.");
+    press("Dismiss");
+    expect(host.textContent).toBe("");
   });
 
   it("pushes a branch with no pull request, pulling first when another copy pushed", async () => {

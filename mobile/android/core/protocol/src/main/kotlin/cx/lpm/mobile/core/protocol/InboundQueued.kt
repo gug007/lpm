@@ -9,10 +9,15 @@ import cx.lpm.mobile.core.model.string
 
 /**
  * Every tab's queued prompts, as a reply to any queue request or a push; a prompt
- * the Mac wouldn't queue comes back to go in its tab's input.
+ * the Mac wouldn't queue comes back to go in its tab's input. `reqId` answers a kept
+ * prompt.
  */
-data class QueuedList(val rev: Int, val items: List<QueuedPrompt>, val refused: RefusedPrompt?) :
-    Inbound
+data class QueuedList(
+    val rev: Int,
+    val items: List<QueuedPrompt>,
+    val refused: RefusedPrompt?,
+    val reqId: String? = null
+) : Inbound
 
 internal val queuedParsers = parsers {
     put("queued") { o ->
@@ -27,7 +32,8 @@ internal val queuedParsers = parsers {
                 )
             } else {
                 null
-            }
+            },
+            reqId = o.string("reqId")
         )
     }
 }

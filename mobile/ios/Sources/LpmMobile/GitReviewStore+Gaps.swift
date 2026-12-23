@@ -28,7 +28,7 @@ extension GitReviewStore {
     }
 
     func applyFile(_ project: String, path: String, text: String?) {
-        for scope in [project, GitExtrasStore.branchKey(project)] {
+        for scope in GitExtrasStore.reviewKeys(project) {
             gaps.apply(diffKey(scope, path), text: text)
         }
     }
@@ -38,6 +38,6 @@ extension GitReviewStore {
     }
 
     private func readFile(_ project: String, path: String) {
-        model?.client?.readFile(project: GitExtrasStore.branchProject(project) ?? project, path: path)
+        model?.client?.readFile(project: GitExtrasStore.reviewedProject(project), path: path)
     }
 }

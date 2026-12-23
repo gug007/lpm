@@ -32,6 +32,8 @@ final class PushRegistrar {
         let automationError: Bool
         let weeklyRecap: Bool
         let ci: Bool
+        /// The app icon counts waiting agents.
+        let count: Bool
         /// Projects heard less about: "waiting" or "off", by project name.
         let projects: [String: String]
         /// Lock Screen agents are on.
@@ -55,6 +57,9 @@ final class PushRegistrar {
     /// been live on this phone can still be resolved from a notification's
     /// `serverId` (which is what routes a tap to the right Mac).
     var onIdentity: ((_ localId: UUID, _ serverId: String?, _ serverName: String?, _ platform: String?) -> Void)?
+
+    /// How many agents wait on a Mac, from its answer, for the app icon.
+    var onCount: ((_ localId: UUID, _ count: AgentIconCount.Count) -> Void)?
 
     // A burst of requests (each notification toggle fires one) collapses into a
     // single sweep this long after the last one.
@@ -141,13 +146,15 @@ final class PushRegistrar {
     private func register(_ mac: MacRecord, payload p: Payload) async -> Bool {
         let localId = mac.localId
         let onIdentity = onIdentity
+        let onCount = onCount
         return await MacErrand.run(
             to: mac, deviceName: deviceName, timeout: Self.attemptTimeout,
             onIdentity: { serverId, serverName, platform in
                 onIdentity?(localId, serverId, serverName, platform)
             }
         ) { client, done in
-            client.onApnsToken = { ok in
+            client.onApnsToken = { ok, count in
+                if let count { onCount?(localId, count) }
                 let starts = client.hostFeatures.contains(LpmClient.liveActivityStartFeature)
                 guard ok, starts, !p.live || p.liveStart != nil else { return done(ok) }
                 client.onLiveActivity = done
@@ -162,6 +169,7 @@ final class PushRegistrar {
                                  notifyAutomationError: p.automationError,
                                  notifyWeeklyRecap: p.weeklyRecap,
                                  notifyCi: p.ci,
+                                 notifyCount: p.count,
                                  notifyProjects: p.projects)
         }
     }
@@ -177,7 +185,7 @@ final class PushRegistrar {
     /// key is a secret and UserDefaults is not a secret store.
     private static func signature(_ p: Payload) -> String {
         let bits = [p.waiting, p.done, p.error,
-                    p.automationStarted, p.automationDone, p.automationError, p.weeklyRecap, p.ci]
+                    p.automationStarted, p.automationDone, p.automationError, p.weeklyRecap, p.ci, p.count]
             .map { $0 ? "1" : "0" }
             .joined()
         // Levels only when set, so a phone without any keeps the signature it had.

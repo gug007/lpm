@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.feature.actions.R
 import cx.lpm.mobile.feature.actions.run.ActionInputsSheet
 import cx.lpm.mobile.feature.actions.run.BackgroundRunSheet
@@ -23,6 +24,7 @@ internal fun ActionPageRunHost(
     onSubmitInputs: (Map<String, String>) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: (PageRunStep) -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     onSpawnedTerminal: ((TerminalInfo) -> Unit)?
 ) {
     when (step) {
@@ -47,7 +49,8 @@ internal fun ActionPageRunHost(
             runId = step.runId,
             label = step.label,
             session = session,
-            onDismiss = { onDismiss(step) }
+            onDismiss = { onDismiss(step) },
+            onOpenFile = onOpenFile
         )
 
         is PageRunStep.App -> ActionAppSheet(
@@ -55,6 +58,7 @@ internal fun ActionPageRunHost(
             action = step.action,
             session = session,
             onDismiss = { onDismiss(step) },
+            onOpenFile = onOpenFile,
             onSpawnedTerminal = onSpawnedTerminal
         )
 

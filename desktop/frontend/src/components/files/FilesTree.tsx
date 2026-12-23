@@ -70,6 +70,8 @@ interface FilesTreeProps {
   onRowMenu: (target: RowTarget) => void;
   // Absent where nothing listed can be discarded.
   onDiscard?: (item: Item) => void;
+  // The files ticked off in a review.
+  viewed?: ReadonlySet<string>;
   // Commit checkboxes on the rows, keyed by path, for picking what to commit.
   checks?: ReadonlyMap<string, CheckState>;
   onCheck?: (item: Item, select: boolean) => void;
@@ -107,6 +109,7 @@ export function FilesTree({
   onToggleDir,
   onRowMenu,
   onDiscard,
+  viewed,
   checks,
   onCheck,
   onCursorChange,
@@ -328,6 +331,7 @@ export function FilesTree({
       onActivate={activate}
       onContextMenu={outside ? NO_MENU : onRowMenu}
       onDiscard={onDiscard}
+      viewed={viewed}
       checks={checks}
       onCheck={onCheck}
       nameEdit={edits?.view}

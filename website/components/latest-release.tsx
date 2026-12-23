@@ -1,7 +1,7 @@
 "use client";
 
 import type { DownloadSource } from "@/lib/analytics";
-import { DESKTOP_SYSTEMS, formatReleaseDate } from "@/lib/downloads";
+import { DESKTOP_SYSTEMS, formatReleaseDate, releasedSystems } from "@/lib/downloads";
 import { HeroDownload } from "./home/hero-download";
 import { useRelease } from "./release-context";
 
@@ -37,7 +37,7 @@ export function LatestRelease({
               <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">
                 lpm v{release.version}
               </span>
-              {released && ` · ${released}`} · {DESKTOP_SYSTEMS}
+              {released && ` · ${released}`} · {releasedSystems(release)}
             </>
           ) : (
             `For ${DESKTOP_SYSTEMS}`

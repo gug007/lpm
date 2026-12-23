@@ -458,6 +458,9 @@ export function ProjectPullRequests(project, cwd, fresh) {
 export function PullRequestChanges(cwd, number) {
   return invoke("pull_request_changes", { cwd, number });
 }
+export function SubmitPullRequestReview(cwd, number, verdict, body, commit, notes) {
+  return invoke("submit_pull_request_review", { cwd, number, verdict, body, commit, notes });
+}
 export function DuplicateStatus(name) {
   return invoke("duplicate_status", { name });
 }
@@ -519,6 +522,21 @@ export function ReadIssue(cwd, number) {
 export function IssueLabels(project, tracker) {
   return invoke("issue_labels", { project, tracker });
 }
+export function EnvSecretStores(projectName) {
+  return invoke("env_secret_stores", { projectName });
+}
+export function EnvSecretStates(projectName, values, ask) {
+  return invoke("env_secret_states", { projectName, values, ask });
+}
+export function SaveEnvSecret(projectName, reference, secret) {
+  return invoke("save_env_secret", { projectName, reference, secret });
+}
+export function OnePasswordItems(projectName) {
+  return invoke("one_password_items", { projectName });
+}
+export function OnePasswordFields(projectName, item, vault) {
+  return invoke("one_password_fields", { projectName, item, vault });
+}
 export function LinearStatus() {
   return invoke("linear_status");
 }
@@ -537,8 +555,8 @@ export function PullRequestMergeOffer(cwd) {
 export function MergePullRequest(cwd, number, method, head, deleteBranch, bypass) {
   return invoke("merge_pull_request", { cwd, number, method, head, deleteBranch, bypass });
 }
-export function MergePullRequestWhenReady(cwd, number, title, method, deleteBranch, bypass) {
-  return invoke("merge_pull_request_when_ready", { cwd, number, title, method, deleteBranch, bypass });
+export function MergePullRequestWhenReady(cwd, number, title, method, deleteBranch, bypass, needsChecks) {
+  return invoke("merge_pull_request_when_ready", { cwd, number, title, method, deleteBranch, bypass, needsChecks });
 }
 export function CancelPullRequestMerge(cwd) {
   return invoke("cancel_pull_request_merge", { cwd });
@@ -554,6 +572,12 @@ export function CancelCiFixLoop(projectName) {
 }
 export function CiFixLoopState(projectName) {
   return invoke("ci_fix_loop_state", { projectName });
+}
+export function ArmCiFixLoop(projectName, agent, launch) {
+  return invoke("arm_ci_fix_loop", { projectName, agent, launch });
+}
+export function ShipOptions(projectName) {
+  return invoke("ship_options", { projectName });
 }
 export function CreatePullRequest(cwd, title, body, base, draft, closeIssue) {
   return invoke("create_pull_request", { cwd, title, body, base, draft, closeIssue });
@@ -660,11 +684,11 @@ export function GenerateActionYAML(projectName, cli, model, effort, fast, userPr
 export function GenerateBranchName(projectName, cwd, cli, model, effort, fast, genId = "") {
   return invoke("generate_branch_name", { projectName, cwd, cli, model, effort, fast, genId });
 }
-export function GenerateCommitMessage(projectName, cwd, cli, model, effort, fast, files, taskDescription, genId = "") {
-  return invoke("generate_commit_message", { projectName, cwd, cli, model, effort, fast, files, taskDescription, genId });
+export function GenerateCommitMessage(projectName, cwd, cli, model, effort, fast, files, taskDescription, genId = "", parts = undefined) {
+  return invoke("generate_commit_message", { projectName, cwd, cli, model, effort, fast, files, taskDescription, genId, parts });
 }
-export function GenerateCommitSplit(projectName, cwd, cli, model, effort, fast, files, taskDescription, genId) {
-  return invoke("generate_commit_split", { projectName, cwd, cli, model, effort, fast, files, taskDescription, genId });
+export function GenerateCommitSplit(projectName, cwd, cli, model, effort, fast, files, taskDescription, genId, parts) {
+  return invoke("generate_commit_split", { projectName, cwd, cli, model, effort, fast, files, taskDescription, genId, parts });
 }
 export function GeneratePRDescription(projectName, cwd, cli, model, effort, fast, base, genId = "") {
   return invoke("generate_pr_description", { projectName, cwd, cli, model, effort, fast, base, genId });
@@ -723,6 +747,12 @@ export function GitCommit(cwd, message, files) {
 export function GitCommitChecked(cwd, message, files, amend, skipHooks) {
   return invoke("git_commit_checked", { cwd, message, files, amend, skipHooks });
 }
+export function GitCommitParts(cwd, message, files, parts, amend, skipHooks) {
+  return invoke("git_commit_parts", { cwd, message, files, parts, amend, skipHooks });
+}
+export function GitFileParts(cwd, path) {
+  return invoke("git_file_parts", { cwd, path });
+}
 export function GitAmendCommit(cwd, message, files, hash) {
   return invoke("git_amend_commit", { cwd, message, files, hash });
 }
@@ -732,8 +762,8 @@ export function GitUndoCommit(cwd, hash) {
 export function GitRedoCommit(cwd, hash) {
   return invoke("git_redo_commit", { cwd, hash });
 }
-export function GitScanSecrets(cwd, files) {
-  return invoke("git_scan_secrets", { cwd, files });
+export function GitScanSecrets(cwd, files, parts) {
+  return invoke("git_scan_secrets", { cwd, files, parts });
 }
 export function GitCommitCount(cwd, from, to) {
   return invoke("git_commit_count", { cwd, from, to });
@@ -752,6 +782,9 @@ export function GitFileDiff(cwd, path, status) {
 }
 export function GitFileDiffs(cwd, files, source, base, head) {
   return invoke("git_file_diffs", { cwd, files, source, base, head });
+}
+export function GitImageVersion(cwd, file, side, source, base, head, maxBytes) {
+  return invoke("git_image_version", { cwd, file, side, source, base, head, maxBytes });
 }
 export function GitFileDiffRef(cwd, path, base) {
   return invoke("git_file_diff_ref", { cwd, path, base });
@@ -797,6 +830,12 @@ export function ListTerminalLooks() {
 }
 export function GitBranchBase(cwd) {
   return invoke("git_branch_base", { cwd });
+}
+export function GitLastTurn(cwd) {
+  return invoke("git_last_turn", { cwd });
+}
+export function GitFileMarks(cwd, files, source, base, head) {
+  return invoke("git_file_marks", { cwd, files, source, base, head });
 }
 export function GitCommitFiles(cwd, hash) {
   return invoke("git_commit_files", { cwd, hash });
@@ -1540,14 +1579,14 @@ export function RestoreDetachedWindows() {
 export function ResumeTTS() {
   return invoke("resume_tts");
 }
-export function RunAction(projectName, actionName, inputValues, runId) {
-  return invoke("run_action", { projectName, actionName, inputValues, runId });
+export function RunAction(projectName, actionName, inputValues, runId, failedOnly) {
+  return invoke("run_action", { projectName, actionName, inputValues, runId, failedOnly });
 }
 export function RunActionBackground(projectName, actionName, inputValues, runId) {
   return invoke("run_action_background", { projectName, actionName, inputValues, runId });
 }
-export function RunCommand(projectName, cmd, runId) {
-  return invoke("run_command", { projectName, cmd, runId });
+export function RunCommand(projectName, cmd, runId, failedOnly) {
+  return invoke("run_command", { projectName, cmd, runId, failedOnly });
 }
 export function StopCommand(projectName, runId) {
   return invoke("stop_command", { projectName, runId });

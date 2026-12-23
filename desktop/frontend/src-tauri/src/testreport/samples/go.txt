@@ -1,0 +1,32 @@
+# example.com/shop/nobuild [example.com/shop/nobuild.test]
+nobuild/n_test.go:3:28: undefined: undefined
+--- FAIL: TestTotal (0.00s)
+    --- FAIL: TestTotal/adds_tax (0.00s)
+        calc_test.go:6: total(100) = 200, want 210
+--- FAIL: TestMulti (0.00s)
+    calc_test.go:12: a log
+    calc_test.go:12: first line
+        second line
+FAIL
+FAIL	example.com/shop/calc	0.235s
+FAIL	example.com/shop/nobuild [build failed]
+?   	example.com/shop/none	[no test files]
+ok  	example.com/shop/ok	0.239s
+--- FAIL: TestBoom (0.00s)
+panic: assignment to entry in nil map [recovered, repanicked]
+
+goroutine 6 [running]:
+testing.tRunner.func1.2({0x1048a6c40, 0x1048f0d10})
+	/usr/local/go/src/testing/testing.go:1974 +0x1a0
+testing.tRunner.func1()
+	/usr/local/go/src/testing/testing.go:1977 +0x318
+panic({0x1048a6c40?, 0x1048f0d10?})
+	/usr/local/go/src/runtime/panic.go:860 +0x12c
+example.com/shop/panics.TestBoom(0x5d62e2148248?)
+	/work/shop/panics/p_test.go:3 +0x34
+testing.tRunner(0x5d62e2148248, 0x1048cff00)
+	/usr/local/go/src/testing/testing.go:2036 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:2101 +0x3a8
+FAIL	example.com/shop/panics	0.249s
+FAIL

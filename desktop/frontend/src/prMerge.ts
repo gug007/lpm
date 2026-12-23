@@ -135,15 +135,18 @@ export function waitText(running: number, bypass: boolean, base: string): string
   return `lpm merges once ${checks}${bypass ? bypassClause(base) : ""}`;
 }
 
-/** What an armed wait will do, in the card. */
+/** What an armed wait will do, in the card. `fixer` is the agent that failed
+ *  checks go to meanwhile. */
 export function armedText(
   watch: Pick<PrMergeWatch, "method" | "bypass" | "deleteBranch">,
   base: string,
   site = "GitHub",
+  fixer?: string,
 ): string {
   const bypass = watch.bypass ? bypassClause(base) : "";
   const branch = watch.deleteBranch ? `, then delete the branch on ${site}` : "";
-  return `${MERGE_METHOD_LABEL[watch.method]} once the running checks pass${bypass}${branch}. Stops if a check fails.`;
+  const failed = fixer ? `${fixer} fixes a check that fails.` : "Stops if a check fails.";
+  return `${MERGE_METHOD_LABEL[watch.method]} once the running checks pass${bypass}${branch}. ${failed}`;
 }
 
 export function mergedText(branch: string, deletedBranch: boolean, site = "GitHub"): string {

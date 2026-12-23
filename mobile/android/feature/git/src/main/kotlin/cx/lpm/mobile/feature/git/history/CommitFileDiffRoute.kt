@@ -31,6 +31,8 @@ fun CommitFileDiffRoute(
         modifier = modifier,
         onBack = onBack,
         onToggleWrap = viewModel::toggleWrap,
-        onRetry = viewModel::load
+        onRetry = viewModel::load,
+        picture = viewModel.picture,
+        pictures = viewModel.pictures
     )
 }

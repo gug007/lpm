@@ -9,6 +9,7 @@ internal fun DemoServer.demoFileText(project: String, path: String): String =
 internal fun demoFileContent(project: String, path: String): String = when {
     path == "package.json" && project.startsWith("storefront") -> storefrontPackageJson
     path == "components/CheckoutForm.tsx" -> checkoutFormTsx
+    path == DEMO_TEST_FILE -> demoSearchTestGo
     path == "app/checkout/page.tsx" -> checkoutPageTsx
     path == "lib/payments.ts" -> paymentsTs
     path == "README.md" && project.startsWith("storefront") -> storefrontReadme

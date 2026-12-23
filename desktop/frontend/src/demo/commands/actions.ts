@@ -1,5 +1,6 @@
 import type { CommandMap } from "../backend";
 import type { SeedAction } from "../seed/types";
+import { failedOnlyDone, TEST_RESULTS } from "../seed/sample/testResults";
 import { emitEvent } from "../ipc";
 import { lineText } from "../ansi";
 import { project, record } from "./state";
@@ -20,7 +21,7 @@ function start(projectName: unknown, actionName: unknown): SeedAction | undefine
 }
 
 // Plays the action's output on its own clock and settles when the last line
-// lands — success, as a seeded action always ends.
+// lands.
 function play(action: SeedAction | undefined, onLine: (line: string) => void): Promise<void> {
   const lines = action?.output ?? [{ text: "done", at: DEFAULT_MS / 2 }];
   const end = Math.max(action?.durationMs ?? DEFAULT_MS, ...lines.map((l) => l.at));
@@ -36,13 +37,17 @@ function page(projectName: unknown, actionName: unknown, otherwise: string) {
 }
 
 export const actionCommands: CommandMap = {
-  run_action: ({ projectName, actionName, runId }) => {
+  run_action: ({ projectName, actionName, runId, failedOnly }) => {
     const action = start(projectName, actionName);
-    if (!action?.output?.[0]?.text.startsWith("$ ")) {
-      emitEvent("action-output", { runId, line: `$ ${action?.cmd ?? actionName}` });
+    const tested = TEST_RESULTS[String(projectName)]?.[String(actionName)];
+    const again = failedOnly ? tested?.failedOnly : undefined;
+    const played = again && action ? { ...action, output: again, durationMs: undefined } : action;
+    if (!played?.output?.[0]?.text.startsWith("$ ")) {
+      emitEvent("action-output", { runId, line: `$ ${failedOnly ?? action?.cmd ?? actionName}` });
     }
-    void play(action, (line) => emitEvent("action-output", { runId, line })).then(() =>
-      emitEvent("action-done", { runId, success: true }),
+    const done = tested?.done ?? { success: true };
+    void play(played, (line) => emitEvent("action-output", { runId, line })).then(() =>
+      emitEvent("action-done", { runId, ...(again ? failedOnlyDone(done) : done) }),
     );
     return null;
   },

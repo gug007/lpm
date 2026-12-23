@@ -22,6 +22,8 @@ fn run(success: bool, error: &str) -> BgRunSnapshot {
         running: false,
         success,
         error: error.into(),
+        tests: None,
+        cwd: String::new(),
     }
 }
 

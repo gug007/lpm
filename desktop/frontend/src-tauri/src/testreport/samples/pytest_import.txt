@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /work/shop
+plugins: xdist-3.9.0
+collected 1 item / 1 error
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting test_bad_import.py ______________________
+ImportError while importing test module '/work/shop/test_bad_import.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/lib/python3.15/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test_bad_import.py:1: in <module>
+    import missing_thing
+E   ModuleNotFoundError: No module named 'missing_thing'
+=========================== short test summary info ============================
+ERROR test_bad_import.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 0.07s ===============================

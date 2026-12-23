@@ -21,6 +21,7 @@ import {
   isExplicitPolicy,
   toPickerValue,
 } from "./PortConflictPicker";
+import { EnvValueField } from "../env-secret/EnvValueField";
 import { DependsOnPicker } from "./DependsOnPicker";
 import { ReadyPicker } from "./ReadyPicker";
 import { RestartOnCrashSwitch } from "./RestartOnCrashSwitch";
@@ -597,18 +598,19 @@ export function ServiceForm({
                       ) : (
                         <div className="space-y-2">
                           {envFields.map((field, idx) => (
-                            <div key={field.id} className="flex items-center gap-2">
+                            <div key={field.id} className="flex items-start gap-2">
                               <input
                                 placeholder="KEY"
                                 className={`${envInputClass} w-[40%]`}
                                 {...modalInputDefaults}
                                 {...register(`env.${idx}.key` as const)}
                               />
-                              <input
-                                placeholder="value"
-                                className={`${envInputClass} flex-1`}
-                                {...modalInputDefaults}
-                                {...register(`env.${idx}.value` as const)}
+                              <EnvValueField
+                                projectName={projectName}
+                                name={watchedEnv[idx]?.key ?? ""}
+                                value={watchedEnv[idx]?.value ?? ""}
+                                onChange={(next) => setValue(`env.${idx}.value`, next, { shouldDirty: true })}
+                                inputClassName={envInputClass}
                               />
                               <button
                                 type="button"

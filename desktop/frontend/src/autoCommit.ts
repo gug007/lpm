@@ -2,6 +2,7 @@ import { firstLine } from "./autoPR";
 import { toast } from "./notifications/toast";
 import { GitPushRebasing } from "../bridge/commands";
 import { commitChecked } from "./commitHook";
+import { leavesSome, lostTicksText, rereadPicks, toPickedParts, type FilePick } from "./commitParts";
 import { showCommitHookToast } from "./commitHookToast";
 import { getSettings } from "./store/settings";
 import { useAppStore } from "./store/app";
@@ -14,7 +15,10 @@ import type { ToastId } from "./notifications/types";
 interface AutoCommitOptions {
   projectName: string;
   projectPath: string;
+  /** The files that go in whole. */
   paths: string[];
+  /** Files with only some changes ticked. */
+  picks?: FilePick[];
   andPush: boolean;
   /** Writes the message; `retry` is a run after a limit, on another account,
    *  agent or model. */
@@ -29,7 +33,7 @@ interface AutoCommitOptions {
 }
 
 export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
-  const { projectName, projectPath, paths, andPush, generate } = opts;
+  const { projectName, projectPath, paths, picks = [], andPush, generate } = opts;
   const shown = displayNameForProjectName(projectName, useAppStore.getState().projects);
   const title = `${andPush ? "Committing and pushing" : "Committing"} ${shown}`;
   const steps = andPush ? 3 : 2;
@@ -40,11 +44,30 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
     const msg = (await generate(opts.retry))?.trim();
     if (!msg) throw new Error("empty commit message");
     toast.loading(title, { id, description: "Committing", progress: { step: 1, steps } });
-    const failure = await commitChecked({ cwd: projectPath, message: msg, files: paths, skipHooks: opts.skipHooks });
+    const failure = await commitChecked({
+      cwd: projectPath,
+      message: msg,
+      files: paths,
+      parts: picks.map(toPickedParts),
+      skipHooks: opts.skipHooks,
+    });
     if (failure) {
-      showCommitHookToast(id, { projectName, message: msg, paths, failure }, (skipHooks) =>
-        void runAutoCommit({ ...opts, id: undefined, retry: undefined, generate: async () => msg, skipHooks }),
-      );
+      const partial = new Set(picks.filter(leavesSome).map((pick) => pick.path));
+      const all = [...paths, ...picks.map((pick) => pick.path)];
+      showCommitHookToast(id, { projectName, message: msg, paths: all, partial, failure }, async (skipHooks) => {
+        // The files the hook rewrote are read again, and their ticks go along.
+        const again = await rereadPicks(projectPath, picks, "place");
+        if (again.lost.length > 0) toast.error(`Couldn't commit ${shown}: ${lostTicksText(again.lost)}`);
+        else
+          void runAutoCommit({
+            ...opts,
+            picks: again.picks,
+            id: undefined,
+            retry: undefined,
+            generate: async () => msg,
+            skipHooks,
+          });
+      });
       return;
     }
     if (!andPush) {

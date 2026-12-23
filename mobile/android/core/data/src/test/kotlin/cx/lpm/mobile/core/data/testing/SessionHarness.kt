@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
+import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
@@ -34,8 +35,11 @@ import cx.lpm.mobile.core.data.mac.MacUnpair
 import cx.lpm.mobile.core.data.mac.ProjectSnapshots
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
+import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
+import cx.lpm.mobile.core.data.outbox.PromptOutbox
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.AgentAnswers
 import cx.lpm.mobile.core.data.push.NotificationOpens
@@ -101,6 +105,8 @@ class SessionHarness(test: TestScope) {
     )
     val answers =
         AgentAnswers(prefs, credentials, macStore, clients, prober, ThisDevice("Test Phone"))
+    val outboxFile = File(snapshotDir, "waiting-prompts.json")
+    val outbox = PromptOutbox(outboxFile, clock::millis)
     val env = SessionEnvironment(
         scope = scope,
         clock = clock,
@@ -130,6 +136,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::GitStore),
             SessionStore.Factory(::GitChecksStore),
             SessionStore.Factory(::GitExtrasStore),
+            SessionStore.Factory(::EnvSecretStore),
             SessionStore.Factory(::PrReviewStore),
             SessionStore.Factory(::GitHistoryStore),
             SessionStore.Factory(::GitAutoStore),
@@ -160,6 +167,8 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::TellWhenStore),
             SessionStore.Factory(::TodosStore),
             SessionStore.Factory(::QueuedPromptsStore),
+            SessionStore.Factory(::MergedCopiesStore),
+            SessionStore.Factory { KeptPromptsStore(it, outbox) },
             SessionStore.Factory(::LinkIconStore),
             SessionStore.Factory { OpenTabStore(it, opens) }
         )

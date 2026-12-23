@@ -1,5 +1,6 @@
 import { AtSign, BellRing, Bot, MessageSquareText, Radio, Slash } from "lucide-react";
 import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import { docsPath } from "@/lib/docs-pages";
 import { AI_AGENTS_PATH, PROJECT_SIDEBAR_PATH, VOICETOTEXT_URL, lessonPath } from "@/lib/links";
 import type { FeatureArea } from "./feature-types";
 
@@ -120,6 +121,8 @@ export const AGENTS_AREA: FeatureArea = {
       title: "Browser tab",
       body: "A lightweight web tab next to your terminals, with its own URL field and back, forward, and reload buttons.",
       note: "On Linux, the address opens in your default browser instead.",
+      href: docsPath("browser-tab"),
+      linkLabel: "Read about the browser tab",
     },
     {
       title: "Keep awake",

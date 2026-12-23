@@ -111,6 +111,12 @@ class PushNotifier @Inject constructor(
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
                     .setName(context.getString(R.string.push_channel_shares))
+                    .build() +
+                NotificationChannelCompat.Builder(
+                    PROMPTS_CHANNEL,
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                    .setName(context.getString(R.string.push_channel_prompts))
                     .build()
         )
     }

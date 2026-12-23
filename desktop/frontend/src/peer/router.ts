@@ -163,6 +163,7 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "projects-changed",
   "status-changed",
   "git-changed",
+  "agent-turn-saved",
   // A pull request armed to merge once its checks pass: { path: projectRoot, … }.
   "pr-merge-watch",
   // Keep fixing until green on a host project: { project: hostProjectName, … }.
@@ -544,6 +545,7 @@ export function translatePeerEventPayload(
       // Payload is the bare project name.
       return typeof payload === "string" ? prefixName(slug, payload) : payload;
     case "git-changed":
+    case "agent-turn-saved":
     case "pr-merge-watch":
       // { path: projectRoot, … }
       if (payload && typeof payload === "object") {

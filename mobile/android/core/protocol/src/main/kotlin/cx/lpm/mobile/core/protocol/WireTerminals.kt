@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentLaunch
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 
 /** Terminals, actions, background runs, uploads and file previews. */
@@ -338,7 +339,8 @@ sealed interface WireTerminals {
     /**
      * One byte range of any file for the preview sheet. A relative `path` resolves
      * against `project`'s root, or with [page] (an action page's `files`) against
-     * that page's folder; `reqId` routes the reply to its fetch.
+     * that page's folder; with [git], one version of a changed picture
+     * (`ChangedPicture.wire`). `reqId` routes the reply to its fetch.
      */
     fun fileChunk(
         reqId: String,
@@ -346,7 +348,8 @@ sealed interface WireTerminals {
         path: String,
         offset: Long,
         length: Long,
-        page: String? = null
+        page: String? = null,
+        git: JsonObject? = null
     ): String = frame("fileChunk") {
         put("reqId", reqId)
         put("project", project)
@@ -354,5 +357,6 @@ sealed interface WireTerminals {
         put("offset", offset)
         put("length", length)
         page?.let { put("page", it) }
+        git?.let { put("git", it) }
     }
 }

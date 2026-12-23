@@ -38,11 +38,15 @@ pub fn generate_commit_split(
     files: Vec<String>,
     task_description: String,
     gen_id: String,
+    parts: Option<Vec<crate::gitparts::PickedParts>>,
 ) -> Result<Vec<CommitGroup>, String> {
+    let whole = files;
+    let in_part = parts.iter().flatten().map(|p| p.path.clone());
+    let files: Vec<String> = whole.iter().cloned().chain(in_part).collect();
     if files.len() < 2 {
         return Err("Select at least two files to split.".into());
     }
-    let diff = crate::aigen::commit_diff(&cwd, files.clone())?;
+    let diff = crate::aigen::commit_diff(&cwd, whole, parts)?;
     let rules = crate::instruction_rules::prompt_block(&project_name, "commit", &cwd);
     let prompt = split_prompt(&files, &rules, &task_description, &diff);
     let raw = crate::aigen::run_ai(

@@ -98,6 +98,7 @@ function parseServices(raw: unknown, prev: SeedService[]): SeedService[] {
       name,
       cmd,
       port,
+      env: strMap(spec.env),
       dependsOn: list(spec.dependsOn ?? spec.depends_on),
     };
   });

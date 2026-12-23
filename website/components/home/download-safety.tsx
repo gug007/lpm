@@ -25,8 +25,6 @@ type SafetyItem = {
   body: React.ReactNode;
 };
 
-// The Windows and Linux files are attached after the DMGs, so the checksum
-// list below can hold only the Mac builds for a while after a release.
 function betaItem(
   checksumsBelow: boolean,
   windowsChecksumBelow: boolean,

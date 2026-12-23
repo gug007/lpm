@@ -57,6 +57,7 @@ struct ContentView: View {
         .modifier(ShareKnockSheets())
         .background { AgentWidgetPublisher() }
         .background { ShareDirectoryPublisher() }
+        .background { KeptPromptsSender() }
         .background { LiveActivityPublisher() }
         .background { UsageWidgetPublisher() }
         .background { AppShortcutPublisher() }
@@ -488,6 +489,7 @@ struct ProjectsView: View {
             ForEach(items.filter(\.isMachine)) { item in
                 sidebarRow(item)
             }
+            MergedOfferSection()
             if !listIsEmpty {
                 UsageRowsSection(rest: usageRest)
             }
@@ -500,6 +502,7 @@ struct ProjectsView: View {
             UndoBar(message: model.pendingAgentArchive?.message) { model.undoAgentArchive() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        .modifier(MergedCopiesWatch())
         .task(id: model.machineFeedsKey) { model.syncMachineFeeds() }
         .task(id: model.macs.count) {
             while model.macs.count > 1 && !Task.isCancelled {
@@ -858,9 +861,7 @@ private struct ProjectRowActions: ViewModifier {
             .contextMenu {
                 if !project.running, !project.profiles.isEmpty {
                     Menu {
-                        ForEach(project.profiles) { p in
-                            Button(p.name) { model.startProject(project, profile: p.name) }
-                        }
+                        ProfileMenuItems(project: project) { model.startProject(project, profile: $0) }
                     } label: {
                         Label("Start with profile", systemImage: "play.circle")
                     }

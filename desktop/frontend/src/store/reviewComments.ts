@@ -22,6 +22,8 @@ interface ReviewCommentsState {
   cancel: (project: string, id: string) => void;
   remove: (project: string, id: string) => void;
   clear: (project: string) => void;
+  /** Puts `comments` in place of the project's, closing the boxes of any that went. */
+  replace: (project: string, comments: readonly ReviewComment[]) => void;
 }
 
 let seq = 0;
@@ -107,6 +109,16 @@ export const useReviewComments = create<ReviewCommentsState>((set, get) => ({
       if (!list) return s;
       const { [project]: _gone, ...byProject } = s.byProject;
       return { byProject, drafts: without(s.drafts, list.map((c) => c.id)) };
+    }),
+
+  replace: (project, comments) =>
+    set((s) => {
+      const kept = new Set(comments.map((c) => c.id));
+      const gone = (s.byProject[project] ?? NONE).filter((c) => !kept.has(c.id));
+      return {
+        byProject: { ...s.byProject, [project]: comments },
+        drafts: without(s.drafts, gone.map((c) => c.id)),
+      };
     }),
 }));
 

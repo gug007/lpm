@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { isImeComposing } from "../../imeComposing";
 import { hasPrimaryMod } from "../../keyEvents";
+import { isPullNotes } from "../../pullReview";
 import { enterHint } from "../../shortcutHints";
 import { takeFocus, useReviewComments } from "../../store/reviewComments";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
@@ -51,14 +52,15 @@ export function DiffCommentForm({
   }, [id]);
   useLayoutEffect(() => fitHeight(field.current), [draft]);
   const { type, save, cancel } = useReviewComments.getState();
+  const forPull = isPullNotes(project);
   return (
     <div className="flex flex-col gap-1.5 p-2">
       <textarea
         ref={field}
         value={draft}
         rows={2}
-        placeholder={`Comment on ${label} for the agent`}
-        aria-label={`Comment on ${label}`}
+        placeholder={forPull ? `Note on ${label}, sent with your review` : `Comment on ${label} for the agent`}
+        aria-label={`${forPull ? "Note" : "Comment"} on ${label}`}
         onChange={(e) => type(id, e.target.value)}
         onKeyDown={(e) => {
           if (isImeComposing(e)) return;
@@ -89,7 +91,7 @@ export function DiffCommentForm({
           onClick={() => save(project, id)}
           className={`${BUTTON} ${BTN_PRIMARY_TONE} disabled:opacity-40`}
         >
-          {saved ? "Save" : "Comment"}
+          {saved ? "Save" : forPull ? "Add note" : "Comment"}
         </button>
       </div>
     </div>

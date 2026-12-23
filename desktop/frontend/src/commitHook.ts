@@ -1,4 +1,5 @@
-import { GitAmendCommit, GitCommit, GitCommitChecked } from "../bridge/commands";
+import { GitAmendCommit, GitCommit, GitCommitChecked, GitCommitParts } from "../bridge/commands";
+import type { PickedParts } from "./commitParts";
 
 /** A commit a git hook stopped (git_commit_checked in githook.rs). */
 export interface HookFailure {
@@ -15,7 +16,10 @@ export interface HookFailure {
 export interface CommitRequest {
   cwd: string;
   message: string;
+  /** The files that go in whole. */
   files: string[];
+  /** The changes picked in other files. */
+  parts?: PickedParts[];
   /** The last commit's hash, to amend it instead of committing anew. */
   amend?: string | null;
   /** `--no-verify`: only ever from the hook panel's Commit without hooks. */
@@ -36,6 +40,10 @@ function missingCommand(err: unknown): boolean {
 /** Commit (or amend): null once it's made, the hook's report when a hook
  *  stopped it. Any other failure throws. */
 export async function commitChecked(req: CommitRequest): Promise<HookFailure | null> {
+  // No way round an lpm without this one: the changes left out would go in.
+  if (req.parts?.length) {
+    return GitCommitParts(req.cwd, req.message, req.files, req.parts, req.amend ?? null, req.skipHooks ?? false);
+  }
   try {
     const failure = await GitCommitChecked(req.cwd, req.message, req.files, req.amend ?? null, req.skipHooks ?? false);
     return failure ?? null;
@@ -84,14 +92,15 @@ function fileList(files: string[]): string {
  *  stopped, what it printed, and to commit again with the hook running. */
 export function commitHookPrompt(
   failure: HookFailure,
-  commit: { message: string; files: string[]; amend?: boolean },
+  commit: { message: string; files: string[]; amend?: boolean; partial?: ReadonlySet<string> },
 ): string {
   const subject = commit.message.trim().split("\n")[0] ?? "";
   const what = commit.amend ? "amend the last commit" : "commit";
   const found = failure.summary ? ` It found: ${failure.summary}.` : "";
   const output = failure.output.split("\n").slice(-PROMPT_LINES).join("\n");
-  const next = commit.amend
-    ? "Fix what it found and leave the changes uncommitted, so I can amend the commit again."
+  const partial = commit.files.filter((f) => commit.partial?.has(f));
+  const next = commit.amend || partial.length > 0
+    ? `Fix what it found and leave the changes uncommitted, so I can ${commit.amend ? "amend the commit" : "commit"} again.`
     : "Fix what it found, then commit the same files again with the same message. Let the hook run: don't skip it with --no-verify.";
   return [
     `I tried to ${what} with the message "${subject}", and the ${failure.hook} hook stopped it.${found} What it printed:`,
@@ -102,5 +111,8 @@ export function commitHookPrompt(
     "",
     next,
     ...(commit.files.length > 0 ? ["", "Files in the commit:", fileList(commit.files)] : []),
+    ...(partial.length > 0
+      ? ["", "Only some of the changes in these were in the commit; the rest are for later:", fileList(partial)]
+      : []),
   ].join("\n");
 }

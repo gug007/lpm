@@ -703,6 +703,7 @@ fn start_internal(
     let id = format!("{}-{n}", event_safe(project_name));
     let root = target.root.as_str();
     let ssh = target.ssh.as_ref();
+    let env = crate::envsecret::for_terminal(extra_env, crate::envhand::Place::of(root, ssh))?;
 
     let mut builder;
     if let Some(ssh) = ssh {
@@ -721,10 +722,10 @@ fn start_internal(
         // matching `ssh -R` forward + remote hook install run on their own threads.
         remote_env.insert("LPM_PROJECT_NAME".into(), project_name.to_string());
         remote_env.insert("LPM_PANE_ID".into(), id.clone());
-        for (k, v) in extra_env {
+        for (k, v) in &env.plain {
             remote_env.insert(k.clone(), v.clone());
         }
-        let inner = crate::statusfwd::remote_inner_cmd();
+        let inner = format!("{}{}", env.start, crate::statusfwd::remote_inner_cmd());
         let argv = config::ssh_command_argv(ssh, raw_cwd, &remote_env, &inner);
         // Ahead of the calls below, which log in too unless they find this pane at it.
         let joins = crate::sshjoin::enter(ssh);
@@ -772,7 +773,7 @@ fn start_internal(
         // A WSL project's terminals and agents run inside its distro.
         #[cfg(windows)]
         if let Some(wsl) = crate::wsl::parse(&dir).filter(|_| target.shell.is_none()) {
-            let builder = crate::wslterm::builder(app, &wsl, project_name, &id, extra_env);
+            let builder = crate::wslterm::builder(app, &wsl, project_name, &id, &env);
             return spawner(target)(
                 app,
                 state,
@@ -864,7 +865,7 @@ fn start_internal(
         if let Some(home) = &target.codex_home {
             builder.env(crate::codex_accounts::CODEX_HOME_ENV, home);
         }
-        for (k, v) in extra_env {
+        for (k, v) in env.plain.iter().chain(&env.secret) {
             builder.env(k, v);
         }
     }
@@ -1123,6 +1124,7 @@ pub fn start_terminal_for_restore(
         account.as_deref(),
     )?;
     let (cwd, env, _) = resolve_terminal_spawn(&project_name, &terminal_name)?;
+    let env = crate::envsecret::readable(env);
     start_internal(&app, &state, &project_name, &target, &cwd, &env)
 }
 

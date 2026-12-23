@@ -2,17 +2,15 @@ import SwiftUI
 
 /// The commit sheet, the phone's take on the desktop's Commit dialog: the message,
 /// which the Mac drafts from the diff as the sheet opens when there's none yet, a
-/// Files row opening the list of changed files to include or leave out, the branch
-/// and where it pushes, then Commit and Push or Commit only. The message and
-/// selection belong to the review screen, so closing the sheet keeps the draft; a
-/// commit that lands (with its push, if it pushes) closes it.
+/// Files row opening the list of changed files and their changes to include or leave
+/// out, the branch and where it pushes, then Commit and Push or Commit only. The
+/// message and selection belong to the review screen, so closing the sheet keeps the
+/// draft; a commit that lands (with its push, if it pushes) closes it.
 struct GitCommitSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let project: String
-    @Binding var message: String
-    @Binding var deselected: Set<String>
-    let drafted: String?
+    @Binding var draft: CommitDraft
     @Binding var autoDraftTried: Bool
     /// Opens the tab a Fix with … row starts.
     var onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil
@@ -25,7 +23,7 @@ struct GitCommitSheet: View {
 
     private var snapshot: GitSnapshot? { model.git.snapshots[project] }
     private var files: [GitFile] { snapshot?.files ?? [] }
-    private var selectedPaths: [String] { files.map(\.path).filter { !deselected.contains($0) } }
+    private var selectedPaths: [String] { files.map(\.path).filter(draft.includes) }
     private var committing: Bool { model.git.committing.contains(project) }
     private var pushing: Bool { model.git.pushing.contains(project) }
     private var generating: Bool { model.git.generatingMessage.contains(project) }
@@ -35,7 +33,7 @@ struct GitCommitSheet: View {
     private var fixTabs: [LaunchpadTab]? {
         model.fixTabs(project, actions: model.projects.first { $0.name == project }?.actions ?? [])
     }
-    private var trimmedMessage: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedMessage: String { draft.message.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canCommit: Bool {
         !selectedPaths.isEmpty && !trimmedMessage.isEmpty && !committing && !pushing && !scanning
     }
@@ -58,13 +56,13 @@ struct GitCommitSheet: View {
                 if let hook {
                     CommitHookSection(failure: hook, tabs: fixTabs, busy: committing || pushing,
                                       onFix: { fix($0, hook) },
-                                      onRetry: retryCommit,
-                                      onSkipHooks: { model.git.commitWithoutHooks(project) },
+                                      onRetry: { model.gitExtras.commitStopped(project) },
+                                      onSkipHooks: { model.gitExtras.commitStopped(project, skipHooks: true) },
                                       onDismiss: { model.git.dismissHookFailure(project) })
                 }
                 if !findings.isEmpty {
                     SecretFindingsSection(findings: findings) { path in
-                        deselected.insert(path)
+                        draft.include(path, false)
                         model.gitExtras.leaveOut(project, path: path)
                     } onIgnore: { finding in
                         model.gitExtras.ignore(project, finding)
@@ -79,26 +77,33 @@ struct GitCommitSheet: View {
                             .foregroundStyle(.red)
                     }
                 }
+                if let notice = draft.movedNotice(files) {
+                    Section {
+                        Label(notice, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                }
                 Section {
-                    TextField("Commit message", text: $message, axis: .vertical)
+                    TextField("Commit message", text: $draft.message, axis: .vertical)
                         .lineLimit(3...8)
                     CommitDraftRow(
                         generating: generating,
-                        drafted: drafted != nil && message == drafted,
+                        drafted: draft.drafted != nil && draft.message == draft.drafted,
                         canGenerate: !selectedPaths.isEmpty,
                         note: model.git.genRetried[project]?.text
                     ) {
-                        model.git.genMessage(project, files: selectedPaths)
+                        writeMessage()
                     }
                 }
                 if let limit = model.git.genLimit[project] {
                     AILimitSection(reply: limit, projectName: project, busy: generating,
-                                   retry: { model.git.genMessage(project, files: selectedPaths, retry: $0) },
+                                   retry: { writeMessage(retry: $0) },
                                    dismiss: { model.git.genLimit[project] = nil })
                 }
                 Section {
                     NavigationLink {
-                        GitCommitFilesPage(project: project, deselected: $deselected)
+                        GitCommitFilesPage(project: project, draft: $draft)
                     } label: {
                         LabeledContent("Files") { filesSummary }
                     }
@@ -119,18 +124,18 @@ struct GitCommitSheet: View {
                     EmptyView()
                 } else if findings.isEmpty {
                     CommitButtons(busy: busy, enabled: canCommit) {
-                        let (message, files) = (trimmedMessage, selectedPaths)
+                        let commit = pending(push: true)
                         AppLock.shared.confirm("Commit and push \(model.projectLabel(project))") {
-                            model.gitExtras.commit(project, message: message, files: files, push: true)
+                            model.gitExtras.commit(project, commit)
                         }
                     } commitOnly: {
-                        model.gitExtras.commit(project, message: trimmedMessage, files: selectedPaths, push: false)
+                        model.gitExtras.commit(project, pending(push: false))
                     }
                 } else {
                     SecretFindingsButtons(flagged: model.gitExtras.flaggedFiles(project).count,
                                           remaining: model.gitExtras.cleanFiles(project).count,
                                           pushes: model.gitExtras.pendingPushes(project)) {
-                        for path in model.gitExtras.flaggedFiles(project) { deselected.insert(path) }
+                        for path in model.gitExtras.flaggedFiles(project) { draft.include(path, false) }
                         model.gitExtras.leaveOutAndCommit(project)
                     } commitAnyway: {
                         model.gitExtras.commitAnyway(project)
@@ -169,17 +174,18 @@ struct GitCommitSheet: View {
         }
     }
 
-    /// Try Again: the stopped commit as it was asked for, files a formatter
-    /// rewrote going in with it.
-    private func retryCommit() {
-        guard let stopped = model.git.stoppedCommits[project] else { return }
-        model.git.dismissHookFailure(project)
-        model.gitExtras.commit(project, message: stopped.message, files: stopped.files, push: stopped.push)
+    private func pending(push: Bool) -> PendingCommit {
+        let (files, picks) = draft.contents(files)
+        return PendingCommit(message: trimmedMessage, files: files, picks: picks, push: push)
+    }
+
+    private func writeMessage(retry: AIRetry? = nil) {
+        let (files, picks) = draft.contents(files)
+        model.git.genMessage(project, files: files, picks: picks, retry: retry)
     }
 
     private func fix(_ option: LaunchpadOption, _ failure: CommitHookFailure) {
-        let stopped = model.git.stoppedCommits[project]
-        let prompt = failure.prompt(message: stopped?.message ?? trimmedMessage, files: stopped?.files ?? selectedPaths)
+        let prompt = failure.prompt(model.git.stoppedCommits[project] ?? pending(push: false))
         fixing = (option, prompt)
         if let action = option.action, gauntlet.begin(action) { return }
         run(option, option.action, [:], prompt)
@@ -198,7 +204,10 @@ struct GitCommitSheet: View {
     private var filesSummary: some View {
         var added = 0, removed = 0
         for path in selectedPaths {
-            if let parsed = model.git.parsedDiff(project, path: path) {
+            if let pick = draft.picks[path] {
+                added += pick.added
+                removed += pick.removed
+            } else if let parsed = model.git.parsedDiff(project, path: path) {
                 added += parsed.addedCount
                 removed += parsed.removedCount
             }
@@ -229,6 +238,6 @@ struct GitCommitSheet: View {
     private func autoDraft() {
         guard !autoDraftTried, trimmedMessage.isEmpty, !selectedPaths.isEmpty, !generating else { return }
         autoDraftTried = true
-        model.git.genMessage(project, files: selectedPaths)
+        writeMessage()
     }
 }

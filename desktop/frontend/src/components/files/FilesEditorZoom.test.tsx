@@ -52,6 +52,7 @@ const show = (focused: boolean) =>
         absPath="/p/logo.png"
         host={null}
         diff={null}
+        images={null}
         markdown={null}
         onChange={() => {}}
         onSave={() => {}}

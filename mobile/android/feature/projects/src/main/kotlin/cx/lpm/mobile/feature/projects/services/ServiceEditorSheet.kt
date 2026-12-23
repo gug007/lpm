@@ -119,7 +119,9 @@ private fun ServiceEditorContent(
                 ServiceForm(
                     state = state,
                     onEdit = viewModel::edit,
-                    onDelete = { confirmDelete = true }
+                    onDelete = { confirmDelete = true },
+                    project = project,
+                    secrets = viewModel.secrets
                 )
             }
         }

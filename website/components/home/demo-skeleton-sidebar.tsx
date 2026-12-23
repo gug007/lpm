@@ -22,7 +22,15 @@ export function arrived(load: DemoLoad, place: number): boolean {
 const WAITING = "rounded bg-[#2e2e2e] motion-safe:animate-pulse";
 const ARRIVE = "motion-safe:animate-[demo-load-arrive_0.35s_ease-out]";
 
-export function DemoSkeletonSidebar({ load }: { load: DemoLoad }) {
+const WORKING_AGENTS = ["Claude", "Codex"];
+
+export function DemoSkeletonSidebar({
+  load,
+  working,
+}: {
+  load: DemoLoad;
+  working?: string;
+}) {
   const platform = usePlatform();
   const macWindow = platform === "ipad" || detectedOs(platform) === "macos";
   return (
@@ -42,6 +50,12 @@ export function DemoSkeletonSidebar({ load }: { load: DemoLoad }) {
       <ul className="flex flex-col pl-2">
         {SAMPLE_PROJECTS.map((project, i) => {
           const here = arrived(load, i + 1);
+          const agents =
+            project.name === working
+              ? WORKING_AGENTS
+              : project.agent
+                ? [project.agent]
+                : [];
           return (
             <li key={project.name}>
               <div
@@ -66,17 +80,17 @@ export function DemoSkeletonSidebar({ load }: { load: DemoLoad }) {
                   <span className={`${WAITING} h-2.5 flex-1`} />
                 )}
               </div>
-              {project.agent && (
-                <div className="mb-0.5 flex h-[26px] items-center pl-8 pr-3">
+              {agents.map((agent) => (
+                <div key={agent} className="mb-0.5 flex h-[26px] items-center pl-8 pr-3">
                   {here ? (
                     <span className={`truncate text-xs leading-[18px] text-[#919191] ${ARRIVE}`}>
-                      {project.agent}
+                      {agent}
                     </span>
                   ) : (
                     <span className={`${WAITING} h-2 w-24`} />
                   )}
                 </div>
-              )}
+              ))}
             </li>
           );
         })}

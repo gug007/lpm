@@ -153,6 +153,8 @@ class AutomationTest {
             )
         )
         assertEquals(false, full.verified)
+        assertEquals("", full.verifyCommand)
+        assertNull(full.verifyExitCode)
         assertEquals(4L, full.follows)
         assertTrue(full.compacted)
         assertEquals(0.42, full.costUsd!!, 1e-9)

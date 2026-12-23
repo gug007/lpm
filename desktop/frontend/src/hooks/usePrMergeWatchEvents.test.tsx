@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
   afterMerge: vi.fn(),
+  fix: vi.fn(),
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, fn: (payload: unknown) => void) => {
@@ -17,6 +18,13 @@ vi.mock("../../bridge/runtime", () => ({
   },
 }));
 vi.mock("../notifications/toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
+vi.mock("../store/app", () => ({ useAppStore: { getState: () => ({ projects: [{ name: "api", root: "/p" }] }) } }));
+vi.mock("../ciFix", () => ({
+  fixTabs: () => [],
+  preferredFixOption: () => ({ id: "claude", label: "Claude", agent: "claude" }),
+  startFix: mocks.fix,
+}));
+vi.mock("../stoppedChecks", () => ({ rereadChecks: vi.fn(async () => {}) }));
 vi.mock("../prMergeDone", () => ({ afterMerge: mocks.afterMerge }));
 
 import { usePrMergeWatch } from "../store/prMergeWatch";
@@ -61,13 +69,23 @@ describe("usePrMergeWatchEvents", () => {
     expect(mocks.error).toHaveBeenCalledWith("Stopped waiting to merge #174", {
       description: "smoke failed.",
       event: "ci",
+      action: undefined,
     });
+    expect(usePrMergeWatch.getState().stopped["/p"]?.reason).toBe("smoke failed.");
     expect(usePrMergeWatch.getState().watches["/p"]).toBeUndefined();
 
     emit(WAITING);
     emit({ ...WAITING, state: "cancelled" });
     expect(mocks.error).toHaveBeenCalledTimes(1);
     expect(mocks.success).not.toHaveBeenCalled();
+
+    emit(WAITING);
+    expect(usePrMergeWatch.getState().stopped["/p"]).toBeUndefined();
+    emit({ ...WAITING, state: "stopped", reason: "smoke failed.", fixPrompt: "Fix smoke" });
+    const { action } = mocks.error.mock.calls[1][1];
+    expect(action.label).toBe("Fix with Claude");
+    action.onClick();
+    expect(mocks.fix).toHaveBeenCalledWith("api", expect.objectContaining({ id: "claude" }), "Fix smoke");
     act(() => root.unmount());
   });
 });

@@ -40,5 +40,9 @@ struct LpmMobileApp: App {
                 .onAppear { appDelegate.attach(model) }
                 .preferredColorScheme((AppearanceMode(rawValue: appearanceRaw) ?? .system).colorScheme)
         }
+        .backgroundTask(.appRefresh(KeptPromptsSender.refresh)) {
+            await model.sendKeptPrompts()
+            await KeptPromptsSender.schedule(for: model)
+        }
     }
 }

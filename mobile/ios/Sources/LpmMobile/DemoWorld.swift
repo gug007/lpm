@@ -68,6 +68,7 @@ struct DemoWorld {
         var services: [Svc] = []
         var profiles: [Profile] = []
         var activeProfile: String = ""
+        var lastProfile: String = ""
         // Action mappings kept as raw wire dicts — the shape is recursive and
         // largely inert data, so structuring it would only add friction.
         var actions: [[String: Any]] = []
@@ -309,7 +310,7 @@ struct DemoWorld {
     var ciMerged: Set<String> = [] // projects whose pull request was merged from the phone
     var ciCreated: [String: DemoCreatedPr] = [:] // project -> the pull request opened from the phone
     var reviewThreads = DemoReviewThread.seed // storefront's open review comments, as Reply and Resolve leave them
-    var prWaiting = [418, 421] // storefront's pull requests still waiting on your review (DemoPrReview.swift)
+    var prWaiting = [418, 423, 421] // storefront's pull requests still waiting on your review (DemoPrReview.swift)
     var prReviewersAsked = ["samlee"] // who #42 asks to review it
     var prBranchUpdated = false // #42 already has main's new commits
     var ciMergeWatch: [String: [String: Any]] = [:] // project -> its armed Merge When Checks Pass
@@ -347,6 +348,8 @@ struct DemoWorld {
         // Questions the run put to the user, in the Mac's JobAsk shape.
         var asks: [[String: Any]] = []
         var answerTo: String = ""
+        // The check that failed after the run: its command, exit code and output.
+        var failedCheck: (command: String, exitCode: Int, said: String)? = nil
     }
 
     struct Job {
@@ -398,7 +401,13 @@ struct DemoWorld {
 
     // Managed service fields the typed `Svc` can't hold (cwd, portConflict, env,
     // dependsOn, restart), keyed "<project>\n<service>", so structured edits round-trip.
-    var serviceExtras: [String: [String: Any]] = [:]
+    var serviceExtras: [String: [String: Any]] = [
+        "storefront\napi": ["env": ["NODE_ENV": "development",
+                                    "STRIPE_SECRET_KEY": "op://Dev/Stripe/secret key",
+                                    "DATABASE_URL": "keychain://storefront/DATABASE_URL"]],
+    ]
+    /// References to secrets that were read, or kept in the Keychain.
+    var keptSecrets: Set<String> = ["keychain://storefront/DATABASE_URL"]
 
     // MARK: History (message history screen)
 
@@ -651,6 +660,16 @@ struct DemoWorld {
            Duration  6.7s
         """
 
+        let linksOutput = """
+        Checked 24 links in 1 page
+
+        ✗ posts/release-2-3.md:18
+          https://github.com/acme/blog/pull/2114
+          404 Not Found
+
+        1 broken link
+        """
+
         jobs = [
             Job(id: "nightly-tests", project: "storefront", label: "Nightly tests", emoji: "🌙",
                 enabled: true, runKind: "cmd", summary: "npm test",
@@ -679,6 +698,10 @@ struct DemoWorld {
                 lastRunAt: t0 - 3600, lastResult: "completed", nextFireAt: t0 + 6 * 86400,
                 agent: "claude",
                 history: [
+                    JobRun(at: t0 - 3600 - 7 * 86400, result: "completed",
+                           output: "Published the notes for v2.3: 6 merged pull requests, with links to each one.",
+                           durationSecs: 81, costUsd: 0.17, session: "demo-release-notes-v23",
+                           failedCheck: ("npm run check-links", 1, linksOutput)),
                     JobRun(at: t0 - 3600, result: "completed",
                            output: "Drafted the notes for v2.4: 9 merged pull requests, grouped into Features and Fixes. They're ready to go out once you say so.",
                            durationSecs: 94, costUsd: 0.21, session: "demo-release-notes",
@@ -699,7 +722,9 @@ struct DemoWorld {
                         "prompt": "Draft release notes from this week's merged pull requests, then ask before publishing them.",
                         "agent": "claude",
                     ],
-                ]),
+                ],
+                // Last week's run was read then; this week's waits.
+                seenAt: t0 - 7 * 86400),
             Job(id: "weekly-deps", project: "blog", label: "Weekly dependency check", emoji: "📦",
                 enabled: false, runKind: "prompt",
                 summary: "Check the project's dependencies for outdated packages and summarize which updates are safe to apply.",
@@ -864,6 +889,7 @@ extension DemoWorld {
             "actions": p.actions,
             "zones": p.zones,
         ]
+        if !p.lastProfile.isEmpty { d["lastProfile"] = p.lastProfile }
         if !p.about.isEmpty { d["about"] = p.about }
         if let ws = p.workStatus { d["workStatus"] = ws }
         if let autoPull = p.autoPull { d["autoPull"] = autoPull }
@@ -1049,6 +1075,12 @@ extension DemoWorld {
         if !r.question.isEmpty { o["question"] = r.question }
         if !r.asks.isEmpty { o["asks"] = r.asks }
         if !r.answerTo.isEmpty { o["answerTo"] = r.answerTo }
+        if let check = r.failedCheck {
+            o["verified"] = false
+            o["verifyCommand"] = check.command
+            o["verifyExitCode"] = check.exitCode
+            o["verifyOutput"] = check.said
+        }
         return o
     }
 }

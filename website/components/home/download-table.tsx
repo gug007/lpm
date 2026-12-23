@@ -5,6 +5,7 @@ import {
   DOWNLOADS_BY_OS,
   GIT_FOR_WINDOWS_URL,
   isBetaOs,
+  olderBuild,
   OS_NAMES,
   OS_REQUIREMENTS,
   type DesktopOs,
@@ -14,6 +15,7 @@ import {
 import { BetaTag } from "./beta-tag";
 import { downloadOsAnchor } from "./download-os-hash";
 import { DownloadRow } from "./download-row";
+import { OlderBuildNote } from "./older-build-note";
 import { OsIcon } from "./os-icon";
 
 const NOTE_LINK =
@@ -99,10 +101,15 @@ export function DownloadTable({
             <DownloadRow
               key={entry.platform}
               entry={entry}
-              size={release?.sizes[entry.platform]}
+              size={release?.builds[entry.platform]?.size}
+              olderVersion={olderBuild(entry, release)?.version}
               recommended={recommended === entry.platform}
             />
           ))}
+          <OlderBuildNote
+            entry={DOWNLOADS_BY_OS[os].find((entry) => olderBuild(entry, release))}
+            className="border-t border-gray-100 px-4 py-2.5 text-left sm:px-5 dark:border-white/[0.05]"
+          />
           {FOOTNOTE[os] && (
             <p className="border-t border-gray-100 px-4 py-2.5 text-[12px] leading-relaxed text-gray-500 sm:px-5 dark:border-white/[0.05] dark:text-gray-400">
               {FOOTNOTE[os]}

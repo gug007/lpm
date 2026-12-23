@@ -5,8 +5,10 @@ import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.RunMode
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.model.trimmingWhitespace
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.put
 
 /** The projects list: lifecycle, duplicates, statuses, folders and new projects. */
@@ -108,6 +110,16 @@ sealed interface WireProjects {
     fun duplicateDefaults(): String = frame("duplicateDefaults")
 
     fun remove(name: String): String = frame("remove") { put("name", name) }
+
+    /** Several copies in one go, to a Mac that names the merged ones. */
+    fun remove(names: List<String>): String = frame("remove") {
+        putStrings("names", names)
+    }
+
+    /** The copies whose pull request has merged; [fresh] is one merged just now. */
+    fun mergedCopies(fresh: String? = null): String = frame("mergedCopies") {
+        if (fresh != null) put("fresh", fresh)
+    }
 
     /** Rename a project's display label. An empty `name` clears it (falls back to the id). */
     fun renameProject(project: String, name: String): String = frame("renameProject") {

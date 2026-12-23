@@ -1,0 +1,59 @@
+# A picture a commit changed shows before and after, side by side or one over the
+# other; a commit that added one shows only that.
+appId: cx.lpm.mobile
+name: 246-changed-picture
+tags: [demo, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Pull"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "History"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
+- tapOn:
+    text: "History"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*Fix cart badge count.*"
+    timeout: 10000
+- tapOn: ".*Fix cart badge count.*"
+- extendedWaitUntil:
+    visible: ".*cart-icon\\.png.*"
+    timeout: 10000
+- tapOn: ".*cart-icon\\.png.*"
+- extendedWaitUntil:
+    visible: ".*144 × 144 · 4 KB.*"
+    timeout: 10000
+- assertVisible: ".*96 × 96 · 2 KB.*"
+- takeScreenshot: 1-side-by-side
+- tapOn: "Swipe"
+- extendedWaitUntil:
+    visible: ".*Where the old picture ends and the new begins.*"
+    timeout: 5000
+- takeScreenshot: 2-swipe
+- tapOn: "Fade"
+- extendedWaitUntil:
+    visible: ".*From the old picture to the new.*"
+    timeout: 5000
+- takeScreenshot: 3-fade
+- tapOn: "Side by side"

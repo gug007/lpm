@@ -1,4 +1,5 @@
 import type { SeedChange } from "../types";
+import { PDF_AFTER, PDF_BEFORE } from "./pictures";
 
 const added = (path: string, lines: string[]): SeedChange => ({
   path,
@@ -21,6 +22,27 @@ export const SAAS_APP_PULL_FILES: Record<number, SeedChange[]> = {
       ["export function pdfTheme() {", "  return getTheme();", "}"],
       ["export function pdfTheme() {", "  // Paper is white whatever the app's theme is.", "  return lightTheme;", "}"],
     ),
+    edited("src/export/__snapshots__/invoice.png", [PDF_BEFORE], [PDF_AFTER]),
+  ],
+  62: [
+    edited(
+      "src/lib/stripe-webhook.ts",
+      ["    if (attempt >= 5) throw err;", "    await wait(backoff(attempt));"],
+      [
+        "    if (attempt >= 5) {",
+        "      await failures.record(hook, err);",
+        "      throw err;",
+        "    }",
+        "    await wait(backoff(attempt));",
+      ],
+    ),
+    added("src/pages/status/FailedWebhooks.tsx", [
+      "export function FailedWebhooks() {",
+      "  const { data = [] } = useFailures({ last: \"24h\" });",
+      "  if (data.length === 0) return <Empty title=\"Every webhook arrived today\" />;",
+      "  return <FailureTable rows={data} />;",
+      "}",
+    ]),
   ],
   61: [
     added("src/lib/backoff.ts", [

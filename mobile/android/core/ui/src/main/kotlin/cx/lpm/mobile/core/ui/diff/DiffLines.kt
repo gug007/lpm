@@ -12,6 +12,8 @@ val DiffLineKind.marker: String
         else -> " "
     }
 
+val DiffLineKind.changes: Boolean get() = this == DiffLineKind.Added || this == DiffLineKind.Removed
+
 /**
  * One line of a parsed diff: the code with its +/- prefix stripped and the hunk's
  * common indent trimmed (for a hunk line, the header's trailing context), and the

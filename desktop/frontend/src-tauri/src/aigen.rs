@@ -1245,10 +1245,13 @@ pub fn generate_claude_statusline(
     crate::claude_statusline::finalize_ai_statusline(&raw, &description, &selection)
 }
 
-/// The diff of the files a commit takes, cut to fit a prompt. Errs when there
-/// is none.
-pub(crate) fn commit_diff(cwd: &str, files: Vec<String>) -> Result<String, String> {
-    let diff = crate::git::git_diff(cwd.to_string(), files)?;
+/// The diff of what a commit takes, cut to fit a prompt. Errs when there is none.
+pub(crate) fn commit_diff(
+    cwd: &str,
+    files: Vec<String>,
+    parts: Option<Vec<crate::gitparts::PickedParts>>,
+) -> Result<String, String> {
+    let diff = crate::git::picked_diff(cwd.to_string(), files, &parts.unwrap_or_default())?;
     if diff.trim().is_empty() {
         return Err("no diff to summarize".into());
     }
@@ -1267,8 +1270,9 @@ pub fn generate_commit_message(
     files: Vec<String>,
     task_description: String,
     gen_id: String,
+    parts: Option<Vec<crate::gitparts::PickedParts>>,
 ) -> Result<String, String> {
-    let diff = commit_diff(&cwd, files)?;
+    let diff = commit_diff(&cwd, files, parts)?;
     let mut prompt = COMMIT_MSG_PROMPT.to_string();
     prompt.push_str(&crate::instruction_rules::prompt_block(
         &project_name,

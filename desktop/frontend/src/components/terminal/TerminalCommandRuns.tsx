@@ -4,6 +4,7 @@ import { toast } from "../../notifications/toast";
 import { captureActionRun, type ActionRunCapture } from "../../hooks/actionRunCapture";
 import { findTerminalLocation, type PaneNode } from "../../paneTree";
 import { takeCommandRun, useCommandChip, type CommandChipTarget } from "../../store/commandChip";
+import { openTestFile } from "../../openTestFile";
 import { ActionRunCard } from "../project-detail/ActionRunCard";
 import { placeInCorner } from "../project-detail/runCardPlacement";
 import { CommandChip } from "./CommandChip";
@@ -14,6 +15,7 @@ interface ShownRun {
   terminalId: string;
   run: ActionRunCapture;
   startedAt: number;
+  failedOnly?: string;
 }
 
 interface TerminalCommandRunsProps {
@@ -59,7 +61,7 @@ export function TerminalCommandRuns({ projectName, tree, onRunInNewTab }: Termin
   );
 
   const start = useCallback(
-    async (terminalId: string, command: string) => {
+    async (terminalId: string, command: string, failedOnly?: string) => {
       close(shownRef.current);
       setShown(null);
       const id = crypto.randomUUID();
@@ -67,8 +69,8 @@ export function TerminalCommandRuns({ projectName, tree, onRunInNewTab }: Termin
       let capture: ActionRunCapture | null = null;
       try {
         capture = await captureActionRun(id);
-        await RunCommand(projectName, command, id);
-        setShown({ id, command, terminalId, run: capture, startedAt });
+        await RunCommand(projectName, command, id, failedOnly);
+        setShown({ id, command, terminalId, run: capture, startedAt, failedOnly });
       } catch (err) {
         capture?.dispose();
         toast.error(`Couldn't run ${command}: ${String(err)}`);
@@ -120,7 +122,10 @@ export function TerminalCommandRuns({ projectName, tree, onRunInNewTab }: Termin
           onRunAgain={() => void start(shown.terminalId, shown.command)}
           onStop={() => stop(shown)}
           large
-          fix={{ projectName, cmd: shown.command }}
+          fix={{ projectName, cmd: shown.failedOnly ?? shown.command }}
+          failedOnly={shown.failedOnly !== undefined}
+          onRunFailed={(rerun) => void start(shown.terminalId, shown.command, rerun)}
+          onOpenFailure={(failure) => void openTestFile(projectName, failure)}
         />
       )}
     </>

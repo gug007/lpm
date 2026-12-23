@@ -393,6 +393,13 @@ enum Wire {
     }
     static func duplicateDefaults() -> String { json(["t": "duplicateDefaults"]) }
     static func remove(name: String) -> String { json(["t": "remove", "name": name]) }
+    /// Several copies in one go, to a Mac that names the merged ones.
+    static func remove(names: [String]) -> String { json(["t": "remove", "names": names]) }
+    static func mergedCopies(fresh: String?) -> String {
+        var o: [String: Any] = ["t": "mergedCopies"]
+        if let fresh { o["fresh"] = fresh }
+        return json(o)
+    }
     /// Rename a project's display label. An empty `name` clears it (falls back to
     /// the project id).
     static func renameProject(project: String, name: String) -> String {
@@ -469,12 +476,14 @@ enum Wire {
     }
     /// One byte range of any file for the preview sheet. A relative `path`
     /// resolves against `project`'s root; `reqId` routes the reply to its fetch.
-    /// With `page`, `path` is a file beside that action page (its `files` token).
+    /// With `page`, `path` is a file beside that action page (its `files` token);
+    /// with `git`, one version of a changed picture (`ChangedPicture.wire`).
     static func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
-                          page: String? = nil) -> String {
+                          page: String? = nil, git: [String: Any]? = nil) -> String {
         var o: [String: Any] = ["t": "fileChunk", "reqId": reqId, "project": project, "path": path,
                                 "offset": offset, "length": length]
         if let page { o["page"] = page }
+        if let git { o["git"] = git }
         return json(o)
     }
     static func start(name: String, profile: String = "") -> String {
@@ -505,13 +514,14 @@ enum Wire {
                           notifyWaiting: Bool, notifyDone: Bool, notifyError: Bool,
                           notifyAutomationStarted: Bool, notifyAutomationDone: Bool,
                           notifyAutomationError: Bool, notifyWeeklyRecap: Bool, notifyCi: Bool,
-                          notifyProjects: [String: String] = [:]) -> String {
+                          notifyCount: Bool, notifyProjects: [String: String] = [:]) -> String {
         var notify: [String: Any] = ["waiting": notifyWaiting, "done": notifyDone, "error": notifyError,
                                      "automationStarted": notifyAutomationStarted,
                                      "automationDone": notifyAutomationDone,
                                      "automationError": notifyAutomationError,
                                      "weeklyRecap": notifyWeeklyRecap,
                                      "ci": notifyCi,
+                                     "count": notifyCount,
                                      // This app shows `lpm generate` and `lpm signin`
                                      // requests, and people asking into a shared tab;
                                      // the Mac sends them only with `waiting` on.
@@ -701,14 +711,16 @@ enum Wire {
     static func gitDiffs(project: String, paths: [String]) -> String {
         json(["t": "gitDiffs", "project": project, "paths": paths])
     }
-    static func gitCommit(project: String, message: String, files: [String], skipHooks: Bool = false) -> String {
-        var frame: [String: Any] = ["t": "gitCommit", "project": project, "message": message, "files": files]
+    static func gitCommit(project: String, message: String, files: [String], picks: [CommitPick] = [],
+                          skipHooks: Bool = false) -> String {
+        var frame = pickFields(["t": "gitCommit", "project": project, "message": message, "files": files], picks)
         if skipHooks { frame["skipHooks"] = true }
         return json(frame)
     }
     static func gitPush(project: String) -> String { json(["t": "gitPush", "project": project]) }
-    static func gitGenMessage(project: String, files: [String], retry: AIRetry? = nil) -> String {
-        json(aiRetryFields(["t": "gitGenMessage", "project": project, "files": files], retry))
+    static func gitGenMessage(project: String, files: [String], picks: [CommitPick] = [],
+                              retry: AIRetry? = nil) -> String {
+        json(aiRetryFields(pickFields(["t": "gitGenMessage", "project": project, "files": files], picks), retry))
     }
     static func gitGenPr(project: String, retry: AIRetry? = nil) -> String {
         json(aiRetryFields(["t": "gitGenPr", "project": project], retry))
@@ -876,6 +888,12 @@ enum Wire {
     static func queued() -> String { json(["t": "queued"]) }
     static func queuePrompt(project: String, terminalId: String, text: String) -> String {
         json(["t": "queuePrompt", "project": project, "terminalId": terminalId, "text": text])
+    }
+    /// One kept while the Mac was away: `tabKey` finds its tab after a restart, and `id`
+    /// has a prompt sent twice taken once.
+    static func queuePrompt(_ prompt: KeptPrompt, reqId: String) -> String {
+        json(["t": "queuePrompt", "project": prompt.project, "terminalId": prompt.terminal, "text": prompt.text,
+              "tabKey": prompt.tab, "id": prompt.id.uuidString, "reqId": reqId])
     }
     static func queuedSendNow(id: String) -> String { json(["t": "queuedSendNow", "id": id]) }
     static func queuedRemove(id: String) -> String { json(["t": "queuedRemove", "id": id]) }
@@ -1260,15 +1278,20 @@ enum Wire {
         case todos(rev: Int, items: [TodoItem], error: String?)
         // Every tab's queued prompts, as a reply to any queue request or a push;
         // a prompt the Mac wouldn't queue comes back to go in its tab's input.
-        case queued(rev: Int, items: [QueuedPrompt], refused: RefusedPrompt?)
+        case queued(rev: Int, items: [QueuedPrompt], refused: RefusedPrompt?, reqId: String?)
         case gitScanSecrets(SecretScanReply)
+        case gitFileParts(FilePartsReply)
+        case envSecret(EnvSecretReply)
         case gitBranchFiles(BranchFilesReply)
+        case gitTurnFiles(TurnFilesReply)
+        case gitTurnDiffs(TurnDiffsReply)
         case gitBranchDiffs(project: String, entries: [GitDiffEntry], error: String?)
         case gitPrDiscussion(PrDiscussionReply)
         case gitReviewThreads(ReviewThreadsReply)
         case gitReviewThread(ReviewThreadChange)
         case prReview(PrReply)
         case gitIssues(RepoIssuesReply)
+        case mergedCopies([MergedCopy])
         case gitIssue(RepoIssueReply)
         case startFromIssue(IssueStartReply)
         case talkPlan(TalkPlanReply)
@@ -1299,7 +1322,7 @@ enum Wire {
         case gitAuto(project: String, run: GitAutoRun?, error: String?)
         case gitAutoSwitchBase(project: String, base: String, error: String?, pullError: String?)
         // Ack for an apnsToken registration.
-        case apnsToken(ok: Bool)
+        case apnsToken(ok: Bool, count: AgentIconCount.Count?)
         // How an answer sent from a notification went; `error` is a sentence to show.
         case answerAgent(reqId: String, error: String?)
         // How a rewind to before a prompt went; `error` is a sentence to show. `undo`
@@ -1852,7 +1875,7 @@ enum Wire {
                                                      error: obj["error"] as? String ?? "The Mac couldn't queue it.") : nil
                 return .queued(rev: (obj["rev"] as? NSNumber)?.intValue ?? 0,
                                items: (obj["items"] as? [[String: Any]] ?? []).compactMap(QueuedPrompt.init),
-                               refused: refused)
+                               refused: refused, reqId: obj["reqId"] as? String)
             case "runAfter":
                 return .runAfter((obj["waits"] as? [[String: Any]] ?? []).compactMap(RunAfterWait.init))
             case "runAfterOptions":
@@ -1867,7 +1890,12 @@ enum Wire {
             case "terminalRun", "tellWhens", "tellWhen", "tellWhenDone":
                 return TellWhenEvent(obj).map(Inbound.tellWhen) ?? .unknown
             case "gitScanSecrets": return .gitScanSecrets(SecretScanReply(obj))
+            case "gitFileParts": return .gitFileParts(FilePartsReply(obj))
+            case "envSecrets", "envSecretSave", "onePasswordItems", "onePasswordFields":
+                return .envSecret(EnvSecretReply(obj))
             case "gitBranchFiles": return .gitBranchFiles(BranchFilesReply(obj))
+            case "gitTurnFiles": return .gitTurnFiles(TurnFilesReply(obj))
+            case "gitTurnDiffs": return .gitTurnDiffs(TurnDiffsReply(obj))
             case "gitBranchDiffs":
                 let ok = obj["ok"] as? Bool ?? false
                 return .gitBranchDiffs(project: obj["project"] as? String ?? "",
@@ -1880,6 +1908,8 @@ enum Wire {
             case "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers", "prSetReviewers",
                  "prUpdateBranch":
                 return .prReview(PrReply(obj))
+            case "mergedCopies":
+                return .mergedCopies((obj["copies"] as? [[String: Any]] ?? []).compactMap(MergedCopy.init))
             case "gitIssues": return .gitIssues(RepoIssuesReply(obj))
             case "gitIssue": return .gitIssue(RepoIssueReply(obj))
             case "startFromIssue": return .startFromIssue(IssueStartReply(obj))
@@ -1955,7 +1985,7 @@ enum Wire {
                                           base: obj["base"] as? String ?? "",
                                           error: ok ? nil : (obj["error"] as? String ?? "Couldn't switch branch."),
                                           pullError: obj["pullError"] as? String)
-            case "apnsToken": return .apnsToken(ok: obj["ok"] as? Bool ?? false)
+            case "apnsToken": return .apnsToken(ok: obj["ok"] as? Bool ?? false, count: AgentIconCount.Count(obj))
             case "answerAgent":
                 let ok = obj["ok"] as? Bool ?? false
                 return .answerAgent(reqId: Wire.reqIdString(obj["reqId"]),
@@ -2505,6 +2535,12 @@ struct AutomationHistoryEntry: Identifiable {
     /// Whether the job's after-the-run check passed. nil means the job declares
     /// no check, or there was no live run to check — unverified, not failed.
     let verified: Bool?
+    /// What that check said, the command as it ran and how it exited. A check that
+    /// never ended by itself has no exit code, and an older Mac sends neither that
+    /// nor the command.
+    let verifyOutput: String
+    let verifyCommand: String
+    let verifyExitCode: Int?
     /// The run landed after this automation was last read.
     let unread: Bool
     /// What the run asked the user, with how each question ended.
@@ -2526,6 +2562,9 @@ struct AutomationHistoryEntry: Identifiable {
         result = o["result"] as? String ?? ""
         count = o["count"] as? Int ?? 1
         verified = o["verified"] as? Bool
+        verifyOutput = o["verifyOutput"] as? String ?? ""
+        verifyCommand = o["verifyCommand"] as? String ?? ""
+        verifyExitCode = o["verifyExitCode"] as? Int
         copy = o["copy"] as? String ?? ""
         output = o["output"] as? String ?? ""
         durationSecs = o["durationSecs"] as? Int
@@ -2542,6 +2581,9 @@ struct AutomationHistoryEntry: Identifiable {
 
     /// The entry asked the user something that's still unanswered.
     var waiting: Bool { asks.contains { $0.isOpen } }
+
+    /// The run finished, but its own check of the work didn't pass.
+    var checkFailed: Bool { result == "completed" && verified == false }
 }
 
 struct AutomationLiveOutput: Equatable {
@@ -2613,6 +2655,8 @@ struct Project: Identifiable {
     let allServices: [Service]   // every configured service
     let profiles: [Profile]
     let activeProfile: String
+    // The profile it last started with; empty when none was picked, or from an older Mac.
+    let lastProfile: String
     let actions: [Action]
     /// Actions the Mac left out for a config problem, each naming its problem.
     let actionErrors: [String]
@@ -2649,6 +2693,7 @@ struct Project: Identifiable {
         allServices = (o["allServices"] as? [[String: Any]] ?? []).map(Service.init)
         profiles = (o["profiles"] as? [[String: Any]] ?? []).map(Profile.init)
         activeProfile = o["activeProfile"] as? String ?? ""
+        lastProfile = o["lastProfile"] as? String ?? ""
         actions = (o["actions"] as? [[String: Any]] ?? []).map(Action.init)
         actionErrors = o["actionErrors"] as? [String] ?? []
         zones = (o["zones"] as? [[String: Any]] ?? []).map(Zone.init)
@@ -2829,6 +2874,10 @@ struct ActionBgOutput {
     let running: Bool
     let success: Bool
     let error: String
+    /// What its tests came to, once it ended, when it ran some.
+    let tests: TestReport?
+    /// The folder it ran in; empty until it ended.
+    let cwd: String
 
     init?(_ o: [String: Any]?) {
         guard let o else { return nil }
@@ -2840,6 +2889,8 @@ struct ActionBgOutput {
         running = o["running"] as? Bool ?? false
         success = o["success"] as? Bool ?? false
         error = o["error"] as? String ?? ""
+        tests = running ? nil : TestReport(o["tests"] as? [String: Any])
+        cwd = o["cwd"] as? String ?? ""
     }
 }
 
@@ -3162,6 +3213,8 @@ struct StatusEntry: Identifiable {
 struct GitFile: Identifiable, Hashable {
     let path: String
     let status: String
+    // Where a renamed file was, when git's answer says.
+    let oldPath: String?
     let staged: Bool
     // Opaque change token from the server; may be absent on older servers (treated
     // as "changed" by the live-refresh comparison).
@@ -3172,6 +3225,7 @@ struct GitFile: Identifiable, Hashable {
     init(_ o: [String: Any]) {
         path = o["path"] as? String ?? ""
         status = o["status"] as? String ?? "modified"
+        oldPath = o["oldPath"] as? String
         staged = o["staged"] as? Bool ?? false
         stamp = o["stamp"] as? String ?? ""
     }

@@ -71,11 +71,15 @@ data class GitMergeWatch(
 ) {
     val waiting: Boolean get() = state == "waiting"
 
-    /** What it will do, as the desktop's PR card says it (`armedText`). */
-    fun armedText(base: String, site: String): String {
+    /**
+     * What it will do, as the desktop's PR card says it (`armedText`). [fixer] is the
+     * agent that failed checks go to meanwhile.
+     */
+    fun armedText(base: String, site: String, fixer: String? = null): String {
         val branch = if (deleteBranch) ", then delete the branch on $site" else ""
+        val failed = fixer?.let { "$it fixes a check that fails." } ?: "Stops if a check fails."
         return "${method.label} once the running checks pass${bypassing(bypass, base)}$branch. " +
-            "Stops if a check fails."
+            failed
     }
 
     companion object {

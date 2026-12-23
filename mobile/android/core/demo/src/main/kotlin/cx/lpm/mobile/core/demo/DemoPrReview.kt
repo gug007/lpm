@@ -10,7 +10,9 @@ internal data class DemoWaitingPr(
     val checks: String,
     val files: List<File>,
     val notes: List<Dict>,
-    val reviewers: List<Dict>
+    val reviewers: List<Dict>,
+    val base: String = "main",
+    val stack: Dict? = null
 ) {
     data class File(val path: String, val status: String, val diff: String)
 
@@ -28,14 +30,14 @@ internal data class DemoWaitingPr(
             "changedFiles" to files.size,
             "isDraft" to false,
             "checks" to checks
-        )
+        ) + (stack?.let { mapOf("stack" to it) } ?: emptyMap())
 
     val details: Dict
         get() = mapOf(
             "number" to number, "title" to title, "url" to url, "body" to body, "author" to author,
             "additions" to additions, "deletions" to deletions, "changedFiles" to files.size,
             "isDraft" to false, "state" to "OPEN",
-            "headSha" to HEAD_SHA, "base" to "main",
+            "headSha" to HEAD_SHA, "base" to base,
             "head" to head, "checks" to checks, "mine" to false, "reviewers" to reviewers
         )
 
@@ -151,6 +153,40 @@ internal data class DemoWaitingPr(
                 reviewers = listOf(
                     mapOf("login" to "you", "state" to "waiting"),
                     mapOf("login" to "samlee", "state" to "approved")
+                ),
+                stack = mapOf("place" to 1, "of" to 2, "base" to "main")
+            ),
+            DemoWaitingPr(
+                number = 423,
+                title = "List failed webhooks in the admin",
+                author = "dana",
+                body = "With retries in, a webhook that still fails after five attempts is worth " +
+                    "a look. This lists them.",
+                head = "dana/failed-webhooks",
+                checks = "pass",
+                files = listOf(
+                    File(
+                        "app/admin/webhooks/page.tsx",
+                        "added",
+                        lines(
+                            "@@ -0,0 +1,6 @@",
+                            "+import { failedWebhooks } from \"@/lib/webhooks/failed\"",
+                            "+",
+                            "+export default async function Page() {",
+                            "+  const hooks = await failedWebhooks({ days: 7 })",
+                            "+  return <FailedWebhooks hooks={hooks} />",
+                            "+}"
+                        )
+                    )
+                ),
+                notes = emptyList(),
+                reviewers = listOf(mapOf("login" to "you", "state" to "waiting")),
+                base = "dana/webhook-retries",
+                stack = mapOf(
+                    "place" to 2,
+                    "of" to 2,
+                    "on" to 418,
+                    "base" to "dana/webhook-retries"
                 )
             ),
             DemoWaitingPr(
@@ -195,7 +231,7 @@ private const val PR_NOT_FOUND =
 private const val HEAD_SHA = "9f2c41d7e8a3b6c5d4e1f0a9b8c7d6e5f4a3b2c1"
 
 /**
- * Demo answers for reviewing pull requests from the phone: storefront's two waiting on
+ * Demo answers for reviewing pull requests from the phone: storefront's three waiting on
  * you, one opened with its files and discussion, the review sent back, and on its own
  * #42, reviewers and Update Branch. Mirrors the iOS demo (DemoPrReview.swift).
  */

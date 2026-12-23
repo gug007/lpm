@@ -41,7 +41,8 @@ extension AppModel {
         let working = rows.filter { $0.state == .working }.count
         let snapshot = LiveSnapshot(live: waiting + working > 0, waiting: waiting, working: working,
                                     agents: Array(agents))
-        return LiveActivityReading(serverId: mac.id, macName: record.displayName, snapshot: snapshot)
+        return LiveActivityReading(serverId: mac.id, macName: record.displayName, snapshot: snapshot,
+                                   refreshes: client?.hostFeatures.contains(LpmClient.liveActivityRefreshFeature) == true)
     }
 
     /// The push-to-start token a Mac may start this phone's Live Activity with,
@@ -136,6 +137,8 @@ struct LiveActivityReading: Equatable {
     let serverId: String
     let macName: String
     let snapshot: LiveSnapshot
+    /// The Mac sends its updates again every few minutes, so one gone quiet is out of date.
+    let refreshes: Bool
 }
 
 private extension AgentState {
@@ -155,6 +158,7 @@ private extension AgentState {
 /// settled for a second so a burst of status changes is one update.
 struct LiveActivityPublisher: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let reading = model.liveActivityReading
@@ -163,8 +167,16 @@ struct LiveActivityPublisher: View {
                 guard let reading else { return }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 guard !Task.isCancelled else { return }
-                await model.liveActivities.show(reading.snapshot, serverId: reading.serverId,
-                                                macName: reading.macName)
+                await show(reading)
             }
+            .onChange(of: scenePhase) { old, _ in
+                guard old == .active, let reading else { return }
+                Task { await show(reading, leaving: true) }
+            }
+    }
+
+    private func show(_ reading: LiveActivityReading, leaving: Bool = false) async {
+        await model.liveActivities.show(reading.snapshot, serverId: reading.serverId, macName: reading.macName,
+                                        refreshes: reading.refreshes, leaving: leaving)
     }
 }

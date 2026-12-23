@@ -44,6 +44,7 @@ import cx.lpm.mobile.core.model.ActionPopupContent
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.relativeAgo
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.core.web.ActionPopupWebView
@@ -54,7 +55,8 @@ import kotlinx.coroutines.delay
 /**
  * An action's popup card (iOS `ActionPopupSheet`), opened from a long press on its
  * button: the page the Mac made and how old it is, refreshed with Refresh and every
- * `refresh` seconds while it's open. It runs the project's actions the page asks for.
+ * `refresh` seconds while it's open. It runs the project's actions the page asks for;
+ * [onOpenFile] shows a failed test's file.
  */
 @Composable
 fun ActionPopupSheet(
@@ -62,9 +64,12 @@ fun ActionPopupSheet(
     action: Action,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    PresentationScope { ActionPopupSheetContent(project, action, session, onDismiss, modifier) }
+    PresentationScope {
+        ActionPopupSheetContent(project, action, session, onDismiss, onOpenFile, modifier)
+    }
 }
 
 @Composable
@@ -73,6 +78,7 @@ private fun ActionPopupSheetContent(
     action: Action,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ActionPopupViewModel =
         hiltViewModel<ActionPopupViewModel, ActionPopupViewModel.Factory>(
@@ -104,6 +110,7 @@ private fun ActionPopupSheetContent(
         onSubmitInputs = runs::submitInputs,
         onConfirm = runs::confirm,
         onDismiss = runs::dismiss,
+        onOpenFile = onOpenFile,
         onSpawnedTerminal = null
     )
 }

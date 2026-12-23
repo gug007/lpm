@@ -128,7 +128,7 @@ fun automationPillTone(job: AutomationJob): AutomationTone = when {
  */
 fun automationEntryTone(entry: AutomationHistoryEntry): AutomationTone = when {
     entry.waiting -> AutomationTone.Orange
-    entry.result == "completed" && entry.verified == false -> AutomationTone.Red
+    entry.checkFailed -> AutomationTone.Red
     else -> automationResultTone(entry.result)
 }
 

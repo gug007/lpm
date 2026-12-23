@@ -318,4 +318,36 @@ class PrReviewStoreTest {
         assertFalse(store.canReview(null))
         assertFalse(connected(emptyList()).first.canReview(git(""","canReviewPrs":true""")))
     }
+
+    @Test
+    fun `a push takes Viewed off only the files it changed`() = runTest {
+        val (store, socket) = connected()
+        fun files(commit: String, vararg held: Pair<String, String?>) = socket.receive(
+            """{"t":"prFiles","project":"storefront","number":418,"ok":true,"commit":"$commit",""" +
+                """"files":[""" + held.joinToString { (path, contents) ->
+                    """{"path":"$path"${contents?.let { ""","contents":"$it"""" }.orEmpty()}}"""
+                } + "]}"
+        )
+        fun state() = store.state.value
+        fun file(path: String) = state().files[key]!!.single { it.path == path }
+
+        files("aaa", "retry.ts" to "1", "queue.ts" to "2", "old.ts" to null)
+        testScheduler.runCurrent()
+        for (path in listOf("retry.ts", "queue.ts", "old.ts")) {
+            store.toggleViewed(key, file(path))
+            assertTrue(state().isViewed(key, file(path)))
+        }
+
+        files("bbb", "retry.ts" to "9", "queue.ts" to "2", "old.ts" to null)
+        testScheduler.runCurrent()
+        assertFalse(state().isViewed(key, file("retry.ts")))
+        assertTrue(state().changedSinceViewed(key, file("retry.ts")))
+        assertTrue(state().isViewed(key, file("queue.ts")))
+        assertTrue(state().changedSinceViewed(key, file("old.ts")))
+
+        store.toggleViewed(key, file("retry.ts"))
+        assertTrue(state().isViewed(key, file("retry.ts")))
+        store.toggleViewed(key, file("retry.ts"))
+        assertFalse(state().changedSinceViewed(key, file("retry.ts")))
+    }
 }

@@ -2,6 +2,8 @@ package cx.lpm.mobile.feature.actions.run
 
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TestReport
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.actions.ActionStores
@@ -39,10 +41,23 @@ class BackgroundRunViewModelTest {
         assertTrue(vm.uiState.value.running)
 
         t.settle(6_000)
-        assertEquals(RunStatus.Done, vm.uiState.value.status)
-        assertTrue(vm.uiState.value.text.contains("PASS"))
-        assertFalse(vm.uiState.value.running)
+        val done = vm.uiState.value
+        assertEquals("The tests listed say why", RunStatus.Failed(""), done.status)
+        assertTrue(done.text.contains("--- FAIL: TestSearchLimit"))
+        assertFalse(done.running)
         assertTrue(follow.isCompleted)
+        assertEquals("1 failed", done.tests?.failedLabel)
+        assertEquals(TestReport.Tab.Failed, done.openingTab)
+        assertTrue(done.opensFiles)
+        assertEquals(
+            FilePreviewKey(
+                "api-gateway",
+                listOf("internal/routes/search_test.go"),
+                line = 21,
+                session = SessionKey.Live
+            ),
+            vm.fileOf(done.tests!!.failures.single())
+        )
     }
 
     @Test

@@ -34,16 +34,19 @@ import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.BackgroundRunInfo
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.feature.actions.R as ActionsR
 
 /**
  * A project's "Background runs" section, under its services: each run with a live
- * status, tapped to reopen its output. Nothing shows until there's a run.
+ * status, tapped to reopen its output. Nothing shows until there's a run. [onOpenFile]
+ * shows a failed test's file.
  */
 @Composable
 fun BackgroundRunsSection(
     session: SessionKey,
     project: String,
+    onOpenFile: (FilePreviewKey) -> Unit,
     viewModel: BackgroundRunsViewModel =
         hiltViewModel<BackgroundRunsViewModel, BackgroundRunsViewModel.Factory>(
             key = "background-runs:$session:$project",
@@ -65,7 +68,8 @@ fun BackgroundRunsSection(
             runId = runId,
             label = openLabel,
             session = session,
-            onDismiss = { openId = null }
+            onDismiss = { openId = null },
+            onOpenFile = onOpenFile
         )
     }
 }

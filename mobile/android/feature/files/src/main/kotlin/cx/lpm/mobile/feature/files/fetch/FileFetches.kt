@@ -4,7 +4,10 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.fileChunk
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacPageFiles
+import cx.lpm.mobile.core.data.session.MacPicture
+import cx.lpm.mobile.core.data.session.MacPictures
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.ChangedPicture
 import cx.lpm.mobile.core.model.FileChunk
 import java.io.FileInputStream
 import java.io.InputStream
@@ -12,6 +15,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The session's file fetches (iOS `FileFetchRouter`): each `fileChunk` reply goes
@@ -26,7 +30,8 @@ class FileFetches internal constructor(
     private val mimeType: (extension: String) -> String?,
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) : MacFileBytes,
-    MacPageFiles {
+    MacPageFiles,
+    MacPictures {
     private val fetches = LinkedHashMap<String, FileFetch>()
 
     internal val scope: CoroutineScope get() = session.scope
@@ -42,6 +47,30 @@ class FileFetches internal constructor(
         return try {
             val ready = fetch.awaitDone() as? FileFetch.Phase.Ready ?: return null
             withContext(Dispatchers.IO) { runCatching { ready.file.readBytes() }.getOrNull() }
+        } finally {
+            fetch.close()
+        }
+    }
+
+    override val sendsPictures: Boolean
+        get() = session.client?.hostFeatures?.contains(LpmClient.GIT_PICTURES_FEATURE) == true
+
+    override suspend fun version(picture: ChangedPicture, side: ChangedPicture.Side): MacPicture {
+        val git = picture.wire(side)
+        val fetch = FileFetch(picture.project, listOf(picture.path), this, git = git)
+        return try {
+            when (val phase = fetch.awaitDone()) {
+                is FileFetch.Phase.Ready ->
+                    withContext(Dispatchers.IO) { runCatching { phase.file.readBytes() } }.fold(
+                        { MacPicture.Read(it, fetch.mtime) },
+                        { MacPicture.Failed(FileFetch.UNREADABLE) }
+                    )
+
+                is FileFetch.Phase.Failed ->
+                    if (fetch.missing) MacPicture.Absent else MacPicture.Failed(phase.message)
+
+                FileFetch.Phase.Loading -> MacPicture.Failed(FileFetch.UNREADABLE)
+            }
         } finally {
             fetch.close()
         }
@@ -92,9 +121,10 @@ class FileFetches internal constructor(
         path: String,
         offset: Long,
         length: Long,
-        page: String? = null
+        page: String? = null,
+        git: JsonObject? = null
     ) {
-        session.client?.fileChunk(reqId, project, path, offset, length, page)
+        session.client?.fileChunk(reqId, project, path, offset, length, page, git)
     }
 
     internal fun classify(name: String, head: ByteArray): FilePreviewKind =

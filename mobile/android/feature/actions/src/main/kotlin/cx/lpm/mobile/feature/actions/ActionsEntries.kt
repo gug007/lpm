@@ -10,6 +10,10 @@ import cx.lpm.mobile.feature.actions.sheet.ProjectActionsRoute
 /** The ⚡ sheet, over the project screen it was opened from, at the medium detent. */
 fun EntryProviderScope<NavKey>.actionsEntries(navigator: Navigator) {
     entry<ProjectActionsKey>(metadata = SheetPresentation.mediumMetadata) { key ->
-        ProjectActionsRoute(key = key, onDismiss = navigator::back)
+        ProjectActionsRoute(
+            key = key,
+            onDismiss = navigator::back,
+            onOpenFile = navigator::navigate
+        )
     }
 }

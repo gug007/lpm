@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Plus } from "lucide-react";
-import type { ActionInputEntry } from "../../visualConfigYaml";
+import { nameProblem, type ActionInputEntry } from "../../visualConfigYaml";
 import { TrashIcon } from "../icons";
 import { ConfigField } from "./ConfigField";
+import { ConfigNameNote } from "./ConfigNameNote";
 import { ICON_ACTION_DANGER, TEXT_ACTION } from "../ui/buttons";
 import { CONFIG_INPUT_SMALL } from "./configFormStyles";
 
@@ -16,6 +18,12 @@ const EMPTY_INPUT: ActionInputEntry = {
 };
 
 export function ConfigInputsEditor({ entries, onChange }: { entries: ActionInputEntry[]; onChange: (v: ActionInputEntry[]) => void }) {
+  const [added, setAdded] = useState<number | null>(null);
+  const names = entries.map((inp) => inp.key);
+  const add = () => {
+    setAdded(entries.length);
+    onChange([...entries, EMPTY_INPUT]);
+  };
   const set = (i: number, patch: Partial<ActionInputEntry>) => {
     const next = [...entries];
     next[i] = { ...entries[i], ...patch };
@@ -33,6 +41,7 @@ export function ConfigInputsEditor({ entries, onChange }: { entries: ActionInput
                 onChange={(e) => set(i, { key: e.target.value })}
                 placeholder="key"
                 spellCheck={false}
+                autoFocus={i === added}
                 className={`${CONFIG_INPUT_SMALL} w-1/3 font-mono`}
               />
               <input
@@ -93,9 +102,13 @@ export function ConfigInputsEditor({ entries, onChange }: { entries: ActionInput
                 <span className="text-[12px] text-[var(--text-secondary)]">Persist</span>
               </label>
             </div>
+            <ConfigNameNote
+              problem={inp.key || inp.label || inp.placeholder || inp.default ? nameProblem(names, i) : null}
+              name={inp.key}
+            />
           </div>
         ))}
-        <button type="button" onClick={() => onChange([...entries, EMPTY_INPUT])} className={`-ml-1.5 self-start ${TEXT_ACTION}`}>
+        <button type="button" onClick={add} className={`-ml-1.5 self-start ${TEXT_ACTION}`}>
           <Plus size={13} strokeWidth={2} />
           Add input
         </button>

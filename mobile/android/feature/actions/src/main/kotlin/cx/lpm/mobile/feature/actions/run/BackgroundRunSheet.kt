@@ -16,6 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,6 +36,8 @@ import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TestReport
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.actions.R
@@ -40,7 +45,8 @@ import cx.lpm.mobile.feature.actions.R
 /**
  * A headless background run's live output (iOS `BackgroundRunSheet`, the desktop's
  * background-run toast): the log as it streams, a status line, and Stop and Tell Me
- * When It Finishes while it runs. Dark, at the medium detent.
+ * When It Finishes while it runs, then its tests' results when it ran some. Dark, at the
+ * medium detent. [onOpenFile] shows a failed test's file at its line.
  */
 @Composable
 fun BackgroundRunSheet(
@@ -49,9 +55,12 @@ fun BackgroundRunSheet(
     label: String,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    PresentationScope { RunSheetContent(project, runId, label, session, onDismiss, modifier) }
+    PresentationScope {
+        RunSheetContent(project, runId, label, session, onDismiss, onOpenFile, modifier)
+    }
 }
 
 @Composable
@@ -61,6 +70,7 @@ private fun RunSheetContent(
     label: String,
     session: SessionKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BackgroundRunViewModel =
         hiltViewModel<BackgroundRunViewModel, BackgroundRunViewModel.Factory>(
@@ -69,6 +79,9 @@ private fun RunSheetContent(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheet = rememberModalSheetState()
+    // The tab picked by hand; until then the run's outcome decides.
+    var picked by rememberSaveable { mutableStateOf<TestReport.Tab?>(null) }
+    val tab = picked ?: state.openingTab
     val askToNotify = rememberAskToNotify(viewModel::notificationsDenied)
     LaunchedEffect(viewModel) { viewModel.follow() }
     LpmTheme(darkTheme = true) {
@@ -95,10 +108,34 @@ private fun RunSheetContent(
                             if (viewModel.tellWhen(label, on)) askToNotify()
                         })
                     }
+                    state.tests?.let { TestReportTabs(it, tab, onPick = { picked = it }) }
                 }
-                RunOutput(state, Modifier.weight(1f))
+                RunBody(
+                    state = state,
+                    tab = tab,
+                    onOpen = { onOpenFile(viewModel.fileOf(it)) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun RunBody(
+    state: BackgroundRunUiState,
+    tab: TestReport.Tab,
+    onOpen: (TestReport.Failure) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tests = state.tests
+    when {
+        tests != null && tab == TestReport.Tab.Failed ->
+            TestFailuresList(tests, onOpen.takeIf { state.opensFiles }, modifier)
+
+        tests != null && tab == TestReport.Tab.Passed -> TestPassesList(tests, modifier)
+
+        else -> RunOutput(state, modifier)
     }
 }
 

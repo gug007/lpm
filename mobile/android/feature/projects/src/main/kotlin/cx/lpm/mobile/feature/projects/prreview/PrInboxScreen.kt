@@ -45,8 +45,8 @@ import cx.lpm.mobile.feature.projects.menu.GitNoticeBanner
 
 /**
  * The open pull requests in the project's repository whose review is asked of you,
- * newest activity first (iOS `PrInboxScreen`). One opens to its files, discussion and
- * review.
+ * newest activity first, one built on another after it (iOS `PrInboxScreen`). One opens to
+ * its files, discussion and review.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +163,7 @@ private fun WaitingPrRow(pr: WaitingPr, onClick: () -> Unit) {
                     draft = pr.isDraft
                 )
             }
+            pr.stack?.let { PrStackLine(it) }
         }
     }
 }

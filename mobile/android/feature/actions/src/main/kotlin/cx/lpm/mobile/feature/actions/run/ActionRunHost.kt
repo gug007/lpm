@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.feature.actions.R
 import cx.lpm.mobile.feature.actions.popup.ActionAppSheet
 
@@ -20,13 +21,15 @@ import cx.lpm.mobile.feature.actions.popup.ActionAppSheet
  * Runs the actions picked from a project's ⚡ sheet, on the screen under it: the
  * inputs sheet, the "Run …?" confirmation, a background run's live output, and the
  * app an action opens in place of a run.
- * [onSpawnedTerminal] opens a terminal a terminal action starts on the Mac.
+ * [onSpawnedTerminal] opens a terminal a terminal action starts on the Mac, and
+ * [onOpenFile] a failed test's file.
  */
 @Composable
 fun ActionRunHost(
     project: String,
     session: SessionKey,
     onSpawnedTerminal: (TerminalInfo) -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     viewModel: ActionRunViewModel =
         hiltViewModel<ActionRunViewModel, ActionRunViewModel.Factory>(
             key = "action-run:$session:$project",
@@ -60,6 +63,7 @@ fun ActionRunHost(
             action = step.action,
             session = session,
             onDismiss = { viewModel.dismiss(step) },
+            onOpenFile = onOpenFile,
             onSpawnedTerminal = onSpawn
         )
 
@@ -68,7 +72,8 @@ fun ActionRunHost(
             runId = step.runId,
             label = step.label,
             session = session,
-            onDismiss = { viewModel.dismiss(step) }
+            onDismiss = { viewModel.dismiss(step) },
+            onOpenFile = onOpenFile
         )
 
         null -> Unit

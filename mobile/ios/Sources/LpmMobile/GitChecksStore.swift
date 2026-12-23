@@ -167,6 +167,7 @@ final class GitChecksStore {
         model?.noteWin()
         if results[project] != nil { load(project) }
         model?.git.load(project)
+        model?.mergedCopies.ask(fresh: project)
     }
 
     /// The sheet closed: what it said about merging is done with.
