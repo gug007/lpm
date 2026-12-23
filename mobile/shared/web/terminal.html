@@ -139,7 +139,10 @@
     replaying++;
     term.write(bytes, () => { replaying--; done(); });
   };
-  term.onData(d => { if (!replaying && !isMouseReport(d)) post('input', d); });
+  // A program's question about colors is for the computer's terminal. An answer from
+  // here comes too late, and is typed into the program's prompt.
+  const isColorReport = d => /^\x1b\](?:4;\d+|1[0-2]);rgb:/.test(d);
+  term.onData(d => { if (!replaying && !isMouseReport(d) && !isColorReport(d)) post('input', d); });
 
   // Touch scrolling. An app that owns the mouse (Claude Code) makes xterm route
   // drags to mouse reporting instead of scrolling its viewport, so a one-finger

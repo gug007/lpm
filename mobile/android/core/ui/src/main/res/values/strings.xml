@@ -98,6 +98,7 @@
     <string name="ui_dictation_cancel">Cancel dictation</string>
     <string name="ui_dictation_dismiss">Dismiss</string>
     <string name="ui_dictation_record_again">Record again</string>
+    <string name="ui_dictation_try_again">Try again</string>
     <string name="ui_dictation_open_settings">Open Settings</string>
     <string name="ui_dictation_no_speech">No speech detected.</string>
     <string name="ui_dictation_denied">Allow the microphone for lpm in Settings.</string>

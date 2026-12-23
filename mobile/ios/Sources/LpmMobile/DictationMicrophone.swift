@@ -1,8 +1,20 @@
 import AVFoundation
 
+/// Where a take's audio comes from.
+@MainActor
+protocol DictationSource: AnyObject {
+    func allowed() async -> Bool
+    /// Starts sending `deliver` what the mic hears, on the audio thread, and answers
+    /// whether it could. `lost` runs if the audio can't be picked back up.
+    func open(meter: DictationMeter,
+              deliver: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
+              lost: @escaping () -> Void) -> Bool
+    func close()
+}
+
 /// The microphone during a take: the audio session, the input tap and the level.
 @MainActor
-final class DictationMicrophone {
+final class DictationMicrophone: DictationSource {
     private let audio = AVAudioEngine()
     private var meter: DictationMeter?
     private var deliver: (@Sendable (AVAudioPCMBuffer) -> Void)?
@@ -12,8 +24,8 @@ final class DictationMicrophone {
     private var previousSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode)?
     private(set) var listening = false
 
-    /// Starts sending `deliver` what the mic hears, on the audio thread, and answers
-    /// whether it could. `lost` runs if the audio can't be picked back up.
+    func allowed() async -> Bool { await AVAudioApplication.requestRecordPermission() }
+
     func open(meter: DictationMeter,
               deliver: @escaping @Sendable (AVAudioPCMBuffer) -> Void,
               lost: @escaping () -> Void) -> Bool {

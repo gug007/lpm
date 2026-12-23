@@ -118,6 +118,7 @@ private fun Recorder(draft: String, dictation: FieldDictation) {
                 meter = dictation.meter,
                 ink = colors.label,
                 onRetry = dictation.start,
+                onResend = dictation.resend,
                 modifier = Modifier
                     .weight(1f)
                     .height(22.dp)

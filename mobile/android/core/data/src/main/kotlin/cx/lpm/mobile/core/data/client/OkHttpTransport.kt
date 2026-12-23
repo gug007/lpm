@@ -50,6 +50,8 @@ class OkHttpTransport @Inject constructor(private val base: OkHttpClient) : Sock
 
         @Volatile var opened = false
 
+        override val backlog: Long get() = ws?.queueSize() ?: 0
+
         override fun send(text: String): Boolean = ws?.send(text) ?: false
 
         override fun close() {

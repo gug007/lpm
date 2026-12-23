@@ -33,7 +33,9 @@ data class DictationState(
     /** The take's length once it stops counting. */
     val lengthMs: Long = 0,
     /** What the take has heard so far. */
-    val heard: String = ""
+    val heard: String = "",
+    /** The failed take's audio is still here to send again. */
+    val resendable: Boolean = false
 ) {
     /** A take is under way in this field: it shows the recorder and a Stop. */
     fun isActive(owner: String): Boolean =
@@ -44,6 +46,9 @@ data class DictationState(
 
     fun failure(owner: String): DictationFailure? =
         (phase as? DictationPhase.Failed)?.failure?.takeIf { this.owner == owner }
+
+    /** This field's failed take can be sent again as it was spoken. */
+    fun canResend(owner: String): Boolean = resendable && failure(owner) != null
 
     val isTranscribing: Boolean get() = phase == DictationPhase.Transcribing
 }
@@ -68,9 +73,12 @@ sealed interface DictationResult {
 /**
  * One take: [start] begins listening and answers why it couldn't, [stop] finishes
  * with what was heard, and [cancel] drops it. `heard` gets the words so far each time
- * they change, and `finished` runs at most once.
+ * they change, and `finished` runs at most once. A take that failed with its audio
+ * still here ([canResend]) can go again with [resend], which finishes anew.
  */
 interface DictationEngine {
+    val canResend: Boolean get() = false
+
     fun start(
         meter: DictationMeter,
         heard: (String) -> Unit,
@@ -80,4 +88,6 @@ interface DictationEngine {
     fun stop()
 
     fun cancel()
+
+    fun resend(heard: (String) -> Unit, finished: (DictationResult) -> Unit) = Unit
 }

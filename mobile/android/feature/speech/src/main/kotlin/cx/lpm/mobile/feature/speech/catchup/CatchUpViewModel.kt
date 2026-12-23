@@ -84,6 +84,8 @@ class CatchUpViewModel @Inject constructor(
 
     fun cancelTake() = catchUp.cancelTake()
 
+    fun resendTake() = dictation.resend()
+
     fun cancelReply() = catchUp.cancelReply()
 
     fun setDraft(draft: String) = catchUp.setDraft(draft)

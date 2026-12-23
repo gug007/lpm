@@ -12,7 +12,8 @@ class FieldDictation(
     val meter: DictationMeter,
     val start: () -> Unit,
     val stop: () -> Unit,
-    val cancel: () -> Unit
+    val cancel: () -> Unit,
+    val resend: () -> Unit
 ) {
     val active: Boolean get() = state.isActive(owner)
     val stripShown: Boolean get() = active || state.failure(owner) != null

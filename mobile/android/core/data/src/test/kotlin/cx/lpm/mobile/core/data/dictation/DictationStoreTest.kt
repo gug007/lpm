@@ -30,6 +30,13 @@ class DictationStoreTest {
         override fun cancel() {
             cancelled = true
         }
+
+        override var canResend = false
+
+        override fun resend(heard: (String) -> Unit, finished: (DictationResult) -> Unit) {
+            this.heard = heard
+            this.finished = finished
+        }
     }
 
     private var clock = 1_000L
@@ -146,6 +153,27 @@ class DictationStoreTest {
         assertEquals(DictationFailure.NoSpeech, store.state.value.failure("a"))
         assertNull(store.state.value.failure("b"))
         assertTrue(!store.state.value.isActive("a"))
+    }
+
+    @Test
+    fun `a take that can go again stays through leaving, and lands in its field`() {
+        start()
+        val engine = engines.single()
+        clock += 7_000
+        store.stop()
+        engine.canResend = true
+        engine.finished?.invoke(DictationResult.Failed(DictationFailure.Computer("Lost.")))
+        assertTrue(store.state.value.canResend("a"))
+        assertTrue(!store.state.value.canResend("b"))
+        store.leave("a")
+        assertTrue(store.state.value.canResend("a"))
+
+        store.resend()
+        assertTrue(store.state.value.isTranscribing)
+        assertEquals(7_000L, store.state.value.lengthMs)
+        engine.finished?.invoke(DictationResult.Words("kept"))
+        assertEquals(listOf("kept"), inserted)
+        assertEquals(DictationState(), store.state.value)
     }
 
     @Test

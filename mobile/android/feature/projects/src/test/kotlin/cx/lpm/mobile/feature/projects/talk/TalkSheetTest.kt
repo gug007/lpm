@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationMeter
 import cx.lpm.mobile.core.data.dictation.DictationPhase
 import cx.lpm.mobile.core.data.dictation.DictationState
@@ -65,7 +66,8 @@ class TalkSheetTest {
                         meter = DictationMeter(),
                         start = { events += "dictate" },
                         stop = { events += "stop" },
-                        cancel = { events += "cancel dictation" }
+                        cancel = { events += "cancel dictation" },
+                        resend = { events += "resend" }
                     ),
                     actions = TalkSheetActions(
                         setText = { events += "text $it" },
@@ -117,6 +119,19 @@ class TalkSheetTest {
         compose.onNodeWithContentDescription("Cancel dictation").performClick()
         compose.onNodeWithContentDescription("Stop and insert").performClick()
         assertEquals(listOf("cancel dictation", "stop"), events)
+    }
+
+    @Test
+    fun aFailedTakeThatWasKeptIsSentAgain() {
+        val take = DictationState(
+            phase = DictationPhase.Failed(DictationFailure.Computer("Lost the connection.")),
+            owner = TalkViewModel.DICTATION_OWNER,
+            resendable = true
+        )
+        show(TalkState(open = true), take)
+        compose.onNodeWithText("Record again").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("resend"), events)
     }
 
     @Test

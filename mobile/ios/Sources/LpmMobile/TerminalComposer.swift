@@ -290,7 +290,7 @@ struct TerminalComposer: View {
     // MARK: dictation
 
     private var dictation: DictationStore { model.dictation }
-    private var dictationOwner: String { "composer:" + termId }
+    private var dictationOwner: String { ComposerStore.dictationOwner(termId) }
     private var takeActive: Bool { dictation.isActive(dictationOwner) }
     private var stripShown: Bool { takeActive || dictation.failure(dictationOwner) != nil }
     private var hasText: Bool { !store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

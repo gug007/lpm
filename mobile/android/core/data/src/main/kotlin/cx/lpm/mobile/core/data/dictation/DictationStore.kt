@@ -87,9 +87,7 @@ class DictationStore(
         this.engine = engine
         val failure = engine.start(
             meter,
-            heard = { words ->
-                if (current == take) mutableState.value = state.value.copy(heard = words)
-            },
+            heard = { heard(it, current) },
             finished = { ended(it, current) }
         )
         if (failure != null) {
@@ -99,12 +97,21 @@ class DictationStore(
         }
     }
 
+    /** Send the failed take again, as it was spoken. */
+    fun resend() {
+        val s = state.value
+        val engine = engine
+        if (engine == null || !s.resendable) return
+        val current = take
+        mutableState.value = s.copy(phase = DictationPhase.Transcribing, resendable = false)
+        engine.resend(heard = { heard(it, current) }, finished = { ended(it, current) })
+    }
+
     /** Stop listening and keep the words. */
     fun stop() {
         val s = state.value
         if (s.phase != DictationPhase.Recording) return
-        val length = s.startedAt?.let { now() - it } ?: 0
-        mutableState.value = s.copy(phase = DictationPhase.Transcribing, lengthMs = length)
+        mutableState.value = s.copy(phase = DictationPhase.Transcribing, lengthMs = length(s))
         engine?.stop()
     }
 
@@ -117,13 +124,18 @@ class DictationStore(
 
     /** The microphone was refused: there's no take, just the notice. */
     fun refuse(owner: String) {
-        if (!busy) fail(owner, DictationFailure.Denied)
+        if (busy) return
+        engine = null
+        fail(owner, DictationFailure.Denied)
     }
 
-    /** The field left the screen: finish what it started rather than listen out of sight. */
+    /**
+     * The field left the screen: finish what it started rather than listen out of sight.
+     * A take that can still be sent again waits for the field to come back.
+     */
     fun leave(owner: String) {
         val s = state.value
-        if (s.owner != owner) return
+        if (s.owner != owner || s.resendable) return
         if (s.failure(owner) != null) cancel() else stop()
     }
 
@@ -135,6 +147,13 @@ class DictationStore(
     fun noteSent() {
         holdOffUntil = now() + SEND_HOLD_OFF_MS
     }
+
+    private fun heard(words: String, current: Int) {
+        if (current == take) mutableState.value = state.value.copy(heard = words)
+    }
+
+    private fun length(s: DictationState): Long =
+        if (s.phase == DictationPhase.Recording) now() - (s.startedAt ?: now()) else s.lengthMs
 
     private fun ended(result: DictationResult, current: Int) {
         if (current != take) return
@@ -150,10 +169,20 @@ class DictationStore(
     }
 
     private fun fail(owner: String?, failure: DictationFailure) {
-        engine = null
+        val resendable = engine?.canResend == true
+        val failed = failed
+        if (!resendable) {
+            engine = null
+            this.failed = null
+        }
         meter.level = 0f
-        mutableState.value = DictationState(DictationPhase.Failed(failure), owner)
-        failed.also { failed = null }?.invoke(failure)
+        mutableState.value = DictationState(
+            phase = DictationPhase.Failed(failure),
+            owner = owner,
+            lengthMs = length(state.value),
+            resendable = resendable
+        )
+        failed?.invoke(failure)
     }
 
     private fun reset() {

@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Whose take the recorder has while a terminal's composer dictates. */
+internal fun composerDictationOwner(termId: String) = "composer:$termId"
+
 /**
  * The session's composers (iOS AppModel's composer area): one [ComposerStore] per
  * terminal, created on first use and kept until the terminal closes or the session
@@ -34,6 +37,7 @@ class ComposerSessions(
     private val media: ComposerMedia,
     private val io: CoroutineDispatcher,
     private val deviceNoun: String,
+    private val onClosed: (termId: String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis
 ) : ComposerPrompts {
     private val stores = mutableMapOf<String, ComposerStore>()
@@ -84,6 +88,7 @@ class ComposerSessions(
             closedWatch = session.scope.launch {
                 session.store<TerminalsStore>().closedTerminals.collect { id ->
                     stores.remove(id)?.dispose()
+                    onClosed(id)
                 }
             }
         }

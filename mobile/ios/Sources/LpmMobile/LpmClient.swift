@@ -1196,9 +1196,11 @@ final class LpmClient: NSObject {
     func uploadAbort(_ id: String, uploadId: String) {
         send(Wire.uploadAbort(id: id, uploadId: uploadId))
     }
-    // A take ends with the link it ran on, so none of it is worth replaying.
-    func dictateStart(_ id: String, hint: String? = nil) { sendLive(Wire.dictateStart(id: id, hint: hint)) }
-    func dictateAudio(_ id: String, pcm: String) { sendLive(Wire.dictateAudio(id: id, pcm: pcm)) }
+    // A take ends with the link it ran on: the next one gets all of it again, from its engine.
+    func dictateStart(_ id: String, hint: String?) { sendLive(Wire.dictateStart(id: id, hint: hint)) }
+    func dictateAudio(_ id: String, pcm: String, sent: @escaping @MainActor () -> Void) {
+        sendLive(Wire.dictateAudio(id: id, pcm: pcm), sent: sent)
+    }
     func dictateStop(_ id: String) { sendLive(Wire.dictateStop(id: id)) }
     func dictateCancel(_ id: String) { sendLive(Wire.dictateCancel(id: id)) }
     func requestMentions(project: String) { send(Wire.mentions(project: project)) }
@@ -1853,20 +1855,24 @@ final class LpmClient: NSObject {
     /// Fire-and-forget send for live traffic (keystrokes, resizes, sub/unsub):
     /// dropped rather than replayed stale after a reconnect. Requires a live,
     /// authenticated link — a not-yet-`ready` socket would discard it silently.
-    private func sendLive(_ text: String) {
+    /// `sent` runs once the frame has left the phone.
+    private func sendLive(_ text: String, sent: (@MainActor () -> Void)? = nil) {
         if let demoServer { demoServer.receive(text); return }
         guard task != nil, case .ready = state else { return }
-        transmit(text, requeueOnFailure: false)
+        transmit(text, requeueOnFailure: false, sent: sent)
     }
 
-    private func transmit(_ text: String, requeueOnFailure: Bool) {
+    private func transmit(_ text: String, requeueOnFailure: Bool, sent: (@MainActor () -> Void)? = nil) {
         if let demoServer { demoServer.receive(text); return }
         guard let t = task else {
             if requeueOnFailure { enqueue(text) }
             return
         }
         t.send(.string(text)) { [weak self] err in
-            guard err != nil else { return }
+            guard err != nil else {
+                if let sent { self?.main { MainActor.assumeIsolated { sent() } } }
+                return
+            }
             self?.main {
                 guard let self else { return }
                 if requeueOnFailure { self.enqueue(text) }

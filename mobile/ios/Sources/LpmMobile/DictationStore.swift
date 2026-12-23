@@ -33,6 +33,7 @@ final class DictationStore {
     /// Runs before the microphone opens: read-aloud can't share it.
     @ObservationIgnored var willRecord: (() -> Void)?
 
+    /// Outlives a failed take only while its audio can be sent again.
     @ObservationIgnored private var engine: DictationEngine?
     @ObservationIgnored private var insert: ((String) -> Void)?
     @ObservationIgnored private var failed: ((DictationFailure) -> Void)?
@@ -69,6 +70,11 @@ final class DictationStore {
         return failure
     }
 
+    /// This field's failed take can be sent again as it was spoken.
+    func canResend(_ owner: String) -> Bool {
+        failure(owner) != nil && engine != nil
+    }
+
     /// What this field's take has heard so far, shown until Stop puts it in the draft.
     func words(_ owner: String) -> String {
         self.owner == owner ? heard : ""
@@ -97,11 +103,8 @@ final class DictationStore {
         self.engine = engine
         Haptics.tap()
         Task {
-            let failure = await engine.start(meter: meter, heard: { words in
-                if take == self.take { self.heard = words }
-            }, finished: { result in
-                self.ended(result, take: take)
-            })
+            let failure = await engine.start(meter: meter, heard: { self.heard($0, take: take) },
+                                             finished: { self.ended($0, take: take) })
             guard take == self.take else {
                 engine.cancel()
                 return
@@ -115,11 +118,20 @@ final class DictationStore {
         }
     }
 
+    /// Send the failed take again, as it was spoken.
+    func resend() {
+        guard case .failed = phase, let engine else { return }
+        let take = self.take
+        phase = .transcribing
+        Haptics.tap()
+        engine.resend(heard: { self.heard($0, take: take) }, finished: { self.ended($0, take: take) })
+    }
+
     /// Stop listening and keep the words.
     func stop() {
         switch phase {
         case .recording:
-            length = startedAt.map { Date().timeIntervalSince($0) } ?? 0
+            holdLength()
             phase = .transcribing
             Haptics.tap()
             engine?.stop()
@@ -140,8 +152,10 @@ final class DictationStore {
     }
 
     /// The field left the screen: finish what it started rather than listen out of sight.
+    /// A take that can still be sent again waits for the field to come back.
     func leave(_ owner: String) {
         guard self.owner == owner else { return }
+        if canResend(owner) { return }
         if failure(owner) != nil { cancel() } else { stop() }
     }
 
@@ -152,6 +166,14 @@ final class DictationStore {
 
     func noteSent() {
         holdOffUntil = Date().addingTimeInterval(Self.sendHoldOff)
+    }
+
+    private func heard(_ words: String, take: Int) {
+        if take == self.take { heard = words }
+    }
+
+    private func holdLength() {
+        length = startedAt.map { Date().timeIntervalSince($0) } ?? 0
     }
 
     private func ended(_ result: Result<String, DictationFailure>, take: Int) {
@@ -167,7 +189,8 @@ final class DictationStore {
     }
 
     private func fail(_ failure: DictationFailure) {
-        engine = nil
+        if engine?.canResend != true { engine = nil }
+        if phase == .recording { holdLength() }
         heard = ""
         meter.level = 0
         phase = .failed(failure)

@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import java.util.Base64
 import kotlin.concurrent.thread
 import kotlin.math.log10
 import kotlin.math.max
@@ -27,10 +26,10 @@ private const val SILENCE = 0.000_01f
 /** The microphone during a take, in what the Mac's VoiceToText reads. */
 internal interface DictationMicrophone {
     /**
-     * Starts sending [onPiece] base64 of 16-bit little-endian mono samples at 16 kHz,
-     * on a thread of its own, and answers whether it could.
+     * Starts sending [onPiece] 16-bit little-endian mono samples at 16 kHz, on a thread
+     * of its own, and answers whether it could.
      */
-    fun open(meter: DictationMeter, onPiece: (String) -> Unit): Boolean
+    fun open(meter: DictationMeter, onPiece: (ByteArray) -> Unit): Boolean
 
     /** Ends the take: [onPiece] has had everything by the time this returns. */
     fun close()
@@ -45,7 +44,7 @@ internal class AudioRecordMicrophone : DictationMicrophone {
 
     // The mic's button asks for the permission before a take starts.
     @SuppressLint("MissingPermission")
-    override fun open(meter: DictationMeter, onPiece: (String) -> Unit): Boolean {
+    override fun open(meter: DictationMeter, onPiece: (ByteArray) -> Unit): Boolean {
         val size = max(
             AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING),
             PIECE_BYTES * 2
@@ -81,13 +80,13 @@ internal class AudioRecordMicrophone : DictationMicrophone {
         reader = null
     }
 
-    private fun read(record: AudioRecord, meter: DictationMeter, onPiece: (String) -> Unit) {
+    private fun read(record: AudioRecord, meter: DictationMeter, onPiece: (ByteArray) -> Unit) {
         val piece = ByteArray(PIECE_BYTES)
         while (listening) {
             val count = record.read(piece, 0, piece.size)
             if (count <= 0) return
             meter.level = level(piece, count)
-            onPiece(Base64.getEncoder().encodeToString(piece.copyOf(count)))
+            onPiece(piece.copyOf(count))
         }
     }
 
