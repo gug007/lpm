@@ -12,6 +12,9 @@ fun interface SocketTransport {
 }
 
 interface Socket {
+    /** Bytes sent and still waiting to leave the phone. */
+    val backlog: Long get() = 0
+
     /** False when the text couldn't be queued (the socket is closing or gone). */
     fun send(text: String): Boolean
 

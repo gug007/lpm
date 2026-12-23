@@ -4537,7 +4537,7 @@ fn handle_msg(
         // A take recorded on the phone and transcribed here (see remote/dictation).
         // Kept in `watches` too, so a phone that goes away ends it.
         "dictateStart" | "dictateAudio" | "dictateStop" | "dictateCancel" => {
-            dictation::handle(out, app, watches, t, &v)
+            dictation::handle(out, app, device_id, watches, t, &v)
         }
         // Paginated history query (keyset, page 60), mirroring the desktop popover:
         // this Mac's history merged with every connected paired computer's.

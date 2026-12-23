@@ -49,6 +49,9 @@ export interface TerminalInstance {
   // a restart opens the shell instead of bringing the agent back. resumeCmd is
   // kept so a closed tab still files the conversation under past sessions.
   agentEnded?: boolean;
+  // Its agent has told lpm what it is doing, so having nothing to say means it
+  // is idle. Kept while the terminal lives; a fresh one has yet to say.
+  agentReports?: boolean;
   // The agent a command typed into this tab as it opened launches, until the
   // agent names its conversation; some never do. Not kept over a restart, which
   // brings back a shell.
@@ -162,6 +165,7 @@ export function makeTerminal(
     startCmd?: string;
     resumeCmd?: string;
     agentEnded?: boolean;
+    agentReports?: boolean;
     launchedCli?: string;
     actionName?: string;
     shell?: string;
@@ -190,6 +194,7 @@ export function makeTerminal(
     ...(opts?.startCmd ? { startCmd: opts.startCmd } : {}),
     ...(opts?.resumeCmd ? { resumeCmd: opts.resumeCmd } : {}),
     ...(opts?.agentEnded ? { agentEnded: true } : {}),
+    ...(opts?.agentReports ? { agentReports: true } : {}),
     ...(opts?.launchedCli ? { launchedCli: opts.launchedCli } : {}),
     ...(opts?.actionName ? { actionName: opts.actionName } : {}),
     ...(opts?.shell ? { shell: opts.shell } : {}),

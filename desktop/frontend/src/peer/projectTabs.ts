@@ -1,5 +1,7 @@
+import { reportingPanes } from "../openAgents";
 import { pastTabNamesFor } from "../pastTabNames";
 import { pinnedAgentTabsOf } from "../sidebarPinnedAgents";
+import { useKeptTerminalsStore } from "../store/keptTerminals";
 import { useSavedTabTitles } from "../store/savedTabTitles";
 import { useTerminalTargets } from "../store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "../store/terminalTitles";
@@ -12,12 +14,24 @@ import { isPeerName } from "./markers";
 
 function tabsOf(project: ProjectInfo): ProjectTab[] {
   const open = useTerminalTargets.getState().byProject[project.name];
-  const reporting = new Set([...project.statusEntries, ...(project.seenEntries ?? [])].map((e) => e.paneID));
+  const reporting = reportingPanes(project);
   if (!open) {
-    // Terminals kept over a restart report before their project is opened again.
-    const kept = Object.entries(knownTabTitles(project.name) ?? {})
-      .filter(([id]) => reporting.has(id))
-      .map(([id, title]) => ({ id, key: id, title, cli: "", ended: false, pinned: false }));
+    // Terminals kept over a restart report before their project is opened again,
+    // and an idle agent's is known to run without a report.
+    const running = new Map(useKeptTerminalsStore.getState().byProject[project.name]?.map((t) => [t.terminalId, t]));
+    const titles = new Map(Object.entries(knownTabTitles(project.name) ?? {}));
+    for (const [id, t] of running) if (!titles.has(id)) titles.set(id, t.title);
+    const kept = [...titles]
+      .filter(([id]) => reporting.has(id) || running.get(id)?.agent)
+      .map(([id, title]) => ({
+        id,
+        key: id,
+        title,
+        cli: "",
+        ended: false,
+        pinned: running.get(id)?.pinned === true,
+        reports: running.get(id)?.reports === true,
+      }));
     const { tabs } = pinnedAgentTabsOf(project.name, undefined);
     return [...kept, ...tabs.map((t) => ({ ...t, pinned: true }))];
   }
@@ -31,6 +45,7 @@ function tabsOf(project: ProjectInfo): ProjectTab[] {
       cli: t.agent ?? "",
       ended: t.ended === true,
       pinned: t.pinned === true,
+      reports: t.reports === true,
     }));
 }
 

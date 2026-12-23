@@ -177,7 +177,7 @@ export const ROWS = {
     reach: "attended",
     label: "Project rows",
     description: "Choose what each project in the sidebar shows: branch, changes, pull request, checks, review and more",
-    keywords: ["sidebar", "branch", "diff", "pull request", "pr", "checks", "review", "approved", "ports", "version", "lines", "details", "layout"],
+    keywords: ["sidebar", "branch", "diff", "pull request", "pr", "checks", "review", "approved", "agents", "idle", "ports", "version", "lines", "details", "layout"],
   },
   "general.defaultDir": {
     kind: "row",

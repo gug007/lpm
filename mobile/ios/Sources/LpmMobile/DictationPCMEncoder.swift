@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Turns the microphone's audio into what the Mac's VoiceToText reads: base64 of
+/// Turns the microphone's audio into what the Mac's VoiceToText reads:
 /// 16-bit little-endian mono samples at 16 kHz, a tenth of a second at a time.
 final class DictationPCMEncoder: @unchecked Sendable {
     private static let pieceBytes = 3_200
@@ -12,12 +12,12 @@ final class DictationPCMEncoder: @unchecked Sendable {
     private var pending = Data()
 
     /// One buffer from the mic, and whatever whole pieces it completes.
-    func encode(_ buffer: AVAudioPCMBuffer) -> [String] {
+    func encode(_ buffer: AVAudioPCMBuffer) -> [Data] {
         lock.withLock {
             convert(buffer)
-            var pieces: [String] = []
+            var pieces: [Data] = []
             while pending.count >= Self.pieceBytes {
-                pieces.append(pending.prefix(Self.pieceBytes).base64EncodedString())
+                pieces.append(Data(pending.prefix(Self.pieceBytes)))
                 pending = Data(pending.dropFirst(Self.pieceBytes))
             }
             return pieces
@@ -25,11 +25,11 @@ final class DictationPCMEncoder: @unchecked Sendable {
     }
 
     /// What's left once the last buffer is in.
-    func drain() -> String? {
+    func drain() -> Data? {
         lock.withLock {
             guard !pending.isEmpty else { return nil }
             defer { pending = Data() }
-            return pending.base64EncodedString()
+            return pending
         }
     }
 

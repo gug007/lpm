@@ -828,6 +828,33 @@ fn claude_stop_hook_hands_the_shells_it_left_to_the_app() {
     );
 }
 
+/// A session with something scheduled wakes itself up, so closing it as idle
+/// would end the schedule (status/schedules.rs).
+#[cfg(unix)]
+#[test]
+fn claude_stop_hook_says_when_the_session_will_wake_itself_up() {
+    let cmd = claude_stop_cmd();
+    let stop = |message: &str, rest: &str| {
+        let payload = format!(
+            r#"{{"session_id":"s1","hook_event_name":"Stop","last_assistant_message":"{message}"{rest}}}"#
+        );
+        run_codex_hook(&cmd, &payload).unwrap()
+    };
+    let cron = r#"{"id":"c1","schedule":"*/5 * * * *","recurring":true,"prompt":"check the build"}"#;
+    let msg = stop("x", &format!(r#","background_tasks":[],"session_crons":[{cron}]"#));
+    assert!(
+        msg.contains("claude_code_s1 Done") && msg.contains(" --bg-hex=5b5d --scheduled --pane="),
+        "{msg}"
+    );
+    let spaced = stop("x", &format!(r#","background_tasks": [], "session_crons": [ {cron} ]"#));
+    assert!(spaced.contains(" --scheduled "), "{spaced}");
+
+    let quoted = r#"done: \"session_crons\":[{\"id\":\"c1\"}]"#;
+    let none = stop(&quoted, r#","background_tasks":[],"session_crons":[]"#);
+    assert!(!none.contains("--scheduled"), "{none}");
+    assert!(!stop("x", "").contains("--scheduled"), "an older Claude");
+}
+
 #[cfg(unix)]
 #[test]
 fn claude_stop_hook_treats_background_shells_as_finished() {

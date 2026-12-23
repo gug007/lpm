@@ -7,12 +7,13 @@ import { ROW_DETAILS, type RowDetail, type RowLine, type SidebarRowLayout } from
 
 export const CARD_ONLY_DETAILS = ["task", "project", "agent"] as const;
 export type CardOnlyDetail = (typeof CARD_ONLY_DETAILS)[number];
-// A card is one agent, so the alert naming whichever of the project's agents
-// needs the user has no place on it.
-type CardRowDetail = Exclude<RowDetail, "alert">;
+// A card is one agent, so what counts or names the project's agents has no
+// place on it.
+const PROJECT_ONLY_DETAILS = ["alert", "agents"] as const satisfies readonly RowDetail[];
+type CardRowDetail = Exclude<RowDetail, (typeof PROJECT_ONLY_DETAILS)[number]>;
 export type CardDetail = CardOnlyDetail | CardRowDetail;
 
-const isCardRowDetail = (d: RowDetail): d is CardRowDetail => d !== "alert";
+const isCardRowDetail = (d: RowDetail): d is CardRowDetail => !(PROJECT_ONLY_DETAILS as readonly RowDetail[]).includes(d);
 
 const CARD_DETAILS: readonly CardDetail[] = [...CARD_ONLY_DETAILS, ...ROW_DETAILS.filter(isCardRowDetail)];
 
@@ -118,7 +119,7 @@ export function normalizeCardLayout(raw: unknown): BoardCardLayout {
   };
 }
 
-/** The sidebar's rows on a card: its lines as they are, less the agent alert,
+/** The sidebar's rows on a card: its lines as they are, less the agent alert and count,
  *  with the name that isn't the title leading line 1. */
 export function linesFromSidebar(sidebar: SidebarRowLayout, title: CardTitle): CardLine[] {
   const keep = (side: RowDetail[]) => side.filter(isCardRowDetail);

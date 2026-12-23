@@ -84,6 +84,9 @@ struct TransformVariant: Identifiable {
 /// the desktop's session-scoped composer drafts.
 @MainActor
 final class ComposerStore: ObservableObject {
+    /// Whose take the recorder has while a terminal's composer dictates.
+    static func dictationOwner(_ termId: String) -> String { "composer:" + termId }
+
     let termId: String
     let project: String
     let label: String

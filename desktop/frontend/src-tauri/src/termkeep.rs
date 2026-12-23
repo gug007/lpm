@@ -55,6 +55,7 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         let adopted = adopt_all(&app);
+        crate::status::schedules::settle(&app);
         restore_statuses(&app, &adopted);
         adoption_done();
         crate::tell_when::restore(&app, &adopted);
@@ -210,6 +211,7 @@ fn statuses_path() -> PathBuf {
 
 /// Write down what the agents in kept terminals were doing, for the next lpm.
 fn save_statuses(app: &AppHandle) {
+    crate::status::schedules::save(&app.state::<Arc<StatusStore>>());
     let state = app.state::<PtyState>();
     let kept: Vec<(String, StatusEntry)> = app
         .state::<Arc<StatusStore>>()

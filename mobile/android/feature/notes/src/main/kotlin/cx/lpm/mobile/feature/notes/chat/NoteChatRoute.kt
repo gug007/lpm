@@ -144,7 +144,8 @@ fun NoteChatRoute(
             meter = viewModel.dictationMeter,
             start = dictate,
             stop = viewModel::stopDictation,
-            cancel = viewModel::cancelDictation
+            cancel = viewModel::cancelDictation,
+            resend = viewModel::resendDictation
         )
     )
 

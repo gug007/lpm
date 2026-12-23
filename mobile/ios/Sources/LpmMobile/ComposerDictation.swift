@@ -18,7 +18,9 @@ struct DictationStrip: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.9)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if failure.canRetry {
+                if store.canResend(owner) {
+                    action("Try again") { store.resend() }
+                } else if failure.canRetry {
                     action("Record again", onRetry)
                 } else if failure == .denied {
                     action("Open Settings") {

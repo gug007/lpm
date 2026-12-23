@@ -8,7 +8,7 @@ vi.mock("./store/settings", () => ({ getSettings: () => ({}) }));
 
 import type { AIGenerationRunner } from "./hooks/useAIGeneration";
 import type { AIPicker } from "./hooks/useAIPicker";
-import { TITLE_NOTE } from "./composerTitle";
+import { titleNote } from "./composerTitle";
 import { clampVariantCount, generateVariants, MAX_VARIANTS, rewriteWithAction, type TransformParams } from "./composerVariants";
 import type { ComposerAction } from "./store/composerActions";
 
@@ -108,7 +108,7 @@ describe("rewriteWithAction on a titled value", () => {
   it("asks for the title to be kept and puts it back when it was not", async () => {
     transformText.mockResolvedValue("Update the webhook handler to retry.");
     const { onText } = await run(1, true);
-    expect(transformText.mock.calls[0][6]).toBe(`Improve${TITLE_NOTE}`);
+    expect(transformText.mock.calls[0][6]).toBe(`Improve${titleNote(value)}`);
     expect(onText).toHaveBeenCalledWith("Stripe webhook retries\nUpdate the webhook handler to retry.");
   });
 

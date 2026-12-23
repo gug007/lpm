@@ -548,7 +548,7 @@ final class AppModel {
                   client.hostFeatures.contains(LpmClient.dictationFeature) else {
                 return SpeechDictationEngine()
             }
-            let engine = ComputerDictationEngine(client: client, hint: hint)
+            let engine = ComputerDictationEngine(link: client, hint: hint)
             computerDictation = engine
             return engine
         }
@@ -1427,6 +1427,7 @@ final class AppModel {
         finishPendingTabClose()
         finishPendingAgentArchive()
         endVisit()
+        computerDictation?.macLeft()
         client?.disconnect()
         client = nil
         probeGeneration += 1
@@ -2511,6 +2512,7 @@ final class AppModel {
     /// a while to confirm, then reload so a close that failed shows the tab again.
     func awaitClosedTerminal(_ project: String, id: String) {
         composerStores[id] = nil
+        dictation.abandon(ComposerStore.dictationOwner(id))
         closingTimeout.arm(id, seconds: 10) { [weak self] in
             guard let self, self.closingTerminals[project]?.contains(id) == true else { return }
             self.closingTerminals[project]?.remove(id)
@@ -3000,6 +3002,7 @@ final class AppModel {
                 self.tellWhen.noteReady(features: c.hostFeatures)
                 self.todos.noteReady(features: c.hostFeatures)
                 self.queued.noteReady(features: c.hostFeatures)
+                if c.hostFeatures.contains(LpmClient.dictationFeature) { self.computerDictation?.linkReady(c) }
                 // Demo Mode has no APNs identity and no relay — skip push registration.
                 if !self.demoMode && !self.isVisit {
                     self.requestPushRegistration()

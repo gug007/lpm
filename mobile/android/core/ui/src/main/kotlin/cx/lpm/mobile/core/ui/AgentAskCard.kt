@@ -242,7 +242,9 @@ fun AgentAskCard(
                     option = when {
                         composing != null && option.checked == null && !submits ->
                             option.copy(selected = option.key == composing)
+
                         ask.ticks != null -> option.copy(checked = ask.ticks.shown(option))
+
                         else -> option
                     },
                     inConversation = inConversation,

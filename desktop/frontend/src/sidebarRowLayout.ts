@@ -20,6 +20,7 @@ export const ROW_DETAILS = [
   "ports",
   "version",
   "todos",
+  "agents",
 ] as const;
 
 export type RowDetail = (typeof ROW_DETAILS)[number];
@@ -158,6 +159,7 @@ export interface RowDataWants {
   origin: boolean;
   todos: boolean;
   links: boolean;
+  agents: boolean;
 }
 
 export function rowDataWants(layout: SidebarRowLayout): RowDataWants {
@@ -168,6 +170,7 @@ export function rowDataWants(layout: SidebarRowLayout): RowDataWants {
     origin: layoutShows(layout, "origin", "ahead", "branch", ...CI_DETAILS),
     todos: layoutShows(layout, "todos"),
     links: layoutShows(layout, "links"),
+    agents: layoutShows(layout, "agents"),
   };
 }
 

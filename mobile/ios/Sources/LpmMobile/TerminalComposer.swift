@@ -290,7 +290,7 @@ struct TerminalComposer: View {
     // MARK: dictation
 
     private var dictation: DictationStore { model.dictation }
-    private var dictationOwner: String { "composer:" + termId }
+    private var dictationOwner: String { ComposerStore.dictationOwner(termId) }
     private var takeActive: Bool { dictation.isActive(dictationOwner) }
     private var stripShown: Bool { takeActive || dictation.failure(dictationOwner) != nil }
     private var hasText: Bool { !store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -589,6 +589,7 @@ struct TerminalComposer: View {
     // (visually inline); expanded trades them for a reserved bottom row.
     private var unifiedField: some View {
         fieldStack
+            .offset(y: oneLineDrop)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
             .padding(.trailing, isExpanded ? 6 + fullToggleSpace
@@ -598,7 +599,7 @@ struct TerminalComposer: View {
             .overlay(alignment: .bottomLeading) {
                 leadingControl
                     .padding(.leading, 6)
-                    .padding(.bottom, isExpanded ? 2 : 1)
+                    .padding(.bottom, controlsBottom)
             }
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 0) {
@@ -609,7 +610,7 @@ struct TerminalComposer: View {
                     trailingControls
                 }
                 .padding(.trailing, 6)
-                .padding(.bottom, isExpanded ? 2 : 1)
+                .padding(.bottom, controlsBottom)
             }
             .overlay(alignment: .topTrailing) {
                 if showsFullToggle { fullToggle }
@@ -627,7 +628,7 @@ struct TerminalComposer: View {
                                    onRetry: startDictation)
                         .frame(height: 36)
                         .padding(.horizontal, 46)
-                        .padding(.bottom, isExpanded ? 2 : 1)
+                        .padding(.bottom, controlsBottom)
                 }
             }
             .background(fieldGround)
@@ -663,6 +664,16 @@ struct TerminalComposer: View {
         if shownText.contains("\n") { return true }
         guard containerWidth > 0, singleLineHeight > 0 else { return false }
         return measuredTextHeight > singleLineHeight + 1
+    }
+
+    // One line's controls sit in the pill's middle, however tall larger text makes
+    // it; a longer message keeps them on a row of their own under it.
+    private var controlsBottom: CGFloat { isExpanded ? 2 : (fieldHeight - 36) / 2 }
+
+    // The field's slack is all under its text, so half of it goes over one line to
+    // put it in the pill's middle with the controls.
+    private var oneLineDrop: CGFloat {
+        isExpanded ? 0 : (fieldHeight - 16 - max(singleLineHeight, 20)) / 2
     }
 
     // Pill width minus the compact side gutters (44 each: edge inset + a 36pt

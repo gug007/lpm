@@ -1,7 +1,6 @@
 import { useCallback, useRef, type RefObject } from "react";
 import { toast } from "../../notifications/toast";
 import { HoldPaneStatus, ReleasePaneStatus } from "../../../bridge/commands";
-import { disposeInteractivePaneSession } from "../../components/InteractivePane";
 import { hasUnsavedFiles } from "../../components/files/fileDrafts";
 import { showUndoCloseToast } from "../../components/UndoCloseToast";
 import { derivePaneStatus } from "../usePaneStatus";
@@ -17,7 +16,6 @@ import {
   takePendingPaneClose,
 } from "../../pendingClose";
 import { projectStatusEntries } from "../../projectStatusEntries";
-import { forgetComposerDraft } from "../../store/composerDrafts";
 
 interface UsePaneCloseProps {
   projectName: string;
@@ -25,7 +23,7 @@ interface UsePaneCloseProps {
   applyTree: (next: PaneNode | null, focus?: string | null) => void;
   forward: (kind: string, ...args: unknown[]) => void;
   collapsePane: (current: PaneNode, paneId: string) => void;
-  disposeTabs: (tabs: TerminalInstance[], stop?: boolean, flush?: boolean) => void;
+  endTabs: (tabs: TerminalInstance[], toastId: string) => void;
 }
 
 // Closing a pane takes it off the layout at once but holds its tabs — agents
@@ -36,20 +34,15 @@ export function usePaneClose({
   applyTree,
   forward,
   collapsePane,
-  disposeTabs,
+  endTabs,
 }: UsePaneCloseProps) {
   const finalizePendingPaneClose = useCallback(
     (paneId: string) => {
       const entry = takePendingPaneClose(paneId);
       if (!entry) return;
-      disposeTabs(entry.pane.tabs, true, true);
-      for (const t of entry.pane.tabs) {
-        disposeInteractivePaneSession(t.id);
-        forgetComposerDraft(t.id, t.historyKey);
-      }
-      toast.dismiss(entry.toastId);
+      endTabs(entry.pane.tabs, entry.toastId);
     },
-    [disposeTabs],
+    [endTabs],
   );
 
   // The tabs were never torn down, so putting the same pane object back

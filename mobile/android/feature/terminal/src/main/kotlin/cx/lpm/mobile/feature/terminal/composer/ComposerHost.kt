@@ -285,6 +285,7 @@ internal fun ComposerHost(
                     meter = viewModel.dictationMeter,
                     ink = controlColor,
                     onRetry = dictate,
+                    onResend = viewModel::resendDictation,
                     modifier = stripModifier
                 )
             },

@@ -76,6 +76,21 @@ describe("reifyTreeWithFreshPtys", () => {
     expect(pane.tabs[0].peerAdopted).toBeFalsy();
   });
 
+  it("remembers that a kept terminal's agent reports, not a relaunched one's", async () => {
+    h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
+    h.startTerminal.mockResolvedValue("demo-50");
+    const saved = treeToPersisted({
+      kind: "leaf",
+      id: "pane",
+      activeTabIdx: 0,
+      tabs: ["demo-41", "demo-42"].map((id) => ({ id, label: id, agentReports: true })),
+    });
+
+    const pane = asLeaf(await reifyTreeWithFreshPtys(saved, "demo", []));
+
+    expect(pane.tabs.map((t) => [t.id, t.agentReports])).toEqual([["demo-41", true], ["demo-50", undefined]]);
+  });
+
   it("reports the terminals it took back, apart from those it started", async () => {
     h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
     h.startTerminal.mockResolvedValue("demo-50");

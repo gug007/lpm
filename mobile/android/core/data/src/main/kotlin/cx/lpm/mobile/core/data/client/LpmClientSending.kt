@@ -22,6 +22,9 @@ internal fun LpmClient.sendLive(text: String) {
     transmit(text, requeueOnFailure = false)
 }
 
+/** Bytes sent and still waiting to leave the phone. */
+internal val LpmClient.backlog: Long get() = socket?.backlog ?: 0
+
 internal fun LpmClient.transmit(text: String, requeueOnFailure: Boolean) {
     demoServer?.let { return it.receive(text) }
     val s = socket

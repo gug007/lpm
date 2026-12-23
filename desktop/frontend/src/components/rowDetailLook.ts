@@ -35,6 +35,7 @@ export const ROW_DETAIL_LOOK: Record<LayoutDetail, { Icon: LucideIcon; color: st
   agent: { Icon: Bot, color: CARD },
   status: { Icon: Flag, color: WORK },
   alert: { Icon: TriangleAlert, color: WORK },
+  agents: { Icon: Bot, color: WORK },
   todos: { Icon: ListChecks, color: WORK },
   links: { Icon: Link, color: WORK },
   pr: { Icon: GitPullRequest, color: REVIEW },

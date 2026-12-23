@@ -577,13 +577,18 @@ fn claude_prompt_cmd() -> String {
 /// (Claude older than the field) leaves `$bt` empty and reports Done — the
 /// pre-existing behavior, so the fix degrades to today rather than sticking on
 /// Running.
+///
+/// A `session_crons` with anything in it adds `--scheduled`: the session wakes
+/// itself up later (/loop, a scheduled task), so it isn't idle however finished
+/// it looks (status/schedules.rs). Prose can't fake the key, as its quotes are
+/// escaped there.
 pub(super) fn claude_stop_cmd() -> String {
     let key = "claude_code_${sid:-$LPM_PANE_ID}";
     let done = "Done --icon=checkmark --color=#4ade80";
     let running = "Running --icon=bolt --color=#4C8DFF";
     let ty = "\"type\"[[:space:]]*:[[:space:]]*";
     let prep = format!(
-        "p=$(cat); sid=$(printf '%s' \"$p\" | {SID_SED}); bt=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\[[[:space:]]*\\(.\\{{0,1\\}}\\).*/\\1/p'); st=\"{done}\"; if [ \"$bt\" = \"{{\" ]; then st=\"{running}\"; f=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\[//p' | sed -e 's/\\\\./Z/g' -e 's/{ty}\"teammate\"/T/g' -e 's/{ty}\"monitor\"/T/g' -e 's/{ty}\"shell\"/T/g' -e 's/{ty}\"dream\"/T/g' -e 's/{ty}\"auto-mode scan\"/T/g' -e 's/{ty}\"memory import\"/T/g' -e 's/{ty}\"[^\"]*\"/X/g' -e 's/\"[^\"]*\"/Q/g'); b=${{f%%]*}}; case \"$f\" in *\"]\"*) case \"$b\" in *\"[\"*) ;; *) n=$(printf '%s' \"$b\" | tr -cd '{{' | wc -c | tr -d ' '); c=$(printf '%s' \"$b\" | tr -cd '}}' | wc -c | tr -d ' '); k=$(printf '%s' \"$b\" | tr -cd 'T' | wc -c | tr -d ' '); x=$(printf '%s' \"$b\" | tr -cd 'X' | wc -c | tr -d ' '); if [ \"$n\" -gt 0 ] && [ \"$n\" = \"$c\" ] && [ \"$k\" = \"$n\" ] && [ \"$x\" = 0 ]; then st=\"{done}\"; fi;; esac;; esac; fi; bg=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\(\\[.*\\]\\)[[:space:]]*,[[:space:]]*\"session_crons\".*/\\1/p' | od -An -v -tx1 | tr -d ' \\n'); [ -n \"$bg\" ] && bg=\" --bg-hex=$bg\";"
+        "p=$(cat); sid=$(printf '%s' \"$p\" | {SID_SED}); bt=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\[[[:space:]]*\\(.\\{{0,1\\}}\\).*/\\1/p'); st=\"{done}\"; if [ \"$bt\" = \"{{\" ]; then st=\"{running}\"; f=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\[//p' | sed -e 's/\\\\./Z/g' -e 's/{ty}\"teammate\"/T/g' -e 's/{ty}\"monitor\"/T/g' -e 's/{ty}\"shell\"/T/g' -e 's/{ty}\"dream\"/T/g' -e 's/{ty}\"auto-mode scan\"/T/g' -e 's/{ty}\"memory import\"/T/g' -e 's/{ty}\"[^\"]*\"/X/g' -e 's/\"[^\"]*\"/Q/g'); b=${{f%%]*}}; case \"$f\" in *\"]\"*) case \"$b\" in *\"[\"*) ;; *) n=$(printf '%s' \"$b\" | tr -cd '{{' | wc -c | tr -d ' '); c=$(printf '%s' \"$b\" | tr -cd '}}' | wc -c | tr -d ' '); k=$(printf '%s' \"$b\" | tr -cd 'T' | wc -c | tr -d ' '); x=$(printf '%s' \"$b\" | tr -cd 'X' | wc -c | tr -d ' '); if [ \"$n\" -gt 0 ] && [ \"$n\" = \"$c\" ] && [ \"$k\" = \"$n\" ] && [ \"$x\" = 0 ]; then st=\"{done}\"; fi;; esac;; esac; fi; bg=$(printf '%s' \"$p\" | sed -n 's/.*\"background_tasks\"[[:space:]]*:[[:space:]]*\\(\\[.*\\]\\)[[:space:]]*,[[:space:]]*\"session_crons\".*/\\1/p' | od -An -v -tx1 | tr -d ' \\n'); [ -n \"$bg\" ] && bg=\" --bg-hex=$bg\"; printf '%s' \"$p\" | grep -q '\"session_crons\"[[:space:]]*:[[:space:]]*\\[[[:space:]]*{{' && bg=\"$bg --scheduled\";"
     );
     let frame = format!("set_status '$pq' {key} $st$bg --pane=$LPM_PANE_ID");
     Hook {

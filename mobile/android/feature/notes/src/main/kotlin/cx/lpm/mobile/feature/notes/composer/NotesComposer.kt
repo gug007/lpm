@@ -171,6 +171,7 @@ internal fun NotesComposer(
                             meter = dictation.meter,
                             ink = colors.label,
                             onRetry = dictation.start,
+                            onResend = dictation.resend,
                             modifier = Modifier.fillMaxWidth().height(22.dp)
                         )
                     }

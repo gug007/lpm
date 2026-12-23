@@ -957,6 +957,17 @@ its model, which can take a minute or more the first time. All four are live-onl
 never queued for a reconnect: one take at a time per connection, and it ends with the
 connection, which cancels it.
 
+So the phone keeps a take's audio until its words are in. When the link drops it goes on
+recording, and once it is `ready` again it sends the whole take as a new one: `dictateStart`
+with a new `id`, then on `started` every piece from the first (as fast as the link takes
+them, a couple of seconds' worth queued at a time so pings still get through), then
+`dictateStop` if the user has stopped. A phone's `dictateStart` ends a take the same phone
+left on another connection, and waits for VoiceToText to be free of it.
+A machine that predates that holds the old take until it gives the dead connection up, 90
+seconds at most, and answers `busy` meanwhile: the phone tries again every few seconds. If
+the link isn't back 30 seconds after Stop, or the machine reports an error other than nothing
+said, the phone offers to send the take again rather than record it again.
+
 The take's progress comes back as VoiceToText's own events, with `t` and `id` added:
 
 ```json
@@ -3161,6 +3172,8 @@ profiles: [ { name, services } ]
 activeProfile: string
 statusEntries: [StatusEntry]
 seenEntries?: [StatusEntry] // finished agents already seen, each with `seenAt`; absent from a Mac without "agentArchive"
+scheduledPanes?: [string] // terminals whose agent has something scheduled and will start by itself (Claude's /loop); the
+                          // desktop's "Close idle agents" leaves them alone. The phone has no such button and ignores it
 isRemote: bool
 parentName: string        // the project this is a duplicate of; empty for originals — the phone offers Remove only when set
 worktree: bool            // a duplicate made as a linked git worktree rather than a folder copy

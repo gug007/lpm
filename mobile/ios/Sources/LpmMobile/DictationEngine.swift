@@ -53,14 +53,24 @@ private final class DictationFeed: @unchecked Sendable {
 
 /// One take: `start` begins listening and answers why it couldn't, `stop` finishes
 /// with what was heard, and `cancel` drops it. `heard` gets the words so far each
-/// time they change, and `finished` runs at most once.
+/// time they change, and `finished` runs at most once. A take that failed with its
+/// audio still here (`canResend`) can go again with `resend`, which finishes anew.
 @MainActor
 protocol DictationEngine: AnyObject {
+    var canResend: Bool { get }
     func start(meter: DictationMeter,
                heard: @escaping @MainActor (String) -> Void,
                finished: @escaping @MainActor (Result<String, DictationFailure>) -> Void) async -> DictationFailure?
     func stop()
     func cancel()
+    func resend(heard: @escaping @MainActor (String) -> Void,
+                finished: @escaping @MainActor (Result<String, DictationFailure>) -> Void)
+}
+
+extension DictationEngine {
+    var canResend: Bool { false }
+    func resend(heard: @escaping @MainActor (String) -> Void,
+                finished: @escaping @MainActor (Result<String, DictationFailure>) -> Void) {}
 }
 
 /// Speech recognition on the phone, for a computer without VoiceToText, and with the
@@ -83,7 +93,7 @@ final class SpeechDictationEngine: DictationEngine {
     func start(meter: DictationMeter,
                heard: @escaping @MainActor (String) -> Void,
                finished: @escaping @MainActor (Result<String, DictationFailure>) -> Void) async -> DictationFailure? {
-        guard await Self.authorized() else { return .denied }
+        guard await microphone.allowed(), await Self.recognitionAllowed() else { return .denied }
         guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else { return .unavailable }
 
         let opened = microphone.open(meter: meter, deliver: { [feed] in feed.append($0) },
@@ -167,9 +177,8 @@ final class SpeechDictationEngine: DictationEngine {
         return noSpeech ? .noSpeech : .unavailable
     }
 
-    private static func authorized() async -> Bool {
-        guard await AVAudioApplication.requestRecordPermission() else { return false }
-        return await withCheckedContinuation { continuation in
+    private static func recognitionAllowed() async -> Bool {
+        await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { status in
                 continuation.resume(returning: status == .authorized)
             }

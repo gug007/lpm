@@ -156,6 +156,8 @@ class NoteChatViewModel @AssistedInject constructor(
 
     fun cancelDictation() = dictation.cancel()
 
+    fun resendDictation() = dictation.resend()
+
     fun refuseDictation() = dictation.refuse(dictationOwner)
 
     /** The draft goes with the screen, so a take that's still running goes too. */

@@ -1,4 +1,5 @@
 import type { AboutLink } from "./aboutLinks";
+import type { OpenAgent } from "./openAgents";
 import { checksLabel, checksSummary, summarizeChecks, type ChecksSummary } from "./prChecks";
 import { prWords } from "./gitForge";
 import { originMark } from "./originStatus";
@@ -34,10 +35,11 @@ export const ROW_DETAIL_INFO: Record<RowDetail, RowDetailInfo> = {
   ports: { label: "Ports", hint: "Ports the project's services and terminals listen on" },
   version: { label: "Version", hint: "The version in package.json, Cargo.toml or pyproject.toml" },
   todos: { label: "To-dos", hint: "To-dos still open in the project, listed on hover" },
+  agents: { label: "Open agents", hint: "Agents running in the project's tabs, idle ones too, to close on hover" },
 };
 
 export const ROW_DETAIL_GROUPS: { label: string; details: RowDetail[] }[] = [
-  { label: "Work", details: ["status", "alert", "todos", "links"] },
+  { label: "Work", details: ["status", "alert", "agents", "todos", "links"] },
   { label: "Review", details: ["pr", "checks", "review"] },
   { label: "Git", details: ["branch", "changes", "files", "origin", "ahead", "commit"] },
   { label: "Running", details: ["ports", "version"] },
@@ -63,6 +65,8 @@ export interface RowData {
   todos?: Todo[];
   // The links in the project's About.
   links?: AboutLink[];
+  // The project's tabs whose agent is running, idle or not, in tab order.
+  agents?: OpenAgent[];
 }
 
 // What a row already knows without any lookup of its own.
@@ -152,6 +156,8 @@ export function detailShows(
       return (data.todos?.length ?? 0) > 0;
     case "links":
       return (data.links?.length ?? 0) > 0;
+    case "agents":
+      return (data.agents?.length ?? 0) > 0;
     case "pr":
       return rowPr(data) !== null;
     case "review":
@@ -199,6 +205,8 @@ export function detailText(
       return plural(data.todos?.length ?? 0, "to-do");
     case "links":
       return (data.links ?? []).map((l) => l.name).join(" · ");
+    case "agents":
+      return plural(data.agents?.length ?? 0, "agent");
     case "ahead":
       return `↑${unpushed(data.origin)}`;
     case "pr": {

@@ -1,8 +1,8 @@
 import { busyPlaceState, busyTitle } from "../busyPlaceState";
 import type { CloseQuestion } from "../closeGuard";
-import { chordLabel } from "../keys";
 import { busyTotal } from "../updateBusyAgents";
 import { BusyAgentPlaceList } from "./BusyAgentPlaceList";
+import { CloseAgainHint } from "./CloseAgainHint";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface CloseBusyAgentsDialogProps {
@@ -28,6 +28,24 @@ export function CloseBusyAgentsDialog({
 }: CloseBusyAgentsDialogProps) {
   const total = question ? busyTotal(question.agents) : 0;
   const waiting = question?.keepOpen !== undefined;
+  if (question?.unsure) {
+    return (
+      <ConfirmDialog
+        open
+        title="This agent may still be working"
+        confirmLabel="Close now"
+        body={
+          <>
+            It hasn't told lpm what it's doing. {CLOSING[question.what]} ends it, even mid-task:
+            <BusyAgentPlaceList places={question.agents} detail={() => ""} />
+            <CloseAgainHint />
+          </>
+        }
+        onCancel={onCancel}
+        onConfirm={onCloseNow}
+      />
+    );
+  }
   return (
     <ConfirmDialog
       open={question !== null}
@@ -41,11 +59,7 @@ export function CloseBusyAgentsDialog({
             {waiting && "It closes by itself when the agent is done. "}
             {CLOSING[question.what]} {waiting && "now "}ends {total === 1 ? "it" : "them"} mid-task:
             <BusyAgentPlaceList places={question.agents} detail={busyPlaceState} />
-            {question.what === "tab" && (
-              <p className="mt-3 text-xs text-[var(--text-muted)]">
-                {chordLabel({ key: "w", meta: true })} again closes it now.
-              </p>
-            )}
+            {question.what === "tab" && <CloseAgainHint />}
           </>
         )
       }

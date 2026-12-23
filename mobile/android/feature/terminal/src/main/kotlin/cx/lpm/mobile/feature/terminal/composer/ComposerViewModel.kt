@@ -104,7 +104,7 @@ class ComposerViewModel @AssistedInject constructor(
 
     private val warning = MutableStateFlow<Int?>(null)
 
-    private val dictationOwner = "composer:${target.termId}"
+    private val dictationOwner = composerDictationOwner(target.termId)
 
     private val field = object : CommandField {
         override val text: String get() = currentText
@@ -674,6 +674,8 @@ class ComposerViewModel @AssistedInject constructor(
     fun stopDictation() = dictation.stop()
 
     fun cancelDictation() = dictation.cancel()
+
+    fun resendDictation() = dictation.resend()
 
     fun refuseDictation() = dictation.refuse(dictationOwner)
 

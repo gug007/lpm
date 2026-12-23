@@ -1,4 +1,4 @@
-import { buildClaudeResumeCmd } from "../../agentSession";
+import { buildClaudeResumeCmd, isAgentSessionProvider } from "../../agentSession";
 import { buildCodexResumeCmd } from "../../codexResume";
 import { buildOpenCodeResumeCmd } from "../../openCodeResume";
 import type { AgentStatus } from "../agents/api";
@@ -144,7 +144,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
         }
         const key = statusKey(cmd.kind, sessionId, id);
         noteTerminalSession(id, sessionId);
-        if (cmd.kind === "opencode") {
+        if (isAgentSessionProvider(cmd.kind)) {
           emitEvent("agent-session", { project: name, paneId: id, provider: cmd.kind, sessionId });
         }
         t.agent = cmd.kind;
