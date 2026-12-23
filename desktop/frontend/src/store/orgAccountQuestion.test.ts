@@ -48,51 +48,62 @@ beforeEach(() => {
 
 describe("okToUseAccount", () => {
   it("asks before an organization's account, and goes by the answer", async () => {
-    const yes = okToUseAccount("web", "work", "project");
-    expect(asked()).toMatchObject({ account: "Work", use: { kind: "project", projectName: "web" } });
+    const yes = okToUseAccount(["web"], "work", "project");
+    expect(asked()).toMatchObject({ account: "Work", use: { kind: "project", projectNames: ["web"] } });
     answerOrgAccountQuestion(true);
     expect(await yes).toBe(true);
     expect(asked()).toBeNull();
 
-    const no = okToUseAccount("web", "work", "tab");
+    const no = okToUseAccount(["web"], "work", "tab");
     answerOrgAccountQuestion(false);
     expect(await no).toBe(false);
   });
 
   it.each(["default", "side", "out"])("doesn't ask about %s", async (id) => {
-    expect(await okToUseAccount("web", id, "project")).toBe(true);
+    expect(await okToUseAccount(["web"], id, "project")).toBe(true);
     expect(asked()).toBeNull();
   });
 
   it("doesn't ask in a project already on the account", async () => {
     use({ claudeAccount: "work" });
-    expect(await okToUseAccount("web", "work", "tab")).toBe(true);
+    expect(await okToUseAccount(["web"], "work", "tab")).toBe(true);
   });
 
   it("doesn't ask about one already allowed to take turns, or with the setting off", async () => {
     useClaudePoolStore.setState({ pool: pool({ allowed: ["work"] }) });
-    expect(await okToUseAccount("web", "work", "project")).toBe(true);
+    expect(await okToUseAccount(["web"], "work", "project")).toBe(true);
     useClaudePoolStore.setState({ pool: pool() });
     settings.current = { askOrgAccount: false };
-    expect(await okToUseAccount("web", "work", "project")).toBe(true);
+    expect(await okToUseAccount(["web"], "work", "project")).toBe(true);
   });
 
   it("answers no to a question another one replaces", async () => {
-    const first = okToUseAccount("web", "work", "project");
-    void okToUseAccount("web", "work", "tab");
+    const first = okToUseAccount(["web"], "work", "project");
+    void okToUseAccount(["web"], "work", "tab");
     expect(await first).toBe(false);
     expect(asked()?.use).toEqual({ kind: "tab" });
+  });
+
+  it("asks once for several projects, about those not on the account yet", async () => {
+    useAppStore.setState({
+      projects: [{ name: "web", claudeAccount: "work" }, { name: "api" }, { name: "docs" }] as ProjectInfo[],
+    });
+    const ok = okToUseAccount(["web", "api", "docs"], "work", "project");
+    expect(asked()?.use).toEqual({ kind: "project", projectNames: ["api", "docs"] });
+    answerOrgAccountQuestion(true);
+    expect(await ok).toBe(true);
+    expect(asked()).toBeNull();
   });
 
   it("goes by a paired computer's own accounts and setting", async () => {
     const machine = { accounts: ACCOUNTS, statuses: {}, usage: {}, pool: pool() };
     useMachineClaudeStore.setState({ machines: { abcdef12: machine } });
     const name = prefixName("abcdef12", "web");
-    void okToUseAccount(name, "work", "project");
-    expect(asked()?.use).toEqual({ kind: "project", projectName: name });
+    void okToUseAccount([name], "work", "project");
+    expect(asked()?.use).toEqual({ kind: "project", projectNames: [name] });
     answerOrgAccountQuestion(false);
     useMachineClaudeStore.setState({ machines: { abcdef12: { ...machine, askOrg: false } } });
-    expect(await okToUseAccount(name, "work", "project")).toBe(true);
+    expect(await okToUseAccount([name], "work", "project")).toBe(true);
   });
 });
 

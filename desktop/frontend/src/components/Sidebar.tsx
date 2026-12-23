@@ -20,12 +20,10 @@ import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsS
 import { foldAgentRows } from "../sidebarPinnedAgents";
 import { useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
-import { pickClaudeAccount } from "../store/claudeAccountPick";
-import { openClaudeAccountSettings } from "../store/claudeAccountPin";
-import { useClaudePoolStore } from "../store/claudePool";
 import { pickCodexAccount } from "../store/codexAccountPick";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useAgentsByProject } from "../hooks/useAgentsByProject";
+import { useClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import { EventsOn } from "../../bridge/runtime";
 import { GetVersion, SetClipboardText } from "../../bridge/commands";
 import {
@@ -748,6 +746,16 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     else setCreateFolder({ initialMembers: members });
     exitSelectMode();
   };
+  const claudeMenuNames = useMemo(
+    () => (selectMode ? selectedForDelete : new Set(contextMenu && [contextMenu.name])),
+    [selectMode, selectedForDelete, contextMenu],
+  );
+  const claudeMenu = useClaudeAccountMenu(
+    claudeMenuNames,
+    selectMode ? selectScope : contextSlug,
+    projects,
+    selectMode ? exitSelectMode : undefined,
+  );
   const toggleSelected = (name: string) =>
     setSelectedForDelete((prev) => {
       const next = new Set(prev);
@@ -1932,6 +1940,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               onCreateGroupWith: createGroupWithSelection,
             }
           }
+          claude={claudeMenu}
           onRemove={removeSelection}
           onDone={exitSelectMode}
           onMenuOpenChange={setSelectionBarMenu}
@@ -1946,6 +1955,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             busy={removingNames.size > 0}
             groups={selectionGroups}
             anyInGroup={selectionInGroup}
+            claude={claudeMenu}
             onOpenSideBySide={openSelectionSideBySide}
             onDelete={removeSelection}
             deleteShortcut={deleteShortcut}
@@ -2008,11 +2018,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onEditWorkStatus={workStatusDialogs.openEdit}
             onRemoveWorkStatus={workStatusDialogs.confirmRemove}
             onReorderWorkStatuses={workStatusDialogs.reorder}
-            claudeChoice={contextProject ?? undefined}
-            parentClaudeChoice={projects.find((p) => p.name === contextProject?.parentName)}
-            onPickClaudeAccount={(choice) => void pickClaudeAccount(contextMenu.name, choice)}
-            onChooseClaudeAccounts={() => useClaudePoolStore.getState().openListDialog(contextMenu.name)}
-            onManageClaudeAccounts={() => openClaudeAccountSettings(peerSlugOf(contextMenu.name))}
+            claude={claudeMenu}
             codexAccount={contextProject?.codexAccount}
             parentCodexAccount={projects.find((p) => p.name === contextProject?.parentName)?.codexAccount}
             onPickCodexAccount={(account) => void pickCodexAccount(contextMenu.name, account)}

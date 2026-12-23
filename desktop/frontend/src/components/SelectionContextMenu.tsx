@@ -3,7 +3,9 @@ import { TrashIcon, XIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
+import { ClaudeAccountSubmenu } from "./ClaudeAccountSubmenu";
 import { MoveToFolderSubmenu } from "./MoveToFolderSubmenu";
+import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import type { ProjectGroup } from "../types";
 
 interface SelectionContextMenuProps {
@@ -14,6 +16,7 @@ interface SelectionContextMenuProps {
   // Null when the selection's machine doesn't share its folders.
   groups: ProjectGroup[] | null;
   anyInGroup: boolean;
+  claude: ClaudeAccountMenu;
   onOpenSideBySide?: () => void;
   onDelete: () => void;
   deleteShortcut?: string;
@@ -30,6 +33,7 @@ export function SelectionContextMenu({
   busy,
   groups,
   anyInGroup,
+  claude,
   onOpenSideBySide,
   onDelete,
   deleteShortcut,
@@ -65,6 +69,7 @@ export function SelectionContextMenu({
           onClose={onClose}
         />
       )}
+      <ClaudeAccountSubmenu {...claude.items} disabled={claude.empty || busy} onClose={onClose} />
       <ContextMenuSeparator />
       <ContextMenuItem
         destructive

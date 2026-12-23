@@ -19,7 +19,7 @@ const ACCOUNTS: Record<string, string> = { t1: "default", t2: "default", t3: "si
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.setChoice.mockResolvedValue(true);
+  mocks.setChoice.mockImplementation((names: string[]) => Promise.resolve(names));
   mocks.ok.mockResolvedValue(true);
   mocks.tabAccount.mockImplementation((id: string) => Promise.resolve(ACCOUNTS[id] ?? ""));
   useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"] } } });
@@ -28,51 +28,56 @@ beforeEach(() => {
 
 describe("pickClaudeAccount", () => {
   it("asks about every Claude tab when some run on another account", async () => {
-    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
     expect(mocks.setChoice).not.toHaveBeenCalled();
     expect(useTabAccountQuestion.getState().question).toEqual({
-      projectName: "lpm",
+      projectNames: ["lpm"],
       choice: { kind: "pin", id: "side" },
       account: "side",
-      tabs: [
-        { id: "t1", from: "default" },
-        { id: "t2", from: "default" },
-        { id: "t3", from: "side" },
+      asked: [
+        {
+          projectName: "lpm",
+          tabs: [
+            { id: "t1", from: "default" },
+            { id: "t2", from: "default" },
+            { id: "t3", from: "side" },
+          ],
+          selected: "t1",
+        },
       ],
-      selected: "t1",
     });
   });
 
   it("pins straight away when every Claude tab already runs on the account", async () => {
     useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: null, working: [] } } });
-    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "pin", id: "side" });
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
 
   it("reads the main login as its own account", async () => {
     useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2"], selected: "t1", working: [] } } });
-    await pickClaudeAccount("lpm", { kind: "pin", id: "" });
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "pin", id: "" });
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "" });
   });
 
   it("pins straight away in a project without Claude tabs", async () => {
     useProjectClaudeTabs.setState({ byProject: {} });
-    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
     expect(mocks.tabAccount).not.toHaveBeenCalled();
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "pin", id: "side" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
   });
 
   it("never asks for a choice that isn't one account", async () => {
-    await pickClaudeAccount("lpm", { kind: "main" });
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "main" });
+    await pickClaudeAccount(["lpm"], { kind: "main" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "main" });
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
 
   it("changes nothing when the person won't use that account", async () => {
     mocks.ok.mockResolvedValue(false);
-    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
-    expect(mocks.ok).toHaveBeenCalledWith("lpm", "side", "project");
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
+    expect(mocks.ok).toHaveBeenCalledWith(["lpm"], "side", "project");
     expect(mocks.setChoice).not.toHaveBeenCalled();
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
@@ -80,29 +85,29 @@ describe("pickClaudeAccount", () => {
   it("counts a tab whose account can't be read as on another one", async () => {
     mocks.tabAccount.mockRejectedValue(new Error("gone"));
     useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: "t3", working: [] } } });
-    await pickClaudeAccount("lpm", { kind: "pin", id: "side" });
-    expect(useTabAccountQuestion.getState().question?.tabs).toEqual([{ id: "t3", from: null }]);
+    await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
+    expect(useTabAccountQuestion.getState().question?.asked[0].tabs).toEqual([{ id: "t3", from: null }]);
   });
 });
 
 describe("answering", () => {
-  beforeEach(() => pickClaudeAccount("lpm", { kind: "pin", id: "side" }));
+  beforeEach(() => pickClaudeAccount(["lpm"], { kind: "pin", id: "side" }));
 
   it("pins and moves the ticked tabs", async () => {
     await answerTabAccountQuestion(["t1", "t2"]);
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "pin", id: "side" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
     expect(mocks.requestMoves).toHaveBeenCalledWith("lpm", ["t1", "t2"], "side");
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
 
   it("pins only, for new sessions", async () => {
     await answerTabAccountQuestion([]);
-    expect(mocks.setChoice).toHaveBeenCalledWith("lpm", { kind: "pin", id: "side" });
+    expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
     expect(mocks.requestMoves).not.toHaveBeenCalled();
   });
 
   it("leaves the tabs alone when the pin fails", async () => {
-    mocks.setChoice.mockResolvedValue(false);
+    mocks.setChoice.mockResolvedValue([]);
     await answerTabAccountQuestion(["t1"]);
     expect(mocks.requestMoves).not.toHaveBeenCalled();
   });
@@ -110,6 +115,54 @@ describe("answering", () => {
   it("changes nothing when dismissed", () => {
     dismissTabAccountQuestion();
     expect(useTabAccountQuestion.getState().question).toBeNull();
+    expect(mocks.setChoice).not.toHaveBeenCalled();
+  });
+});
+
+describe("several projects", () => {
+  const side = { kind: "pin", id: "side" } as const;
+  const names = ["lpm", "lpm-2", "lpm-3"];
+
+  beforeEach(() =>
+    useProjectClaudeTabs.setState({
+      byProject: {
+        lpm: { ids: ["t1", "t3"], selected: "t1", working: [] },
+        "lpm-2": { ids: ["t2"], selected: null, working: [] },
+        "lpm-3": { ids: ["t3"], selected: null, working: [] },
+      },
+    }),
+  );
+
+  it("asks once, about the projects whose tabs run on another account", async () => {
+    await pickClaudeAccount(names, side);
+    expect(mocks.ok).toHaveBeenCalledOnce();
+    expect(mocks.ok).toHaveBeenCalledWith(names, "side", "project");
+    const question = useTabAccountQuestion.getState().question;
+    expect(question?.projectNames).toEqual(names);
+    expect(question?.asked.map((p) => p.projectName)).toEqual(["lpm", "lpm-2"]);
+  });
+
+  it("pins every project and moves each one's ticked tabs in it", async () => {
+    await pickClaudeAccount(names, side);
+    await answerTabAccountQuestion(["t1", "t2"]);
+    expect(mocks.setChoice).toHaveBeenCalledOnce();
+    expect(mocks.setChoice).toHaveBeenCalledWith(names, side);
+    expect(mocks.requestMoves.mock.calls).toEqual([
+      ["lpm", ["t1"], "side"],
+      ["lpm-2", ["t2"], "side"],
+    ]);
+  });
+
+  it("leaves the tabs of a project that couldn't be pinned", async () => {
+    mocks.setChoice.mockResolvedValue(["lpm-2", "lpm-3"]);
+    await pickClaudeAccount(names, side);
+    await answerTabAccountQuestion(["t1", "t2"]);
+    expect(mocks.requestMoves.mock.calls).toEqual([["lpm-2", ["t2"], "side"]]);
+  });
+
+  it("does nothing without a project", async () => {
+    await pickClaudeAccount([], side);
+    expect(mocks.ok).not.toHaveBeenCalled();
     expect(mocks.setChoice).not.toHaveBeenCalled();
   });
 });

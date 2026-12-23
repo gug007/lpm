@@ -2,12 +2,19 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../bridge/commands", () => ({ AgentLimits: () => Promise.resolve({}) }));
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+
+import { useAccountsStore } from "../store/accounts";
 import { SidebarSelectionBar } from "./SidebarSelectionBar";
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  useAccountsStore.setState({ accounts: [] });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -23,7 +30,7 @@ const button = (label: string) =>
 
 describe("SidebarSelectionBar", () => {
   const render = (props: Partial<Parameters<typeof SidebarSelectionBar>[0]> = {}) => {
-    const handlers = { onRemove: vi.fn(), onDone: vi.fn(), onMenuOpenChange: vi.fn(), onMoveToGroup: vi.fn() };
+    const handlers = { onRemove: vi.fn(), onDone: vi.fn(), onMenuOpenChange: vi.fn(), onMoveToGroup: vi.fn(), onPick: vi.fn() };
     act(() => {
       root.render(
         <SidebarSelectionBar
@@ -35,6 +42,17 @@ describe("SidebarSelectionBar", () => {
             anyInGroup: false,
             onMoveToGroup: handlers.onMoveToGroup,
             onCreateGroupWith: vi.fn(),
+          }}
+          claude={{
+            empty: false,
+            items: {
+              projectName: "",
+              own: { kind: "main" },
+              isCopy: false,
+              onPick: handlers.onPick,
+              onChooseList: vi.fn(),
+              onManage: vi.fn(),
+            },
           }}
           onRemove={handlers.onRemove}
           onDone={handlers.onDone}
@@ -74,5 +92,26 @@ describe("SidebarSelectionBar", () => {
     render({ count: 0 });
     expect(button("Remove 0…").disabled).toBe(true);
     expect(button("To folder").disabled).toBe(true);
+  });
+
+  it("offers the Claude account once there is a second one", () => {
+    render();
+    expect(button("Claude account")).toBeUndefined();
+    act(() => useAccountsStore.setState({ accounts: [{ id: "work", label: "Work" }] }));
+    const h = render();
+    act(() => button("Claude account").click());
+    expect(h.onMenuOpenChange).toHaveBeenLastCalledWith(true);
+    act(() => button("Work").click());
+    expect(h.onPick).toHaveBeenCalledWith({ kind: "pin", id: "work" });
+    expect(h.onMenuOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("swaps one menu for the other", () => {
+    useAccountsStore.setState({ accounts: [{ id: "work", label: "Work" }] });
+    render();
+    act(() => button("To folder").click());
+    act(() => button("Claude account").click());
+    expect(button("Clients")).toBeUndefined();
+    expect(button("Work")).toBeDefined();
   });
 });

@@ -1,14 +1,14 @@
+import { projectsText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { answerOrgAccountQuestion, useOrgAccountQuestion, type OrgAccountUse } from "../store/orgAccountQuestion";
 import type { ProjectInfo } from "../types";
-import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 function wording(use: OrgAccountUse, name: string, projects: ProjectInfo[]): { title: string; confirm: string } {
   switch (use.kind) {
     case "project":
       return {
-        title: `Use ${name} for ${displayNameForProjectName(use.projectName, projects)}?`,
+        title: `Use ${name} for ${projectsText(use.projectNames, projects)}?`,
         confirm: `Use ${name}`,
       };
     case "tab":

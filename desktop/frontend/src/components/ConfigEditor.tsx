@@ -129,7 +129,7 @@ export function ConfigEditor({
   const userOkToSave = useCallback(
     async (content: string) => {
       const account = isRemote ? null : parseYaml(content).claudeAccount;
-      return account === null || okToUseAccount(projectName, account || MAIN_LOGIN, "project");
+      return account === null || okToUseAccount([projectName], account || MAIN_LOGIN, "project");
     },
     [projectName, isRemote],
   );

@@ -75,7 +75,7 @@ export function SidebarUsageAccountMenu({
         disabled={!project || pinnedHere}
         onClick={then(() => {
           if (project)
-            void pickClaudeAccount(project.name, { kind: "pin", id: account === MAIN_LOGIN ? "" : account });
+            void pickClaudeAccount([project.name], { kind: "pin", id: account === MAIN_LOGIN ? "" : account });
         })}
       />
       <ContextMenuSeparator />

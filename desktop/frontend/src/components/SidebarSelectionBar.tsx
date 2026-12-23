@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Columns2 } from "lucide-react";
+import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import { MAX_SIDE_BY_SIDE } from "../sideBySide";
 import type { ProjectGroup } from "../types";
+import { ClaudeAccountMenuItems } from "./ClaudeAccountMenuItems";
 import { FolderIcon, TrashIcon } from "./icons";
 import { MoveToFolderItems } from "./MoveToFolderItems";
+import { SelectionClaudeButton } from "./SelectionClaudeButton";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 import { Kbd } from "./ui/Kbd";
 
@@ -20,6 +23,7 @@ interface SidebarSelectionBarProps {
     onMoveToGroup: (groupId: string | null) => void;
     onCreateGroupWith: () => void;
   } | null;
+  claude: ClaudeAccountMenu;
   onRemove: () => void;
   onDone: () => void;
   // The sidebar leaves select mode on Escape only while no menu is open.
@@ -36,15 +40,18 @@ export function SidebarSelectionBar({
   width,
   onSideBySide,
   folders,
+  claude,
   onRemove,
   onDone,
   onMenuOpenChange,
 }: SidebarSelectionBarProps) {
-  const [folderMenu, setFolderMenu] = useState<{ x: number; y: number } | null>(null);
-  const showFolderMenu = (next: { x: number; y: number } | null) => {
-    setFolderMenu(next);
+  const [menu, setMenu] = useState<{ kind: "folder" | "claude"; button: HTMLElement } | null>(null);
+  const showMenu = (next: typeof menu) => {
+    setMenu(next);
     onMenuOpenChange(next !== null);
   };
+  const toggleMenu = (kind: "folder" | "claude", button: HTMLElement) =>
+    showMenu(menu?.kind === kind ? null : { kind, button });
   const none = count === 0 || busy;
 
   return (
@@ -75,12 +82,7 @@ export function SidebarSelectionBar({
           </button>
           <button
             type="button"
-            // The menu's outside-click would otherwise close it and this click reopen it.
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              showFolderMenu(folderMenu ? null : { x: r.left, y: r.bottom + 4 });
-            }}
+            onClick={(e) => toggleMenu("folder", e.currentTarget)}
             disabled={!folders || none}
             className={`${BUTTON} text-[var(--text-primary)]`}
           >
@@ -88,6 +90,12 @@ export function SidebarSelectionBar({
             <span className="truncate">To folder</span>
           </button>
         </div>
+        <SelectionClaudeButton
+          claude={claude}
+          busy={busy}
+          className={`${BUTTON} text-[var(--text-primary)]`}
+          onOpen={(button) => toggleMenu("claude", button)}
+        />
         <button
           type="button"
           onClick={onRemove}
@@ -98,15 +106,20 @@ export function SidebarSelectionBar({
           Remove {count}…
         </button>
       </div>
-      {folderMenu && folders && (
-        <ContextMenuShell x={folderMenu.x} y={folderMenu.y} minWidth={180} onClose={() => showFolderMenu(null)}>
+      {menu?.kind === "folder" && folders && (
+        <ContextMenuShell anchor={menu.button} minWidth={180} onClose={() => showMenu(null)}>
           <MoveToFolderItems
             groups={folders.groups}
             showRemove={folders.anyInGroup}
             onMoveToGroup={folders.onMoveToGroup}
             onCreateGroupWith={folders.onCreateGroupWith}
-            onClose={() => showFolderMenu(null)}
+            onClose={() => showMenu(null)}
           />
+        </ContextMenuShell>
+      )}
+      {menu?.kind === "claude" && (
+        <ContextMenuShell anchor={menu.button} side="top" onClose={() => showMenu(null)}>
+          <ClaudeAccountMenuItems {...claude.items} onClose={() => showMenu(null)} />
         </ContextMenuShell>
       )}
     </div>

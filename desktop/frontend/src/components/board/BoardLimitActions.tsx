@@ -57,7 +57,7 @@ export function BoardLimitActions({ project, target }: { project: ProjectInfo; t
     );
 
   const continueOn = async (account: string) => {
-    if (await okToUseAccount(project.name, account, "tab")) requestClaudeTabMoves(project.name, [target.id], account);
+    if (await okToUseAccount([project.name], account, "tab")) requestClaudeTabMoves(project.name, [target.id], account);
   };
 
   if (!waiting && !reset && !offer) return <BoardCarryOnButton project={project.name} target={target} />;

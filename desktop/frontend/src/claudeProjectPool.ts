@@ -1,34 +1,44 @@
 import { MAIN_LOGIN } from "./claudePoolText";
+import { findParentProject } from "./components/ProjectNameDisplay";
 import { MAIN_POOL, poolForProject, poolForProjectKey, type ClaudePool, type PoolView } from "./store/claudePool";
-import type { ProjectInfo } from "./types";
+import type { ClaudeAccountChoice, ProjectInfo } from "./types";
 
-type PoolSource = { kind: "list"; owner: string } | { kind: "main" };
-type Source = { kind: "pin"; id: string } | PoolSource;
+type SettledChoice = Exclude<ClaudeAccountChoice, { kind: "parent" }>;
 
-type OwnKeys = Pick<ProjectInfo, "name" | "claudeAccount" | "claudeAccounts">;
-
-function ownSource(project: OwnKeys): Source | null {
-  if (project.claudeAccount !== undefined) return { kind: "pin", id: project.claudeAccount };
-  if (project.claudeAccounts === undefined) return null;
-  return project.claudeAccounts.length > 0 ? { kind: "list", owner: project.name } : { kind: "main" };
+/** What the project's own keys choose. */
+export function ownChoice(project: ProjectInfo): ClaudeAccountChoice {
+  const { claudeAccount, claudeAccounts, parentName } = project;
+  if (claudeAccount !== undefined) return { kind: "pin", id: claudeAccount };
+  if (claudeAccounts === undefined) return { kind: parentName ? "parent" : "main" };
+  return claudeAccounts.length > 0 ? { kind: "list", ids: claudeAccounts } : { kind: "main" };
 }
 
-// Mirrors claude_choice.rs: a copy with no keys of its own follows its parent's.
-function sourceOf(project: ProjectInfo, projects: ProjectInfo[]): Source {
-  const parent = project.parentName ? projects.find((p) => p.name === project.parentName) : undefined;
-  return ownSource(project) ?? (parent && ownSource(parent)) ?? { kind: "main" };
+/** What a copy goes by when it follows its parent. */
+export function parentChoice(project: ProjectInfo, projects: ProjectInfo[]): SettledChoice {
+  const parent = findParentProject(project, projects);
+  const choice = parent && ownChoice(parent);
+  return !choice || choice.kind === "parent" ? { kind: "main" } : choice;
+}
+
+/** What the project's new Claude sessions go by. Mirrors claude_choice.rs: a
+ *  copy with no keys of its own follows its parent's. */
+export function effectiveChoice(project: ProjectInfo, projects: ProjectInfo[]): SettledChoice {
+  const own = ownChoice(project);
+  return own.kind === "parent" ? parentChoice(project, projects) : own;
 }
 
 // A list with no known accounts has no pool of its own and falls back to the
 // main accounts.
-function viewOf(source: PoolSource, pool: ClaudePool | null): PoolView | undefined {
+function viewOf(project: ProjectInfo, choice: SettledChoice, pool: ClaudePool | null): PoolView | undefined {
   const main = poolForProjectKey(pool, MAIN_POOL);
-  return source.kind === "list" ? (poolForProject(pool, source.owner) ?? main) : main;
+  if (choice.kind !== "list") return main;
+  const owner = ownChoice(project).kind === "parent" ? project.parentName : project.name;
+  return (owner && poolForProject(pool, owner)) || main;
 }
 
 /** Whether the project, or the parent a copy follows, is pinned to one account. */
 export function projectPinned(project: ProjectInfo, projects: ProjectInfo[]): boolean {
-  return sourceOf(project, projects).kind === "pin";
+  return effectiveChoice(project, projects).kind === "pin";
 }
 
 /** The pool a project's new Claude sessions pick from, or undefined when it is
@@ -38,19 +48,18 @@ export function projectPool(
   projects: ProjectInfo[],
   pool: ClaudePool | null,
 ): PoolView | undefined {
-  const source = sourceOf(project, projects);
-  return source.kind === "pin" ? undefined : viewOf(source, pool);
+  const choice = effectiveChoice(project, projects);
+  return choice.kind === "pin" ? undefined : viewOf(project, choice, pool);
 }
 
 /** The account a project's automations run on, which never switches: its pin,
  *  else the first known account of its list, else the main login. Mirrors
  *  spawn_env without switching in claude_pool.rs. */
 export function projectJobAccount(project: ProjectInfo, projects: ProjectInfo[], registered: string[]): string {
-  const source = sourceOf(project, projects);
-  if (source.kind === "pin") return registered.includes(source.id) ? source.id : MAIN_LOGIN;
-  if (source.kind === "main") return MAIN_LOGIN;
-  const owner = source.owner === project.name ? project : projects.find((p) => p.name === source.owner);
-  return owner?.claudeAccounts?.find((id) => id === MAIN_LOGIN || registered.includes(id)) ?? MAIN_LOGIN;
+  const choice = effectiveChoice(project, projects);
+  if (choice.kind === "pin") return registered.includes(choice.id) ? choice.id : MAIN_LOGIN;
+  if (choice.kind === "main") return MAIN_LOGIN;
+  return choice.ids.find((id) => id === MAIN_LOGIN || registered.includes(id)) ?? MAIN_LOGIN;
 }
 
 /** The account a project's new Claude sessions use, as its limits key, or null
@@ -62,7 +71,7 @@ export function projectAccount(
   pool: ClaudePool | null,
   registered: string[],
 ): string | null {
-  const source = sourceOf(project, projects);
-  if (source.kind === "pin") return registered.includes(source.id) ? source.id : MAIN_LOGIN;
-  return viewOf(source, pool)?.current ?? null;
+  const choice = effectiveChoice(project, projects);
+  if (choice.kind === "pin") return registered.includes(choice.id) ? choice.id : MAIN_LOGIN;
+  return viewOf(project, choice, pool)?.current ?? null;
 }

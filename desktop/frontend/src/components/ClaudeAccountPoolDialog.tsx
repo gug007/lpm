@@ -1,44 +1,45 @@
 import { useEffect, useState } from "react";
 import { needsAllowing } from "../claudeOrgAccount";
-import { accountLabel } from "../claudePoolText";
+import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
+import { sharedChoice } from "../claudeSelection";
 import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
 import { peerSlugOf } from "../peer/markers";
+import { projectsText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { openClaudeAccountSettings, setClaudeAccountChoice } from "../store/claudeAccountPin";
 import { poolForProject, unconfirmedAccounts, useClaudePoolStore } from "../store/claudePool";
 import { AccountUsageColumn } from "./AccountUsageColumn";
 import { ChevronDownIcon, ChevronUpIcon } from "./icons";
-import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { Modal } from "./ui/Modal";
-
-const MAIN_LOGIN = "default";
 
 const ARROW =
   "flex h-4 w-5 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-30";
 
-/** "Choose accounts…" for one project: an ordered list its new Claude
- *  sessions take turns on. The project never uses accounts outside it. */
+/** "Choose accounts…" for a project, or several on one machine: an ordered list
+ *  their new Claude sessions take turns on. They never use accounts outside it. */
 export function ClaudeAccountPoolDialog() {
-  const project = useClaudePoolStore((s) => s.listDialogFor);
+  const names = useClaudePoolStore((s) => s.listDialogFor);
+  const first = names?.[0] ?? null;
   const close = useClaudePoolStore((s) => s.closeListDialog);
   const askConsent = useClaudePoolStore((s) => s.askConsent);
   const consentOpen = useClaudePoolStore((s) => s.consentFor !== null);
-  const machine = useClaudeAccountsOf(project);
+  const machine = useClaudeAccountsOf(first);
   const projects = useAppStore((s) => s.projects);
-  const usageOf = useAccountUsage(project && peerSlugOf(project), "claude");
+  const slug = peerSlugOf(first);
+  const usageOf = useAccountUsage(slug, "claude");
   const [ticked, setTicked] = useState<string[]>([]);
 
-  const info = projects.find((p) => p.name === project);
   useEffect(() => {
-    if (project) setTicked(info?.claudeAccount === undefined ? info?.claudeAccounts ?? [] : []);
+    const chosen = projects.filter((p) => names?.includes(p.name));
+    const choice = sharedChoice(chosen, projects);
+    setTicked(choice?.kind === "list" ? choice.ids : []);
     // Seed once per opening; later project updates must not clobber edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project]);
+  }, [names]);
 
-  if (!project || !machine?.pool) return null;
+  if (!names || !first || !machine?.pool) return null;
   const { pool, accounts } = machine;
-  const slug = peerSlugOf(project);
 
   const max = pool.maxMembers;
   const ids = [MAIN_LOGIN, ...accounts.map((a) => a.id)];
@@ -56,15 +57,16 @@ export function ClaudeAccountPoolDialog() {
       [next[i], next[i + d]] = [next[i + d], next[i]];
       return next;
     });
-  const name = displayNameForProjectName(project, projects);
-  const current = poolForProject(pool, project)?.current;
+  const several = names.length > 1;
+  const current = several ? null : poolForProject(pool, first)?.current;
 
   // Every account that may take turns is confirmed as the user's own first,
   // whether or not switching is on yet.
   const save = async () => {
     const ids = ticked;
     const write = async () => {
-      if (await setClaudeAccountChoice(project, { kind: "list", ids })) close();
+      const changed = await setClaudeAccountChoice(names, { kind: "list", ids });
+      if (changed.length === names.length) close();
     };
     const unconfirmed = unconfirmedAccounts(pool, ids);
     if (unconfirmed.length > 0) {
@@ -87,10 +89,10 @@ export function ClaudeAccountPoolDialog() {
       zIndexClassName="z-[55]"
       contentClassName="w-[480px] max-w-[92vw] rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-xl"
     >
-      <h3 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Claude accounts for {name}</h3>
+      <h3 className="mb-1 text-[15px] font-semibold text-[var(--text-primary)]">Claude accounts for {projectsText(names, projects)}</h3>
       <p className="mb-3 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
-        New sessions start on the first ticked account that is under 90% of its 5-hour and weekly limits. This
-        project only uses the accounts ticked here, up to {max}.
+        New sessions start on the first ticked account that is under 90% of its 5-hour and weekly limits.{" "}
+        {several ? "These projects only use" : "This project only uses"} the accounts ticked here, up to {max}.
       </p>
       <div className="mb-3 divide-y divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]">
         {rows.map((id) => {
