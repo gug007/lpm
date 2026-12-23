@@ -1,3 +1,4 @@
+import { STACK_PROBLEMS } from "./problems";
 import type { StackCopy } from "./types";
 
 export const BACKEND_STACKS: StackCopy[] = [
@@ -115,6 +116,7 @@ export const BACKEND_STACKS: StackCopy[] = [
   test: dotnet test
   migrate: dotnet ef database update`,
     keywords: ["run asp.net core locally", "dotnet watch run", "launchsettings port", "dotnet hot reload"],
+    problems: STACK_PROBLEMS.dotnet,
   },
   {
     slug: "phoenix",

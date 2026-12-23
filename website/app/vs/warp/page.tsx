@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CodeBlock } from "@/components/config/code-block";
 import { DemoSection } from "@/components/home/demo";
+import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
@@ -34,9 +35,6 @@ const PATH = vsPath("warp");
 const TITLE = "Warp Alternatives for Mac, Windows & Linux (Free)";
 const DESCRIPTION =
   "Five free, open-source Warp alternatives, and how lpm differs: it finds your dev servers, starts them together, and gives Claude Code and Codex a tab each.";
-
-const LINK =
-  "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
 
 const TAB_CONFIG = `name = "Shop"
 
@@ -143,7 +141,7 @@ export default function LpmVsWarpPage() {
           For a terminal without AI, try Ghostty on a Mac or Linux, Windows
           Terminal on a PC, or WezTerm if you move between them. All three are
           free.{" "}
-          <a href="#alternatives" className={LINK}>
+          <a href="#alternatives" className={MUTED_LINK}>
             Each is described below
           </a>
           .

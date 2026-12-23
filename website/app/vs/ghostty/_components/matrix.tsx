@@ -1,9 +1,9 @@
 import Link from "next/link";
+import { MUTED_LINK } from "@/components/prose";
 import { FeatureMatrix, type MatrixRow } from "@/components/vs/feature-matrix";
 import { vsPath } from "@/lib/links";
 
-const LINK =
-  "font-medium underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
+const LINK = `font-medium ${MUTED_LINK}`;
 
 const ROWS: MatrixRow[] = [
   {

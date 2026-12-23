@@ -251,8 +251,6 @@ export const WARP_FACTS = {
       label: "the Warp repository",
     },
   ],
-  platforms: "macOS, Windows, Linux",
-  price: "$0 for the terminal, AI plans from $20 a month",
   cheapestPlan: "$20 a month",
   license: "AGPL-3.0, with its interface crates under MIT",
 } satisfies RivalFacts;
@@ -281,8 +279,6 @@ export const GHOSTTY_FACTS = {
       label: "the Ghostty repository",
     },
   ],
-  platforms: "macOS, Linux",
-  price: "$0",
   license: "MIT",
   latestRelease: "1.4.0 on October 27, 2026",
 } satisfies RivalFacts;

@@ -1,16 +1,7 @@
 import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
-import { TERMINALS, type MacTerminal } from "./terminals-data";
+import { COLUMNS, TERMINALS } from "./terminals-data";
 import { TerminalTableMobile } from "./terminal-table-mobile";
-
-export const COLUMNS: { key: keyof MacTerminal; label: string }[] = [
-  { key: "bestFor", label: "Best for" },
-  { key: "tabsAndSplits", label: "Tabs and splits" },
-  { key: "devServers", label: "Your dev servers" },
-  { key: "agents", label: "Claude Code and Codex" },
-  { key: "alsoOn", label: "Also runs on" },
-  { key: "price", label: "Price" },
-];
 
 export default function TerminalTable() {
   return (
@@ -79,7 +70,7 @@ export default function TerminalTable() {
           </table>
         </div>
 
-        <TerminalTableMobile columns={COLUMNS} />
+        <TerminalTableMobile />
       </div>
     </section>
   );

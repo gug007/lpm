@@ -1,4 +1,7 @@
+import { docsPath } from "./docs-path";
 import { DOCS_PATH } from "./links";
+
+export { docsPath };
 
 type DocsPageEntry = {
   slug: string;
@@ -309,8 +312,6 @@ export type DocsGroup = { title: string; pages: readonly DocsPage[] };
 
 export const DOCS_GROUPS: readonly DocsGroup[] = GROUPS;
 export const DOCS_PAGES: readonly DocsPage[] = DOCS_GROUPS.flatMap((group) => group.pages);
-
-export const docsPath = (slug: DocsSlug): string => `${DOCS_PATH}/${slug}`;
 
 // Every docs page is served as Markdown too: /docs/services at
 // /docs/services.md, and /docs at /docs.md.

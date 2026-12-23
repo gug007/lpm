@@ -3,7 +3,6 @@ import { TERMINAL_TURNS, type Kind, type Tone } from "@/components/home/chat-vie
 import { ChatViewWindow } from "@/components/home/chat-view-window";
 
 type Props = {
-  turn1: number;
   turn2: number;
   busy: boolean;
 };
@@ -24,9 +23,9 @@ const KIND: Record<Kind, string> = {
 
 const MONO = "font-mono text-[11px] leading-[1.55] sm:text-xs";
 
-export const ChatViewTerminal = memo(function ChatViewTerminal({ turn1, turn2, busy }: Props) {
+export const ChatViewTerminal = memo(function ChatViewTerminal({ turn2, busy }: Props) {
   const lines = [
-    ...TERMINAL_TURNS[0].slice(0, turn1 + 1).flat(),
+    ...TERMINAL_TURNS[0].flat(),
     ...TERMINAL_TURNS[1].slice(0, turn2 + 1).flat(),
   ];
   return (

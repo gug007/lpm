@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DemoSection } from "@/components/home/demo";
+import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
@@ -34,9 +35,6 @@ const PATH = vsPath("t3-code");
 const TITLE = "T3 Code Alternative: lpm vs T3 Code Compared";
 const DESCRIPTION =
   "T3 Code puts Claude Code and Codex in chat threads. lpm runs them in their own terminal, adds a chat view, and starts your dev servers. Both are free.";
-
-const LINK =
-  "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -141,7 +139,7 @@ export default function LpmVsT3CodePage() {
           That shows in small things. When you ask Claude Code in lpm to fix a
           page, the page is already up on its port, because Start brought the
           servers up with it. If you&apos;d rather read than watch a terminal,{" "}
-          <Link href={CHAT_VIEW_PATH} className={LINK}>
+          <Link href={CHAT_VIEW_PATH} className={MUTED_LINK}>
             the chat view
           </Link>{" "}
           shows the same session with a button to copy each answer.

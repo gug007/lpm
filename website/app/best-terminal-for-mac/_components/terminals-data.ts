@@ -1,4 +1,4 @@
-import { WARP_FACTS } from "@/lib/rival-facts";
+import { GHOSTTY_FACTS, WARP_FACTS } from "@/lib/rival-facts";
 import { vsPath } from "@/lib/links";
 
 export type MacTerminal = {
@@ -13,6 +13,15 @@ export type MacTerminal = {
   price: string;
   compareHref?: string;
 };
+
+export const COLUMNS: { key: keyof MacTerminal; label: string }[] = [
+  { key: "bestFor", label: "Best for" },
+  { key: "tabsAndSplits", label: "Tabs and splits" },
+  { key: "devServers", label: "Your dev servers" },
+  { key: "agents", label: "Claude Code and Codex" },
+  { key: "alsoOn", label: "Also runs on" },
+  { key: "price", label: "Price" },
+];
 
 export const TERMINALS: MacTerminal[] = [
   {
@@ -37,7 +46,7 @@ export const TERMINALS: MacTerminal[] = [
     devServers: "You type the commands",
     agents: "A notification, if the agent sends one",
     alsoOn: "Linux",
-    price: "Free, open source (MIT)",
+    price: `Free, open source (${GHOSTTY_FACTS.license})`,
     compareHref: vsPath("ghostty"),
   },
   {

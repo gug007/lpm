@@ -39,7 +39,7 @@ import {
   PHONE_APP_LABEL,
   PHONE_APP_NAME,
 } from "@/lib/app-facts";
-import { docsPath } from "@/lib/docs-pages";
+import { docsPath } from "@/lib/docs-path";
 import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
@@ -72,10 +72,8 @@ export type IndexItem = {
   keys?: string;
 };
 
-export type IndexGroupId = "run" | "agents" | "monitor" | "ship" | "devices";
-
 export type IndexGroup = {
-  id: IndexGroupId;
+  id: string;
   icon: LucideIcon;
   title: string;
   blurb: string;

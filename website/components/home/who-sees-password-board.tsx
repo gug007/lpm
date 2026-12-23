@@ -1,4 +1,4 @@
-import { HOLDERS, MODES, holds } from "./who-sees-password-data";
+import { HOLDERS, MODES, MODE_TONE, holds } from "./who-sees-password-data";
 import { WhoSeesPasswordRow } from "./who-sees-password-row";
 
 // Both answers side by side: the point is the comparison, so neither one waits
@@ -15,11 +15,11 @@ export function WhoSeesPasswordBoard() {
             >
               Who gets your password
             </th>
-            {MODES.map(({ mode, label, count }) => (
+            {MODES.map(({ mode, label }) => (
               <th key={mode} scope="col" className="px-1.5 py-4 align-top font-normal sm:px-4 sm:py-5 sm:align-middle">
                 <span className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:items-center sm:gap-3 sm:text-left">
                   <span
-                    className={`text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${count}`}
+                    className={`text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${MODE_TONE[mode].text}`}
                   >
                     {HOLDERS.filter((h) => holds(h.status[mode].tone)).length}
                   </span>

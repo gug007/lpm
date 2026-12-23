@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DemoSection } from "@/components/home/demo";
+import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
@@ -34,9 +35,6 @@ const PATH = vsPath("ghostty");
 const TITLE = "Ghostty Alternatives for Windows, Mac & Linux";
 const DESCRIPTION =
   "Ghostty has no Windows version yet. What to use there today, and what lpm adds on any system: dev servers started together and a tab for every AI agent.";
-
-const LINK =
-  "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -135,18 +133,18 @@ export default function LpmVsGhosttyPage() {
           No. Ghostty runs on macOS and Linux, and Windows is planned with no
           date given. On a PC, Windows Terminal, WezTerm and Alacritty are the
           nearest terminals.{" "}
-          <a href="#windows" className={LINK}>
+          <a href="#windows" className={MUTED_LINK}>
             A line on each is below
           </a>
           .
         </p>
         <p>
           lpm also runs on{" "}
-          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
             Windows 11
           </Link>{" "}
           and{" "}
-          <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+          <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
             64-bit Linux
           </Link>
           , both in beta, but it&apos;s a different kind of app. Ghostty gives

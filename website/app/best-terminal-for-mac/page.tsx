@@ -11,6 +11,7 @@ import {
   PROJECT_SIDEBAR_PATH,
   vsPath,
 } from "@/lib/links";
+import { checkedLabel } from "@/lib/rival-facts";
 import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
 import Benefits from "./_components/benefits";
 import Cta from "./_components/cta";
@@ -24,6 +25,7 @@ import WhyMac from "./_components/why-mac";
 import Workflows from "./_components/workflows";
 import { MAC_TERMINAL_DEMO } from "./_components/demo-tour";
 
+const CHECKED = "2026-12-23";
 const TITLE = "Best Terminal for Mac (2026): 8 Free Apps Compared";
 const DESCRIPTION =
   "Ghostty, iTerm2, Warp, WezTerm, Kitty, Alacritty, Terminal.app and lpm compared: who each suits, what it costs, and the free Mac terminal that runs projects.";
@@ -87,8 +89,8 @@ export default function BestTerminalForMacPage() {
       <TerminalTable />
       <TerminalReviews />
       <ComparisonBasis
-        reviewed="December 23, 2026"
-        reviewedIso="2026-12-23"
+        reviewed={checkedLabel(CHECKED)}
+        reviewedIso={CHECKED}
         sources={[
           { href: "https://ghostty.org/docs/about", label: "Ghostty" },
           {

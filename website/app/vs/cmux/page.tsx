@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/config/code-block";
 import { DemoSection } from "@/components/home/demo";
+import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
@@ -75,9 +76,6 @@ export const metadata: Metadata = {
 };
 
 const QUICK_ANSWER_QUESTION = "Is there a cmux for Windows or Linux?";
-
-const LINK =
-  "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
 
 const VERDICT_CARDS: [VerdictCard, VerdictCard, VerdictCard] = [
   {
@@ -175,11 +173,11 @@ export default function LpmVsCmuxPage() {
           <>
             There is no cmux for Windows or Linux: it runs only on a Mac. lpm
             runs on{" "}
-            <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+            <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
               Windows 11
             </Link>
             ,{" "}
-            <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+            <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
               Linux
             </Link>{" "}
             and macOS. It gives Claude Code and Codex a tab each and starts the
@@ -198,11 +196,11 @@ export default function LpmVsCmuxPage() {
           No. cmux is a native Swift and AppKit app, and its own FAQ says macOS
           only, for now. It can open a workspace on a Linux machine over cmux
           ssh, but the app itself needs a Mac. lpm has a beta for{" "}
-          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
             Windows 11 x64
           </Link>{" "}
           and one for{" "}
-          <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+          <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
             x86-64 Linux
           </Link>
           . Each Claude Code or Codex agent gets the same project there as on a

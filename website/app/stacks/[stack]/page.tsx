@@ -119,7 +119,7 @@ export default async function StackPage({ params }: Props) {
         jumpLabel="See what lpm writes"
       />
       <DetectedConfig stack={stack} />
-      {stack.problems.length > 0 && (
+      {stack.problems && (
         <StackProblems name={stack.name} problems={stack.problems} />
       )}
       <StackNextSteps stack={stack} />

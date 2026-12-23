@@ -1,5 +1,10 @@
 import type { DownloadPlatform } from "@/lib/downloads";
-import { APP_STORE_URL, PLAY_STORE_URL, RELEASES_URL } from "@/lib/links";
+import {
+  APP_STORE_URL,
+  PLAY_STORE_URL,
+  RELEASES_URL,
+  type VsSlug,
+} from "@/lib/links";
 
 declare global {
   interface Window {
@@ -87,22 +92,7 @@ export type DownloadSource =
   | "mobile-hero"
   | "mobile-cta"
   | "watch-cta"
-  | "vs-hub-hero"
-  | "vs-hub-cta"
-  | "vs-tmux-hero"
-  | "vs-tmux-cta"
-  | "vs-iterm2-hero"
-  | "vs-iterm2-cta"
-  | "vs-cmux-hero"
-  | "vs-cmux-cta"
-  | "vs-conductor-hero"
-  | "vs-conductor-cta"
-  | "vs-warp-hero"
-  | "vs-warp-cta"
-  | "vs-ghostty-hero"
-  | "vs-ghostty-cta"
-  | "vs-t3-code-hero"
-  | "vs-t3-code-cta"
+  | `vs-${VsSlug | "hub"}-${"hero" | "cta"}`
   | "conductor-alts-hero"
   | "conductor-alts-cta"
   | "vs-compose-hero"

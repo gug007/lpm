@@ -1,4 +1,8 @@
+import { MUTED_LINK } from "@/components/prose";
 import { SectionHeader } from "@/components/section-header";
+import { checkedLabel } from "@/lib/rival-facts";
+
+const CHECKED = "2026-12-23";
 
 const CLIS = [
   {
@@ -73,11 +77,11 @@ export default function CopyCommand() {
                   href={source}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+                  className={MUTED_LINK}
                 >
                   {name}&apos;s command list
                 </a>
-                , checked December 23, 2026.
+                , checked <time dateTime={CHECKED}>{checkedLabel(CHECKED)}</time>.
               </p>
             </div>
           ))}

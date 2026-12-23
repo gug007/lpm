@@ -8,8 +8,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     question: "Is Warp open source?",
-    answer:
-      "Yes. Warp opened its client in April 2026 under AGPL-3.0, with its interface crates under MIT. lpm is MIT throughout, phone app included.",
+    answer: `Yes. Warp opened its client in April 2026 under ${WARP_FACTS.license}. lpm is MIT throughout, phone app included.`,
   },
   {
     question: "Is there a Warp alternative for Windows?",

@@ -6,6 +6,7 @@ import { RelatedPages } from "@/components/related-pages";
 import { Cta } from "@/components/vs/cta";
 import { Faq } from "@/components/vs/faq";
 import { QuickAnswer } from "@/components/vs/quick-answer";
+import { COMPARE_LABELS } from "@/lib/footer-links";
 import {
   AI_AGENTS_PATH,
   BEST_TERMINAL_MAC_PATH,
@@ -15,6 +16,7 @@ import {
   VS_BASE_PATH,
   WORKTREE_AGENTS_PATH,
   vsPath,
+  type VsSlug,
 } from "@/lib/links";
 import {
   breadcrumbJsonLd,
@@ -75,6 +77,24 @@ compose.yaml    services:
                   web: bin/rails server
                   css: bin/rails tailwindcss:watch`;
 
+// Each comparison page, in the order a search engine is given them.
+const PAGES: Record<VsSlug, string> = {
+  iterm2:
+    "Terminal tabs and profiles against starting the whole project at once.",
+  ghostty:
+    "What to use on Windows, where Ghostty doesn't run, and what lpm adds beside it.",
+  warp:
+    "Free alternatives to Warp, and a project that starts without a tab config.",
+  tmux:
+    "Panes without a .tmux.conf, and what tmux still does that lpm does not.",
+  cmux:
+    "Two desktop apps built for coding agents, compared row by row.",
+  conductor:
+    "A workspace per agent on a Mac, against a checkout per agent with its services, on any desktop.",
+  "t3-code":
+    "Agents in chat threads, against the agent's own terminal with a chat view.",
+};
+
 const structuredData = [
   webPageJsonLd({
     title: TITLE,
@@ -93,50 +113,13 @@ const structuredData = [
     { name: "Home", path: "/" },
     { name: "Compare", path: VS_BASE_PATH },
   ]),
-  itemListJsonLd([
-    {
-      name: "lpm vs iTerm2",
-      path: vsPath("iterm2"),
-      description:
-        "Terminal tabs and profiles against starting the whole project at once.",
-    },
-    {
-      name: "lpm vs Ghostty",
-      path: vsPath("ghostty"),
-      description:
-        "What to use on Windows, where Ghostty doesn't run, and what lpm adds beside it.",
-    },
-    {
-      name: "lpm vs Warp",
-      path: vsPath("warp"),
-      description:
-        "Free alternatives to Warp, and a project that starts without a tab config.",
-    },
-    {
-      name: "lpm vs tmux",
-      path: vsPath("tmux"),
-      description:
-        "Panes without a .tmux.conf, and what tmux still does that lpm does not.",
-    },
-    {
-      name: "lpm vs cmux",
-      path: vsPath("cmux"),
-      description:
-        "Two desktop apps built for coding agents, compared row by row.",
-    },
-    {
-      name: "lpm vs Conductor",
-      path: vsPath("conductor"),
-      description:
-        "A workspace per agent on a Mac, against a checkout per agent with its services, on any desktop.",
-    },
-    {
-      name: "lpm vs T3 Code",
-      path: vsPath("t3-code"),
-      description:
-        "Agents in chat threads, against the agent's own terminal with a chat view.",
-    },
-  ]),
+  itemListJsonLd(
+    (Object.keys(PAGES) as VsSlug[]).map((slug) => ({
+      name: `lpm vs ${COMPARE_LABELS[slug]}`,
+      path: vsPath(slug),
+      description: PAGES[slug],
+    })),
+  ),
 ];
 
 export default function ComparisonsHubPage() {

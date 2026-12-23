@@ -1,10 +1,8 @@
 import Link from "next/link";
+import { MUTED_LINK } from "@/components/prose";
 import { SectionHeader } from "@/components/section-header";
 import { AI_AGENTS_PATH } from "@/lib/links";
 import { TERMINALS } from "./terminals-data";
-
-const LINK =
-  "underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
 
 export default function TerminalReviews() {
   return (
@@ -41,7 +39,7 @@ export default function TerminalReviews() {
               {compareHref && (
                 <Link
                   href={compareHref}
-                  className={`mt-3 inline-block text-sm font-medium text-gray-600 dark:text-gray-400 ${LINK}`}
+                  className={`mt-3 inline-block text-sm font-medium text-gray-600 dark:text-gray-400 ${MUTED_LINK}`}
                 >
                   lpm and {name} compared
                 </Link>
@@ -52,7 +50,7 @@ export default function TerminalReviews() {
 
         <p className="mt-6 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
           If coding agents are the reason you&apos;re looking, read{" "}
-          <Link href={AI_AGENTS_PATH} className={LINK}>
+          <Link href={AI_AGENTS_PATH} className={MUTED_LINK}>
             the best terminal for Claude Code and Codex
           </Link>{" "}
           next.

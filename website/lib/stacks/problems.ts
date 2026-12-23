@@ -8,7 +8,7 @@ export type StackProblem = {
   fix?: string;
 };
 
-export const STACK_PROBLEMS: Record<string, StackProblem[]> = {
+export const STACK_PROBLEMS = {
   fastapi: [
     {
       title: "uvicorn can't find your app module",
@@ -168,4 +168,4 @@ export const STACK_PROBLEMS: Record<string, StackProblem[]> = {
       fix: "dotnet watch --non-interactive run",
     },
   ],
-};
+} satisfies Record<string, StackProblem[]>;

@@ -25,6 +25,7 @@ export type StackCopy = {
   copies: string;
   actions: string;
   keywords: string[];
+  problems?: StackProblem[];
 };
 
 export type DetectedService = {
@@ -40,4 +41,4 @@ export type Detected = {
   yaml: string;
 };
 
-export type Stack = StackCopy & Detected & { problems: StackProblem[] };
+export type Stack = StackCopy & Detected;

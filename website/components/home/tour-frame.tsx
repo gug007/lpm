@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { PlayGlyph } from "@/components/play-glyph";
 import { OVERVIEW_LESSON } from "./lesson-data";
 
 // A frame of the tour with a play mark, so its button reads as a video. The
@@ -18,9 +19,7 @@ export function TourFrame() {
       />
       <span className="absolute inset-0 grid place-items-center bg-gray-900/20 transition-colors duration-200 group-hover:bg-gray-900/10">
         <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-gray-900 shadow-sm">
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
-            <path d="M8 5.5v13l11-6.5z" />
-          </svg>
+          <PlayGlyph className="h-3.5 w-3.5" />
         </span>
       </span>
     </span>

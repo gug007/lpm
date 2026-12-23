@@ -8,23 +8,13 @@ import type { FooterLink } from "@/lib/footer-links";
 type Props = {
   heading: string;
   links: FooterLink[];
-  headingClassName: string;
   linkClassName: string;
-  listClassName: string;
-  className?: string;
 };
 
 // On a phone the footer's link lists run to two screens, so each group folds
 // under its heading there. The links stay in the page either way, and from sm
 // up the group is the plain open list it always was.
-export function FooterGroup({
-  heading,
-  links,
-  headingClassName,
-  linkClassName,
-  listClassName,
-  className = "",
-}: Props) {
+export function FooterGroup({ heading, links, linkClassName }: Props) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const headingId = useId();
@@ -32,11 +22,9 @@ export function FooterGroup({
   return (
     <nav
       aria-label={heading}
-      className={`max-sm:border-b max-sm:border-gray-200 max-sm:dark:border-gray-800 ${className}`}
+      className="max-sm:border-b max-sm:border-gray-200 max-sm:dark:border-gray-800"
     >
-      <div
-        className={`relative max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:justify-between max-sm:gap-3 ${headingClassName}`}
-      >
+      <div className="relative text-sm font-semibold text-gray-900 max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:justify-between max-sm:gap-3 dark:text-white">
         <h2 id={headingId}>{heading}</h2>
         <button
           type="button"
@@ -55,7 +43,7 @@ export function FooterGroup({
       </div>
       <ul
         id={listId}
-        className={`${open ? "max-sm:pb-4" : "max-sm:hidden"} ${listClassName}`}
+        className={`space-y-0.5 sm:mt-3 ${open ? "max-sm:pb-4" : "max-sm:hidden"}`}
       >
         {links.map((link) => (
           <li key={link.href}>

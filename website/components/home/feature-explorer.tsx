@@ -1,17 +1,18 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { FEATURE_INDEX, type IndexGroupId } from "./feature-index-data";
+import { TAB_KEY_STEP } from "@/lib/tab-keys";
+import { FEATURE_INDEX } from "./feature-index-data";
 import { FeatureExplorerPanel } from "./feature-explorer-panel";
 import { FeatureExplorerTab } from "./feature-explorer-tab";
 
 export function FeatureExplorer() {
-  const [active, setActive] = useState<IndexGroupId>(FEATURE_INDEX[0].id);
+  const [active, setActive] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function choose(index: number) {
-    setActive(FEATURE_INDEX[index].id);
+    setActive(index);
     const tab = tabs.current[index];
     if (!tab || !bar.current) return;
     bar.current.scrollTo({
@@ -20,13 +21,7 @@ export function FeatureExplorer() {
   }
 
   function move(event: KeyboardEvent, index: number) {
-    const last = FEATURE_INDEX.length - 1;
-    const next = {
-      ArrowRight: index === last ? 0 : index + 1,
-      ArrowLeft: index === 0 ? last : index - 1,
-      Home: 0,
-      End: last,
-    }[event.key];
+    const next = TAB_KEY_STEP[event.key]?.(index, FEATURE_INDEX.length);
     if (next === undefined) return;
     event.preventDefault();
     choose(next);
@@ -48,17 +43,17 @@ export function FeatureExplorer() {
               tabs.current[index] = tab;
             }}
             group={group}
-            selected={group.id === active}
+            selected={index === active}
             onSelect={() => choose(index)}
             onKeyDown={(event) => move(event, index)}
           />
         ))}
       </div>
-      {FEATURE_INDEX.map((group) => (
+      {FEATURE_INDEX.map((group, index) => (
         <FeatureExplorerPanel
           key={group.id}
           group={group}
-          active={group.id === active}
+          active={index === active}
         />
       ))}
     </div>

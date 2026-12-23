@@ -77,10 +77,21 @@ export const HOLDERS: Holder[] = [
   },
 ];
 
-export const MODES: { mode: Mode; label: string; count: string }[] = [
-  { mode: "lpm", label: "With lpm", count: "text-green-700 dark:text-green-400" },
-  { mode: "paste", label: "Pasted in the chat", count: "text-orange-700 dark:text-orange-400" },
+export const MODES: { mode: Mode; label: string }[] = [
+  { mode: "lpm", label: "With lpm" },
+  { mode: "paste", label: "Pasted in the chat" },
 ];
+
+export const MODE_TONE: Record<Mode, { text: string; dot: string }> = {
+  lpm: {
+    text: "text-green-700 dark:text-green-400",
+    dot: "bg-green-100 dark:bg-green-400/15",
+  },
+  paste: {
+    text: "text-orange-700 dark:text-orange-400",
+    dot: "bg-orange-100 dark:bg-orange-400/15",
+  },
+};
 
 export function holds(tone: Tone): boolean {
   return tone === "sees" || tone === "locked";

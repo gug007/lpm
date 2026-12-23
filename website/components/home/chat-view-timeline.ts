@@ -6,9 +6,8 @@ export type ChatLayer = "away" | "lifted" | "down";
 export type Frame = {
   step: number;
   chatDraft: string;
-  // How far each turn has got: -1 not asked, 0 the prompt, then one per step
-  // and the reply.
-  turn1: number;
+  // How far the second turn has got: -1 not asked, 0 the prompt, then one per
+  // step and the reply. The first is finished throughout.
   turn2: number;
   busy: boolean;
   tilt: boolean;
@@ -25,13 +24,10 @@ export type Frame = {
   fade: boolean;
 };
 
-const FIRST_TURN = CHAT_TURNS[0];
-
 // The first run is already on screen, so the window never opens empty.
 const START: Frame = {
   step: 0,
   chatDraft: "",
-  turn1: FIRST_TURN.steps.length + 1,
   turn2: -1,
   busy: false,
   tilt: false,

@@ -43,11 +43,7 @@ export function ChatViewStage({ frame, ripple, instant }: Props) {
         }}
       >
         <div className="absolute inset-0">
-          <ChatViewTerminal
-            turn1={frame.turn1}
-            turn2={frame.turn2}
-            busy={frame.busy}
-          />
+          <ChatViewTerminal turn2={frame.turn2} busy={frame.busy} />
           <span className={`${TAG} bottom-5`} style={tag}>
             Terminal
           </span>
@@ -62,7 +58,6 @@ export function ChatViewStage({ frame, ripple, instant }: Props) {
         >
           <ChatViewChat
             draft={frame.chatDraft}
-            turn1={frame.turn1}
             turn2={frame.turn2}
             busy={frame.busy}
             focus={frame.focus}

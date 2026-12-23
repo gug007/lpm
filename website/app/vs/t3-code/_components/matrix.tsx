@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { MUTED_LINK } from "@/components/prose";
 import { FeatureMatrix, type MatrixRow } from "@/components/vs/feature-matrix";
 import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { CHAT_VIEW_PATH, CLAUDE_ACCOUNTS_PATH } from "@/lib/links";
 import { T3_CODE_FACTS } from "@/lib/rival-facts";
 
-const LINK =
-  "font-medium underline underline-offset-2 hover:text-gray-900 dark:hover:text-white";
+const LINK = `font-medium ${MUTED_LINK}`;
 
 const ROWS: MatrixRow[] = [
   {

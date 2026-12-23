@@ -13,8 +13,6 @@ import { FooterRelease } from "./footer-release";
 import { FooterSponsor } from "./footer-sponsor";
 import { TelegramIcon } from "./telegram-icon";
 
-const headingClass =
-  "text-sm font-semibold text-gray-900 dark:text-white";
 const linkClass =
   "inline-flex items-center py-1 text-[13px] leading-snug text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors duration-200";
 
@@ -37,9 +35,7 @@ export function Footer() {
               key={heading}
               heading={heading}
               links={withComparisons ? [...COMPARE_LINKS, ...links] : links}
-              headingClassName={headingClass}
               linkClassName={linkClass}
-              listClassName="space-y-0.5 sm:mt-3"
             />
           ))}
         </div>

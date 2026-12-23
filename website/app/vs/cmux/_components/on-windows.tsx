@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { MUTED_LINK } from "@/components/prose";
 import { LINUX_TERMINAL_DEVELOPERS_PATH } from "@/lib/links";
 import windowsShot from "@/public/screenshots/lpm-windows-11.png";
 
@@ -18,7 +19,7 @@ export default function OnWindows() {
           It looks the same on{" "}
           <Link
             href={LINUX_TERMINAL_DEVELOPERS_PATH}
-            className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+            className={MUTED_LINK}
           >
             Linux
           </Link>

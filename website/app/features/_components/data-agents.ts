@@ -1,6 +1,6 @@
 import { AtSign, BellRing, Bot, MessageSquareText, Radio, Slash } from "lucide-react";
 import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
-import { docsPath } from "@/lib/docs-pages";
+import { docsPath } from "@/lib/docs-path";
 import {
   AI_AGENTS_PATH,
   COPY_TEXT_PATH,
