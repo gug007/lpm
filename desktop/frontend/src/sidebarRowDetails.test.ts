@@ -119,7 +119,7 @@ describe("links", () => {
 describe("open agents", () => {
   it("counts them once there is one", () => {
     const builtIns = { alert: false, status: false, origin: false };
-    const agents = ["a", "b"].map((terminalId) => ({ terminalId, title: terminalId, pinned: false, reports: true }));
+    const agents = ["a", "b"].map((terminalId) => ({ terminalId, title: terminalId, pinned: false, reports: true, scheduled: false }));
     expect(detailShows("agents", { agents: [] }, builtIns, DEFAULT_ROW_LAYOUT)).toBe(false);
     expect(detailText("agents", { agents }, builtIns, DEFAULT_ROW_LAYOUT)).toBe("2 agents");
   });
