@@ -5,5 +5,5 @@ const WORD = /(?:\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\$\([^()]*\)|\S)+/g;
 // The words of a command as they're written, quotes and all, so joining them
 // back gives a command that runs the same.
 export function commandWords(command: string | undefined): string[] {
-  return (command ?? "").match(WORD) ?? [];
+  return command?.match(WORD) ?? [];
 }

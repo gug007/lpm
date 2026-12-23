@@ -6,11 +6,7 @@
 // (`codex resume` would double-write the live rollout); the fork's real id
 // arrives later through the SessionStart hook -> `agent-session` event, the
 // same after-the-fact upgrade a normal Codex launch uses.
-import { buildClaudeResumeCmd } from "./agentSession";
-import { commandWords } from "./commandWords";
-import { commandName } from "./path";
-
-const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+import { buildClaudeResumeCmd, parseAgentCommand } from "./agentSession";
 
 export interface ForkLaunch {
   cmd: string;
@@ -20,26 +16,18 @@ export interface ForkLaunch {
   resumeCmd?: string;
 }
 
-function parse(resumeCmd: string | undefined) {
-  const tokens = commandWords(resumeCmd);
-  const progIdx = tokens.findIndex((t) => !ENV_ASSIGNMENT.test(t));
-  if (progIdx === -1) return null;
-  const prog = commandName(tokens[progIdx]);
-  return { tokens, progIdx, prog };
-}
-
 export function canForkSession(resumeCmd: string | undefined): boolean {
-  const parsed = parse(resumeCmd);
+  const parsed = parseAgentCommand(resumeCmd);
   if (!parsed) return false;
-  const { tokens, progIdx, prog } = parsed;
-  if (prog === "claude") {
+  const { tokens, programIdx, program } = parsed;
+  if (program === "claude") {
     const resumeIdx = tokens.indexOf("--resume");
-    return resumeIdx > progIdx && resumeIdx + 1 < tokens.length;
+    return resumeIdx > programIdx && resumeIdx + 1 < tokens.length;
   }
   return (
-    prog === "codex" &&
-    tokens[progIdx + 1] === "resume" &&
-    progIdx + 2 < tokens.length
+    program === "codex" &&
+    tokens[programIdx + 1] === "resume" &&
+    programIdx + 2 < tokens.length
   );
 }
 
@@ -48,14 +36,14 @@ export function canForkSession(resumeCmd: string | undefined): boolean {
 // (rollouts are stored globally, not per-directory) and unforkable commands.
 export function claudeSessionIdOf(resumeCmd: string | undefined): string | null {
   if (!canForkSession(resumeCmd)) return null;
-  const { tokens, prog } = parse(resumeCmd)!;
-  if (prog !== "claude") return null;
+  const { tokens, program } = parseAgentCommand(resumeCmd)!;
+  if (program !== "claude") return null;
   return tokens[tokens.indexOf("--resume") + 1];
 }
 
 // The Claude session a fork launch branches from, or null for anything else.
 export function forkedSessionOf(cmd: string | undefined): string | null {
-  if (!parse(cmd)?.tokens.includes("--fork-session")) return null;
+  if (!parseAgentCommand(cmd)?.tokens.includes("--fork-session")) return null;
   return claudeSessionIdOf(cmd);
 }
 
@@ -68,7 +56,7 @@ export function forkedFromOf(
 ): string | undefined {
   const from = forkedSessionOf(startCmd);
   if (!from || !sessionId || from === sessionId) return undefined;
-  const tokens = parse(startCmd)!.tokens;
+  const tokens = parseAgentCommand(startCmd)!.tokens;
   const at = tokens.indexOf("--session-id");
   return at !== -1 && tokens[at + 1] === sessionId ? from : undefined;
 }
@@ -77,14 +65,14 @@ export function forkedFromOf(
 // written as that session, so it resumes like any saved one.
 export function buildForkLaunch(resumeCmd: string, written?: string): ForkLaunch | null {
   if (!canForkSession(resumeCmd)) return null;
-  const { tokens, progIdx, prog } = parse(resumeCmd)!;
-  if (prog === "claude") {
+  const { tokens, programIdx, program } = parseAgentCommand(resumeCmd)!;
+  if (program === "claude") {
     const newId = written ?? crypto.randomUUID();
     const forkedResume = buildClaudeResumeCmd(resumeCmd, newId);
     const cmd = written ? forkedResume : [...tokens, "--fork-session", "--session-id", newId].join(" ");
     return { cmd, startCmd: cmd, resumeCmd: forkedResume };
   }
   const forked = [...tokens];
-  forked[progIdx + 1] = "fork";
+  forked[programIdx + 1] = "fork";
   return { cmd: forked.join(" ") };
 }
