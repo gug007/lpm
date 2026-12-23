@@ -13,13 +13,14 @@ const secs = (d: Date) => d.getTime() / 1000;
 const NOV_1 = { from: secs(new Date(2026, 10, 1)), to: secs(new Date(2026, 10, 2)) - 1 };
 const MAR_14 = { from: secs(new Date(2027, 2, 14)), to: secs(new Date(2027, 2, 15)) - 1 };
 
+const nine: JobSchedule = { mode: "calendar", atMinutes: 540, days: [] };
+
 const iso = (at: number) => new Date(at * 1000).toISOString();
 const runs = (schedule: JobSchedule, day: { from: number; to: number }) =>
   expandSchedule(schedule, day).slots.map((s) => iso(s.at));
 
 describe("expandSchedule on a day the clocks change", () => {
   it("keeps a set time at what the clock says", () => {
-    const nine: JobSchedule = { mode: "calendar", atMinutes: 540, days: [] };
     expect(runs(nine, NOV_1)).toEqual(["2026-11-01T14:00:00.000Z"]);
     expect(runs(nine, MAR_14)).toEqual(["2027-03-14T13:00:00.000Z"]);
   });
@@ -40,6 +41,16 @@ describe("expandSchedule on a day the clocks change", () => {
     expect(runs(skipped, MAR_14)).toEqual(["2027-03-14T07:30:00.000Z"]);
   });
 
+  it("keeps runs in order when a skipped time slides past another", () => {
+    const passed: JobSchedule = { mode: "calendar", atMinutes: 150, alsoAtMinutes: [180], days: [] };
+    expect(runs(passed, MAR_14)).toEqual(["2027-03-14T07:00:00.000Z", "2027-03-14T07:30:00.000Z"]);
+  });
+
+  it("counts a cron line's skipped and set times once", () => {
+    const cron: JobSchedule = { mode: "cron", cron: "0,30 2,3 * * *" };
+    expect(runs(cron, MAR_14)).toEqual(["2027-03-14T07:00:00.000Z", "2027-03-14T07:30:00.000Z"]);
+  });
+
   it("opens and closes an interval's hours by the clock", () => {
     const limited: JobSchedule = {
       mode: "interval",
@@ -58,7 +69,6 @@ describe("expandSchedule on a day the clocks change", () => {
 
 describe("describeFirstRun on a day the clocks change", () => {
   it("names the time the schedule was set to", () => {
-    const nine: JobSchedule = { mode: "calendar", atMinutes: 540, days: [] };
     expect(describeFirstRun(nine, undefined, new Date(2026, 10, 1, 7))?.first).toMatch(/around 09:00$/);
   });
 });

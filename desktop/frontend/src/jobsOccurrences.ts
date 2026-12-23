@@ -6,6 +6,7 @@
 import { WEEKDAYS, type JobInfo, type JobSchedule, type Weekday } from "./jobsFormat";
 import { dateRuleMatches, hasDateRule } from "./jobsScheduleRules";
 import { cronRunsBetween, parseCron } from "./cronExpr";
+import { clockAt, clockTimes } from "./jobsClock";
 
 export type OccurrenceState =
   | "ran"
@@ -62,14 +63,6 @@ function startOfDay(ms: number): number {
   return d.getTime();
 }
 
-// A clock time on a day as epoch seconds, read off the clock rather than counted
-// from midnight, so a day the clocks change keeps its times. One the clock skips
-// slides an hour later and one it repeats is the first, like the scheduler's.
-function clockAt(day: number, minutes: number): number {
-  const d = new Date(day);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, minutes).getTime() / 1000;
-}
-
 // JS weeks start on Sunday; lpm's schedules and board start on Monday.
 export function weekdayOf(ms: number): Weekday {
   return WEEKDAYS[(new Date(ms).getDay() + 6) % 7];
@@ -101,16 +94,12 @@ function expandCalendar(
       ? dateRuleMatches(schedule, new Date(day))
       : runsOnDay(schedule.days, weekdayOf(day));
     if (runs) {
+      const start = clockAt(day, schedule.atMinutes);
+      const close = clockAt(day, schedule.untilMinutes ?? schedule.atMinutes);
       // An `until` before `at` would draw a backwards block; treat it as absent
       // rather than inventing a wrap into the next day.
-      const until =
-        schedule.untilMinutes !== undefined &&
-        clockAt(day, schedule.untilMinutes) > clockAt(day, schedule.atMinutes)
-          ? clockAt(day, schedule.untilMinutes)
-          : undefined;
-      const times = until === undefined ? minutes : [schedule.atMinutes];
-      // Two times can land together where the clock skips one of them.
-      for (const at of new Set(times.map((m) => clockAt(day, m)))) {
+      const until = close > start ? close : undefined;
+      for (const at of until === undefined ? clockTimes(day, minutes) : [start]) {
         if ((until ?? at) >= window.from && at <= window.to) {
           slots.push({ at, untilAt: until, approximate, count });
         }
