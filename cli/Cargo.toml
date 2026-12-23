@@ -1,6 +1,6 @@
 [package]
 name = "lpm-cli"
-version = "0.77.4"
+version = "0.77.5"
 edition = "2021"
 description = "Command-line companion for the lpm desktop app"
 

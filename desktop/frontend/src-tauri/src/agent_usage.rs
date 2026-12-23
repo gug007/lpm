@@ -2,7 +2,7 @@ use crate::agent_usage_claude::collect_claude_events;
 use crate::agent_usage_codex::collect_codex_events;
 use crate::agent_usage_detail::{DailyProjectUsage, DailyProjects, PreviousUsage};
 use crate::config;
-use chrono::{DateTime, Duration, Local, TimeZone};
+use chrono::{DateTime, Duration, Local};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -320,11 +320,7 @@ fn previous_cutoff(days: i64) -> Result<Option<i64>, String> {
 
 fn day_start(days_ago: i64) -> Result<i64, String> {
     let start_date = Local::now().date_naive() - Duration::days(days_ago);
-    let start = start_date
-        .and_hms_opt(0, 0, 0)
-        .and_then(|value| Local.from_local_datetime(&value).earliest())
-        .ok_or_else(|| "could not resolve local date".to_string())?;
-    Ok(start.timestamp_millis())
+    Ok(crate::localday::midnight(start_date)?.timestamp_millis())
 }
 
 fn local_date(timestamp: i64) -> String {

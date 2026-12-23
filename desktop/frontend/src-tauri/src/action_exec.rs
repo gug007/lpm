@@ -174,6 +174,17 @@ fn strip_ansi(s: &str) -> String {
     strip_ansi_keeping(s, |c| !c.is_control())
 }
 
+/// One printed line without colour codes, cursor moves or what a spinner drew over.
+pub(crate) fn plain_line(line: &str) -> String {
+    let line = match line.trim_end_matches('\r').rsplit_once('\r') {
+        Some((_, last)) => last,
+        None => line,
+    };
+    strip_ansi_keeping(line, |c| c == '\t' || !c.is_control())
+        .trim_end()
+        .to_string()
+}
+
 /// `s` without escape sequences, keeping only the other characters `keep` accepts.
 pub(crate) fn strip_ansi_keeping(s: &str, keep: impl Fn(char) -> bool) -> String {
     let mut out = String::with_capacity(s.len());

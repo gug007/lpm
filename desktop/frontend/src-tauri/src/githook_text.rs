@@ -2,7 +2,7 @@
 // what it found ("eslint · 3 errors in src/billing.ts") for the tools commit
 // hooks usually run: lint-staged, the pre-commit framework, eslint, tsc, ruff,
 // prettier. Anything else gets its first line that reads as an error.
-use crate::action_exec::{clip, strip_ansi_keeping};
+use crate::action_exec::{clip, plain_line};
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -14,17 +14,6 @@ const TOOLS_NAMED: usize = 2;
 
 fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pattern).expect("valid pattern"))
-}
-
-/// One line without colour codes, cursor moves or what a spinner drew over.
-fn plain_line(line: &str) -> String {
-    let line = match line.trim_end_matches('\r').rsplit_once('\r') {
-        Some((_, last)) => last,
-        None => line,
-    };
-    strip_ansi_keeping(line, |c| c == '\t' || !c.is_control())
-        .trim_end()
-        .to_string()
 }
 
 /// The output as it reads in a terminal: no colours or spinner frames, no runs

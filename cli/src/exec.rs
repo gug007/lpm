@@ -130,12 +130,13 @@ fn run_here(
 ) -> Result<Value, RunError> {
     let text = |key: &str| value[key].as_str().unwrap_or_default().to_string();
     let (shell, cwd) = (text("shell"), text("cwd"));
+    let shows = value["output"].as_u64().map(|bytes| bytes as usize);
     output.runs_on(THIS_ONE);
     if value["setup"].is_object() {
-        conn = exec_here::set_up(conn, &shell, &value["setup"], output)?;
+        conn = exec_here::set_up(conn, &shell, &value["setup"], output, shows)?;
     }
     output.say(&format!("Running on this computer, in {cwd}"));
-    let code = exec_here::run(&mut conn, &shell, Path::new(&cwd), line, output)?;
+    let code = exec_here::run(&mut conn, &shell, Path::new(&cwd), line, output, shows)?;
     value["machine"] = json!(THIS_ONE);
     value["code"] = json!(code);
     let reply = statussock::read_reply(conn, |p| output.line(p));

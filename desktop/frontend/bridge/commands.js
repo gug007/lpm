@@ -1953,6 +1953,12 @@ export function SetWorkSparing(project, on) {
 export function StopWork(project, ids) {
   return invoke("stop_work", { project, ids });
 }
+export function WorkHistory(project, period) {
+  return invoke("work_history", { project, period });
+}
+export function WorkOutput(project, id) {
+  return invoke("work_output", { project, id });
+}
 export function PeerAgentAnswer(id, decision) {
   return invoke("peer_agent_answer", { id, decision });
 }

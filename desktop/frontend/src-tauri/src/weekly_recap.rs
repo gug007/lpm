@@ -4,10 +4,11 @@
 //! week, so only these numbers travel.
 use crate::agent_activity::{collect_activity, local_date, Activity};
 use crate::agent_usage::{collect_usage_events, ProjectMatcher, UsageEvent};
+use crate::localday::midnight;
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
 use crate::weekly_recap_git::{repo_keys, user_commits, RecapCommit};
-use chrono::{DateTime, Local, NaiveDate, TimeZone};
+use chrono::{DateTime, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use tauri::Manager;
@@ -65,12 +66,6 @@ pub struct WeeklyRecap {
     /// Paired computers that couldn't add their week.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) missing: Vec<String>,
-}
-
-fn midnight(date: NaiveDate) -> Result<DateTime<Local>, String> {
-    date.and_hms_opt(0, 0, 0)
-        .and_then(|value| Local.from_local_datetime(&value).earliest())
-        .ok_or_else(|| "could not resolve local date".to_string())
 }
 
 struct Bounds {

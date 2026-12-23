@@ -2,11 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExternalLink, LoaderCircle } from "lucide-react";
 import { CheckFailedLog } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
-import { isFailureLine } from "../checkLog";
+import { FAILURE_TEXT, isFailureLine, LOG_TEXT } from "../checkLog";
 import type { CheckFailedLog as FailedLog, PrCheck } from "../types";
-
-// Mixed toward the terminal's own text, so it reads on a light or dark terminal theme.
-const FAILURE_TEXT = "text-[color-mix(in_srgb,var(--accent-red)_70%,var(--terminal-fg))]";
 
 type Reading = { kind: "loading" } | { kind: "error"; message: string } | { kind: "loaded"; log: FailedLog };
 
@@ -80,7 +77,7 @@ export function CheckLogPanel({
           <pre
             ref={scroller}
             aria-label={`Log of ${reading.log.step}`}
-            className="max-h-56 select-text overflow-auto bg-[var(--terminal-bg)] px-2.5 py-1.5 font-mono text-[10.5px] leading-[1.45] text-[color-mix(in_srgb,var(--terminal-fg)_85%,var(--terminal-bg))]"
+            className={`max-h-56 select-text overflow-auto bg-[var(--terminal-bg)] px-2.5 py-1.5 font-mono text-[10.5px] leading-[1.45] ${LOG_TEXT}`}
           >
             {reading.log.lines.map((line, i) => (
               <div key={i} className={isFailureLine(line) ? FAILURE_TEXT : undefined}>

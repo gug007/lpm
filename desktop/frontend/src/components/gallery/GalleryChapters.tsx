@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { chapterAt, type GalleryChapter } from "../../gallery/galleryModel";
-import { formatDuration } from "../mediaPreview";
+import { clock } from "../mediaPreview";
 import { DETAILS_HEADING } from "./galleryStyles";
 
 interface GalleryChaptersProps {
@@ -43,7 +43,7 @@ export function GalleryChapters({ chapters, video }: GalleryChaptersProps) {
             }`}
           >
             <span className="w-8 shrink-0 text-[11.5px] tabular-nums text-[var(--text-muted)]">
-              {formatDuration(c.at) || "0:00"}
+              {clock(c.at)}
             </span>
             <span className="min-w-0">{c.title}</span>
           </button>

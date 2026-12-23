@@ -238,9 +238,8 @@ impl Look {
     fn wait_here(&self, place: &Place, behind: impl FnMut(Option<&str>)) -> Option<Turn> {
         // With no other computer left to take it, it runs here all the same.
         let another = || self.places().iter().any(|p| p.is_another_that_can());
-        let short = || another() && crate::memroom::short();
         let wanted = || !self.over() && !place.gone();
-        HEAVY.spare_turn(&self.job.ask.command, &short, &wanted, behind)
+        HEAVY.spare_turn(&self.job.ask.command, &another, &wanted, behind)
     }
 
     /// A person's yes to running on `computer`, asked one at a time: "always" or

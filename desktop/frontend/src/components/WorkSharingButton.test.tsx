@@ -2,18 +2,23 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NO_HISTORY, type DoneCommand, type Period, type WorkHistory } from "../workHistory";
 import type { SharedWork, SharingComputer, WorkCommand } from "../workSharing";
 
 const bridge = vi.hoisted(() => ({
   rows: [] as SharingComputer[],
   waiting: [] as WorkCommand[],
   sparing: null as SharedWork["sparing"],
+  past: {} as Partial<Record<Period, WorkHistory>>,
+  finished: 0,
+  history: vi.fn(),
+  output: vi.fn(),
   list: vi.fn(),
   set: vi.fn(),
   use: vi.fn(),
   spare: vi.fn(),
   stop: vi.fn(),
-  events: new Map<string, (changed: string | null) => void>(),
+  events: new Map<string, (payload: unknown) => void>(),
   peers: null as null | ((peers: { slug: string; alias: string }[]) => void),
 }));
 vi.mock("../../bridge/commands", () => ({
@@ -22,9 +27,11 @@ vi.mock("../../bridge/commands", () => ({
   WorkSharingUse: bridge.use,
   SetWorkSparing: bridge.spare,
   StopWork: bridge.stop,
+  WorkHistory: bridge.history,
+  WorkOutput: bridge.output,
 }));
 vi.mock("../../bridge/runtime", () => ({
-  EventsOn: (name: string, cb: (changed: string | null) => void) => {
+  EventsOn: (name: string, cb: (payload: unknown) => void) => {
     bridge.events.set(name, cb);
     return () => bridge.events.delete(name);
   },
@@ -59,6 +66,26 @@ const row = (id: string, over: Partial<SharingComputer> = {}): SharingComputer =
 });
 const command = (id: number, text: string, ranMs = 0): WorkCommand => ({ id, command: text, ranMs });
 
+const done = (id: number, over: Partial<DoneCommand> = {}): DoneCommand => ({
+  id,
+  command: "npm run job",
+  on: "mini",
+  ranMs: 72_000,
+  code: 0,
+  output: true,
+  ...over,
+});
+
+const finished = (list: DoneCommand[], commands = list.length, here = 1, mini = 0): WorkHistory => ({
+  commands,
+  computers: [
+    { id: "here", workMs: here * 60_000 },
+    { id: "mini", workMs: mini * 60_000 },
+  ],
+  tookMs: here * 60_000,
+  done: list,
+});
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -70,9 +97,19 @@ beforeEach(() => {
   bridge.rows = [row("here"), row("mini"), row("air", { state: "offline" })];
   bridge.waiting = [];
   bridge.sparing = null;
+  bridge.past = {};
+  bridge.history
+    .mockReset()
+    .mockImplementation(async (_p: string, period: Period) => bridge.past[period] ?? NO_HISTORY);
+  bridge.output.mockReset().mockResolvedValue({ text: "", ended: null });
   bridge.list
     .mockReset()
-    .mockImplementation(async () => ({ computers: bridge.rows, waiting: bridge.waiting, sparing: bridge.sparing }));
+    .mockImplementation(async () => ({
+      computers: bridge.rows,
+      waiting: bridge.waiting,
+      sparing: bridge.sparing,
+      finished: bridge.finished,
+    }));
   for (const call of [bridge.use, bridge.spare, bridge.stop]) call.mockReset().mockResolvedValue(undefined);
   bridge.set.mockReset().mockImplementation(async (_p: string, id: string, on: boolean) => {
     bridge.rows = bridge.rows.map((r) => (r.id === id ? { ...r, on } : r));
@@ -80,6 +117,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   act(() => root.unmount());
   container.remove();
 });
@@ -88,6 +126,7 @@ const render = (project = "web", active = true) =>
   act(async () => root.render(<WorkSharingButton projectName={project} active={active} />));
 const pill = () => container.querySelector("button");
 const menu = () => document.querySelector('[role="dialog"]');
+const output = () => document.querySelector('section[aria-label^="Output of"]');
 const changed = (project: string | null) =>
   act(async () => bridge.events.get("work-sharing-changed")!(project));
 const button = (label: string) =>
@@ -118,6 +157,142 @@ describe("WorkSharingButton", () => {
     expect(pill()!.textContent).toBe("This Mac only");
     expect(toggles()[0].disabled).toBe(true);
     expect(toggles()[1].disabled).toBe(false);
+  });
+
+  it("says the time saved today under its title", async () => {
+    const lines = () => [...menu()!.querySelector("h2")!.parentElement!.children].map((line) => line.textContent);
+    await render();
+    await act(async () => pill()!.click());
+    expect(lines()[1]).toBe("No time saved yet today");
+    bridge.past.today = finished([], 24, 54, 38);
+    await changed("web");
+    expect(lines()[1], "no command finished").toBe("No time saved yet today");
+    bridge.finished++;
+    await changed("web");
+    expect(lines()).toEqual([
+      "Run heavy work on",
+      "38 min saved today",
+      "Work is shared evenly between 2 computers",
+    ]);
+    expect(menu()!.textContent).toContain("This Mac worked54 minmini worked38 min");
+    expect(menu()!.textContent).toContain("24 commands, 1 h 32 min of work in 54 min");
+  });
+
+  it("lists what is done today, and all of it when asked", async () => {
+    bridge.past.today = finished([1, 2, 3, 4].map((n) => done(n, { code: n === 2 ? 1 : 0 })));
+    await render();
+    await act(async () => pill()!.click());
+    const rows = () => [...menu()!.querySelectorAll("button[aria-label$='npm run job']")];
+    expect(rows().map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Done: npm run job",
+      "Failed with code 1: npm run job",
+      "Done: npm run job",
+    ]);
+    expect(rows()[0].textContent).toBe("npm run jobmini1:12");
+    await act(async () => button("Show all 4").click());
+    expect(rows()).toHaveLength(4);
+    await act(async () => button("Show fewer").click());
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("switches between today, this week and this month", async () => {
+    bridge.past.today = finished([done(1, { command: "npm run now" })]);
+    bridge.past.month = finished([done(1), done(2), done(3), done(4)], 486, 90, 60);
+    await render();
+    expect(bridge.history, "nobody looks yet").not.toHaveBeenCalled();
+    await act(async () => pill()!.click());
+    expect(bridge.history).toHaveBeenCalledTimes(1);
+    expect(menu()!.textContent).toContain("Done today");
+    await act(async () => button("Month").click());
+    expect(bridge.history).toHaveBeenLastCalledWith("web", "month");
+    expect(menu()!.textContent).toContain("1 h saved this month");
+    expect(menu()!.textContent).toContain("Done this month");
+    expect(button("Show last 4")).toBeDefined();
+    expect(button("Month").getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button("Week").click());
+    expect(menu()!.textContent).toContain("No command finished this week");
+    expect(menu()!.textContent).not.toContain("Done this");
+  });
+
+  it("has no time saved from a computer whose lpm doesn't say", async () => {
+    bridge.history.mockRejectedValue("unknown command");
+    await render(prefixName("1234abcd", "web"));
+    await act(async () => pill()!.click());
+    expect(menu()!.textContent).toContain("Studio");
+    expect(menu()!.textContent).not.toContain("saved");
+  });
+
+  it("opens what a command prints beside the menu, and follows it to its end", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    bridge.rows = [row("here"), row("mini", { running: [command(7, "npm test", 72_000)] })];
+    bridge.output.mockResolvedValue({ text: "one\n", ended: null });
+    await render();
+    await act(async () => pill()!.click());
+    await act(async () => button("Output of npm test").click());
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(bridge.output).toHaveBeenCalledWith("web", 7);
+    expect(output()!.textContent).toContain("mini, 1:12");
+    expect(output()!.querySelector("pre")!.textContent).toBe("one");
+
+    bridge.output.mockResolvedValue({ text: "one\n✗ two\n", ended: null });
+    await act(async () => bridge.events.get("work-output")!({ project: "web", id: 8 }));
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(bridge.output, "another command's news").toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 5; i++) await act(async () => bridge.events.get("work-output")!({ project: "web", id: 7 }));
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(bridge.output, "once for many").toHaveBeenCalledTimes(2);
+    expect(output()!.querySelector("pre")!.textContent).toBe("one✗ two");
+
+    bridge.rows = [row("here"), row("mini")];
+    bridge.output.mockResolvedValue({ text: "one\n", ended: { ranMs: 72_000, code: 1 } });
+    await changed("web");
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(output()!.querySelector("p")!.textContent).toBe("mini, failed after 1:12");
+    await changed("web");
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(bridge.output, "it is over").toHaveBeenCalledTimes(3);
+  });
+
+  it("says how a command ended", async () => {
+    bridge.past.today = finished([done(1)]);
+    await render();
+    await act(async () => pill()!.click());
+    const how = async (code: number | null) => {
+      bridge.output.mockResolvedValue({ text: "", ended: { ranMs: 72_000, code } });
+      await act(async () => button("Done: npm run job").click());
+      await vi.waitFor(() => expect(output()!.textContent).toContain("Nothing to show."));
+      const said = output()!.querySelector("p")!.textContent;
+      await act(async () => button("Done: npm run job").click());
+      return said;
+    };
+    expect(await how(0)).toBe("mini, done in 1:12");
+    expect(await how(null)).toBe("mini, stopped after 1:12");
+  });
+
+  it("opens the output of a command that is done, while that is kept", async () => {
+    bridge.past.today = finished([done(1), done(2, { output: false, command: "old" })]);
+    bridge.output.mockResolvedValue(null);
+    await render();
+    await act(async () => pill()!.click());
+    expect(button("Done: old").disabled).toBe(true);
+    await act(async () => button("Done: npm run job").click());
+    await vi.waitFor(() => expect(output()!.textContent).toContain("isn't kept any more"));
+    await act(async () => button("Done: npm run job").click());
+    expect(output()).toBeNull();
+  });
+
+  it("closes the output first, then the menu", async () => {
+    bridge.past.today = finished([done(1)]);
+    await render();
+    await act(async () => pill()!.click());
+    await act(async () => button("Done: npm run job").click());
+    await act(async () => output()!.querySelector("p")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    const escape = () => act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    await escape();
+    expect([output(), menu() !== null]).toEqual([null, true]);
+    expect(bridge.events.has("work-output")).toBe(false);
+    await escape();
+    expect(menu()).toBeNull();
   });
 
   it("goes back to what is kept when a change fails", async () => {

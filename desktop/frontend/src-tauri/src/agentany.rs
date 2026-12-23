@@ -54,7 +54,8 @@ pub(crate) struct Job {
 /// Keep the turn while `lpm exec`, the process `peer`, runs the command here. It
 /// says `pid <n>` for each process it starts, the setup script first when there
 /// is one, `setup ok` or `setup failed` after that, and `code <n>` and `done` when
-/// the command is over. When it goes without that, the command is stopped, as it is
+/// the command is over, and until then `out <hex>` with the end of what it printed
+/// since the last time. When it goes without that, the command is stopped, as it is
 /// on another computer. Returns the exit code of one that ran to its end, which an
 /// `lpm exec` from before it was told leaves out.
 fn hold(
@@ -62,6 +63,7 @@ fn hold(
     peer: Option<u32>,
     mut started: impl FnMut(u32, u64),
     mut set_up: impl FnMut(bool),
+    mut printed: impl FnMut(&[u8]),
 ) -> Option<i32> {
     let mut running = None;
     let mut code = 0;
@@ -78,6 +80,10 @@ fn hold(
             _ => {
                 if let Some(ended) = line.strip_prefix("code ") {
                     code = ended.parse().unwrap_or(0);
+                    continue;
+                }
+                if let Some(bytes) = line.strip_prefix("out ") {
+                    printed(&hex::decode(bytes).unwrap_or_default());
                     continue;
                 }
                 let pid = line.strip_prefix("pid ").and_then(|p| p.parse().ok());
@@ -114,7 +120,8 @@ fn child_of(pid: u32, parent: Option<u32>) -> Option<(u32, u64)> {
 /// `--on here`: `PROGRESS alone` when only this one can take it, `PROGRESS busy`
 /// while none is free, `PROGRESS on <hex name>` once another one has it, and
 /// `PROGRESS again <hex name>` when that one was lost and the command starts over.
-/// When this one takes it, the first reply is `{ ok, here, shell, cwd, setup? }`,
+/// When this one takes it, the first reply is `{ ok, here, shell, cwd, output, setup? }`,
+/// where `output` asks for `out` and is how much of it is shown,
 /// one more `{ ok }` says to go on after the setup script,
 /// and once `lpm exec` has run the command ([`hold`]) a second one says what was
 /// `brought`, or that the user stopped it.
@@ -216,7 +223,7 @@ fn run_here(
     }
     let before = Before::of(&folder, &job.code.bring);
     let mut reply = json!({ "ok": true, "here": true, "shell": crate::sys::login_shell(),
-        "cwd": job.code.start_in(&folder)? });
+        "cwd": job.code.start_in(&folder)?, "output": crate::workoutput::SHOWN });
     let setup = job.setup.as_ref().filter(|s| s.is_due(&folder));
     if let Some(setup) = setup {
         setup.begins(&folder);
@@ -236,9 +243,10 @@ fn run_here(
         let reply = json!({ "ok": error.is_none(), "error": error });
         let _ = writeln!(w, "{reply}").and_then(|_| w.flush());
     };
-    let Some(code) = hold(lines, peer, started, set_up) else {
+    let Some(code) = hold(lines, peer, started, set_up, |bytes| job.run.prints(bytes)) else {
         return Ok(None);
     };
+    job.run.ended(Some(code.into()));
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }

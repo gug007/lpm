@@ -279,7 +279,15 @@ fn temp_path(prefix: &str) -> PathBuf {
 /// follower fingerprints; `commit-tree` reads no index, so nothing here touches
 /// the user's staging area. Returns no sha when the tree already matches HEAD.
 pub(crate) fn snapshot(cwd: &str, head: &str) -> Result<Snapshot, String> {
-    let tree = crate::gitworkstate::working_state_tree(cwd, head)?;
+    snapshot_of(
+        cwd,
+        head,
+        crate::gitworkstate::working_state_tree(cwd, head)?,
+    )
+}
+
+/// [`snapshot`] of a working state already read as `tree`.
+pub(crate) fn snapshot_of(cwd: &str, head: &str, tree: String) -> Result<Snapshot, String> {
     let head_tree = crate::gitworkstate::tree_of(cwd, head)?;
     if tree == head_tree {
         return Ok(Snapshot {

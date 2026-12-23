@@ -638,6 +638,8 @@ export function SetWorkSharing(project: string, id: string, on: boolean): Promis
 export function WorkSharingUse(project: string, id: string): Promise<void>;
 export function SetWorkSparing(project: string, on: boolean): Promise<void>;
 export function StopWork(project: string, ids: number[]): Promise<void>;
+export function WorkHistory(project: string, period: import("../src/workHistory").Period): Promise<import("../src/workHistory").WorkHistory>;
+export function WorkOutput(project: string, id: number): Promise<import("../src/workOutput").WorkOutput | null>;
 export function PeerAgentAnswer(...args: any[]): Promise<any>;
 export function GenerateRequests(): Promise<import("../src/generate").GenerateRequest[]>;
 export function GenerateAnswer(

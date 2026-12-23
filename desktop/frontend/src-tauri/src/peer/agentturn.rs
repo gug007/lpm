@@ -47,7 +47,7 @@ pub(super) fn handle(
                     "behind": ahead.unwrap_or_default(), "short": ahead.is_none() });
                 let _ = out.send(state.to_string());
             };
-            wait(&key, &what, &HEAVY, &crate::memroom::short, behind)
+            wait(&key, &what, &HEAVY, behind)
         });
         if res.is_err() {
             give_up(&key, &HEAVY);
@@ -64,12 +64,13 @@ fn wait(
     key: &Key,
     what: &str,
     line: &'static Line,
-    short: &dyn Fn() -> bool,
     behind: impl FnMut(Option<&str>),
 ) -> Result<(), String> {
     const GONE: &str = "the turn was given up";
     let wanted = || asked().contains_key(key);
-    let turn = line.spare_turn(what, short, &wanted, behind).ok_or(GONE)?;
+    let turn = line
+        .spare_turn(what, &|| true, &wanted, behind)
+        .ok_or(GONE)?;
     let mut list = asked();
     let Some(place) = list.get_mut(key) else {
         drop(list);
@@ -114,7 +115,7 @@ mod tests {
     const WAIT: Duration = Duration::from_secs(5);
 
     fn line() -> &'static Line {
-        Box::leak(Box::new(Line::new()))
+        Box::leak(Box::new(Line::new(&|| false)))
     }
 
     fn ask(conn_id: u64, id: &str) -> Key {
@@ -127,17 +128,14 @@ mod tests {
     fn a_turn_is_held_until_its_command_takes_it() {
         let line = line();
         let key = ask(801, "a");
-        wait(&key, "npm test", line, &|| false, |_| {
-            panic!("nothing is ahead")
-        })
-        .unwrap();
+        wait(&key, "npm test", line, |_| panic!("nothing is ahead")).unwrap();
         assert!(take(802, "a").is_none(), "another connection's");
         let turn = take(801, "a").unwrap();
         assert!(take(801, "a").is_none(), "taken once");
         let next = ask(801, "b");
         let (tx, rx) = channel();
         let waiting = std::thread::spawn(move || {
-            wait(&next, "npm run build", line, &|| false, |ahead| {
+            wait(&next, "npm run build", line, |ahead| {
                 tx.send(ahead.unwrap().to_string()).unwrap();
             })
         });
@@ -159,7 +157,7 @@ mod tests {
         let waiting = {
             let key = key.clone();
             std::thread::spawn(move || {
-                wait(&key, "b", line, &|| false, |_| {
+                wait(&key, "b", line, |_| {
                     tx.send(()).unwrap();
                 })
             })

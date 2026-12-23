@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
-import { useDismissOnEscape } from "../hooks/useDismissOnEscape";
+import { useWorkHistory } from "../hooks/useWorkHistory";
 import { useWorkSharing } from "../hooks/useWorkSharing";
 import { useOverlay } from "../store/overlay";
 import { sharingLabel, sharingOn } from "../workSharing";
 import { ComputersIcon } from "./ComputersIcon";
 import { FOOTER_PILL_CLASS } from "./footerPill";
 import { ChevronDownIcon } from "./icons";
-import { WorkSharingMenu } from "./WorkSharingMenu";
+import { WorkSharingPopup } from "./WorkSharingPopup";
 
 const MENU_WIDTH = 372;
 
@@ -19,6 +19,7 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
   const { work, refresh } = controls;
   const { computers } = work;
   const [open, setOpen] = useState(false);
+  const past = useWorkHistory(projectName, open, controls.work.finished);
   const menu = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
     open,
     onClose: () => setOpen(false),
@@ -32,8 +33,6 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
   useEffect(() => {
     if (!active) setOpen(false);
   }, [active]);
-
-  useDismissOnEscape(open, () => setOpen(false));
 
   if (computers.length === 0) return null;
   const on = sharingOn(computers);
@@ -64,9 +63,14 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
       {open &&
         menu.style &&
         createPortal(
-          <div ref={menu.panelRef} style={menu.style} className="z-50">
-            <WorkSharingMenu controls={controls} />
-          </div>,
+          <WorkSharingPopup
+            projectName={projectName}
+            controls={controls}
+            past={past}
+            style={menu.style}
+            panelRef={menu.panelRef}
+            onClose={() => setOpen(false)}
+          />,
           document.body,
         )}
     </div>

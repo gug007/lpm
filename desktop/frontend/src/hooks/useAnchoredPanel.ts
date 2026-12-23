@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 const PANEL_GAP = 8;
 const VIEWPORT_MARGIN = 8;
@@ -22,10 +22,21 @@ interface UseAnchoredPanelOptions {
   flip?: boolean;
 }
 
+// Where the panel is, for a `style`.
+export interface PanelStyle {
+  position: "fixed";
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  // Only with `flip`.
+  maxHeight?: number;
+}
+
 interface UseAnchoredPanelResult<T, P> {
   triggerRef: RefObject<T | null>;
   panelRef: RefObject<P | null>;
-  style: CSSProperties | null;
+  style: PanelStyle | null;
 }
 
 export function useAnchoredPanel<
@@ -39,7 +50,7 @@ export function useAnchoredPanel<
   align = "right",
   flip = false,
 }: UseAnchoredPanelOptions): UseAnchoredPanelResult<T, P> {
-  const [style, setStyle] = useState<CSSProperties | null>(null);
+  const [style, setStyle] = useState<PanelStyle | null>(null);
   const triggerRef = useRef<T>(null);
   const panelRef = useRef<P>(null);
   const onCloseRef = useRef(onClose);
@@ -92,12 +103,12 @@ export function computeStyle(
   side: Side,
   align: Align = "right",
   flip = false,
-): CSSProperties {
+): PanelStyle {
   const minLeft = VIEWPORT_MARGIN;
   const maxLeft = window.innerWidth - VIEWPORT_MARGIN - width;
   const anchorLeft = align === "left" ? triggerRect.left : triggerRect.right - width;
   const left = clamp(anchorLeft, minLeft, maxLeft);
-  const base: CSSProperties = { position: "fixed", left, width };
+  const base: PanelStyle = { position: "fixed", left, width };
 
   const spaceAbove = triggerRect.top - PANEL_GAP - VIEWPORT_MARGIN;
   const spaceBelow = window.innerHeight - triggerRect.bottom - PANEL_GAP - VIEWPORT_MARGIN;

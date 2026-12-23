@@ -294,6 +294,7 @@ fn run_there(
     let result = loop {
         let sent = match rx.recv_timeout(TICK) {
             Ok(Event::Out(stream, bytes)) => {
+                menu.iter().for_each(|m| m.prints(&bytes));
                 writeln!(w, "PROGRESS {stream} {}", hex::encode(&bytes))
             }
             Ok(Event::Queued(behind)) => {
@@ -427,6 +428,9 @@ pub(crate) fn run_on(
         Ok(v) => (v["code"].as_i64(), None),
         Err(e) => (None, Some(e.clone())),
     };
+    if let (Some(menu), Ok(_)) = (menu, &result) {
+        menu.ended(code);
+    }
     crate::agentfiles::log(json!({
         "side": "asked", "op": "run", "machine": computer.name, "command": ask.command,
         "cwd": cwd, "code": code, "agent": who.agent, "project": ask.project, "error": error,

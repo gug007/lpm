@@ -9,6 +9,7 @@ use crate::agentrace::HERE;
 use crate::peerclient::{self, Computer, PeerClientHub};
 use crate::rt::AppHandle;
 use crate::workchoice::{self, Choice};
+use crate::workoutput::{self, Output};
 use crate::workruns::{self, Command, CHANGED_EVENT};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -76,6 +77,8 @@ pub struct WorkSharing {
     waiting: Vec<Command>,
     /// None on a computer without a battery.
     sparing: Option<Sparing>,
+    /// Another number once the menu's history may say something else.
+    finished: u64,
 }
 
 pub(crate) const READY: &str = "ready";
@@ -160,6 +163,7 @@ pub fn work_sharing(hub: State<'_, PeerClientHub>, project: String) -> WorkShari
         computers: listed(&computers, &choice, &running, |slug| hub.waking(slug)),
         waiting,
         sparing,
+        finished: crate::worksaved::kept(),
     }
 }
 
@@ -219,6 +223,12 @@ pub fn stop_work(app: AppHandle, project: String, ids: Vec<u64>) {
     let _ = app.emit(CHANGED_EVENT, original);
 }
 
+/// What command `id` of `project` printed. `work-output` says once that there is more.
+#[tauri::command(async)]
+pub fn work_output(project: String, id: u64) -> Option<Output> {
+    workoutput::read(&crate::config::original_of(&project), id)
+}
+
 /// What an agent in `project` is told when it starts, in one line: nothing unless
 /// another computer can take the project's work now.
 pub(crate) fn hint(app: &AppHandle, project: &str) -> Option<String> {
@@ -248,13 +258,14 @@ fn hint_for(computers: &[Computer], choice: &Choice) -> Option<String> {
     Some(
         format!(
             "{HINT} the user shares this project's heavy work between their computers ({who}). \
-             Run long builds and test suites, simulators and emulators with `lpm exec --on any \
-             --with-changes -- COMMAND` instead of directly: the first free computer takes it, on a \
-             copy of the code as it is now, and `--bring PATH` copies results back. Split a long \
-             test suite with `--parts N`, e.g. `lpm exec --on any --with-changes --parts 4 -- npm \
-             test -- --shard={{part}}/{{parts}}`. Quick commands, dev servers and anything that must \
-             change files here run as usual. What the user or the project's instructions say about \
-             where to run things comes first. `lpm exec --help` has the rest."
+             Run what takes more than about 2 minutes (builds, slow test suites, simulators, \
+             emulators) with `lpm exec --on any --with-changes -- COMMAND`, without a time limit, \
+             as it may wait first: the first free computer runs it on a copy of the code as it is \
+             now, and `--bring PATH` copies results back. Each computer runs one at a time, so run \
+             anything shorter directly, as well as dev servers and what must change files here, and \
+             start separate heavy steps as separate commands, not joined with `&&`. What the user or \
+             the project's instructions say about where to run things comes first. `lpm exec --help` \
+             has the rest, such as splitting a long test suite."
         )
         .replace(['\n', '\r'], " "),
     )

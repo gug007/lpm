@@ -193,6 +193,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "memory-changed",
   // Which of the host's computers share a project's heavy work, or what they run.
   "work-sharing-changed",
+  // One of those runs printed more than was read of it: { project, id }.
+  "work-output",
   // Something lpm generated on the host, for the Gallery.
   "gallery-changed",
   // A command saved on the host, so a Mac showing its project lists it again.
@@ -554,6 +556,7 @@ export function translatePeerEventPayload(
       return payload;
     case "ci-fix-loop":
     case "log-update":
+    case "work-output":
     case "copy-pull-failed":
       if (payload && typeof payload === "object") {
         const p = payload as { project?: unknown };

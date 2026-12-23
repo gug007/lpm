@@ -16,6 +16,7 @@ fn said(lines: &[String], peer: u32) -> (Option<i32>, Vec<u32>, Vec<bool>) {
         Some(peer),
         |pid, _| started.push(pid),
         |worked| set_up.push(worked),
+        |_| {},
     );
     (ended, started, set_up)
 }
@@ -51,6 +52,21 @@ fn a_finished_command_and_one_of_somebody_elses_are_left_alone() {
     assert!(still_runs(&mut child));
     child.kill().unwrap();
     child.wait().unwrap();
+}
+
+#[test]
+fn what_it_prints_is_heard_and_leaves_it_to_be_stopped() {
+    let mut child = sleeper();
+    let lines = [format!("pid {}", child.id()), "out 6869e29c930a".into()];
+    let mut printed = Vec::new();
+    let mut lines = lines.into_iter().map(Ok);
+    let me = Some(std::process::id());
+    let hear = |bytes: &[u8]| printed.extend_from_slice(bytes);
+    assert_eq!(hold(&mut lines, me, |_, _| {}, |_| {}, hear), None);
+    assert_eq!(printed, "hi✓\n".as_bytes());
+    let since = std::time::Instant::now();
+    child.wait().unwrap();
+    assert!(since.elapsed() < Duration::from_secs(20), "stopped");
 }
 
 #[test]

@@ -71,7 +71,7 @@ const NULL: string[] = [
   "terminal_unpresent_control", "terminal_unsent_text", "test_job_check", "trash_project", "uninstall_app",
   "uninstall_kokoro", "update_agent_skill", "use_ai_account", "vault_import_key", "voice_to_text_cancel",
   "video_setup_install", "voice_to_text_stop", "voice_to_text_toggle", "watch_origin_refs", "write_agent_capability",
-  "write_memory_session", "work_sharing_use",
+  "write_memory_session", "work_output", "work_sharing_use",
   "restart_services", "schedule_update", "scheduled_update", "take_update_note",
 ];
 

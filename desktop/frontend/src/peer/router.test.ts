@@ -225,6 +225,11 @@ describe("translatePeerEventPayload", () => {
 
   it("marks the project of a service pane a paired computer pushes", () => {
     expect(GLOBAL_PEER_EVENTS.has("log-update")).toBe(true);
+    expect(GLOBAL_PEER_EVENTS.has("work-output")).toBe(true);
+    expect(translatePeerEventPayload("work-output", A, { project: "app", id: 7 })).toEqual({
+      project: prefixName(A, "app"),
+      id: 7,
+    });
     expect(translatePeerEventPayload("log-update", A, { project: "app", pane: 1, content: "ok" })).toEqual({
       project: prefixName(A, "app"),
       pane: 1,

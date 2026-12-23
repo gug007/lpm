@@ -8,6 +8,7 @@
 // folder still exactly what the last transfer put there, or has the user typed
 // since?
 use crate::git::{git_out, git_out_env};
+use crate::gitscratch::{git_dir, ScratchIndex};
 use std::path::PathBuf;
 
 /// A machine identity for the commits this module writes: the repo may have no
@@ -69,6 +70,25 @@ pub(crate) fn working_state_tree(root: &str, head: &str) -> Result<String, Strin
     built
 }
 
+/// [`working_state_tree`] from the repository's own index, so Git reads only the
+/// files that changed since it last looked, as `git status` does, and not all of
+/// them. For `lpm exec`, which wants one with every command; what decides whether a
+/// synced folder may be written over stays with the one above.
+pub(crate) fn quick_state_tree(root: &str, commit: &str) -> Result<String, String> {
+    let built = git_dir(root).and_then(|dir| {
+        let scratch = ScratchIndex::copied(root, &dir, "workstate")?;
+        // Files Git was told not to look at, or that are in a conflict.
+        let listed = scratch.git(&["ls-files", "-v"])?;
+        if listed.lines().any(|file| !file.starts_with("H ")) {
+            return Err("its index can't be used".into());
+        }
+        scratch.git(&["read-tree", "-i", "-m", commit])?;
+        scratch.git(&["add", "-A", "--"])?;
+        scratch.git(&["write-tree"])
+    });
+    built.or_else(|_| working_state_tree(root, commit))
+}
+
 fn build_tree(root: &str, head: &str, envs: &[(&str, &str)]) -> Result<String, String> {
     git_out_env(root, &["read-tree", head], envs)?;
     git_out_env(root, &["add", "-A", "--"], envs)?;
@@ -97,6 +117,10 @@ pub(crate) fn holds_only_state(root: &str, anchor: &str) -> bool {
     };
     current == anchored
 }
+
+#[cfg(test)]
+#[path = "gitworkstate_quick_tests.rs"]
+mod quick_tests;
 
 #[cfg(test)]
 mod tests {

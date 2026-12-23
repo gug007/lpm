@@ -27,6 +27,7 @@ mod exec_group;
 mod exec_here;
 mod exec_output;
 mod exec_parts;
+mod exec_tell;
 mod focus;
 mod generate;
 mod duplicate;
@@ -399,8 +400,9 @@ code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs n
 --parts N splits one command, such as a test suite, over those computers: it runs N times, with {part} \
 and {parts} in it and in --bring replaced by the numbers, e.g. lpm exec --on any --with-changes \
 --parts 4 -- npm test -- --shard={part}/{parts}. lpm asks once for all of them. Each part says how it \
-ended and where, a failed one with all it printed, and the last line is the total. Exits with the \
-first failed part's exit code."
+ended and where, a failed one with all it printed and any other with its last lines, and the last \
+line is the total. Exits with the first failed part's exit code. Don't end the command in a pipe such \
+as | tail: it then passes even when the tests fail."
     )]
     Exec {
         /// The computer, and optionally the folder there: NAME or NAME:PATH. With

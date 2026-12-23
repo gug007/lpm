@@ -95,10 +95,11 @@ pub fn checked_arg(what: &str, s: &str) -> Result<String, String> {
 /// Hex-encode UTF-8 text for a `--<name>-hex` option — the transport for free
 /// text that must survive shell_split byte-for-byte (same encoding as the
 /// `--message-hex` / `--payload-hex` precedents).
-pub fn hex_encode(text: &str) -> String {
-    text.as_bytes()
+pub fn hex_encode(text: impl AsRef<[u8]>) -> String {
+    let digit = |half: u8| char::from_digit(half.into(), 16).unwrap_or('0');
+    text.as_ref()
         .iter()
-        .map(|byte| format!("{byte:02x}"))
+        .flat_map(|byte| [digit(byte >> 4), digit(byte & 15)])
         .collect()
 }
 

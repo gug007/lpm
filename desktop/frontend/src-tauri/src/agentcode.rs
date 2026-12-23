@@ -147,8 +147,9 @@ impl Code {
     /// The code as it is now, uncommitted work included.
     pub(crate) fn freeze(&self) -> Result<Sent, String> {
         let head = crate::gitworkstate::head_sha(&self.root)?;
+        let tree = crate::gitworkstate::quick_state_tree(&self.root, &head)?;
         Ok(Sent {
-            snapshot: packing::snapshot(&self.root, &head)?.sha,
+            snapshot: packing::snapshot_of(&self.root, &head, tree)?.sha,
             head,
         })
     }

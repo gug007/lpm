@@ -50,6 +50,9 @@ export function formatDuration(seconds: number): string {
   return `${h > 0 ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
 }
 
+// As a clock shows it, 0:00 included.
+export const clock = (seconds: number) => formatDuration(seconds) || "0:00";
+
 // Media on a paired Mac streams from there when its lpm serves byte ranges
 // (audio came later than video). Otherwise this says why, since the element
 // would only report a failed load.

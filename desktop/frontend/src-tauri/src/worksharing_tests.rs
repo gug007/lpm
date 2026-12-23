@@ -129,7 +129,7 @@ fn an_agent_is_told_only_when_another_computer_can_take_work() {
     let hint = hint_for(&computers, &none).unwrap();
     assert!(hint.starts_with(HINT) && !hint.contains('\n'), "{hint}");
     assert!(hint.contains("(this computer and Studio)"), "{hint}");
-    assert!(hint.contains("--shard={part}/{parts}"), "{hint}");
+    assert!(hint.contains("more than about 2 minutes"), "{hint}");
     let off = |ids: &[&str]| Choice {
         off: set(ids),
         ..Default::default()

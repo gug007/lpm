@@ -122,6 +122,7 @@ mod browser;
 mod browser_errors;
 mod browser_pick;
 mod browser_snapshot;
+mod cappedlog;
 mod ci_checks;
 mod ci_commits;
 mod ci_fix_loop;
@@ -331,6 +332,7 @@ mod link_icons;
 mod linkhelper;
 mod linkhelper_agent;
 mod linkwatch;
+mod localday;
 mod log_streaming;
 mod loginitem;
 mod logins;
@@ -684,7 +686,9 @@ mod winhandoff;
 #[cfg(windows)]
 mod winpath;
 mod workchoice;
+mod workoutput;
 mod workruns;
+mod worksaved;
 mod worksharing;
 mod worktree_files;
 mod wsl;
@@ -719,8 +723,9 @@ use agent_usage::*;
 use agent_usage_machines::agent_usage_machines;
 use agentapprove::{peer_agent_answer, peer_agent_requests};
 use agentmentions::agent_mention_computers;
+use worksaved::work_history;
 use worksharing::{
-    set_work_sharing, set_work_sparing, stop_work, work_sharing, work_sharing_use,
+    set_work_sharing, set_work_sparing, stop_work, work_output, work_sharing, work_sharing_use,
 };
 use aigen::*;
 use aigen_limit::use_ai_account;

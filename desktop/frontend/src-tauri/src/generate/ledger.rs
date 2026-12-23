@@ -2,9 +2,9 @@
 // computer. It answers "how was this made" for a file, today's spend for the
 // daily limit, and this month's totals for Settings. The projects allowed to
 // generate without asking live beside it.
+use crate::localday::midnight;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::io::Write;
 use std::path::PathBuf;
 
 const LOG_MAX_BYTES: u64 = 4 * 1024 * 1024;
@@ -50,27 +50,8 @@ fn allowed_path() -> PathBuf {
 }
 
 pub(crate) fn append(record: &Record) {
-    let path = log_path();
-    if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MAX_BYTES) {
-        if let Ok(bytes) = std::fs::read(&path) {
-            let keep = bytes.len() / 2;
-            let cut = bytes[keep..]
-                .iter()
-                .position(|&b| b == b'\n')
-                .map_or(bytes.len(), |i| keep + i + 1);
-            let _ =
-                crate::fsatomic::write(&path, &bytes[cut..], crate::fsatomic::Mode::Exact(0o600));
-        }
-    }
-    let Ok(line) = serde_json::to_string(record) else {
-        return;
-    };
     let _ = std::fs::create_dir_all(crate::config::lpm_dir());
-    let mut options = std::fs::OpenOptions::new();
-    options.create(true).append(true);
-    if let Ok(mut file) = crate::fsperm::open_mode(&mut options, 0o600).open(&path) {
-        let _ = writeln!(file, "{line}");
-    }
+    crate::cappedlog::append(&log_path(), LOG_MAX_BYTES, record);
 }
 
 pub(crate) fn records() -> Vec<Record> {
@@ -116,20 +97,15 @@ pub(crate) fn now() -> i64 {
 }
 
 pub(crate) fn today_start() -> i64 {
-    use chrono::{Local, TimeZone};
-    let midnight = Local::now().date_naive().and_hms_opt(0, 0, 0);
-    midnight
-        .and_then(|m| Local.from_local_datetime(&m).earliest())
-        .map_or_else(now, |t| t.timestamp())
+    let today = chrono::Local::now().date_naive();
+    midnight(today).map_or_else(|_| now(), |t| t.timestamp())
 }
 
 pub(crate) fn month_start() -> i64 {
-    use chrono::{Datelike, Local, NaiveDate, TimeZone};
-    let today = Local::now().date_naive();
-    NaiveDate::from_ymd_opt(today.year(), today.month(), 1)
-        .and_then(|d| d.and_hms_opt(0, 0, 0))
-        .and_then(|m| Local.from_local_datetime(&m).earliest())
-        .map_or_else(today_start, |t| t.timestamp())
+    use chrono::Datelike;
+    let today = chrono::Local::now().date_naive();
+    let first = today.with_day(1).unwrap_or(today);
+    midnight(first).map_or_else(|_| today_start(), |t| t.timestamp())
 }
 
 /// Projects allowed to generate without asking ("Ask once per project").

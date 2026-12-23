@@ -1,4 +1,4 @@
-import { idleStatus, isLastOn, type SharedWork, type SharingComputer } from "../workSharing";
+import { idleStatus, isLastOn, type SharedWork, type SharingComputer, type ShownRun } from "../workSharing";
 import { LaptopIcon } from "./connections/LaptopIcon";
 import { StopIcon } from "./icons";
 import { ICON_ACTION } from "./ui/buttons";
@@ -11,20 +11,29 @@ export function WorkSharingRow({
   computer,
   work,
   readAt,
+  shown,
+  onShow,
   onChange,
   onStop,
 }: {
   computer: SharingComputer;
   work: SharedWork;
   readAt: number;
+  // The command whose output is open.
+  shown: number | null;
+  onShow: (run: ShownRun) => void;
   onChange: (on: boolean) => void;
   onStop: (ids: number[]) => void;
 }) {
-  const { name, on, running, always } = computer;
+  const { id, name, on, running, always } = computer;
   const last = isLastOn(computer, work.computers);
   const stopLabel = running.length > 1 ? `Stop ${running.length} commands on ${name}` : `Stop it on ${name}`;
   return (
-    <div className="flex items-center gap-2.5 px-3.5 py-[7px]">
+    <div
+      className={`flex items-center gap-2.5 px-3.5 py-[7px] ${
+        running.some((c) => c.id === shown) ? "bg-[var(--bg-hover)]" : ""
+      }`}
+    >
       <div
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
         style={{
@@ -37,7 +46,7 @@ export function WorkSharingRow({
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-medium leading-[18px] text-[var(--text-primary)]">{name}</div>
         {running.length > 0 ? (
-          <WorkSharingRunning running={running} readAt={readAt} />
+          <WorkSharingRunning running={running} readAt={readAt} shown={shown} onShow={(c) => onShow({ ...c, on: id })} />
         ) : (
           <div
             title={on && always ? ALWAYS : undefined}

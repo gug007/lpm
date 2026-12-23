@@ -485,6 +485,8 @@ macro_rules! all_command_handlers {
             set_work_sharing,
             set_work_sparing,
             stop_work,
+            work_history,
+            work_output,
             work_sharing_use,
             peer_agent_answer,
             generate_requests,

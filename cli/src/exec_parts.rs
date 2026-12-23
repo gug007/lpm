@@ -15,6 +15,9 @@ use std::sync::mpsc::channel;
 use std::sync::Mutex;
 use std::time::Duration;
 
+/// How much of what a part that passed printed is shown.
+const LAST_LINES: usize = 5;
+
 /// How one part ended.
 struct Part {
     number: u32,
@@ -123,13 +126,35 @@ fn say_once(payload: &str, part: &str) {
     }
 }
 
-/// Say how `part` ended, with all it printed when it failed.
+/// The last of what a part printed. A command that ends in a pipe (`npm test |
+/// tail`) exits as `tail` does, so a failure may show only here.
+fn last_lines(output: &Output) -> String {
+    let lines = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        let printed = text.lines().rev().filter(|l| !l.trim().is_empty());
+        let last: Vec<&str> = printed.take(LAST_LINES).collect();
+        last.iter()
+            .rev()
+            .map(|line| format!("  {}\n", line.trim_end()))
+            .collect::<String>()
+    };
+    let out = lines(&output.stdout);
+    if out.is_empty() {
+        return lines(&output.stderr);
+    }
+    out
+}
+
+/// Say how `part` ended, with all it printed when it failed and the end of that
+/// when it passed.
 fn report(part: &Part, parts: u32) {
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{}", part.line(parts));
-    if !part.passed() {
-        let _ = out.write_all(&part.output.stdout);
-    }
+    let _ = if part.passed() {
+        out.write_all(last_lines(&part.output).as_bytes())
+    } else {
+        out.write_all(&part.output.stdout)
+    };
     let _ = out.flush();
     let mut err = std::io::stderr().lock();
     if !part.passed() {
@@ -264,6 +289,19 @@ mod tests {
         assert_eq!((&json["part"], &json["code"]), (&json!(2), &json!(7)));
         assert_eq!(json["stdout"], "hi\n");
         assert_eq!(json["seconds"], 72);
+    }
+
+    #[test]
+    fn a_part_that_passed_shows_the_end_of_what_it_printed() {
+        let mut output = Output::new("Studio", true);
+        assert_eq!(last_lines(&output), "");
+        output.stderr = b"warning\n".to_vec();
+        assert_eq!(last_lines(&output), "  warning\n");
+        output.stdout = b"1\n2\n3\n\n Test Files  1 failed\r\n5\n6\n\n".to_vec();
+        assert_eq!(
+            last_lines(&output),
+            "  2\n  3\n   Test Files  1 failed\n  5\n  6\n"
+        );
     }
 
     #[test]

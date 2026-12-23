@@ -198,7 +198,7 @@ pub(crate) fn land(root: &str, pack: Option<&Path>, sent: &Sent) -> Result<(), S
 /// The files in `root` that no longer read as they do in `commit`, new ones and
 /// deleted ones included; what git ignores is left out.
 pub(crate) fn changed_since(root: &str, commit: &str) -> Result<Vec<String>, String> {
-    let now = crate::gitworkstate::working_state_tree(root, commit)?;
+    let now = crate::gitworkstate::quick_state_tree(root, commit)?;
     let names = git_out(
         root,
         &[

@@ -3,7 +3,6 @@
 // every copy and command.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::io::Write;
 use std::path::PathBuf;
 
 /// Advertised in `ready`: this host answers the agent* frames (peer/agentfiles.rs).
@@ -200,23 +199,7 @@ fn log_path() -> PathBuf {
 /// Add one line to this computer's record of agent copies.
 pub(crate) fn log(mut entry: Value) {
     entry["at"] = json!(crate::status::now_millis());
-    let path = log_path();
-    if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MAX_BYTES) {
-        if let Ok(bytes) = std::fs::read(&path) {
-            let keep = bytes.len() / 2;
-            let cut = bytes[keep..]
-                .iter()
-                .position(|&b| b == b'\n')
-                .map_or(bytes.len(), |i| keep + i + 1);
-            let _ =
-                crate::fsatomic::write(&path, &bytes[cut..], crate::fsatomic::Mode::Exact(0o600));
-        }
-    }
-    let mut options = std::fs::OpenOptions::new();
-    options.create(true).append(true);
-    if let Ok(mut file) = crate::fsperm::open_mode(&mut options, 0o600).open(&path) {
-        let _ = writeln!(file, "{entry}");
-    }
+    crate::cappedlog::append(&log_path(), LOG_MAX_BYTES, &entry);
 }
 
 /// The newest `n` lines of the log, oldest first.

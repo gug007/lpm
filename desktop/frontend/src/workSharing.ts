@@ -35,9 +35,11 @@ export interface SharedWork {
   // Letting the others go first while the first computer is on battery; null
   // when it has none.
   sparing: { on: boolean; onBattery: boolean } | null;
+  // Another number once a command finished.
+  finished: number;
 }
 
-export const NO_WORK: SharedWork = { computers: [], waiting: [], sparing: null };
+export const NO_WORK: SharedWork = { computers: [], waiting: [], sparing: null, finished: 0 };
 
 export function canTakeWork(c: SharingComputer): boolean {
   return c.state === "ready";
@@ -79,6 +81,18 @@ export function sharingSummary(work: SharedWork): string {
   const spared = computers.find((c) => isSpared(c, work));
   if (spared) return `${spared.name} is on battery, so it goes last`;
   return `Work is shared evenly between ${on.length} computers`;
+}
+
+// One that ran something may not be connected any more.
+export function computerName(id: string, computers: SharingComputer[]): string {
+  return computers.find((c) => c.id === id)?.name ?? M.AnotherMachine;
+}
+
+// A command whose output is open, and the computer it was on then.
+export interface ShownRun {
+  id: number;
+  command: string;
+  on: string;
 }
 
 // A computer's name, as said inside a sentence.

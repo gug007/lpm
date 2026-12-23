@@ -732,7 +732,8 @@ question about it has been open for 30 seconds, in the next one's too; the first
 turn wins and the rest are given back. The one that has gone longest without a run
 from here is tried first, or the one `--prefer` names; this one goes last while it
 is on battery and the user spares it. A computer short of memory (`memroom.rs`)
-gives no turn until it has room, or for 15 minutes; when all of them are, the
+gives no turn until it has room, or for 15 minutes: the command keeps its place
+in line and lets others by meanwhile. When all of them are short, the
 command runs on this one. A computer that connects or is switched on meanwhile
 joins the race, and one that goes or is switched off leaves it; a command that
 already runs there finishes. When the connection is lost or switched off while one
@@ -747,6 +748,21 @@ computer the project is on, one choice for a project and its copies), and stop w
 runs or waits (`workruns.rs`). `--on any` leaves those out, this
 computer included, and fails when none is left; `--on NAME` and `--on here` don't
 look at it. `work-sharing-changed` is forwarded to a computer showing the project.
+Once a run is over, how long it waited and ran and on which computer goes to
+`~/.lpm/work-runs.jsonl` on the computer that asked for it. `work_history` with
+`{ project, period }`, where the period is `today`, `week` (from Monday) or `month`
+(from the 1st), answers the menu's time saved and its list of what is done from there
+(`worksaved.rs`): the time saved is how long the computers worked in all, less how
+long at least one of them did.
+
+The end of what each run prints (64 KB) is kept in memory (`workoutput.rs`), also for
+the last 20 that are over. `work_output` with `{ project, id }` → `{ text, ended }`, or
+null once it isn't kept, and the next output after that sends `work-output` with
+`{ project, id }` once: nothing is sent about a run nobody reads. It is forwarded like
+`work-sharing-changed`. A run on this computer is `lpm exec`'s own child, so there the
+app's first reply asks for it with `"output": 65536`, as much as it shows, and
+`lpm exec` sends `out <hex>` lines, two a second at most, before `setup` and `code`.
+One whose output goes to a terminal sends none.
 
 The code is fixed when `lpm exec` starts, before any wait, so commands started
 together run on the same code. On this computer it lands in a folder under `runs`

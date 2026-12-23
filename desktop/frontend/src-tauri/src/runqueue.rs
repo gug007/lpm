@@ -2,7 +2,8 @@
 //! send here with their code (`lpm exec --with-changes`), and the ones its own
 //! agents run here through `--on any` (agentany.rs). They are builds and tests,
 //! and two sets of simulators at once would leave this machine short of memory.
-//! First come, first served.
+//! First come, first served, except that a run another computer could take as
+//! well lets others by while this one is short of memory.
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
@@ -20,16 +21,22 @@ const HOLD_OFF: Duration = Duration::from_secs(15 * 60);
 struct Place {
     id: u64,
     what: String,
+    /// Another computer could take it as well, so it lets the ones behind it by
+    /// while this one is short of memory. Its own run keeps this up to date.
+    spare: bool,
+    runs: bool,
 }
 
 pub(crate) struct Line {
     places: Mutex<VecDeque<Place>>,
     moved: Condvar,
+    /// Whether this computer is short of memory.
+    short: &'static (dyn Fn() -> bool + Sync),
 }
 
-pub(crate) static HEAVY: Line = Line::new();
+pub(crate) static HEAVY: Line = Line::new(&crate::memroom::short);
 
-/// The front of the line, until dropped.
+/// The run that goes now, until dropped.
 pub(crate) struct Turn {
     line: &'static Line,
     id: u64,
@@ -42,10 +49,11 @@ impl Drop for Turn {
 }
 
 impl Line {
-    pub(crate) const fn new() -> Self {
+    pub(crate) const fn new(short: &'static (dyn Fn() -> bool + Sync)) -> Self {
         Line {
             places: Mutex::new(VecDeque::new()),
             moved: Condvar::new(),
+            short,
         }
     }
 
@@ -67,6 +75,46 @@ impl Line {
         wanted: &dyn Fn() -> bool,
         mut behind: impl FnMut(&str),
     ) -> Option<Turn> {
+        self.wait(what, &|| false, wanted, |ahead| {
+            ahead.into_iter().for_each(&mut behind)
+        })
+    }
+
+    /// [`Line::turn`] for a run that, while it is `spare`, another computer could
+    /// take as well: not while this one is short of memory, which `behind` hears
+    /// as None.
+    pub(crate) fn spare_turn(
+        &'static self,
+        what: &str,
+        spare: &dyn Fn() -> bool,
+        wanted: &dyn Fn() -> bool,
+        behind: impl FnMut(Option<&str>),
+    ) -> Option<Turn> {
+        let until = Instant::now() + HOLD_OFF;
+        let spare = || Instant::now() < until && spare();
+        self.wait(what, &spare, wanted, behind)
+    }
+
+    /// The run that goes now. Whoever looks picks it for all of them, so they go
+    /// in the order they came whichever of them wakes first. None while each of
+    /// them waits for memory.
+    fn next<'a>(&self, places: &'a mut VecDeque<Place>) -> Option<&'a Place> {
+        if let Some(runs) = places.iter().position(|p| p.runs) {
+            return places.get(runs);
+        }
+        let next = places.iter_mut().find(|p| !p.spare || !(self.short)())?;
+        next.runs = true;
+        self.moved.notify_all();
+        Some(next)
+    }
+
+    fn wait(
+        &'static self,
+        what: &str,
+        spare: &dyn Fn() -> bool,
+        wanted: &dyn Fn() -> bool,
+        mut behind: impl FnMut(Option<&str>),
+    ) -> Option<Turn> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let turn = Turn { line: self, id };
@@ -74,6 +122,8 @@ impl Line {
         places.push_back(Place {
             id,
             what: what.to_string(),
+            spare: false,
+            runs: false,
         });
         let mut told = None;
         loop {
@@ -81,47 +131,27 @@ impl Line {
                 drop(places);
                 return None;
             }
-            let Some(front) = places.front().filter(|p| p.id != id) else {
+            if let Some(own) = places.iter_mut().find(|p| p.id == id) {
+                own.spare = spare();
+            }
+            let ahead = self.next(&mut places).map(|p| (p.id, p.what.clone()));
+            let now = ahead.as_ref().map(|(id, _)| *id);
+            if now == Some(id) {
                 return Some(turn);
-            };
-            if told != Some(front.id) {
-                told = Some(front.id);
-                let what = front.what.clone();
+            }
+            if told != Some(now) {
+                told = Some(now);
                 drop(places);
-                behind(&what);
+                behind(ahead.as_ref().map(|(_, what)| what.as_str()));
                 places = self.places();
                 continue;
             }
-            places = self.moved.wait(places).unwrap_or_else(|e| e.into_inner());
-        }
-    }
-
-    /// [`Line::turn`] for a run that another computer could take as well: not
-    /// while this one is `short` of memory, which `behind` hears as None.
-    pub(crate) fn spare_turn(
-        &'static self,
-        what: &str,
-        short: &dyn Fn() -> bool,
-        wanted: &dyn Fn() -> bool,
-        mut behind: impl FnMut(Option<&str>),
-    ) -> Option<Turn> {
-        let until = Instant::now() + HOLD_OFF;
-        let holds_off = || short() && Instant::now() < until;
-        loop {
-            if holds_off() {
-                behind(None);
-            }
-            while holds_off() {
-                let places = self.places();
-                if !wanted() {
-                    return None;
-                }
-                drop(self.moved.wait_timeout(places, LOOK_AGAIN));
-            }
-            let turn = self.turn(what, wanted, |ahead| behind(Some(ahead)))?;
-            if !holds_off() {
-                return Some(turn);
-            }
+            places = if now.is_none() {
+                let waited = self.moved.wait_timeout(places, LOOK_AGAIN);
+                waited.unwrap_or_else(|e| e.into_inner()).0
+            } else {
+                self.moved.wait(places).unwrap_or_else(|e| e.into_inner())
+            };
         }
     }
 
@@ -140,7 +170,14 @@ mod tests {
     use std::time::Duration;
 
     fn line() -> &'static Line {
-        Box::leak(Box::new(Line::new()))
+        line_with(&Arc::default())
+    }
+
+    /// One on a computer that is `short` of memory while that is set.
+    fn line_with(short: &Arc<AtomicBool>) -> &'static Line {
+        let short = short.clone();
+        let short = Box::leak(Box::new(move || short.load(Ordering::SeqCst)));
+        Box::leak(Box::new(Line::new(short)))
     }
 
     #[test]
@@ -166,30 +203,59 @@ mod tests {
     }
 
     #[test]
-    fn a_computer_short_of_memory_takes_a_run_only_once_it_has_room() {
-        let line = line();
+    fn runs_that_wait_for_memory_go_in_the_order_they_came() {
+        let short = Arc::new(AtomicBool::new(false));
+        let line = line_with(&short);
+        let first = line.turn("first", &|| true, |_| {});
+        let (went, order) = channel();
+        let (says, said) = channel();
+        let wait = Duration::from_secs(5);
+        let mut runs = Vec::new();
+        for name in ["a", "b", "c"] {
+            let (went, says) = (went.clone(), says.clone());
+            runs.push(std::thread::spawn(move || {
+                let behind = |ahead: Option<&str>| says.send(ahead.is_none()).unwrap();
+                let turn = line.spare_turn(name, &|| true, &|| true, behind);
+                went.send(name).unwrap();
+                drop(turn);
+            }));
+            assert!(!said.recv_timeout(wait).unwrap(), "behind the first run");
+        }
+        short.store(true, Ordering::SeqCst);
+        drop(first);
+        for _ in 0..3 {
+            while !said.recv_timeout(wait).unwrap() {}
+        }
+        assert!(order.try_recv().is_err(), "none runs without room");
+        short.store(false, Ordering::SeqCst);
+        let went: Vec<_> = (0..3).map(|_| order.recv_timeout(wait).unwrap()).collect();
+        assert_eq!(went, ["a", "b", "c"]);
+        runs.into_iter().for_each(|run| run.join().unwrap());
+        assert!(line.places().is_empty());
+    }
+
+    #[test]
+    fn a_run_that_was_let_by_keeps_its_turn() {
         let short = Arc::new(AtomicBool::new(true));
+        let line = line_with(&short);
         let (tx, rx) = channel();
-        let is_short = short.clone();
         let waiting = std::thread::spawn(move || {
-            let short = || is_short.load(Ordering::SeqCst);
-            line.spare_turn("a", &short, &|| true, |_| tx.send(()).unwrap())
-                .is_some()
+            let behind = |ahead: Option<&str>| tx.send(ahead.map(str::to_string)).unwrap();
+            line.spare_turn("a", &|| true, &|| true, behind).is_some()
         });
-        rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert!(
-            line.turn("b", &|| true, |_| panic!("nothing is ahead"))
-                .is_some(),
-            "it holds no place meanwhile"
-        );
+        let wait = Duration::from_secs(5);
+        assert_eq!(rx.recv_timeout(wait).unwrap(), None);
+        let by = line.turn("b", &|| true, |_| panic!("nothing is ahead"));
         short.store(false, Ordering::SeqCst);
         line.recheck();
+        assert_eq!(rx.recv_timeout(wait).unwrap().as_deref(), Some("b"));
+        drop(by);
         assert!(waiting.join().unwrap());
     }
 
     #[test]
     fn a_run_no_longer_wanted_stops_waiting_for_memory() {
-        let line = line();
+        let line = line_with(&Arc::new(AtomicBool::new(true)));
         assert!(line.spare_turn("a", &|| true, &|| false, |_| {}).is_none());
     }
 

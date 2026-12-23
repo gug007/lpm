@@ -2,12 +2,10 @@ import { useRef, useState } from "react";
 import { Maximize2, Pause, Play } from "lucide-react";
 import { chapterAt } from "../../../gallery/galleryModel";
 import type { ReplyMedia } from "../../../conversation/types";
-import { formatDuration, useMediaPreview } from "../../mediaPreview";
+import { clock, useMediaPreview } from "../../mediaPreview";
 
 const CONTROL =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15";
-
-const clock = (seconds: number) => formatDuration(seconds) || "0:00";
 
 // The video playing in the reply. Its bar is one segment per chapter, each as
 // long as the chapter runs; a click on one seeks to that point. The controls
