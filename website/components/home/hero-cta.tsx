@@ -14,7 +14,7 @@ import {
 } from "@/lib/use-platform";
 import { DownloadSplitButton } from "./download-split-button";
 import { HeroTrustLine } from "./hero-trust-line";
-import { formatLength, OVERVIEW_LESSON } from "./lesson-data";
+import { formatLength, OVERVIEW_LESSON, watchLabel } from "./lesson-data";
 import { NoDownloadCard } from "./no-download-card";
 import { OlderBuildNote } from "./older-build-note";
 import { SendLinkCta } from "./send-link-cta";
@@ -34,7 +34,7 @@ const SECONDARY =
   "items-center justify-center gap-2 rounded-full border border-gray-300 px-6 py-[13px] text-[15px] font-medium text-gray-700 transition-colors duration-200 hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-500 dark:hover:text-white";
 
 // From md up the interactive demo already sits under the hero, so the second
-// button offers what isn't on screen yet: the three-minute video, played over
+// button offers what isn't on screen yet: the full tutorial, played over
 // the hero. The lesson's own page is the fallback before hydration and for a
 // new tab. Narrower windows play that video in the demo's place.
 function TourLink() {
@@ -56,7 +56,7 @@ function TourLink() {
         className={`group hidden pl-2 md:inline-flex ${SECONDARY}`}
       >
         <TourFrame />
-        Watch the 3-minute tour
+        {watchLabel(OVERVIEW_LESSON.lesson)}
         <span className="font-mono text-[13px] tabular-nums opacity-70">
           {formatLength(OVERVIEW_LESSON.seconds)}
         </span>

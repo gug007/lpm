@@ -2,7 +2,7 @@ import Image from "next/image";
 import { PlayGlyph } from "@/components/play-glyph";
 import { OVERVIEW_LESSON } from "./lesson-data";
 
-// A frame of the tour with a play mark, so its button reads as a video. The
+// A frame of the tutorial with a play mark, so its button reads as a video. The
 // negative margin keeps the button as tall as its text alone would make it.
 export function TourFrame() {
   return (

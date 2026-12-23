@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { YouTubeVideo } from "@/components/youtube-video";
 import { OVERVIEW_LESSON } from "./lesson-data";
 
-// The three-minute tour, playing over the hero: the visitor keeps their place
+// The full tutorial, playing over the hero: the visitor keeps their place
 // next to the download button and the live demo, and Esc takes them back.
 export function TourVideoDialog({
   open,

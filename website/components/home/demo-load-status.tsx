@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatLength, OVERVIEW_LESSON } from "@/components/home/lesson-data";
+import { formatLength, watchLabel } from "@/components/home/lesson-data";
 import { LESSON_CHAPTERS } from "@/lib/youtube-chapters";
 import type { YouTubeLessonId } from "@/lib/youtube-lessons";
 import { loadedText } from "./demo-load-text";
@@ -44,9 +44,7 @@ export function DemoLoadStatus({ load, lesson, onWatch }: Props) {
         >
           Slow connection?
           <span className="text-[#e5e5e5] underline underline-offset-[3px]">
-            {lesson === OVERVIEW_LESSON.lesson
-              ? "Watch the 3-minute tour"
-              : "Watch the video"}
+            {watchLabel(lesson)}
           </span>
           <span className="tabular-nums">
             {formatLength(LESSON_CHAPTERS[lesson].seconds)}

@@ -9,6 +9,7 @@ import { Downloads } from "@/components/home/downloads";
 import { Features } from "@/components/home/features";
 import { Hero } from "@/components/home/hero";
 import { HomeFaq } from "@/components/home/home-faq";
+import { OVERVIEW_LESSON } from "@/components/home/lesson-data";
 import { PairedDevices } from "@/components/home/paired-devices";
 import { ParallelHighway } from "@/components/home/parallel-highway";
 import { Personas } from "@/components/home/personas";
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
   },
 };
 
-const structuredData = [youtubeLessonJsonLd("lpm-in-3-minutes")];
+const structuredData = [youtubeLessonJsonLd(OVERVIEW_LESSON.lesson)];
 
 export default async function HomePage() {
   const release = await getReleaseSummary();
@@ -36,7 +37,11 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <DemoSection firstScreen clip={NEEDS_YOU_CLIP} />
+      <DemoSection
+        firstScreen
+        lesson={OVERVIEW_LESSON.lesson}
+        clip={NEEDS_YOU_CLIP}
+      />
       <ParallelHighway />
       <Personas />
       <PhonePath summary={<PhoneWrapUp />}>
