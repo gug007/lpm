@@ -139,6 +139,7 @@ export type RemoteTerminalOp =
   | "fork"
   | "forkCopy"
   | "closeOthers"
+  | "closeIdle"
   | "closeWhenDone"
   | "closeOthersWhenDone"
   | "keepOpen"
@@ -382,15 +383,16 @@ interface AppState {
   openProjectDetailView: (projectName: string, view: ProjectDetailTarget) => void;
   clearPendingDetailView: () => void;
   // A terminal-tab op (close / rename / pin / reorder) relayed from the mobile
-  // app. Addressed by terminal id, except reorder which carries the full new id
-  // order. Consumed by the mounted ProjectDetail.
+  // app, or asked for in the sidebar. Addressed by terminal id, except those on
+  // several tabs, which carry `ids`: reorder all of them in their new order,
+  // closeIdle the ones to close. Consumed by the mounted ProjectDetail.
   pendingRemoteTerminalOp: {
     projectName: string;
     op: RemoteTerminalOp;
     id: string;
     label: string;
     emoji?: string;
-    order: string[];
+    ids: string[];
     // The Claude account an "account" op moves the tab to.
     account?: string;
     // The conversation entry a "fork" or "forkCopy" op forks from.
@@ -403,7 +405,7 @@ interface AppState {
     op: RemoteTerminalOp,
     id: string,
     label: string,
-    order: string[],
+    ids: string[],
     emoji?: string,
     account?: string,
     at?: string,
@@ -1467,7 +1469,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   pendingRemoteTerminalOp: null,
 
-  triggerRemoteTerminalOp: (projectName, op, id, label, order, emoji, account, at) =>
+  triggerRemoteTerminalOp: (projectName, op, id, label, ids, emoji, account, at) =>
     set((s) => ({
       visited: s.visited.has(projectName) ? s.visited : new Set([...s.visited, projectName]),
       pendingRemoteTerminalOp: {
@@ -1476,7 +1478,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         id,
         label,
         emoji,
-        order,
+        ids,
         account,
         at,
         nonce: ++remoteRequestNonce,

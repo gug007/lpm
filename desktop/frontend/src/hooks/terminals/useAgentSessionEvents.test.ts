@@ -26,6 +26,7 @@ describe("applyAgentSessionEvent", () => {
     const first = applyAgentSessionEvent(makePaneLeaf("pane", [tab]), "project", event("opencode", "ses_1"));
     expect(read(first)?.agentSession).toEqual({ provider: "opencode", sessionId: "ses_1" });
     expect(read(first)?.resumeCmd).toBe("FOO=bar opencode --session ses_1");
+    expect(read(first)?.agentReports).toBe(true);
     const next = applyAgentSessionEvent(first, "project", event("opencode", "ses_2"));
     expect(read(next)?.agentSession?.sessionId).toBe("ses_2");
     expect(read(next)?.resumeCmd).toBe("FOO=bar opencode --session ses_2");

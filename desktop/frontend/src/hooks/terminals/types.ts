@@ -116,6 +116,7 @@ export interface UseTerminalsResult {
   remoteForkTerminal: (termId: string, at?: string) => void;
   remoteForkIntoCopy: (termId: string, at?: string) => void;
   remoteCloseOthers: (termId: string) => void;
+  closeIdleTabs: (termIds: string[]) => Promise<void>;
   remoteCloseWhenDone: (termId: string) => void;
   remoteCloseOthersWhenDone: (termId: string) => void;
   remoteKeepOpen: (termId: string) => void;

@@ -59,6 +59,12 @@ describe("the title", () => {
 });
 
 describe("Same as sidebar", () => {
+  it("leaves out the project's open agents count", () => {
+    const counting = { ...classic, lines: [{ left: ["agents" as const, "links" as const], right: [] }] };
+    expect(linesFromSidebar(counting, "project")).toEqual([{ left: ["task", "links"], right: [] }]);
+    expect(cardDetailsFor("project")).not.toContain("agents");
+  });
+
   it("draws the sidebar's lines, the other name first and no agent alert", () => {
     expect(linesFromSidebar(classic, "project")).toEqual([
       { left: ["task", "links"], right: ["origin"] },

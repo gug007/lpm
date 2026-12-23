@@ -1,11 +1,15 @@
 import { useCallback, useMemo } from "react";
 import { linksIn } from "../aboutLinks";
+import { openAgentsOf, type KeptTerminal } from "../openAgents";
 import type { RowData, RowStats } from "../sidebarRowDetails";
 import { rowDataWants, type SidebarRowLayout } from "../sidebarRowLayout";
 import { useBranchPr, type BranchPrEntry } from "../store/branchPr";
+import { useEndedTerminals } from "../store/endedTerminals";
+import { useKeptTerminalsStore } from "../store/keptTerminals";
 import { useOriginStatus, type OriginEntry } from "../store/originStatus";
 import { useRowPorts } from "../store/rowPorts";
 import { useRowStats } from "../store/rowStats";
+import { useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { useTodos } from "../store/todoList";
 import { ALL_TODOS, todoSections, type Todo } from "../todos";
 import type { ProjectInfo } from "../types";
@@ -15,6 +19,9 @@ const NO_CI: Record<string, BranchPrEntry> = {};
 const NO_ORIGIN: Record<string, OriginEntry> = {};
 const NO_PORTS: Record<string, number[]> = {};
 const NO_TODOS: Todo[] = [];
+const NO_TARGETS: Record<string, TerminalTargetInfo[]> = {};
+const NO_KEPT: Record<string, KeptTerminal[]> = {};
+const NO_ENDED: Record<string, number | null> = {};
 
 const OPEN_BY_PROJECT = new WeakMap<Todo[], Map<string, Todo[]>>();
 
@@ -45,7 +52,10 @@ export function useRowDataOf(layout: SidebarRowLayout): (project: ProjectInfo) =
   const origin = useOriginStatus((s) => (wants.origin ? s.entries : NO_ORIGIN));
   const todoItems = useTodos((s) => (wants.todos ? s.items : NO_TODOS));
   const todos = openByProject(todoItems);
-  const wantsLinks = wants.links;
+  const targets = useTerminalTargets((s) => (wants.agents ? s.byProject : NO_TARGETS));
+  const kept = useKeptTerminalsStore((s) => (wants.agents ? s.byProject : NO_KEPT));
+  const ended = useEndedTerminals((s) => (wants.agents ? s.ended : NO_ENDED));
+  const { links: wantsLinks, agents: wantsAgents } = wants;
   return useCallback(
     (project: ProjectInfo) => ({
       stats: stats[project.root],
@@ -54,13 +64,14 @@ export function useRowDataOf(layout: SidebarRowLayout): (project: ProjectInfo) =
       ports: ports[project.name],
       todos: todos.get(project.name),
       links: wantsLinks ? linksIn(project.about) : undefined,
+      agents: wantsAgents ? openAgentsOf(project, targets[project.name], kept[project.name], ended) : undefined,
     }),
-    [stats, ci, ports, origin, todos, wantsLinks],
+    [stats, ci, ports, origin, todos, wantsLinks, wantsAgents, targets, kept, ended],
   );
 }
 
 // One project's row data, read on its own, so a board card redraws only when
-// its own project's details change.
+// its own project's details change. A card has no count of open agents.
 export function useRowDataFor(project: ProjectInfo | undefined, layout: SidebarRowLayout): RowData {
   const root = project?.root ?? "";
   const name = project?.name ?? "";

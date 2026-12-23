@@ -319,6 +319,9 @@ export interface ProjectInfo {
   statusEntries: StatusEntry[];
   // Finished agents already opened, kept until archived (status/seen.rs).
   seenEntries?: StatusEntry[];
+  // The terminals whose agent has something scheduled and will start on it by
+  // itself, as Claude's /loop does (status/schedules.rs).
+  scheduledPanes?: string[];
   // On a connected computer's project: its agents' tabs, in tab order, the
   // pinned ones without a terminal while that computer hasn't opened it
   // (peer/projectTabs.ts).
@@ -375,6 +378,9 @@ export interface ProjectTab {
   /** Its agent was quit and the tab is a plain shell now. */
   ended: boolean;
   pinned: boolean;
+  /** Its agent has said what it is doing, so with no status it is idle. Absent
+   *  from a computer on an older lpm. */
+  reports?: boolean;
 }
 
 // What a project's new Claude sessions use, as written by the project menu.

@@ -18,7 +18,7 @@ import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
 import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { foldAgentRows } from "../sidebarPinnedAgents";
-import { type RemoteTerminalOp, useAppStore } from "../store/app";
+import { useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
 import { pickClaudeAccount } from "../store/claudeAccountPick";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
@@ -37,7 +37,7 @@ import {
 } from "../types";
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
-import { askClose, busyInRow } from "../closeGuard";
+import { closeAgentTab } from "../agentTabClose";
 import { useArchiveAgentShortcut } from "../hooks/useArchiveAgentShortcut";
 import { useCollapsedAgents, useCollapsedDecks } from "../sidebarCollapsed";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
@@ -153,6 +153,7 @@ import { SidebarOriginMark } from "./SidebarOriginMark";
 import { AboutEditModal } from "./AboutEditModal";
 import { openAboutEditor } from "../store/aboutEditor";
 import { SidebarRowSide } from "./SidebarRowSide";
+import { SidebarRowAgents } from "./SidebarRowAgents";
 import { SidebarRowLinks } from "./SidebarRowLinks";
 import { SidebarRowTodos } from "./SidebarRowTodos";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
@@ -365,7 +366,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   // you to the project. Stable, so the agent list can skip re-rendering with the
   // rest of the sidebar.
   const openAgent = useCallback(
-    async (projectName: string, agent: SidebarAgentRow) => {
+    async (projectName: string, agent: Pick<SidebarAgentRow, "terminalId">) => {
       const id = agent.terminalId;
       if (!id) return onSelect(projectName);
       const where = projectWindow(projectName, detached, detachedSelf);
@@ -392,16 +393,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         });
         return;
       }
-      const run = (op: RemoteTerminalOp) =>
-        useAppStore.getState().triggerRemoteTerminalOp(projectName, op, id, "", []);
-      const busy = action === "close" ? busyInRow(agent) : null;
-      if (!busy) return run(action);
-      askClose({
-        what: "tab",
-        agents: [busy],
-        closeNow: () => run("close"),
-        closeWhenDone: () => run("closeWhenDone"),
-      });
+      if (action === "close") return closeAgentTab(projectName, id, agent);
+      useAppStore.getState().triggerRemoteTerminalOp(projectName, action, id, "", []);
     },
     [],
   );
@@ -1201,6 +1194,16 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         origin: <SidebarOriginMark root={project.root} />,
         prOpens: true,
         todos: rowData.todos?.length ? <SidebarRowTodos todos={rowData.todos} label={displayName} /> : undefined,
+        agents: rowData.agents?.length ? (
+          <SidebarRowAgents
+            project={project.name}
+            label={displayName}
+            agents={rowData.agents}
+            rows={agents}
+            known={!project.statusUnknown}
+            onOpen={openAgent}
+          />
+        ) : undefined,
         links: rowData.links && (
           <SidebarRowLinks
             project={project.name}

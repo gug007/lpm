@@ -17,6 +17,7 @@ import { usePeerTerminalSync } from "./terminals/usePeerTerminalSync";
 import { useTabCreation } from "./terminals/useTabCreation";
 import { usePaneOps } from "./terminals/usePaneOps";
 import { useTabClose } from "./terminals/useTabClose";
+import { useCloseIdleTabs } from "./terminals/useCloseIdleTabs";
 import { useCloseWhenDone } from "./terminals/useCloseWhenDone";
 import { useCloseGuardedTabs } from "./terminals/useCloseGuardedTabs";
 import { useRemoteTabControls } from "./terminals/useRemoteTabControls";
@@ -26,6 +27,7 @@ import { useTabMoveOut } from "./terminals/useTabMoveOut";
 import { useMirrorOwner } from "./terminals/useMirrorOwner";
 import { useAgentSessionTitles } from "./terminals/useAgentSessionTitles";
 import { useAgentSessionEvents } from "./terminals/useAgentSessionEvents";
+import { useAgentReports } from "./terminals/useAgentReports";
 import { useTerminalMemory } from "./terminals/useTerminalMemory";
 import { useOpenUtilityTab } from "./terminals/useOpenUtilityTab";
 import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
@@ -108,6 +110,8 @@ export function useTerminals(
     treeRef,
     applyTree,
   });
+
+  useAgentReports({ projectName, tree, treeRef, applyTree });
 
   useAgentSessionTitles({
     projectName,
@@ -260,6 +264,7 @@ export function useTerminals(
     closeTerminalById,
     closeOthersById,
     closeTerminalsById,
+    endTabs,
     finalizePendingClosesForProject,
   } = useTabClose({
     projectName,
@@ -268,6 +273,15 @@ export function useTerminals(
     applyTree,
     forward,
     getPane,
+  });
+  const closeIdleTabs = useCloseIdleTabs({
+    projectName,
+    treeRef,
+    focusedRef,
+    restoreSettled,
+    applyTree,
+    forward,
+    endTabs,
   });
 
   const {
@@ -368,6 +382,7 @@ export function useTerminals(
     addPullToPane,
     closeTerminalById,
     closeOthersById,
+    closeIdleTabs,
     focusTerminal,
     focusService,
     renameTerminal,
@@ -485,6 +500,7 @@ export function useTerminals(
     remoteForkTerminal,
     remoteForkIntoCopy,
     remoteCloseOthers,
+    closeIdleTabs,
     remoteCloseWhenDone,
     remoteCloseOthersWhenDone,
     remoteKeepOpen,

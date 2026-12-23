@@ -12,10 +12,10 @@ import {
   makePaneLeaf,
   makeTerminal,
   mapPane,
-  removePane,
   terminalDisplayLabel,
 } from "../../paneTree";
 import { isPeerName } from "../../peer/markers";
+import { focusAfter, takeTabs } from "../../tabTake";
 import { disambiguateLabel, pickTerminalLabel } from "../../terminalLabels";
 import { withAgentSession } from "./agentSessionTab";
 import { swapTerminal } from "./swapTerminal";
@@ -88,20 +88,9 @@ export function withoutHostTabs(
   focusedPaneId: string | null,
   ids: ReadonlySet<string>,
 ): { tree: PaneNode | null; focus?: string | null } {
-  let next: PaneNode | null = tree;
-  for (const pane of collectPanes(tree)) {
-    if (!next || !pane.tabs.some((t) => ids.has(t.id))) continue;
-    const tabs = pane.tabs.filter((t) => !ids.has(t.id));
-    if (tabs.length === 0 && !pane.activeServiceName) {
-      next = removePane(next, pane.id);
-      continue;
-    }
-    const kept = tabs.indexOf(pane.tabs[pane.activeTabIdx]);
-    const activeTabIdx = kept >= 0 ? kept : clampIdx(pane.activeTabIdx, tabs.length);
-    next = mapPane(next, pane.id, (p) => ({ ...p, tabs, activeTabIdx }));
-  }
-  if (!focusedPaneId || (next && findPane(next, focusedPaneId))) return { tree: next };
-  return { tree: next, focus: next ? firstPaneId(next) : null };
+  const { next } = takeTabs(tree, ids, clampIdx);
+  const focus = focusedPaneId ? focusAfter(next, focusedPaneId) : undefined;
+  return focus === undefined ? { tree: next } : { tree: next, focus };
 }
 
 // Brings the host's tabs here in line with the host: each takes the host's name,

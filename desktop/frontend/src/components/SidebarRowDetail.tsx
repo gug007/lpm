@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, CircleX, ListChecks, UserRound, UserRoundCheck, UserRoundX } from "lucide-react";
+import { Bot, CircleCheck, CircleDashed, CircleX, ListChecks, UserRound, UserRoundCheck, UserRoundX } from "lucide-react";
 import type { ReactNode } from "react";
 import { checksLabel, type ChecksVerdict } from "../prChecks";
 import { reviewHover, reviewLabel } from "../prReview";
@@ -19,6 +19,7 @@ import type { PrReview } from "../types";
 import { RowBranch } from "./RowBranch";
 import { RowChanges } from "./RowChanges";
 import { RowLinkIcons } from "./RowLinkIcons";
+import { SidebarRowCount } from "./SidebarRowCount";
 import { SidebarRowPr } from "./SidebarRowPr";
 
 // What the row already draws for itself, handed in rather than looked up.
@@ -28,6 +29,8 @@ export interface RowBuiltInNodes {
   origin?: ReactNode;
   // The to-do count that lists them on hover; a plain count stands in elsewhere.
   todos?: ReactNode;
+  // The open agents count that lists them on hover, the same way.
+  agents?: ReactNode;
   // The About's link icons that open them; plain icons stand in elsewhere.
   links?: ReactNode;
   // Pull requests open on a click; the Row builder's copy draws them still.
@@ -86,16 +89,12 @@ export function SidebarRowDetail({ detail, data, layout, builtIns, chip }: Sideb
     case "todos": {
       const n = data.todos?.length ?? 0;
       if (n === 0) return null;
-      return (
-        <>
-          {builtIns.todos ?? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums" title={plural(n, "to-do")}>
-              <ListChecks size={10} aria-hidden />
-              {n}
-            </span>
-          )}
-        </>
-      );
+      return <>{builtIns.todos ?? <SidebarRowCount Icon={ListChecks} iconSize={10} count={n} title={plural(n, "to-do")} />}</>;
+    }
+    case "agents": {
+      const n = data.agents?.length ?? 0;
+      if (n === 0) return null;
+      return <>{builtIns.agents ?? <SidebarRowCount Icon={Bot} iconSize={11} count={n} title={plural(n, "open agent")} />}</>;
     }
     case "links": {
       const links = data.links ?? [];

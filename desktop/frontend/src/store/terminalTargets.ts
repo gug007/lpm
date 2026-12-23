@@ -27,6 +27,8 @@ export interface TerminalTargetInfo {
   pinned?: boolean;
   // Its agent was quit and the tab is a plain shell now.
   ended?: boolean;
+  // Its agent has told lpm what it is doing, so with no status it is idle.
+  reports?: boolean;
   // The conversation its Chat view reads, where that's readable from here.
   chat?: AgentSessionRef | null;
 }
@@ -75,6 +77,7 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.agent === b[i].agent &&
         t.pinned === b[i].pinned &&
         t.ended === b[i].ended &&
+        t.reports === b[i].reports &&
         sameChat(t.chat, b[i].chat),
     )
   );

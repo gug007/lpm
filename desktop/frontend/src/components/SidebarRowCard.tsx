@@ -14,7 +14,7 @@ interface SidebarRowCardProps {
   ariaLabel: string;
   projectLabel: string;
   meta?: ReactNode;
-  action: { label: string; run: () => void };
+  action?: { label: string; run: () => void };
   onPointerEnter: () => void;
   onPointerLeave: () => void;
   onClose: () => void;
@@ -22,7 +22,7 @@ interface SidebarRowCardProps {
 }
 
 // A card floating beside a sidebar row's detail on hover: the project's name,
-// one action at the right of its header, and what it lists.
+// maybe one action at the right of its header, and what it lists.
 export function SidebarRowCard(props: SidebarRowCardProps) {
   const { anchorRef, besideItsRow, measureKey, ariaLabel, projectLabel, meta, action, onClose, children } = props;
   const ref = useRef<HTMLDivElement>(null);
@@ -59,16 +59,18 @@ export function SidebarRowCard(props: SidebarRowCardProps) {
       <div className="flex items-baseline gap-2 px-3 pb-1.5">
         <span className="min-w-0 truncate text-[12px] font-semibold text-[var(--text-primary)]">{projectLabel}</span>
         {meta}
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            action.run();
-          }}
-          className="ml-auto shrink-0 text-[11px] text-[var(--accent-blue)] hover:underline"
-        >
-          {action.label}
-        </button>
+        {action && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              action.run();
+            }}
+            className="ml-auto shrink-0 text-[11px] text-[var(--accent-blue)] hover:underline"
+          >
+            {action.label}
+          </button>
+        )}
       </div>
       {children}
     </div>,

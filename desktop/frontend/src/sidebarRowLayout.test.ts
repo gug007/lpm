@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { MAX_LINES, addLine, visibleLines } from "./layoutLines";
 import {
   DEFAULT_ROW_LAYOUT,
+  ROW_PRESET_LABELS,
+  layoutShows,
   normalizeRowLayout,
   presetLines,
   presetOf,
   removeLine,
+  type RowPresetId,
 } from "./sidebarRowLayout";
 
 describe("normalizeRowLayout", () => {
@@ -13,6 +16,14 @@ describe("normalizeRowLayout", () => {
     expect(normalizeRowLayout(undefined)).toEqual(DEFAULT_ROW_LAYOUT);
     expect(normalizeRowLayout({})).toEqual(DEFAULT_ROW_LAYOUT);
     expect(presetOf(normalizeRowLayout(undefined).lines)).toBe("today");
+  });
+
+  it("leaves the open agents count off until it is placed", () => {
+    const presets = (Object.keys(ROW_PRESET_LABELS) as RowPresetId[]).map((id) => ({ ...DEFAULT_ROW_LAYOUT, lines: presetLines(id) }));
+    const saved = normalizeRowLayout({ lines: [{ left: ["alert"], right: ["pr"] }], linkNames: false });
+    expect([...presets, saved].some((l) => layoutShows(l, "agents"))).toBe(false);
+    const placed = normalizeRowLayout({ lines: [{ left: [], right: ["agents"] }], linkNames: false });
+    expect(layoutShows(placed, "agents")).toBe(true);
   });
 
   it("drops unknown details, repeats and lines past the fourth", () => {

@@ -215,3 +215,15 @@ fn a_claude_done_beside_settled_tasks_carries_their_list() {
     assert!(stop(r#"[{"id":"a","type":"subagent","status":"running"}]"#).contains("Running --icon=bolt --color=#4C8DFF --bg-hex="));
     assert!(!one("claude", "Stop", r#"{"session_id":"s1"}"#).contains("--bg-hex"));
 }
+
+#[test]
+fn a_claude_stop_says_when_the_session_will_wake_itself_up() {
+    let stop = |crons: &str| {
+        let payload = format!(r#"{{"session_id":"s1","last_assistant_message":"x","background_tasks":[]{crons}}}"#);
+        one("claude", "Stop", &payload)
+    };
+    let loops = r#","session_crons":[{"id":"c1","schedule":"*/5 * * * *","recurring":true,"prompt":"check"}]"#;
+    assert!(stop(loops).contains("claude_code_s1 Done --icon=checkmark --color=#4ade80 --bg-hex=5b5d --scheduled --pane=pane-1 "));
+    assert!(!stop(r#","session_crons":[]"#).contains("--scheduled"));
+    assert!(!stop("").contains("--scheduled"));
+}

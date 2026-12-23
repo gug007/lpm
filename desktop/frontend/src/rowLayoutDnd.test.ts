@@ -7,7 +7,7 @@ describe("row builder drag and drop", () => {
   const items = itemsFromLines(lines, ROW_DETAILS);
 
   it("puts every hidden detail in the tray, in its own order", () => {
-    expect(items[TRAY_ZONE]).toEqual(["ahead", "files", "ports", "version", "todos"]);
+    expect(items[TRAY_ZONE]).toEqual(["ahead", "files", "ports", "version", "todos", "agents"]);
     expect(linesFromItems(items, lines.length)).toEqual(lines);
   });
 
@@ -29,7 +29,7 @@ describe("row builder drag and drop", () => {
 
   it("takes a detail back to the tray in the tray's order", () => {
     const hidden = placeAt(items, "branch", TRAY_ZONE, 0, ROW_DETAILS);
-    expect(hidden[TRAY_ZONE]).toEqual(["ahead", "branch", "files", "ports", "version", "todos"]);
+    expect(hidden[TRAY_ZONE]).toEqual(["ahead", "branch", "files", "ports", "version", "todos", "agents"]);
     expect(hidden[zoneId(1, "left")]).toEqual(["status", "changes"]);
   });
 

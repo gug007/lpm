@@ -169,6 +169,8 @@ export interface TerminalViewHandle {
   // computer's tab here (agentMoves.ts).
   remoteContinueOn(id: string, slug: string): Promise<void>;
   remoteCloseOthers(id: string): void;
+  // Closes these agents' tabs behind one undo, the ones still idle.
+  closeIdleTabs(ids: string[]): Promise<void>;
   remoteCloseWhenDone(id: string): void;
   remoteCloseOthersWhenDone(id: string): void;
   remoteKeepOpen(id: string): void;
@@ -319,6 +321,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     remoteForkTerminal,
     remoteForkIntoCopy,
     remoteCloseOthers,
+    closeIdleTabs,
     remoteCloseWhenDone,
     remoteCloseOthersWhenDone,
     remoteKeepOpen,
@@ -601,6 +604,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         agent: t.cli,
         pinned: t.pinned,
         ended: terminalTabs[i]?.agentEnded === true,
+        reports: terminalTabs[i]?.agentReports === true,
         chat: tabChatOf(terminalTabs[i], projectName, sessionsReachable),
       })),
     );
@@ -1283,6 +1287,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteContinueInAgent,
       remoteContinueOn,
       remoteCloseOthers,
+      closeIdleTabs,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
       remoteKeepOpen,
@@ -1321,6 +1326,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteContinueInAgent,
       remoteContinueOn,
       remoteCloseOthers,
+      closeIdleTabs,
       remoteCloseWhenDone,
       remoteCloseOthersWhenDone,
       remoteKeepOpen,

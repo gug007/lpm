@@ -14,6 +14,7 @@ vi.mock("@tauri-apps/api/window", () => ({
 import { useAgentsByProject } from "../hooks/useAgentsByProject";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { useAppStore } from "../store/app";
+import { useKeptTerminalsStore } from "../store/keptTerminals";
 import { useSavedTabTitles } from "../store/savedTabTitles";
 import { useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "../store/terminalTitles";
@@ -88,6 +89,7 @@ beforeEach(() => {
   useSavedTabTitles.setState({ byProject: {} });
   useTerminalTitles.setState({ byProject: {} });
   useTerminalTargets.setState({ byProject: {} });
+  useKeptTerminalsStore.setState({ byProject: {} });
   useAppStore.setState({ projects: [] });
   forgetProjectTerminals("api");
   root = createRoot(document.createElement("div"));
@@ -133,6 +135,27 @@ describe("a connected computer's project in the sidebar", () => {
     const own = await onTheHost("api");
     expect(own.map((r) => [r.title, r.state])).toEqual([["Issue 201", "done"], ["Login", "working"]]);
     expect(await connected("api")).toEqual(own);
+  });
+
+  it("passes on the idle agents a restarted computer kept, without changing its list", async () => {
+    host.projects = [project("api")];
+    useSavedTabTitles.getState().remember("api", { "api-1": "Issue 201", "api-sh": "npm test" });
+    useKeptTerminalsStore.setState({
+      byProject: {
+        api: [
+          { terminalId: "api-1", title: "Claude", pinned: false, agent: true, reports: true },
+          { terminalId: "api-sh", title: "Shell", pinned: false, agent: false, reports: false },
+          { terminalId: "api-2", title: "Login", pinned: true, agent: true, reports: false },
+        ],
+      },
+    });
+    const own = await onTheHost("api");
+    expect(await connected("api")).toEqual(own);
+    const tabs = useAppStore.getState().projects[0].tabs!;
+    expect(tabs.map((t) => [stripMarker(t.id!), t.title, t.pinned, t.reports])).toEqual([
+      ["api-1", "Issue 201", false, true],
+      ["api-2", "Login", true, false],
+    ]);
   });
 
   it("names a restarted computer's agents whose terminals ended", async () => {

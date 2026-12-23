@@ -425,7 +425,8 @@ pub fn session_gone(app: &AppHandle, project: &str, key: &str) {
     cancel(project, key);
     crate::agentchildren::forget(project, key);
     let store = app.state::<Arc<StatusStore>>();
-    if store.clear_live(project, key) {
+    let unscheduled = store.end_schedule(key);
+    if store.clear_live(project, key) || unscheduled {
         let _ = app.emit("status-changed", project);
     }
 }

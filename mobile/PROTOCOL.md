@@ -3165,6 +3165,8 @@ profiles: [ { name, services } ]
 activeProfile: string
 statusEntries: [StatusEntry]
 seenEntries?: [StatusEntry] // finished agents already seen, each with `seenAt`; absent from a Mac without "agentArchive"
+scheduledPanes?: [string] // terminals whose agent has something scheduled and will start by itself (Claude's /loop); the
+                          // desktop's "Close idle agents" leaves them alone. The phone has no such button and ignores it
 isRemote: bool
 parentName: string        // the project this is a duplicate of; empty for originals — the phone offers Remove only when set
 worktree: bool            // a duplicate made as a linked git worktree rather than a folder copy

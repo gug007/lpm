@@ -1397,6 +1397,13 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
     if let Some(tasks) = background.filter(|_| agent) {
         crate::bgtasks::stopped_beside(project, &entry.key, tasks);
     }
+    let scheduled = options.contains_key("scheduled");
+    if agent && (background.is_some() || scheduled) {
+        let home = home_of(app, project, &entry.pane_id);
+        if store.note_schedule(&home, &entry.key, &entry.pane_id, scheduled) {
+            let _ = app.emit("status-changed", &home);
+        }
+    }
     if options.contains_key("prompt") {
         if !options.contains_key("wake") {
             crate::bgtasks::settle(project, &entry.key);
@@ -1561,7 +1568,8 @@ fn cmd_clear_status(args: &[String], store: &StatusStore, app: &AppHandle) -> St
         store.note_report(project, &key);
     }
     let cleared = if options.contains_key("live") {
-        store.clear_live(project, &key)
+        let unscheduled = store.end_schedule(&key);
+        store.clear_live(project, &key) || unscheduled
     } else {
         store.clear(project, &key)
     };

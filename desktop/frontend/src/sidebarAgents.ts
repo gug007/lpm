@@ -1,5 +1,5 @@
-import type { AgentPause } from "./agentPause";
-import { AGENT_STATE_LABEL, agentStateOf, providerMeta, statusProvider, type AgentState } from "./agentStatus";
+import { PAUSED_TONE, type AgentPause } from "./agentPause";
+import { AGENT_STATE_LABEL, AGENT_STATE_TONE, agentStateOf, providerMeta, statusProvider, type AgentState } from "./agentStatus";
 import { agentStatusOf } from "./hooks/usePaneStatus";
 import { byUrgency, foldByPane, paneHoldsError } from "./statusByPane";
 import type { ProjectInfo, StatusEntry } from "./types";
@@ -56,6 +56,13 @@ export const PINNED_QUIET: Record<PinnedQuiet, { state: string; title: string; t
   ended: { state: "Agent exited", title: "Pinned, its agent was quit", tag: "exited" },
   closed: { state: "Not started", title: "Pinned, starts when its project opens", tag: "not started" },
 };
+
+/** How an agent's name wears its state. Empty for one that is idle or already
+ *  looked at, which reads as the rest of its list does. */
+export function agentNameTone(agent: Pick<SidebarAgentRow, "state" | "seenAt" | "pause">): string {
+  if (agent.seenAt !== undefined || agent.state === "idle") return "";
+  return agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state];
+}
 
 /** Whether one of these rows is the tab on screen. That row then carries the
  *  selection, and the project's row above it doesn't. */
