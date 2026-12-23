@@ -9,12 +9,12 @@ import { RelatedPages } from "@/components/related-pages";
 import { Faq } from "@/components/vs/faq";
 import {
   AI_AGENTS_PATH,
-  LESSONS_PATH,
   LINUX_HOST_PATH,
   LINUX_TERMINAL_DEVELOPERS_PATH,
   MAC_TERMINAL_DEVELOPERS_PATH,
   PARALLEL_PATH,
   WINDOWS_TERMINAL_DEVELOPERS_PATH,
+  vsPath,
 } from "@/lib/links";
 import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
 import { FAQS, FEATURES, NOTES } from "./_components/content";
@@ -139,10 +139,10 @@ export default function TerminalForLinuxDevelopersPage() {
               "lpm on macOS, signed and notarized, on Apple Silicon and Intel.",
           },
           {
-            href: LESSONS_PATH,
-            title: "Lessons",
+            href: vsPath("ghostty"),
+            title: "lpm vs Ghostty",
             description:
-              "Short videos recorded in the app, from your first project to agents on a server.",
+              "The popular Linux terminal next to lpm, and why you might keep both.",
           },
         ]}
       />

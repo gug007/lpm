@@ -3,8 +3,6 @@ import { TERMINAL_TURNS, type Kind, type Tone } from "@/components/home/chat-vie
 import { ChatViewWindow } from "@/components/home/chat-view-window";
 
 type Props = {
-  draft: string;
-  turn1: number;
   turn2: number;
   busy: boolean;
 };
@@ -25,16 +23,16 @@ const KIND: Record<Kind, string> = {
 
 const MONO = "font-mono text-[11px] leading-[1.55] sm:text-xs";
 
-export const ChatViewTerminal = memo(function ChatViewTerminal({ draft, turn1, turn2, busy }: Props) {
+export const ChatViewTerminal = memo(function ChatViewTerminal({ turn2, busy }: Props) {
   const lines = [
-    ...TERMINAL_TURNS[0].slice(0, turn1 + 1).flat(),
+    ...TERMINAL_TURNS[0].flat(),
     ...TERMINAL_TURNS[1].slice(0, turn2 + 1).flat(),
   ];
   return (
     <ChatViewWindow view="terminal">
       <div className={`flex min-h-0 flex-1 flex-col justify-end overflow-hidden px-3.5 pb-2.5 pt-3 ${MONO}`}>
         {lines.map((line, i) => (
-          <div key={i} className={`min-h-[1.55em] whitespace-pre-wrap ${line ? KIND[line.kind] : ""}`}>
+          <div key={i} className={`min-h-[1.55em] shrink-0 whitespace-pre-wrap ${line ? KIND[line.kind] : ""}`}>
             {line?.segs.map(([text, tone], j) => (
               <span key={j} className={tone && TONE[tone]}>
                 {text}
@@ -51,7 +49,6 @@ export const ChatViewTerminal = memo(function ChatViewTerminal({ draft, turn1, t
       </div>
       <div className={`mx-3 mb-3 shrink-0 whitespace-pre-wrap break-words rounded-lg border border-[#3a3a3a] px-2.5 py-1 ${MONO}`}>
         <span className="text-[#8a8a8a]">{"> "}</span>
-        {draft}
         <span className="inline-block h-3.5 w-[7px] translate-y-0.5 bg-[#8a8a8a]" />
       </div>
     </ChatViewWindow>

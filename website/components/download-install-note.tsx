@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowDownToLine, Star, X } from "lucide-react";
 import { trackGithubVisit } from "@/lib/analytics";
-import { docsPath } from "@/lib/docs-pages";
+import { docsPath } from "@/lib/docs-path";
 import { entryForFilename, type DownloadEntry } from "@/lib/downloads";
 import { installSteps } from "@/lib/install-steps";
 import { REPO_URL } from "@/lib/links";

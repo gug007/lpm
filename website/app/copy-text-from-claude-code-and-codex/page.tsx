@@ -9,6 +9,7 @@ import {
   REVIEW_CHANGES_PATH,
 } from "@/lib/links";
 import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
+import CopyCommand from "./_components/copy-command";
 import CopySteps from "./_components/copy-steps";
 import Cta from "./_components/cta";
 import { COPY_DEMO } from "./_components/demo-tour";
@@ -18,18 +19,19 @@ import { PasteTest } from "./_components/paste-test";
 import WaysToCopy from "./_components/ways-to-copy";
 import WhyItBreaks from "./_components/why-it-breaks";
 
-// "how to copy text from claude code (terminal)" leads the autocomplete, with
-// "without line breaks" and "copy paste not working" close behind; Codex
-// searches use the same words.
-const TITLE = "How to Copy Text from Claude Code & Codex (No Line Breaks)";
+// Searches are "how to copy from claude code terminal" and "codex cli copy",
+// so the title says both and the page opens with the command that answers them.
+const TITLE = "How to Copy from the Claude Code Terminal & Codex CLI";
 const DESCRIPTION =
-  "Copying from the Claude Code or Codex terminal adds line breaks, indents and ⏺ marks. lpm's chat view puts Copy on every reply, code block and command.";
+  "Type /copy in Claude Code, or press Ctrl+O in Codex, to copy the last answer clean. Plus how to copy an older reply, one code block, or a command.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
     "how to copy text from claude code",
+    "how to copy from claude code terminal",
+    "claude code /copy command",
     "claude code copy text from terminal",
     "copy from claude code without line breaks",
     "claude code copy paste not working",
@@ -83,6 +85,7 @@ export default function CopyTextPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
+      <CopyCommand />
       <PasteTest />
       <CopySteps />
       <WaysToCopy />

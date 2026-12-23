@@ -39,7 +39,8 @@ export function AskTrail({ computer }: { computer: string }) {
         {ARROW}
         <figure>
           <figcaption className={STEP}>3 · Or on your wrist</figcaption>
-          <div className="py-7">
+          {/* Zoomed, so its small print reads like the phone's beside it. */}
+          <div className="py-7 min-[390px]:[zoom:1.2] sm:[zoom:1.6] lg:[zoom:1.4] xl:[zoom:1.6]">
             <WatchReplica notified expanded push={QUESTION_PUSH} />
           </div>
         </figure>

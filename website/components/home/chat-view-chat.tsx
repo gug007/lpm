@@ -6,17 +6,16 @@ import { ChatViewWindow } from "@/components/home/chat-view-window";
 
 type Props = {
   draft: string;
-  turn1: number;
   turn2: number;
   busy: boolean;
   focus: boolean;
 };
 
-export const ChatViewChat = memo(function ChatViewChat({ draft, turn1, turn2, busy, focus }: Props) {
+export const ChatViewChat = memo(function ChatViewChat({ draft, turn2, busy, focus }: Props) {
   return (
     <ChatViewWindow view="chat">
       <div className="flex min-h-0 flex-1 flex-col justify-end gap-2.5 overflow-hidden px-4 pb-2.5 pt-3.5">
-        <ChatViewChatTurn turn={CHAT_TURNS[0]} upto={turn1} />
+        <ChatViewChatTurn turn={CHAT_TURNS[0]} upto={CHAT_TURNS[0].steps.length + 1} />
         <ChatViewChatTurn turn={CHAT_TURNS[1]} upto={turn2} />
         {busy && (
           <p className="flex items-center gap-2 text-[12.5px] leading-[1.4] text-[#a0a0a0]">

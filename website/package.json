@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "sitemap:dates": "node scripts/generate-sitemap-dates.mjs",
+    "sitemap:check": "node scripts/generate-sitemap-dates.mjs --check",
     "stacks:detected": "cd ../desktop/frontend/src-tauri && UPDATE_STACKS=1 cargo test --lib detect::stack_pages"
   },
   "dependencies": {

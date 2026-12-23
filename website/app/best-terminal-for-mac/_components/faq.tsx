@@ -20,7 +20,7 @@ const FAQS: QA[] = [
   {
     question: "Is Ghostty better than iTerm2?",
     answer:
-      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither starts your dev servers, and only iTerm2, since 3.7, shows Claude Code's status; lpm does both, and it runs happily next to either.",
+      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither finds and starts your dev servers, and only iTerm2, since 3.7, shows Claude Code's status; lpm does both, and it runs happily next to either.",
   },
   {
     question: "Does lpm run natively on Apple silicon Macs?",

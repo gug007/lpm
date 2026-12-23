@@ -4,6 +4,7 @@ import {
   TIKTOK_URL,
   YOUTUBE_CHANNEL_URL,
 } from "@/lib/links";
+import { FooterYouTubeCard } from "./footer-youtube-card";
 
 type Account = {
   href: string;
@@ -53,28 +54,31 @@ export function FooterFollow() {
           Lessons, short clips and updates from the maker.
         </p>
       </div>
-      <ul className="flex gap-2">
-        {ACCOUNTS.map((account) => (
-          <li key={account.href}>
-            <a
-              href={account.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={account.label}
-              className={`grid size-9.5 place-items-center rounded-[10px] border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors duration-200 ${account.hoverClass}`}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="size-[17px]"
-                aria-hidden="true"
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <FooterYouTubeCard />
+        <ul className="flex gap-2">
+          {ACCOUNTS.map((account) => (
+            <li key={account.href}>
+              <a
+                href={account.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={account.label}
+                className={`grid size-9.5 place-items-center rounded-[10px] border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-100 dark:hover:bg-white/5 transition-colors duration-200 ${account.hoverClass}`}
               >
-                <path d={account.path} />
-              </svg>
-            </a>
-          </li>
-        ))}
-      </ul>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="size-[17px]"
+                  aria-hidden="true"
+                >
+                  <path d={account.path} />
+                </svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </nav>
   );
 }

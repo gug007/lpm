@@ -1,3 +1,5 @@
+import type { StackProblem } from "./problems";
+
 export const STACK_GROUPS = [
   "JavaScript and TypeScript",
   "Python",
@@ -23,6 +25,7 @@ export type StackCopy = {
   copies: string;
   actions: string;
   keywords: string[];
+  problems?: StackProblem[];
 };
 
 export type DetectedService = {

@@ -3,7 +3,7 @@ import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
-  CONNECT_AGENTS_PATH,
+  CONDUCTOR_ALTERNATIVES_PATH,
   MOBILE_PATH,
   PARALLEL_PATH,
   REVIEW_CHANGES_PATH,
@@ -139,10 +139,10 @@ export default function RunClaudeCodeInParallelPage() {
               "Run an agent on a schedule — in the project, a fresh copy or a new worktree.",
           },
           {
-            href: CONNECT_AGENTS_PATH,
-            title: "Connect agents to your dev environment",
+            href: CONDUCTOR_ALTERNATIVES_PATH,
+            title: "Conductor alternatives",
             description:
-              "Skills and a CLI that let Claude Code and Codex start services, read logs and fan out on their own.",
+              "Other apps that run agents in parallel, and which of them work on Windows and Linux.",
           },
           {
             href: MOBILE_PATH,

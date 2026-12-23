@@ -7,7 +7,7 @@ const FAQS: FaqItem[] = [
   {
     question: "How do I copy text from Claude Code without the line breaks?",
     answer:
-      "Copy it from lpm's chat view. Run Claude Code in an lpm tab, press Chat, then Copy under the reply: each paragraph comes out in one piece, with no ⏺ and no indent, because the chat is drawn from the session's transcript rather than from the terminal screen.",
+      "Type /copy instead of selecting on the screen. It takes the answer itself, so each paragraph comes out in one piece. To copy an older reply or part of one, run Claude Code in an lpm tab and press Chat: the session reads as a page there, with Copy under every reply.",
   },
   {
     question: "Why is copy and paste not working in the Claude Code terminal?",
@@ -17,12 +17,12 @@ const FAQS: FaqItem[] = [
   {
     question: "Does Claude Code have a copy command?",
     answer:
-      "Yes. /copy puts Claude's last reply on the clipboard, and /copy N an earlier one. That covers the newest answers. lpm adds Copy under every reply in the session, on every code block and on every command the agent ran.",
+      "Yes. /copy puts Claude's last reply on the clipboard, and /copy 2 the one before it. When a reply has code blocks, it asks which one you want. lpm adds Copy under every reply in the session and on every command the agent ran.",
   },
   {
     question: "How do I copy text from Codex CLI?",
     answer:
-      "In the CLI, /copy or Ctrl+O copies Codex's latest finished output. For anything earlier, or for one code block or one command, run codex in an lpm tab and press Chat: every reply, code block and step has its own Copy.",
+      "Press Ctrl+O to copy the latest finished answer. /copy lets you pick the whole answer, a code block or a quote from it. For anything earlier, or a command Codex ran, use an lpm tab and press Chat: every reply, code block and step has its own Copy.",
   },
   {
     question: "Can I copy a reply as Markdown?",

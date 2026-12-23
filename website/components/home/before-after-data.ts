@@ -29,11 +29,17 @@ export type PileWindow = {
   r: number;
   w: number;
   h: number;
+  /** Its spot on the tall stage. */
+  tall: { x: number; y: number };
 };
 
 // The pile's stage, in em: the panel sets 1em to 1/39 of its width. ml-pipeline's
 // waiting Codex sits buried under its own notebook, which is the point of it.
 export const PILE_STAGE = { w: 39, h: 36 };
+
+// Beside the lpm window the same ten stack in a narrow column instead, so the
+// one window worth reading gets the width.
+export const PILE_STAGE_TALL = { w: 31, h: 56 };
 
 // Ordered back to front: DOM order is paint order.
 export const WINDOWS: PileWindow[] = [
@@ -52,6 +58,7 @@ export const WINDOWS: PileWindow[] = [
     r: -3,
     w: 16.6,
     h: 8.6,
+    tall: { x: -0.6, y: -1.6 },
   },
   {
     key: "claude-auth",
@@ -64,6 +71,7 @@ export const WINDOWS: PileWindow[] = [
     r: 0,
     w: 20.8,
     h: 13,
+    tall: { x: 10.4, y: 34.6 },
   },
   {
     // The point of the whole left half: an agent finished, asked a question,
@@ -86,6 +94,7 @@ export const WINDOWS: PileWindow[] = [
     r: -1.5,
     w: 17.4,
     h: 12.4,
+    tall: { x: -0.4, y: 25.2 },
   },
   {
     key: "server",
@@ -102,6 +111,7 @@ export const WINDOWS: PileWindow[] = [
     r: 1.5,
     w: 14.6,
     h: 8.4,
+    tall: { x: 12.8, y: -0.6 },
   },
   {
     key: "postgres",
@@ -117,6 +127,7 @@ export const WINDOWS: PileWindow[] = [
     r: -1,
     w: 13.6,
     h: 7.2,
+    tall: { x: 17.2, y: 3.4 },
   },
   {
     key: "api",
@@ -133,6 +144,7 @@ export const WINDOWS: PileWindow[] = [
     r: 3,
     w: 18,
     h: 8.6,
+    tall: { x: 2.6, y: 47.2 },
   },
   {
     key: "redis",
@@ -149,6 +161,7 @@ export const WINDOWS: PileWindow[] = [
     r: -2.5,
     w: 14.4,
     h: 8.2,
+    tall: { x: 16.4, y: 7.4 },
   },
   {
     key: "notebook",
@@ -165,6 +178,7 @@ export const WINDOWS: PileWindow[] = [
     r: 2.5,
     w: 15.6,
     h: 8,
+    tall: { x: 0.6, y: 34.8 },
   },
   {
     key: "claude-docs",
@@ -183,6 +197,7 @@ export const WINDOWS: PileWindow[] = [
     r: -2,
     w: 19.6,
     h: 10.6,
+    tall: { x: 11.8, y: 13.8 },
   },
   {
     key: "codex",
@@ -210,6 +225,7 @@ export const WINDOWS: PileWindow[] = [
     r: 2,
     w: 17.6,
     h: 10.4,
+    tall: { x: -0.8, y: 9 },
   },
 ];
 

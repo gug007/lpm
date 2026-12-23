@@ -1,7 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Writes each page's last change from git into lib/sitemap-dates.json. With
+// --check it writes nothing and fails when a stored date is missing or old.
+//
+//   node scripts/generate-sitemap-dates.mjs [--check]
+
+// Dates are written before the commit that carries them, and a pull request can
+// wait a few days to merge.
+const GRACE_DAYS = 4;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const websiteDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const appDir = join(websiteDir, "app");
@@ -120,7 +130,32 @@ const dates = Object.fromEntries(
     .sort(([a], [b]) => a.localeCompare(b)),
 );
 
-writeFileSync(outFile, `${JSON.stringify(dates, null, 2)}\n`);
-console.log(
-  `Wrote ${Object.keys(dates).length} route dates to ${relative(websiteDir, outFile)}`,
-);
+const checkStored = () => {
+  const stored = JSON.parse(readFileSync(outFile, "utf8"));
+  const problems = Object.entries(dates).flatMap(([route, date]) => {
+    if (!stored[route]) return [`  ${route}  missing`];
+    const behind = (Date.parse(date) - Date.parse(stored[route])) / DAY_MS;
+    return behind > GRACE_DAYS
+      ? [`  ${route}  says ${stored[route]}, last changed ${date}`]
+      : [];
+  });
+  for (const route of Object.keys(stored)) {
+    if (!dates[route]) problems.push(`  ${route}  no longer a page`);
+  }
+  if (problems.length > 0) {
+    console.error(
+      `Sitemap dates are out of date:\n${problems.join("\n")}\n\nRun \`npm run sitemap:dates\` in website/ and commit the result.`,
+    );
+    process.exit(1);
+  }
+  console.log(`Sitemap dates: all ${Object.keys(dates).length} are current.`);
+};
+
+if (process.argv.includes("--check")) {
+  checkStored();
+} else {
+  writeFileSync(outFile, `${JSON.stringify(dates, null, 2)}\n`);
+  console.log(
+    `Wrote ${Object.keys(dates).length} route dates to ${relative(websiteDir, outFile)}`,
+  );
+}

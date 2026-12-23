@@ -1,21 +1,24 @@
 import type { CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
-import { AGENT_COUNT, PILE_STAGE, SERVICE_COUNT } from "./before-after-data";
+import { AGENT_COUNT, SERVICE_COUNT } from "./before-after-data";
 import { CompareDescription } from "./before-after-descriptions";
 import { WindowCount } from "./before-after-legend";
-import { LPM_STAGE, LpmPanel, PilePanel } from "./before-after-stage";
+import { LpmPanel, PANEL_ASPECT, PilePanel } from "./before-after-stage";
 import { StateLegend } from "./before-after-state-legend";
 
 // Each picture wears its own count, so the numbers say it before the pictures
 // do. Captions and panels share grid rows, so both panels start on one line,
-// and the columns split by stage width so both panels come out the same height.
+// and the columns split by aspect so both panels come out the same height.
 const FIGURE = "min-w-0 md:row-span-2 md:grid md:grid-rows-subgrid";
-const COLUMNS = { "--pile": `${PILE_STAGE.w}fr`, "--lpm": `${LPM_STAGE.w}fr` } as CSSProperties;
+const COLUMNS = {
+  "--pile": `${PANEL_ASPECT.pile}fr`,
+  "--lpm": `${PANEL_ASPECT.lpm}fr`,
+} as CSSProperties;
 
 export function BeforeAfter() {
   return (
-    <section className="relative overflow-x-clip py-16 sm:py-20">
+    <section className="relative overflow-x-clip py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           className="mb-10 sm:mb-12"

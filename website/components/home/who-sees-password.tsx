@@ -5,12 +5,12 @@ import { WhoSeesPasswordBoard } from "./who-sees-password-board";
 
 export function WhoSeesPassword() {
   return (
-    <section className="py-16 sm:py-20">
+    <section className="py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           eyebrow="Who sees your password?"
           title="lpm signs your AI agent in. The agent’s eyes stay shut."
-          description="lpm types your saved login into the website itself. Switch to see where a password goes when you paste it into the chat instead."
+          description="lpm types your saved login into the website itself. Your agent only hears “signed in”."
           className="mb-8 sm:mb-10"
         />
         <WhoSeesPasswordBoard />

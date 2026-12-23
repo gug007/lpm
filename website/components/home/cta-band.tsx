@@ -2,9 +2,15 @@ import type { DownloadSource } from "@/lib/analytics";
 import { CtaReceipt } from "./cta-receipt";
 import { HeroDownload } from "./hero-download";
 
-export function CtaBand({ source = "home-cta" }: { source?: DownloadSource }) {
+type Props = {
+  source?: DownloadSource;
+  // The home page sets its sections closer together than the lesson pages do.
+  tight?: boolean;
+};
+
+export function CtaBand({ source = "home-cta", tight = false }: Props) {
   return (
-    <section className="pt-6 pb-14 sm:pt-8 sm:pb-16">
+    <section className={tight ? "pb-10 sm:pb-12" : "pt-6 pb-14 sm:pt-8 sm:pb-16"}>
       <div className="mx-auto max-w-5xl px-6">
         <div className="flex flex-col items-center gap-10 border-t border-gray-200 pt-10 text-center lg:flex-row lg:justify-between lg:gap-14 lg:pt-12 lg:text-left dark:border-gray-800">
           <div className="max-w-xl">

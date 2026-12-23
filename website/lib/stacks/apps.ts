@@ -1,3 +1,4 @@
+import { STACK_PROBLEMS } from "./problems";
 import type { StackCopy } from "./types";
 
 export const APP_STACKS: StackCopy[] = [
@@ -63,6 +64,7 @@ export const APP_STACKS: StackCopy[] = [
     actions: `actions:
   build: npm run tauri build`,
     keywords: ["run tauri app", "tauri dev", "tauri local development", "tauri vite"],
+    problems: STACK_PROBLEMS.tauri,
   },
   {
     slug: "hugo",

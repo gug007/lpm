@@ -5,7 +5,7 @@ import { RelatedPages, type RelatedLink } from "@/components/related-pages";
 import { Cta } from "@/components/vs/cta";
 import { withCode } from "@/components/with-code";
 import { docsPath } from "@/lib/docs-pages";
-import { STACKS_PATH, stackPath } from "@/lib/links";
+import { PARALLEL_PATH, STACKS_PATH, stackPath } from "@/lib/links";
 import { findStack, STACKS, stacksIn, type Stack } from "@/lib/stacks";
 import {
   breadcrumbJsonLd,
@@ -14,8 +14,10 @@ import {
 } from "@/lib/structured-data";
 import { DetectedConfig } from "../_components/detected-config";
 import { StackBreadcrumb } from "../_components/stack-breadcrumb";
+import { stackGuide } from "../_components/stack-guide";
 import { StacksPageHero } from "../_components/stacks-page-hero";
 import { StackNextSteps } from "../_components/stack-next-steps";
+import { StackProblems } from "../_components/stack-problems";
 
 type Props = { params: Promise<{ stack: string }> };
 
@@ -52,13 +54,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function related(stack: Stack): RelatedLink[] {
   const siblings = stacksIn(stack.group)
     .filter((s) => s.slug !== stack.slug)
-    .slice(0, 3)
+    .slice(0, 2)
     .map((s) => ({
       href: stackPath(s.slug),
       title: `Run ${s.name} locally`,
       description: s.description,
     }));
   const more: RelatedLink[] = [
+    stackGuide(stack),
     {
       href: STACKS_PATH,
       title: "Every stack lpm detects",
@@ -73,6 +76,11 @@ function related(stack: Stack): RelatedLink[] {
       href: docsPath("services"),
       title: "Services in the docs",
       description: "Every field a service takes, from dependsOn to ready checks.",
+    },
+    {
+      href: PARALLEL_PATH,
+      title: "Run Claude Code in parallel",
+      description: "Give each agent its own copy of the app, services and all.",
     },
   ];
   return [...siblings, ...more].slice(0, 6);
@@ -111,6 +119,9 @@ export default async function StackPage({ params }: Props) {
         jumpLabel="See what lpm writes"
       />
       <DetectedConfig stack={stack} />
+      {stack.problems && (
+        <StackProblems name={stack.name} problems={stack.problems} />
+      )}
       <StackNextSteps stack={stack} />
       <RelatedPages links={related(stack)} />
       <Cta

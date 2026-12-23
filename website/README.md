@@ -34,7 +34,9 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
 - `npm run demo-app`: rebuild `public/demo-app` only
 - `npm run lint`: ESLint
 - `npm run sitemap:dates`: write each page's last change from git into
-  `lib/sitemap-dates.json`
+  `lib/sitemap-dates.json`. Run it last, before you commit a change to a page:
+  the Website workflow runs it with `--check` and fails when a date is more than
+  four days behind
 - `node scripts/import-lesson-transcripts.mjs`: copy each lesson's captions into
   `lib/lesson-transcripts.json`
 - `node scripts/import-cli-help.mjs`: copy the lpm CLI's help into

@@ -83,7 +83,7 @@ export function Downloads({
   return (
     <section
       id="download"
-      className="scroll-mt-20 py-20 sm:py-24 border-t border-gray-200 dark:border-gray-800 text-center"
+      className="scroll-mt-20 pt-14 pb-20 sm:pt-16 sm:pb-24 border-t border-gray-200 dark:border-gray-800 text-center"
     >
       <div className="max-w-5xl mx-auto px-6">
         <div className="flex flex-col items-center gap-3 mb-12">
@@ -136,8 +136,8 @@ export function Downloads({
             <div
               className={`grid gap-3.5 ${
                 recommended
-                  ? "md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]"
-                  : "md:grid-cols-3"
+                  ? "md:grid-cols-2 md:max-lg:*:first:col-span-full lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                  : "md:grid-cols-2 lg:grid-cols-3"
               }`}
             >
               {recommended && (

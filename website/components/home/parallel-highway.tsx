@@ -22,12 +22,12 @@ export function ParallelHighway() {
           <h2 className="text-balance text-sm font-semibold tracking-wide text-gray-600 sm:text-[15px] dark:text-gray-300">
             Run AI agents in parallel without overwriting one another
           </h2>
-          <p className="mt-3 text-balance text-4xl leading-[1.02] font-extrabold tracking-[-0.04em] text-gray-900 sm:mt-3.5 sm:text-5xl lg:text-6xl dark:text-white">
+          <p className="mt-3 text-balance text-[min(2rem,8.4vw)] leading-[1.02] font-extrabold tracking-[-0.04em] text-gray-900 sm:mt-3.5 sm:text-5xl lg:text-6xl dark:text-white">
             Duplicate your project.
             <br />
             <span className="text-[#2563eb] dark:text-[#60a5fa]">Multiply yourself.</span>
           </p>
-          <p className="mt-4 max-w-[600px] text-pretty text-base leading-relaxed text-gray-500 sm:text-[17px] dark:text-gray-400">
+          <p className="mt-4 max-w-[640px] text-balance text-base leading-relaxed text-gray-500 sm:text-[17px] dark:text-gray-400">
             Each agent gets an lpm duplicate: a full copy of your project as it
             is right now, with the uncommitted edits, .env files and
             node_modules a Git worktree leaves behind. Stop waiting for one

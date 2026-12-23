@@ -1,3 +1,4 @@
+import { STACK_PROBLEMS } from "./problems";
 import type { StackCopy } from "./types";
 
 const GROUP = "Python";
@@ -50,6 +51,7 @@ export const PYTHON_STACKS: StackCopy[] = [
   test: uv run pytest
   migrate: uv run alembic upgrade head`,
     keywords: ["run fastapi locally", "uvicorn reload", "fastapi uv", "fastapi local development"],
+    problems: STACK_PROBLEMS.fastapi,
   },
   {
     slug: "flask",

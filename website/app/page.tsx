@@ -43,7 +43,7 @@ export default async function HomePage() {
         <BeforeAfter />
         <ChatView />
         <WhoSeesPassword />
-        <CtaBand />
+        <CtaBand tight />
         <PairedDevices />
         <Features />
         <HomeFaq />

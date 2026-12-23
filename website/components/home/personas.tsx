@@ -31,7 +31,7 @@ const PERSONAS = [
 // on the page written for their setup instead of finding it in the footer.
 export function Personas() {
   return (
-    <section aria-labelledby="personas-heading" className="pb-4">
+    <section aria-labelledby="personas-heading" className="pb-4 sm:pb-8">
       <div className="mx-auto max-w-5xl px-6">
         <div className="mb-2 flex items-baseline justify-between gap-4">
           <h2

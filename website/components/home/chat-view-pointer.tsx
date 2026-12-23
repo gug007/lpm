@@ -13,7 +13,7 @@ type Props = {
 // view switch in the header, and the chat's message box.
 const SPOTS: Record<Spot, { left: string; top: string }> = {
   rest: { left: "58%", top: "62%" },
-  chat: { left: "calc(100% - 22px)", top: "17px" },
+  chat: { left: "calc(100% - 43px)", top: "21px" },
   composer: { left: "64px", top: "calc(100% - 30px)" },
 };
 
@@ -31,7 +31,7 @@ export const ChatViewPointer = memo(function ChatViewPointer({ spot, on, tip, ri
         />
       )}
       <span
-        className="absolute top-[38px] right-1 rounded-md bg-[#0a0a0a] px-2 py-1 text-xs whitespace-nowrap text-[#f5f5f5] shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
+        className="absolute top-[46px] right-2 rounded-md bg-[#0a0a0a] px-2 py-1 text-xs whitespace-nowrap text-[#f5f5f5] shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
         style={{ opacity: tip ? 1 : 0, transition: instant ? "none" : "opacity 0.2s" }}
       >
         Show the chat

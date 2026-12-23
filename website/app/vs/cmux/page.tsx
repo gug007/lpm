@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CodeBlock } from "@/components/config/code-block";
 import { DemoSection } from "@/components/home/demo";
+import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
 import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
@@ -13,9 +15,11 @@ import { STATUS_AGENT_CHOICES } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
   CONNECT_AGENTS_PATH,
+  LINUX_TERMINAL_DEVELOPERS_PATH,
   MOBILE_PATH,
   REVIEW_CHANGES_PATH,
   VS_BASE_PATH,
+  WINDOWS_TERMINAL_DEVELOPERS_PATH,
   WORKTREE_AGENTS_PATH,
   vsPath,
 } from "@/lib/links";
@@ -28,6 +32,7 @@ import {
 import FanOut from "./_components/fan-out";
 import Matrix from "./_components/matrix";
 import Migrate from "./_components/migrate";
+import OnWindows from "./_components/on-windows";
 import { CMUX_DEMO } from "./_components/demo-tour";
 
 const PATH = vsPath("cmux");
@@ -164,7 +169,21 @@ export default function LpmVsCmuxPage() {
       <ComparisonHero
         eyebrow="cmux alternative · Mac, Windows, Linux"
         title="A cmux alternative for Windows, Linux and Mac that runs Claude Code and Codex on whole projects."
-        description="cmux is a programmable terminal for agents. lpm is the project they work in: it starts the services, checks the ports, and can split the repo so each Claude Code or Codex session edits its own checkout."
+        description={
+          <>
+            There is no cmux for Windows or Linux: it runs only on a Mac. lpm
+            runs on{" "}
+            <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
+              Windows 11
+            </Link>
+            ,{" "}
+            <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
+              Linux
+            </Link>{" "}
+            and macOS. It gives Claude Code and Codex a tab each and starts the
+            project they work on.
+          </>
+        }
         verdictLine="cmux owns the terminal. lpm owns the project the agents run inside."
         jumpHref="#matrix"
         jumpLabel="Jump to the row-by-row table"
@@ -172,26 +191,24 @@ export default function LpmVsCmuxPage() {
         verdict={VERDICT_CARDS}
       />
 
-      <ComparisonBasis
-        reviewed={checkedLabel(CMUX_FACTS.checked)}
-        reviewedIso={CMUX_FACTS.checked}
-        sources={CMUX_FACTS.sources}
-        lpmNote="Every cmux row traces to those five; lpm's own rows were read back out of the app's source on September 23, 2026. Tell us what has drifted."
-      />
-
       <QuickAnswer question={QUICK_ANSWER_QUESTION}>
         <p>
           No. cmux is a native Swift and AppKit app, and its own FAQ says macOS
           only, for now. It can open a workspace on a Linux machine over cmux
-          ssh, but the app itself needs a Mac. lpm runs on Windows 11 x64 and
-          x86-64 Linux as well as macOS, in beta on both, and gives each Claude
-          Code or Codex agent the same project there: its services, a port
-          check at start, and a checkout of its own.
+          ssh, but the app itself needs a Mac. lpm has a beta for{" "}
+          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
+            Windows 11 x64
+          </Link>{" "}
+          and one for{" "}
+          <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
+            x86-64 Linux
+          </Link>
+          . Each Claude Code or Codex agent gets the same project there as on a
+          Mac: its services, a port check at start, and a checkout of its own.
         </p>
         <p>
           On a Mac, where both run, they draw the line in different places.
-          cmux is the terminal:
-          vertical tabs showing branch and PR status, split panes, a browser
+          cmux is the terminal: vertical tabs showing branch and PR status, split panes, a browser
           pane that scripts can click through, and a Unix socket that can create
           workspaces and read the screen. lpm is the project: it starts and
           stops the services the agent needs, checks the declared ports first,
@@ -210,6 +227,15 @@ lpm worktree api --count 3 --run claude --prompt "fix the flaky auth test"
 lpm status --json`}
         </CodeBlock>
       </QuickAnswer>
+
+      <OnWindows />
+
+      <ComparisonBasis
+        reviewed={checkedLabel(CMUX_FACTS.checked)}
+        reviewedIso={CMUX_FACTS.checked}
+        sources={CMUX_FACTS.sources}
+        lpmNote="Every cmux row traces to those five; lpm's own rows were read back out of the app's source on September 23, 2026. Tell us what has drifted."
+      />
 
       <FanOut />
 

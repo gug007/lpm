@@ -1,3 +1,4 @@
+import { STACK_PROBLEMS } from "./problems";
 import type { StackCopy } from "./types";
 
 const GROUP = "JavaScript and TypeScript";
@@ -46,6 +47,7 @@ export const JAVASCRIPT_STACKS: StackCopy[] = [
   build: npm run build
   lint: npm run lint`,
     keywords: ["run vite locally", "vite dev server", "vite port 5173", "react vite local development"],
+    problems: STACK_PROBLEMS.vite,
   },
   {
     slug: "react-router",
@@ -133,6 +135,7 @@ export const JAVASCRIPT_STACKS: StackCopy[] = [
   check: npx astro check
   build: npm run build`,
     keywords: ["run astro locally", "astro dev server", "astro port 4321", "astro local development"],
+    problems: STACK_PROBLEMS.astro,
   },
   {
     slug: "angular",

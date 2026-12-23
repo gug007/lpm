@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { TAB_KEY_STEP } from "@/lib/tab-keys";
 import {
   AGENT_WORKSPACES_HASH,
   openMatrixTab,
@@ -15,13 +16,6 @@ type MatrixTab = {
   panel: ReactNode;
 };
 
-const KEY_STEP: Record<string, (index: number, count: number) => number> = {
-  ArrowRight: (index, count) => (index + 1) % count,
-  ArrowLeft: (index, count) => (index - 1 + count) % count,
-  Home: () => 0,
-  End: (_, count) => count - 1,
-};
-
 const tabId = (id: MatrixTabId) => `matrix-tab-${id}`;
 const panelId = (id: MatrixTabId) => `matrix-panel-${id}`;
 
@@ -32,7 +26,7 @@ export function MatrixTabs({ tabs }: { tabs: MatrixTab[] }) {
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = KEY_STEP[event.key];
+    const step = TAB_KEY_STEP[event.key];
     if (!step) return;
     event.preventDefault();
     const index = tabs.findIndex((tab) => tab.id === open);

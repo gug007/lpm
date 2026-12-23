@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CtaBand } from "@/components/home/cta-band";
+import { lessonSearch } from "@/lib/lesson-search";
 import { lessonTranscript } from "@/lib/lesson-transcript";
 import { LESSONS_PATH, lessonPath } from "@/lib/links";
 import {
@@ -22,20 +23,6 @@ import { MoreLessons } from "./_components/more-lessons";
 
 type Props = { params: Promise<{ slug: string }> };
 
-const SNIPPET_MAX = 160;
-
-// The lesson's description cut at a sentence end, short enough for a search
-// result; a first sentence that is already longer stands on its own.
-function snippet(text: string): string {
-  const sentences = text.match(/[^.!?]+[.!?]+(?:\s+|$)/g) ?? [text];
-  let out = "";
-  for (const sentence of sentences) {
-    if ((out + sentence).trim().length > SNIPPET_MAX) break;
-    out += sentence;
-  }
-  return (out || sentences[0]).trim();
-}
-
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -45,22 +32,20 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = findLesson((await params).slug);
   if (!found) return {};
-  const { name, description } = youtubeLesson(found.lesson);
-  const summary = snippet(description);
+  const { title, description } = lessonSearch(found.lesson);
   const path = lessonPath(found.lesson);
   return {
-    // The video titles are written for search and most already say lpm.
-    title: name.includes("lpm") ? { absolute: name } : name,
-    description: summary,
+    title: title.includes("lpm") ? { absolute: title } : title,
+    description,
     alternates: { canonical: path },
     openGraph: {
-      title: name,
-      description: summary,
+      title,
+      description,
       type: "website",
       url: path,
       siteName: "lpm",
     },
-    twitter: { card: "summary_large_image", title: name, description: summary },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
