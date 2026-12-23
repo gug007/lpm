@@ -80,6 +80,10 @@
     <string name="chat_copy">Copy message</string>
     <string name="chat_copied">Copied</string>
     <string name="chat_condensed">Condensed</string>
+    <string name="check_failed">Check failed</string>
+    <string name="check_silent">It printed nothing.</string>
+    <string name="check_send">Send to %1$s</string>
+    <string name="check_copy">Copy</string>
     <string name="ask_skip">Skip question</string>
     <string name="ask_send">Send answer</string>
     <string name="ask_send_all">Send answers</string>

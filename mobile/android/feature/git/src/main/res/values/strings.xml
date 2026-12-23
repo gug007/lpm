@@ -30,6 +30,8 @@
     <string name="git_review_draft_message">“%1$s”</string>
     <string name="git_review_draft_left_out">%1$s left out</string>
     <string name="git_review_draft_left_out_files" tools:ignore="PluralsCandidate">%1$d files left out</string>
+    <string name="git_review_draft_in_part">%1$s in part</string>
+    <string name="git_review_draft_in_part_files" tools:ignore="PluralsCandidate">%1$d files in part</string>
     <string name="git_review_draft_separator">" · "</string>
     <string name="git_review_clear_draft">Clear draft</string>
     <string name="git_review_not_repo">Not a git repository</string>
@@ -37,14 +39,13 @@
     <string name="git_review_unreachable">Can\'t reach your Mac</string>
     <string name="git_file_viewed">Viewed</string>
     <string name="git_file_wrap">Wrap</string>
-    <string name="git_file_on">On</string>
-    <string name="git_file_off">Off</string>
     <string name="git_file_collapsed">Collapsed</string>
     <string name="git_file_expanded">Expanded</string>
     <string name="git_file_excluded">Excluded</string>
     <string name="git_file_changed_since_viewed">Changed since viewed · %1$s</string>
     <string name="git_file_ask_agent">Ask agent…</string>
     <string name="git_file_include_in_commit">Include in Commit</string>
+    <string name="git_file_include_all_changes">Include All Changes</string>
     <string name="git_file_exclude_from_commit">Exclude from Commit</string>
     <string name="git_file_copy_path">Copy Path</string>
     <string name="git_file_discard">Discard Changes…</string>
@@ -76,6 +77,27 @@
     <string name="git_commit_footer">Only the selected files are committed.</string>
     <string name="git_commit_included">Included</string>
     <string name="git_commit_excluded">Excluded</string>
+    <string name="git_commit_choose_changes">Choose changes in %1$s</string>
+    <string name="git_commit_change_line">Line %1$d</string>
+    <string name="git_commit_change">Commit the change at line %1$d</string>
+    <string name="git_commit_whole_only">This file only goes in whole.</string>
+    <string name="git_commit_changes_none" tools:ignore="PluralsCandidate">%1$d changes. Tick the ones to commit.</string>
+    <string name="git_commit_changes_all" tools:ignore="PluralsCandidate">%1$d changes. Untick one to leave it for later.</string>
+    <string name="git_commit_changes_some">%1$s %2$s</string>
+    <plurals name="git_commit_changes_in">
+        <item quantity="one">%1$d of %2$d changes goes in.</item>
+        <item quantity="other">%1$d of %2$d changes go in.</item>
+    </plurals>
+    <plurals name="git_commit_changes_rest">
+        <item quantity="one">The rest stays uncommitted.</item>
+        <item quantity="other">The rest stay uncommitted.</item>
+    </plurals>
+    <string name="git_commit_changes_mode">The file\'s new permissions go in with all of them.</string>
+    <plurals name="git_commit_moved">
+        <item quantity="one">%1$s changed. Check which of its changes are ticked.</item>
+        <item quantity="other">%1$s changed. Check which of their changes are ticked.</item>
+    </plurals>
+    <string name="git_commit_moved_and">%1$s and %2$s</string>
     <string name="git_merging_into">Merging %1$s into %2$s</string>
     <string name="git_merging">Merging %1$s</string>
     <string name="git_merge_conflicts">Merge conflicts</string>
@@ -271,10 +293,11 @@
     <string name="git_hook_skip_message" tools:ignore="TypographyDashes">Commits with --no-verify: the %1$s hook and the others don\'t run.</string>
     <string name="git_scope_uncommitted">Uncommitted</string>
     <string name="git_scope_branch">Branch</string>
-    <plurals name="git_scope_branch_files">
-        <item quantity="one">Branch · %1$d file</item>
-        <item quantity="other">Branch · %1$d files</item>
-    </plurals>
+    <string name="git_scope_turn">Last Turn</string>
+    <string name="git_scope_files">%1$s · %2$d</string>
+    <string name="git_turn_nothing">No turn to review yet</string>
+    <string name="git_turn_nothing_message">Once an agent you run in lpm changes files here, they show up on their own.</string>
+    <string name="git_turn_unreachable">Can\'t read the last turn</string>
     <string name="git_branch_no_commits">No commits since %1$s</string>
     <string name="git_branch_no_commits_message">This branch has no changes of its own yet.</string>
     <string name="git_branch_all_pushed">Everything is pushed</string>

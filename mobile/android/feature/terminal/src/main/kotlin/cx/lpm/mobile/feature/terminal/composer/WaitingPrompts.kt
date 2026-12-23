@@ -78,12 +78,18 @@ private fun WaitingPromptRow(prompt: WaitingPrompt, onEdit: () -> Unit, onRetry:
                 .dashedBorder(tint.copy(alpha = 0.55f))
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         )
-        WaitingLine(prompt.expired, tint, onEdit, onRetry)
+        WaitingLine(prompt.expired, prompt.kept, tint, onEdit, onRetry)
     }
 }
 
 @Composable
-private fun WaitingLine(expired: Boolean, tint: Color, onEdit: () -> Unit, onRetry: () -> Unit) {
+private fun WaitingLine(
+    expired: Boolean,
+    kept: Boolean,
+    tint: Color,
+    onEdit: () -> Unit,
+    onRetry: () -> Unit
+) {
     val style = LpmTheme.typography.caption1
     val action = style.copy(fontWeight = FontWeight.SemiBold)
     Row(
@@ -99,10 +105,10 @@ private fun WaitingLine(expired: Boolean, tint: Color, onEdit: () -> Unit, onRet
             modifier = Modifier.size(14.dp)
         )
         Text(
-            if (expired) {
-                stringResource(R.string.waiting_prompt_expired)
-            } else {
-                stringResource(R.string.waiting_prompt_waiting, LocalMachineNoun.current)
+            when {
+                expired -> stringResource(R.string.waiting_prompt_expired)
+                kept -> stringResource(R.string.waiting_prompt_kept, LocalMachineNoun.current)
+                else -> stringResource(R.string.waiting_prompt_waiting, LocalMachineNoun.current)
             },
             style = style,
             color = tint,

@@ -63,6 +63,11 @@ class ParsedDiff(
     val addedCount: Int,
     val removedCount: Int
 ) {
+    /** Its separate changes: runs of added and removed lines. */
+    val changeCount: Int = lines.indices.count {
+        lines[it].kind.changes && (it == 0 || !lines[it - 1].kind.changes)
+    }
+
     companion object {
         /** The largest number of code lines in one block, so no text lays out thousands at once. */
         const val CHUNK_LIMIT = 48

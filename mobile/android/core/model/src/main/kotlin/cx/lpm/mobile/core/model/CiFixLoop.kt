@@ -10,6 +10,7 @@ data class CiFixLoop(
     val project: String,
     val agent: String,
     val branch: String,
+    /** 0 while nothing has failed yet: a loop armed as its pull request opened. */
     val round: Int,
     val maxRounds: Int,
     /** "starting", "fixing", "watching", then "passed", "stopped" or "cancelled". */
@@ -20,7 +21,8 @@ data class CiFixLoop(
     val progress: Double
 ) {
     val running: Boolean get() = state == "starting" || state == "fixing" || state == "watching"
-    val roundLabel: String get() = "Round $round of $maxRounds"
+    val roundLabel: String
+        get() = if (round == 0) "Nothing has failed" else "Round $round of $maxRounds"
 
     companion object {
         fun parse(o: JsonObject): CiFixLoop? {

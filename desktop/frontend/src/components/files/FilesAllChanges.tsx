@@ -29,8 +29,13 @@ interface FilesAllChangesProps {
   selected?: Set<string>;
   onDirtyPathsChange?: (paths: Set<string>) => void;
   onSplitFitsChange?: (fits: boolean) => void;
-  // The project whose agents line comments go to; none in the commit review.
+  // The project whose agents line comments go to, or the pull request whose
+  // review they go with (pullNotesKey); none in the commit review.
   commentsFor?: string;
+  // The files ticked off, the ones changed since, and ticking one.
+  viewed?: ReadonlySet<string>;
+  changedSinceViewed?: ReadonlySet<string>;
+  onToggleViewed?: (path: string) => void;
   // The Files tab whose stack this is, to hold its edits across a remount.
   holdKey?: string;
 }
@@ -54,6 +59,9 @@ export const FilesAllChanges = memo(function FilesAllChanges({
   onDirtyPathsChange,
   onSplitFitsChange,
   commentsFor,
+  viewed,
+  changedSinceViewed,
+  onToggleViewed,
   holdKey,
 }: FilesAllChangesProps) {
   const baseFontSize = useSettingsStore((s) => s.editorFontSize) || DEFAULT_MONACO_FONT_SIZE;
@@ -84,6 +92,9 @@ export const FilesAllChanges = memo(function FilesAllChanges({
       onDirtyPathsChange={onDirtyPathsChange}
       onSplitFitsChange={onSplitFitsChange}
       commentsFor={commentsFor}
+      viewed={viewed}
+      changedSinceViewed={changedSinceViewed}
+      onToggleViewed={onToggleViewed}
       holdKey={holdKey}
     />
   );

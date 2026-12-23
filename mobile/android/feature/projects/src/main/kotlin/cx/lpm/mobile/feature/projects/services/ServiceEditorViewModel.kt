@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
+import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class ServiceEditorUiState(
     val editing: Boolean = false,
@@ -61,6 +63,9 @@ class ServiceEditorViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val session: MacSession? = sessions[sessionKey]
     private val config: ProjectConfigStore? = session?.store()
+
+    /** Where the form's secrets are kept, and keeping or picking one. */
+    val secrets: EnvSecretStore? = session?.store()
     private val draft = MutableStateFlow(ServiceDraft())
     private val seeded = MutableStateFlow(editingKey == null)
 
@@ -101,12 +106,18 @@ class ServiceEditorViewModel @AssistedInject constructor(
                         draft.value =
                             ServiceDraft.from(body, editingKey, restartsNow(allServices()))
                         seeded.value = true
+                        lookUpSecrets()
                     }
                 }
                 .launchIn(viewModelScope)
         } else {
             store?.clearServiceBody()
         }
+    }
+
+    private fun lookUpSecrets() {
+        val values = draft.value.env.map { it.value }
+        viewModelScope.launch { secrets?.look(project, values) }
     }
 
     /**

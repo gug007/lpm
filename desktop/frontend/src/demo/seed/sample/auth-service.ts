@@ -74,9 +74,16 @@ const ACTIONS: SeedAction[] = [
     durationMs: 1100,
     output: [
       { text: "$ go test ./...", color: "green", at: 50 },
-      { text: "ok   github.com/you/auth-service/internal/auth   0.142s", color: "green", at: 500 },
-      { text: "ok   github.com/you/auth-service/internal/db     0.281s", color: "green", at: 800 },
-      { text: "ok   github.com/you/auth-service/internal/api    0.104s", color: "green", at: 1050 },
+      { text: "ok   github.com/you/auth-service/internal/api    0.104s", color: "green", at: 500 },
+      { text: "--- FAIL: TestGraceWindowIncludesItsLastMoment (0.00s)", color: "red", at: 700 },
+      {
+        text: "    rotation_test.go:41: 2 keys after an hour, want the outgoing key until its hour is over",
+        color: "default",
+        at: 700,
+      },
+      { text: "FAIL github.com/you/auth-service/internal/auth   0.142s", color: "red", at: 750 },
+      { text: "ok   github.com/you/auth-service/internal/db     0.281s", color: "green", at: 950 },
+      { text: "FAIL", color: "red", at: 1050 },
     ],
   },
   {

@@ -1,8 +1,12 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { projectAt, record, type Project } from "./state";
+import { imageVersion } from "./changedPictures";
 import { diff, lineCounts } from "./changeText";
+import { commitPartCommands } from "./commitParts";
+import { fileMarkCommands } from "./fileMarks";
 import { branchFileDiffs } from "./history";
+import { isTurn, lastTurnCommands, turnFileDiffs } from "./lastTurn";
 import { pullFileDiffs } from "./pulls";
 import type { BranchLinksInfo } from "../../branchWeb";
 
@@ -138,6 +142,7 @@ export const gitCommands: CommandMap = {
     (repo(cwd)?.git.changes ?? []).map((c) => ({ path: c.path, ...lineCounts(c) })),
   git_file_diff: ({ cwd, path }) => diff(repo(cwd)?.git.changes.find((c) => c.path === path)),
   git_file_diffs: ({ cwd, files, source, head }) => {
+    if (isTurn(head)) return turnFileDiffs(cwd);
     if (head) return pullFileDiffs(cwd, String(head));
     if (source === "base") return branchFileDiffs(cwd, ((files as { path: string }[]) ?? []).map((f) => f.path));
     const p = repo(cwd);
@@ -146,6 +151,9 @@ export const gitCommands: CommandMap = {
       ((files as { path: string }[]) ?? []).map((f) => [f.path, diff(p?.git.changes.find((c) => c.path === f.path))]),
     );
   },
+  git_image_version: imageVersion,
+  ...lastTurnCommands,
+  ...fileMarkCommands,
   generate_commit_message: ({ cwd }) => {
     const p = repo(cwd);
     return p ? commitMessage(p) : "Update files";
@@ -165,6 +173,7 @@ export const gitCommands: CommandMap = {
     }));
   },
   git_scan_secrets: () => [],
+  ...commitPartCommands,
   git_commit: ({ cwd, files }) => {
     const p = repo(cwd);
     if (!p) return null;

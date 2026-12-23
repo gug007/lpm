@@ -104,10 +104,11 @@ struct ProjectRunControl: View {
             // A YAML the Mac can't read has nothing to start, as on the desktop.
             if running || project.configError == nil {
                 Button {
-                    running ? onStop() : onStart(project.activeProfile)
+                    running ? onStop() : onStart(project.startProfile)
                 } label: {
                     Label(running ? "Stop" : "Start",
                           systemImage: running ? "stop.fill" : "play.fill")
+                    if let profile = project.startLabelProfile { Text(profile) }
                 }
             }
             if let terminal { TellWhenMenuItem(term: terminal) }
@@ -174,9 +175,7 @@ struct ProjectRunControl: View {
 
             if !project.profiles.isEmpty {
                 Section("Profiles") {
-                    ForEach(project.profiles) { p in
-                        Button { onStart(p.name) } label: { profileLabel(p) }
-                    }
+                    ProfileMenuItems(project: project, onStart: onStart)
                 }
             }
 
@@ -298,14 +297,4 @@ struct ProjectRunControl: View {
         }
         .disabled(!running && kind != .pr && (changedCount ?? 0) == 0)
     }
-
-    @ViewBuilder
-    private func profileLabel(_ p: Profile) -> some View {
-        if running && project.activeProfile == p.name {
-            Label(p.name, systemImage: "checkmark")
-        } else {
-            Text(p.name)
-        }
-    }
-
 }

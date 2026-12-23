@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
   GitCommitChecked: vi.fn(),
+  GitCommitParts: vi.fn(),
   GitCommit: vi.fn(),
   GitAmendCommit: vi.fn(),
 }));
@@ -33,6 +34,15 @@ describe("commitChecked", () => {
     expect(bridge.GitCommit).not.toHaveBeenCalled();
   });
 
+  it("never falls back to whole files when only some changes were picked", async () => {
+    const parts = [{ path: "a", stamp: "1:2", parts: [0] }];
+    bridge.GitCommitParts.mockRejectedValue("command git_commit_parts not found");
+    await expect(commitChecked({ cwd: "/r", message: "m", files: ["b"], parts })).rejects.toContain("not found");
+    expect(bridge.GitCommitParts).toHaveBeenCalledWith("/r", "m", ["b"], parts, null, false);
+    expect(bridge.GitCommitChecked).not.toHaveBeenCalled();
+    expect(bridge.GitCommit).not.toHaveBeenCalled();
+  });
+
   it("never retries a real failure", async () => {
     bridge.GitCommitChecked.mockRejectedValue("nothing to commit");
     await expect(commitChecked({ cwd: "/r", message: "m", files: ["a"] })).rejects.toBe("nothing to commit");
@@ -60,6 +70,14 @@ describe("retryLabel", () => {
 });
 
 describe("commitHookPrompt", () => {
+  it("leaves the commit to the user when it has only part of a file", () => {
+    const partial = new Set(["src/billing.ts"]);
+    const prompt = commitHookPrompt(failure(), { message: "m", files: ["src/billing.ts", "b.ts"], partial });
+    expect(prompt).toContain("leave the changes uncommitted, so I can commit again.");
+    expect(prompt).toContain("the rest are for later:\n- src/billing.ts");
+    expect(prompt).not.toContain("commit the same files again");
+  });
+
   it("asks for a fix and a commit with the hook running", () => {
     const prompt = commitHookPrompt(failure(), { message: "Add invoice rounding\n\nbody", files: ["src/billing.ts"] });
     expect(prompt).toContain('I tried to commit with the message "Add invoice rounding", and the pre-commit hook stopped it.');

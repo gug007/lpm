@@ -3,6 +3,7 @@ import { Section } from "@/components/config/section";
 import { FeatureCard } from "@/components/feature-card";
 import { InstallStepsList } from "@/components/install-steps-list";
 import { CODE, P } from "@/components/prose";
+import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
 import {
   PARALLEL_PATH,
@@ -159,6 +160,8 @@ export function CopiesGuide() {
 
       <GuideMore
         links={[
+          { href: docsPath("todos-and-board"), label: "to-dos and the board" },
+          { href: docsPath("talk"), label: "making a copy with Talk" },
           { href: PARALLEL_PATH, label: "running Claude Code in parallel" },
           { href: WORKTREE_AGENTS_PATH, label: "worktrees for AI agents" },
           { href: WORKTREE_ALTERNATIVE_PATH, label: "copies compared with worktrees" },

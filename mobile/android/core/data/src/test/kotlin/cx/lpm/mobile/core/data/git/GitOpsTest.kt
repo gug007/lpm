@@ -29,8 +29,8 @@ class GitOpsTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         val git = h.session.store<GitStore>()
-        git.commit("storefront", "fix: things", listOf("a.ts", "b.ts"))
-        git.commit("storefront", "again", listOf("a.ts"))
+        git.commit("storefront", PendingCommit("fix: things", listOf("a.ts", "b.ts"), push = false))
+        git.commit("storefront", PendingCommit("again", listOf("a.ts"), push = false))
         val sent = socket.sentOf("gitCommit").single()
         assertEquals("fix: things", sent.getValue("message").jsonPrimitive.content)
         assertEquals(
@@ -55,7 +55,7 @@ class GitOpsTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         val git = h.session.store<GitStore>()
-        git.commit("storefront", "m", listOf("a.ts"))
+        git.commit("storefront", PendingCommit("m", listOf("a.ts"), push = false))
         socket.reply("gitCommit", """"ok":false,"error":"hook failed"""")
         settle()
         assertEquals(
@@ -64,7 +64,7 @@ class GitOpsTest {
         )
         assertNull(git.state.value.commitTick["storefront"])
 
-        git.commit("storefront", "m", listOf("a.ts"))
+        git.commit("storefront", PendingCommit("m", listOf("a.ts"), push = false))
         assertNull("a new attempt clears the old error", git.state.value.opError["storefront"])
         settleAlive(socket, 120_000)
         assertEquals(

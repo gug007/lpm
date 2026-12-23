@@ -80,6 +80,30 @@ const GROUPS = [
         source: `${GUIDES}/agents-guide.tsx`,
       },
       {
+        slug: "chat-view",
+        title: "Chat view",
+        searchTitle: "Read Claude Code and Codex as a Chat",
+        description:
+          "Read a Claude Code, Codex or OpenCode tab as a chat instead of a terminal: open each step, answer questions with buttons, and see what an answer cost.",
+        source: `${GUIDES}/chat-view-guide.tsx`,
+      },
+      {
+        slug: "todos-and-board",
+        title: "To-dos and the board",
+        searchTitle: "To-dos and a Board for Your AI Agents",
+        description:
+          "Save work for later as to-dos, run each with an agent, and follow every agent as a card on the board, in lanes from Up next to Done.",
+        source: `${GUIDES}/todos-guide.tsx`,
+      },
+      {
+        slug: "talk",
+        title: "Talk",
+        searchTitle: "Talk: Start AI Agents by Voice or Text",
+        description:
+          "Say or type one sentence, check the plan lpm makes of it, and approve: start an agent, message one, run services, save a to-do or ask what's running.",
+        source: `${GUIDES}/talk-guide.tsx`,
+      },
+      {
         slug: "copies-and-worktrees",
         title: "Copies and worktrees",
         searchTitle: "Project Copies and Git Worktrees for Agents",
@@ -94,6 +118,14 @@ const GROUPS = [
         description:
           "Read what an agent changed as one diff, discard what you don't want, commit with an AI-written message, then open a pull request, follow its CI and merge it from lpm.",
         source: `${GUIDES}/review-guide.tsx`,
+      },
+      {
+        slug: "browser-tab",
+        title: "Browser tab and sign-ins",
+        searchTitle: "Browser Tab and Website Sign-ins for Agents",
+        description:
+          "Open your app beside its agent, point at what should change, hand over page errors, check phone widths, and let agents sign in to sites without a password.",
+        source: `${GUIDES}/browser-tab-guide.tsx`,
       },
       {
         slug: "automations",

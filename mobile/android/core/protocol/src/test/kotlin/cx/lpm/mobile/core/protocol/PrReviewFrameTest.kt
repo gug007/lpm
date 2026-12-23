@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.PrChecks
 import cx.lpm.mobile.core.model.PrLineNote
 import cx.lpm.mobile.core.model.PrReviewer
+import cx.lpm.mobile.core.model.PrStack
 import cx.lpm.mobile.core.model.PrVerdict
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -22,16 +23,23 @@ class PrReviewFrameTest {
             """{ "t": "prReviewRequests", "project": "storefront", "ok": true, "prs": [
                  { "number": 418, "title": "Retry webhooks with backoff",
                    "author": "dana", "additions": 120, "deletions": 34, "changedFiles": 6,
-                   "isDraft": false, "checks": "pass" },
+                   "isDraft": false, "checks": "pass",
+                   "stack": { "place": 1, "of": 2, "base": "main" } },
                  { "number": 0, "title": "no number" },
+                 { "number": 423, "title": "List failed webhooks",
+                   "stack": { "place": 2, "of": 2, "on": 418, "base": "retries" } },
                  { "number": 421, "title": "Cache product images", "checks": "weird" }
                ] }"""
         )
         val prs = reply.prs!!
-        assertEquals(listOf(418, 421), prs.map { it.number })
+        assertEquals(listOf(418, 423, 421), prs.map { it.number })
+        assertEquals(
+            listOf(PrStack(1, 2, null, "main"), PrStack(2, 2, 418, "retries"), null),
+            prs.map { it.stack }
+        )
         assertEquals("dana", prs[0].author)
         assertEquals(PrChecks.PASS, prs[0].checks)
-        assertEquals(PrChecks.NONE, prs[1].checks)
+        assertEquals(PrChecks.NONE, prs[2].checks)
         assertNull(reply.error)
 
         val failed = decode<PrWaitingReply>(

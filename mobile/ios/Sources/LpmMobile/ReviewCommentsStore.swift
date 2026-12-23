@@ -20,7 +20,7 @@ final class ReviewCommentsStore {
 
     /// Every comment on the project's changes, in either scope.
     func all(_ project: String) -> [ReviewComment] {
-        Self.keys(project).flatMap { byKey[$0] ?? [] }
+        GitExtrasStore.reviewKeys(project).flatMap { byKey[$0] ?? [] }
     }
 
     /// Keeps `comment`, written on `diff`, or takes it away when its words are empty.
@@ -43,7 +43,7 @@ final class ReviewCommentsStore {
     }
 
     func clear(_ project: String) {
-        for key in Self.keys(project) { byKey[key] = nil }
+        for key in GitExtrasStore.reviewKeys(project) { byKey[key] = nil }
     }
 
     /// The file's diff changed: its comments stay on the code they're about.
@@ -75,13 +75,11 @@ final class ReviewCommentsStore {
     /// changed since stays.
     func delivered(_ terminal: String) {
         guard let sent = sending.removeValue(forKey: terminal) else { return }
-        for key in Self.keys(sent.project) {
+        for key in GitExtrasStore.reviewKeys(sent.project) {
             let left = byKey[key]?.filter { !sent.comments.contains($0) } ?? []
             byKey[key] = left.isEmpty ? nil : left
         }
     }
-
-    private static func keys(_ project: String) -> [String] { [project, GitExtrasStore.branchKey(project)] }
 }
 
 private extension ReviewComment {

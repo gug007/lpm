@@ -214,6 +214,10 @@ export interface JobHistoryEntry {
   // not the same as failed.
   verified?: boolean;
   verifyOutput?: string;
+  // The check as it ran and how it exited. Both absent from a run an older lpm
+  // made; no exit code on a check that never ended by itself.
+  verifyCommand?: string;
+  verifyExitCode?: number;
   // What the run asked the user, with the answers once given.
   asks?: JobAsk[];
   // The question this entry's message answered — the entry that asked shows

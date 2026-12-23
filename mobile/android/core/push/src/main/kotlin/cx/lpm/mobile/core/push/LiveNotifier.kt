@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.push
 
+import android.app.AlarmManager
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import cx.lpm.mobile.core.data.mac.MacStore
@@ -19,7 +20,9 @@ import kotlinx.coroutines.runBlocking
  * it shows the final reading a while — only if one was showing, and not while the app
  * is on screen or when it has no agent left to list, where it just goes.
  * A card the user swiped away stays away until that Mac's agents are done; the
- * Macs it was swiped for are kept, since each push may start a new process.
+ * Macs it was swiped for are kept, since each push may start a new process. A card
+ * whose Mac has gone quiet is marked out of date by an alarm that waits for the phone
+ * to be awake, moved along by each update.
  */
 @Singleton
 class LiveNotifier @Inject constructor(
@@ -51,8 +54,22 @@ class LiveNotifier @Inject constructor(
             if (shown == null || shown.ended) return
             if (onScreen || card.entries.isEmpty()) return cancel(macId)
         }
+        val staleAt = snapshot.staleAt?.takeIf { !card.ended } ?: 0
         context.notifyIfAllowed(macId, LiveNotification.ID) {
-            LiveNotification.build(context, card, pushed)
+            LiveNotification.build(context, card, pushed, snapshot.ts ?: now, staleAt)
+        }
+        expire(macId, staleAt)
+    }
+
+    /** Nothing newer came for the card in time; unless one did just now, it says so. */
+    @Synchronized
+    fun wentQuiet(macId: String, now: Long = System.currentTimeMillis()) {
+        val card = manager.activeNotifications
+            .firstOrNull { it.id == LiveNotification.ID && it.tag == macId }?.notification ?: return
+        val staleAt = card.extras.getLong(LiveNotification.STALE_AT)
+        if (staleAt == 0L || staleAt > now) return
+        context.notifyIfAllowed(macId, LiveNotification.ID) {
+            LiveNotification.outOfDate(context, card)
         }
     }
 
@@ -90,5 +107,14 @@ class LiveNotifier @Inject constructor(
         .filter { it.id == LiveNotification.ID && it.tag != null }
         .map { Shown(it.tag, it.notification.extras.getBoolean(LiveNotification.ENDED)) }
 
-    private fun cancel(macId: String) = manager.cancel(macId, LiveNotification.ID)
+    private fun cancel(macId: String) {
+        expire(macId, 0)
+        manager.cancel(macId, LiveNotification.ID)
+    }
+
+    private fun expire(macId: String, at: Long) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val quiet = LiveQuietReceiver.intent(context, macId)
+        if (at > 0) alarms.set(AlarmManager.RTC, at, quiet) else alarms.cancel(quiet)
+    }
 }

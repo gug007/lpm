@@ -125,6 +125,8 @@ final class LpmClient: NSObject {
     var onTellWhen: ((_ event: TellWhenEvent) -> Void)?
     var onTodos: ((_ rev: Int, _ items: [TodoItem], _ error: String?) -> Void)?
     var onQueued: ((_ rev: Int, _ items: [QueuedPrompt], _ refused: RefusedPrompt?) -> Void)?
+    /// The answer to a kept prompt, by the `reqId` it was sent with.
+    var onPromptAnswer: ((_ reqId: String, _ answer: PromptOutbox.Answer) -> Void)?
     var onRunAfterOptions: ((_ project: String, _ action: String, _ options: [RunAfterOption], _ error: String?) -> Void)?
     var onRunAfterArm: ((_ project: String, _ error: String?) -> Void)?
     var onGitChanged: ((_ project: String) -> Void)?
@@ -134,6 +136,10 @@ final class LpmClient: NSObject {
     var onGitChecksRerun: ((_ project: String, _ error: String?) -> Void)?
     var onCiFixLoop: ((_ project: String, _ loop: CiFixLoop?, _ error: String?) -> Void)?
     var onGitScanSecrets: ((SecretScanReply) -> Void)?
+    var onGitFileParts: ((FilePartsReply) -> Void)?
+    var onGitTurnFiles: ((TurnFilesReply) -> Void)?
+    var onGitTurnDiffs: ((TurnDiffsReply) -> Void)?
+    var onEnvSecret: ((EnvSecretReply) -> Void)?
     var onGitBranchFiles: ((BranchFilesReply) -> Void)?
     var onGitPrDiscussion: ((PrDiscussionReply) -> Void)?
     var onGitReviewThreads: ((ReviewThreadsReply) -> Void)?
@@ -146,6 +152,7 @@ final class LpmClient: NSObject {
     var onTalkRun: ((TalkRunReply) -> Void)?
     var onGitCheckLog: ((CheckLogReply) -> Void)?
     var onWriteFile: ((FileWriteReply) -> Void)?
+    var onMergedCopies: (([MergedCopy]) -> Void)?
     var onGitMergePr: ((_ project: String, _ number: Int, _ deletedBranch: Bool, _ error: String?) -> Void)?
     var onGitMergeWhenReady: ((_ project: String, _ cancel: Bool, _ error: String?) -> Void)?
     var onGitMergeWatch: ((_ project: String, _ watch: GitMergeWatch) -> Void)?
@@ -200,7 +207,7 @@ final class LpmClient: NSObject {
     var onUpdateSchedule: ((_ scheduled: ScheduledUpdate?, _ error: String?) -> Void)?
     var onUpdateUnschedule: ((_ cancelled: Bool) -> Void)?
     // The desktop acknowledged (or rejected) an apnsToken registration.
-    var onApnsToken: ((_ ok: Bool) -> Void)?
+    var onApnsToken: ((_ ok: Bool, _ count: AgentIconCount.Count?) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
     var onRewindAgent: ((_ reqId: String, _ error: String?, _ undo: String?) -> Void)?
     var onStartCheck: ((_ project: String, _ profile: String, _ items: [StartItem]?) -> Void)?
@@ -395,6 +402,10 @@ final class LpmClient: NSObject {
     static let liveActivityFeature = "liveActivity"
     /// The Mac starts this phone's Live Activity with its push-to-start token.
     static let liveActivityStartFeature = "liveActivityStart"
+    /// The Mac sends its Live Activity updates again every few minutes while agents work.
+    static let liveActivityRefreshFeature = "liveActivityRefresh"
+    /// The Mac keeps the number of waiting agents on this phone's app icon current.
+    static let iconCountFeature = "iconCount"
     static let weeklyRecapFeature = "weeklyRecap"
     /// The Mac says what a start would miss, and sorts it out when asked.
     static let startCheckFeature = "startCheck"
@@ -447,7 +458,15 @@ final class LpmClient: NSObject {
     static let actionPopupFeature = "actionPopup"
     static let actionAppFeature = "actionApp"
     static let gitScanSecretsFeature = "gitScanSecrets"
+    /// `gitFileParts`, and commits of only some of a file's changes. An older Mac would
+    /// commit without the picks and say nothing.
+    static let gitCommitPartsFeature = "gitCommitParts"
     static let gitBranchDiffFeature = "gitBranchDiff"
+    /// `gitTurnFiles` and `gitTurnDiffs`: what the last turn an agent took changed.
+    static let gitLastTurnFeature = "gitLastTurn"
+    /// `envSecrets`, `envSecretSave`, `onePasswordItems` and `onePasswordFields`: a
+    /// service's secrets kept in 1Password or the Mac's Keychain.
+    static let envSecretsFeature = "envSecrets"
     static let gitPrDiscussionFeature = "gitPrDiscussion"
     /// `gitReviewThreads`, `gitReviewReply` and `gitReviewResolve`: the review comments
     /// still open on the pull request, answered and resolved from the phone.
@@ -456,7 +475,12 @@ final class LpmClient: NSObject {
     /// `prSetReviewers` and `prUpdateBranch`: other people's pull requests reviewed
     /// from the phone, and your own given reviewers and its base branch's changes.
     static let prReviewFeature = "prReview"
+    /// `git` on `fileChunk`: a changed picture, before and after.
+    static let gitPicturesFeature = "gitPictures"
     static let gitIssuesFeature = "gitIssues"
+    /// `mergedCopies`, and `names` on `remove`: the desktop's offer to remove copies
+    /// whose pull request has merged.
+    static let mergedCopiesFeature = "mergedCopies"
     /// `startFromIssue`: an agent started on an issue, in a worktree on its branch.
     static let startFromIssueFeature = "startFromIssue"
     static let gitCheckLogFeature = "gitCheckLog"
@@ -744,8 +768,10 @@ final class LpmClient: NSObject {
                              Self.gitDiscardFilesFeature, Self.gitConflictsFeature,
                              Self.actionPopupFeature,
                              Self.actionAppFeature,
-                             Self.gitScanSecretsFeature, Self.gitBranchDiffFeature, Self.gitPrDiscussionFeature,
-                             Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
+                             Self.gitScanSecretsFeature, Self.gitCommitPartsFeature,
+                             Self.gitBranchDiffFeature, Self.gitLastTurnFeature, Self.envSecretsFeature, Self.gitPrDiscussionFeature,
+                             Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitPicturesFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
+                             Self.mergedCopiesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature, Self.todoRunOpenTabFeature,
@@ -1337,6 +1363,8 @@ final class LpmClient: NSObject {
     }
     func requestDuplicateDefaults() { send(Wire.duplicateDefaults()) }
     func removeProject(_ name: String) { send(Wire.remove(name: name)) }
+    func removeProjects(_ names: [String]) { send(Wire.remove(names: names)) }
+    func requestMergedCopies(fresh: String?) { sendLive(Wire.mergedCopies(fresh: fresh)) }
     func renameProject(project: String, name: String) {
         send(Wire.renameProject(project: project, name: name))
     }
@@ -1381,15 +1409,15 @@ final class LpmClient: NSObject {
     }
     func sidebarPin(project: String, pinned: Bool) { send(Wire.sidebarPin(project: project, pinned: pinned)) }
     func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
-                   page: String? = nil) {
+                   page: String? = nil, git: [String: Any]? = nil) {
         send(Wire.fileChunk(reqId: reqId, project: project, path: path, offset: offset, length: length,
-                            page: page))
+                            page: page, git: git))
     }
     func sendApnsToken(token: String, env: String, key: String,
                        notifyWaiting: Bool, notifyDone: Bool, notifyError: Bool,
                        notifyAutomationStarted: Bool, notifyAutomationDone: Bool,
                        notifyAutomationError: Bool, notifyWeeklyRecap: Bool, notifyCi: Bool,
-                       notifyProjects: [String: String] = [:]) {
+                       notifyCount: Bool, notifyProjects: [String: String] = [:]) {
         send(Wire.apnsToken(token: token, env: env, key: key,
                             notifyWaiting: notifyWaiting, notifyDone: notifyDone,
                             notifyError: notifyError,
@@ -1398,6 +1426,7 @@ final class LpmClient: NSObject {
                             notifyAutomationError: notifyAutomationError,
                             notifyWeeklyRecap: notifyWeeklyRecap,
                             notifyCi: notifyCi,
+                            notifyCount: notifyCount,
                             notifyProjects: notifyProjects))
     }
     func answerAgent(_ answer: AgentAnswer, reqId: String) { send(Wire.answerAgent(answer, reqId: reqId)) }
@@ -1522,15 +1551,16 @@ final class LpmClient: NSObject {
     func requestGitDiff(project: String, path: String) { send(Wire.gitDiff(project: project, path: path)) }
     func readFile(project: String, path: String) { send(Wire.readFile(project: project, path: path)) }
     func requestGitDiffs(project: String, paths: [String]) { send(Wire.gitDiffs(project: project, paths: paths)) }
-    func gitCommit(project: String, message: String, files: [String], skipHooks: Bool = false) {
-        send(Wire.gitCommit(project: project, message: message, files: files, skipHooks: skipHooks))
+    func gitCommit(project: String, _ commit: PendingCommit, skipHooks: Bool = false) {
+        send(Wire.gitCommit(project: project, message: commit.message, files: commit.files, picks: commit.picks,
+                            skipHooks: skipHooks))
     }
     func gitPush(project: String) { send(Wire.gitPush(project: project)) }
     /// The Mac sends a stop with its reply, and takes an account, agent or model
     /// to run on.
     var hasAILimit: Bool { hostFeatures.contains("aiLimit") }
-    func gitGenMessage(project: String, files: [String], retry: AIRetry? = nil) {
-        send(Wire.gitGenMessage(project: project, files: files, retry: hasAILimit ? retry : nil))
+    func gitGenMessage(project: String, files: [String], picks: [CommitPick] = [], retry: AIRetry? = nil) {
+        send(Wire.gitGenMessage(project: project, files: files, picks: picks, retry: hasAILimit ? retry : nil))
     }
     func gitGenPr(project: String, retry: AIRetry? = nil) {
         send(Wire.gitGenPr(project: project, retry: hasAILimit ? retry : nil))
@@ -1553,9 +1583,19 @@ final class LpmClient: NSObject {
     func requestCiFixLoop(project: String, on: Bool, agent: String) {
         send(Wire.ciFixLoop(project: project, on: on, agent: agent))
     }
-    func scanSecrets(project: String, files: [String]) { send(Wire.gitScanSecrets(project: project, files: files)) }
+    func scanSecrets(project: String, files: [String], picks: [CommitPick] = []) {
+        send(Wire.gitScanSecrets(project: project, files: files, picks: picks))
+    }
+    func requestFileParts(project: String, path: String, reqId: String) {
+        send(Wire.gitFileParts(project: project, path: path, reqId: reqId))
+    }
+    func sendEnvSecret(_ frame: String) { send(frame) }
     func requestBranchFiles(project: String) { send(Wire.gitBranchFiles(project: project)) }
     func requestBranchDiffs(project: String, paths: [String]) { send(Wire.gitBranchDiffs(project: project, paths: paths)) }
+    func requestTurnFiles(project: String) { send(Wire.gitTurnFiles(project: project)) }
+    func requestTurnDiffs(project: String, turn: LastTurn, paths: [String]) {
+        send(Wire.gitTurnDiffs(project: project, turn: turn, paths: paths))
+    }
     func requestPrDiscussion(project: String) { send(Wire.gitPrDiscussion(project: project)) }
     func requestReviewThreads(project: String, number: Int) {
         send(Wire.gitReviewThreads(project: project, number: number))
@@ -1631,6 +1671,7 @@ final class LpmClient: NSObject {
     func queuePrompt(project: String, terminalId: String, text: String) {
         send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text))
     }
+    func queuePrompt(_ prompt: KeptPrompt, reqId: String) { send(Wire.queuePrompt(prompt, reqId: reqId)) }
     func queuedSendNow(id: String) { send(Wire.queuedSendNow(id: id)) }
     func queuedRemove(id: String) { send(Wire.queuedRemove(id: id)) }
     func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
@@ -2144,18 +2185,26 @@ final class LpmClient: NSObject {
             case .runAfter(let waits): self.onRunAfter?(waits)
             case .tellWhen(let event): self.onTellWhen?(event)
             case .todos(let rev, let items, let error): self.onTodos?(rev, items, error)
-            case .queued(let rev, let items, let refused): self.onQueued?(rev, items, refused)
+            case .queued(let rev, let items, let refused, let reqId):
+                // A kept prompt that's refused stays kept, not put back in the field.
+                self.onQueued?(rev, items, reqId == nil ? refused : nil)
+                if let reqId { self.onPromptAnswer?(reqId, refused.map { .refused($0.error) } ?? .taken) }
             case .runAfterOptions(let proj, let action, let options, let error):
                 self.onRunAfterOptions?(proj, action, options, error)
             case .runAfterArm(let proj, let error): self.onRunAfterArm?(proj, error)
             case .gitScanSecrets(let reply): self.onGitScanSecrets?(reply)
+            case .gitFileParts(let reply): self.onGitFileParts?(reply)
+            case .envSecret(let reply): self.onEnvSecret?(reply)
             case .gitBranchFiles(let reply): self.onGitBranchFiles?(reply)
+            case .gitTurnFiles(let reply): self.onGitTurnFiles?(reply)
+            case .gitTurnDiffs(let reply): self.onGitTurnDiffs?(reply)
             case .gitBranchDiffs(let proj, let entries, let error):
                 self.onGitDiffs?(GitExtrasStore.branchKey(proj), entries, error)
             case .gitPrDiscussion(let reply): self.onGitPrDiscussion?(reply)
             case .gitReviewThreads(let reply): self.onGitReviewThreads?(reply)
             case .gitReviewThread(let change): self.onGitReviewThread?(change)
             case .prReview(let reply): self.onPrReview?(reply)
+            case .mergedCopies(let copies): self.onMergedCopies?(copies)
             case .gitIssues(let reply): self.onGitIssues?(reply)
             case .gitIssue(let reply): self.onGitIssue?(reply)
             case .startFromIssue(let reply): self.onStartFromIssue?(reply)
@@ -2194,7 +2243,7 @@ final class LpmClient: NSObject {
             case .launchLpm(let error): self.onLaunchLpm?(error)
             case .gitAutoSwitchBase(let proj, let base, let error, let pullError):
                 self.onGitAutoSwitchBase?(proj, base, error, pullError)
-            case .apnsToken(let ok): self.onApnsToken?(ok)
+            case .apnsToken(let ok, let count): self.onApnsToken?(ok, count)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
             case .rewindAgent(let reqId, let error, let undo): self.onRewindAgent?(reqId, error, undo)
             case .startCheck(let project, let profile, let items): self.onStartCheck?(project, profile, items)

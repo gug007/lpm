@@ -1,0 +1,59 @@
+# A file with several changes opens into them from the commit sheet's list, so only some
+# go in: the file, the sheet and the review then say how many.
+appId: cx.lpm.mobile
+name: 248-commit-part
+tags: [demo, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Review Changes.*"
+      - extendedWaitUntil:
+          visible: "components/CheckoutForm.tsx"
+          timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Commit 4 files"
+- extendedWaitUntil:
+    visible: "Commit only"
+    timeout: 5000
+- tapOn: "Files.*"
+- extendedWaitUntil:
+    visible: "Deselect All"
+    timeout: 5000
+# An added file has no arrow: it only goes in whole.
+- assertNotVisible: "Choose changes in payments.ts"
+- tapOn: "Choose changes in CheckoutForm.tsx"
+- extendedWaitUntil:
+    visible: "5 changes. Untick one to leave it for later."
+    timeout: 5000
+- assertVisible: "Commit the change at line 6"
+- takeScreenshot: 1-changes
+- tapOn: "Commit the change at line 6"
+- extendedWaitUntil:
+    visible: "4 of 5 changes go in. The rest stays uncommitted."
+    timeout: 5000
+- assertVisible: "Select All"
+- takeScreenshot: 2-one-left
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Only the selected files are committed."
+    timeout: 5000
+- assertVisible: "Select All"
+- takeScreenshot: 3-files
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Commit only"
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "4 of 5 changes.*"
+    timeout: 5000
+- assertVisible: "Draft:.*"
+- takeScreenshot: 4-in-part

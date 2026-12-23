@@ -112,6 +112,7 @@ internal fun DemoServer.registerActionHandlers() {
                 val d = bgRunSnapshot(run)
                 d.remove("project")
                 d.remove("text")
+                d.remove("tests")
                 d
             }
         push(mapOf("t" to "backgroundRuns", "ok" to true, "project" to project, "runs" to runs))
@@ -124,16 +125,23 @@ private fun DemoServer.bgRunSnapshot(run: DemoWorld.BgRun): MutableMap<String, A
     val running = run.cancelledAt == null && now - run.startedRef < run.duration
     val cancelled = run.cancelledAt != null
     val text = run.lines.filter { it.at <= cutoff }.joinToString("\n") { it.text }
-    return mutableMapOf(
+    val failed = !running && run.testsFailed
+    val snapshot = mutableMapOf<String, Any?>(
         "runId" to run.runId,
         "project" to run.project,
         "label" to run.label,
         "startedAt" to run.startedAt,
         "text" to if (text.isEmpty()) text else text + "\n",
         "running" to running,
-        "success" to (!cancelled && !running),
-        "error" to if (cancelled) "cancelled" else ""
+        "success" to (!cancelled && !running && !failed),
+        "error" to when {
+            cancelled -> "cancelled"
+            failed -> "exit status 1"
+            else -> ""
+        }
     )
+    if (failed) snapshot["tests"] = demoTestReport(run)
+    return snapshot
 }
 
 private fun DemoServer.reapExpiredRuns() {
@@ -151,16 +159,7 @@ private fun bgRunScript(
     values: Map<String, String>
 ): Pair<Double, List<BgRunLine>> {
     val c = cmd.lowercase()
-    if ("go test" in c) {
-        return 6.0 to listOf(
-            BgRunLine(0.0, "$ $cmd"),
-            BgRunLine(1.1, "ok  $project/internal/auth  0.31s"),
-            BgRunLine(2.3, "ok  $project/internal/routes  0.58s"),
-            BgRunLine(3.6, "ok  $project/internal/store  0.74s"),
-            BgRunLine(4.8, "ok  $project/cmd/server  0.22s"),
-            BgRunLine(5.7, "PASS")
-        )
-    }
+    if ("go test" in c) return demoTestRun(cmd, project)
     if ("release" in c) {
         return 5.0 to listOf(
             BgRunLine(0.0, "$ $cmd"),

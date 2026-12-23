@@ -12,6 +12,7 @@ import {
 import { DownloadSplitButton } from "./download-split-button";
 import { HeroTrustLine } from "./hero-trust-line";
 import { NoDownloadCard } from "./no-download-card";
+import { OlderBuildNote } from "./older-build-note";
 import { SendLinkCta } from "./send-link-cta";
 
 // Detection only exists after hydration, so the server markup is the
@@ -53,7 +54,7 @@ export function HeroDownload({
     return (
       <div className={shell}>
         <SendLinkCta />
-        {trust && <HeroTrustLine os={null} />}
+        {trust && <HeroTrustLine entry={null} />}
       </div>
     );
   }
@@ -76,7 +77,11 @@ export function HeroDownload({
         source={source}
         className={compact ? COMPACT_BUTTON : BUTTON}
       />
-      {trust && <HeroTrustLine os={primary.os} />}
+      {trust && <HeroTrustLine entry={primary} />}
+      <OlderBuildNote
+        entry={primary}
+        className={trust ? "-mt-2" : "max-w-64 text-center text-balance"}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
 import { PINNED_QUIET } from "../../sidebarAgents";
 import { useNearView } from "../../hooks/useNearView";
+import { useUnopenedSession } from "../../boardCardSession";
 import { useBoard } from "../../store/board";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
@@ -20,6 +21,7 @@ import { BoardCardLines } from "./BoardCardLines";
 import { BoardCardPreview, PREVIEW_NOTE, previewHeight } from "./BoardCardPreview";
 import { BoardCardRead } from "./BoardCardRead";
 import { BoardCardReply } from "./BoardCardReply";
+import { BoardCardSavedChat } from "./BoardCardSavedChat";
 import { BoardCardTitleText } from "./BoardCardTitleText";
 import { BoardLaneActions } from "./BoardLaneActions";
 
@@ -66,6 +68,8 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
   // An agent whose chat can't be read from here (one that isn't Claude Code or
   // Codex) shows its terminal.
   const chat = target?.chat ?? null;
+  // With no screen to show yet, its saved chat stands in for either preview.
+  const saved = useUnopenedSession(card, target !== undefined);
   const asChat = useBoard((s) => s.kind === "chat");
   const rows = useBoard((s) => s.rows);
   const failed = agent.state === "error" ? target : undefined;
@@ -113,7 +117,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
         {agent.pause ? (
           <AgentShellChip pause={agent.pause} />
         ) : (
-          <BoardCardRead projectName={card.project.name} agent={agent} session={chat}>
+          <BoardCardRead projectName={card.project.name} agent={agent} session={chat ?? saved}>
             <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
               <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
               <SidebarAgentElapsed agent={agent} />
@@ -140,8 +144,10 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
       ) : (
         failed && <BoardCardFailure project={card.project} target={failed} />
       )}
+      {saved && <BoardCardSavedChat card={card} session={saved} visible={visible} preview={shown} />}
       {shown &&
         !chatShown &&
+        !saved &&
         (agent.terminalId ? (
           <BoardCardPreview terminalId={agent.terminalId} />
         ) : (
@@ -149,7 +155,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
             Its tab is closed
           </div>
         ))}
-      {agent.state === "needs-you" && agent.terminalId && (
+      {agent.state === "needs-you" && agent.terminalId && !saved && (
         <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
       )}
       {lane && (

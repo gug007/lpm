@@ -21,6 +21,8 @@ import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.WorkStatusChoice
+import cx.lpm.mobile.core.model.startLabelProfile
+import cx.lpm.mobile.core.model.startProfile
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
 /** What the project menu's rows do; navigation goes to features that may not be ported yet. */
@@ -130,10 +132,11 @@ fun ColumnScope.ProjectMenuItems(
             title = stringResource(
                 if (running) ProjectsR.string.menu_stop else ProjectsR.string.menu_start
             ),
-            onClick = { if (running) actions.stop() else actions.start(project.activeProfile) },
+            onClick = { if (running) actions.stop() else actions.start(project.startProfile) },
             icon = painterResource(
                 if (running) R.drawable.ic_stop_fill else R.drawable.ic_play_arrow_fill
-            )
+            ),
+            subtitle = project.startLabelProfile
         )
     }
     actions.tellWhen?.let { TellWhenMenuItem(it) }
@@ -210,17 +213,7 @@ fun ColumnScope.ProjectMenuItems(
     if (project.profiles.isNotEmpty()) {
         ContextMenuDivider()
         MenuSectionHeader(stringResource(ProjectsR.string.menu_profiles))
-        project.profiles.forEach { profile ->
-            ContextMenuItem(
-                title = profile.name,
-                onClick = { actions.start(profile.name) },
-                icon = if (running && project.activeProfile == profile.name) {
-                    painterResource(R.drawable.ic_check)
-                } else {
-                    null
-                }
-            )
-        }
+        ProfileMenuItems(project, actions.start)
     }
     ContextMenuDivider()
     ContextMenuItem(

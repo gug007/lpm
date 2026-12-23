@@ -14,7 +14,6 @@ import { AIPickerButton } from "./ui/AIPickerButton";
 import {
   GenerateCommitMessage,
   GitChangedFiles,
-  GitDiff,
   GitDiscardFiles,
   GitPush,
 } from "../../bridge/commands";
@@ -26,6 +25,7 @@ import { aiLimitStop, type AIRetry } from "../aiLimit";
 import { AILimitStrip } from "./AILimitStrip";
 import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
 import { AIRetryNoteLine } from "./AIRetryNoteLine";
+import { useCommitFiles } from "../hooks/useCommitFiles";
 import { useSelectedLineCounts } from "../hooks/useSelectedLineCounts";
 import { LineCounts } from "./LineCounts";
 import { createAIGeneration, isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
@@ -79,8 +79,8 @@ export function CommitModal({
   onCommitted,
   lastCommit = null,
 }: CommitModalProps) {
-  const [files, setFiles] = useState<ChangedFile[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const changes = useCommitFiles(projectPath);
+  const { files, selected, partial, picks, expanded, selectFiles, refresh: refreshFiles } = changes;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<false | "commit" | "push" | "discard">(
     false,
@@ -110,13 +110,10 @@ export function CommitModal({
   );
   const autoGenerate = useSettingsStore((s) => s.autoGenerateCommitMessage ?? false);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [expandedFile, setExpandedFile] = useState<string | null>(null);
-  const [diffContent, setDiffContent] = useState("");
-  const [diffLoading, setDiffLoading] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const loadedForOpen = useRef(false);
   const genPromise = useRef<Promise<string> | null>(null);
-  const lineCounts = useSelectedLineCounts(projectPath, files, selected);
+  const lineCounts = useSelectedLineCounts(projectPath, files, selected, picks);
   const selectedLines = lineCounts.selected;
   const secrets = useSecretCheck(projectPath, open, selected);
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
@@ -142,9 +139,7 @@ export function CommitModal({
     const draft = commitDraft(projectPath);
     setMessage(draft?.message ?? "");
     setDraftSavedAt(draft?.savedAt ?? null);
-    setFiles([]);
-    setSelected(new Set());
-    setExpandedFile(null);
+    changes.clear();
     setReviewOpen(false);
     setCollapsed(new Set());
     setShowContext(false);
@@ -155,14 +150,10 @@ export function CommitModal({
     GitChangedFiles(projectPath)
       .then((f) => {
         if (cancelled) return;
-        const list = f || [];
-        setFiles(list);
-        setSelected(new Set(list.map((x: any) => x.path)));
+        changes.fill(f || []);
         loadedForOpen.current = true;
       })
-      .catch(() => {
-        if (!cancelled) setFiles([]);
-      })
+      .catch(() => {})
       .finally(() => {
         if (cancelled) return;
         setLoading(false);
@@ -205,24 +196,6 @@ export function CommitModal({
     el.style.height = el.scrollHeight + "px";
   }, [taskDescription, showContext]);
 
-  const toggleFile = (path: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  };
-
-  const setSelection = (paths: string[], select: boolean) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (select) for (const p of paths) next.add(p);
-      else for (const p of paths) next.delete(p);
-      return next;
-    });
-  };
-
   const toggleCollapse = (path: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -232,46 +205,12 @@ export function CommitModal({
     });
   };
 
-  const toggleDiff = async (path: string) => {
-    if (expandedFile === path) {
-      setExpandedFile(null);
-      return;
-    }
-    setExpandedFile(path);
-    setDiffLoading(true);
-    try {
-      const diff = await GitDiff(projectPath, [path]);
-      setDiffContent(diff);
-    } catch {
-      setDiffContent("Failed to load diff");
-    } finally {
-      setDiffLoading(false);
-    }
-  };
-
-  const reloadFiles = async () => {
-    const f = await GitChangedFiles(projectPath);
-    const list = f || [];
-    setFiles(list);
-    const valid = new Set(list.map((x: any) => x.path));
-    setSelected((prev) => {
-      const next = new Set<string>();
-      for (const p of prev) if (valid.has(p)) next.add(p);
-      return next;
-    });
-    setExpandedFile((prev) => (prev && valid.has(prev) ? prev : null));
-  };
-
-  const refreshFiles = () => {
-    reloadFiles().catch((err) => toast.error(`Couldn't reload the changes: ${err}`));
-  };
-
   const runDiscard = async (op: () => Promise<unknown>, successMsg: string) => {
     if (busy) return;
     setBusy("discard");
     try {
       const kept = await op();
-      await reloadFiles();
+      await changes.reload();
       onCommitted();
       announceDiscard(projectPath, kept, successMsg, () => {
         refreshFiles();
@@ -300,6 +239,7 @@ export function CommitModal({
     if (!retry) limit.begin();
     const pick = aiRunPick(ai, retry);
     if (pick.account) gen.onAccount(pick.account);
+    const { files: whole, parts } = changes.contents();
     const p = gen.run((genId) =>
       GenerateCommitMessage(
         projectName,
@@ -308,9 +248,10 @@ export function CommitModal({
         pick.model,
         pick.effort,
         pick.fast,
-        Array.from(selected),
+        whole,
         taskDescription.trim(),
         genId,
+        parts,
       ),
     );
     genPromise.current = p;
@@ -321,6 +262,7 @@ export function CommitModal({
     } catch (err) {
       if (isCanceledError(err) || limit.fail(err, (r) => void generateMessage(r))) return;
       toast.error(`AI generate failed: ${err}`);
+      void changes.openMoved();
     } finally {
       if (genPromise.current === p) genPromise.current = null;
     }
@@ -345,7 +287,7 @@ export function CommitModal({
 
   const selectedFiles = useMemo(() => Array.from(selected), [selected]);
 
-  const allState = checkState(selected.size, files.length);
+  const allState = partial.size > 0 ? "some" : checkState(selected.size, files.length);
 
   const canCommit =
     !busy &&
@@ -361,24 +303,41 @@ export function CommitModal({
 
   const splitIntoCommits = async (checked = false) => {
     setCommitMenuOpen(false);
-    const paths = Array.from(selected);
-    if (!checked && !(await secrets.guard(paths, () => latest.current.splitIntoCommits(true)))) return;
-    void split.plan(paths, taskDescription.trim(), setMessage);
+    const contents = changes.contents();
+    if (!checked && !(await secrets.guard(contents, () => latest.current.splitIntoCommits(true)))) return;
+    void split.plan(contents.files, taskDescription.trim(), setMessage, contents.parts);
   };
 
   const submit = async (andPush = false, checked = false, skipHooks = false) => {
     if (!canCommit) return;
-    const paths = Array.from(selected);
-    if (!checked && !(await secrets.guard(paths, () => latest.current.submit(andPush, true)))) return;
+    const contents = changes.contents();
+    if (!checked && !(await secrets.guard(contents, () => latest.current.submit(andPush, true)))) return;
+    const { paths, files: whole, parts } = contents;
     setBusy("commit");
     hook.clear();
     const verb = amend.on ? "Amended" : "Committed";
     try {
       const amending = amend.on && amend.commit ? amend.commit.hash : null;
       const trimmed = message.trim();
-      const failure = await commitChecked({ cwd: projectPath, message: trimmed, files: paths, amend: amending, skipHooks });
+      const failure = await commitChecked({
+        cwd: projectPath,
+        message: trimmed,
+        files: whole,
+        parts,
+        amend: amending,
+        skipHooks,
+      });
       if (failure) {
-        hook.setStopped({ failure, message: trimmed, files: paths, amend: !!amending, andPush });
+        const lost = await changes.followHook(failure.changed);
+        const changed = failure.changed.filter((path) => !lost.includes(path));
+        hook.setStopped({
+          failure: { ...failure, changed },
+          message: trimmed,
+          files: paths,
+          partial,
+          amend: !!amending,
+          andPush,
+        });
         return;
       }
       clearCommitDraft(projectPath);
@@ -402,6 +361,7 @@ export function CommitModal({
     } catch (err) {
       const what = amend.on ? "Amend" : "Commit";
       toast.error(`${andPush ? `${what} & push` : what} failed: ${err}`);
+      await changes.openMoved();
     } finally {
       setBusy(false);
     }
@@ -409,11 +369,12 @@ export function CommitModal({
 
   const submitAuto = async (andPush: boolean, checked = false) => {
     if (!canAutoCommit) return;
-    const paths = Array.from(selected);
-    if (!checked && !(await secrets.guard(paths, () => latest.current.submitAuto(andPush, true)))) {
+    const contents = changes.contents();
+    if (!checked && !(await secrets.guard(contents, () => latest.current.submitAuto(andPush, true)))) {
       setCommitMenuOpen(false);
       return;
     }
+    const { files: whole, parts, picks: own } = contents;
     const task = taskDescription.trim();
     const existing = message.trim();
     const pending = genPromise.current;
@@ -425,7 +386,8 @@ export function CommitModal({
     await runAutoCommit({
       projectName,
       projectPath,
-      paths,
+      paths: whole,
+      picks: own,
       andPush,
       installed: picked.aiCLIs,
       generate: async (retry) => {
@@ -442,7 +404,7 @@ export function CommitModal({
           const runner = createAIGeneration(() => projectName);
           if (pick.account) runner.onAccount(pick.account);
           const out = await runner.run((genId) =>
-            GenerateCommitMessage(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, paths, task, genId),
+            GenerateCommitMessage(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, whole, task, genId, parts),
           );
           msg = out?.trim() || "";
         }
@@ -629,7 +591,7 @@ export function CommitModal({
                   <TriStateCheckbox
                     state={allState}
                     onToggle={() =>
-                      setSelection(
+                      selectFiles(
                         files.map((f) => f.path),
                         allState !== "all",
                       )
@@ -683,15 +645,19 @@ export function CommitModal({
                   scrollRef={filesListRef}
                   files={files}
                   selected={selected}
+                  partial={partial}
                   collapsed={collapsed}
-                  expandedFile={expandedFile}
-                  diffContent={diffContent}
-                  diffLoading={diffLoading}
+                  expandedFile={expanded.path}
+                  diffContent={expanded.diff}
+                  diffLoading={expanded.loading}
+                  changes={expanded.changes}
+                  ticked={changes.ticked}
+                  onToggleChange={changes.toggleChange}
                   busy={!!busy}
-                  onToggleFile={toggleFile}
-                  onSetSelection={setSelection}
+                  onToggleFile={changes.toggleFile}
+                  onSetSelection={selectFiles}
                   onToggleCollapse={toggleCollapse}
-                  onClickFile={toggleDiff}
+                  onClickFile={changes.toggleDiff}
                   onDiscardFile={setConfirmDiscardPath}
                   onDiscardFolder={setConfirmDiscardFolder}
                   lineCounts={lineCounts.byPath}
@@ -703,7 +669,7 @@ export function CommitModal({
           <SecretFindingsPanel
             findings={secrets.findings}
             busy={!!busy}
-            onLeaveOut={(path) => setSelection([path], false)}
+            onLeaveOut={(path) => selectFiles([path], false)}
             onIgnore={secrets.ignore}
             onCommitAnyway={secrets.commitAnyway}
             onDismiss={secrets.dismiss}
@@ -874,7 +840,8 @@ export function CommitModal({
           projectName={projectName}
           projectPath={projectPath}
           selected={selected}
-          onSetSelection={setSelection}
+          partial={partial}
+          onSetSelection={selectFiles}
         />,
         document.body,
       )}

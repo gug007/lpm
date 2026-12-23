@@ -34,7 +34,7 @@ class GitCommitHooksTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         val git = h.session.store<GitStore>()
-        git.commitAndPush("storefront", "feat: x", listOf("a.ts", "b.ts"))
+        git.commit("storefront", PendingCommit("feat: x", listOf("a.ts", "b.ts"), push = true))
         assertEquals(
             PendingCommit("feat: x", listOf("a.ts", "b.ts"), push = true),
             git.state.value.stoppedCommits["storefront"]
@@ -66,7 +66,7 @@ class GitCommitHooksTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         val git = h.session.store<GitStore>()
-        git.commitAndPush("storefront", "feat: x", listOf("a.ts", "b.ts"))
+        git.commit("storefront", PendingCommit("feat: x", listOf("a.ts", "b.ts"), push = true))
         socket.stopped()
         settle()
 
@@ -90,7 +90,7 @@ class GitCommitHooksTest {
         val h = SessionHarness(this)
         val socket = h.connectReady()
         val git = h.session.store<GitStore>()
-        git.commit("storefront", "fix: y", listOf("a.ts"))
+        git.commit("storefront", PendingCommit("fix: y", listOf("a.ts"), push = false))
         socket.stopped()
         settle()
         git.commitWithoutHooks("storefront")
@@ -106,7 +106,7 @@ class GitCommitHooksTest {
             val h = SessionHarness(this)
             val socket = h.connectReady()
             val git = h.session.store<GitStore>()
-            git.commit("storefront", "fix: y", listOf("a.ts"))
+            git.commit("storefront", PendingCommit("fix: y", listOf("a.ts"), push = false))
             socket.reply("gitCommit", """"ok":false,"error":"hook failed"""")
             settle()
             assertEquals(
@@ -115,7 +115,7 @@ class GitCommitHooksTest {
             )
             assertTrue(git.state.value.hookFailures.isEmpty())
 
-            git.commit("storefront", "fix: y", listOf("a.ts"))
+            git.commit("storefront", PendingCommit("fix: y", listOf("a.ts"), push = false))
             socket.stopped()
             settle()
             git.dismissHookFailure("storefront")

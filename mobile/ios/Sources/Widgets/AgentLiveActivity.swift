@@ -12,7 +12,7 @@ struct AgentLiveActivity: Widget {
         ActivityConfiguration(for: AgentActivityAttributes.self) { context in
             let snapshot = LiveSnapshot.open(blob: context.state.blob)
             AgentLiveLockScreen(macName: context.attributes.shownName, serverId: context.attributes.serverId,
-                                snapshot: snapshot)
+                                snapshot: snapshot, stale: context.isStale)
                 .activityBackgroundTint(Self.card)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(link(snapshot?.lead, context.attributes))
@@ -22,7 +22,7 @@ struct AgentLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
                     AgentLiveLockScreen(macName: context.attributes.shownName, serverId: context.attributes.serverId,
-                                        snapshot: snapshot)
+                                        snapshot: snapshot, stale: context.isStale)
                         .padding(.horizontal, -8)
                 }
             } compactLeading: {
@@ -35,20 +35,25 @@ struct AgentLiveActivity: Widget {
                             .agentWidgetTone(lead.agentState)
                     }
                     .frame(maxWidth: 110, alignment: .leading)
+                    .outOfDate(context.isStale)
                 }
             } compactTrailing: {
                 if let lead {
-                    AgentLiveElapsed(agent: lead)
+                    AgentLiveElapsed(agent: lead, asOf: context.isStale ? snapshot?.heardAt : nil)
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
+                        .outOfDate(context.isStale)
                 }
             } minimal: {
-                if let lead, lead.agentState != .working {
-                    AgentStateMark(state: lead.agentState, size: 12)
-                } else {
-                    Circle().fill(AgentSweep.still).frame(width: 9, height: 9)
+                Group {
+                    if let lead, lead.agentState != .working {
+                        AgentStateMark(state: lead.agentState, size: 12)
+                    } else {
+                        Circle().fill(AgentSweep.still).frame(width: 9, height: 9)
+                    }
                 }
+                .outOfDate(context.isStale)
             }
             .widgetURL(link(lead, context.attributes))
         }

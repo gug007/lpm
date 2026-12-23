@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  HOME_TOUR,
+  FIRST_RUN_TOUR,
   type TourHandle,
   type TourState,
 } from "@/components/home/tour";
@@ -76,9 +76,9 @@ export function DemoWorkspace() {
         <div className={isDesktop === null ? "hidden md:block" : undefined}>
           {start === "sample" && (
             <DemoSteps
-              steps={HOME_TOUR.steps}
+              steps={FIRST_RUN_TOUR.steps}
               tour={tour}
-              done={HOME_TOUR.done}
+              done={FIRST_RUN_TOUR.done}
               onRun={runStep}
               onRestart={() => pick("sample")}
             />
@@ -90,7 +90,7 @@ export function DemoWorkspace() {
               <DemoFrame
                 key={`sample-${sampleRun}`}
                 height={DEMO_HEIGHT}
-                tour={HOME_TOUR}
+                tour={FIRST_RUN_TOUR}
                 tourRef={tourRef}
                 onTour={setTour}
                 onTurnEnd={alerts.onTurnEnd}

@@ -12,7 +12,9 @@ data class GitFile(
     val staged: Boolean,
     // Opaque change token from the server; may be absent on older servers (treated
     // as "changed" by the live-refresh comparison).
-    val stamp: String
+    val stamp: String,
+    /** Where a renamed file was, when git's answer says. */
+    val oldPath: String? = null
 ) {
     val id: String get() = path
 
@@ -21,7 +23,8 @@ data class GitFile(
             path = o.string("path").orEmpty(),
             status = o.string("status") ?: "modified",
             staged = o.bool("staged") ?: false,
-            stamp = o.string("stamp").orEmpty()
+            stamp = o.string("stamp").orEmpty(),
+            oldPath = o.string("oldPath")
         )
     }
 }

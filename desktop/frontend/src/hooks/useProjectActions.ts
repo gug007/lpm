@@ -8,7 +8,7 @@ import { substituteCommand } from "../components/project-detail/commandInputs";
 import { promptTextToSeed } from "../composerValue";
 import { useAppStore } from "../store/app";
 import type { ModelPick } from "../agentModelSwitch";
-import { captureActionRun, type ActionRunCapture } from "./actionRunCapture";
+import { captureActionRun, frozenRun, type ActionRunCapture } from "./actionRunCapture";
 import { actionRunKey, clearActionRun, markActionRun, setActionRunReopen } from "../store/actionRunMarks";
 import { runState } from "../components/project-detail/runCardPlacement";
 import { appTabSeed } from "../popup/appTab";
@@ -36,6 +36,9 @@ export interface ShownRun {
   run: ActionRunCapture;
   startedAt: number;
   runKey: string;
+  // The answers it ran with, for running its failed tests with the same ones.
+  inputValues: Record<string, string>;
+  failedOnly?: string;
 }
 
 export interface ProjectActionsModals {
@@ -47,7 +50,12 @@ export interface ProjectActionsModals {
     onCancel: () => void;
     onSubmit: (values: Record<string, string>) => void;
   };
-  running: { shown: ShownRun | null; onClose: () => void; onRunAgain: () => void };
+  running: {
+    shown: ShownRun | null;
+    onClose: () => void;
+    onRunAgain: () => void;
+    onRunFailed: (rerun: string) => void;
+  };
 }
 
 export interface RunActionOpts {
@@ -59,6 +67,9 @@ export interface RunActionOpts {
   // relayed the collected values, so run directly without re-prompting here.
   inputValues?: Record<string, string>;
   skipPrompts?: boolean;
+  // Runs only the tests that failed, with the command their report gave in
+  // place of the action's own. `inputValues` are the ones it ran with.
+  failedOnly?: string;
   // Starts the agent the action launches on this model and level.
   launchModel?: ModelPick;
   // A scheduled job's run: stays on the project's fixed Claude account.
@@ -103,13 +114,6 @@ function once(opts: RunActionOpts | undefined): RunActionOpts {
 
 function failedRun(shown: ShownRun): boolean {
   return runState(shown.run.snapshot().done) === "failed";
-}
-
-// An ended run's output as it stands, without the listeners that captured it.
-function frozenRun(run: ActionRunCapture): ActionRunCapture {
-  const snap = run.snapshot();
-  run.dispose();
-  return { snapshot: () => snap, subscribe: noSubscribe, dispose: () => {} };
 }
 
 export function useProjectActions({
@@ -297,10 +301,10 @@ export function useProjectActions({
       const startedAt = Date.now();
       capture = await captureActionRun(runId);
       if (done) pageCapture = await captureActionRun(runId);
-      await RunAction(projectName, action.name, inputValues, runId);
+      await RunAction(projectName, action.name, inputValues, runId, opts.failedOnly);
       putAwayShown();
       forgetKept(runKey);
-      showRun({ id: runId, action, run: capture, startedAt, runKey });
+      showRun({ id: runId, action, run: capture, startedAt, runKey, inputValues, failedOnly: opts.failedOnly });
       if (pageCapture && done) whenRunEnds(pageCapture, done);
     } catch (err) {
       capture?.dispose();
@@ -324,7 +328,11 @@ export function useProjectActions({
       executeAction(action, opts.inputValues ?? {}, opts);
       return;
     }
-    const given = action.inputs?.length ? givenInputs(action, opts.given ?? {}) : { values: {}, complete: true };
+    const given = opts.failedOnly
+      ? { values: opts.inputValues ?? {}, complete: true }
+      : action.inputs?.length
+        ? givenInputs(action, opts.given ?? {})
+        : { values: {}, complete: true };
     if (given.complete && !action.confirm) {
       executeAction(action, given.values, opts);
       return;
@@ -389,6 +397,9 @@ export function useProjectActions({
         },
         onRunAgain: () => {
           if (shown) handleRunAction(shown.action);
+        },
+        onRunFailed: (rerun) => {
+          if (shown) handleRunAction(shown.action, { failedOnly: rerun, inputValues: shown.inputValues });
         },
       },
     },

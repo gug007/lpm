@@ -11,9 +11,12 @@ struct CommitDraftChip: View {
         var parts: [String] = []
         let firstLine = draft.message.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         if !firstLine.trimmingCharacters(in: .whitespaces).isEmpty { parts.append("“\(firstLine)”") }
-        let left = files.filter { draft.deselected.contains($0.path) }
+        let left = files.filter { !draft.includes($0.path) }
         if left.count == 1 { parts.append("\(left[0].name) left out") }
         else if left.count > 1 { parts.append("\(left.count) files left out") }
+        let some = files.filter { draft.inPart($0.path) }
+        if some.count == 1 { parts.append("\(some[0].name) in part") }
+        else if some.count > 1 { parts.append("\(some.count) files in part") }
         return "Draft: " + parts.joined(separator: " · ")
     }
 

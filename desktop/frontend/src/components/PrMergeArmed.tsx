@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { CancelPullRequestMerge } from "../../bridge/commands";
+import { useFixLoopAt } from "../hooks/useFixLoopAt";
 import { armedText } from "../prMerge";
 import { usePrMergeWatch } from "../store/prMergeWatch";
 import type { PrMergeWatch } from "../types";
@@ -26,6 +27,7 @@ export function PrMergeArmed({
 }) {
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loop = useFixLoopAt(projectPath);
 
   const cancel = () => {
     setCancelling(true);
@@ -51,7 +53,7 @@ export function PrMergeArmed({
           Merging when checks pass
         </div>
         <p className={`mt-0.5 leading-snug text-[var(--text-secondary)] ${roomy ? "text-[12px]" : "text-[10.5px]"}`}>
-          {armedText(watch, base, site)}
+          {armedText(watch, base, site, loop?.agent)}
           {roomy && " You can close this window."}
         </p>
       </div>

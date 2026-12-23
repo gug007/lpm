@@ -1,5 +1,6 @@
 // A terminal in a WSL project: the distro user's own login shell in the
 // folder, carrying what lpm's agent hooks in the distro need to report back.
+use crate::envsecret::ForTerminal;
 use crate::rt::AppHandle;
 use crate::wsl::Target;
 use portable_pty::CommandBuilder;
@@ -14,7 +15,7 @@ pub(crate) fn builder(
     target: &Target,
     project_name: &str,
     pane_id: &str,
-    extra_env: &BTreeMap<String, String>,
+    extra_env: &ForTerminal,
 ) -> CommandBuilder {
     crate::wslstatus::ensure_bridge(app, &target.distro);
     crate::wslprompt::remember(pane_id, &target.distro);
@@ -30,10 +31,14 @@ pub(crate) fn builder(
     {
         env.insert("LPM_MEMORY_DIR".into(), dir);
     }
-    for (k, v) in extra_env {
+    for (k, v) in &extra_env.plain {
         env.insert(k.clone(), v.clone());
     }
-    let inner = format!("{} && {LOGIN_SHELL}", crate::wslstatus::socket_export());
+    let inner = format!(
+        "{}{} && {LOGIN_SHELL}",
+        extra_env.start,
+        crate::wslstatus::socket_export()
+    );
     let script = crate::wsl::script(&target.linux, &env, &inner);
     let mut builder = CommandBuilder::new(crate::wsl::exe());
     builder.args(crate::wsl::login_args(&target.distro, &script));

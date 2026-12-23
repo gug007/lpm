@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import YAML from "yaml";
 
 const disk = vi.hoisted(() => ({ config: "" }));
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
 vi.mock("../../../bridge/commands", async (original) => ({
   ...(await original<object>()),
   ReadConfig: async () => disk.config,

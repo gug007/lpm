@@ -16,7 +16,7 @@ export function CiFixLoopStatus({ loop, onStop }: { loop: CiFixLoop; onStop: () 
       <div className="mt-2 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="font-medium text-[var(--text-primary)]">
-            Round {loop.round} of {loop.maxRounds}
+            {loop.round === 0 ? "Nothing has failed" : `Round ${loop.round} of ${loop.maxRounds}`}
           </div>
           <div className="truncate text-[10px] text-[var(--text-muted)]" title={loop.detail}>
             {loop.detail}

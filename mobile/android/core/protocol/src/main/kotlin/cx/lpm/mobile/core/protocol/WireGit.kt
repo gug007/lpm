@@ -1,9 +1,11 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitMergeWatch
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -21,27 +23,37 @@ sealed interface WireGit {
         putStrings("paths", paths)
     }
 
-    /** [skipHooks] commits with `--no-verify`: the hook panel's Commit Without Hooks. */
+    /**
+     * [picks] are files with only some of their changes in it. [skipHooks] commits with
+     * `--no-verify`: the hook panel's Commit Without Hooks.
+     */
     fun gitCommit(
         project: String,
         message: String,
         files: List<String>,
+        picks: List<CommitPick> = emptyList(),
         skipHooks: Boolean = false
     ): String = frame("gitCommit") {
         put("project", project)
         put("message", message)
         putStrings("files", files)
+        putPicks(picks)
         if (skipHooks) put("skipHooks", true)
     }
 
     fun gitPush(project: String): String = frame("gitPush") { put("project", project) }
 
-    fun gitGenMessage(project: String, files: List<String>, retry: AIRetry? = null): String =
-        frame("gitGenMessage") {
-            put("project", project)
-            putStrings("files", files)
-            putRetry(retry)
-        }
+    fun gitGenMessage(
+        project: String,
+        files: List<String>,
+        picks: List<CommitPick> = emptyList(),
+        retry: AIRetry? = null
+    ): String = frame("gitGenMessage") {
+        put("project", project)
+        putStrings("files", files)
+        putPicks(picks)
+        putRetry(retry)
+    }
 
     fun gitGenPr(project: String, retry: AIRetry? = null): String = frame("gitGenPr") {
         put("project", project)
@@ -206,6 +218,20 @@ sealed interface WireGit {
     fun gitWatch(project: String): String = frame("gitWatch") { put("project", project) }
 
     fun gitUnwatch(project: String): String = frame("gitUnwatch") { put("project", project) }
+}
+
+/** `parts` goes only with picks, which only a Mac that takes them gets to have. */
+internal fun JsonObjectBuilder.putPicks(picks: List<CommitPick>) {
+    if (picks.isEmpty()) return
+    putJsonArray("parts") {
+        picks.forEach { pick ->
+            addJsonObject {
+                put("path", pick.path)
+                put("stamp", pick.stamp)
+                putJsonArray("parts") { pick.ticked.sorted().forEach { add(it) } }
+            }
+        }
+    }
 }
 
 /** A run sent again after a limit: the account, agent or Claude model it runs on instead. */

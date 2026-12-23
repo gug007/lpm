@@ -16,6 +16,7 @@ import { DownloadSplitButton } from "./download-split-button";
 import { HeroTrustLine } from "./hero-trust-line";
 import { formatLength, OVERVIEW_LESSON } from "./lesson-data";
 import { NoDownloadCard } from "./no-download-card";
+import { OlderBuildNote } from "./older-build-note";
 import { SendLinkCta } from "./send-link-cta";
 import { TourFrame } from "./tour-frame";
 import { TourVideoDialog } from "./tour-video-dialog";
@@ -25,7 +26,7 @@ import { TourVideoDialog } from "./tour-video-dialog";
 // the frame down mid-load. On a phone that's the taller of the server's
 // download layout (153px) and the send-link one, which the store button
 // stretches to 185px.
-const SHELL = "flex w-full flex-col items-center gap-4 sm:min-h-[91px]";
+const SHELL = "relative flex w-full flex-col items-center gap-4 sm:min-h-[91px]";
 const PHONE_MIN_H = "min-h-[153px]";
 const PHONE_MIN_H_WITH_STORE = "min-h-[185px]";
 
@@ -87,7 +88,7 @@ export function HeroCta({
   const shell = `${SHELL} ${appStoreSource ? PHONE_MIN_H_WITH_STORE : PHONE_MIN_H}`;
   const licenseLabel = offerInHeadline ? "MIT, no account" : undefined;
   const trust = (
-    <HeroTrustLine os={null} compactOnPhone licenseLabel={licenseLabel} />
+    <HeroTrustLine entry={null} compactOnPhone licenseLabel={licenseLabel} />
   );
 
   if (onMobile) {
@@ -124,10 +125,16 @@ export function HeroCta({
         {secondary ?? <TourLink />}
       </div>
       <HeroTrustLine
-        os={primary.os}
+        entry={primary}
         withPlatforms={!offerInHeadline}
         compactOnPhone
         licenseLabel={licenseLabel}
+      />
+      {/* Only shows once the system is detected, so it hangs below the row
+          instead of pushing the demo frame down. */}
+      <OlderBuildNote
+        entry={primary}
+        className="-mt-2 sm:absolute sm:inset-x-0 sm:top-full sm:mt-0"
       />
     </div>
   );

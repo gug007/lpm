@@ -78,9 +78,11 @@ import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPinsReply
+import cx.lpm.mobile.core.protocol.EnvSecretReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
 import cx.lpm.mobile.core.protocol.McpServersInbound
+import cx.lpm.mobile.core.protocol.MergedCopiesReply
 import cx.lpm.mobile.core.protocol.QueuedList
 import cx.lpm.mobile.core.protocol.RunAfterArmReply
 import cx.lpm.mobile.core.protocol.RunAfterList
@@ -287,6 +289,9 @@ abstract class LpmClientCallbacks {
     // The review's extras: secrets, branch scope, the PR review, check logs, saves.
     var onGitExtras: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
 
+    // A service's secrets: any of the four answers, paired by its `reqId`.
+    var onEnvSecret: ((reply: EnvSecretReply) -> Unit)? = null
+
     // Reviewing pull requests: the ones waiting on you, one opened, a review sent.
     var onPrReview: ((frame: cx.lpm.mobile.core.protocol.Inbound) -> Unit)? = null
 
@@ -319,6 +324,12 @@ abstract class LpmClientCallbacks {
 
     // Every tab's queued prompts, as the answer to every request and as a push.
     var onQueued: ((reply: QueuedList) -> Unit)? = null
+
+    // The answer to a kept prompt, by the `reqId` it was sent with.
+    var onPromptAnswer: ((reply: QueuedList) -> Unit)? = null
+
+    // The copies whose pull request has merged.
+    var onMergedCopies: ((reply: MergedCopiesReply) -> Unit)? = null
 
     // The open pull request merged, and whether its branch went with it.
     var onGitMergePr: (

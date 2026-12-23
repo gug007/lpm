@@ -9,6 +9,7 @@ fn node(number: u64, extra: Value) -> Value {
         "isDraft": false,
         "createdAt": "2026-04-14T09:00:00Z",
         "headRefName": format!("feat/{number}"),
+        "baseRefName": "main",
         "isCrossRepository": false,
         "changedFiles": 17,
         "additions": 354,
@@ -69,6 +70,37 @@ fn an_old_review_request_shows_though_the_open_list_stops_before_it() {
     let numbers: Vec<u64> = list.pulls.iter().map(|p| p.number).collect();
     assert_eq!(numbers, [90, 3]);
     assert_eq!(list.total, 80);
+}
+
+#[test]
+fn one_waiting_for_review_is_placed_on_the_one_it_was_built_on() {
+    let on = |base: &str| json!({ "baseRefName": base });
+    let list = parse(&reply(
+        vec![node(62, on("feat/61"))],
+        vec![],
+        vec![
+            node(62, on("feat/61")),
+            node(61, json!({})),
+            node(57, json!({})),
+        ],
+        3,
+    ))
+    .unwrap();
+    let json = serde_json::to_value(&list.pulls).unwrap();
+    let stacks: Vec<Value> = json
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["stack"].clone())
+        .collect();
+    assert_eq!(
+        stacks,
+        [
+            json!({ "place": 2, "of": 2, "on": 61, "base": "feat/61" }),
+            json!({ "place": 1, "of": 2, "base": "main" }),
+            Value::Null,
+        ]
+    );
 }
 
 #[test]

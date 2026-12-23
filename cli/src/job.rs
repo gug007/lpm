@@ -383,7 +383,15 @@ pub(crate) fn render_history(style: &Style, entries: &[Value], now_ms: i64) -> S
         match entry.get("verified").and_then(Value::as_bool) {
             Some(true) => output.push_str(&format!("  {}\n", style.green("checks passed"))),
             Some(false) => {
-                output.push_str(&format!("  {}\n", style.red("checks failed")));
+                let mut said = vec![style.red("checks failed")];
+                let command = value_text(entry, "verifyCommand").trim();
+                if !command.is_empty() {
+                    said.push(command.lines().collect::<Vec<_>>().join("; "));
+                }
+                if let Some(code) = entry.get("verifyExitCode").and_then(Value::as_i64) {
+                    said.push(format!("exit {code}"));
+                }
+                output.push_str(&format!("  {}\n", said.join(" · ")));
                 for line in value_text(entry, "verifyOutput").lines() {
                     output.push_str(&format!("    {line}\n"));
                 }
@@ -687,6 +695,18 @@ mod tests {
         let failed = json!({ "at": 100, "result": "completed", "verified": false, "verifyOutput": "3 tests failed" });
         let output = render_history(&style, &[failed], 100_000);
         assert!(output.contains("checks failed\n    3 tests failed"));
+        let told = json!({
+            "at": 100, "result": "completed", "verified": false,
+            "verifyOutput": "3 tests failed", "verifyCommand": "npm test", "verifyExitCode": 1,
+        });
+        assert!(render_history(&style, &[told], 100_000)
+            .contains("checks failed · npm test · exit 1\n    3 tests failed"));
+        let stopped = json!({
+            "at": 100, "result": "completed", "verified": false, "verifyCommand": "npm test",
+            "verifyOutput": "The check was stopped after 15 minutes, before it finished.",
+        });
+        assert!(render_history(&style, &[stopped], 100_000)
+            .contains("checks failed · npm test\n    The check was stopped"));
         let passed = json!({ "at": 100, "result": "completed", "verified": true });
         assert!(render_history(&style, &[passed], 100_000).contains("checks passed"));
         let unchecked = json!({ "at": 100, "result": "completed" });

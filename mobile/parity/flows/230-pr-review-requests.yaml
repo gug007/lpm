@@ -13,7 +13,7 @@ tags: [demo, projects, git]
 - scrollUntilVisible:
     element: "Waiting for your review.*"
     centerElement: true
-- assertVisible: ".*2 pull requests.*"
+- assertVisible: ".*3 pull requests.*"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-git-section
@@ -23,6 +23,8 @@ tags: [demo, projects, git]
     timeout: 10000
 - assertVisible: ".*Cache product images at the edge.*"
 - assertVisible: ".*#418 · dana.*"
+- assertVisible: ".*1 of 2 · merges into main.*"
+- assertVisible: ".*2 of 2 · on #418.*"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-waiting
@@ -57,6 +59,22 @@ tags: [demo, projects, git]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 5-noted
+# Marked viewed, the file folds away; tapped again, it comes back.
+- tapOn:
+    text: "Viewed"
+    above: ".*deliver.ts.*"
+- extendedWaitUntil:
+    notVisible: ".*MAX_ATTEMPTS = 5.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-viewed
+- tapOn:
+    text: "Viewed"
+    above: ".*deliver.ts.*"
+- extendedWaitUntil:
+    visible: ".*MAX_ATTEMPTS = 5.*"
+    timeout: 5000
 - runFlow: subflows/back.yaml
 - extendedWaitUntil:
     visible: ".*1 note"
@@ -64,6 +82,7 @@ tags: [demo, projects, git]
 - scrollUntilVisible:
     element: "Request changes"
     direction: DOWN
+    centerElement: true
     timeout: 10000
 - tapOn: "Request changes"
 - tapOn: "What needs to change?"

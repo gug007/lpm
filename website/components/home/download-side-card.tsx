@@ -7,6 +7,7 @@ import {
   formatSize,
   GIT_FOR_WINDOWS_URL,
   isBetaOs,
+  olderBuild,
   OS_NAMES,
   osRequirements,
   type DesktopOs,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/downloads";
 import { BetaTag } from "./beta-tag";
 import { DownloadLink } from "./download-link";
+import { OlderBuildNote } from "./older-build-note";
 import { OsIcon } from "./os-icon";
 import { SignedNote } from "./signed-note";
 
@@ -27,6 +29,7 @@ const WHO: Partial<Record<DownloadPlatform, string>> = {
 // then a row per build with who it's for and its size.
 export function DownloadSideCard({ os }: { os: DesktopOs }) {
   const { release } = useRelease();
+  const behind = DOWNLOADS_BY_OS[os].find((entry) => olderBuild(entry, release));
   return (
     <div className="flex min-w-0 flex-col rounded-[1.375rem] border border-gray-200 bg-white p-5 text-left sm:p-6 dark:border-gray-800 dark:bg-[#111]">
       <OsIcon os={os} className="h-6 w-6 text-gray-800 dark:text-gray-200" />
@@ -36,10 +39,11 @@ export function DownloadSideCard({ os }: { os: DesktopOs }) {
       </h3>
       <p className="mt-1 text-[13px] text-gray-500 dark:text-gray-400">{osRequirements(os)}</p>
       <SignedNote os={os} className="mt-1 text-gray-600 dark:text-gray-300" />
+      <OlderBuildNote entry={behind} className="mt-1" />
       <ul className="mt-5">
         {DOWNLOADS_BY_OS[os].map((entry) => {
-          const size = release?.sizes[entry.platform];
-          const older = release?.older[entry.platform];
+          const size = release?.builds[entry.platform]?.size;
+          const older = olderBuild(entry, release);
           return (
             <li key={entry.platform} className="border-t border-gray-100 dark:border-white/[0.07]">
               <DownloadLink entry={entry} className="group flex items-center gap-2.5 py-3">

@@ -71,6 +71,10 @@ pub(crate) struct Device {
     // (remote/tab_share.rs); off for a phone from before it could.
     #[serde(default)]
     pub(crate) push_share: bool,
+    // The phone's app icon counts the agents that wait (remote/icon_count.rs);
+    // off for a phone that doesn't show the count.
+    #[serde(default)]
+    pub(crate) push_count: bool,
     // Projects the phone hears less about ("waiting" or "off"), by project name;
     // any project not named hears everything (remote/notify_levels.rs).
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -136,6 +140,7 @@ impl Default for Device {
             push_generate: false,
             push_signin: false,
             push_share: false,
+            push_count: false,
             push_projects: Default::default(),
             live_updates: false,
             live_token: String::new(),

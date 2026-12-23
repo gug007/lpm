@@ -3,6 +3,7 @@
 // commit runs with trace2 events written to a file of their own: they name every
 // hook git started and how it exited, without touching what the hook prints.
 use crate::githook_text::{clean, summarize, tail};
+use crate::gitparts::PickedParts;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -60,6 +61,17 @@ impl From<String> for Stopped {
 }
 
 impl Stopped {
+    /// With the files committed in part that the hook rewrote.
+    pub(crate) fn rewriting(self, files: Vec<String>) -> Self {
+        match self {
+            Stopped::Hook(mut failure) => {
+                failure.changed.extend(files);
+                Stopped::Hook(failure)
+            }
+            other => other,
+        }
+    }
+
     pub(crate) fn into_message(self) -> String {
         match self {
             Stopped::Hook(failure) => failure.message(),
@@ -250,9 +262,26 @@ pub fn git_commit_checked(
     amend: Option<String>,
     skip_hooks: bool,
 ) -> Result<Option<HookFailure>, String> {
+    git_commit_parts(cwd, message, files, Vec::new(), amend, skip_hooks)
+}
+
+/// `git_commit_checked` with only some changes of the files in `parts`, which
+/// aren't among `files`. A command of its own: an older lpm that didn't know
+/// `parts` would leave them out unsaid.
+#[tauri::command(async)]
+pub fn git_commit_parts(
+    cwd: String,
+    message: String,
+    files: Vec<String>,
+    parts: Vec<PickedParts>,
+    amend: Option<String>,
+    skip_hooks: bool,
+) -> Result<Option<HookFailure>, String> {
     let done = match amend.filter(|hash| !hash.is_empty()) {
-        Some(hash) => crate::gitundo::amend_files(&cwd, &message, &files, &hash, skip_hooks),
-        None => crate::git::commit_files(&cwd, &message, &files, skip_hooks),
+        Some(hash) => {
+            crate::gitundo::amend_picked(&cwd, &message, &files, &parts, &hash, skip_hooks)
+        }
+        None => crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks),
     };
     match done {
         Ok(()) => Ok(None),

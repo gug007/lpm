@@ -16,6 +16,10 @@ interface PullChangesViewProps {
   zoom: number;
   sideBySide: boolean;
   wordWrap: boolean;
+  commentsFor: string;
+  viewed: ReadonlySet<string>;
+  changedSinceViewed: ReadonlySet<string>;
+  onToggleViewed: (path: string) => void;
   onSplitFitsChange: (fits: boolean) => void;
 }
 
@@ -31,6 +35,10 @@ export function PullChangesView({
   zoom,
   sideBySide,
   wordWrap,
+  commentsFor,
+  viewed,
+  changedSinceViewed,
+  onToggleViewed,
   onSplitFitsChange,
 }: PullChangesViewProps) {
   const { base, head, files } = changes;
@@ -75,6 +83,7 @@ export function PullChangesView({
         resultsTotal={ranked?.total}
         cursorRequest={null}
         filterFocusRequest={0}
+        viewed={viewed}
         onActivate={activate}
         onToggleDir={toggleDir}
         onRowMenu={NOTHING}
@@ -98,6 +107,10 @@ export function PullChangesView({
           wordWrap={wordWrap}
           active={active}
           onActiveFileChange={setShownPath}
+          commentsFor={commentsFor}
+          viewed={viewed}
+          changedSinceViewed={changedSinceViewed}
+          onToggleViewed={onToggleViewed}
           onSplitFitsChange={onSplitFitsChange}
         />
       </div>

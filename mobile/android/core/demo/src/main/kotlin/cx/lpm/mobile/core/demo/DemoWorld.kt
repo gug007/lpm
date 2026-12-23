@@ -74,6 +74,7 @@ internal class DemoWorld(val clock: Clock) {
         var services: List<Svc> = emptyList(),
         var profiles: List<Profile> = emptyList(),
         var activeProfile: String = "",
+        var lastProfile: String = "",
         // Action mappings kept as raw wire dicts: the shape is recursive and largely
         // inert data, so structuring it would only add friction.
         var actions: List<Dict> = emptyList(),
@@ -324,7 +325,7 @@ internal class DemoWorld(val clock: Clock) {
 
     // storefront's pull requests still waiting on your review (DemoPrReview.kt), who #42
     // asks to review it, and whether #42 already has main's new commits.
-    val prWaiting = mutableListOf(418, 421)
+    val prWaiting = mutableListOf(418, 423, 421)
     var prReviewersAsked = listOf("samlee")
     var prBranchUpdated = false
     val ciMergeWatch = mutableMapOf<String, Dict>() // project -> its armed Merge When Checks Pass
@@ -386,8 +387,12 @@ internal class DemoWorld(val clock: Clock) {
         val follows: Long? = null,
         // Questions the run put to the user, in the Mac's JobAsk shape.
         val asks: List<Dict> = emptyList(),
-        val answerTo: String = ""
+        val answerTo: String = "",
+        val failedCheck: FailedCheck? = null
     )
+
+    /** The check that failed after a run. */
+    data class FailedCheck(val command: String, val exitCode: Int, val said: String)
 
     data class Job(
         val id: String,
@@ -441,7 +446,18 @@ internal class DemoWorld(val clock: Clock) {
 
     // Managed service fields the typed `Svc` can't hold (cwd, portConflict, env,
     // dependsOn), keyed "<project>\n<service>", so structured edits round-trip.
-    val serviceExtras = mutableMapOf<String, Dict>()
+    val serviceExtras = mutableMapOf<String, Dict>(
+        "storefront\napi" to mapOf(
+            "env" to mapOf(
+                "NODE_ENV" to "development",
+                "STRIPE_SECRET_KEY" to "op://Dev/Stripe/secret key",
+                "DATABASE_URL" to "keychain://storefront/DATABASE_URL"
+            )
+        )
+    )
+
+    // References to secrets that were read, or kept in the Keychain.
+    val keptSecrets = mutableSetOf("keychain://storefront/DATABASE_URL")
 
     // History (message history screen)
 

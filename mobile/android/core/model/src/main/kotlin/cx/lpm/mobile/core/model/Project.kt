@@ -42,6 +42,8 @@ data class Project(
     val allServices: List<Service>,
     val profiles: List<Profile>,
     val activeProfile: String,
+    /** The profile it last started with; empty when none was picked, or from an older Mac. */
+    val lastProfile: String = "",
     val actions: List<Action>,
     /** Actions the Mac left out for a config problem, each naming its problem. */
     val actionErrors: List<String> = emptyList(),
@@ -112,6 +114,7 @@ data class Project(
             allServices = o.list("allServices", Service::parse),
             profiles = o.list("profiles", Profile::parse),
             activeProfile = o.string("activeProfile").orEmpty(),
+            lastProfile = o.string("lastProfile").orEmpty(),
             actions = o.list("actions", Action::parse),
             actionErrors = o.strings("actionErrors").orEmpty(),
             zones = o.list("zones", Zone::parse),

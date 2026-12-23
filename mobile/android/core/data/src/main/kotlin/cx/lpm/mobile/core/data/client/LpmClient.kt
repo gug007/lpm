@@ -428,6 +428,9 @@ class LpmClient internal constructor(
         const val AGENT_STATUS_FEATURE = "agentStatus"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 
+        // The Mac sends its live updates again every few minutes while agents work.
+        const val LIVE_ACTIVITY_REFRESH_FEATURE = "liveActivityRefresh"
+
         // `weeklyRecap`: the desktop's weekly recap card.
         const val WEEKLY_RECAP_FEATURE = "weeklyRecap"
 
@@ -558,8 +561,19 @@ class LpmClient internal constructor(
         // `gitScanSecrets`: the commit sheet's look for secrets.
         const val GIT_SCAN_SECRETS_FEATURE = "gitScanSecrets"
 
+        // `gitFileParts`, and commits of only some of a file's changes. An older Mac would
+        // commit without the picks and say nothing.
+        const val GIT_COMMIT_PARTS_FEATURE = "gitCommitParts"
+
         // `gitBranchFiles` and `gitBranchDiffs`: Changes' Branch scope.
         const val GIT_BRANCH_DIFF_FEATURE = "gitBranchDiff"
+
+        // `gitTurnFiles` and `gitTurnDiffs`: Changes' Last Turn scope.
+        const val GIT_LAST_TURN_FEATURE = "gitLastTurn"
+
+        // `envSecrets`, `envSecretSave`, `onePasswordItems` and `onePasswordFields`: a
+        // service's secrets kept in 1Password or the Mac's Keychain.
+        const val ENV_SECRETS_FEATURE = "envSecrets"
 
         // `gitPrDiscussion`: the review on the branch's pull request.
         const val GIT_PR_DISCUSSION_FEATURE = "gitPrDiscussion"
@@ -572,8 +586,15 @@ class LpmClient internal constructor(
         // `prSetReviewers` and `prUpdateBranch`: reviewing pull requests from the phone.
         const val PR_REVIEW_FEATURE = "prReview"
 
+        // `git` on `fileChunk`: a changed picture, before and after.
+        const val GIT_PICTURES_FEATURE = "gitPictures"
+
         // `gitIssues` and `gitIssue`: the repository's open issues.
         const val GIT_ISSUES_FEATURE = "gitIssues"
+
+        // `mergedCopies`, and `names` on `remove`: the desktop's offer to remove copies
+        // whose pull request has merged.
+        const val MERGED_COPIES_FEATURE = "mergedCopies"
 
         // `startFromIssue`: an agent started on an issue, in a worktree on its branch.
         const val START_FROM_ISSUE_FEATURE = "startFromIssue"

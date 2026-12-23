@@ -47,6 +47,13 @@ describe("boardLaneOf", () => {
     }
   });
 
+  it("gives a pull request back to the user when shipping it got stuck", () => {
+    const stuck = git({ pr: pr("OPEN"), stuck: true });
+    expect(boardLaneOf("done", stuck, false)).toBe("needs-you");
+    expect(boardLaneOf("working", stuck, false)).toBe("working");
+    expect(boardLaneOf("done", git({ pr: pr("MERGED"), stuck: true }), false)).toBe("done");
+  });
+
   it("walks a branch with no pull request from its changes to the user's word", () => {
     expect(boardLaneOf("done", git({ files: 1 }), true)).toBe("review");
     expect(boardLaneOf("done", git({ pr: pr("CLOSED"), files: 1 }), false)).toBe("review");

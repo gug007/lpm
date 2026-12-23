@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.services.ServiceLogsState
@@ -131,7 +132,8 @@ class ComposerViewModel @AssistedInject constructor(
     private val waiting = ComposerWaiting(
         store,
         terminals,
-        target.termId,
+        session?.stores?.filterIsInstance<KeptPromptsStore>()?.singleOrNull(),
+        target,
         viewModelScope,
         linkReady = { session?.state?.value?.isReady == true },
         onSent = ::noteSent

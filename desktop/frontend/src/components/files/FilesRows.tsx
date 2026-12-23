@@ -20,6 +20,7 @@ interface FilesRowsProps {
   onActivate: (item: Item) => void;
   onContextMenu: (target: RowTarget) => void;
   onDiscard?: (item: Item) => void;
+  viewed?: ReadonlySet<string>;
   checks?: ReadonlyMap<string, CheckState>;
   onCheck?: (item: Item, select: boolean) => void;
   // The row whose name is being typed, shown as a field instead.
@@ -42,6 +43,7 @@ export const FilesRows = memo(function FilesRows({
   onActivate,
   onContextMenu,
   onDiscard,
+  viewed,
   checks,
   onCheck,
   nameEdit,
@@ -69,6 +71,7 @@ export const FilesRows = memo(function FilesRows({
             onActivate={onActivate}
             onContextMenu={onContextMenu}
             onDiscard={status && onDiscard ? onDiscard : undefined}
+            viewed={viewed?.has(row.path)}
             check={checks?.get(row.path)}
             onCheck={onCheck}
           />

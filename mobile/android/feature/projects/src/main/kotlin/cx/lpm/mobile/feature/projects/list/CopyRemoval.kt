@@ -24,14 +24,16 @@ sealed interface UnsavedWork {
 /**
  * Uncommitted and untracked files, and commits not pushed. Without an upstream the
  * commits count against the default branch, which the Mac sends as `aheadOfDefault`.
+ * A copy that has [merged] loses no commits.
  */
-fun unsavedWork(s: GitSnapshot): List<UnsavedWork> {
+fun unsavedWork(s: GitSnapshot, merged: Boolean = false): List<UnsavedWork> {
     if (!s.isRepo) return emptyList()
     val untracked = s.files.count { it.status == "untracked" }
     val changed = s.files.filter { it.status != "untracked" }.map { it.path }.toSet().size
     return buildList {
         if (changed > 0) add(UnsavedWork.Changed(changed))
         if (untracked > 0) add(UnsavedWork.Untracked(untracked))
+        if (merged) return@buildList
         val ahead = s.aheadOfDefault
         if (s.hasUpstream) {
             if (s.ahead > 0) add(UnsavedWork.NotPushed(s.ahead))
@@ -56,6 +58,9 @@ fun worktreeBranchName(name: String): String {
     return "lpm/${trimmed.ifEmpty { "worktree" }}"
 }
 
+/** The branch a worktree's removal deletes. */
+internal val Project.lpmBranch: String get() = worktreeBranch ?: worktreeBranchName(name)
+
 /**
  * The confirmation's message: what removing deletes, the [cleanup] script that runs
  * before it goes, then the work only the copy has.
@@ -64,13 +69,14 @@ fun worktreeBranchName(name: String): String {
 fun copyRemovalMessage(
     project: Project,
     check: CopyRemovalCheck?,
-    cleanup: String? = null
+    cleanup: String? = null,
+    merged: Boolean = false
 ): String {
     val removes = if (project.worktree) {
         stringResource(
             R.string.project_remove_worktree_message,
             project.label,
-            project.worktreeBranch ?: worktreeBranchName(project.name)
+            project.lpmBranch
         )
     } else {
         stringResource(R.string.project_remove_message, project.label)
@@ -84,7 +90,7 @@ fun copyRemovalMessage(
     if (check?.checking == true) {
         return deletes + "\n\n" + stringResource(R.string.project_remove_checking)
     }
-    val lines = snapshot?.let(::unsavedWork).orEmpty()
+    val lines = snapshot?.let { unsavedWork(it, merged) }.orEmpty()
     if (lines.isEmpty()) return deletes
     val bullets = lines.map { stringResource(R.string.project_remove_bullet, unsavedWorkText(it)) }
     return deletes + "\n\n" + stringResource(R.string.project_remove_unsaved) + "\n" +
@@ -92,7 +98,7 @@ fun copyRemovalMessage(
 }
 
 @Composable
-private fun unsavedWorkText(work: UnsavedWork): String = when (work) {
+internal fun unsavedWorkText(work: UnsavedWork): String = when (work) {
     is UnsavedWork.Changed ->
         pluralStringResource(R.plurals.project_remove_changed, work.count, work.count)
 

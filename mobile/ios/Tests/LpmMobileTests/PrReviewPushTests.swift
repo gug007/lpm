@@ -119,4 +119,35 @@ final class PrReviewPushTests: XCTestCase {
         XCTAssertEqual(new.keeping(["ana", "ben", "dee"], from: old), ["ben", "cy", "dee"])
         XCTAssertEqual(new.keeping(["ana"], from: old), ["cy"])
     }
+
+    func testAPushTakesViewedOffOnlyTheFilesItChanged() throws {
+        let store = AppModel().prReview
+        func take(_ commit: String, _ held: [(String, String?)]) {
+            store.apply(PrReply(["t": "prFiles", "project": key.project, "number": key.number, "ok": true,
+                                 "commit": commit,
+                                 "files": held.map { path, contents in
+                                     contents.map { ["path": path, "contents": $0] } ?? ["path": path]
+                                 }]))
+        }
+        func file(_ path: String) throws -> PrFile {
+            try XCTUnwrap(store.files[key]?.first { $0.path == path })
+        }
+
+        take("aaa", [("retry.ts", "1"), ("queue.ts", "2"), ("old.ts", nil)])
+        for path in ["retry.ts", "queue.ts", "old.ts"] {
+            store.toggleViewed(key, try file(path))
+            XCTAssertTrue(store.isViewed(key, try file(path)), path)
+        }
+
+        take("bbb", [("retry.ts", "9"), ("queue.ts", "2"), ("old.ts", nil)])
+        XCTAssertFalse(store.isViewed(key, try file("retry.ts")))
+        XCTAssertTrue(store.changedSinceViewed(key, try file("retry.ts")))
+        XCTAssertTrue(store.isViewed(key, try file("queue.ts")))
+        XCTAssertTrue(store.changedSinceViewed(key, try file("old.ts")))
+
+        store.toggleViewed(key, try file("retry.ts"))
+        XCTAssertTrue(store.isViewed(key, try file("retry.ts")))
+        store.toggleViewed(key, try file("retry.ts"))
+        XCTAssertFalse(store.changedSinceViewed(key, try file("retry.ts")))
+    }
 }

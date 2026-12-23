@@ -2,25 +2,33 @@
 // on the phones. The tab a Fix with … opens is followed: once its agent pushes,
 // the new run is watched, and a failure goes back to the same agent with the
 // checks that broke, until the checks pass, three rounds are used, or the agent
-// needs the person. One loop per project, in memory for as long as lpm runs; it
-// ends with a single alert.
+// needs the person. A card shipped from the Board arms it before anything has
+// failed (armed.rs). One loop per project, in memory for as long as lpm runs; it
+// ends with a single alert, or leaves it to the merge armed for the same
+// checkout (pr_merge_watch.rs).
 use crate::ci_checks::{commit_checks, short_sha, upstream_head};
 use crate::ci_fix_loop_rules::{
-    alert_text, describe, fix_verdict, hand_over, read_agent, read_checks, round_prompt, Agent,
-    Checks, Ended, Handover, SHOWN_FOR,
+    describe, fix_verdict, hand_over, read_agent, read_checks, round_prompt, Agent, Checks,
+    Handover,
 };
 pub use crate::ci_fix_loop_rules::{first_prompt, FixLoop, Phase, MAX_ROUNDS};
-use crate::notifychannels::NotificationEvent;
 use crate::pull_request::branch_pull_request_with_merge;
 use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusStore};
-use crate::statusnotify::{notify, should_notify};
-use serde_json::json;
-use std::collections::HashMap;
+use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
+
+pub mod armed;
+mod ending;
+mod runs;
+
+use ending::{announce, end};
+pub use runs::current;
+use runs::{loops, running, sleep_while_current, Run, RUNS_CHANGED};
+pub(crate) use runs::{passed_on, phase_at, quiets};
 
 pub const EVENT: &str = "ci-fix-loop";
 
@@ -28,69 +36,26 @@ const POLL_EVERY: Duration = Duration::from_secs(15);
 /// The fix tab has this long to show up after the loop is armed.
 const OPEN_WITHIN: Duration = Duration::from_secs(2 * 60);
 const NO_CHECKS: Duration = Duration::from_secs(10 * 60);
+/// The same for a push nothing has failed on: there is only nothing to fix.
+const NO_CHECKS_TO_FIX: Duration = Duration::from_secs(3 * 60);
+/// GitHub takes a moment to queue a push's workflows; read sooner, the quick
+/// checks can look like all of them.
+const SETTLE: Duration = Duration::from_secs(60);
 const RUN_WITHIN: Duration = Duration::from_secs(3 * 60 * 60);
 const MAX_MISSES: u32 = 15;
-
-#[derive(Clone)]
-struct Run {
-    id: u64,
-    view: FixLoop,
-    path: String,
-    terminal: Option<String>,
-    /// The project's terminals when it was armed: the fix tab is a new one.
-    known: Vec<String>,
-    /// The pushed commit whose failure the agent is fixing.
-    failed: String,
-    /// The commit pushed since, whose checks are followed.
-    watched: String,
-    phase_since: Instant,
-    phase_started: i64,
-    misses: u32,
-}
-
-#[derive(Default)]
-struct Loops {
-    runs: HashMap<String, Run>,
-    ended: HashMap<String, Ended>,
-}
-
-fn loops() -> &'static Mutex<Loops> {
-    static LOOPS: OnceLock<Mutex<Loops>> = OnceLock::new();
-    LOOPS.get_or_init(Default::default)
-}
-
-/// Signalled whenever a run is replaced or removed, so a follower asleep on
-/// one wakes at once instead of finishing its wait.
-static RUNS_CHANGED: Condvar = Condvar::new();
-
-/// The loop running for `project`, else the one that ended there lately.
-pub fn current(project: &str) -> Option<FixLoop> {
-    let loops = loops().lock().unwrap();
-    loops.runs.get(project).map(|r| r.view.clone()).or_else(|| {
-        loops
-            .ended
-            .get(project)
-            .filter(|e| e.at.elapsed() < SHOWN_FOR)
-            .map(|e| e.view.clone())
-    })
-}
-
-/// Whether the push watcher should leave the push of `sha` to `branch` of
-/// `project`, which it saw at `seen`, to the loop.
-pub(crate) fn quiets(project: &str, branch: &str, sha: &str, seen: Instant) -> bool {
-    let loops = loops().lock().unwrap();
-    match loops.runs.get(project) {
-        Some(run) => run.view.branch == branch,
-        None => loops
-            .ended
-            .get(project)
-            .is_some_and(|e| e.covers(branch, sha, seen)),
-    }
-}
 
 /// Arms the loop for `project`, replacing any running there; the fix tab is
 /// the next one the project opens.
 pub fn start(app: &AppHandle, project: &str, agent: &str) -> Result<FixLoop, String> {
+    begin(app, project, agent, None)
+}
+
+fn begin(
+    app: &AppHandle,
+    project: &str,
+    agent: &str,
+    launch: Option<Value>,
+) -> Result<FixLoop, String> {
     let (path, remote) = crate::config::project_root(project)?;
     if remote {
         return Err("Keep fixing until green works for projects on this computer only.".into());
@@ -107,19 +72,25 @@ pub fn start(app: &AppHandle, project: &str, agent: &str) -> Result<FixLoop, Str
         project: project.to_string(),
         agent: agent.to_string(),
         branch,
-        round: 1,
+        round: if launch.is_some() { 0 } else { 1 },
         max_rounds: MAX_ROUNDS,
-        state: Phase::Starting,
+        state: if launch.is_some() {
+            Phase::Watching
+        } else {
+            Phase::Starting
+        },
         sha: short_sha(&sha).to_string(),
         detail: String::new(),
         reason: None,
         progress: 0.0,
+        merges: None,
     };
     describe(&mut view);
     let run = Run {
         id,
         view: view.clone(),
         path,
+        launch,
         terminal: None,
         known: terminal_ids(app, project),
         failed: sha.clone(),
@@ -143,7 +114,14 @@ pub fn start(app: &AppHandle, project: &str, agent: &str) -> Result<FixLoop, Str
 pub fn cancel(app: &AppHandle, project: &str) -> Option<FixLoop> {
     let run = loops().lock().unwrap().runs.remove(project)?;
     RUNS_CHANGED.notify_all();
-    Some(end(app, run, Phase::Cancelled, None))
+    Some(end(app, run, Phase::Cancelled, None, None))
+}
+
+/// Drops the loop at `path` without a word: its pull request merged or closed.
+pub(crate) fn cancel_at(app: &AppHandle, path: &str) {
+    if let Some(project) = runs::project_at(path) {
+        cancel(app, &project);
+    }
 }
 
 fn terminal_ids(app: &AppHandle, project: &str) -> Vec<String> {
@@ -187,28 +165,16 @@ fn follow(app: AppHandle, project: String, id: u64) {
                 let Some(run) = loops.runs.remove(&project) else {
                     return;
                 };
+                // Taken before anyone can see the loop gone, so a merge waiting
+                // on it doesn't also stop by itself and say so.
+                let unmerged = (state == Phase::Stopped)
+                    .then(|| crate::pr_merge_watch::take(&run.path))
+                    .flatten();
                 drop(loops);
-                end(&app, run, state, reason);
+                end(&app, run, state, reason, unmerged);
                 return;
             }
         }
-    }
-}
-
-fn running(project: &str, id: u64) -> Option<Run> {
-    let loops = loops().lock().unwrap();
-    loops.runs.get(project).filter(|r| r.id == id).cloned()
-}
-
-fn sleep_while_current(project: &str, id: u64, total: Duration) {
-    let deadline = Instant::now() + total;
-    let mut loops = loops().lock().unwrap();
-    while loops.runs.get(project).is_some_and(|r| r.id == id) {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return;
-        }
-        loops = RUNS_CHANGED.wait_timeout(loops, left).unwrap().0;
     }
 }
 
@@ -277,9 +243,15 @@ fn agent_now(app: &AppHandle, run: &Run) -> (Agent, Option<bool>) {
     (agent, at_prompt)
 }
 
+/// Whether the checkout is still on the branch the loop follows.
+fn on_its_branch(run: &Run) -> bool {
+    upstream_head(&run.path).is_some_and(|(_, branch)| branch == run.view.branch)
+}
+
 /// A push since `sha`: its checks are the ones to watch now.
 fn new_push(run: &Run, sha: &str) -> Option<Step> {
-    let (pushed, _) = upstream_head(&run.path).filter(|(pushed, _)| pushed != sha)?;
+    let (pushed, _) = upstream_head(&run.path)
+        .filter(|(pushed, branch)| pushed != sha && *branch == run.view.branch)?;
     let mut next = phase(run, Phase::Watching);
     next.view.sha = short_sha(&pushed).to_string();
     next.watched = pushed;
@@ -297,7 +269,18 @@ fn fixing(app: &AppHandle, run: &Run) -> Step {
         run.phase_since.elapsed(),
         now_millis(),
     );
-    verdict.map_or(Step::Stay(0), stop)
+    let Some(reason) = verdict else {
+        return Step::Stay(0);
+    };
+    // An agent can also run the failed jobs again, with nothing to push.
+    match commit_checks(&run.path, &run.failed, &run.view.branch) {
+        Ok(Some(info)) => match read_checks(&info.checks) {
+            Checks::Passed => Step::End(Phase::Passed, None),
+            Checks::Running if run.phase_since.elapsed() < RUN_WITHIN => Step::Stay(0),
+            _ => stop(reason),
+        },
+        _ => stop(reason),
+    }
 }
 
 /// The new push's checks: wait for them, then pass, stop, or hand the next
@@ -318,7 +301,12 @@ fn watching(app: &AppHandle, run: &Run) -> Step {
         .as_ref()
         .map(|i| i.checks.as_slice())
         .unwrap_or_default();
+    let armed = run.view.round == 0;
     match read_checks(checks) {
+        Checks::Passed if age < SETTLE => Step::Stay(0),
+        Checks::Stale(_) if armed => Step::End(Phase::Passed, None),
+        Checks::Nothing if armed && age >= NO_CHECKS_TO_FIX => Step::End(Phase::Passed, None),
+        Checks::Failed if armed => armed::open_tab(app, run, info.and_then(|i| i.fix_prompt)),
         Checks::Nothing if age >= NO_CHECKS => stop(format!("Nothing ran on {}.", run.view.sha)),
         Checks::Running if age >= RUN_WITHIN => {
             stop("The checks were still running after 3 hours.".into())
@@ -333,6 +321,16 @@ fn watching(app: &AppHandle, run: &Run) -> Step {
     }
 }
 
+/// What the agent is told about the checks that fail now: the open pull
+/// request's, else the commit's. Err once the pull request merged or closed.
+fn failing_prompt(run: &Run, commit_prompt: Option<String>) -> Result<Option<String>, ()> {
+    match branch_pull_request_with_merge(&run.path) {
+        Some(pr) if pr.state == "OPEN" => Ok(pr.fix_prompt.or(commit_prompt)),
+        Some(_) => Err(()),
+        None => Ok(commit_prompt),
+    }
+}
+
 fn next_round(app: &AppHandle, run: &Run, commit_prompt: Option<String>) -> Step {
     let agent = &run.view.agent;
     let (now, at_prompt) = agent_now(app, run);
@@ -341,8 +339,7 @@ fn next_round(app: &AppHandle, run: &Run, commit_prompt: Option<String>) -> Step
         Handover::Wait => return Step::Stay(0),
         Handover::Send => {}
     }
-    let pr = branch_pull_request_with_merge(&run.path).filter(|pr| pr.state == "OPEN");
-    let Some(prompt) = pr.and_then(|pr| pr.fix_prompt).or(commit_prompt) else {
+    let Some(prompt) = failing_prompt(run, commit_prompt.clone()).unwrap_or(commit_prompt) else {
         return Step::Stay(0);
     };
     let round = run.view.round + 1;
@@ -355,46 +352,6 @@ fn next_round(app: &AppHandle, run: &Run, commit_prompt: Option<String>) -> Step
     next.view.round = round;
     next.failed = run.watched.clone();
     Step::Next(Box::new(next))
-}
-
-fn end(app: &AppHandle, run: Run, state: Phase, reason: Option<String>) -> FixLoop {
-    let mut view = FixLoop {
-        state,
-        reason,
-        ..run.view
-    };
-    describe(&mut view);
-    let ended = Ended {
-        view: view.clone(),
-        at: Instant::now(),
-        last: run.watched,
-    };
-    loops()
-        .lock()
-        .unwrap()
-        .ended
-        .insert(view.project.clone(), ended);
-    announce(app, &view);
-    if state != Phase::Cancelled {
-        let (title, body) = alert_text(&view);
-        if should_notify(
-            app,
-            NotificationEvent::Ci,
-            crate::projectnotify::About::Project(&view.project),
-        ) {
-            notify(app, &title, &body);
-        }
-        crate::remote::push_branch_ci_alert(app, &view.project, &view.branch, &title, &body);
-    }
-    view
-}
-
-fn announce(app: &AppHandle, view: &FixLoop) {
-    let _ = app.emit(EVENT, view);
-    crate::remote::broadcast_frame(
-        app,
-        json!({ "t": "ciFixLoop", "project": view.project, "ok": true, "loop": view }),
-    );
 }
 
 #[tauri::command(async)]

@@ -24,6 +24,7 @@ import { JobOnOffToggle } from "./JobOnOffToggle";
 import { JobAskCards } from "./JobAskCards";
 import { JobStopButton } from "./JobStopButton";
 import { askWaitingIn, holdsJob, waitingAsks } from "../../../jobAsk";
+import { jobThreadOpens } from "../../../jobCheck";
 import { runningRunAsks } from "../../../jobLive";
 import {
   formatNextRun,
@@ -259,7 +260,7 @@ export function JobMessages({
                 key={`${thread.root.at}-${i}`}
                 thread={thread}
                 onOpen={
-                  thread.root.output || thread.replies.length > 0
+                  jobThreadOpens(thread)
                     ? () => {
                         onSeenUpTo(jobThreadTail(thread).at);
                         onOpenTask(thread.root.at);

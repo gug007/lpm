@@ -65,6 +65,22 @@ export interface ConfigForm {
   profiles: ProfileEntry[];
 }
 
+export type NameProblem = "missing" | "taken";
+
+/** Why the file can't hold the row at `index`, as it keys rows by name: the
+ *  first of a name is the one written. */
+export function nameProblem(names: string[], index: number): NameProblem | null {
+  if (!names[index]) return "missing";
+  return names.indexOf(names[index]) < index ? "taken" : null;
+}
+
+function written<T>(rows: T[], nameOf: (row: T) => string): T[] {
+  const names = rows.map(nameOf);
+  return rows.filter((_, i) => !nameProblem(names, i));
+}
+
+const byKey = (row: { key: string }) => row.key;
+
 function str(v: unknown): string {
   return v === undefined || v === null ? "" : String(v);
 }
@@ -161,7 +177,8 @@ function mergeEntry(
   obj.cmd = entry.cmd;
   if (entry.cwd) obj.cwd = entry.cwd;
   else delete obj.cwd;
-  if (entry.env.length > 0) obj.env = Object.fromEntries(entry.env.filter(([k]) => k));
+  const env = written(entry.env, ([k]) => k);
+  if (env.length > 0) obj.env = Object.fromEntries(env);
   else delete obj.env;
 
   for (const [k, v] of Object.entries(extras)) {
@@ -200,8 +217,7 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
 
   const origSvcs = isPlainObject(doc.services) ? doc.services : {};
   const svcs: Record<string, unknown> = {};
-  for (const s of form.services) {
-    if (!s.key) continue;
+  for (const s of written(form.services, byKey)) {
     svcs[s.key] = mergeEntry(origSvcs[s.originalKey ?? s.key], s, { port: portValue(s.port) });
   }
   if (Object.keys(svcs).length > 0) doc.services = svcs;
@@ -209,15 +225,14 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
 
   const origActs = isPlainObject(doc.actions) ? doc.actions : {};
   const acts: Record<string, unknown> = {};
-  for (const a of form.actions) {
-    if (!a.key) continue;
+  for (const a of written(form.actions, byKey)) {
     const origAct = origActs[a.originalKey ?? a.key];
     const origInputs = isPlainObject(origAct) ? inputsMap(origAct.inputs) : {};
     let inputsObj: Record<string, unknown> | undefined;
-    if (a.inputs.length > 0) {
+    const inputs = written(a.inputs, byKey);
+    if (inputs.length > 0) {
       inputsObj = {};
-      for (const inp of a.inputs) {
-        if (!inp.key) continue;
+      for (const inp of inputs) {
         const origInp = origInputs[inp.originalKey ?? inp.key];
         const o: Record<string, unknown> = isPlainObject(origInp) ? { ...origInp } : {};
         if (inp.label) o.label = inp.label;
@@ -242,16 +257,14 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
 
   const origTerms = isPlainObject(doc.terminals) ? doc.terminals : {};
   const terms: Record<string, unknown> = {};
-  for (const t of form.terminals) {
-    if (!t.key) continue;
+  for (const t of written(form.terminals, byKey)) {
     terms[t.key] = mergeEntry(origTerms[t.originalKey ?? t.key], t, { label: t.label, display: t.display });
   }
   if (Object.keys(terms).length > 0) doc.terminals = terms;
   else delete doc.terminals;
 
   const profs: Record<string, string[]> = {};
-  for (const p of form.profiles) {
-    if (!p.key) continue;
+  for (const p of written(form.profiles, byKey)) {
     profs[p.key] = p.services.filter(Boolean);
   }
   if (Object.keys(profs).length > 0) doc.profiles = profs;

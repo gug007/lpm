@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { tokenStyle } from "../highlight";
+import { DiffCodeLine } from "./DiffCodeLine";
 import { gutterDigits, hunkLabel, parseDiffRows } from "./diffRows";
 import { useRowTokens } from "./syntaxTokens";
 
@@ -8,16 +8,6 @@ interface DiffViewerProps {
   loading?: boolean;
   filePath?: string;
 }
-
-const MARKER = { add: "+", del: "-", ctx: " " } as const;
-const ROW_BG = { add: "bg-green-500/10", del: "bg-red-500/10", ctx: "" } as const;
-const FALLBACK_COLOR = {
-  add: "text-green-400",
-  del: "text-red-400",
-  ctx: "text-[var(--text-muted)]",
-} as const;
-const GUTTER =
-  "shrink-0 select-none pl-2 text-right tabular-nums text-[var(--text-muted)]";
 
 export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
   const rows = useMemo(() => parseDiffRows(diff), [diff]);
@@ -61,27 +51,7 @@ export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
               </div>
             );
           }
-          const tokens = tokenMap.get(i);
-          return (
-            <div key={i} className={`flex ${ROW_BG[row.type]}`}>
-              <span className={GUTTER} style={gutterWidth}>
-                {row.oldNo ?? ""}
-              </span>
-              <span className={GUTTER} style={gutterWidth}>
-                {row.newNo ?? ""}
-              </span>
-              <span className={`whitespace-pre pl-2 pr-3 ${tokens ? "" : FALLBACK_COLOR[row.type]}`}>
-                {MARKER[row.type]}
-                {tokens && tokens.length > 0
-                  ? tokens.map((t, j) => (
-                      <span key={j} className="code-token" style={tokenStyle(t)}>
-                        {t.content}
-                      </span>
-                    ))
-                  : row.text}
-              </span>
-            </div>
-          );
+          return <DiffCodeLine key={i} row={row} tokens={tokenMap.get(i)} gutterWidth={gutterWidth} />;
         })}
       </div>
     </div>

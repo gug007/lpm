@@ -142,6 +142,7 @@ pub fn handle_merge_watch(app: &AppHandle, out: &SyncSender<String>, t: &str, v:
             v["method"].as_str().unwrap_or("squash").to_string(),
             v["deleteBranch"].as_bool().unwrap_or(false),
             v["bypass"].as_bool().unwrap_or(false),
+            v["needsChecks"].as_bool(),
         )
     });
     let _ = out.try_send(git_result_reply(t, &project, result).to_string());

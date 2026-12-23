@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.PictureReview
 import cx.lpm.mobile.core.model.PrFile
 import cx.lpm.mobile.core.model.PrLineNote
 import cx.lpm.mobile.core.navigation.PrFilesKey
@@ -35,6 +36,8 @@ import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.marker
 import cx.lpm.mobile.core.ui.diff.noteSpot
 import cx.lpm.mobile.core.ui.diff.rememberDiffColors
+import cx.lpm.mobile.core.ui.picture.ChangedPictureView
+import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.projects.R
 
 /**
@@ -62,7 +65,7 @@ internal data class PrNoteTarget(
 /**
  * A pull request's files as GitHub has them, every line its own row (iOS
  * `PrFilesScreen`): tap one to leave a note under it, which goes with your review. A
- * file's header folds it.
+ * file's header folds it, and marking it viewed folds it away until it changes.
  */
 @Composable
 fun PrFilesRoute(
@@ -80,7 +83,7 @@ fun PrFilesRoute(
     LaunchedEffect(state.ready) {
         if (state.ready && state.files == null) viewModel.loadFiles()
     }
-    var folded by remember { mutableStateOf(emptySet<String>()) }
+    var folds by remember { mutableStateOf(emptyMap<String, Boolean>()) }
     var editing by remember { mutableStateOf<PrNoteTarget?>(null) }
     Column(
         modifier
@@ -99,11 +102,15 @@ fun PrFilesRoute(
                     state = state,
                     files = files,
                     parsed = parsed,
-                    folded = folded,
-                    onToggle = { path ->
-                        folded = if (path in folded) folded - path else folded + path
+                    folds = folds,
+                    onToggle = { path, folded -> folds = folds + (path to !folded) },
+                    onViewedToggle = { file ->
+                        folds = folds - file.path
+                        viewModel.toggleViewed(file)
                     },
-                    onEdit = { editing = it }
+                    onEdit = { editing = it },
+                    pictures = viewModel.pictures,
+                    number = key.number
                 )
 
                 error != null -> item(key = "error") { PrErrorRow(error, viewModel::loadFiles) }
@@ -129,9 +136,12 @@ private fun LazyListScope.fileItems(
     state: PullRequestUiState,
     files: List<PrFile>,
     parsed: ParsedFiles,
-    folded: Set<String>,
-    onToggle: (String) -> Unit,
-    onEdit: (PrNoteTarget) -> Unit
+    folds: Map<String, Boolean>,
+    onToggle: (path: String, folded: Boolean) -> Unit,
+    onViewedToggle: (PrFile) -> Unit,
+    onEdit: (PrNoteTarget) -> Unit,
+    pictures: ChangedPictures,
+    number: Int
 ) {
     if (state.filesMore) {
         item(key = "more") {
@@ -143,13 +153,36 @@ private fun LazyListScope.fileItems(
     }
     files.forEach { file ->
         val notes = state.notes.filter { it.path == file.path }
-        val closed = file.path in folded
+        val viewed = file.path in state.viewed
+        val closed = folds[file.path] ?: viewed
         stickyHeader(key = "header:${file.path}") {
-            PrFileHeader(file, notes = notes.size, folded = closed, onToggle = {
-                onToggle(file.path)
-            })
+            PrFileHeader(
+                file = file,
+                notes = notes.size,
+                folded = closed,
+                viewed = viewed,
+                changedSinceViewed = file.path in state.changedSinceViewed,
+                onToggle = { onToggle(file.path, closed) },
+                onViewedToggle = { onViewedToggle(file) }
+            )
         }
-        if (!closed) fileContent(file, parsed, notes, onEdit)
+        if (closed) return@forEach
+        val picture = if (file.binary) {
+            pictures.of(
+                path = file.path,
+                status = file.status,
+                oldPath = file.previousPath,
+                review = PictureReview.PullRequest(number),
+                stamp = state.filesCommit
+            )
+        } else {
+            null
+        }
+        if (picture != null) {
+            item(key = "picture:${file.path}") { ChangedPictureView(picture, pictures) }
+        } else {
+            fileContent(file, parsed, notes, onEdit)
+        }
     }
 }
 

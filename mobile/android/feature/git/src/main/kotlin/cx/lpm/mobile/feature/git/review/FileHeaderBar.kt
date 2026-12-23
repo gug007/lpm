@@ -54,6 +54,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.ui.GitStatusBadge
+import cx.lpm.mobile.core.ui.TogglePill
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
 import java.time.Instant
@@ -176,16 +177,17 @@ internal fun FileHeaderBar(
                 icon = painterResource(DesignR.drawable.ic_auto_awesome)
             )
             if (row.committable) {
+                val whole = row.selected && row.inPart == null
                 ContextMenuItem(
                     title = stringResource(
-                        if (row.selected) {
-                            R.string.git_file_exclude_from_commit
-                        } else {
-                            R.string.git_file_include_in_commit
+                        when {
+                            whole -> R.string.git_file_exclude_from_commit
+                            row.selected -> R.string.git_file_include_all_changes
+                            else -> R.string.git_file_include_in_commit
                         }
                     ),
                     onClick = { actions.toggleSelected(path) },
-                    icon = painterResource(if (row.selected) EXCLUDE_ICON else INCLUDE_ICON)
+                    icon = painterResource(if (whole) EXCLUDE_ICON else INCLUDE_ICON)
                 )
             }
             ContextMenuItem(
@@ -332,9 +334,9 @@ private fun DetailLine(row: ReviewRow.FileHeader, large: Boolean) {
             DiffStat(row.added, row.removed)
         }
         if (row.comments > 0) CommentCount(row.comments)
-        if (row.committable && !row.selected) {
+        if (row.committable && (!row.selected || row.inPart != null)) {
             Text(
-                text = stringResource(R.string.git_file_excluded),
+                text = row.inPart ?: stringResource(R.string.git_file_excluded),
                 style = style,
                 color = colors.orange,
                 maxLines = 1

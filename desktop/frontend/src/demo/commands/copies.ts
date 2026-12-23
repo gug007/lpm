@@ -21,7 +21,7 @@ export function copyOf(src: Project, name: string, root: string): Project {
     parentName: src.parentName ?? src.name,
     running: new Set(),
     activeProfile: "",
-    session: undefined,
+    sessions: undefined,
     git: cloneGit(src.git),
     files: { ...src.files },
   };

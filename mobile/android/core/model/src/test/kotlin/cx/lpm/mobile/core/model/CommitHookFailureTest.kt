@@ -118,4 +118,22 @@ class CommitHookFailureTest {
             failure("x").prompt("fix", emptyList()).contains("Files in the commit:")
         )
     }
+
+    @Test
+    fun anAgentIsToldTheRestOfAPartlyCommittedFileIsForLater() {
+        val prompt = failure("x").prompt("fix", listOf("a.ts", "b.ts"), listOf("b.ts"))
+        assertEquals(
+            """
+            Fix what it found and leave the changes uncommitted, so I can commit again.
+
+            Files in the commit:
+            - a.ts
+            - b.ts
+
+            Only some of the changes in these were in the commit; the rest are for later:
+            - b.ts
+            """.trimIndent(),
+            prompt.substringAfterLast("```\n\n")
+        )
+    }
 }

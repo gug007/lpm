@@ -286,6 +286,18 @@ export function focusComposer(terminalId: string): boolean {
   return !!focus;
 }
 
+// A tab being opened to type a reply in: its input keeps the focus a waiting
+// agent's terminal would otherwise take.
+const REPLY_WAIT_MS = 10_000;
+let opening: { terminalId: string; until: number } | null = null;
+
+export function openToReply(terminalId: string): void {
+  opening = { terminalId, until: Date.now() + REPLY_WAIT_MS };
+}
+
+export const openedToReply = (terminalId: string): boolean =>
+  opening?.terminalId === terminalId && Date.now() < opening.until;
+
 // Each mapped token in `text` renumbered past the prompt's own images, so it
 // can't take over a chip already there.
 function adoptImages(tab: ComposerInputTab, text: string, images: Record<string, string>): string {

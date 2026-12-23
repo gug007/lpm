@@ -43,6 +43,8 @@
     <string name="actions_run_stop">Stop</string>
     <string name="actions_run_waiting">Waiting for output…</string>
     <string name="actions_run_no_output">No output.</string>
+    <string name="actions_run_output">Output</string>
+    <string name="actions_run_tests">Test results</string>
     <string name="actions_run_gone">This run is no longer available.</string>
     <string name="actions_run_starting">Starting…</string>
     <string name="actions_run_running">Running</string>

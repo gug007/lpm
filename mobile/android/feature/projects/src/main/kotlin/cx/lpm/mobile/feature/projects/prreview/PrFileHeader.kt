@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -28,15 +29,25 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.PrFile
 import cx.lpm.mobile.core.ui.GitStatusBadge
+import cx.lpm.mobile.core.ui.TogglePill
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.projects.R
 
 /**
  * A pull request file's bar in Files changed (iOS `PrFileHeader`): its status, name over
- * folder, how many notes you left on it and its +N −M. Tapping it folds the file.
+ * folder and +N −M, how many notes you left on it, and its Viewed mark. Tapping it folds
+ * the file.
  */
 @Composable
-internal fun PrFileHeader(file: PrFile, notes: Int, folded: Boolean, onToggle: () -> Unit) {
+internal fun PrFileHeader(
+    file: PrFile,
+    notes: Int,
+    folded: Boolean,
+    viewed: Boolean,
+    changedSinceViewed: Boolean,
+    onToggle: () -> Unit,
+    onViewedToggle: () -> Unit
+) {
     val colors = LpmTheme.colors
     val turn by animateFloatAsState(if (folded) -90f else 0f, label = "fold")
     val hint = stringResource(if (folded) R.string.pr_file_show else R.string.pr_file_hide)
@@ -66,36 +77,65 @@ internal fun PrFileHeader(file: PrFile, notes: Int, folded: Boolean, onToggle: (
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
-            if (file.directory.isNotEmpty()) {
-                Text(
-                    file.directory,
-                    style = LpmTheme.typography.caption1,
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.StartEllipsis
-                )
-            }
+            DetailLine(file, notes, changedSinceViewed)
         }
-        if (notes > 0) {
-            val spoken = pluralStringResource(R.plurals.pr_notes, notes, notes)
-            Row(
-                Modifier.clearAndSetSemantics { contentDescription = spoken },
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_chat_bubble_fill),
-                    contentDescription = null,
-                    tint = colors.orange,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    "$notes",
-                    style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.orange
-                )
-            }
+        TogglePill(
+            on = viewed,
+            onToggle = onViewedToggle,
+            label = stringResource(R.string.pr_file_viewed),
+            tint = colors.green,
+            role = Role.Checkbox,
+            icon = if (viewed) DesignR.drawable.ic_check_circle_fill else DesignR.drawable.ic_circle
+        )
+    }
+}
+
+@Composable
+private fun DetailLine(file: PrFile, notes: Int, changedSinceViewed: Boolean) {
+    val colors = LpmTheme.colors
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (changedSinceViewed || file.directory.isNotEmpty()) {
+            Text(
+                if (changedSinceViewed) {
+                    stringResource(R.string.pr_file_changed_since_viewed)
+                } else {
+                    file.directory
+                },
+                style = LpmTheme.typography.caption1,
+                color = if (changedSinceViewed) colors.orange else colors.secondaryLabel,
+                maxLines = 1,
+                overflow =
+                    if (changedSinceViewed) TextOverflow.Ellipsis else TextOverflow.StartEllipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
         }
         DiffStat(added = file.additions, removed = file.deletions)
+        if (notes > 0) NoteCount(notes)
+    }
+}
+
+@Composable
+private fun NoteCount(notes: Int) {
+    val colors = LpmTheme.colors
+    val spoken = pluralStringResource(R.plurals.pr_notes, notes, notes)
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(DesignR.drawable.ic_chat_bubble_fill),
+            contentDescription = null,
+            tint = colors.orange,
+            modifier = Modifier.size(13.dp)
+        )
+        Text(
+            "$notes",
+            style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.orange
+        )
     }
 }

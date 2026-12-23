@@ -89,8 +89,12 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
             onSeeAll = { navigator.navigate(TodosKey(session, project)) }
         )
     },
-    backgroundRuns = { session, project -> BackgroundRunsSection(session, project) },
-    actionRunner = { session, project, onSpawned -> ActionRunHost(project, session, onSpawned) },
+    backgroundRuns = { session, project ->
+        BackgroundRunsSection(session, project, onOpenFile = navigator::navigate)
+    },
+    actionRunner = { session, project, onSpawned ->
+        ActionRunHost(project, session, onSpawned, onOpenFile = navigator::navigate)
+    },
     actionInputs = { action, onSubmit, onDismiss ->
         ActionInputsSheet(action, onSubmit, onDismiss)
     },

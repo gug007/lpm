@@ -12,7 +12,11 @@ struct GitFileSection: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let project: String
     let file: GitFile
+    /// The file's two versions, when it's a picture.
+    let picture: ChangedPicture?
     let selected: Bool
+    /// The changes ticked in it, once it no longer goes in or stays out as a whole.
+    var pick: CommitPick?
     let collapsed: Bool
     /// Includes or excludes the file from the commit; nil for a file already
     /// committed (the Branch scope).
@@ -172,6 +176,7 @@ struct GitFileSection: View {
             }
             if let parsed {
                 DiffStat(added: parsed.addedCount, removed: parsed.removedCount)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             }
             if !comments.isEmpty {
                 HStack(spacing: 3) {
@@ -185,6 +190,10 @@ struct GitFileSection: View {
             if toggleSelected != nil && !selected {
                 Text("Excluded")
                     .foregroundStyle(.orange)
+            } else if let left = pick?.leftText {
+                Text(left)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             }
         }
         .font(.caption)
@@ -198,8 +207,9 @@ struct GitFileSection: View {
         }
         if let toggleSelected {
             Button(action: toggleSelected) {
-                Label(selected ? "Exclude from Commit" : "Include in Commit",
-                      systemImage: selected ? "minus.circle" : "plus.circle")
+                let whole = selected && pick?.leavesSome != true
+                Label(whole ? "Exclude from Commit" : selected ? "Include All Changes" : "Include in Commit",
+                      systemImage: whole ? "minus.circle" : "plus.circle")
             }
         }
         Button {
@@ -222,7 +232,7 @@ struct GitFileSection: View {
     private var content: some View {
         if let result {
             if result.binary {
-                stateRow { InlineNote(icon: "doc.badge.gearshape", text: "Binary file") }
+                stateRow { BinaryFileRow(picture: picture) }
             } else if result.diff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 stateRow { InlineNote(icon: "doc.plaintext", text: "No changes to show") }
             } else if let parsed {

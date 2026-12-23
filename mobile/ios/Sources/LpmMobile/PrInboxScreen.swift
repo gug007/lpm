@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The open pull requests in the project's repository whose review is asked of
-/// you, newest activity first. One opens to its files, discussion and review.
+/// you, newest activity first, one built on another after it. One opens to its
+/// files, discussion and review.
 struct PrInboxScreen: View {
     @Environment(AppModel.self) private var model
     let project: Project
@@ -65,6 +66,14 @@ private struct WaitingPrRow: View {
                 Text(pr.title).font(.body.weight(.medium)).lineLimit(2)
                 PrMetaLine(number: pr.number, author: pr.author, additions: pr.additions,
                            deletions: pr.deletions, files: pr.changedFiles, checks: pr.checks, draft: pr.isDraft)
+                if let stack = pr.stack {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.3.layers.3d")
+                        Text(stack.label).lineLimit(1)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 4)
             Image(systemName: "chevron.right")

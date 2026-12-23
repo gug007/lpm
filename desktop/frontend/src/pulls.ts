@@ -1,7 +1,9 @@
 // A project's open pull requests, as pull_request_list.rs reads them.
 import { MACHINE } from "./machineWords";
+import { peerLacks } from "./peer/lacks";
 import { isPeerName } from "./peer/markers";
 import type { ChecksSummary } from "./prChecks";
+import { nestPulls, type NestedPull, type PullStack } from "./pullStacks";
 
 export type PullsProblem = "notOnGitHub" | "gitLab" | "noCli" | "signedOut";
 
@@ -25,6 +27,9 @@ export interface ProjectPull {
   mine: boolean;
   /** The project, this one or a copy of it, that has its branch checked out. */
   checkedOutIn: string | null;
+  /** Its place among the ones built on one another. Absent when it stands alone,
+   *  and from a paired computer whose lpm is older. */
+  stack?: PullStack;
 }
 
 export interface ProjectPulls {
@@ -40,12 +45,15 @@ export interface ProjectPulls {
 export interface PullChanges {
   base: string;
   head: string;
-  files: { path: string; status: string; oldPath?: string }[];
+  /** `contents` names what a file was and is now: the same until either
+   *  changes. Absent from a paired computer whose lpm is older, as is `mine`. */
+  files: { path: string; status: string; oldPath?: string; contents?: string }[];
+  mine?: boolean;
 }
 
 /** `error`, or on a paired computer whose lpm is too old for `command`, that. */
 export function pullError(project: string, error: string, command: string, to: string): string {
-  return isPeerName(project) && error.includes(command) && /not found/i.test(error)
+  return isPeerName(project) && peerLacks(command, error)
     ? `Update lpm on ${MACHINE.otherMachine} to ${to}.`
     : error;
 }
@@ -53,17 +61,19 @@ export function pullError(project: string, error: string, command: string, to: s
 export interface PullGroup {
   id: "review" | "mine" | "others";
   label: string;
-  pulls: ProjectPull[];
+  rows: NestedPull[];
 }
 
-/** Each pull request once, the ones waiting on the user first. */
+/** Each pull request once, the ones waiting on the user first, and in each group
+ *  one built on another under it. */
 export function groupPulls(pulls: ProjectPull[]): PullGroup[] {
+  const nested = (picked: ProjectPull[]) => nestPulls(picked, pulls);
   const groups: PullGroup[] = [
-    { id: "review", label: "Waiting for your review", pulls: pulls.filter((p) => p.reviewRequested) },
-    { id: "mine", label: "Yours", pulls: pulls.filter((p) => p.mine && !p.reviewRequested) },
-    { id: "others", label: "Everyone else's", pulls: pulls.filter((p) => !p.mine && !p.reviewRequested) },
+    { id: "review", label: "Waiting for your review", rows: nested(pulls.filter((p) => p.reviewRequested)) },
+    { id: "mine", label: "Yours", rows: nested(pulls.filter((p) => p.mine && !p.reviewRequested)) },
+    { id: "others", label: "Everyone else's", rows: nested(pulls.filter((p) => !p.mine && !p.reviewRequested)) },
   ];
-  return groups.filter((g) => g.pulls.length > 0);
+  return groups.filter((g) => g.rows.length > 0);
 }
 
 export function reviewsWaiting(list: ProjectPulls | undefined): number {

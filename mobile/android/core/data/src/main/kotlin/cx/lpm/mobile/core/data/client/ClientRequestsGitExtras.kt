@@ -1,16 +1,29 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.IssueStartRequest
+import cx.lpm.mobile.core.model.LastTurn
 import cx.lpm.mobile.core.protocol.Wire
 
 // The review's extras: the look for secrets, the branch's changes, the review on
 // its pull request and the comments still open on it, its issues, why a check failed,
 // and saving an edit from the file preview.
 
-fun LpmClient.scanSecrets(project: String, files: List<String>) =
-    send(Wire.gitScanSecrets(project, files))
+fun LpmClient.scanSecrets(
+    project: String,
+    files: List<String>,
+    picks: List<CommitPick> = emptyList()
+) = send(Wire.gitScanSecrets(project, files, picks))
+
+fun LpmClient.requestFileParts(project: String, path: String, reqId: String) =
+    send(Wire.gitFileParts(project, path, reqId))
 
 fun LpmClient.requestBranchFiles(project: String) = send(Wire.gitBranchFiles(project))
+
+fun LpmClient.requestTurnFiles(project: String) = send(Wire.gitTurnFiles(project))
+
+fun LpmClient.requestTurnDiffs(project: String, turn: LastTurn, paths: List<String>) =
+    send(Wire.gitTurnDiffs(project, turn.base, turn.head, paths))
 
 fun LpmClient.requestBranchDiffs(project: String, paths: List<String>) =
     send(Wire.gitBranchDiffs(project, paths))

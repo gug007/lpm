@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.model.AILimitReply
 import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CommitHookFailure
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitSnapshot
@@ -135,6 +136,9 @@ class GitStore(private val session: MacSession) : SessionStore {
 
     fun refreshDiffs(key: String, files: Set<String>) = diffs.refresh(key, files)
 
+    /** Lets [key]'s diff be asked for again, the answer that came not being the one wanted. */
+    fun forgetDiff(key: GitDiffKey) = diffs.forget(key)
+
     /**
      * The review screen is open: the Mac pushes `git-changed` as the working tree
      * changes (the client re-watches after a reconnect).
@@ -186,34 +190,39 @@ class GitStore(private val session: MacSession) : SessionStore {
 
     /** Reload the snapshot, then re-fetch the loaded diffs whose files changed. */
     fun refreshWatched(project: String) {
+        mutable.update {
+            it.copy(changeTick = it.changeTick + (project to (it.changeTick[project] ?: 0) + 1))
+        }
         pendingWatchRefresh += project
         load(project)
     }
 
-    /** [skipHooks] only from the hook panel's Commit Without Hooks ([commitWithoutHooks]). */
-    fun commit(project: String, message: String, files: List<String>, skipHooks: Boolean = false) {
-        if (project in state.value.committing) return
-        hooks.asked(project, message, files)
-        start(GitOpCopy.Commit, project) { it.gitCommit(project, message, files, skipHooks) }
+    /**
+     * [pending] as it was asked for, pushing once it lands if it was going to. A failed
+     * push keeps the commit. [skipHooks] only from the hook panel's Commit Without Hooks
+     * ([commitWithoutHooks]).
+     */
+    fun commit(project: String, pending: PendingCommit, skipHooks: Boolean = false) {
+        val s = state.value
+        if (project in s.committing || (pending.push && project in s.pushing)) return
+        hooks.asked(project, pending)
+        start(GitOpCopy.Commit, project) {
+            it.gitCommit(project, pending.message, pending.files, pending.picks, skipHooks)
+        }
     }
 
-    /** Commit, then push once the commit lands. A failed push keeps the commit. */
-    fun commitAndPush(
-        project: String,
-        message: String,
-        files: List<String>,
-        skipHooks: Boolean = false
-    ) {
-        val s = state.value
-        if (project in s.committing || project in s.pushing) return
-        mutable.update { it.copy(commitPushing = it.commitPushing + project) }
-        commit(project, message, files, skipHooks)
-    }
+    /** The stopped commit with its picked files read again; null once it can't be repeated. */
+    fun replaceStopped(project: String, pending: PendingCommit?) = hooks.replace(project, pending)
 
     fun dismissHookFailure(project: String) = hooks.dismiss(project)
 
     /** [retry] sends it again after a limit, on another account, agent or model. */
-    fun genMessage(project: String, files: List<String>, retry: AIRetry? = null) {
+    fun genMessage(
+        project: String,
+        files: List<String>,
+        picks: List<CommitPick> = emptyList(),
+        retry: AIRetry? = null
+    ) {
         if (project in state.value.generatingMessage) return
         mutable.update {
             it.copy(
@@ -223,7 +232,9 @@ class GitStore(private val session: MacSession) : SessionStore {
             )
         }
         retries.put(GitOp.GenMessage, project, retry)
-        start(GitOpCopy.GenMessage, project) { it.gitGenMessage(project, files, retry) }
+        start(GitOpCopy.GenMessage, project) {
+            it.gitGenMessage(project, files, picks, retry)
+        }
     }
 
     fun pull(project: String) = start(GitOpCopy.Pull, project) { it.gitPull(project) }
@@ -352,6 +363,7 @@ class GitStore(private val session: MacSession) : SessionStore {
         timeout.cancel(gitTimeoutKey(copy.op.name, project))
         mutable.update { copy.op.mark(it, project, false) }
         if (hook != null) return hooks.stopped(project, hook)
+        if (copy == GitOpCopy.Commit && error != null) hooks.failed(project)
         if (copy == GitOpCopy.Commit && project in state.value.commitPushing) {
             return finishCommitBeforePush(project, error)
         }

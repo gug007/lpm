@@ -7,7 +7,8 @@ use crate::rt::AppHandle;
 use crate::send_later::{self, SendLaterStore, CHANGED_EVENT};
 use crate::send_later_model::{NewPrompt, PromptState, ScheduledPrompt, KIND_DONE};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
 use tauri::{Listener, Manager};
 
 /// The phone may send `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`.
@@ -44,13 +45,57 @@ fn frame(rev: u64, items: &[ScheduledPrompt]) -> Value {
     json!({ "t": "queued", "rev": rev, "items": items })
 }
 
+/// The phone's own ids of the last prompts taken: one whose answer was lost with
+/// the link comes again, and goes in once.
+#[derive(Default)]
+pub(super) struct Taken(Mutex<VecDeque<String>>);
+
+impl Taken {
+    const KEPT: usize = 200;
+
+    fn has(&self, id: &str) -> bool {
+        !id.is_empty() && self.0.lock().unwrap().iter().any(|taken| taken == id)
+    }
+
+    fn note(&self, id: &str) {
+        if id.is_empty() {
+            return;
+        }
+        let mut ids = self.0.lock().unwrap();
+        ids.push_back(id.to_string());
+        if ids.len() > Self::KEPT {
+            ids.pop_front();
+        }
+    }
+}
+
+/// The terminal a prompt is for and its tab's lasting key: the one the phone
+/// names or, when a restart has given the tab another since, the one it has now.
+fn tab_of(
+    keys: &HashMap<String, String>,
+    terminal: &str,
+    tab_key: &str,
+) -> Option<(String, String)> {
+    let named = keys.get_key_value(terminal);
+    named
+        .or_else(|| keys.iter().find(|(_, key)| !tab_key.is_empty() && *key == tab_key))
+        .map(|(terminal, key)| (terminal.clone(), key.clone()))
+}
+
 /// Hold `text` for the tab's agent: the phone names the terminal, the schedule
 /// keeps the tab's lasting key.
 fn queue(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
-    let terminal = field("terminalId");
-    let key = hub.inner.tab_keys.lock().unwrap().get(terminal).cloned();
-    let key = key.ok_or("That tab isn't open on the Mac any more.")?;
+    let id = field("id");
+    if hub.inner.prompts_taken.has(id) {
+        return Ok(());
+    }
+    let tab = {
+        let keys = hub.inner.tab_keys.lock().unwrap();
+        tab_of(&keys, field("terminalId"), field("tabKey"))
+    };
+    let (terminal, key) = tab.ok_or("That tab isn't open on the Mac any more.")?;
+    let terminal = terminal.as_str();
     let agent = hub.inner.clis.lock().unwrap().get(terminal).cloned();
     let agent = agent
         .filter(|a| !a.is_empty())
@@ -63,7 +108,9 @@ fn queue(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
         agent,
         field("text"),
     );
-    hold(app, prompt).map(drop)
+    hold(app, prompt)?;
+    hub.inner.prompts_taken.note(id);
+    Ok(())
 }
 
 /// A prompt for a tab's agent, held until it isn't mid-turn: Send later's
@@ -181,5 +228,29 @@ mod tests {
             (f["t"].as_str(), f["rev"].as_u64()),
             (Some("queued"), Some(3))
         );
+    }
+
+    #[test]
+    fn a_prompt_kept_across_a_restart_finds_its_tab_by_its_lasting_key() {
+        let keys = [("term-1", "tab-1"), ("term-9", "tab-2")]
+            .map(|(terminal, key)| (terminal.to_string(), key.to_string()))
+            .into();
+        let tab = |terminal: &str, key: &str| tab_of(&keys, terminal, key).map(|(t, _)| t);
+        assert_eq!(tab("term-1", "").as_deref(), Some("term-1"));
+        assert_eq!(tab("term-2", "tab-2").as_deref(), Some("term-9"));
+        assert_eq!(tab("term-2", "tab-3"), None, "the tab was closed");
+        assert_eq!(tab("term-2", ""), None, "an older phone names no key");
+    }
+
+    #[test]
+    fn a_prompt_sent_twice_is_taken_once() {
+        let taken = Taken::default();
+        assert!(!taken.has("a"));
+        taken.note("a");
+        assert!(taken.has("a"));
+        taken.note("");
+        assert!(!taken.has(""), "an older phone sends no id");
+        (0..Taken::KEPT).for_each(|i| taken.note(&i.to_string()));
+        assert!(!taken.has("a"), "only the last ones are kept");
     }
 }

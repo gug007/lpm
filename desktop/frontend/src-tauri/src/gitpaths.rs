@@ -36,6 +36,18 @@ impl Place {
         format!("{}{rest}", "../".repeat(folders.count()))
     }
 
+    /// A name of the project's as git's.
+    pub(crate) fn to_top(&self, path: &str) -> String {
+        let mut folders: Vec<&str> = self.0.split('/').filter(|f| !f.is_empty()).collect();
+        let mut rest = path;
+        while let Some(above) = rest.strip_prefix("../") {
+            folders.pop();
+            rest = above;
+        }
+        folders.push(rest);
+        folders.join("/")
+    }
+
     pub(crate) fn listed(&self, mut files: Vec<ChangedFile>) -> Vec<ChangedFile> {
         if !self.0.is_empty() {
             for f in &mut files {

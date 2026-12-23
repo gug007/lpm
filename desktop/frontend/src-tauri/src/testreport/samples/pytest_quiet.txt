@@ -1,0 +1,45 @@
+E..F..FsF                                                                [100%]
+==================================== ERRORS ====================================
+________________________ ERROR at setup of test_uses_db ________________________
+
+    @pytest.fixture
+    def db():
+>       raise RuntimeError("no database")
+E       RuntimeError: no database
+
+sub/test_fixture.py:4: RuntimeError
+=================================== FAILURES ===================================
+___________________________ TestTotal.test_adds_tax ____________________________
+
+self = <test_price.TestTotal object at 0x107ba5a90>
+
+    def test_adds_tax(self):
+>       assert total(100) == 210
+E       assert 200 == 210
+E        +  where 200 = total(100)
+
+test_price.py:8: AssertionError
+_________________________________ test_case[2] _________________________________
+
+n = 2
+
+    @pytest.mark.parametrize("n", [1, 2])
+    def test_case(n):
+>       assert n != 2, "two is bad"
+E       AssertionError: two is bad
+E       assert 2 != 2
+
+test_price.py:15: AssertionError
+_________________________________ test_raises __________________________________
+
+    def test_raises():
+>       raise ValueError("card declined")
+E       ValueError: card declined
+
+test_price.py:22: ValueError
+=========================== short test summary info ============================
+FAILED test_price.py::TestTotal::test_adds_tax - assert 200 == 210
+FAILED test_price.py::test_case[2] - AssertionError: two is bad
+FAILED test_price.py::test_raises - ValueError: card declined
+ERROR sub/test_fixture.py::test_uses_db - RuntimeError: no database
+3 failed, 4 passed, 1 skipped, 1 error in 0.02s

@@ -2,8 +2,10 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.BranchScope
 import cx.lpm.mobile.core.model.CheckLog
+import cx.lpm.mobile.core.model.CommitFileChanges
 import cx.lpm.mobile.core.model.FileWriteResult
 import cx.lpm.mobile.core.model.GitDiffEntry
+import cx.lpm.mobile.core.model.LastTurn
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.RepoIssueText
@@ -26,6 +28,12 @@ data class SecretScanReply(
     val error: String?
 ) : Inbound
 
+/**
+ * A changed file as the changes it goes in by; no [file] for one that only goes in whole.
+ */
+data class FilePartsReply(val reqId: String, val file: CommitFileChanges?, val error: String?) :
+    Inbound
+
 /** The branch's changes; [scope] null when there's nothing to compare with. */
 data class BranchFilesReply(val project: String, val scope: BranchScope?, val error: String?) :
     Inbound
@@ -34,6 +42,17 @@ data class BranchDiffsReply(
     val project: String,
     val entries: List<GitDiffEntry>,
     val error: String?
+) : Inbound
+
+/** What the last turn an agent took changed; [turn] null when there's none to show. */
+data class TurnFilesReply(val project: String, val turn: LastTurn?, val error: String?) : Inbound
+
+/** Diffs between the two copies a [TurnFilesReply] named. */
+data class TurnDiffsReply(
+    val project: String,
+    val base: String,
+    val head: String,
+    val entries: List<GitDiffEntry>
 ) : Inbound
 
 data class PrDiscussionReply(
@@ -96,6 +115,13 @@ internal val gitExtrasParsers = parsers {
             error = o.failure("Couldn't check the commit for secrets.")
         )
     }
+    put("gitFileParts") { o ->
+        FilePartsReply(
+            reqId = o.str("reqId"),
+            file = if (o.ok) CommitFileChanges.parse(o.obj("file")) else null,
+            error = o.failure("Couldn't read the file's changes.")
+        )
+    }
     put("gitBranchFiles") { o ->
         BranchFilesReply(
             project = o.str("project"),
@@ -108,6 +134,21 @@ internal val gitExtrasParsers = parsers {
             project = o.str("project"),
             entries = o.list("files", GitDiffEntry::parse),
             error = o.failure("Couldn't load the diffs.")
+        )
+    }
+    put("gitTurnFiles") { o ->
+        TurnFilesReply(
+            project = o.str("project"),
+            turn = if (o.ok) o.obj("turn")?.let(LastTurn::parse) else null,
+            error = o.failure("Couldn't read the last turn.")
+        )
+    }
+    put("gitTurnDiffs") { o ->
+        TurnDiffsReply(
+            project = o.str("project"),
+            base = o.str("base"),
+            head = o.str("head"),
+            entries = o.list("files", GitDiffEntry::parse)
         )
     }
     put("gitPrDiscussion") { o ->

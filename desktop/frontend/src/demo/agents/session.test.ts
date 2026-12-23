@@ -137,6 +137,17 @@ describe("an agent session", () => {
     expect(a.output()).toMatch(/✻ \w+ for 52s/);
   });
 
+  it("reopens a session mid-task, which carries on from there", () => {
+    const seed: SeedSession = { kind: "claude", task: TASK, state: "running", ageMs: 90_000, shown: 2 };
+    const a = agent({ resume: seed });
+    expect(a.last()).toEqual({ value: "Running", turnStart: NOW - 90_000 });
+    expect(a.output()).toContain("⏺ Read(internal/auth/jwt.go)");
+    expect(a.output()).not.toContain("Rotating the key with a grace window.");
+    vi.advanceTimersByTime(3000);
+    expect(a.output()).toContain("⏺ Rotating the key with a grace window.");
+    expect(a.last()?.value).toBe("Done");
+  });
+
   it("reopens a session stopped on a question, which a yes answers", () => {
     const seed: SeedSession = {
       kind: "codex",

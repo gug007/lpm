@@ -42,7 +42,11 @@ sealed interface RunStatus {
 
                 snapshot.success -> Done
 
-                else -> Failed(snapshot.error)
+                // The tests listed in the sheet say why; the error is only the end of
+                // the output.
+                else -> Failed(
+                    snapshot.error.takeIf { snapshot.tests?.failures.isNullOrEmpty() }.orEmpty()
+                )
             }
         }
 

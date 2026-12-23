@@ -137,6 +137,29 @@
     <string name="ok">OK</string>
     <string name="save">Save</string>
     <string name="remove_title">Remove duplicate?</string>
+    <plurals name="remove_merged_title">
+        <item quantity="one">Remove duplicate?</item>
+        <item quantity="other">Remove %1$d duplicates?</item>
+    </plurals>
+    <plurals name="merged_offer_of">
+        <item quantity="one">%1$d copy of %2$s is merged.</item>
+        <item quantity="other">%1$d copies of %2$s are merged.</item>
+    </plurals>
+    <plurals name="merged_offer">
+        <item quantity="one">%1$d copy is merged.</item>
+        <item quantity="other">%1$d copies are merged.</item>
+    </plurals>
+    <plurals name="merged_remove">
+        <item quantity="one">Remove %1$d copy</item>
+        <item quantity="other">Remove %1$d copies</item>
+    </plurals>
+    <string name="merged_not_now">Not now</string>
+    <plurals name="merged_remove_message">
+        <item quantity="one">This deletes %1$d copy and its folder from disk. This can\'t be undone.</item>
+        <item quantity="other">This deletes %1$d copies and their folders from disk. This can\'t be undone.</item>
+    </plurals>
+    <string name="merged_copy_worktree">%1$s and its branch %2$s</string>
+    <string name="merged_remove_cleanup">Their cleanup script runs first: %1$s</string>
     <string name="project_remove_message">This deletes “%1$s” and its folder from disk. This can\'t be undone.</string>
     <string name="project_remove_worktree_message">This deletes “%1$s”: its worktree folder, everything inside it, and its branch %2$s. This can\'t be undone.</string>
     <string name="project_remove_cleanup">Its cleanup script runs first: %1$s</string>
@@ -279,6 +302,8 @@
         <item quantity="other">%1$d with new runs</item>
     </plurals>
     <string name="menu_profiles">Profiles</string>
+    <string name="menu_all_services">All Services</string>
+    <string name="menu_last_used">Last used</string>
     <string name="menu_rename">Rename…</string>
     <string name="menu_rename_tab">Rename Tab…</string>
     <string name="menu_configure">Configure…</string>
@@ -451,6 +476,33 @@
     <string name="service_env">Environment variables</string>
     <string name="service_env_add">Add variable</string>
     <string name="service_env_delete">Delete</string>
+    <string name="env_secret_where">Where the value is kept</string>
+    <string name="env_secret_check">Check</string>
+    <string name="env_secret_plain">Plain Text</string>
+    <string name="env_secret_change">Change the Value…</string>
+    <string name="env_secret_keychain">Keychain</string>
+    <string name="env_secret_keychain_on">Keychain on the Mac</string>
+    <string name="env_secret_credentials">Credential Manager</string>
+    <string name="env_secret_credentials_on">Credential Manager on the PC</string>
+    <string name="env_secret_computer">Computer</string>
+    <string name="env_secret_computer_on">Kept on the Computer</string>
+    <string name="env_secret_one_password">1Password</string>
+    <string name="env_secret_one_password_pick">1Password…</string>
+    <string name="env_secret_kept_as">Kept as %1$s. The config holds only that name.</string>
+    <string name="env_secret_value">Value</string>
+    <string name="env_secret_name_first">Name the variable first</string>
+    <string name="env_secret_not_kept">Couldn’t keep it</string>
+    <string name="env_secret_checking">Checking…</string>
+    <string name="env_secret_found">Found</string>
+    <string name="env_secret_missing">Not found</string>
+    <string name="env_secret_locked">Locked</string>
+    <string name="env_secret_no_tool">Not set up</string>
+    <string name="env_secret_failed">Can’t read</string>
+    <string name="env_secret_search">Search or paste a reference</string>
+    <string name="env_secret_no_match">No matches</string>
+    <string name="env_secret_no_fields">Nothing Is Filled In Here</string>
+    <string name="env_secret_cant_open">Can’t Open 1Password</string>
+    <string name="env_secret_retry">Try Again</string>
 
     <!-- New Tab -->
     <string name="new_tab_title">New Tab</string>
@@ -620,6 +672,8 @@
     <string name="pr_number">#%d</string>
     <string name="pr_meta">#%1$d · %2$s · </string>
     <string name="pr_draft">Draft</string>
+    <string name="pr_stack_first">%1$d of %2$d · merges into %3$s</string>
+    <string name="pr_stack_on">%1$d of %2$d · on #%3$d</string>
     <plurals name="pr_files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
@@ -665,6 +719,8 @@
     <string name="pr_line_hint_edit">Edits your note</string>
     <string name="pr_file_show">Shows the file\'s changes</string>
     <string name="pr_file_hide">Hides the file\'s changes</string>
+    <string name="pr_file_viewed">Viewed</string>
+    <string name="pr_file_changed_since_viewed">Changed since viewed</string>
     <string name="pr_your_note">Your note</string>
     <string name="pr_note_spoken">Your note on line %1$d: %2$s</string>
     <string name="pr_note_hint">Edits it</string>

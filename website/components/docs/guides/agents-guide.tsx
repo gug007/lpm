@@ -81,7 +81,12 @@ export function AgentsGuide() {
         items={[
           "The tab and the sidebar show Working, Done or Problem, and Needs you when OpenCode asks a question or wants approval.",
           "Resume session lists the project's OpenCode sessions, including ones you started outside lpm, and reopens one in a new tab.",
-          "With OpenCode 2, click Chat at the right of the tab bar to read the session as a conversation. OpenCode 1 stays in the terminal view.",
+          <>
+            With OpenCode 2, click Chat at the right of the tab bar to read the
+            session as a conversation in{" "}
+            <DocLink href={docsPath("chat-view")}>chat view</DocLink>. OpenCode
+            1 stays in the terminal view.
+          </>,
           "Change models in OpenCode itself. The model menu next to Send and forking are for Claude Code and Codex.",
           <>
             Install the{" "}
@@ -97,6 +102,11 @@ export function AgentsGuide() {
         items={[
           "An agent's tab shows Working, Needs you, Done or Problem.",
           "The sidebar lists every session under its project, with a running timer. Click a row to open its tab.",
+          <>
+            <DocLink href={docsPath("todos-and-board")}>The board</DocLink>{" "}
+            shows every agent as a card, with its last lines and a place to
+            answer it.
+          </>,
           <>
             {STATUS_AGENT_NAMES} report on their own. Any other agent can post
             the same states with <code className={CODE}>lpm set-status</code>.
@@ -123,6 +133,8 @@ export function AgentsGuide() {
 
       <GuideMore
         links={[
+          { href: docsPath("chat-view"), label: "chat view" },
+          { href: docsPath("talk"), label: "starting an agent with Talk" },
           { href: AI_AGENTS_PATH, label: "lpm for Claude Code and Codex" },
           { href: PROJECT_SIDEBAR_PATH, label: "status in the sidebar" },
         ]}

@@ -26,7 +26,7 @@ class PullRequestViewModelTest {
     val main = MainDispatcherRule()
 
     private fun TestScope.opened(t: TestSession): PullRequestViewModel {
-        val vm = PullRequestViewModel("storefront", 418, SessionKey.Live, t.sessions)
+        val vm = PullRequestViewModel("storefront", 418, SessionKey.Live, t.sessions, t.prefs)
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         vm.load()

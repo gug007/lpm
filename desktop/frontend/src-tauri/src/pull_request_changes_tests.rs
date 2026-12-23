@@ -75,7 +75,7 @@ fn reads_a_pull_request_without_leaving_anything_behind() {
     let mut files: Vec<(&str, &str)> = changes
         .files
         .iter()
-        .map(|f| (f.path.as_str(), f.status.as_str()))
+        .map(|f| (f.file.path.as_str(), f.file.status.as_str()))
         .collect();
     files.sort();
     assert_eq!(files, [("new.txt", "renamed"), ("plan.txt", "modified")]);
@@ -119,7 +119,10 @@ fn a_renamed_file_is_compared_with_where_it_was() {
     let app = at(&repos.app);
     let head = repos.tip("feat/trial");
     fetch(&app, "origin", 57, "main").unwrap();
-    let PullChanges { base, head, files } = between(&app, &repos.tip("main"), &head).unwrap();
+    let PullChanges {
+        base, head, files, ..
+    } = between(&app, &repos.tip("main"), &head).unwrap();
+    let files: Vec<ChangedFile> = files.into_iter().map(|f| f.file).collect();
     let same = "one\ntwo\nthree\nfour\nfive\n";
     let expected = [
         ("new.txt".into(), same.into(), same.into()),
@@ -163,4 +166,40 @@ fn reads_both_ends_from_githubs_answer() {
         ("aaa".into(), "bbb".into())
     );
     assert!(parse(r#"{"data":{"repository":{"pullRequest":null}}}"#).is_err());
+}
+
+#[test]
+fn a_file_goes_by_the_same_contents_until_it_changes_again() {
+    let repos = Repos::with_a_pull_request();
+    let app = at(&repos.app);
+    let read = || {
+        fetch(&app, "origin", 57, "main").unwrap();
+        let changes = between(&app, &repos.tip("main"), &repos.tip("feat/trial")).unwrap();
+        let contents = |path: &str| {
+            let file = changes.files.iter().find(|f| f.file.path == path).unwrap();
+            file.contents.clone().unwrap()
+        };
+        (contents("new.txt"), contents("plan.txt"))
+    };
+    let before = read();
+
+    git(&repos.origin, &["checkout", "-q", "feat/trial"]);
+    std::fs::write(repos.origin.join("plan.txt"), "trial of 14 days\n").unwrap();
+    git(&repos.origin, &["commit", "-qam", "longer"]);
+    git(&repos.origin, &["update-ref", "refs/pull/57/head", "HEAD"]);
+    let after = read();
+
+    assert_eq!(before.0, after.0);
+    assert_ne!(before.1, after.1);
+}
+
+#[test]
+fn says_whether_the_pull_request_is_yours() {
+    let reply = |author: &str| {
+        format!(
+            r#"{{"data":{{"repository":{{"url":"u","pullRequest":{{"baseRefName":"main","baseRefOid":"a","headRefOid":"b"{author}}}}}}}}}"#
+        )
+    };
+    assert!(parse(&reply(r#","viewerDidAuthor":true"#)).unwrap().1.viewer_did_author);
+    assert!(!parse(&reply("")).unwrap().1.viewer_did_author);
 }

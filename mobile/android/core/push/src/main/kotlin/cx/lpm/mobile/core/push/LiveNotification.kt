@@ -8,10 +8,12 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.format.DateFormat
 import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
+import java.util.Date
 
 /**
  * The look of a [LiveCard], the Agents widget as a notification: one ongoing
@@ -24,7 +26,8 @@ import cx.lpm.mobile.core.data.push.NotificationOpenTarget
  * color its text. A wait offers Open, after the lead's Allow and Deny when it waits on
  * a permission prompt, while there's room: a notification shows three buttons at most,
  * so "Don't ask again" takes Open's place, and a tap on the card opens the tab too.
- * The final card can be swiped away and goes by itself after 15 minutes.
+ * The final card can be swiped away and goes by itself after 15 minutes. One whose Mac
+ * has gone quiet greys, says when it was last heard from and loses its buttons.
  */
 internal object LiveNotification {
     const val CHANNEL = "agents-live"
@@ -38,10 +41,20 @@ internal object LiveNotification {
     /** The Mac's own update, as it sent it, which the watch's list is read from. */
     const val PUSHED = "livePushed"
 
+    /** Millis the Mac was heard from, and past which the card is out of date. */
+    const val HEARD_AT = "liveHeardAt"
+    const val STALE_AT = "liveStaleAt"
+
     private const val LINGER_MS = 15 * 60 * 1000L
     private const val SEPARATOR = " · "
 
-    fun build(context: Context, card: LiveCard, pushed: String? = null): Notification {
+    fun build(
+        context: Context,
+        card: LiveCard,
+        pushed: String? = null,
+        heardAt: Long = 0,
+        staleAt: Long = 0
+    ): Notification {
         val open = context.openIntent("live|${card.macId}".hashCode(), card.openExtras())
         val atWork = context.getString(R.string.live_at_work)
         val lead = card.lead
@@ -60,6 +73,8 @@ internal object LiveNotification {
                 Bundle().apply {
                     putBoolean(ENDED, card.ended)
                     putString(PUSHED, pushed)
+                    putLong(HEARD_AT, heardAt)
+                    putLong(STALE_AT, staleAt)
                 }
             )
         if (card.entries.isNotEmpty()) {
@@ -89,6 +104,20 @@ internal object LiveNotification {
             builder.addAction(0, context.getString(R.string.live_open), open)
         }
         return builder.build()
+    }
+
+    /** A card whose Mac has gone quiet: what it last said, with no clock running on. */
+    fun outOfDate(context: Context, shown: Notification): Notification {
+        val heard = Date(shown.extras.getLong(HEARD_AT))
+        val time = DateFormat.getTimeFormat(context).format(heard)
+        // Taken off the copy itself: a builder with no actions keeps those it recovered.
+        val quiet = shown.clone().apply { actions = null }
+        return Notification.Builder.recoverBuilder(context, quiet)
+            .setColor(ContextCompat.getColor(context, R.color.push_unknown))
+            .setSubText(context.getString(R.string.live_last_heard, time))
+            .setUsesChronometer(false)
+            .setShowWhen(false)
+            .build()
     }
 
     /** "Rate limiting · 40s", "Claude 2 · problem · 2m". */

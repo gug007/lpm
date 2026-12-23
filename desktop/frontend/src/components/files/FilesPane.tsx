@@ -20,6 +20,7 @@ import { canDownload, downloadFile } from "./downloadFile";
 import { copyAbsolutePath, copyText, revealInFinder } from "./fileActions";
 import { FilesAllChanges } from "./FilesAllChanges";
 import { FilesDiscardDialog } from "./FilesDiscardDialog";
+import { headImages } from "./headImages";
 import { FilesEditor, type FileJump } from "./FilesEditor";
 import { FilesHeader } from "./FilesHeader";
 import { FilesRail } from "./FilesRail";
@@ -32,8 +33,7 @@ import { FilesContentSearch } from "./FilesContentSearch";
 import { FilesSearch } from "./FilesSearch";
 import { FilesViewSwitch } from "./FilesViewSwitch";
 import { ReviewScopeSwitch } from "./ReviewScopeSwitch";
-import { branchStackLabel } from "./useBranchChanges";
-import { FilesBranchEmpty } from "./FilesBranchEmpty";
+import { FilesReviewStack } from "./FilesReviewStack";
 import { selectedText } from "./editorSelection";
 import { matchKey, type LineMatch } from "./fileSearch";
 import {
@@ -64,7 +64,7 @@ import type { ChangedFile } from "./useChangedFiles";
 const NO_ITEMS: IndexEntry[] = [];
 const NO_CHANGES: ChangedFile[] = [];
 const NO_SELECTION: ReadonlySet<string> = new Set();
-// The Branch scope always shows its stack.
+// A read-only scope always shows its stack.
 const KEEP_STACK = () => {};
 
 interface FilesPaneProps {
@@ -114,6 +114,10 @@ export function FilesPane({
   });
   const fileView = useFileView(selectedPath, git.diff, active && focused);
   const { showSource } = fileView;
+  const images = useMemo(
+    () => headImages(projectRoot, git.files, selectedPath, fileView.view),
+    [projectRoot, git.files, selectedPath, fileView.view],
+  );
   const commit = useCommitReview(git.files, buffer.dirtyPaths, review, onDirtyChange);
   const rootRef = useRef<HTMLDivElement>(null);
   const search = useFilesSearch(projectRoot, active);
@@ -136,12 +140,11 @@ export function FilesPane({
   const { setWanted: setDiffWanted } = git.diff;
   // The stack of diffs zooms on its own; the shortcuts are taken only while it
   // is the focused pane's view, so ⌘+ elsewhere still sizes the terminal.
-  const stackShown = git.allChanges || git.onBranch;
+  const stackShown = git.allChanges || git.readOnlyScope;
   const zoom = useContentZoom(active && focused && stackShown, CHANGES_ZOOM_KEY);
-  // A file picked in the Branch scope scrolls its read-only stack there.
-  const branchStackRef = useRef<MonacoDiffPoolHandle>(null);
-  const [branchStackPath, setBranchStackPath] = useState<string | null>(null);
-  const branchBase = git.branch.status === "ready" ? git.branch.base : null;
+  // A file picked in a read-only scope scrolls its stack there.
+  const reviewStackRef = useRef<MonacoDiffPoolHandle>(null);
+  const [reviewStackPath, setReviewStackPath] = useState<string | null>(null);
   const index = useFileIndex(projectRoot, filtering && !changesOnly, active);
   const ranked = useMemo(() => {
     if (!filtering) return null;
@@ -254,8 +257,8 @@ export function FilesPane({
   // while filtering and toggled otherwise.
   const activate = useCallback(
     (item: Item, opts?: ActivateOptions) => {
-      if (git.onBranch && !item.isDir) {
-        branchStackRef.current?.scrollToFile(item.path);
+      if (git.readOnlyScope && !item.isDir) {
+        reviewStackRef.current?.scrollToFile(item.path);
         return;
       }
       if (item.isDir) {
@@ -269,7 +272,7 @@ export function FilesPane({
       if (shown?.path === item.path && !shown.loading) focusEditor();
       else editorFocusPending.current = true;
     },
-    [git.onBranch, filtering, openFile, revealDir, toggleDir, focusEditor],
+    [git.readOnlyScope, filtering, openFile, revealDir, toggleDir, focusEditor],
   );
 
   const typed = useTypedPathRow({
@@ -339,7 +342,10 @@ export function FilesPane({
         <ReviewScopeSwitch
           scope={git.scope}
           uncommitted={git.changes.status === "ready" ? git.changes.files.length : null}
+          turn={git.turn}
           branch={git.branch}
+          viewed={git.ticks.viewed.size}
+          files={git.railChanges.status === "ready" ? git.railChanges.files.length : 0}
           onChange={git.showScope}
         />
       )}
@@ -359,8 +365,8 @@ export function FilesPane({
           ignoredPaths={ignoredPaths}
           changesOnly={changesOnly}
           allChanges={stackShown}
-          onAllChangesChange={git.onBranch ? KEEP_STACK : showAllChanges}
-          selectedPath={git.onBranch ? branchStackPath : git.allChanges ? stackPath : selectedPath}
+          onAllChangesChange={git.readOnlyScope ? KEEP_STACK : showAllChanges}
+          selectedPath={git.readOnlyScope ? reviewStackPath : git.allChanges ? stackPath : selectedPath}
           dirtyPaths={commit.dirtyPaths}
           query={query}
           onQueryChange={setQuery}
@@ -379,7 +385,8 @@ export function FilesPane({
           onActivate={activate}
           onToggleDir={toggleDir}
           onRowMenu={setMenu}
-          onDiscard={git.onBranch ? undefined : git.discard.request}
+          onDiscard={git.readOnlyScope ? undefined : git.discard.request}
+          viewed={review || !changesOnly ? undefined : git.ticks.viewed}
           checks={commit.checks}
           onCheck={commit.onCheck}
           onCursorChange={onCursorChange}
@@ -403,8 +410,9 @@ export function FilesPane({
         view={fileView.view}
         viewOptions={fileView.options}
         onView={fileView.select}
+        ticks={!review && changesOnly && git.diff.diff ? git.workingTicks : undefined}
         allChanges={stackShown}
-        allChangesLabel={git.onBranch && branchBase ? branchStackLabel(branchBase) : undefined}
+        allChangesLabel={git.stack?.label}
         zoom={stackShown ? zoom : fileView.previewing ? fileView.zoom : null}
         sideBySide={git.sideBySide}
         canSplit={splitFits}
@@ -434,7 +442,7 @@ export function FilesPane({
         {treeSide === "left" && rail}
         <div ref={zoom.surfaceRef} className="relative min-w-0 flex-1">
           {git.stackMounted && (
-            <div className={git.allChanges && !git.onBranch ? "h-full" : "hidden"}>
+            <div className={git.allChanges && !git.readOnlyScope ? "h-full" : "hidden"}>
               <FilesAllChanges
                 projectRoot={projectRoot}
                 files={git.files}
@@ -447,33 +455,26 @@ export function FilesPane({
                 onDirtyPathsChange={commit.onStackDirty}
                 onSplitFitsChange={setSplitFits}
                 commentsFor={review ? undefined : projectName}
+                viewed={review ? undefined : git.workingTicks.viewed}
+                changedSinceViewed={git.workingTicks.changed}
+                onToggleViewed={review ? undefined : git.workingTicks.toggle}
                 holdKey={review ? undefined : tabId}
               />
             </div>
           )}
-          {git.onBranch &&
-            (git.branchFiles.length > 0 && branchBase ? (
-              <div className="h-full">
-                <FilesAllChanges
-                  key={`branch:${branchBase.rev}:${branchBase.commits}`}
-                  projectRoot={projectRoot}
-                  files={git.branchFiles}
-                  mode="base"
-                  base={branchBase.rev}
-                  ref={branchStackRef}
-                  zoom={zoom.zoom}
-                  sideBySide={git.sideBySide}
-                  wordWrap={git.wordWrap}
-                  active={active}
-                  onActiveFileChange={setBranchStackPath}
-                  onSplitFitsChange={setSplitFits}
-                  commentsFor={projectName}
-                />
-              </div>
-            ) : (
-              <FilesBranchEmpty branch={git.branch} />
-            ))}
-          {startShown && !git.onBranch && (
+          {git.readOnlyScope && (
+            <FilesReviewStack
+              ref={reviewStackRef}
+              projectRoot={projectRoot}
+              projectName={projectName}
+              git={git}
+              zoom={zoom.zoom}
+              active={active}
+              onActiveFileChange={setReviewStackPath}
+              onSplitFitsChange={setSplitFits}
+            />
+          )}
+          {startShown && !git.readOnlyScope && (
             <FilesStart
               files={git.files}
               lineCounts={startLines}
@@ -484,7 +485,7 @@ export function FilesPane({
               }}
             />
           )}
-          {!git.allChanges && !startShown && !git.onBranch && (
+          {!git.allChanges && !startShown && !git.readOnlyScope && (
             <FilesEditor
               focused={active && focused}
               file={buffer.file}
@@ -492,6 +493,7 @@ export function FilesPane({
               absPath={absPath ?? ""}
               host={host?.file ?? null}
               diff={git.diff.diff}
+              images={images}
               markdown={
                 fileView.previewing
                   ? { zoom: fileView.zoom, projectRoot, onOpenFile: openFile }
@@ -513,7 +515,7 @@ export function FilesPane({
           projectName={projectName}
           onOpen={() => activate(menu)}
           edits={review ? undefined : edits}
-          onDiscard={decorations.has(menu.path) && !git.onBranch ? () => git.discard.request(menu) : undefined}
+          onDiscard={decorations.has(menu.path) && !git.readOnlyScope ? () => git.discard.request(menu) : undefined}
           onDownload={downloads && !menu.isDir ? () => void downloadFile(projectRoot, menu.path) : undefined}
           ignored={underIgnored(menu.path, ignoredPaths)}
           onClose={() => setMenu(null)}

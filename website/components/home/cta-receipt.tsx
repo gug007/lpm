@@ -5,7 +5,6 @@ import { useRelease } from "@/components/release-context";
 import { trackGithubVisit } from "@/lib/analytics";
 import {
   DESKTOP_SYSTEMS,
-  downloadVersion,
   formatSize,
   OS_NAMES,
   shortChoiceLabel,
@@ -31,12 +30,11 @@ type Line = { label: string; value: ReactNode };
 export function CtaReceipt() {
   const build = offeredDownload(usePlatform());
   const { release } = useRelease();
-  const size = build ? release?.sizes[build.platform] : undefined;
-
-  const version = build ? downloadVersion(build, release) : release?.version;
+  const offered = build ? release?.builds[build.platform] : release;
+  const size = build ? release?.builds[build.platform]?.size : undefined;
 
   const subtitle = [
-    version && `v${version}`,
+    offered && `v${offered.version}`,
     build ? `${OS_NAMES[build.os]} · ${shortChoiceLabel(build)}` : DESKTOP_SYSTEMS,
   ]
     .filter(Boolean)

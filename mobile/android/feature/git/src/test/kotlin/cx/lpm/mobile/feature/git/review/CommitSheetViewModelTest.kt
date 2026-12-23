@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.git.review
 
 import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.testing.FakeSocket
 import cx.lpm.mobile.core.testing.MainDispatcherRule
@@ -222,7 +223,10 @@ class CommitSheetViewModelTest {
         t.settle(0)
         val drafts = t.store<ReviewDraftsStore>()
         drafts.updateDraft("storefront") { it.copy(message = "fix: mine") }
-        t.store<GitStore>().commit("storefront", "fix: mine", listOf("a.ts"))
+        t.store<GitStore>().commit(
+            "storefront",
+            PendingCommit("fix: mine", listOf("a.ts"), push = false)
+        )
         socket.reply("gitCommit", """"ok":true""")
         t.settle(0)
         assertNull(drafts.state.value.commitDrafts["storefront"])

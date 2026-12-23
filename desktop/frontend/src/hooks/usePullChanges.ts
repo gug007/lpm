@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PullRequestChanges } from "../../bridge/commands";
 import { pullError, type PullChanges } from "../pulls";
+import { followCommits } from "../store/pullReview";
 import { useEventListener } from "./useEventListener";
 
 // Coming back to the tab looks for new commits after this long.
@@ -23,6 +24,7 @@ export function usePullChanges(project: string, root: string, number: number, vi
     setLoading(true);
     try {
       const next = await PullRequestChanges(root, number);
+      await followCommits(root, number, next);
       setChanges((prev) => (sameCommits(prev, next) ? prev : next));
       setError("");
       readAt.current = Date.now();

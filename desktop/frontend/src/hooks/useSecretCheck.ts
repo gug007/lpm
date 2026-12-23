@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GitScanSecrets } from "../../bridge/commands";
 import { findingKey, openFindings, type SecretFinding } from "../secretScan";
+import type { CommitContents } from "./useCommitSelection";
 
 export interface SecretCheck {
   // What is still in the way of the commit the user last asked for.
   findings: SecretFinding[];
   checking: boolean;
-  /** Scans `paths`; true when the commit can go ahead now. Otherwise the
+  /** Scans what is ticked; true when the commit can go ahead now. Otherwise the
    *  findings show and `next` waits for "Commit anyway". */
-  guard: (paths: string[], next: () => void) => Promise<boolean>;
+  guard: (contents: CommitContents, next: () => void) => Promise<boolean>;
   ignore: (finding: SecretFinding) => void;
   commitAnyway: () => void;
   dismiss: () => void;
@@ -38,10 +39,10 @@ export function useSecretCheck(
   const findings = useMemo(() => openFindings(found, selected, ignored), [found, selected, ignored]);
 
   const guard = useCallback(
-    async (paths: string[], next: () => void) => {
+    async ({ paths, files, parts }: CommitContents, next: () => void) => {
       setChecking(true);
       // A computer on an older lpm has no scan to run; that mustn't stop a commit.
-      const scanned: SecretFinding[] = await GitScanSecrets(projectPath, paths).catch(() => []);
+      const scanned: SecretFinding[] = await GitScanSecrets(projectPath, files, parts).catch(() => []);
       setChecking(false);
       setFound(scanned);
       if (openFindings(scanned, new Set(paths), ignoredRef.current).length === 0) {

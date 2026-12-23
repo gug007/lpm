@@ -8,6 +8,7 @@ import type { AIPicker } from "./useAIPicker";
 const bridge = vi.hoisted(() => ({
   split: vi.fn(),
   commit: vi.fn(),
+  parts: vi.fn(),
   merge: vi.fn(),
   push: vi.fn(),
   toast: vi.fn(),
@@ -18,6 +19,7 @@ const bridge = vi.hoisted(() => ({
 vi.mock("../../bridge/commands", () => ({
   GenerateCommitSplit: bridge.split,
   GitCommit: bridge.commit,
+  GitCommitParts: bridge.parts,
   GitMergeState: bridge.merge,
   GitPush: bridge.push,
 }));
@@ -66,8 +68,20 @@ describe("useCommitSplit", () => {
   it("shows the groups the AI proposes", async () => {
     bridge.split.mockResolvedValue(TWO);
     await act(() => split.plan(["a.ts", "b.json"], "", vi.fn()));
-    expect(bridge.split.mock.calls[0]).toEqual(["api", "/p/api", "claude", "", "", false, ["a.ts", "b.json"], "", "gen-1"]);
+    expect(bridge.split.mock.calls[0]).toEqual(["api", "/p/api", "claude", "", "", false, ["a.ts", "b.json"], "", "gen-1", []]);
     expect(split.groups).toEqual(TWO);
+  });
+
+  it("commits only the ticked changes of a file picked by change", async () => {
+    const picked = [{ path: "a.ts", stamp: "1:2", parts: [1] }];
+    bridge.split.mockResolvedValue([{ message: "feat: a", files: ["a.ts", "c.ts"] }, TWO[1]]);
+    bridge.parts.mockResolvedValue(null);
+    await act(() => split.plan(["b.json", "c.ts"], "", vi.fn(), picked));
+    expect(bridge.split.mock.calls[0].slice(6)).toEqual([["b.json", "c.ts"], "", "gen-1", picked]);
+    expect(split.partial).toEqual(new Set(["a.ts"]));
+    await act(async () => void (await split.commitAll(false)));
+    expect(bridge.parts.mock.calls).toEqual([["/p/api", "feat: a", ["c.ts"], picked, null, false]]);
+    expect(bridge.commit.mock.calls).toEqual([["/p/api", "chore: b", ["b.json"]]]);
   });
 
   it("fills the plain commit's message when the changes are one topic", async () => {

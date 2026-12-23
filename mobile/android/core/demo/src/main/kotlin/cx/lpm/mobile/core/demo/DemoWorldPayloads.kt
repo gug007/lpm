@@ -73,6 +73,7 @@ internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
         "actions" to p.actions,
         "zones" to p.zones
     )
+    if (p.lastProfile.isNotEmpty()) d["lastProfile"] = p.lastProfile
     if (p.about.isNotEmpty()) d["about"] = p.about
     p.workStatus?.let { d["workStatus"] = it }
     p.autoPull?.let { d["autoPull"] = it }
@@ -297,6 +298,12 @@ internal fun jobRunDict(r: DemoWorld.JobRun, seenAt: Long = 0): Dict {
     if (r.question.isNotEmpty()) o["question"] = r.question
     if (r.asks.isNotEmpty()) o["asks"] = r.asks
     if (r.answerTo.isNotEmpty()) o["answerTo"] = r.answerTo
+    r.failedCheck?.let {
+        o["verified"] = false
+        o["verifyCommand"] = it.command
+        o["verifyExitCode"] = it.exitCode
+        o["verifyOutput"] = it.said
+    }
     return o
 }
 

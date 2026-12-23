@@ -44,6 +44,9 @@ export type Tour = {
   // Seeded projects this frame leaves out, so a tour can add one of those
   // folders as a new project.
   omitProjects?: string[];
+  // The project this frame opens on with its services running and its agents
+  // mid-task, instead of the first one at rest.
+  working?: string;
   // The line that replaces the steps once all of them have happened.
   done: string;
 };
@@ -196,6 +199,7 @@ export function defineTour(
   opts: {
     hint?: TourHint;
     omitProjects?: string[];
+    working?: string;
     done?: string;
   } = {},
 ): Tour {
@@ -204,6 +208,7 @@ export function defineTour(
     hint: opts.hint ?? OPENING_HINT,
     done: opts.done ?? DONE_LINE,
     ...(opts.omitProjects ? { omitProjects: opts.omitProjects } : {}),
+    ...(opts.working ? { working: opts.working } : {}),
     steps: steps.map((input) => {
       const step: TourAction & Partial<TourStepCopy> =
         typeof input === "string" ? { id: input } : input;
@@ -214,10 +219,10 @@ export function defineTour(
   };
 }
 
-// The home page's tour: boot a project, then put both agents to work on it,
+// From nothing running: boot a project, then put both agents to work on it,
 // with shorter pauses than the catalog's between the first steps, as the
 // visitor has only just started watching.
-export const HOME_TOUR = defineTour(
+export const FIRST_RUN_TOUR = defineTour(
   [
     "start",
     { id: "agent", leadMs: 2600 },
@@ -227,6 +232,47 @@ export const HOME_TOUR = defineTour(
   ],
   {
     done: "You ran the whole loop: services up, two agents on one project.",
+  },
+);
+
+// The home page's tour. Its first screen shows only the top of the window and
+// no steps, so the project is already at work and the tour goes on from there.
+export const HOME_TOUR = defineTour(
+  [
+    {
+      id: "answer",
+      project: "ml-pipeline",
+      agent: "codex",
+      text: "yes",
+      title: "Answer Codex",
+      body: "Codex stopped on a question in ml-pipeline. Click its row, type the answer, and it carries on.",
+      leadMs: 1800,
+    },
+    {
+      id: "copy",
+      project: "saas-app",
+      mode: "duplicate",
+      body: "The copy lands under the original, with Codex open in it and ready for a task of its own.",
+      leadMs: 5200,
+    },
+    {
+      id: "openAgent",
+      project: "saas-app",
+      agent: "claude",
+      title: "Back to Claude Code",
+      body: "Every agent has a row in the sidebar. Clicking one opens its tab, with its work still going.",
+      leadMs: 4400,
+    },
+    { id: "chat", leadMs: 2600 },
+    { id: "review", leadMs: 4400 },
+  ],
+  {
+    working: "saas-app",
+    hint: {
+      short: "Two agents at work",
+      long: "Claude Code and Codex are at work in saas-app. Click anything.",
+    },
+    done: "You answered one agent, gave another its own copy, and read what a third changed.",
   },
 );
 

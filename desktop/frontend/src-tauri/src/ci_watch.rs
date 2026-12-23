@@ -333,7 +333,10 @@ impl CiWatch {
                 self.failing.insert(key);
                 if !looped {
                     let result = CiResult::of(w, &info, false);
-                    announce(app, &result);
+                    // A merge armed for it stops on this, and says why.
+                    if !crate::pr_merge_watch::tells_failure(&w.sha) {
+                        announce(app, &result);
+                    }
                     crate::jobs::event_runs::ci_failed(
                         app,
                         &w.project,

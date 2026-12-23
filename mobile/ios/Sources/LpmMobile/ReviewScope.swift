@@ -1,21 +1,31 @@
 import SwiftUI
 
-/// What Changes reviews: the uncommitted work, or everything the branch's own
-/// commits changed since it left its base.
+/// What Changes reviews: the uncommitted work, what the last turn an agent took
+/// changed, or everything the branch's own commits changed since it left its base.
 enum ReviewScope: Hashable {
-    case uncommitted, branch
+    case uncommitted, turn, branch
+
+    var label: String {
+        switch self {
+        case .uncommitted: "Uncommitted"
+        case .turn: "Last Turn"
+        case .branch: "Branch"
+        }
+    }
 }
 
 /// The switch at the top of Changes.
 struct ReviewScopePicker: View {
     @Binding var scope: ReviewScope
-    /// How many files the branch changed, once known.
-    let branchFiles: Int?
+    let scopes: [ReviewScope]
+    /// How many files a scope has, once known.
+    let files: (ReviewScope) -> Int?
 
     var body: some View {
         Picker("Changes to review", selection: $scope) {
-            Text("Uncommitted").tag(ReviewScope.uncommitted)
-            Text(branchFiles.map { "Branch · \($0) file\($0 == 1 ? "" : "s")" } ?? "Branch").tag(ReviewScope.branch)
+            ForEach(scopes, id: \.self) { scope in
+                Text(files(scope).map { "\(scope.label) · \($0)" } ?? scope.label).tag(scope)
+            }
         }
         .pickerStyle(.segmented)
         .padding(.horizontal, 16)

@@ -171,9 +171,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// Silent background push that withdraws delivered notifications: decrypts the
     /// blob and, if it carries a `clear` array, removes every delivered notification
-    /// whose (project, statusKey) matches an entry. Fails safe to `.noData` on any
-    /// garbage — this fires only for content-available pushes, so alert pushes
-    /// (mutable-content only) never reach here.
+    /// whose (project, statusKey) matches an entry, and puts the count it carries on
+    /// the app icon. Fails safe to `.noData` on any garbage — this fires only for
+    /// content-available pushes, so alert pushes (mutable-content only) never reach
+    /// here.
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
@@ -182,12 +183,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
               let clears = payload["clear"] as? [[String: Any]]
         else { completionHandler(.noData); return }
 
+        let total = AgentIconCount.apply(push: payload)
+        if let total { AgentIconCount.show(total) }
+        let quiet = total == nil ? UIBackgroundFetchResult.noData : .newData
+
         let targets = Set(clears.compactMap { entry -> String? in
             guard let project = entry["project"] as? String,
                   let key = entry["key"] as? String else { return nil }
             return PushPayload.statusIdentity(project: project, statusKey: key)
         })
-        guard !targets.isEmpty else { completionHandler(.noData); return }
+        guard !targets.isEmpty else { completionHandler(quiet); return }
 
         // The Mac this clear came from (absent on old Macs), so a clear only
         // withdraws notifications posted by the same Mac.
@@ -206,7 +211,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 return note.request.identifier
             }
             // The Watch also lists an agent whose notification was cleared here.
-            guard moved || !ids.isEmpty else { completionHandler(.noData); return }
+            guard moved || !ids.isEmpty else { completionHandler(quiet); return }
             center.removeDeliveredNotifications(withIdentifiers: ids)
             Task { @MainActor in
                 await WatchLink.shared.sync()

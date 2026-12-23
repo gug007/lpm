@@ -8,6 +8,8 @@ use crate::action_exec::{action_place, size_words};
 use crate::config::popup::{
     command_of, data_part, is_inline_page, popup_site, PopupData, PopupSite, View, SHOWN,
 };
+use crate::envhand::Place;
+use crate::envsecret::{self, Read};
 use crate::popup_cache;
 use crate::popup_run;
 use serde::Serialize;
@@ -227,8 +229,12 @@ impl<'a> Runner<'a> {
     }
 
     fn run(&self, cmd: &str, max: usize) -> Result<String, String> {
-        let script = crate::config::build_local_script(&self.env, cmd);
-        popup_run::run(self.site.ssh.as_ref(), &self.dir, &script, max)
+        let ssh = self.site.ssh.as_ref();
+        let place = Place::of(&self.site.root, ssh);
+        let (env, cmd) = envsecret::for_shell("it", &self.env, cmd, place, Read::Kept)
+            .map_err(|e| format!("can't run yet: {}", e.trim_end_matches('.')))?;
+        let script = crate::config::build_local_script(&env, &cmd);
+        popup_run::run(ssh, &self.dir, &script, max)
     }
 
     fn read(&self, path: &str, max: usize) -> Result<(String, Option<String>), String> {

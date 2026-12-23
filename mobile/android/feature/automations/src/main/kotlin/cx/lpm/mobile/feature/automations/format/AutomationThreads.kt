@@ -93,6 +93,10 @@ fun automationAgentText(job: AutomationJob): String {
     return parts.joinToString(" · ")
 }
 
+/** Who a run's conversation is with; the Mac's default agent isn't known here. */
+fun automationAgentAddressed(agent: String): String =
+    if (agent.isEmpty()) "the agent" else agentName(agent)
+
 private fun agentName(agent: String): String = when (agent) {
     "" -> "Default"
     "claude" -> "Claude"

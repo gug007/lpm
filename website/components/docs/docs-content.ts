@@ -20,12 +20,16 @@ import { ConceptsGuide } from "./concepts-guide";
 import { AccountsGuide } from "./guides/accounts-guide";
 import { AgentsGuide } from "./guides/agents-guide";
 import { AutomationsGuide } from "./guides/automations-guide";
+import { BrowserTabGuide } from "./guides/browser-tab-guide";
+import { ChatViewGuide } from "./guides/chat-view-guide";
 import { ComputersGuide } from "./guides/computers-guide";
 import { ConductorGuide } from "./guides/conductor-guide";
 import { CopiesGuide } from "./guides/copies-guide";
 import { PhoneGuide } from "./guides/phone-guide";
 import { QuickstartGuide } from "./guides/quickstart-guide";
 import { ReviewGuide } from "./guides/review-guide";
+import { TalkGuide } from "./guides/talk-guide";
+import { TodosGuide } from "./guides/todos-guide";
 import { InstallGuide } from "./install-guide";
 import { ShortcutsReference } from "./shortcuts-reference";
 
@@ -37,8 +41,12 @@ export const DOCS_CONTENT: Record<DocsSlug, ComponentType> = {
   editor: EditorSection,
   "move-from-conductor": ConductorGuide,
   agents: AgentsGuide,
+  "chat-view": ChatViewGuide,
+  "todos-and-board": TodosGuide,
+  talk: TalkGuide,
   "copies-and-worktrees": CopiesGuide,
   "review-and-git": ReviewGuide,
+  "browser-tab": BrowserTabGuide,
   automations: AutomationsGuide,
   "accounts-and-usage": AccountsGuide,
   "other-computers": ComputersGuide,

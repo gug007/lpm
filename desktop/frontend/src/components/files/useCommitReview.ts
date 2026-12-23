@@ -7,6 +7,8 @@ import type { ChangedFile } from "./useChangedFiles";
 // rail stays on the changes and every row carries the commit checkbox.
 export interface CommitReview {
   selected: Set<string>;
+  /** The selected files that go in with only some of their changes. */
+  partial: ReadonlySet<string>;
   onSetSelection: (paths: string[], select: boolean) => void;
   onClose: () => void;
   // The dialog's layer, for the confirmations the pane raises over it.
@@ -36,10 +38,11 @@ export function useCommitReview(
 
   const paths = useMemo(() => files.map((f) => f.path), [files]);
   const selected = review?.selected;
+  const partial = review?.partial;
   const onSetSelection = review?.onSetSelection;
   const checks = useMemo(
-    () => (selected ? selectionChecks(paths, selected) : undefined),
-    [paths, selected],
+    () => (selected ? selectionChecks(paths, selected, partial) : undefined),
+    [paths, selected, partial],
   );
   const onCheck = useCallback(
     (item: Item, select: boolean) =>

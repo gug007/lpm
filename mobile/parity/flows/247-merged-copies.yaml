@@ -1,0 +1,84 @@
+# The offer at the end of the projects list once a copy's pull request has merged. A
+# copy of storefront gets a pull request the Mac merges once its checks pass; the list
+# then says "1 copy of storefront is merged.", Remove asks first as a row's own does,
+# and the copy leaves the list.
+appId: cx.lpm.mobile
+name: 247-merged-copies
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- tapOn: "Create 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-2"
+    timeout: 8000
+- tapOn: "storefront-2"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Pull"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Auto Create PR.*"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Auto Create PR.*"
+- extendedWaitUntil:
+    visible: "Pull request created"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Merge When Checks Pass"
+    direction: DOWN
+- tapOn: "Merge When Checks Pass"
+- extendedWaitUntil:
+    visible: "Merged #42.*"
+    timeout: 40000
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "api-gateway"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Remove 1 copy"
+- assertVisible: "1 copy of storefront is merged."
+- assertVisible: "Not now"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-offer
+- tapOn: "Remove 1 copy"
+- extendedWaitUntil:
+    visible: "Remove duplicate?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-confirm
+- tapOn: "Remove"
+- extendedWaitUntil:
+    notVisible: "1 copy of storefront is merged."
+    timeout: 5000
+- assertNotVisible: "storefront-2"
+- takeScreenshot: 3-removed

@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// A pull request's files as GitHub has them, every line its own row: tap one to
-/// leave a note under it, which goes with your review. A file's header folds it.
+/// leave a note under it, which goes with your review. A file's header folds it, and
+/// marking it viewed folds it away until it changes.
 struct PrFilesScreen: View {
     @Environment(AppModel.self) private var model
     let key: PrKey
     let title: String
 
-    @State private var folded: Set<String> = []
+    @State private var folds: [String: Bool] = [:]
     @State private var editing: PrNoteTarget?
 
     private var store: PrReviewStore { model.prReview }
@@ -21,11 +22,22 @@ struct PrFilesScreen: View {
                 }
                 ForEach(files) { file in
                     Section {
-                        if !folded.contains(file.path) { content(file) }
+                        if !isFolded(file) { content(file) }
                     } header: {
-                        PrFileHeader(file: file, notes: notes(file.path).count, folded: folded.contains(file.path)) {
-                            withAnimation { toggle(file.path) }
-                        }
+                        PrFileHeader(
+                            file: file,
+                            notes: notes(file.path).count,
+                            folded: isFolded(file),
+                            viewed: store.isViewed(key, file),
+                            changedSinceViewed: store.changedSinceViewed(key, file),
+                            onToggle: { withAnimation { folds[file.path] = !isFolded(file) } },
+                            onToggleViewed: {
+                                withAnimation {
+                                    folds[file.path] = nil
+                                    store.toggleViewed(key, file)
+                                }
+                            }
+                        )
                     }
                 }
             } else if let error = store.filesErrors[key] {
@@ -49,7 +61,11 @@ struct PrFilesScreen: View {
     @ViewBuilder
     private func content(_ file: PrFile) -> some View {
         if file.binary {
-            note("doc.badge.gearshape", "Binary file")
+            BinaryFileRow(picture: ChangedPicture(project: key.project, path: file.path, status: file.status,
+                                                  oldPath: file.previousPath, review: .pr(key.number),
+                                                  stamp: store.filesCommit[key] ?? ""))
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
         } else if file.tooBig {
             note("scissors", "This diff is too big to show here. Open the pull request on GitHub to read it.")
         } else if file.diff.isEmpty {
@@ -100,8 +116,8 @@ struct PrFilesScreen: View {
         (store.notes[key] ?? []).filter { $0.path == path }
     }
 
-    private func toggle(_ path: String) {
-        if folded.remove(path) == nil { folded.insert(path) }
+    private func isFolded(_ file: PrFile) -> Bool {
+        folds[file.path] ?? store.isViewed(key, file)
     }
 
     private func note(_ icon: String, _ text: String) -> some View {

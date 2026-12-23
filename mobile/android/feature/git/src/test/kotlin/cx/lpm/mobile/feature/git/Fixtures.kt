@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.git.data.DiffGapsStore
@@ -20,7 +21,8 @@ val ReviewStores: Set<SessionStore.Factory> =
         SessionStore.Factory(::ReviewCommentsStore),
         SessionStore.Factory(::DiffGapsStore),
         SessionStore.Factory(::GitExtrasStore),
-        SessionStore.Factory(::GitChecksStore)
+        SessionStore.Factory(::GitChecksStore),
+        SessionStore.Factory(::MergedCopiesStore)
     )
 
 /** A session in Demo Mode, where `storefront` has four uncommitted changes. */

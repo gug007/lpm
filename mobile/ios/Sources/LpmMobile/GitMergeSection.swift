@@ -20,12 +20,14 @@ struct GitMergeSection: View {
         methods.first { $0.rawValue == methodRaw } ?? methods.first ?? .squash
     }
     private var merging: Bool { store.merging.contains(project) }
+    /// The agent keeping its checks green, while Keep fixing until green runs.
+    private var fixer: String? { store.loops[project].flatMap { $0.running ? $0.agent : nil } }
 
     var body: some View {
         if store.canMerge, store.merged[project] == nil, let pr = checks.pr, let status = checks.mergeStatus {
             Section {
                 if let watch = armed(pr) {
-                    ArmedMergeRow(text: watch.armedText(base: baseName, site: pr.site)
+                    ArmedMergeRow(text: watch.armedText(base: baseName, site: pr.site, fixer: fixer)
                                   + (closable ? " You can close this sheet." : ""))
                     cancelButton
                 } else {

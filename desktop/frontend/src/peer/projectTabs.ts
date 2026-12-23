@@ -1,3 +1,4 @@
+import { savedTabSession } from "../boardCardSession";
 import { reportingPanes } from "../openAgents";
 import { pastTabNamesFor } from "../pastTabNames";
 import { pinnedAgentTabsOf } from "../sidebarPinnedAgents";
@@ -31,6 +32,7 @@ function tabsOf(project: ProjectInfo): ProjectTab[] {
         ended: false,
         pinned: running.get(id)?.pinned === true,
         reports: running.get(id)?.reports === true,
+        session: savedTabSession(project.name, id),
       }));
     const { tabs } = pinnedAgentTabsOf(project.name, undefined);
     return [...kept, ...tabs.map((t) => ({ ...t, pinned: true }))];
@@ -46,6 +48,7 @@ function tabsOf(project: ProjectInfo): ProjectTab[] {
       ended: t.ended === true,
       pinned: t.pinned === true,
       reports: t.reports === true,
+      session: t.chat ?? null,
     }));
 }
 

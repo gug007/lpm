@@ -80,8 +80,15 @@ struct LiveSnapshot: Codable, Equatable {
     var agents: [Agent]
     /// When the Mac sent it, in millis; nil on the app's own reading.
     var ts: Int?
+    /// When the app read it off the live Mac, in millis; nil on the Mac's own update.
+    var readAt: Int?
 
     var lead: Agent? { agents.first }
+
+    /// When the Mac was last heard from.
+    var heardAt: Date? {
+        (ts ?? readAt).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+    }
 
     init(live: Bool, waiting: Int, working: Int, agents: [Agent]) {
         self.live = live
@@ -97,13 +104,21 @@ struct LiveSnapshot: Codable, Equatable {
         working = try c.decodeIfPresent(Int.self, forKey: .working) ?? 0
         agents = try c.decodeIfPresent([Agent].self, forKey: .agents) ?? []
         ts = try c.decodeIfPresent(Int.self, forKey: .ts)
+        readAt = try c.decodeIfPresent(Int.self, forKey: .readAt)
     }
 
     static func open(blob: String) -> LiveSnapshot? {
         PushPayload.plaintext(blob: blob).flatMap { try? JSONDecoder().decode(LiveSnapshot.self, from: $0) }
     }
 
-    func sealed() -> String? {
-        (try? JSONEncoder().encode(self)).flatMap(PushPayload.seal)
+    /// The app's own reading, sealed as the Mac seals its updates.
+    func sealed(readAt date: Date) -> String? {
+        (try? JSONEncoder().encode(read(at: date))).flatMap(PushPayload.seal)
+    }
+
+    func read(at date: Date) -> LiveSnapshot {
+        var read = self
+        read.readAt = Int(date.timeIntervalSince1970 * 1000)
+        return read
     }
 }

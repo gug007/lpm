@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { interactiveSessions } from "../components/InteractivePane";
 import { placeCaretAtEnd } from "../components/composerEditor";
+import { openedToReply } from "../store/composerDrafts";
 
 // How long the input must sit untouched before focus leaves it: keys still on
 // their way in would land in the agent's question instead, where ↵ picks the
@@ -48,6 +49,7 @@ export function useAgentAskFocus({ terminalId, asking, shown, drafting, input, f
   useEffect(() => {
     const was = wasActive.current;
     wasActive.current = active;
+    if (active && openedToReply(terminalId)) return;
     if (active) {
       let timer: number | undefined;
       const handOff = () => {

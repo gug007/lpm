@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.client.requestGitChecksRerun
 import cx.lpm.mobile.core.data.client.requestGitMergePr
 import cx.lpm.mobile.core.data.client.requestGitMergePrCancel
 import cx.lpm.mobile.core.data.client.requestGitMergePrWhenReady
+import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.review.noteWin
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -308,6 +309,7 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
         session.noteWin()
         if (project in state.value.results) load(project)
         session.store<GitStore>().load(project)
+        session.store<MergedCopiesStore>().ask(fresh = project)
     }
 }
 

@@ -173,6 +173,9 @@ extension DemoServer {
                 if self.world.projects[idx].activeProfile == previous {
                     self.world.projects[idx].activeProfile = name
                 }
+                if self.world.projects[idx].lastProfile == previous {
+                    self.world.projects[idx].lastProfile = name
+                }
             }
             if let pi = self.world.projects[idx].profiles.firstIndex(where: { $0.name == name }) {
                 self.world.projects[idx].profiles[pi].services = services
@@ -196,6 +199,9 @@ extension DemoServer {
             self.world.projects[idx].profiles.removeAll { $0.name == name }
             if self.world.projects[idx].activeProfile == name {
                 self.world.projects[idx].activeProfile = ""
+            }
+            if self.world.projects[idx].lastProfile == name {
+                self.world.projects[idx].lastProfile = ""
             }
             self.reflowProjectLayer(project)
             self.pushAfter(0.3, ["t": "deleteProfile", "ok": true, "project": project, "name": name])

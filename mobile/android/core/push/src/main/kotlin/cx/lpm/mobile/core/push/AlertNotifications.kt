@@ -340,8 +340,10 @@ internal const val TELL_WHEN_CHANNEL = "tell-when"
 
 internal const val SHARES_CHANNEL = "shares"
 
+internal const val PROMPTS_CHANNEL = "prompts"
+
 /** A notification in the Mac's words; a tap opens `target` there, or [project]. */
-private fun Context.macNotification(
+internal fun Context.macNotification(
     serverId: String?,
     target: String,
     title: String,

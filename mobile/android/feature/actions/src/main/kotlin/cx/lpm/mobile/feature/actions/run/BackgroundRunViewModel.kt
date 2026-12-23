@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionsState
 import cx.lpm.mobile.core.data.actions.ActionsStore
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.tellwhen.TellWhenState
 import cx.lpm.mobile.core.data.tellwhen.TellWhenStore
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TestReport
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -27,7 +30,13 @@ data class BackgroundRunUiState(
     /** Tell Me When It Finishes shows, once the Mac has the run to wait on. */
     val tells: Boolean = false,
     /** The Mac will tell when it ends. */
-    val told: Boolean = false
+    val told: Boolean = false,
+    /** What its tests came to, once it ended, when it ran some. */
+    val tests: TestReport? = null,
+    /** The tab [tests] opens on. */
+    val openingTab: TestReport.Tab = TestReport.Tab.Output,
+    /** False for an SSH project: its files are on another machine. */
+    val opensFiles: Boolean = false
 )
 
 /** One background run's live output (iOS `BackgroundRunSheet`), polled while it runs. */
@@ -41,11 +50,13 @@ class BackgroundRunViewModel @AssistedInject constructor(
     private val session: MacSession? = sessions[sessionKey]
     private val store: ActionsStore? = session?.store()
     private val tellWhen: TellWhenStore? = session?.store()
+    private val projects: ProjectsStore? = session?.store()
 
     val uiState: StateFlow<BackgroundRunUiState> = combine(
         store?.state ?: flowOf(ActionsState()),
-        tellWhen?.state ?: flowOf(TellWhenState())
-    ) { s, tells ->
+        tellWhen?.state ?: flowOf(TellWhenState()),
+        projects?.state ?: flowOf(null)
+    ) { s, tells, projects ->
         val output = s.outputs[runId]
         val running = s.isRunning(runId)
         BackgroundRunUiState(
@@ -53,7 +64,10 @@ class BackgroundRunViewModel @AssistedInject constructor(
             status = RunStatus.of(s, runId),
             running = running,
             tells = tells.available && running && output?.running == true,
-            told = tells.isArmed(runId)
+            told = tells.isArmed(runId),
+            tests = output?.tests,
+            openingTab = output?.tests?.openingTab(output.success) ?: TestReport.Tab.Output,
+            opensFiles = projects?.project(project)?.isRemote != true
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BackgroundRunUiState())
@@ -77,6 +91,14 @@ class BackgroundRunViewModel @AssistedInject constructor(
         store.tellAction(project, runId, label)
         return session?.state?.value?.demoMode == false
     }
+
+    /** Where to open a failed test's file. */
+    fun fileOf(failure: TestReport.Failure): FilePreviewKey = FilePreviewKey(
+        project = project,
+        paths = failure.paths(store?.state?.value?.outputs?.get(runId)?.cwd.orEmpty()),
+        line = failure.line ?: 0,
+        session = sessionKey
+    )
 
     fun notificationsDenied() {
         tellWhen?.notificationsDenied()

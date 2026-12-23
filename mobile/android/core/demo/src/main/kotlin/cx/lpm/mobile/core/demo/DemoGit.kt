@@ -54,7 +54,13 @@ internal fun DemoServer.registerGitHandlers() {
                         "Resolve it and commit again."
                 )
             }
-            repo.files = repo.files.filter { it.path !in files }
+            val (left, refusal) = demoCommitParts(
+                project,
+                repo.files.filter { it.path !in files },
+                o.dicts("parts").orEmpty()
+            )
+            if (refusal != null) return@pushAfter gitError("gitCommit", project, refusal)
+            repo.files = left
             repo.ahead += 1
             repo.merge = null
             pushGitChanged(project)
@@ -181,7 +187,8 @@ private fun DemoServer.registerGitBranchHandlers() {
 private fun DemoServer.registerGitDraftHandlers() {
     register("gitGenMessage") { o ->
         val project = o.string("project") ?: return@register
-        val files = o.strings("files") ?: emptyList()
+        val picked = o.dicts("parts").orEmpty().mapNotNull { it.string("path") }
+        val files = o.strings("files").orEmpty() + picked
         pushAfter(1.5) {
             if (world.git[project] == null) return@pushAfter notARepo("gitGenMessage", project)
             mapOf(
@@ -268,7 +275,7 @@ private fun DemoServer.gitSnapshot(project: String): Dict {
     return payload + mapOf("linesAdded" to added, "linesRemoved" to removed)
 }
 
-private fun DemoServer.demoDiff(project: String, path: String): String {
+internal fun DemoServer.demoDiff(project: String, path: String): String {
     val file = world.git[project]?.files?.firstOrNull { it.path == path }
     file?.diff?.takeIf { it.isNotEmpty() }?.let { return it }
     demoCannedDiffs[path]?.let { return it }

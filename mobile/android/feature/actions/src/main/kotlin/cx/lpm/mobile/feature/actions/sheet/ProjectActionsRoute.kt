@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.actions.R
@@ -27,12 +28,14 @@ import cx.lpm.mobile.feature.actions.runafter.RunAfterSheet
 /**
  * The ⚡ sheet wired to its ViewModel. A picked action closes the sheet and is handed
  * to the screen under it once the sheet is gone, since running it may present a
- * sheet of its own.
+ * sheet of its own. [onOpenFile] shows the file of a test that failed in a run an
+ * action's page asked for.
  */
 @Composable
 fun ProjectActionsRoute(
     key: ProjectActionsKey,
     onDismiss: () -> Unit,
+    onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectActionsViewModel =
         hiltViewModel<ProjectActionsViewModel, ProjectActionsViewModel.Factory>(
@@ -100,7 +103,8 @@ fun ProjectActionsRoute(
             project = key.project,
             action = action,
             session = key.session,
-            onDismiss = { popup = null }
+            onDismiss = { popup = null },
+            onOpenFile = onOpenFile
         )
     }
     runAfter?.let { action ->

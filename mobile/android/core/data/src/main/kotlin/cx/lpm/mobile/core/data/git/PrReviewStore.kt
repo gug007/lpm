@@ -50,6 +50,8 @@ data class PrReviewState(
     val filesErrors: Map<PrKey, String> = emptyMap(),
     /** Pull requests whose files a push changed since Files was last opened here. */
     val newCommits: Set<PrKey> = emptySet(),
+    /** The files marked viewed, and what each held then, by path. */
+    val viewed: Map<PrKey, Map<String, String>> = emptyMap(),
     /** Notes on lines and the review being written; kept until it's sent. */
     val notes: Map<PrKey, List<PrLineNote>> = emptyMap(),
     val drafts: Map<PrKey, PrReviewDraft> = emptyMap(),
@@ -67,7 +69,17 @@ data class PrReviewState(
     val updateErrors: Map<PrKey, String> = emptyMap(),
     /** What the last Update Branch did, by project. */
     val updated: Map<String, String> = emptyMap()
-)
+) {
+    fun isViewed(key: PrKey, file: PrFile): Boolean =
+        viewed[key]?.get(file.path) == contents(key, file)
+
+    /** A push changed [file] after it was marked, which took the mark away. */
+    fun changedSinceViewed(key: PrKey, file: PrFile): Boolean =
+        viewed[key]?.containsKey(file.path) == true && !isViewed(key, file)
+
+    internal fun contents(key: PrKey, file: PrFile): String =
+        file.contents ?: filesCommit[key].orEmpty()
+}
 
 /**
  * Reviewing pull requests from the phone (iOS `PrReviewStore`): the ones waiting on you
@@ -154,6 +166,16 @@ class PrReviewStore(private val session: MacSession) : SessionStore {
         if (!available) return
         mutable.update { it.copy(filesErrors = it.filesErrors - key) }
         ask(PR_FILES, key, WRITE_MS)
+    }
+
+    fun toggleViewed(key: PrKey, file: PrFile) = mutable.update { s ->
+        val marks = s.viewed[key].orEmpty()
+        val next = if (s.isViewed(key, file)) {
+            marks - file.path
+        } else {
+            marks + (file.path to s.contents(key, file))
+        }
+        s.copy(viewed = s.viewed + (key to next))
     }
 
     fun openedFiles(key: PrKey) = mutable.update { it.copy(newCommits = it.newCommits - key) }

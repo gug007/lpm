@@ -1,0 +1,54 @@
+[1m============================= test session starts ==============================[0m
+platform darwin -- Python 3.15.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /work/shop
+plugins: xdist-3.9.0
+collected 9 items
+
+sub/test_fixture.py [31mE[0m[31m                                                    [ 11%][0m
+sub/test_ok.py [32m.[0m[32m.[0m[31m                                                        [ 33%][0m
+test_price.py [31mF[0m[32m.[0m[32m.[0m[31mF[0m[33ms[0m[31mF[0m[31m                                                     [100%][0m
+
+==================================== ERRORS ====================================
+[31m[1m________________________ ERROR at setup of test_uses_db ________________________[0m
+
+    [0m[37m@pytest[39;49;00m.fixture[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mdb[39;49;00m():[90m[39;49;00m
+>       [94mraise[39;49;00m [96mRuntimeError[39;49;00m([33m"[39;49;00m[33mno database[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+[1m[31mE       RuntimeError: no database[0m
+
+[1m[31msub/test_fixture.py[0m:4: RuntimeError
+=================================== FAILURES ===================================
+[31m[1m___________________________ TestTotal.test_adds_tax ____________________________[0m
+
+self = <test_price.TestTotal object at 0x10af73b10>
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_adds_tax[39;49;00m([96mself[39;49;00m):[90m[39;49;00m
+>       [94massert[39;49;00m total([94m100[39;49;00m) == [94m210[39;49;00m[90m[39;49;00m
+[1m[31mE       assert 200 == 210[0m
+[1m[31mE        +  where 200 = total(100)[0m
+
+[1m[31mtest_price.py[0m:8: AssertionError
+[31m[1m_________________________________ test_case[2] _________________________________[0m
+
+n = 2
+
+    [0m[37m@pytest[39;49;00m.mark.parametrize([33m"[39;49;00m[33mn[39;49;00m[33m"[39;49;00m, [[94m1[39;49;00m, [94m2[39;49;00m])[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mtest_case[39;49;00m(n):[90m[39;49;00m
+>       [94massert[39;49;00m n != [94m2[39;49;00m, [33m"[39;49;00m[33mtwo is bad[39;49;00m[33m"[39;49;00m[90m[39;49;00m
+[1m[31mE       AssertionError: two is bad[0m
+[1m[31mE       assert 2 != 2[0m
+
+[1m[31mtest_price.py[0m:15: AssertionError
+[31m[1m_________________________________ test_raises __________________________________[0m
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_raises[39;49;00m():[90m[39;49;00m
+>       [94mraise[39;49;00m [96mValueError[39;49;00m([33m"[39;49;00m[33mcard declined[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+[1m[31mE       ValueError: card declined[0m
+
+[1m[31mtest_price.py[0m:22: ValueError
+[36m[1m=========================== short test summary info ============================[0m
+[31mFAILED[0m test_price.py::[1mTestTotal::test_adds_tax[0m - assert 200 == 210
+[31mFAILED[0m test_price.py::[1mtest_case[2][0m - AssertionError: two is bad
+[31mFAILED[0m test_price.py::[1mtest_raises[0m - ValueError: card declined
+[31mERROR[0m sub/test_fixture.py::[1mtest_uses_db[0m - RuntimeError: no database
+[31m=============== [31m[1m3 failed[0m, [32m4 passed[0m, [33m1 skipped[0m, [31m[1m1 error[0m[31m in 0.05s[0m[31m ================[0m

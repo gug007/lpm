@@ -1,0 +1,28 @@
+# Changes reviews the last turn an agent took too: "Last Turn" lists only the files
+# Claude changed in it, each with its diff, read only.
+appId: cx.lpm.mobile
+name: 249-last-turn
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 10000
+- tapOn: "Changes.*4 files.*"
+- extendedWaitUntil:
+    visible: "Last Turn"
+    timeout: 15000
+- tapOn: "Last Turn"
+- extendedWaitUntil:
+    visible: "Claude Code’s turn, 12m ago"
+    timeout: 10000
+- assertVisible: "Last Turn · 2"
+- assertNotVisible: "Commit.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-last-turn
+- tapOn: "Uncommitted"
+- extendedWaitUntil:
+    visible: "Commit 4 files"
+    timeout: 5000

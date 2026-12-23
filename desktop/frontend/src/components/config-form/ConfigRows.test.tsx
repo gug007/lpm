@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+import { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import YAML from "yaml";
+import { VisualConfigEditor } from "../VisualConfigEditor";
+
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
+vi.mock("../../hooks/useClaudeAccountsOf", () => ({
+  useClaudeAccountsOf: () => ({ accounts: [], statuses: {}, usage: {}, pool: null }),
+}));
+vi.mock("../../store/claudeAccountPin", () => ({ openClaudeAccountSettings: vi.fn() }));
+
+const FILE = `name: shop
+services:
+  web:
+    cmd: pnpm dev
+    env:
+      API: https://api.test
+    reuse: true
+  worker: pnpm worker
+actions:
+  deploy:
+    cmd: ./deploy.sh
+    inputs:
+      stage:
+        label: Stage
+        type: radio
+        options: [staging, prod]
+`;
+
+let container: HTMLDivElement;
+let root: Root;
+let file: string;
+let setFile: (yaml: string) => void;
+let writes: number;
+
+function Editor() {
+  const [content, setContent] = useState(FILE);
+  file = content;
+  setFile = setContent;
+  const onChange = (yaml: string) => {
+    writes += 1;
+    setContent(yaml);
+  };
+  return <VisualConfigEditor projectName="shop" content={content} onChange={onChange} onEditYaml={() => {}} />;
+}
+
+const config = () => YAML.parse(file);
+const button = (text: string) =>
+  [...container.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(text))!;
+const click = (el: HTMLElement) => act(async () => el.click());
+const inputs = (placeholder: string) => [
+  ...container.querySelectorAll<HTMLInputElement>(`input[placeholder="${placeholder}"]`),
+];
+const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+const change = (el: HTMLInputElement, value: string) =>
+  act(async () => {
+    setValue.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+// A key at a time, as someone types it.
+const type = async (find: () => HTMLInputElement, text: string) => {
+  for (let i = 1; i <= text.length; i++) await change(find(), text.slice(0, i));
+};
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  writes = 0;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(<Editor />));
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+describe("variables in the Config form", () => {
+  it("adds an empty row with the cursor in it, and leaves the file alone until it has a name", async () => {
+    await click(button("worker"));
+    await click(button("Add variable"));
+    expect(inputs("KEY")).toHaveLength(1);
+    expect(document.activeElement).toBe(inputs("KEY")[0]);
+    expect(writes).toBe(0);
+    await type(() => inputs("KEY")[0], "PORT");
+    await type(() => inputs("value")[0], "3000");
+    expect(config().services.worker).toEqual({ cmd: "pnpm worker", env: { PORT: "3000" } });
+  });
+
+  it("keeps a variable whose name passes through one that exists", async () => {
+    await click(button("web"));
+    await click(button("Add variable"));
+    await type(() => inputs("KEY")[1], "API");
+    expect(container.textContent).toContain("Not saved: “API” is already used above.");
+    expect(config().services.web.env).toEqual({ API: "https://api.test" });
+    await change(inputs("KEY")[1], "API_KEY");
+    expect(container.textContent).not.toContain("Not saved");
+    expect(config().services.web.env).toEqual({ API: "https://api.test", API_KEY: "" });
+  });
+
+  it("keeps the value while the name is cleared and typed again", async () => {
+    await click(button("web"));
+    await change(inputs("KEY")[0], "");
+    expect(inputs("value")[0].value).toBe("https://api.test");
+    expect(container.textContent).toContain("Not saved until it has a name.");
+    expect(config().services.web.env).toBeUndefined();
+    await type(() => inputs("KEY")[0], "URL");
+    expect(config().services.web.env).toEqual({ URL: "https://api.test" });
+  });
+
+  it("reads the file again when it changes elsewhere", async () => {
+    await click(button("web"));
+    await click(button("Add variable"));
+    await type(() => inputs("KEY")[1], "MODE");
+    await act(async () => setFile(FILE));
+    expect(inputs("KEY").map((i) => i.value)).toEqual(["API"]);
+  });
+});
+
+describe("other named rows in the Config form", () => {
+  it("adds an input prompt, and keeps what the form doesn't show of one being renamed", async () => {
+    await click(button("deploy"));
+    await click(button("Add input"));
+    expect(inputs("key")).toHaveLength(2);
+    expect(writes).toBe(0);
+    await change(inputs("key")[0], "");
+    await type(() => inputs("key")[0], "target");
+    expect(config().actions.deploy.inputs).toEqual({
+      target: { label: "Stage", type: "radio", options: ["staging", "prod"] },
+    });
+  });
+
+  it("keeps a service while its name is cleared, or matches another", async () => {
+    await click(button("web"));
+    await change(inputs("frontend")[0], "");
+    expect(container.textContent).toContain("Not saved until it has a name.");
+    await type(() => inputs("frontend")[0], "worker");
+    expect(config().services.worker).toEqual({ cmd: "pnpm dev", env: { API: "https://api.test" }, reuse: true });
+    await change(inputs("frontend")[0], "site");
+    expect(Object.keys(config().services)).toEqual(["site", "worker"]);
+    expect(config().services.worker).toBe("pnpm worker");
+    expect(config().services.site.reuse).toBe(true);
+  });
+});

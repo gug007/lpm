@@ -2,7 +2,9 @@ package cx.lpm.mobile.feature.git.review
 
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.data.git.commitWithoutHooks
+import cx.lpm.mobile.feature.git.data.ReviewDraftsStore
 
 /**
  * The commit sheet's answers to a git hook that stopped the commit (the desktop's
@@ -13,20 +15,24 @@ class CommitHookCheck internal constructor(
     private val project: String,
     private val git: GitStore?,
     private val extras: GitExtrasStore?,
-    private val asked: () -> Pair<String, List<String>>
+    private val drafts: ReviewDraftsStore?,
+    private val asked: () -> PendingCommit
 ) {
     /**
      * Try Again: the stopped commit as it was asked for, files a formatter rewrote
      * going in with it, through the look for secrets as the sheet's own Commit is.
      */
-    fun retry() {
-        val stopped = git?.state?.value?.stoppedCommits?.get(project) ?: return
-        git.dismissHookFailure(project)
-        extras?.commit(project, stopped.message, stopped.files, stopped.push)
-    }
+    fun retry() = again { extras?.commit(project, it) }
 
-    fun commitWithoutHooks() {
-        git?.commitWithoutHooks(project)
+    fun commitWithoutHooks() = again { git?.commitWithoutHooks(project) }
+
+    /** One whose ticks were lost goes back to the form, which says so. */
+    private fun again(commit: (PendingCommit) -> Unit) {
+        drafts?.whenPicksRead(project) {
+            val stopped = git?.state?.value?.stoppedCommits?.get(project)
+            git?.dismissHookFailure(project)
+            stopped?.let(commit)
+        }
     }
 
     fun dismiss() {
@@ -37,8 +43,8 @@ class CommitHookCheck internal constructor(
     fun prompt(): String? {
         val s = git?.state?.value ?: return null
         val failure = s.hookFailures[project] ?: return null
-        val stopped = s.stoppedCommits[project]
-        val (message, files) = asked()
-        return failure.prompt(stopped?.message ?: message, stopped?.files ?: files)
+        val commit = s.stoppedCommits[project] ?: asked()
+        val partial = commit.picks.filter { it.leavesSome }.map { it.path }
+        return failure.prompt(commit.message, commit.paths, partial)
     }
 }

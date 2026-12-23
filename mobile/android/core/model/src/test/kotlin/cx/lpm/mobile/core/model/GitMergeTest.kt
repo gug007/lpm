@@ -177,6 +177,10 @@ class GitMergeTest {
             "Squash and merge once the running checks pass. Stops if a check fails.",
             plain.armedText("main", "GitHub")
         )
+        assertEquals(
+            "Squash and merge once the running checks pass. Claude Code fixes a check that fails.",
+            plain.armedText("main", "GitHub", fixer = "Claude Code")
+        )
         assertNull(GitMergeWatch.parse(null))
         assertNull(
             GitMergeWatch.parse(Json.parseToJsonElement("""{ "title": "x" }""") as JsonObject)

@@ -1,9 +1,11 @@
 //! Pull requests waiting on the review of whoever `gh` is signed in as, for the
 //! phone: the list, one of them with its reviewers and discussion, and its
 //! files' diffs, which need no checkout of its branch.
+use crate::pr_inbox_stacks::in_stacks;
 use crate::pull_request::{checks_from_rollup, gh_out, PrCheck};
 use crate::pull_request_approval::reviewer;
 use crate::pull_request_review::{discussion_on, line_comments, PullRequestDiscussion};
+use crate::pull_stacks::StackPlace;
 use crate::ttl_cache::TtlCache;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -55,10 +57,14 @@ pub struct WaitingPr {
     pub is_draft: bool,
     /// "pass", "fail", "pending", or "none" without checks.
     pub checks: &'static str,
+    /// Where it stands among the open ones built on one another.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stack: Option<StackPlace>,
 }
 
 /// The open pull requests in this repository whose review is asked of the
-/// signed-in person, or of a team they're on; newest activity first.
+/// signed-in person, or of a team they're on; newest activity first, but one
+/// built on another after it.
 pub fn review_requests(cwd: &str) -> Result<Vec<WaitingPr>, String> {
     let json = gh_out(
         cwd,
@@ -75,10 +81,14 @@ pub fn review_requests(cwd: &str) -> Result<Vec<WaitingPr>, String> {
             LIST_FIELDS,
         ],
     )?;
-    parse_list(&json)
+    let waiting = parse_list(&json)?;
+    if waiting.is_empty() {
+        return Ok(waiting);
+    }
+    Ok(in_stacks(cwd, waiting))
 }
 
-fn parse_list(json: &str) -> Result<Vec<WaitingPr>, String> {
+pub(crate) fn parse_list(json: &str) -> Result<Vec<WaitingPr>, String> {
     let listed: Vec<GhListed> = serde_json::from_str(json).map_err(|e| e.to_string())?;
     Ok(listed
         .into_iter()
@@ -91,6 +101,7 @@ fn parse_list(json: &str) -> Result<Vec<WaitingPr>, String> {
             deletions: p.deletions,
             changed_files: p.changed_files,
             is_draft: p.is_draft,
+            stack: None,
         })
         .collect())
 }
@@ -273,6 +284,8 @@ struct GhFile {
     #[serde(default)]
     deletions: u64,
     patch: Option<String>,
+    /// The file's blob: the same until its text changes.
+    sha: Option<String>,
     /// Ends in `?ref=<commit>`: the one the diff was made from.
     #[serde(default)]
     contents_url: String,
@@ -294,6 +307,9 @@ pub struct PrFile {
     pub truncated: bool,
     /// GitHub, or this reply, left its diff out for size.
     pub too_big: bool,
+    /// Names what the file holds, so a Viewed mark goes once that changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contents: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -367,6 +383,7 @@ fn parse_files(json: &str) -> Result<PrFiles, String> {
                 deletions: f.deletions,
                 diff,
                 truncated,
+                contents: f.sha.filter(|sha| !sha.is_empty()),
             }
         })
         .collect();

@@ -31,15 +31,26 @@ class DemoActionsTest {
 
         demo.advance(2.5)
         assertEquals(
-            "$ go test ./...\nok  api-gateway/internal/auth  0.31s\nok  api-gateway/internal/routes  0.58s\n",
+            "$ go test ./...\nok  api-gateway/internal/auth  0.31s\n" +
+                "--- FAIL: TestSearchLimit (0.02s)\n" +
+                "    search_test.go:21: got status 200 on request 61, want 429\n" +
+                "FAIL\nFAIL  api-gateway/internal/routes  0.58s\n",
             demo.poll("run-1").string("text")
         )
+        assertEquals(false, demo.poll("run-1").containsKey("tests"))
 
         demo.advance(3.5)
         val done = demo.poll("run-1")
         assertEquals(false, done.bool("running"))
-        assertEquals(true, done.bool("success"))
-        assertTrue(done.string("text")!!.endsWith("ok  api-gateway/cmd/server  0.22s\nPASS\n"))
+        assertEquals(false, done.bool("success"))
+        assertEquals("exit status 1", done.string("error"))
+        assertTrue(done.string("text")!!.endsWith("ok  api-gateway/cmd/server  0.22s\nFAIL\n"))
+        val tests = done.sub("tests")
+        assertEquals("1 failed", tests.string("failedLabel"))
+        val failure = tests.dictList("failures").single()
+        val line = demoFileContent("api-gateway", failure.string("file")!!)
+            .lines()[failure.int("line")!! - 1]
+        assertTrue(line, "got status %d on request %d, want %d" in line)
 
         val runs = demo.request(
             "backgroundRuns",
@@ -48,6 +59,7 @@ class DemoActionsTest {
             .dictList("runs")
         assertEquals(listOf("run-1"), runs.map { it.string("runId") })
         assertEquals(false, runs.single().containsKey("text"))
+        assertEquals(false, runs.single().containsKey("tests"))
 
         demo.advance(301.0)
         assertEquals(false, demo.poll("run-1").bool("found"))

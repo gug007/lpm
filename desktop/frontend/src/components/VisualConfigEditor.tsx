@@ -1,11 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Layers, Play, Plus, SquareTerminal, Zap } from "lucide-react";
 import { AddNewPicker, type NewItemType } from "./AddNewPicker";
+import { useConfigForm } from "../hooks/useConfigForm";
 import { uniqueKey } from "../uniqueKey";
 import {
-  parseYaml,
-  serializeToYaml,
-  type ConfigForm,
+  nameProblem,
   type ServiceEntry,
   type ActionEntry,
   type TerminalEntry,
@@ -20,6 +19,7 @@ import { ConfigField } from "./config-form/ConfigField";
 import { ConfigFormUnavailable } from "./config-form/ConfigFormUnavailable";
 import { ConfigInput } from "./config-form/ConfigInput";
 import { ConfigInputsEditor } from "./config-form/ConfigInputsEditor";
+import { ConfigNameNote } from "./config-form/ConfigNameNote";
 import { ConfigRow } from "./config-form/ConfigRow";
 import { ConfigSection } from "./config-form/ConfigSection";
 import { ConfigSelect } from "./config-form/ConfigSelect";
@@ -52,25 +52,15 @@ export function VisualConfigEditor({
   onEditYaml,
   isRemote = false,
 }: VisualConfigEditorProps) {
-  const parsed = useMemo(() => {
-    try {
-      return { form: parseYaml(content), error: "" };
-    } catch (error) {
-      return {
-        form: null,
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-  }, [content]);
+  const open = useConfigForm(content, onChange);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Open rows by section and position: a row added at its section's end
   // takes the next position, and no row elsewhere moves.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  if (!parsed.form) return <ConfigFormUnavailable error={parsed.error} onEditYaml={onEditYaml} />;
+  if (!open.form) return <ConfigFormUnavailable error={open.error} onEditYaml={onEditYaml} />;
 
-  const form = parsed.form;
-  const update = (patch: Partial<ConfigForm>) => onChange(serializeToYaml({ ...form, ...patch }, content));
+  const { form, update } = open;
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -144,6 +134,7 @@ export function VisualConfigEditor({
               >
                 <ConfigField label="Name (key)">
                   <ConfigInput value={svc.key} onChange={(v) => updateService(i, { key: v })} placeholder="frontend" />
+                  <ConfigNameNote problem={nameProblem(form.services.map((r) => r.key), i)} name={svc.key} />
                 </ConfigField>
                 <ConfigField label="Command">
                   <ConfigInput value={svc.cmd} onChange={(v) => updateService(i, { cmd: v })} placeholder="npm run dev" mono />
@@ -156,7 +147,7 @@ export function VisualConfigEditor({
                     <ConfigInput value={svc.cwd} onChange={(v) => updateService(i, { cwd: v })} placeholder="./frontend" />
                   </ConfigField>
                 </div>
-                <ConfigEnvEditor entries={svc.env} onChange={(v) => updateService(i, { env: v })} />
+                <ConfigEnvEditor projectName={projectName} entries={svc.env} onChange={(v) => updateService(i, { env: v })} />
               </ConfigRow>
             );
           })}
@@ -178,6 +169,7 @@ export function VisualConfigEditor({
               >
                 <ConfigField label="Name (key)">
                   <ConfigInput value={act.key} onChange={(v) => updateAction(i, { key: v })} placeholder="deploy" />
+                  <ConfigNameNote problem={nameProblem(form.actions.map((r) => r.key), i)} name={act.key} />
                 </ConfigField>
                 <ConfigField label="Command">
                   <ConfigInput value={act.cmd} onChange={(v) => updateAction(i, { cmd: v })} placeholder="./deploy.sh" mono />
@@ -209,7 +201,7 @@ export function VisualConfigEditor({
                   </ConfigField>
                 </div>
                 <ConfigToggle checked={act.confirm} onChange={(v) => updateAction(i, { confirm: v })} label="Require confirmation" />
-                <ConfigEnvEditor entries={act.env} onChange={(v) => updateAction(i, { env: v })} />
+                <ConfigEnvEditor projectName={projectName} entries={act.env} onChange={(v) => updateAction(i, { env: v })} />
                 <ConfigInputsEditor entries={act.inputs} onChange={(v) => updateAction(i, { inputs: v })} />
               </ConfigRow>
             );
@@ -238,6 +230,7 @@ export function VisualConfigEditor({
               >
                 <ConfigField label="Name (key)">
                   <ConfigInput value={term.key} onChange={(v) => updateTerminal(i, { key: v })} placeholder="logs" />
+                  <ConfigNameNote problem={nameProblem(form.terminals.map((r) => r.key), i)} name={term.key} />
                 </ConfigField>
                 <ConfigField label="Command">
                   <ConfigInput value={term.cmd} onChange={(v) => updateTerminal(i, { cmd: v })} placeholder="tail -f logs/app.log" mono />
@@ -253,7 +246,7 @@ export function VisualConfigEditor({
                 <ConfigField label="Display">
                   <ConfigDisplaySelect value={term.display} onChange={(v) => updateTerminal(i, { display: v })} />
                 </ConfigField>
-                <ConfigEnvEditor entries={term.env} onChange={(v) => updateTerminal(i, { env: v })} />
+                <ConfigEnvEditor projectName={projectName} entries={term.env} onChange={(v) => updateTerminal(i, { env: v })} />
               </ConfigRow>
             );
           })}
@@ -275,6 +268,7 @@ export function VisualConfigEditor({
               >
                 <ConfigField label="Name (key)">
                   <ConfigInput value={prof.key} onChange={(v) => updateProfile(i, { key: v })} placeholder="backend-only" />
+                  <ConfigNameNote problem={nameProblem(form.profiles.map((r) => r.key), i)} name={prof.key} />
                 </ConfigField>
                 <ConfigField label="Services">
                   {serviceKeys.length > 0 ? (

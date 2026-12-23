@@ -56,7 +56,10 @@ internal val storefrontLog = listOf(
     DemoCommit(
         "9e04bb21d7f3a5c8e6b0d4f2a1c9e7b5d3f8a634", "Fix cart badge count",
         "Co-authored-by: $CODEX", "Sam Lee", "sam@example.com", 1_500, 1, listOf(CODEX),
-        listOf(DemoCommitFile("components/CartBadge.tsx", "modified", 6, 2))
+        listOf(
+            DemoCommitFile("components/CartBadge.tsx", "modified", 6, 2),
+            DemoCommitFile(DemoPictures.CART_ICON, "modified", null, null)
+        )
     ),
     DemoCommit(
         "51c7d3a8f0e2b4c6d9a1e3f5b7c0d2e4f6a8b945", "Bump next to 15.2",
@@ -72,7 +75,7 @@ internal val storefrontLog = listOf(
         listOf(
             DemoCommitFile("lib/rateLimit.ts", "added", 41, 0),
             DemoCommitFile("app/api/routes.ts", "modified", 7, 4),
-            DemoCommitFile("public/cart-icon.png", "added", null, null)
+            DemoCommitFile(DemoPictures.CART_ICON, "added", null, null)
         )
     ),
     DemoCommit(

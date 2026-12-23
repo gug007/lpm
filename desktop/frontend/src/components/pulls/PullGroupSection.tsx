@@ -22,14 +22,15 @@ export function PullGroupSection({ group, projectName, canCheckOut, onRead }: Pu
       >
         <ChevronRight size={12} className={`transition-transform ${open ? "rotate-90" : ""}`} />
         {group.label}
-        <span className="font-normal tabular-nums text-[var(--text-muted)]">{group.pulls.length}</span>
+        <span className="font-normal tabular-nums text-[var(--text-muted)]">{group.rows.length}</span>
       </button>
       {open && (
         <ul>
-          {group.pulls.map((pull) => (
+          {group.rows.map(({ pull, depth }) => (
             <PullRow
               key={pull.number}
               pull={pull}
+              depth={depth}
               projectName={projectName}
               canCheckOut={canCheckOut}
               onRead={onRead}

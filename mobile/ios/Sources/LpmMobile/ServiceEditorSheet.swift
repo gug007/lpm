@@ -273,10 +273,7 @@ struct ServiceEditorSheet: View {
                         .textInputAutocapitalization(.never)
                         .font(.system(.callout, design: .monospaced))
                     Divider()
-                    TextField("value", text: $row.value)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .font(.system(.callout, design: .monospaced))
+                    EnvValueCell(project: project.name, name: row.key, value: $row.value)
                 }
             }
             .onDelete { draft.env.remove(atOffsets: $0) }
@@ -370,6 +367,7 @@ struct ServiceEditorSheet: View {
         d.dependsOn = deps.map { String(describing: $0) }
         d.restart = restartsNow ?? false
         draft = d
+        Task { await model.envSecrets.look(project.name, d.env.map(\.value)) }
     }
 
     // MARK: build & submit

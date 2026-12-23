@@ -3,6 +3,7 @@ import { emitEvent } from "../ipc";
 import type { LocatedPath } from "../../locate";
 import { joinAbs, normalizePath, relTo } from "../../path";
 import { isBinary } from "../seed/sample";
+import { pictureBytes } from "./changedPictures";
 import { demoDirsIn, fileEditCommands } from "./fileEdits";
 import { demoSkillFile } from "./lpmCommands";
 import { projectAt, project, projects, type Project } from "./state";
@@ -123,6 +124,10 @@ export const fileCommands: CommandMap = {
   file_exists: ({ absPath }) => {
     const hit = locate(String(absPath));
     return !!hit && hit.rel in hit.p.files;
+  },
+  notes_read_file_as_input: ({ path }) => {
+    const hit = locate(String(path));
+    return hit && pictureBytes(hit.rel, hit.p.files[hit.rel]);
   },
   write_file: ({ absPath, content }) => {
     write(String(absPath), String(content));

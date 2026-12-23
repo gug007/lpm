@@ -12,6 +12,8 @@ enum DiffLineKind {
         default: return " "
         }
     }
+
+    var changes: Bool { self == .added || self == .removed }
 }
 
 struct DiffLine: Identifiable {
@@ -73,6 +75,8 @@ struct ParsedDiff {
     let blocks: [DiffBlock]
     let addedCount: Int
     let removedCount: Int
+    /// Its separate changes: runs of added and removed lines.
+    let changeCount: Int
 
     init(_ diff: String, ext: String) {
         let base = Self.parse(diff)
@@ -87,6 +91,7 @@ struct ParsedDiff {
         let digits = max(2, String(maxNumber).count)
         addedCount = base.filter { $0.kind == .added }.count
         removedCount = base.filter { $0.kind == .removed }.count
+        changeCount = base.indices.filter { base[$0].kind.changes && ($0 == 0 || !base[$0 - 1].kind.changes) }.count
         blocks = Self.buildBlocks(base: base, fg: fg, emphasis: emphasis, digits: digits)
     }
 

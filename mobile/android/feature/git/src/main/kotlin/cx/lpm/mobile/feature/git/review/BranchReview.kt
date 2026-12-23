@@ -45,7 +45,7 @@ internal fun branchReviewState(
     return ready.copy(
         overlay = overlay,
         loadError = e.branchErrors[project],
-        rows = branch?.let { branchRows(review, it.heading) }.orEmpty(),
+        rows = branch?.let { readOnlyRows(review, it.heading) }.orEmpty(),
         added = review.added,
         removed = review.removed,
         canDiscardFiles = false

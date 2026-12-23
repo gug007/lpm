@@ -237,6 +237,8 @@ export function GlobalTerminalsView({
             startedAt={modals.running.shown.startedAt}
             onClose={modals.running.onClose}
             onRunAgain={modals.running.onRunAgain}
+            failedOnly={modals.running.shown.failedOnly !== undefined}
+            onRunFailed={modals.running.onRunFailed}
           />
         )}
       </div>

@@ -82,6 +82,7 @@ fun ProjectsScreen(
     machineActions: MachineActions = MachineActions(),
     onUndoArchive: () -> Unit = {},
     onCloseTip: (AppTip) -> Unit = {},
+    mergedCopies: (@Composable () -> Unit)? = null,
     talkButton: (@Composable () -> Unit)? = null,
     slots: ProjectsSlots = ProjectsSlots(),
     unreadReplies: Int = 0
@@ -108,7 +109,8 @@ fun ProjectsScreen(
                     machineActions,
                     onCloseTip
                 ),
-                slots = slots
+                slots = slots,
+                mergedCopies = mergedCopies
             )
             if (state.listIsEmpty) {
                 val issue = state.issue
@@ -207,6 +209,7 @@ private fun ProjectsList(
     onRefresh: () -> Unit,
     actions: ListActions,
     slots: ProjectsSlots,
+    mergedCopies: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
@@ -267,6 +270,7 @@ private fun ProjectsList(
                     }
                 }
                 MachineCards(state, actions, edgeRows)
+                mergedCopies?.let { offer -> ListSection { offer() } }
                 if (!state.listIsEmpty) {
                     Spacer(Modifier.weight(1f))
                     slots.usage()

@@ -20,10 +20,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.data.git.GitNotice
+import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.CommitChange
+import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -78,7 +82,10 @@ class GitReviewScreenTest {
                     commitAndPush = { events += "commit and push" }
                 ),
                 secrets = SecretCheck("storefront", null, null),
-                hook = CommitHookCheck("storefront", null, null) { "" to emptyList() },
+                hook = CommitHookCheck("storefront", null, null, null) {
+                    PendingCommit("", emptyList(), push = false)
+                },
+                picking = CommitPicking("storefront", null, null, null, Dispatchers.Unconfined),
                 onDismiss = { events += "dismiss" }
             )
         }
@@ -267,6 +274,43 @@ class GitReviewScreenTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Commit message").assertExists()
         assertEquals(listOf("generate", "select assets/logo.png", "all true"), events)
+    }
+
+    @Test
+    fun aFileInTheCommitInPartSaysSoAndOpensItsChanges() {
+        val pick = CommitPick("src/app.ts", "1", setOf(0), List(2) { CommitChange(it, it) })
+        val inPart = CommitFile(app, true, 1, 1, pick, opens = true)
+        showSheet(loaded().copy(commitFiles = listOf(inPart)))
+        compose.onNodeWithText("Files").performClick()
+        compose.onNodeWithContentDescription("src/app.ts")
+            .assert(hasStateDescription("1 of 2 changes"))
+        compose.onNodeWithText("Select All").assertExists()
+        compose.onNodeWithContentDescription("Choose changes in app.ts").performClick()
+        compose.onNodeWithText("app.ts").assertExists()
+        compose.onNodeWithText("Only the selected files are committed.").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Only the selected files are committed.").assertExists()
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test
+    fun theSheetSaysWhichFilesChangedUnderTheirTicks() {
+        showSheet(loaded().copy(moved = listOf("src/app.ts", "src/b.ts")))
+        compose.onNodeWithText(
+            "src/app.ts and src/b.ts changed. Check which of their changes are ticked."
+        ).assertExists()
+    }
+
+    @Test
+    fun aFileBarSaysHowMuchOfItGoesIn() {
+        val pick = CommitPick("src/app.ts", "1", setOf(0), List(2) { CommitChange(it, it) })
+        val file = ReviewFile(app, null, null, parsed, true, false, false, false, pick = pick)
+        show(loaded().copy(rows = reviewRows(listOf(file), ghCli = true)))
+        compose.onNodeWithText("1 of 2 changes").assertExists()
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Include All Changes").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("select src/app.ts"), events)
     }
 
     @Test

@@ -49,7 +49,7 @@ export function isPeerStartInFlight(slug: string): boolean {
   return startsInFlight.has(slug);
 }
 
-function parseAgentSession(value: unknown): AgentSessionRef | undefined {
+export function parseAgentSession(value: unknown): AgentSessionRef | undefined {
   if (!value || typeof value !== "object") return undefined;
   const s = value as { provider?: unknown; sessionId?: unknown };
   if (!isAgentSessionProvider(s.provider)) return undefined;

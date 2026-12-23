@@ -15,7 +15,10 @@
 // stderr is merged into stdout via dup2(1,2) so lines interleave in write order,
 // matching Go's single os.Pipe (Windows hands both handles one pipe instead).
 use crate::agent_env::AgentEnv;
+use crate::envhand::Place;
+use crate::envsecret;
 use crate::rt::AppHandle;
+use crate::testreport::{Ran, Reader, TestReport};
 use crate::{config, ports};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -47,6 +50,8 @@ struct BackgroundRun {
     running: bool,
     success: bool,
     error: String,
+    tests: Option<TestReport>,
+    cwd: String,
     done_at: i64,
 }
 
@@ -116,6 +121,9 @@ pub struct BgRunSnapshot {
     pub running: bool,
     pub success: bool,
     pub error: String,
+    pub tests: Option<TestReport>,
+    /// The folder it ran in, which its tests' files are named from.
+    pub cwd: String,
 }
 
 fn snapshot(run_id: &str, r: &BackgroundRun) -> BgRunSnapshot {
@@ -128,6 +136,8 @@ fn snapshot(run_id: &str, r: &BackgroundRun) -> BgRunSnapshot {
         running: r.running,
         success: r.success,
         error: r.error.clone(),
+        tests: r.tests.clone(),
+        cwd: r.cwd.clone(),
     }
 }
 
@@ -171,6 +181,9 @@ pub(crate) struct ActionDone {
     pub(crate) success: bool,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) error: String,
+    /// What the run's tests came to, when it ran some.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) tests: Option<TestReport>,
 }
 
 #[derive(Serialize, Clone)]
@@ -182,6 +195,10 @@ struct ActionBgOutput {
 
 pub(crate) struct ActionPlan {
     pub(crate) cmd_str: String,
+    /// The command as it is saved, with this run's answers in it.
+    pub(crate) typed: String,
+    /// What runs in its place: the same, for only the tests that failed.
+    pub(crate) failed_only: Option<String>,
     pub(crate) cwd: String,
     pub(crate) ports: Vec<i64>,
     /// Run the command through the user's interactive login shell (local actions),
@@ -205,6 +222,15 @@ impl ActionPlan {
         self.on_host || (cfg!(windows) && self.login_shell)
     }
 
+    /// What the run printed of its tests, for the card shown once it ends.
+    pub(crate) fn tests(&self, output: Reader) -> Option<TestReport> {
+        output.report(&Ran {
+            cmd: &self.typed,
+            rerun: self.failed_only.as_deref(),
+            folder: &self.cwd,
+        })
+    }
+
     /// A line run on an SSH project's host. The ssh client starts in a local
     /// folder that exists: such a project has no local root.
     pub(crate) fn remote(
@@ -217,6 +243,8 @@ impl ActionPlan {
     ) -> Self {
         Self {
             cmd_str: config::ssh_command_line(ssh, cwd, env, cmd),
+            typed: cmd.to_string(),
+            failed_only: None,
             cwd: config::remote_local_spawn_dir(root),
             ports,
             login_shell: false,
@@ -246,12 +274,15 @@ fn substitute_inputs(a: &mut config::ActionResolved, input_values: &HashMap<Stri
 /// the local script or the remote ssh command line.
 /// `switching` is false for scheduled jobs: they run on the project's fixed
 /// account and never move between accounts.
+/// `failed_only` is the action's command with a test tool's filter after it, as
+/// the run before gave it.
 fn resolve_action_command(
     app: &AppHandle,
     project: &str,
     action: &str,
     input_values: &HashMap<String, String>,
     switching: bool,
+    failed_only: Option<String>,
 ) -> Result<ActionPlan, String> {
     let mut a = config::resolve_action_full(project, action)
         .ok_or_else(|| format!("action {action:?} not found in project {project:?}"))?;
@@ -261,8 +292,18 @@ fn resolve_action_command(
         ));
     }
     substitute_inputs(&mut a, input_values);
+    let typed = a.cmd.clone();
+    if let Some(only) = &failed_only {
+        if !only.starts_with(typed.trim()) {
+            return Err(format!("{action:?} has changed since. Run it again first."));
+        }
+        a.cmd = only.clone();
+    }
 
     let info = config::spawn_info(project)?;
+    let on_host = info.is_remote && a.mode != "sync";
+    let place = Place::of(&info.root, on_host.then_some(&info.ssh));
+    let (env, cmd) = envsecret::for_shell(action, &a.env, &a.cmd, place, envsecret::Read::Now)?;
     if info.is_remote {
         if a.mode == "sync" {
             // Pull the remote into the local cache, run the action there, push
@@ -280,7 +321,9 @@ fn resolve_action_command(
             let app2 = app.clone();
             let project2 = project.to_string();
             return Ok(ActionPlan {
-                cmd_str: config::build_local_script(&a.env, &a.cmd),
+                cmd_str: config::build_local_script(&env, &cmd),
+                typed,
+                failed_only,
                 cwd,
                 ports: a.ports,
                 login_shell: false,
@@ -291,12 +334,16 @@ fn resolve_action_command(
                 on_host: false,
             });
         }
-        Ok(ActionPlan::remote(
-            &info.ssh, &info.root, &a.cwd, &a.env, &a.cmd, a.ports,
-        ))
+        Ok(ActionPlan {
+            typed,
+            failed_only,
+            ..ActionPlan::remote(&info.ssh, &info.root, &a.cwd, &env, &cmd, a.ports)
+        })
     } else {
         Ok(ActionPlan {
-            cmd_str: config::build_local_script(&a.env, &a.cmd),
+            cmd_str: config::build_local_script(&env, &cmd),
+            typed,
+            failed_only,
             cwd: config::resolve_cwd(&info.root, &a.cwd),
             ports: a.ports,
             login_shell: true,
@@ -407,9 +454,17 @@ pub fn run_action(
     action_name: String,
     input_values: HashMap<String, String>,
     run_id: Option<String>,
+    failed_only: Option<String>,
 ) -> Result<(), String> {
     let run_id = run_id.unwrap_or_default();
-    let mut plan = resolve_action_command(&app, &project_name, &action_name, &input_values, true)?;
+    let mut plan = resolve_action_command(
+        &app,
+        &project_name,
+        &action_name,
+        &input_values,
+        true,
+        failed_only,
+    )?;
     ports::format_action_port(&action_name, &plan.ports)?; // pre-check; no spawn on conflict
     let on_exit = plan.on_exit.take();
 
@@ -420,9 +475,11 @@ pub fn run_action(
     std::thread::spawn(move || {
         // lines() drops the trailing '\n' and still yields a final newline-less
         // tail — matches Go bufio.Scanner default.
+        let mut printed = Reader::default();
         for line in output_lines(stdout, no_terminal) {
             match line {
                 Ok(line) => {
+                    printed.line(&line);
                     let run_id = run_id.clone();
                     let _ = app2.emit("action-output", ActionOutput { run_id, line });
                 }
@@ -442,6 +499,7 @@ pub fn run_action(
                 run_id,
                 success,
                 error,
+                tests: plan.tests(printed),
             },
         );
         if let Some(f) = on_exit {
@@ -514,6 +572,8 @@ fn run_background(
                 running: true,
                 success: false,
                 error: String::new(),
+                tests: None,
+                cwd: String::new(),
                 done_at: 0,
             },
         );
@@ -559,7 +619,14 @@ fn run_action_background_inner(
     run_id: &str,
     switching: bool,
 ) -> Result<(), String> {
-    let mut plan = resolve_action_command(app, project_name, action_name, input_values, switching)?;
+    let mut plan = resolve_action_command(
+        app,
+        project_name,
+        action_name,
+        input_values,
+        switching,
+        None,
+    )?;
     ports::format_action_port(action_name, &plan.ports)?;
     let on_exit = plan.on_exit.take();
 
@@ -607,8 +674,10 @@ fn run_action_background_inner(
     // Stream lines so the run toast can preview output live and the phone poll can
     // read the accumulated buffer; keep a bounded tail for the failure message.
     let mut tail: Vec<u8> = Vec::new();
+    let mut printed = Reader::default();
     for line in output_lines(stdout, plan.shell_has_no_terminal()) {
         let Ok(l) = line else { break };
+        printed.line(&l);
         tail.extend_from_slice(l.as_bytes());
         tail.push(b'\n');
         if tail.len() > 4096 {
@@ -625,12 +694,15 @@ fn run_action_background_inner(
         );
     }
     let status = child.wait();
-    let cancelled = background_runs()
-        .lock()
-        .unwrap()
-        .get(run_id)
-        .map(|r| r.cancelled)
-        .unwrap_or(false);
+    let tests = plan.tests(printed);
+    let cancelled = match background_runs().lock().unwrap().get_mut(run_id) {
+        Some(run) => {
+            run.tests = tests.filter(|_| !run.cancelled);
+            run.cwd = plan.cwd.clone();
+            run.cancelled
+        }
+        None => false,
+    };
     let status = status.map_err(|e| e.to_string())?;
     if let Some(f) = on_exit {
         f(); // push the sync mirror regardless of exit status (matches Go)
@@ -675,6 +747,8 @@ mod command_tests {
     fn plan(cwd: &str, login_shell: bool) -> ActionPlan {
         ActionPlan {
             cmd_str: "make 'a b'".into(),
+            typed: "make 'a b'".into(),
+            failed_only: None,
             cwd: cwd.into(),
             ports: Vec::new(),
             login_shell,

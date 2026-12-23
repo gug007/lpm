@@ -122,3 +122,16 @@ fn a_nested_discard_without_a_first_commit_changes_nothing() {
     assert!(git_discard_files(cwd.clone(), vec!["a.md".into()]).is_err());
     assert_eq!(git_changed_files(cwd).len(), 3);
 }
+
+#[test]
+fn a_project_name_goes_back_to_gits() {
+    for (project, git) in [
+        ("apps/web/", "apps/web/src/a.ts"),
+        ("apps/web/", "apps/api/b.ts"),
+        ("apps/web/", "README.md"),
+        ("", "src/a.ts"),
+    ] {
+        let place = Place(project.into());
+        assert_eq!(place.to_top(&place.from_top(git)), git);
+    }
+}

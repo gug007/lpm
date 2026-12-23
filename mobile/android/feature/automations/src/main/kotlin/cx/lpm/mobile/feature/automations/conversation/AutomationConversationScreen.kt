@@ -37,6 +37,7 @@ fun AutomationConversationScreen(
     speechBar: @Composable () -> Unit = {},
     reading: @Composable (MessageUi) -> BlockReading? = { null },
     onUserScroll: () -> Unit = {},
+    onSendCheck: (String) -> Unit = {},
     askCard: @Composable (AutomationAsk) -> Unit = {},
     readAloud: @Composable (MessageUi) -> Unit = {},
     composer: @Composable () -> Unit = {}
@@ -74,6 +75,8 @@ fun AutomationConversationScreen(
                             message = message,
                             reading = reading(message),
                             readAloud = { readAloud(message) },
+                            sending = state.sending,
+                            onSendCheck = onSendCheck,
                             askCard = askCard
                         )
                     }

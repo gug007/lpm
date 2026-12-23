@@ -10,6 +10,9 @@ import cx.lpm.mobile.core.model.runningRunAsks
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationThread
 import cx.lpm.mobile.feature.automations.format.AutomationTone
+import cx.lpm.mobile.feature.automations.format.automationAgentAddressed
+import cx.lpm.mobile.feature.automations.format.automationCheckExit
+import cx.lpm.mobile.feature.automations.format.automationCheckPrompt
 import cx.lpm.mobile.feature.automations.format.automationCurrencyText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
@@ -36,7 +39,9 @@ data class MessageUi(
     val condensed: Boolean,
     val clock: String,
     /** What the run asked the user, with how each ended. */
-    val asks: List<AutomationAsk> = emptyList()
+    val asks: List<AutomationAsk> = emptyList(),
+    /** Why the run's own check of its work failed. */
+    val check: CheckFailureUi? = null
 )
 
 @Immutable
@@ -107,7 +112,14 @@ internal fun AutomationsState.conversationState(
     }
     return AutomationConversationUiState(
         job = job,
-        messages = entries.map { it.message(isRoot = it.at == thread?.root?.at, clock) },
+        messages = entries.map {
+            // A failed check goes back to the agent while it's the last word: once
+            // something followed it, what it said may no longer be so.
+            val answerable = job?.runKind == "prompt" && pendingMessage == null &&
+                it.at == thread?.tail?.at
+            it.message(isRoot = it.at == thread?.root?.at, clock)
+                .copy(check = it.failedCheck(job?.agent.orEmpty(), answerable))
+        },
         pendingMessage = pendingMessage,
         live = liveOutput[key]?.text.orEmpty(),
         sending = pendingMessage != null || job?.running == true || key in pending,
@@ -120,12 +132,25 @@ internal fun AutomationsState.conversationState(
     )
 }
 
+private fun AutomationHistoryEntry.failedCheck(agent: String, answerable: Boolean) =
+    if (!checkFailed) {
+        null
+    } else {
+        CheckFailureUi(
+            command = verifyCommand.trim(),
+            exit = automationCheckExit(this),
+            said = verifyOutput.trim(),
+            agent = automationAgentAddressed(agent),
+            prompt = if (answerable) automationCheckPrompt(this) else null
+        )
+    }
+
 private fun AutomationHistoryEntry.message(isRoot: Boolean, clock: AutomationClock) = MessageUi(
     at = at,
     // An answer to a question shows on the question itself.
     question = if (answerTo.isEmpty()) question else "",
     output = output,
-    quiet = !isRoot && result == "completed",
+    quiet = !isRoot && result == "completed" && !checkFailed,
     label = automationEntryLabel(this),
     tone = automationEntryTone(this),
     ranOn = ranOn.ifEmpty { null }?.let { "on $it" },

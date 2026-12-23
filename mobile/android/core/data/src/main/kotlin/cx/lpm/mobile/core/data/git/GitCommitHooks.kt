@@ -11,19 +11,29 @@ import kotlinx.coroutines.flow.update
  */
 internal class GitCommitHooks(private val mutable: MutableStateFlow<GitState>) {
     /** A commit goes out: the last one's panel goes, and this one is kept. */
-    fun asked(project: String, message: String, files: List<String>) = mutable.update {
-        val stopped = PendingCommit(message, files, push = project in it.commitPushing)
+    fun asked(project: String, pending: PendingCommit) = mutable.update {
         it.copy(
+            commitPushing = if (pending.push) it.commitPushing + project else it.commitPushing,
             hookFailures = it.hookFailures - project,
-            stoppedCommits = it.stoppedCommits + (project to stopped)
+            stoppedCommits = it.stoppedCommits + (project to pending)
         )
     }
+
+    fun replace(project: String, pending: PendingCommit?) = mutable.update {
+        val others = it.stoppedCommits - project
+        it.copy(
+            stoppedCommits = if (pending == null) others else others + (project to pending)
+        )
+    }
+
+    fun failed(project: String) = mutable.update { it.copy(commitStops = it.stopsPlus(project)) }
 
     /** The commit's reply said [hook] stopped it, which its panel now shows. */
     fun stopped(project: String, hook: CommitHookFailure) = mutable.update {
         it.copy(
             commitPushing = it.commitPushing - project,
-            hookFailures = it.hookFailures + (project to hook)
+            hookFailures = it.hookFailures + (project to hook),
+            commitStops = it.stopsPlus(project)
         )
     }
 
@@ -31,14 +41,8 @@ internal class GitCommitHooks(private val mutable: MutableStateFlow<GitState>) {
         mutable.update { it.copy(hookFailures = it.hookFailures - project) }
 }
 
-/** [pending] as it was asked for, pushing after if it was going to. */
-fun GitStore.commit(project: String, pending: PendingCommit, skipHooks: Boolean = false) {
-    if (pending.push) {
-        commitAndPush(project, pending.message, pending.files, skipHooks)
-    } else {
-        commit(project, pending.message, pending.files, skipHooks)
-    }
-}
+private fun GitState.stopsPlus(project: String): Map<String, Int> =
+    commitStops + (project to (commitStops[project] ?: 0) + 1)
 
 /** The hook panel's Commit Without Hooks: the stopped commit again with `--no-verify`. */
 fun GitStore.commitWithoutHooks(project: String) {

@@ -33,6 +33,8 @@ import {
   type FileDiffResult,
   type ReviewMode,
 } from "./reviewSource";
+import { isSourceImage } from "../fileMedia";
+import { isChangedImage } from "./changedImage";
 import { DiffPoolRow, type ConflictResolution } from "./DiffPoolRow";
 import { createDiffRowsStore, DEFAULT_SLOT_HEIGHT, type DiffRowState } from "./diffPoolRows";
 import { attachLineComments } from "./diffLineComments";
@@ -111,6 +113,7 @@ const ANCHOR_HOLD_MS = 1500;
 const contentHeight = (editor: monacoNs.editor.IStandaloneDiffEditor) =>
   Math.max(40, editor.getOriginalEditor().getContentHeight(), editor.getModifiedEditor().getContentHeight());
 
+const NOTHING = () => {};
 const POOL_SIZE = 10;
 // Rows this close to the viewport get an editor...
 const ASSIGN_MARGIN_PX = 500;
@@ -171,6 +174,11 @@ interface MonacoDiffPoolProps {
   onSplitFitsChange?: (fits: boolean) => void;
   // The project whose line comments the diffs take, for its agent.
   commentsFor?: string;
+  // The files ticked off, which fold away, and the ones that changed since they
+  // were. Files can be ticked only with `onToggleViewed`.
+  viewed?: ReadonlySet<string>;
+  changedSinceViewed?: ReadonlySet<string>;
+  onToggleViewed?: (path: string) => void;
   // Holds unsaved edits and the reading position under this key (the Files
   // tab), so a remount of the stack picks them back up.
   holdKey?: string;
@@ -193,6 +201,9 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       onDirtyPathsChange,
       onSplitFitsChange,
       commentsFor,
+      viewed,
+      changedSinceViewed,
+      onToggleViewed,
       holdKey,
     },
     ref,
@@ -266,6 +277,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const filesRef = useRef<ChangedFile[]>(files);
     const commentsForRef = useRef(commentsFor);
     commentsForRef.current = commentsFor;
+    const viewedRef = useRef(viewed);
+    viewedRef.current = viewed;
     const fileByPathRef = useRef<Map<string, ChangedFile>>(new Map());
     const saveRef = useRef<(path: string) => void>(() => {});
     const resolveRef = useRef<(path: string, kind: ConflictResolution) => void>(
@@ -274,6 +287,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     const reconcileRef = useRef<(changedFiles?: string[] | null) => void>(() => {});
     const scheduleFrameRef = useRef<() => void>(() => {});
     const pendingReconcileRef = useRef<Set<string>>(new Set());
+    const readHeadRef = useRef(head);
     // Set while the stack sits in a display:none tab, where every size and the
     // scroll position read 0.
     const hiddenRef = useRef(false);
@@ -342,7 +356,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         if (existing?.fetched) return existing;
         const monaco = monacoRef.current;
         if (!monaco || !poolLiveRef.current) return null;
-        const binary = !!diff.binary;
+        const binary = !!diff.binary || (isChangedImage(path) && !isSourceImage(path));
         const tooLarge = !!diff.tooLarge;
         const noEditor = binary || tooLarge;
         const original = noEditor ? "" : diff.original ?? "";
@@ -877,6 +891,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const consider = (i: number) => {
         const path = filesRef.current[i].path;
         const e = entriesRef.current.get(path);
+        if (viewedRef.current?.has(path)) return;
         if (!e?.binary && !e?.tooLarge && !targets.includes(path)) targets.push(path);
       };
       for (let i = inView?.[0] ?? 0; inView && i <= inView[1] && targets.length < POOL_SIZE; i++) {
@@ -990,12 +1005,23 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       [],
     );
 
+    const toggleViewedRef = useRef(onToggleViewed);
+    toggleViewedRef.current = onToggleViewed;
+    // A file folded away from its middle would leave the screen on whatever
+    // comes after it: go to its top first, so the next file follows.
+    const onToggleViewedRow = useCallback((path: string) => {
+      const c = scrollRef.current;
+      const top = layoutRef.current.top(layoutRef.current.indexOf(path));
+      if (c && !viewedRef.current?.has(path) && top < scrollTopRef.current) moveScroll(c, top);
+      toggleViewedRef.current?.(path);
+    }, []);
+
     // Follow disk for clean buffers and raise a conflict for dirty ones. Only the
     // files backed by an editor (the visible window) are fetched now; the rest
     // are settled when an editor next attaches to them.
     const reconcile = useCallback(async (changedFiles?: string[] | null) => {
-      // With a `head`, both sides are commits, which nothing here changes.
-      if (!activeRef.current || head) return;
+      if (!activeRef.current) return;
+      readHeadRef.current = head;
       const changedSet = Array.isArray(changedFiles)
         ? new Set(changedFiles.map((p) => p.toLowerCase()))
         : null;
@@ -1030,6 +1056,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           projectRoot,
           paths.map(requestFor),
           baseBranch,
+          head,
         );
       } catch {
         return;
@@ -1073,10 +1100,12 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     }, [projectRoot, mode, baseBranch, head, requestFor, isEditable, patchRow, holdLineOnScreen]);
     reconcileRef.current = reconcile;
 
-    useGitChanged(projectRoot, reconcile);
+    // With a `head`, both sides are saved copies, which nothing here changes:
+    // only a `head` that moved on, as a turn still going does, is read again.
+    useGitChanged(projectRoot, head ? NOTHING : reconcile);
     useEffect(() => {
-      if (active) reconcile();
-    }, [active, reconcile]);
+      if (active && (!head || head !== readHeadRef.current)) reconcile();
+    }, [active, head, reconcile]);
 
     // --- editor pool lifecycle ---
 
@@ -1439,6 +1468,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       [parkSlot],
     );
 
+    const images = useMemo(
+      () => ({ root: projectRoot, mode, base: baseBranch, head }),
+      [projectRoot, mode, baseBranch, head],
+    );
+
     // Ahead of the view state for the one render after the file list changes.
     const shown = viewRef.current;
     return (
@@ -1469,13 +1503,18 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
                 key={`${mode}-${file.path}`}
                 path={file.path}
                 status={file.status}
+                oldPath={file.oldPath}
                 mode={mode}
+                images={images}
                 excluded={selected ? !selected.has(file.path) : false}
+                viewed={viewed?.has(file.path) ?? false}
+                changedSinceViewed={changedSinceViewed?.has(file.path) ?? false}
                 store={rowStore}
                 frameRef={frameRefFor(file.path)}
                 bodyRef={frameBodyRefFor(file.path)}
                 onSave={onSaveRow}
                 onResolve={onResolveRow}
+                onToggleViewed={onToggleViewed && onToggleViewedRow}
               />
             ))}
           </div>

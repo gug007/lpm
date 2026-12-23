@@ -11,9 +11,34 @@
 use crate::git::{git_command, git_out, path_args};
 use crate::gitconflict::nul_separated;
 use crate::gitdiscards::staged_renames;
+use crate::githook::Stopped;
+use crate::gitparts::PickedParts;
 use crate::gitpaths::Place;
 use std::collections::HashSet;
 use std::path::Path;
+
+/// Commits `files` and the picked `parts` alone, with git's `args`. `reset` empties
+/// the index of everything else.
+pub(crate) fn commit_only(
+    cwd: &str,
+    files: &[String],
+    parts: &[PickedParts],
+    args: &[&str],
+    skip_hooks: bool,
+    reset: impl FnOnce() -> Result<(), String>,
+) -> Result<(), Stopped> {
+    let parts = crate::gitparts::build(cwd, parts)?;
+    let removals = Removals::staged(cwd);
+    reset()?;
+    let committed = removals
+        .add(cwd, files)
+        .and_then(|()| crate::gitparts::stage(cwd, &parts))
+        .map_err(|e| Stopped::Other(format!("staging files: {e}")))
+        .and_then(|()| crate::githook::commit(cwd, args, skip_hooks, files))
+        .map_err(|e| e.rewriting(crate::gitparts::rewritten(cwd, &parts)));
+    removals.keep(cwd, files);
+    committed
+}
 
 /// Removals staged while their files stay on disk, and the staged renames as
 /// (old, new) names.

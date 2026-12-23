@@ -42,6 +42,9 @@ extension DemoServer {
                             "error": "\(file.path) still has merge conflict markers (<<<<<<< … >>>>>>>). Resolve it and commit again."]
                 }
                 repo.files.removeAll { files.contains($0.path) }
+                if let refusal = self.demoCommitParts(o["parts"] as? [[String: Any]] ?? [], in: &repo, project) {
+                    return ["t": "gitCommit", "project": project, "ok": false, "error": refusal]
+                }
                 repo.ahead += 1
                 repo.merge = nil
                 self.world.git[project] = repo
@@ -151,7 +154,8 @@ extension DemoServer {
         }
         register("gitGenMessage") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
-            let files = o["files"] as? [String] ?? []
+            let picked = (o["parts"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String }
+            let files = (o["files"] as? [String] ?? []) + picked
             self.pushAfter(1.5) { [weak self] in
                 guard let self else { return nil }
                 guard self.world.git[project] != nil else {
@@ -342,7 +346,7 @@ extension DemoServer {
     }
 }
 
-private let demoCannedDiffs: [String: String] = [
+let demoCannedDiffs: [String: String] = [
     "components/CheckoutForm.tsx": demoCheckoutFormDiff,
     "app/checkout/page.tsx": demoCheckoutPageDiff,
     "lib/payments.ts": demoPaymentsDiff,

@@ -580,6 +580,20 @@ pub fn git_diff(cwd: String, files: Vec<String>) -> Result<String, String> {
     Ok(out)
 }
 
+/// `git_diff` of what a commit takes: `files` whole, and the changes picked in
+/// `parts`.
+pub(crate) fn picked_diff(
+    cwd: String,
+    files: Vec<String>,
+    parts: &[crate::gitparts::PickedParts],
+) -> Result<String, String> {
+    let some = crate::gitparts::picked_diff(&cwd, parts)?;
+    if files.is_empty() {
+        return Ok(some);
+    }
+    git_diff(cwd, files).map(|whole| whole + &some)
+}
+
 /// One file's raw diff in a batch reply. `diff` is the unified diff text (empty
 /// for a file with no changes); binary detection + size capping are applied by
 /// the caller, exactly as the single-file path does. `error` is reserved for a
@@ -983,14 +997,14 @@ pub struct FileDiffRequest {
 
 /// The `<size>` from a `cat-file --batch` header (`<oid> <type> <size>`); None on
 /// a miss line (`<spec> missing`) or anything else that doesn't end in a count.
-fn cat_file_size(header: &str) -> Option<usize> {
+pub(crate) fn cat_file_size(header: &str) -> Option<usize> {
     header.trim_end().rsplit(' ').next()?.parse().ok()
 }
 
 /// `cat-file --batch` is newline-delimited, so a spec must be a single line. A
 /// tracked path may legally contain `\n`/`\r`; such a spec is treated as a miss
 /// rather than written, which would split into two lines and desync the stream.
-fn cat_file_spec_ok(spec: &str) -> bool {
+pub(crate) fn cat_file_spec_ok(spec: &str) -> bool {
     !spec.contains('\n') && !spec.contains('\r')
 }
 
@@ -1028,6 +1042,22 @@ fn cat_file_blob(
     buf
 }
 
+/// What each side of a review is read from, unless one is the working tree. An
+/// empty revision is the index.
+pub(crate) fn review_revs(
+    cwd: &str,
+    source: &str,
+    base: String,
+    head: Option<String>,
+) -> Result<Option<(String, String)>, String> {
+    Ok(match (source, head) {
+        ("staged", _) => Some(("HEAD".to_string(), String::new())),
+        ("base", Some(head)) => Some((base, head)),
+        ("base", None) => Some((resolve_base(cwd, &base)?, "HEAD".to_string())),
+        _ => None,
+    })
+}
+
 /// Batch of `git_file_diff` for the all-files review: one `cat-file --batch`
 /// process fetches every original-side blob (and index-side for staged) instead
 /// of spawning `git show` per file. `source` is the ReviewMode; `base` is the
@@ -1045,14 +1075,7 @@ pub fn git_file_diffs(
     if files.is_empty() {
         return Ok(out);
     }
-    // What each side is read from, unless one is the working tree. An empty
-    // revision is the index.
-    let sides = match (source.as_str(), head) {
-        ("staged", _) => Some(("HEAD".to_string(), String::new())),
-        ("base", Some(head)) => Some((base, head)),
-        ("base", None) => Some((resolve_base(&cwd, &base)?, "HEAD".to_string())),
-        _ => None,
-    };
+    let sides = review_revs(&cwd, &source, base, head)?;
 
     let mut child = git_command(&cwd, &["cat-file", "--batch"], &[])
         .stdin(std::process::Stdio::piped())
@@ -1398,27 +1421,35 @@ pub(crate) fn commit_files(
     files: &[String],
     skip_hooks: bool,
 ) -> Result<(), crate::githook::Stopped> {
+    commit_picked(cwd, message, files, &[], skip_hooks)
+}
+
+/// `commit_files`, with only some changes of the files in `parts`.
+pub(crate) fn commit_picked(
+    cwd: &str,
+    message: &str,
+    files: &[String],
+    parts: &[crate::gitparts::PickedParts],
+    skip_hooks: bool,
+) -> Result<(), crate::githook::Stopped> {
     let message = message.trim();
     if message.is_empty() {
         return Err("commit message required".to_string().into());
     }
-    if files.is_empty() {
+    if files.is_empty() && parts.is_empty() {
         return Err("no files selected".to_string().into());
     }
     crate::gitconflict::check_commit(cwd, files)?;
-    let removals = crate::gitstage::Removals::staged(cwd);
-    // A mixed reset drops MERGE_HEAD, and the commit would then lose the merged
-    // branch as a parent. Git refuses a partial commit mid-merge anyway.
-    if !crate::gitresolve::merging(cwd) {
-        // Without naming HEAD, which a first commit doesn't have yet.
-        let _ = git_out(cwd, &["reset"]);
-    }
-    let committed = removals
-        .add(cwd, files)
-        .map_err(|e| crate::githook::Stopped::Other(format!("staging files: {e}")))
-        .and_then(|()| crate::githook::commit(cwd, &["commit", "-m", message], skip_hooks, files));
-    removals.keep(cwd, files);
-    committed
+    let args = ["commit", "-m", message];
+    crate::gitstage::commit_only(cwd, files, parts, &args, skip_hooks, || {
+        // A mixed reset drops MERGE_HEAD, and the commit would then lose the merged
+        // branch as a parent. Git refuses a partial commit mid-merge anyway.
+        if !crate::gitresolve::merging(cwd) {
+            // Without naming HEAD, which a first commit doesn't have yet.
+            let _ = git_out(cwd, &["reset"]);
+        }
+        Ok(())
+    })
 }
 
 #[tauri::command(async)]

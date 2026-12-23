@@ -18,6 +18,7 @@ struct WaitingPr: Identifiable, Equatable {
     let changedFiles: Int
     let isDraft: Bool
     let checks: PrChecks
+    let stack: PrStack?
 
     var id: Int { number }
 
@@ -31,7 +32,30 @@ struct WaitingPr: Identifiable, Equatable {
         changedFiles = o["changedFiles"] as? Int ?? 0
         isDraft = o["isDraft"] as? Bool ?? false
         checks = PrChecks(rawValue: o["checks"] as? String ?? "") ?? .none
+        stack = (o["stack"] as? [String: Any]).flatMap(PrStack.init)
     }
+}
+
+/// Where a pull request stands among the open ones built on one another. The Mac
+/// leaves it out for one that stands alone, and an older Mac for all of them.
+struct PrStack: Equatable {
+    /// 1 for the one to merge first.
+    let place: Int
+    let of: Int
+    /// The pull request it's built on; nil for the first.
+    let on: Int?
+    /// The branch it merges into.
+    let base: String
+
+    init?(_ o: [String: Any]) {
+        guard let place = o["place"] as? Int, let of = o["of"] as? Int else { return nil }
+        self.place = place
+        self.of = of
+        on = o["on"] as? Int
+        base = o["base"] as? String ?? ""
+    }
+
+    var label: String { "\(place) of \(of) · " + (on.map { "on #\($0)" } ?? "merges into \(base)") }
 }
 
 /// How a pull request's checks stand, all of them together.
@@ -136,6 +160,8 @@ struct PrFile: Identifiable, Equatable {
     let binary: Bool
     let truncated: Bool
     let tooBig: Bool
+    /// Names what the file holds; nil from a Mac that doesn't say.
+    let contents: String?
 
     var id: String { path }
     var name: String { (path as NSString).lastPathComponent }
@@ -152,6 +178,7 @@ struct PrFile: Identifiable, Equatable {
         binary = o["binary"] as? Bool ?? false
         truncated = o["truncated"] as? Bool ?? false
         tooBig = o["tooBig"] as? Bool ?? false
+        contents = o["contents"] as? String
     }
 }
 

@@ -15,7 +15,7 @@ pub(crate) fn methods_allowed(cwd: &str, repo: &GitLabRepo) -> Option<(bool, boo
     ))
 }
 
-fn allowed_by(squash_option: &str) -> (bool, bool) {
+pub(crate) fn allowed_by(squash_option: &str) -> (bool, bool) {
     match squash_option {
         "always" => (false, true),
         "never" => (true, false),
