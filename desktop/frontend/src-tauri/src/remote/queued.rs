@@ -32,14 +32,18 @@ fn frame(rev: u64, items: &[ScheduledPrompt]) -> Value {
     let items: Vec<Value> = list
         .into_iter()
         .map(|item| {
-            json!({
+            let mut one = json!({
                 "id": item.id,
                 "project": item.project_name,
                 "tabKey": item.history_key,
                 "text": item.text,
                 "agent": item.agent,
                 "at": item.created_at,
-            })
+            });
+            if let Some(todo) = &item.todo_id {
+                one["todo"] = json!(todo);
+            }
+            one
         })
         .collect();
     json!({ "t": "queued", "rev": rev, "items": items })
@@ -101,13 +105,16 @@ fn queue(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
         .filter(|a| !a.is_empty())
         .ok_or("Only an agent's tab holds prompts for later.")?;
     let label = hub.inner.labels.lock().unwrap().get(terminal).cloned();
-    let prompt = done_prompt(
+    let mut prompt = done_prompt(
         field("project"),
         key,
         label.unwrap_or_default(),
         agent,
         field("text"),
     );
+    // One the phone took off to edit goes back in its place, as the to-do it is.
+    prompt.created_at = v.get("at").and_then(Value::as_i64);
+    prompt.todo_id = v.get("todo").and_then(Value::as_str).map(str::to_string);
     hold(app, prompt)?;
     hub.inner.prompts_taken.note(id);
     Ok(())
@@ -134,6 +141,8 @@ pub(crate) fn done_prompt(
         force: false,
         repeat_ms: 0,
         after: None,
+        created_at: None,
+        todo_id: None,
     }
 }
 
@@ -228,6 +237,15 @@ mod tests {
             (f["t"].as_str(), f["rev"].as_u64()),
             (Some("queued"), Some(3))
         );
+    }
+
+    #[test]
+    fn a_queued_to_do_is_named_and_a_plain_prompt_is_not() {
+        let mut fix = prompt("a", "done", 1);
+        fix.todo_id = Some("t1".into());
+        let f = frame(1, &[fix, prompt("b", "done", 2)]);
+        assert_eq!(f["items"][0]["todo"], "t1");
+        assert!(f["items"][1].get("todo").is_none());
     }
 
     #[test]

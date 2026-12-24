@@ -40,6 +40,8 @@ export interface ScheduledPrompt {
   // A "done" prompt `lpm when-done` queued: another tab whose agent must finish
   // its turn first, besides this tab's own.
   after?: AfterTab;
+  // The to-do the prompt is: it shows Running once it goes out.
+  todoId?: string;
 }
 
 export interface AfterTab {
@@ -54,8 +56,12 @@ export function isWhenDone(item: Pick<ScheduledPrompt, "kind">): boolean {
 
 export type NewScheduledPrompt = Pick<
   ScheduledPrompt,
-  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs" | "after"
->;
+  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs" | "after" | "todoId"
+> & {
+  // Since when a prompt put back on the schedule has waited, which is its place
+  // in the queue; one that is new joins the end.
+  createdAt?: number;
+};
 
 interface Snapshot {
   rev: number;
@@ -160,17 +166,15 @@ export function setHold(id: string, hold: SendLaterHold | null): void {
   });
 }
 
-// When a prompt the terminal put back in the input to edit was to go out:
-// reopening Send later there starts from that instead of the last time used.
-export type EditedTiming = Pick<ScheduledPrompt, "dueAt" | "repeatMs">;
-const editedTimings = new Map<string, EditedTiming>();
+// How a prompt put back in the input to edit was to go out: Send later opens on
+// its time and repeat, and Send when done gives it back its place in the queue
+// and the other tab it waited on.
+export type EditedTiming = Pick<ScheduledPrompt, "dueAt" | "repeatMs" | "createdAt" | "kind" | "after">;
 
-export function rememberEditedTiming(historyKey: string, timing: EditedTiming): void {
-  editedTimings.set(historyKey, timing);
+export function timingOf({ dueAt, repeatMs, createdAt, kind, after }: ScheduledPrompt): EditedTiming {
+  return { dueAt, repeatMs, createdAt, kind, after };
 }
 
-export function takeEditedTiming(historyKey: string): EditedTiming | null {
-  const timing = editedTimings.get(historyKey) ?? null;
-  editedTimings.delete(historyKey);
-  return timing;
+export function requeueOf(edited: EditedTiming | undefined): Pick<NewScheduledPrompt, "createdAt" | "after"> {
+  return edited && isWhenDone(edited) ? { createdAt: edited.createdAt, after: edited.after } : {};
 }

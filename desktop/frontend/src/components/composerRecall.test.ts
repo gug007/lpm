@@ -72,6 +72,14 @@ describe("stepRecall", () => {
   it("stops at the live draft", () => {
     expect(stepRecall(AT_DRAFT, -1, HISTORY, field("typing"))).toBeNull();
   });
+
+  it("takes the draft's to-do off the field with it and brings both back", () => {
+    const live = { ...field("Fix the cart"), todoId: "todo-1" };
+    const up = stepRecall(AT_DRAFT, 1, HISTORY, live)!;
+    expect(up.entry.todoId).toBeUndefined();
+    expect(up.stash).toEqual(live);
+    expect(stepRecall(up, -1, HISTORY, field("newest"))?.entry).toEqual(live);
+  });
 });
 
 describe("recallRing", () => {

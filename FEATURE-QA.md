@@ -3904,6 +3904,153 @@ sandbox, the sample projects, the build output (`src-tauri/target` and `cli/targ
 check left in lpm's cache), the pasted test images and the recorder's logs are deleted. No simulator, emulator or Linux
 VM was used, and no lock is held. The clipboard was never written. The clips, the videos and this report stay.
 
+# Feature QA, round 3 (2026-12-24): Prompt composer
+
+All 16 features tested again on the desktop app, built from 6dd89b834. 11 new issues, all 11 fixed here, uncommitted. Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
+
+## Setup
+
+- A test instance with its own data folder and home, Vite on 9603, sample projects only. Daily ping and crash reports off, push and share relays local.
+- A stand-in `claude`/`codex` that answers, stays busy, asks, fails and quits; a stand-in `gh`, speech app and one-shot AI. No real agent was called.
+- "Before" clips were recorded on the unfixed code.
+
+## Features
+
+| # | Feature | What was tested in this round | Result |
+|---|---|---|---|
+| 1 | A composer under every terminal | ⌘I, line breaks, undo and redo, a draft kept across projects | Issue 6, fixed |
+| 2 | @ mentions | Files with spaces, quotes, emoji and brackets; an issue and a pull request picked and sent at once | Issue 7, fixed |
+| 3 | Slash commands with hints | The lists for Claude and Codex, their hints, filtering, a command added while the tab is open | Issue 9, fixed |
+| 4 | Images and files | Two images pasted, a 29 MB PNG, a broken PNG, a text file (left alone), undo, seven odd files dropped; an image in a to-do and back | Pass |
+| 5 | Switch model and effort | Claude's model and effort; Codex's own menu opens | Pass |
+| 6 | Switch the agent's mode | ⇧⇥ reaches the agent | Pass |
+| 7 | Refine with AI | One and three versions, an instruction of your own, Stop, an empty answer, a failure (the prompt stays, the reason is shown), no agent installed (the button isn't offered), a long to-do | Issue 8, fixed |
+| 8 | Copy the last answer | The button and the list of earlier answers | Pass |
+| 9 | Prompt tabs and drafts | ⌘⇧T, ⌘⇧W, Save as draft, several prompts over a relaunch | Pass |
+| 10 | History and favorites | ↑ and ↓, search, favorites, drafts, folders with emoji in the name | Issues 5 and 8, fixed |
+| 11 | Send later | Typed times, a relaunch before it fires, one due while lpm is closed, an hourly repeat | Pass |
+| 12 | Send when done | Several prompts, Edit, Remove and Undo, a question, a problem, an agent that quits, `lpm when-done`, two real hook captures (`cc-race`: held through the split-second Done, sent 2 s after the real one) | Issues 1, 2, 3 and 10, fixed |
+| 13 | Send to another tab | Send, move with an image, search, a new tab in a closed project | Pass |
+| 14 | Voice dictation | Insert, cancel, finish in another tab, busy, dropped and failed, with a stand-in speech app; a phone's take across a reconnect in unit tests | Pass. Real speech: see "Not tested" |
+| 15 | Video answers | The setup card and the button | Pass, without recording a video |
+| 16 | Toolbar customization | Tools from More pinned as buttons, still there after a relaunch | Pass |
+
+To-dos in the prompt box are new since round 2 (b77a11fbd, fe4bccdad, 0945d85a5): drafted into a tab, sent into one, queued, edited, cleared, undone, recalled over, saved back, with an image, long titles, an AI rewrite, a tab closed while it holds one, a relaunch while one is queued, and `lpm todo run --tab` with and without `--send`. That gave issues 3, 4, 5, 6 and 11.
+
+## Issues
+
+Each was reproduced at least twice on the unfixed code. Clips are in `~/Movies/lpm-qa/fq3-composer/` as `NN-…-before.mp4` and `NN-…-after.mp4`, explainer videos in `~/Movies/explaincast/<name>/<name>.mp4`. Paths start at `desktop/frontend/src/` unless they say otherwise.
+
+### 1. Editing a queued prompt sends it to the end of the queue (fixed)
+- Symptom: queue three prompts with Send when done, press Edit on the first, change it and queue it again. It now goes in last. Remove, then Undo, does the same.
+- Cause: both take the prompt off the list and add a new one, which counted as queued just now.
+- Fix: a prompt taken off to edit keeps the time it was first queued, until its box is cleared. `store/sendLater.ts`, `sendLater/actions.ts`, `hooks/useComposerSendLater.ts`, `store/composerDrafts.ts`, `src-tauri/src/send_later.rs`, `send_later_model.rs`, `remote/queued.rs`, `demo/commands/sendLater.ts`. lpm Link had the same fault: it now sends the prompt's place back (`mobile/PROTOCOL.md`; iOS `ComposerStore.swift`, `WaitingPrompt.swift`, `TerminalComposer.swift`, `QueuedPromptsStore.swift`; Android `ComposerState.kt`, `ComposerStore.kt`, `ComposerQueue.kt`, `QueuedPrompt.kt`; both Demo Modes).
+- Checks: `actions.test.ts`, `composerDrafts.test.ts`, Rust tests in `send_later_model.rs`, `QueuedPromptsTests.swift`, `ComposerQueueTest.kt`.
+- Clips: `01-queue-order`. Video: `fq3-composer-01-queue-order`
+
+### 2. Editing a prompt that waits for another tab drops that wait (fixed)
+- Symptom: `lpm when-done` queues a prompt in one tab until the agent in another is done. Press Edit, change a word and queue it again: it goes in as soon as its own tab is free, while the other agent still works.
+- Cause: Edit kept the time and the repeat of a scheduled prompt, not the tab a queued one waits for.
+- Fix: the wait goes with the words, and the message names the other tab. `store/sendLater.ts`, `sendLater/actions.ts`, `sendLater/status.ts`, `hooks/useComposerSendLater.ts`.
+- Checks: `actions.test.ts`, `composerDrafts.test.ts`.
+- Clips: `02-after-wait`. Video: `fq3-composer-02-after-wait`
+
+### 3. A to-do sent with Send when done or Send later never shows as running (fixed)
+- Symptom: put a to-do into a tab's prompt box and press ⌥⇧↩. The agent does the work, and the to-do list still says nobody has started it.
+- Cause: a queued prompt held only words and images, not which to-do it was.
+- Fix: it holds the to-do too, and lpm marks it running when the prompt goes in. A to-do whose queued prompt is removed is free again. New `sendLater/queuedTodos.ts`; `sendLater/runner.ts`, `todoTab.ts`, the files of issue 1. On the phones too, which dropped it the same way.
+- Checks: `queuedTodos.test.ts`, `todoTab.test.ts`, Rust tests in `queued.rs` and `send_later_model.rs`, `QueuedPromptsTests.swift`, `ComposerQueueTest.kt`.
+- Clips: `03-todo-when-done`. Video: `fq3-composer-03-todo-when-done`
+
+### 4. Save as to-do makes a second copy of a to-do (fixed)
+- Symptom: open a to-do in the prompt box, change it, choose Save as to-do. The list has the old one and a new one.
+- Cause: saving always added a to-do, whatever the prompt was.
+- Fix: a prompt that is a to-do updates that to-do ("To-do updated"). `components/TerminalComposer.tsx`.
+- Checks: in the app, also with an image in it.
+- Clips: `04-todo-twice`. Video: `fq3-composer-04-todo-twice`
+
+### 5. An old message recalled over a to-do is sent as that to-do (fixed)
+- Symptom: with a to-do in the box, press ↑ and send the old message that comes up. The to-do list says the agent finished the to-do, which it never saw.
+- Cause: the link to the to-do stayed with the box while the words changed.
+- Fix: the link is put aside with its own words and comes back with them on ↓. `components/composerRecall.ts`, `store/composerDrafts.ts`, `store/composerDraftPersist.ts`, `components/TerminalComposer.tsx`.
+- Checks: `composerRecall.test.ts`, `composerDrafts.test.ts`, `composerDraftPersist.test.ts`.
+- Clips: `05-todo-recall`. Video: `fq3-composer-05-todo-recall`
+
+### 6. Undo brings back a to-do's words without the to-do (fixed)
+- Symptom: clear the box that holds a to-do, press ⌘Z and send. The words are back, the to-do line under them isn't, and the list never shows it running.
+- Cause: undo kept words and images only.
+- Fix: each undo step also keeps which to-do it was. `hooks/useComposerUndo.ts`, `components/TerminalComposer.tsx`.
+- Checks: `useComposerUndo.test.tsx`.
+- Clips: `06-todo-undo`. Video: `fq3-composer-06-todo-undo`
+
+### 7. Enter right after picking an issue sends only what was typed (fixed)
+- Symptom: type `Fix @cart`, pick the issue and press Enter at once. The agent gets "Fix @cart", without the issue.
+- Cause: the issue's text is fetched after the pick, and sending didn't wait for it. The same for a pull request, a commit or terminal output.
+- Fix: sending, queueing and saving wait until what was picked is in; Send shows as busy meanwhile. New `components/composerPickLoads.ts`; `components/TerminalComposer.tsx`.
+- Checks: `composerPickLoads.test.ts`.
+- Clips: `07-early-enter`. Video: `fq3-composer-07-early-enter`
+
+### 8. An AI rewrite of a recalled message is lost on quitting (fixed)
+- Symptom: write a note, press ↑ for an old message, choose Improve prompt, quit and reopen lpm. The improved prompt is gone and the note is back. A prompt picked from History over a recalled message goes the same way.
+- Cause: while you browse old messages lpm saves the note you left, and the new text still counted as browsing.
+- Fix: text that is put in the box ends the browsing and is what gets saved. `components/TerminalComposer.tsx`, `components/composerRecall.ts`.
+- Checks: `composerRecall.test.ts`, and a relaunch in the app.
+- Clips: `08-lost-rewrite`. Video: `fq3-composer-08-lost-rewrite`
+
+### 9. A command that was just added is missing from the open `/` list (fixed)
+- Symptom: the agent adds a project command. Type `/`: it isn't there. Close the list and type `/` again: now it is.
+- Cause: the list is read again when it opens, but the open one kept showing what it had.
+- Fix: the open list takes in what was found and keeps the highlighted row. `slashCommands.ts`, `components/TerminalComposer.tsx`.
+- Checks: `slashCommands.test.ts`.
+- Clips: `09-new-command`. Video: `fq3-composer-09-new-command`
+
+### 10. A paused prompt goes out when you look at the tab (fixed)
+- Symptom: queue "Commit the change" and let the agent's turn end in an error. The queue says Paused. Scroll or click in the tab, and the prompt is sent.
+- Cause: the pause was read from the tab's Problem mark, which looking at the tab clears.
+- Fix: lpm remembers per tab that the turn failed. The prompt goes out after the agent's next good turn, or with Send now. New `sendLater/stoppedLog.ts`; `sendLater/readiness.ts`, `sendLater/runner.ts`.
+- Checks: `stoppedLog.test.ts`, `readiness.test.ts`.
+- Clips: `10-paused-queue`. Video: `fq3-composer-10-paused-queue`
+
+### 11. A to-do opened in an empty tab leaves an empty prompt tab behind (fixed)
+- Symptom: send a to-do to an open tab whose prompt box is empty. It opens in a second prompt tab, and an empty "New input" stays beside it.
+- Cause: a prompt that arrives always got a prompt tab of its own, so as not to cover words being typed, also when there were none.
+- Fix: an empty box takes it. `store/composerDrafts.ts`, `components/TerminalComposer.tsx`.
+- Checks: `composerDrafts.test.ts`, `restoredDrafts.test.ts`.
+- Clips: `11-empty-input`. Video: `fq3-composer-11-empty-input`
+
+## Checks run
+
+- Frontend: the whole `npx vitest run`, 1,199 files: 9,371 tests passed, 5 skipped. Three Monaco files timed out in it on the busy Mac and passed alone. After the last change, the composer, queue, to-do and draft tests again: 46 files, 387 passed. `npx tsc --noEmit` is clean.
+- Rust: `cargo test --lib`: 5,342 passed, 43 ignored, 2 failed, in code this work doesn't touch. `clonerun` cancelling took 14.8 s against its 10 s limit on a busy Mac, and in `runcancel` the other Mac's shell setup printed codes into the output. Both passed on their own with a clean shell setup.
+- Windows: `cargo check --target x86_64-pc-windows-gnu` passes. Its one warning, an unused method in `ci_watch.rs`, was there before.
+- Linux host: `cargo check --all-targets --no-default-features --features headless` in the `lpm-linux` machine passes. Its 9 warnings are in files this work doesn't touch.
+- Android: `./gradlew check assembleRelease` with warnings as errors passes. Its first run found a mistake in a new test, now fixed.
+- iPhone: the unit tests of lpm Link: 698 of 704 passed, the queued prompt tests among them. Five in `CatchUpRunTests` time out waiting for "the demo's replies". They fail the same way on the unchanged code, so they were broken before this work and are still open. The sixth, in `AgentDialogWaitTests`, failed once on a busy Mac and passed when run again.
+- The CLI didn't change. It was built to run `lpm todo` against the test app.
+
+## Open issues (not fixed; your call)
+
+- After a Problem mark is cleared, lpm Link says "queued for when Claude is done" while the Mac still holds the prompt as paused: phones go by the tab's mark.
+- Editing a prompt on the phone still drops a wait for another tab (issue 2): phones aren't told about that wait.
+- When a Stop hook makes Claude go on more than 2 seconds after it reported being done, a queued prompt goes in at that point (seen with the `cc-blockstop` capture: Claude went on after 2.3 s).
+- From round 2, still as they were: no Undo for closing a prompt tab, plugin commands missing from the `/` list, and Send to another tab can't be searched by computer name.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needs a commit or a push.
+
+## Not tested, and why
+
+- Real speech, the microphone and a real video answer: a stand-in speech app was used, and video answers were tested up to the recording.
+- Real agents: they cost your plan. Stand-ins and earlier hook captures were used.
+- The phones' side of issues 1 and 3 on a device or simulator screen: unit tests only.
+
+## Cleanup
+
+- Stopped: the test app, Vite, the relays and the `lpm-linux` machine.
+- Deleted: the sandbox and sample projects, the Rust build folders of the app and the CLI, the unfixed copy, the iPhone simulator made for this, and spare recording files.
+- Kept: the clips, the videos and this report.
+- Left alone: the emulator `fq_composer` (38 MB) from the round of 21 December, which this round neither made nor used.
 
 # Feature QA, round 3 (2026-12-24): Accounts, skills & memory
 

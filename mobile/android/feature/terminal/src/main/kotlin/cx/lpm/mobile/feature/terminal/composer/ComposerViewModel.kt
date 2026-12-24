@@ -554,7 +554,7 @@ class ComposerViewModel @AssistedInject constructor(
     ): Boolean {
         if (way != SendWay.WhenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
         when {
-            way == SendWay.WhenDone -> queue.queue(body)
+            way == SendWay.WhenDone -> queue.queue(body, todo)
 
             reply != AskReply.Prompt -> {
                 warning.value = null

@@ -12,7 +12,8 @@ internal data class DemoQueuedPrompt(
     val project: String,
     val tabKey: String,
     val text: String,
-    val at: Long
+    val at: Long,
+    val todo: String?
 ) {
     val wire: Dict
         get() = mapOf(
@@ -21,7 +22,7 @@ internal data class DemoQueuedPrompt(
             "tabKey" to tabKey,
             "text" to text,
             "at" to at
-        )
+        ) + listOfNotNull(todo?.let { "todo" to it })
 }
 
 internal fun DemoServer.registerQueuedHandlers() {
@@ -40,8 +41,10 @@ internal fun DemoServer.registerQueuedHandlers() {
             project = term.project,
             tabKey = term.tabKey ?: id,
             text = text,
-            at = nowMillis()
+            at = (o["at"] as? Number)?.toLong() ?: nowMillis(),
+            todo = o.string("todo")
         )
+        world.queued.sortBy { it.at }
         pushQueued(o)
     }
     register("queuedSendNow") { o ->

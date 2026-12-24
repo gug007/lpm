@@ -7,8 +7,13 @@ import cx.lpm.mobile.core.protocol.Wire
 
 fun LpmClient.requestQueued() = send(Wire.queued())
 
-fun LpmClient.queuePrompt(project: String, terminalId: String, text: String) =
-    send(Wire.queuePrompt(project, terminalId, text))
+fun LpmClient.queuePrompt(
+    project: String,
+    terminalId: String,
+    text: String,
+    todo: String?,
+    at: Long?
+) = send(Wire.queuePrompt(project, terminalId, text, todo, at))
 
 fun LpmClient.queuePrompt(prompt: KeptPrompt, reqId: String) = send(Wire.queuePrompt(prompt, reqId))
 

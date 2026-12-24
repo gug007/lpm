@@ -484,7 +484,7 @@ struct TerminalComposer: View {
             WaitingPromptsView(store: store)
             QueuedPromptsView(prompts: queuedHere, label: label, terminal: termId, project: project) { prompt in
                 model.queued.remove(prompt)
-                store.takeBack(prompt.text)
+                store.takeBack(prompt.text, todo: prompt.todo, queuedAt: prompt.at)
             }
             ComposerTabStrip(items: tabStripItems, activeIndex: store.activeIndex,
                              onSwitch: { store.switchTab($0) },
@@ -1152,7 +1152,8 @@ struct TerminalComposer: View {
     /// `todo` is the to-do the prompt is, which runs once it's sent.
     private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil) -> Bool {
         if way == .whenDone {
-            model.queued.queue(project: project, terminal: termId, text: body)
+            model.queued.queue(project: project, terminal: termId, text: body, todo: todo,
+                               at: store.activeTab.queuedAt)
         } else {
             switch sendNow(body, stay: way == .staying, todo: todo) {
             case .sent:

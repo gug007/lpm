@@ -1166,7 +1166,8 @@ from the tab's agent state: "N queued · Waiting for your answer in <tab>", "N q
 Paused · <tab> hit a problem · Send now sends it anyway"; and once the agent has quit,
 which is when a prompt with an `agent` waits in a tab with no `cli` or with `agentEnded`,
 "N queued · Waiting for <tab> to start"), and on each prompt Edit (take
-it off and put its text back in the field), Remove, and Send now, which types it into
+it off and put its text back in the field, keeping its `at` and `todo` until the field is
+cleared, for the next `queuePrompt`), Remove, and Send now, which types it into
 the turn at work the way a prompt sent to the terminal does.
 Send itself always types into the terminal, so a prompt sent mid-turn goes to the agent
 the way one typed there does.
@@ -1183,12 +1184,12 @@ included, still waits two minutes at most and only in memory: run late, it could
 | Request | Reply |
 |---|---|
 | `{ "t": "queued" }` | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…], "ok": true }` |
-| `{ "t": "queuePrompt", "project": "<name>", "terminalId": "<id>", "text": "<prompt>", "tabKey"?: "<tab key>", "id"?: "<the phone's own id>", "reqId"?: <any> }` | the same frame, with it last in `items`, and `reqId` when one was sent; a tab that a restart gave another terminal is found by `tabKey`, and a prompt sent again with the same `id` (its answer was lost with the link) is taken once; `{ …, "ok": false, "error": "…", "terminalId": "<id>", "text": "<prompt>" }` when the tab isn't open on the Mac or doesn't run an agent, the text is blank, or another copy of lpm on the Mac is the one sending scheduled prompts. Put a refused prompt's `text` back in that terminal's field |
+| `{ "t": "queuePrompt", "project": "<name>", "terminalId": "<id>", "text": "<prompt>", "tabKey"?: "<tab key>", "id"?: "<the phone's own id>", "at"?: ms, "todo"?: "<to-do id>", "reqId"?: <any> }` | the same frame, with it last in `items`, or in its old place when Edit took it off and `at` is what it had; `todo` is the to-do the prompt is, which shows Running once it goes in; and `reqId` when one was sent; a tab that a restart gave another terminal is found by `tabKey`, and a prompt sent again with the same `id` (its answer was lost with the link) is taken once; `{ …, "ok": false, "error": "…", "terminalId": "<id>", "text": "<prompt>" }` when the tab isn't open on the Mac or doesn't run an agent, the text is blank, or another copy of lpm on the Mac is the one sending scheduled prompts. Put a refused prompt's `text` back in that terminal's field |
 | `{ "t": "queuedSendNow", "id": "<id>" }` | the same frame — it goes into the tab now and leaves the list once typed in |
 | `{ "t": "queuedRemove", "id": "<id>" }` | the same frame, without it |
 | *(server push)* | `{ "t": "queued", "rev": N, "items": [QueuedPrompt…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
-**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "agent": "<cli>"\|"", "at": ms }`, oldest first. `agent` is the one it was written for, empty for a shell's prompt and absent from an older Mac. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
+**QueuedPrompt**: `{ "id": "<id>", "project": "<name>", "tabKey": "<tab key>", "text": "<prompt>", "agent": "<cli>"\|"", "at": ms, "todo"?: "<to-do id>" }`, oldest first (by `at`). `agent` is the one it was written for, empty for a shell's prompt and absent from an older Mac. `tabKey` is the tab's lasting key, the `tabKey` of its entry in `terminals`, so a prompt stays with its tab across a restart.
 
 ### Machines this Mac connects to
 
