@@ -46,6 +46,7 @@
 // `remote-run-task` (the app stays the single owner of run-state, port forwards,
 // and UI events) and reply OK / ERROR: <msg>. std::thread (no tokio), matching
 // the pty/session house style.
+use crate::agentkind::AgentKind;
 use crate::ipc::{UnixListener, UnixStream};
 use crate::jobsocket::job_ref;
 use crate::rt::AppHandle;
@@ -1356,6 +1357,9 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             crate::dailyping::step(crate::dailyping::Step::Agent);
         }
         crate::tab_close::agent_reported(&entry.pane_id);
+        if AgentKind::of_key(&entry.key) == Some(AgentKind::Codex) {
+            crate::agent_limits_codex::watch_new();
+        }
         entry.fresh = value == crate::status::STATUS_RUNNING
             && options.contains_key("prompt")
             && !options.contains_key("wake")

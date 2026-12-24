@@ -364,7 +364,9 @@ class WireSessionTest {
     @Test
     fun slugify() {
         assertEquals("auth-refactor-v2", Wire.slugify("  Auth Refactor — v2!! "))
-        assertEquals("n-c-d", Wire.slugify("Ünïcødé ✨"))
+        assertEquals("unicode", Wire.slugify("Ünïcødé ✨"))
+        assertEquals("smorrebrod-strasse", Wire.slugify("Smørrebrød Straße"))
+        assertEquals("zolc-2", Wire.slugify("Żółć ×2"))
         assertEquals("", Wire.slugify("✨ — ✨"))
         assertEquals(64, Wire.slugify("a".repeat(80)).length)
         assertEquals("hello-world", Wire.slugify("--Hello__World--"))

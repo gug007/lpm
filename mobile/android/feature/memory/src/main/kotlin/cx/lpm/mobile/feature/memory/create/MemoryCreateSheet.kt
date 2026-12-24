@@ -170,7 +170,15 @@ private fun CreateBar(state: MemoryCreateUiState, onCancel: () -> Unit, onCreate
 @Composable
 private fun CreateFooter(state: MemoryCreateUiState, ownerLabel: String) {
     if (state.slug.isEmpty()) {
-        ListSectionFooter(stringResource(R.string.memory_create_hint))
+        ListSectionFooter(
+            stringResource(
+                if (state.title.isBlank()) {
+                    R.string.memory_create_hint
+                } else {
+                    R.string.memory_create_needs_latin
+                }
+            )
+        )
         return
     }
     val colors = LpmTheme.colors

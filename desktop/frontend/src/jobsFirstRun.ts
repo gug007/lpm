@@ -1,7 +1,14 @@
 // The job editor's footer line: when a schedule first runs ("First run Mon,
 // Oct 12 around 09:00") and how it repeats after that ("Then every weekday").
 
-import { dayPhrase, formatSchedule, timePhrase, type JobSchedule, type Weekday } from "./jobsFormat";
+import {
+  dayPhrase,
+  formatSchedule,
+  timePhrase,
+  type JobInfo,
+  type JobSchedule,
+  type Weekday,
+} from "./jobsFormat";
 import { expandSchedule } from "./jobsOccurrences";
 import { dateRulePhrase, hasDateRule, isOnce } from "./jobsScheduleRules";
 import { formatClock } from "./scheduleBoard";
@@ -56,10 +63,25 @@ function isRandom(schedule: Exclude<JobSchedule, { mode: "manual" | "event" }>):
   return false;
 }
 
+// The slots a schedule still has ahead, counting a window open now unless the
+// saved job's run in it has come and gone: its next one is then past the window.
+export function slotsAhead(schedule: JobSchedule, now: Date, saved?: JobInfo) {
+  const from = Math.floor(now.getTime() / 1000);
+  const unchanged =
+    saved?.schedule !== undefined && formatSchedule(saved.schedule) === formatSchedule(schedule);
+  const next = (unchanged && saved.nextFireAt) || 0;
+  return expandSchedule(
+    schedule,
+    { from, to: from + LOOKAHEAD_SECS },
+    { lastRunAt: from },
+  ).slots.filter((s) => s.at > from || (s.untilAt !== undefined && s.untilAt > Math.max(from, next)));
+}
+
 export function describeFirstRun(
   schedule: JobSchedule | null,
   lead = "First run",
   now: Date = new Date(),
+  saved?: JobInfo,
 ): FirstRun | null {
   if (!schedule) return null;
   if (schedule.mode === "manual") return { first: "Runs only when you start it" };
@@ -67,19 +89,19 @@ export function describeFirstRun(
     return { first: `Runs ${formatSchedule(schedule).replace(/^./, (c) => c.toLowerCase())}` };
   }
 
-  const from = Math.floor(now.getTime() / 1000);
-  const slot = expandSchedule(
-    schedule,
-    { from, to: from + LOOKAHEAD_SECS },
-    { lastRunAt: from },
-  ).slots.find((s) => s.at > from);
+  const slot = slotsAhead(schedule, now, saved).at(0);
   if (!slot) return null;
+  // A window open already: its run may still come today, or have been drawn for
+  // a time that's gone.
+  const open = slot.untilAt !== undefined && slot.at * 1000 <= now.getTime();
 
+  const window =
+    slot.untilAt !== undefined &&
+    (open
+      ? `before ${formatClock(slot.untilAt)}`
+      : `between ${formatClock(slot.at)} and ${formatClock(slot.untilAt)}`);
   // A cron line runs on its minute; the other schedules spread their starts.
-  const time =
-    slot.untilAt !== undefined
-      ? `between ${formatClock(slot.at)} and ${formatClock(slot.untilAt)}`
-      : `${schedule.mode === "cron" ? "at" : "around"} ${formatClock(slot.at)}`;
+  const time = window || `${schedule.mode === "cron" ? "at" : "around"} ${formatClock(slot.at)}`;
   const when = `${slotDate(slot.at, now)} ${time}`;
 
   if (schedule.mode === "calendar" && isOnce(schedule) && schedule.onDates?.length === 1) {
@@ -92,7 +114,7 @@ export function describeFirstRun(
       ? calendarCadence(schedule)
       : formatSchedule(schedule).replace(/^./, (c) => c.toLowerCase());
   return {
-    first: `${isRandom(schedule) ? "Earliest run" : lead} ${when}`,
+    first: `${open || isRandom(schedule) ? "Earliest run" : lead} ${when}`,
     then: `Then ${cadence}`,
   };
 }

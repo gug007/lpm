@@ -100,6 +100,13 @@ struct ClaudeAccounts {
         return account(id)?.label ?? "Removed account"
     }
 
+    /// Whether a project's pinned account is gone from the Mac, so its sessions
+    /// start on the main login.
+    func isRemoved(_ id: String?) -> Bool {
+        guard let id, !id.isEmpty else { return false }
+        return account(id) == nil
+    }
+
     /// Which login the main accounts give new sessions right now.
     var mainNow: String {
         guard switching.active else { return "Main login" }

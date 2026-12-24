@@ -4293,3 +4293,347 @@ uncommitted files.
 - Left in the VM: a few system packages that Ubuntu updated by a small step when I installed one of mine.
 - Kept: four clips and this report. No other Mac, account or clipboard was touched. Your own lpm only ran the print-only
   checks above, through `lpm exec`.
+
+# Feature QA, round 3 (2026-12-24): Accounts, skills & memory
+
+Area `agent-setup`, on `main` at `d737c87f6`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude` and `codex` that print the folder and account they were started with. No real account, `~/.claude`, `~/.codex` or Keychain entry was used, except for one mistake, told under "One slip". The fixes are uncommitted in the duplicate.
+
+## Results per feature (6)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Multiple Claude Code accounts | Add and sign in Claude and Codex accounts, name, email and plan shown, one account for three selected projects at once, an ordered list ("Choose accounts…") with the "Only mine" question, a session really starts in the picked account's folder, moving an open tab to another account keeps its session, an account per project for Codex, a copy following its original, renaming, removing an account in use, an automation whose account was removed (read in the code) | Works; issues 1, 2 and 6 |
+| Status line designer | Presets, a custom line, refused settings, the script it writes, going back to the line that was there before, the Codex footer applied and reset, folders beside home and on Windows | Works; issue 7 |
+| Agent setup inspector (⌘⇧K) | Skills, commands, subagents, plugins, MCP servers, hooks, clashes between copies, the "trust this folder" warning, the token estimate, every place instructions can be in, the filter with an input method | Works; issues 6 and 8 |
+| Write agent skills | Name rules, create, edit, delete to the Trash, a draft by AI (stand-in), accents in names | Works; issue 9 |
+| Shared session memory (⌘⇧M) | List with odd file names, create, edit, rename, delete, a file changed by an agent while you edit it, a copy sharing its original's sessions, typing with an input method, titles with accents or no Latin letters, an SSH project | Works; issues 6 and 9 |
+| Encrypted project notes (⌘⇧N) | Chats created, renamed and pinned to the top, notes and files, search, drafts kept while switching projects, a relaunch, a notes file that can't be read without its key, key backup and restore through the real file dialogs, a missing key, a wrong key, saving a file from a note, the same chat open in two panes, an SSH project whose server doesn't answer | Works; issues 3, 4, 5 and 6 |
+
+By design: Notes, Memory and Agent setup tabs don't come back after a relaunch.
+
+## Issues (9 found, 9 fixed)
+
+No video, at the user's request (passed on by the coordinating session). Recordings of issues 1 to 8 on the unfixed app were made before that request and are in `~/Movies/lpm-qa/fq3-agent-setup/` as `NN-<name>-before.mp4`. Each issue's steps were then repeated on the fixed app; what both runs showed is under "Before and after".
+
+### 1. Picking an account deletes the comments in a project's config (fixed)
+
+- **Symptom:** after picking a Claude or Codex account from a project's menu, the project's config file has lost its comments and blank lines, and one-line entries are spread out. The same happens for the label, status, About text, copy ports, scripts, worktree files, auto pull, moving the project's folder, automations, and edits from the phone.
+- **Repro:** put comments in `~/.lpm/projects/<name>.yml`. Right-click the project › More › Codex account › pick one. Open the config again.
+- **Cause:** `config::edit_project_yaml` and three others read the file into values and wrote the values back, so everything that isn't a value was lost. Removing a key also moved the last key into its place.
+- **Fix:** new `yamlsplice.rs` writes again only the keys that changed and keeps every other line. It reads the result back, and writes the whole file as before if it doesn't hold exactly the same values (a file with anchors, say). Used by `config.rs`, `config_edit.rs`, `projects_crud.rs` and `jobs.rs`. Keys are now removed without reordering (`codex_choice.rs`, `claude_account_pin.rs`, `gitautopull.rs`, `config_edit.rs`).
+- **Before and after:** before, the three comments were gone after picking an account. After, the file gains the one `codexAccount` line and every other line is as it was; picking Main login again gives back exactly the original file.
+- **Checks:** new tests in `yamlsplice_tests.rs`.
+
+### 2. The Codex menu marks nothing after the account is removed (fixed)
+
+- **Symptom:** remove a Codex account a project uses, and that project's Codex menu marks no account. It doesn't say which login the project uses now. The phone apps had the same gap in both account menus.
+- **Repro:** pick an account for a project, remove it in Settings › Accounts & usage, open the project's Codex account menu.
+- **Cause:** the menu drew only the accounts that exist, and the project still names the removed one.
+- **Fix:** a "Removed account · uses main login" row, as the Claude menu has (`CodexAccountMenuList.tsx`, `CodexAccountSubmenu.tsx`). On iPhone and Android a checked "Removed account" row in the Claude and Codex menus (`CodexAccountMenu`, `ClaudeAccountMenu` and their models).
+- **Before and after:** before, no row had a tick. After, the menu shows "Removed account · uses main login", and picking Main login clears the leftover from the config.
+- **Checks:** new tests in `CodexAccountSubmenu.test.tsx`, `CodexAccountsTest.kt`, `CodexAccountMenuTest.kt`, `ClaudeAccountMenuTest.kt`, `UsageRowFoldTests.swift`. The phone menus were checked by tests only, not on screen.
+
+### 3. Saving a file from a note replaces your file of the same name (fixed)
+
+- **Symptom:** saving a note's `first.txt` into a folder that has a `first.txt` replaces it, with no question and no hint.
+- **Repro:** attach a file to a note, click it, pick a folder that holds a file with that name.
+- **Cause:** the dialog asks for a folder only, so macOS has no reason to ask, and `notes_cmds.rs` wrote straight to that name.
+- **Fix:** it creates a new file and never replaces one: `first 2.txt`, then `first 3.txt` (`notes_cmds.rs`, `create_beside`). The message names the file it made.
+- **Before and after:** before, my own `first.txt` was replaced. After, it still says "my own file, written earlier" and the note's file is beside it as `first 2.txt`.
+- **Checks:** new test in `notes_cmds.rs`.
+
+### 4. A file added while a note is sending is lost (fixed)
+
+- **Symptom:** a big file takes seconds to send (24 MB took 4 to 5 s here). A file dropped, or words typed, in that time vanish when the note lands.
+- **Repro:** drop a 24 MB file into a note, Send, and drop another before the note shows up.
+- **Cause:** once the note was saved, `NotesView.tsx` and `NotesComposer.tsx` emptied the whole box.
+- **Fix:** they take out only what was sent. The iPhone app already did.
+- **Before and after:** before, the box was empty once the first file was sent. After, `logo.png`, dropped while a 24 MB file was sending, is still there.
+- **Checks:** new test in `NotesView.test.tsx`.
+
+### 5. Restoring the wrong key backup locks the right one out (fixed)
+
+- **Symptom:** on a computer whose notes key is missing, Restore accepts a backup from another computer and says "Vault key imported". The notes still don't open, and the right backup is then refused: "local keychain holds a different vault key".
+- **Repro:** two key backups with the same password, one from another computer. Remove the key, relaunch, restore the wrong one in Settings › Backup & transfer, then the right one.
+- **Cause:** `vault::import_key` never tried the key on the notes, and never replaces a stored key.
+- **Fix:** the key must open at least one of the notes here, if there are any; otherwise nothing is stored and lpm says the backup is for other notes (`vault.rs`, new `notes_store/keyfit.rs`). The Restore dialog also described its two steps in the wrong order (`BackupPane.tsx`).
+- **Before and after:** before, the wrong backup was accepted and the right one refused. After, the wrong one is refused with the reason and no key is written; the right one then gives "Vault key imported", the same key as at first, and the notes open. This is also the first time Restore was tested through the real file dialogs.
+- **Checks:** new test in `keyfit.rs`.
+
+### 6. Enter and Escape act while an input method has them (fixed)
+
+- **Symptom:** typing Japanese, Chinese or Korean, the Enter that picks a word sends the half-written note, renames an account to half a name, or opens a skill from the Agent setup filter. The Escape that closes the word list throws a Memory edit away or empties the filter.
+- **Repro:** with a Japanese input source, type a word in Notes and press Enter to pick it. In Memory › Edit, press Escape with the word list open.
+- **Cause:** these fields didn't check `isImeComposing`, as the message box does.
+- **Fix:** the check in `NotesComposer.tsx`, `NoteRow.tsx`, `NotesSearchBar.tsx`, `RenameInput.tsx`, `MemoryEditor.tsx`, `ComposerMemoryButton.tsx`, `StatusLineSegmentPopover.tsx`, `InlineNameEditor.tsx` (account and template names) and `toolkit/ToolkitView.tsx`.
+- **Before and after:** before, Enter sent the half-typed note, renamed the account or opened a skill, and Escape closed the Memory edit or emptied the filter. After, none of that happens in Notes (new note, edit, search, chat rename), Memory, account names and the Agent setup filter, and a plain Enter or Escape still works in each.
+- **Checks:** new `imeFields.test.tsx` and `toolkit/ToolkitView.test.tsx`, and a test in `NotesView.test.tsx`. The test runs send the same key events an input method causes; the Mac's input source was not changed.
+
+### 7. The status line shows a wrong folder (fixed)
+
+- **Symptom:** in `/Users/ada-work/shop`, with the home folder `/Users/ada`, the line says `~-work/shop`. On Windows, `C:\Users\new\team` is broken over two lines and loses letters.
+- **Repro:** a status line with the path item, in a folder whose name starts like the home folder's; the script's output for a Windows folder.
+- **Cause:** the script compared the first letters only, and its final `printf '%b'` read `\n` and `\t` in the folder as a new line and a tab.
+- **Fix:** only the home folder and what is inside it become `~`, and backslashes are doubled before printing (`claude_statusline/script.rs`). Lines already in use get the new script at the next start.
+- **Before and after:** before, `~-work/shop`, and the Windows folder on two lines. After, all five lines (four ready-made, one custom) were run for seven folders each, and every folder is right.
+- **Checks:** new test in `claude_statusline/tests.rs`. The Windows folder was run through the script on this Mac, not on Windows.
+
+### 8. Agent setup misses instruction files (fixed)
+
+- **Symptom:** Agent setup doesn't list `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/rules/`, the instruction files of folders above the project, or `AGENTS.override.md`, so its estimate of what is read each time is too low.
+- **Repro:** add those files to a project and press ⌘⇧K.
+- **Cause:** `agent_caps/scan.rs` looked for one file name in the project and one in the home folder.
+- **Fix:** new `agent_caps/instructions.rs` looks where Claude Code and Codex do. A rule that names `paths` is marked "read with matching files" and isn't counted up front; an `AGENTS.md` beside an override is shown as shadowed (`toolkit.ts`, `toolkitRowText.ts`). For an SSH project the project's own folder and the home folder are covered (`agent_caps/remote.rs`), the folders above it are not.
+- **Before and after:** before, two of the project's five instruction files were listed. After, all seven that count are there (five in the project, two in the home folder).
+- **Checks:** new tests in `instructions.rs`, `toolkit.test.ts`, `toolkitRowText.test.ts`. The SSH scan's script was run by hand on sample folders.
+
+### 9. Accents are cut out of names, and Create can be off without a reason (fixed)
+
+- **Symptom:** a Memory session titled "Über Café" gets the short name `ber-caf`. Skill names and suggested `/names` did the same. A title in Japanese, Chinese, Russian and so on left Create greyed out with no reason. Both were on round 2's list of smaller notes.
+- **Repro:** Memory › New session, type "Über Café", then a Japanese title.
+- **Cause:** every character outside a to z was dropped.
+- **Fix:** accented Latin letters become the plain ones, as the branch names lpm makes from issues do (new `plainLetters.ts` and `memorySlug.ts`, used by `MemoryView.tsx`, `MemoryRenameDialog.tsx`, `toolkitSkill.ts` and `commands/skillNames.ts`). With nothing usable in the title, the form says "The short name needs a letter from a to z or a number." The iPhone and Android apps do the same (`MemoryTypes.swift`, `MemoryCreateSheet.swift`, `WireMemory.kt`, `MemoryCreateSheet.kt`). Sessions that exist keep their names.
+- **Before and after:** before, shown by a test on the unfixed rule (`ber-caf`), not in the app. After, in the app, "Über Café — launch" makes `uber-cafe-launch.md`, "Smørrebrød Straße" shows `smorrebrod-strasse.md`, and a Japanese title shows the reason, in New session and in Rename.
+- **Checks:** new `plainLetters.test.ts`, `MemorySlugTests.swift`, and cases in `WireSessionTest.kt` and `MemoryCreateSheetTest.kt`. The phone screens were checked by tests only.
+
+## Checks
+
+- **Desktop frontend:** `npx vitest run`: 9,423 tests in 1,208 files, all passed. `npx tsc --noEmit`: clean.
+- **Desktop Rust:** `cargo test --lib`: 5,369 passed, 43 ignored, 2 failed, both in files this work doesn't touch. `runcancel` fails on the second Mac because its shell setup prints codes in front of the text the test waits for; with an empty shell setup it passes. `pageserver` frees a port and expects nobody to take it, which can go wrong with thousands of tests beside it; alone it passed 5 of 5.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true`: passed.
+- **iPhone:** the whole suite on an iPhone Duo simulator: 707 of 708 passed. The one that failed, `ConversationPinLandingTests` (scrolling in the chat, not touched here), passed 3 of 3 when repeated.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu`: passed, on this Mac. Its one warning, an unused method in `ci_watch.rs`, is not from this work.
+- **Headless Linux check:** skipped. Another area held the Linux VM the whole time. The Rust changes add no code for one platform only, and the headless build shares them.
+- The builds and suites ran on the second Mac, as this one was short of memory.
+
+## Open issues (your call)
+
+- Someone who already restored a wrong key with an older version still gets the "different vault key" message, and has to remove the key by hand first, as the dialog says. Replacing a stored key could break the notes of another Mac that shares it, so it was left alone.
+- Many other text fields in the app don't check for an input method either. Only this area's were changed.
+- The code marks Agent setup as going away in a later release. If that is soon, the fix for issue 8 (the new `instructions.rs` and the SSH scan) may not be worth merging.
+- Applying a status line sorts the keys of `~/.claude/settings.json` in a new order. Nothing is lost.
+- From round 2, unchanged: a Memory save that clashes with an agent's drops what you typed; a note's draft isn't kept when its tab closes; attachment names aren't searched; a memory file that isn't UTF-8 isn't listed.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needed a commit.
+
+## Not testable here
+
+- A real sign-in to Claude or Codex, and real usage limits: the brief rules out the real accounts. The stand-ins cover the folder, the account and the session that lpm hands over.
+- The macOS Keychain: a test app keeps its key in a file in its own data folder. The restore logic is the same for both.
+- A real Windows computer, and a real input method (see issues 6 and 7).
+
+## One slip
+
+While testing "delete to the Trash", one sample skill folder, `sync-prices`, went to the real Trash of this Mac instead of the sandbox's. It holds only sample text and can be deleted if it is still there. After that the test apps used a stand-in Trash.
+
+## Cleanup
+
+Both test apps are quit and unregistered, the dev server is stopped, the sandbox, sample files, test simulators and the test app's caches are deleted, and every lock is released. The unfinished videos were deleted. The eight "before" recordings are kept.
+
+# Feature QA, round 3 (2026-12-24): Automations & usage
+
+Area `automations`, on `main` at `bbab098f1`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude`, `codex`, `gemini`, `opencode` and `gh`, for Telegram and for Linear. No real agent, account, bot, repository or issue tracker was used. The fixes are uncommitted in the duplicate.
+
+## Results per feature (12)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily, chosen weekdays, several times a day, N random runs in a window, random weekdays, days of the month, once on a date, gaps from 5 minutes to 90 minutes and random bands, cron lines; agent prompts, commands and saved actions; the 0 to 5 minute hold; runs missed while lpm was closed; a run that outlives a relaunch; the days the clocks change, in five time zones; fish as the login shell; how the list, the editor, the CLI and both phone apps word a schedule | Works; issues 1 to 10, 13, 14, 17, 21 and 22 |
+| Token usage stats | Totals, input, cache, output and reasoning, cost, projects, sessions, models and tools, every range, against totals worked out separately from the same made-up logs | Works; issues 15 and 16 |
+| Plan limit meters | Claude's one-click opt-in and what it writes, both windows from 3 to 100%, "will last", "on pace", "too fast", "limit reached", a window that reset, the reset reminder over a relaunch, the sidebar meter; Codex with several accounts, two of them on one plan, one per project, one removed | Works; issue 9 |
+| Started by an event | Service crash (any, one service, once a day), agent finished (own project, another one), pull request opened (two at once, a draft, a stranger's), review with a branch filter, issue labeled and assigned, a Linear label and team; a title holding shell code | Works. CI and email: see below |
+| Work in a fresh copy | Copy and worktree, waiting while the last copy is there, going on once it's gone, removing a job with its copies | Works; issue 20 |
+| Only when there's work | A check that finds work, finds none, is killed, isn't installed, or ends in a comment; checks after the run that pass and fail, the failed-check card and "Send to Claude" | Works; issues 8, 18 and 19 |
+| Reply to a run | A reply resumes the same session with the same access | Works |
+| Run now, stop, or pause | Live output, the timer, Stop, on and off from the app and the CLI, for one project and for several | Works; issues 1, 11 and 22 |
+| Week view and unread results | The board, the next 24 hours, the Running mark, unread marks, Mark all read | Works; issues 2, 4, 6, 10, 12, 13 and 14 |
+| Results in Telegram | Linking, results, escaping, a long report in parts, questions answered with a button, Telegram answering with an error or not at all, a second Mac | Works; issue 19 |
+| Agent, model, and access per job | The flags all four agents get, read-only access, OpenCode refusing it, a Codex account per project | Works |
+| Many projects, or none | A job in three projects, in none, switched off for one | Works |
+
+## Issues (22 found, 22 fixed)
+
+No video, at the user's request. Each issue was reproduced on the unfixed code first, in the test app unless it says otherwise, and the same steps were repeated on the fixed build.
+
+### 1. A run that comes due during another starts right after it (fixed)
+
+- **Symptom:** the app says "Only one run of a job goes at a time; a run due during it is skipped", but the skipped run started as soon as the first one ended.
+- **Repro:** a job at two times five minutes apart whose run takes seven minutes.
+- **Cause:** `jobs.rs` recorded the skip and left the job due, so the next look at the schedule started it.
+- **Fix:** the schedule counts on from a skipped run (`jobs.rs`, `scheduleFrom`).
+- **Before and after:** before, the second run started within a minute of the first one's end. After, the skip is noted once and the job waits for its next time, both with set times and with "every 5 minutes".
+
+### 2. "Next 24 hours" keeps listing a window that already had its run (fixed)
+
+- **Symptom:** a job with a random time between 14:00 and 18:00 that ran at 14:20 stayed at the top as due, until 18:00.
+- **Cause:** `jobsOccurrences.ts` only looked at whether the window was still open.
+- **Fix:** it goes by the job's real next run (`jobsOccurrences.ts`, `ScheduleAgenda.tsx`).
+- **Checks:** new `jobsUpcomingRun.test.ts`.
+
+### 3. The editor's "First run" skips a window that is open now (fixed)
+
+- **Symptom:** make a job for "between 14:00 and 18:00" at 15:00 and the editor says it first runs tomorrow. It runs today.
+- **Cause:** `jobsFirstRun.ts` only looked at windows that hadn't started.
+- **Fix:** an open window counts, as "Earliest run today before 18:00", unless the job being edited already had its run in it (`jobsFirstRun.ts`, `NextRunsPreview.tsx`, and the saved job handed down through `JobEditorModal.tsx`, `JobEditorFooter.tsx` and `JobFrequencyCard.tsx`).
+- **Checks:** new cases in `jobsFirstRun.test.ts`.
+
+### 4. A run due now reads as tomorrow's (fixed)
+
+- **Symptom:** daily jobs start up to five minutes after their time. In those minutes the row said "Next run Tomorrow 09:00", and the week board "Was due, no run recorded".
+- **Cause:** the next run was worked out from the clock, not from what the job still had to do.
+- **Fix:** new `jobs/upcoming.rs` names the run that is owed. The row says "In a moment"; so do both phone apps, which would have said "30 seconds ago" (`AutomationFormat.swift`, `AutomationDetailRows.swift`, `AutomationClock.kt`, `AutomationStatus.kt`). The board leaves a held run alone (`jobsOccurrences.ts`).
+- **Checks:** new `upcoming_tests.rs`, cases in `AutomationFormatTest.kt` and `AutomationScheduleTests.swift`.
+
+### 5. Schedules lose part of what they say (fixed)
+
+- **Symptom:** `lpm automations list` showed "daily at 09:00" for a window from 09:00 to 17:00, for three runs a day and for two random days a week, and only one end of a random gap. "Every 90 minutes" read as "every 1h" in the CLI, "Every 2 hours" in the app and "Every hour" on both phones.
+- **Cause:** the CLI's wording knew only the plain schedules, and all four rounded gaps to hours.
+- **Fix:** `cli/src/job.rs` (0.78.2), `jobsFormat.ts`, `AutomationFormat.swift`, `AutomationSchedule.kt`. Now "3x daily at 09:00-17:00", "2 random of mon,tue weekly at 09:00", "every 4h-8h", "every 90m".
+- **Checks:** new tests in all four.
+
+### 6. The week board shifts a day where midnight is skipped (fixed)
+
+- **Symptom:** where the clocks go forward at midnight (Cairo, Santiago, Beirut), the board's days after the change showed the runs of the day before.
+- **Repro:** the demo app in Cairo's time zone, in the week of the change.
+- **Cause:** `scheduleBoard.ts` stepped from one midnight to the next; a day without one threw off the rest.
+- **Fix:** each day's start is worked out by itself.
+- **Checks:** new `scheduleBoardDst.test.ts`; the board read in five time zones, before and after.
+
+### 7. With fish as the login shell, every run fails (fixed)
+
+- **Symptom:** every command, check and agent run ends as "Problem during the run", with nothing said. Round 1 suspected this but had no fish to try.
+- **Repro:** start lpm with fish 4.10 as the shell and press Run now.
+- **Cause:** lpm wraps the command in `( … )` and reads `$?`. fish has neither.
+- **Fix:** new `jobs/shellline.rs`: fish hands the line to `/bin/sh`, with fish's own PATH and settings kept (`jobs/exitcode.rs`, `jobs.rs`).
+- **Before and after:** before, five jobs of five kinds failed. After, all five finish, accents and line breaks included.
+- **Checks:** new `shellline_tests.rs`.
+
+### 8. A command that ends in a comment never runs (fixed)
+
+- **Symptom:** `npm test # nightly` fails at once, in a job, in a check and in a check after the run.
+- **Cause:** the closing bracket lpm adds landed inside the comment.
+- **Fix:** it goes on its own line (`jobs/shellline.rs`).
+
+### 9. Codex's meter stays empty until a relaunch (fixed)
+
+- **Symptom:** if Codex had never been used when lpm started, its plan usage didn't show up after the first conversation.
+- **Cause:** lpm watches Codex's `sessions` folder, and gave up when there wasn't one yet.
+- **Fix:** a login without the folder is looked at again when Codex says something and when the meters are read (`agent_limits_codex.rs`, `agent_limits.rs`, `socketsrv.rs`). No polling.
+- **Before and after:** before, nothing until a relaunch, twice. After, 18% and 47% within four seconds.
+
+### 10. One busy job fills "Next 24 hours" (fixed)
+
+- **Symptom:** a job every 5 minutes took all 25 lines of the list. Jobs due that evening weren't on it.
+- **Fix:** a job that runs more often than the list has room for takes one line: "× 288 · Every 5 minutes" (`scheduleBoard.ts`, `ScheduleAgenda.tsx`).
+
+### 11. A job's own run is logged as "Other automations were running" (fixed)
+
+- **Symptom:** a run due during the job's own run, with the limit of three reached, was put down to other automations and tried again every minute.
+- **Fix:** it is skipped like any run due during another (`jobs.rs`).
+
+### 12. The week board warns about doubled keys (fixed)
+
+- **Symptom:** React warnings, and rows that could be drawn twice, for a job with two runs in one slot.
+- **Fix:** `ScheduleWeekView.tsx`, `ScheduleUnscheduled.tsx`.
+
+### 13. Run now crosses off a run that is still to come (fixed)
+
+- **Symptom:** press Run now at 08:50 and the board shows the 09:00 run as done.
+- **Fix:** a run belongs to the slot it started in (`jobsOccurrences.ts`).
+
+### 14. A window's run shows at the window's start (fixed)
+
+- **Symptom:** a run at 16:20 in a window from 14:00 stood on the board as 14:00.
+- **Fix:** it stands at the time it ran (`jobsOccurrences.ts`).
+
+### 15. Stats count models wrong (fixed)
+
+- **Symptom:** "2 models" for five. Only each session's main model was counted.
+- **Fix:** `statsDerive.ts`, `StatsView.tsx`, and the same on both phones (`StatsFormat.swift`, `StatsFormat.kt`).
+
+### 16. "Read from cache" counts what was written to it (fixed)
+
+- **Symptom:** the share read from cache was too high (63% is right for the sample logs).
+- **Fix:** only reads count, in the app and on both phones (same files as issue 15).
+
+### 17. Runs stop on a day without a midnight (fixed)
+
+- **Symptom:** on the day the clocks skip midnight, the schedule's log says "could not resolve local date", and that day's runs aren't found.
+- **Fix:** the day then starts at its first real moment (`localday.rs`).
+- **Checks:** the Rust tests of the scheduler, also run as if in Cairo. Shown by tests, not in the app.
+
+### 18. Run now says "Found work" for a job that looks for none (fixed)
+
+- **Symptom:** the open point of round 2: start a job without a check by hand, and a "Found work" message comes before "Finished".
+- **Fix:** only a job with a check says it (`jobs.rs`). The same goes for the Mac's own notification at the start of a scheduled run, which said "Automation found work". The phones' "Started" notification says "Automation started" and still comes (`remote.rs`).
+- **Checks:** new test in `remote.rs`. The push itself was not sent.
+
+### 19. A run whose checks failed is announced as a success (fixed)
+
+- **Symptom:** a green "Finished" message in the app and "✅ … is done." in Telegram for a run whose own check command said no. Only the run's page told.
+- **Fix:** the app says "Finished, but its checks failed" with Retry, and Telegram marks it ⚠️ (`jobs.rs`, `jobResultToast.ts`, `useAppEvents.ts`).
+- **Checks:** new `jobResultToast.test.ts`.
+
+### 20. Jobs waiting for their copy keep others from running (fixed)
+
+- **Symptom:** three jobs that wait for you to remove their last copy, and the next job due is put off every minute with "Other automations were already running", though none is.
+- **Repro:** three jobs every 5 minutes, each in a fresh copy that is left there, and any other job.
+- **Cause:** a waiting job stayed due and took one of the three places for an instant on every look, just when the next job was considered.
+- **Fix:** it takes no place (`jobs.rs`).
+- **Before and after:** before, a job due was put off 13 times in a row. After, with four jobs waiting, a job ran at its time.
+
+### 21. A saved action's result is thrown away (fixed)
+
+- **Symptom:** a job that runs a saved action in the background says "Found work, running" in green for good, also when the action failed. What it printed and how long it took are nowhere.
+- **Repro:** a saved action of type background that ends with `exit 3`, and a job that runs it.
+- **Cause:** `jobs.rs` started the action and dropped its result.
+- **Fix:** new `jobs/action_run.rs` follows the action to its end and records it like a command: finished, failed or stopped, with its output and duration.
+- **Before and after:** before, green "Found work". After, "Hit a problem" with what it printed and Retry; one that works says "Finished".
+- **Checks:** new `action_run_tests.rs`.
+
+### 22. Two runs of a saved action at once, and Stop does nothing (fixed)
+
+- **Symptom:** a background action started by a job isn't counted as that job's run, so a second one starts on top of it, and Stop answers "isn't running".
+- **Repro:** a background action that takes 12 seconds; start its job twice, then stop it.
+- **Cause and fix:** as issue 21. The job shows Running with its output, a second start is skipped, Stop ends the action, and removing the job does too. As before, an action has no time limit and takes none of the places the limit of three runs at once counts.
+- **Before and after:** before, both runs wrote "start" three seconds apart. After, the second is logged as skipped, and Stop records "Stopped, 4s", also from a paired Mac.
+
+## Checks
+
+- **App screens:** the whole frontend suite passes (9,461 tests), and so does the type check.
+- **App core (Rust):** the whole suite, on a second Mac: 5,383 passed, 5 failed. Two of the five were my own new tests, whose expected text was wrong; they are corrected and pass. The other three are in files this work didn't touch: `runcancel.rs` and `peertunnel.rs` pass on this Mac, and `a_server_is_down_only_while_nothing_listens` in `pageserver.rs` fails on both, every time (not looked into). After the correction only the automations tests and these three were run again, not the whole suite.
+- **CLI:** 411 tests pass. Version 0.78.2.
+- **Windows and headless Linux:** `cargo check` passes for both.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true` passes.
+- **iPhone:** the app and its tests build. The four new tests pass, run on the Mac against the app's own formatting code. The rest of the iPhone suite was not run: another session held the simulator all afternoon.
+- **Final build in the test app:** a job without a check shows only "Finished", a failing action shows its error, and quitting during an action leaves "The app closed before this run finished." in its log.
+
+## Open issues (your call)
+
+- **After its page reloads, lpm can keep thinking its window isn't ready (not reproduced, not fixed).** Another session saw it in the installed 0.8.1: the page had been replaced while the Mac was short of memory, the window worked, and `lpm status --json` still said `"windowReady": false` half an hour later. In that state `lpm run` refuses to open a tab, and an automation that opens one waits.
+  - **Tried, on the test app only:** the page ended 83 times: once, twice in a row, with the page or the app held still for up to 3 seconds, and with WebKit's network and graphics processes ended too, in a dev build and in one with its page built in. The window was ready again within 11 seconds every time, on a busy Mac.
+  - **What the code says:** the page reports itself ready once, with a single call (`DrainPendingJobTasks` in `useAppEvents.ts`) whose error is dropped. If that call is lost, nothing repeats it until the next reload. What would lose it is unknown.
+  - **Suggestion:** repeat the call until lpm answers, and report the error.
+- A saved action that opens a terminal still reads "Found work, running" after it ended: lpm doesn't follow a terminal back to the job. The words are odd for a job without a check.
+- A saved action with "Ask before running" runs unasked from a job. Nobody may be there to answer, so this may be meant.
+- When Telegram says it is getting too many messages, lpm tells you and doesn't try again.
+- Issues assigned to you in the first two minutes after a job starts listening count as already there.
+- A run once on a date that has passed is accepted without a word.
+- From round 2, unchanged: jobs in a project's `.lpm.yml` are noticed within a minute, not at once.
+- With an hourly cron line, the hour that comes twice when the clocks go back gets one run.
+
+## Blocked by the no-commit rule
+
+- "CI fails" as a trigger needs a push from this computer. Its unit tests pass; the picker, the branch filter and the wording were checked in the app.
+
+## Not testable here
+
+- Email as a trigger: it needs a real Gmail account.
+- Real plan limits, bots, repositories and trackers: stand-ins only.
+- System notifications on screen: the test app sends none that can be read back.
+
+## Cleanup
+
+Both test apps and the stand-in servers are stopped. The test folders, sample projects and build output are deleted, and the Linux VM is cleaned and stopped.

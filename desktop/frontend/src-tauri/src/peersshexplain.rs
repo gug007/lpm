@@ -130,7 +130,7 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
         }
         SshFailure::ConnectionRefused => format!(
             "{host} turned the connection away on port {}. Check that SSH is running there, and \
-             on that port — type user@server:port for another one.",
+             on that port — add -p and the port to use another one.",
             port(target, raw)
         ),
         SshFailure::Unreachable => format!(

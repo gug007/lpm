@@ -61,6 +61,7 @@ export function CodexAccountSubmenu({
           machine={machine}
           picked={own ?? (isCopy ? undefined : "")}
           onPick={pick}
+          onClose={onClose}
         />
         <ContextMenuSeparator />
         <ContextMenuItem label="Manage accounts…" icon={<SettingsIcon />} onClick={then(onManage)} />

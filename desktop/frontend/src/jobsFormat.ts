@@ -571,7 +571,7 @@ function intervalParts(secs: number): { value: number; unit: string } {
   if (secs > 0 && secs % 86400 === 0) {
     return { value: secs / 86400, unit: "day" };
   }
-  if (secs > 0 && secs < 3600) {
+  if (secs > 0 && secs % 3600 !== 0) {
     return { value: Math.max(1, Math.round(secs / 60)), unit: "minute" };
   }
   return { value: Math.max(1, Math.round(secs / 3600)), unit: "hour" };

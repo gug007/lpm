@@ -124,7 +124,7 @@ private struct StatsSummaryTiles: View {
         let reasoning = reasoningShare(totals)
         let cost = estimateTotalCost(stats.models)
         let singleDay = days == 1
-        let modelCount = distinctModelCount(stats.recentSessions)
+        let modelCount = distinctModelCount(stats.models)
         let projectCount = stats.projects.count
 
         LazyVGrid(columns: columns, spacing: 12) {

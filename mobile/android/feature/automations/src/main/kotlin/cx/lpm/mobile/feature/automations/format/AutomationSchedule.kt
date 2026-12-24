@@ -40,7 +40,7 @@ internal fun joinedWords(words: List<String>): String {
 /** "6 hours" / "30 minutes" / "2 days" — a gap sized to the unit it reads best in. */
 private fun intervalParts(secs: Int): Pair<Int, String> = when {
     secs > 0 && secs % DAY_SECS == 0 -> secs / DAY_SECS to "day"
-    secs in 1 until HOUR_SECS -> maxOf(1, secs / MINUTE_SECS) to "minute"
+    secs > 0 && secs % HOUR_SECS != 0 -> maxOf(1, secs / MINUTE_SECS) to "minute"
     else -> maxOf(1, secs / HOUR_SECS) to "hour"
 }
 

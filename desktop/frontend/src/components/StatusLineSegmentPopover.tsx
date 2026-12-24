@@ -2,6 +2,7 @@ import { useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { Pencil } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
+import { isImeComposing } from "../imeComposing";
 import { useOverlay } from "../store/overlay";
 import { STATUS_LINE_SEGMENT_LABELS } from "./statusLineEditorOptions";
 import { StatusLineSegmentInspector } from "./StatusLineSegmentInspector";
@@ -50,7 +51,7 @@ export function StatusLineSegmentPopover({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!open || event.key !== "Escape") return;
+      if (!open || event.key !== "Escape" || isImeComposing(event)) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();

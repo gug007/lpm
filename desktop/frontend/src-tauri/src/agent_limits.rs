@@ -354,6 +354,7 @@ pub fn agent_limits(
     app: AppHandle,
     store: State<'_, Arc<AgentLimitsStore>>,
 ) -> HashMap<String, ProviderLimits> {
+    crate::agent_limits_codex::watch_new();
     drop_stale_logins(&app, &store);
     store.snapshot()
 }

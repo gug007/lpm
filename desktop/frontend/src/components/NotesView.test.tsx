@@ -10,6 +10,7 @@ const notes = vi.hoisted(() => ({
   search: vi.fn(),
   rename: vi.fn(),
   pin: vi.fn(),
+  add: vi.fn(),
 }));
 
 vi.mock("../../bridge/commands", () => ({
@@ -18,6 +19,7 @@ vi.mock("../../bridge/commands", () => ({
   NotesSearch: notes.search,
   NotesRenameChat: notes.rename,
   NotesSetChatPinned: notes.pin,
+  NotesAddMessage: notes.add,
   NotesListMessages: () => Promise.resolve([]),
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -177,4 +179,54 @@ it("says why notes that can't be opened are missing", async () => {
   expect(host.textContent).toContain("Can't open your notes");
   expect(host.textContent).toContain("their key is missing");
   expect(host.textContent).not.toContain("Knowledge you can't commit");
+});
+
+const composer = () => host.querySelector<HTMLTextAreaElement>('textarea[placeholder="Write a note…"]')!;
+
+function type(text: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(composer(), text);
+    composer().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function attach(name: string) {
+  const picker = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(picker, "files", { configurable: true, value: [new File(["x"], name)] });
+  act(() => void picker.dispatchEvent(new Event("change", { bubbles: true })));
+  await settle();
+}
+
+const enter = (keyCode: number) =>
+  act(() => {
+    composer().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode, bubbles: true, cancelable: true }));
+  });
+
+it("keeps what was added while a note was on its way", async () => {
+  let land = (_: unknown) => {};
+  notes.add.mockReturnValue(new Promise((resolve) => (land = resolve)));
+  await open();
+  await attach("export.zip");
+  type("The export");
+  await click("Send note");
+  await attach("logo.png");
+  type("The export and the logo");
+  await act(async () => land({ id: "m", chatId: "a", text: "The export", ts: 0, attachments: [] }));
+  await settle();
+  expect(notes.add.mock.calls[0][3]).toHaveLength(1);
+  expect(host.querySelector('[aria-label="Remove export.zip"]')).toBeNull();
+  expect(host.querySelector('[aria-label="Remove logo.png"]')).not.toBeNull();
+  expect(composer().value).toBe("and the logo");
+});
+
+it("doesn't send a note on the Enter that picks a word in an input method", async () => {
+  notes.add.mockResolvedValue({ id: "m", chatId: "a", text: "日本", ts: 0, attachments: [] });
+  await open();
+  type("日本");
+  enter(229);
+  await settle();
+  expect(notes.add).not.toHaveBeenCalled();
+  enter(13);
+  await settle();
+  expect(notes.add).toHaveBeenCalledTimes(1);
 });

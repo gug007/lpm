@@ -139,7 +139,7 @@ export function BackupPane() {
       <PassphraseModal
         open={showVaultImport}
         title="Restore your encryption key"
-        body={`Pick the backup file in the next dialog, then enter the password you chose when you created it. If ${MACHINE.thisMachine} already has a different key stored, remove it${isMac ? " from the Keychain" : ""} first.`}
+        body={`Enter the password you chose when you created the backup, then pick its file. If ${MACHINE.thisMachine} already has a different key stored, remove it${isMac ? " from the Keychain" : ""} first.`}
         submitLabel="Restore"
         onCancel={() => setShowVaultImport(false)}
         onSubmit={handleVaultImport}

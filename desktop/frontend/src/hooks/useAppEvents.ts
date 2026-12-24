@@ -80,6 +80,7 @@ export function useAmbientAppEvents(
         detail?: string;
         manual?: boolean;
         notify?: boolean;
+        checksFailed?: boolean;
       }) => {
         if (!payload?.result) return;
         // A quiet run that found nothing stays silent unless someone pressed
@@ -100,6 +101,7 @@ export function useAmbientAppEvents(
             copy: payload.copy ? projectPhrase(payload.copy, peersRef.current) : undefined,
             detail: payload.detail,
             manual: payload.manual,
+            checksFailed: payload.checksFailed,
           },
           openAutomation,
         );

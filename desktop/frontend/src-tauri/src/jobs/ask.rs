@@ -215,7 +215,10 @@ pub(super) fn announce_asked(app: &AppHandle, project: &str, job_id: &str, ask: 
         job_id,
         ASKED,
         &None,
-        Some(ask.summary()),
+        Gist {
+            detail: Some(ask.summary()),
+            ..Gist::default()
+        },
         SendOut::Asked(Some(&ask.outline()), ask),
     );
 }
