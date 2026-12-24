@@ -18,6 +18,7 @@ use crate::agentexec::{self, Along, Ask, Failed};
 use crate::agentlook::{able, pick, Place, Reserved, Taken};
 use crate::agentrace::{DENIED, HERE, NONE_ON, STOPPED};
 use crate::peerclient::{is_lost, take_computer, PeerClientHub, PEER_REQUEST_TIMED_OUT};
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use crate::runfolder::{Sent, CODE_GONE};
 use crate::runqueue::{Turn, TURN_GONE};
@@ -133,8 +134,12 @@ pub(crate) fn cmd_agent_exec_any(
     w: &mut impl Write,
 ) -> std::io::Result<()> {
     let reply = find(args, app, peer, w)
-        .and_then(|job| run(&Arc::new(job), peer, lines, w))
-        .unwrap_or_else(|e| Some(json!({ "ok": false, "denied": e == DENIED, "error": e })));
+        .and_then(|job| Ok(run(&Arc::new(job), peer, lines, w)?))
+        .unwrap_or_else(|e| {
+            let mut reply = e.reply();
+            reply["denied"] = json!(e.why == DENIED);
+            Some(reply)
+        });
     match reply {
         Some(reply) => writeln!(w, "{reply}"),
         None => Ok(()),
@@ -264,9 +269,9 @@ fn find(
     app: &AppHandle,
     peer: Option<u32>,
     w: &mut impl Write,
-) -> Result<Job, String> {
+) -> Result<Job, Refusal> {
     let mut ask = agentexec::parse(args)?;
-    let mut code = Code::at(&ask.cwd, &ask.bring)?;
+    let mut code = Code::at(&ask.cwd, &ask.bring).map_err(Refusal::usage)?;
     let batch = agentbatch::of(peer, &ask);
     if ask.part.of().is_some() {
         let command = ask.part.number(&ask.command);
@@ -279,7 +284,11 @@ fn find(
     let hub = app.state::<PeerClientHub>().inner().clone();
     let prefer = match ask.prefer.as_str() {
         "" | HERE => ask.prefer.clone(),
-        name => take_computer(name, &mut crate::peerclient::computers(&hub))?.slug,
+        name => {
+            let mut computers = crate::peerclient::computers(&hub);
+            let one = take_computer(name, &mut computers).map_err(Refusal::usage)?;
+            one.slug
+        }
     };
     let who = agentapprove::caller(app, peer, &ask.pane);
     ask.set_project(app, &who, &code);

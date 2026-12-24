@@ -4,7 +4,7 @@
 
 use crate::config::Ctx;
 use crate::error::RunError;
-use crate::statussock;
+use crate::statussock::{self, Reach};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -15,13 +15,17 @@ pub const SSH_REPLY: Duration = Duration::from_secs(60);
 /// Require the app to be reachable. A control verb is a no-op without it, so a
 /// missing app is a usage error (exit 2) rather than an internal failure.
 pub fn require_app(ctx: &Ctx) -> Result<(), RunError> {
-    if statussock::ping(&ctx.socket_path()) {
-        Ok(())
-    } else {
-        Err(RunError::NotFound(
+    match statussock::reach(&ctx.socket_path(), statussock::REQUEST_TIMEOUT) {
+        Reach::Up => Ok(()),
+        Reach::Down => Err(RunError::NotFound(
             "lpm app is not running — start it to control projects".into(),
-        ))
+        )),
+        Reach::Silent => Err(app_silent()),
     }
+}
+
+pub fn app_silent() -> RunError {
+    RunError::Internal("the lpm app is running but too busy to answer — try again in a moment".into())
 }
 
 /// Send one command line to the app and interpret the reply. A non-`ERROR`
@@ -96,7 +100,8 @@ pub fn agent_open(
     Ok((parse_json(&app_reply(reply)?)?, conn))
 }
 
-/// An agent request's reply, as an error unless it says `ok`.
+/// An agent request's reply, as an error unless it says `ok`: a usage one when
+/// the app marks what was typed as wrong (its refusal.rs).
 pub fn agent_ok(reply: &Value, fallback: &str) -> Result<(), RunError> {
     if reply.get("ok").and_then(Value::as_bool) == Some(true) {
         return Ok(());
@@ -104,8 +109,12 @@ pub fn agent_ok(reply: &Value, fallback: &str) -> Result<(), RunError> {
     let error = reply
         .get("error")
         .and_then(Value::as_str)
-        .unwrap_or(fallback);
-    Err(RunError::Internal(error.to_string()))
+        .unwrap_or(fallback)
+        .to_string();
+    Err(match reply["usage"] == true {
+        true => RunError::NotFound(error),
+        false => RunError::Internal(error),
+    })
 }
 
 pub fn parse_json(reply: &str) -> Result<Value, RunError> {
@@ -116,6 +125,17 @@ pub fn parse_json(reply: &str) -> Result<Value, RunError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refusal_marked_as_usage_gets_its_exit_code() {
+        let code = |reply: Value| agent_ok(&reply, "failed").map_err(|e| (e.code(), e.message().to_string()));
+        assert_eq!(code(serde_json::json!({ "ok": true })), Ok(()));
+        let typed = serde_json::json!({ "ok": false, "usage": true, "error": "no such computer" });
+        assert_eq!(code(typed), Err((2, "no such computer".into())));
+        let denied = serde_json::json!({ "ok": false, "usage": false, "error": "denied" });
+        assert_eq!(code(denied), Err((1, "denied".into())));
+        assert_eq!(code(serde_json::json!({ "ok": false })), Err((1, "failed".into())));
+    }
 
     #[test]
     fn a_non_json_reply_is_an_error_not_a_panic() {
