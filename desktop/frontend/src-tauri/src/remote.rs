@@ -3916,6 +3916,10 @@ fn handle_msg(
                                     "HEAD".into(),
                                 ));
                             }
+                            // A copy's commits that go with it.
+                            if let Some(only) = crate::copy_only_here::of_project(&project) {
+                                reply["onlyHere"] = json!(only);
+                            }
                             if let Some(pulled) = crate::gitautopull::last_auto_pull(&cwd) {
                                 reply["autoPulled"] = json!(pulled);
                             }

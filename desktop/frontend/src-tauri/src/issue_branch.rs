@@ -3,6 +3,7 @@
 //! follows the branch through renames, into other checkouts, and goes with it.
 use crate::git::git_out;
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -125,16 +126,25 @@ fn plain(title: &str) -> String {
 
 /// `name`, or `name-2` and so on while a branch here or on origin has it.
 pub(crate) fn free(repo: &Path, name: &str) -> String {
-    let cwd = repo.to_string_lossy();
-    let taken = |name: &str| {
-        ["refs/heads/", "refs/remotes/origin/"].iter().any(|space| {
-            let full = format!("{space}{name}");
-            git_out(&cwd, &["show-ref", "--verify", "--quiet", &full]).is_ok()
-        })
-    };
+    free_among(&taken(&repo.to_string_lossy()), name)
+}
+
+/// The names of the branches here and on origin.
+pub(crate) fn taken(cwd: &str) -> HashSet<String> {
+    const SPACES: [&str; 2] = ["refs/heads/", "refs/remotes/origin/"];
+    let args = ["for-each-ref", "--format=%(refname)", SPACES[0], SPACES[1]];
+    git_out(cwd, &args)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|full| SPACES.iter().find_map(|space| full.strip_prefix(space)))
+        .map(String::from)
+        .collect()
+}
+
+pub(crate) fn free_among(taken: &HashSet<String>, name: &str) -> String {
     std::iter::once(name.to_string())
         .chain((2..).map(|n| format!("{name}-{n}")))
-        .find(|candidate| !taken(candidate))
+        .find(|candidate| !taken.contains(candidate))
         .unwrap_or_else(|| name.to_string())
 }
 

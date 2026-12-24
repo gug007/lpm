@@ -3243,6 +3243,19 @@ struct GitFile: Identifiable, Hashable {
     }
 }
 
+/// The commits only a copy has: on no remote, and not in the project it was made
+/// from. `offHead` counts those that what it has checked out doesn't have.
+struct OnlyHere {
+    let commits: Int
+    let offHead: Int
+
+    init?(_ value: Any?) {
+        guard let o = value as? [String: Any], let commits = o["commits"] as? Int else { return nil }
+        self.commits = commits
+        offHead = o["offHead"] as? Int ?? 0
+    }
+}
+
 /// A repository snapshot for the review screen: the branch and its relation to the
 /// upstream, whether the GitHub CLI is available for PRs, and the changed files.
 /// `isRepo` false is a valid snapshot (the project just isn't a git repo).
@@ -3257,6 +3270,9 @@ struct GitSnapshot {
     // Commits on HEAD that aren't on the default branch, sent only for a
     // branch with no upstream; nil from a Mac that doesn't count them.
     let aheadOfDefault: Int?
+    // A copy's commits that go with it; nil for an original and from a Mac that
+    // doesn't count them.
+    let onlyHere: OnlyHere?
     let ghCli: Bool
     /// The repository's pull requests are on GitHub and the Mac has `gh` to ask it.
     let canReviewPrs: Bool
@@ -3279,6 +3295,7 @@ struct GitSnapshot {
         behind = o["behind"] as? Int ?? 0
         defaultBranch = o["defaultBranch"] as? String ?? ""
         aheadOfDefault = o["aheadOfDefault"] as? Int
+        onlyHere = OnlyHere(o["onlyHere"])
         ghCli = o["ghCli"] as? Bool ?? false
         canReviewPrs = o["canReviewPrs"] as? Bool ?? false
         files = (o["files"] as? [[String: Any]] ?? []).map(GitFile.init)

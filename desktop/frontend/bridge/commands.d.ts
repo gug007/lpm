@@ -249,6 +249,7 @@ export function GitUndoCommit(cwd: string, hash: string): Promise<import("../src
 export function GitRedoCommit(cwd: string, hash: string): Promise<void>;
 export function GitScanSecrets(cwd: string, files: string[], parts?: import("../src/commitParts").PickedParts[]): Promise<import("../src/secretScan").SecretFinding[]>;
 export function GitCommitCount(...args: any[]): Promise<any>;
+export function CopyOnlyHere(...args: any[]): Promise<any>;
 export function GitDefaultBranch(...args: any[]): Promise<any>;
 export function GitDiff(...args: any[]): Promise<any>;
 export function GitDiffBranch(...args: any[]): Promise<any>;

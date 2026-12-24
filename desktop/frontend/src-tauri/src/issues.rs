@@ -59,7 +59,12 @@ pub fn open_issues(cwd: String, fresh: Option<bool>) -> Result<Vec<OpenIssue>, S
     if fresh == Some(true) {
         ISSUES.forget(&cwd);
     }
-    ISSUES.get_or(cwd.clone(), || read_open(&cwd))
+    let mut issues = ISSUES.get_or(cwd.clone(), || read_open(&cwd))?;
+    let taken = crate::issue_branch::taken(&cwd);
+    for issue in &mut issues {
+        issue.branch = crate::issue_branch::free_among(&taken, &issue.branch);
+    }
+    Ok(issues)
 }
 
 fn read_open(cwd: &str) -> Result<Vec<OpenIssue>, String> {

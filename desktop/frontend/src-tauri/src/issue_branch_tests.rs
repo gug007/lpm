@@ -42,6 +42,14 @@ fn a_long_title_stops_at_a_word() {
 }
 
 #[test]
+fn a_name_a_branch_has_gets_a_number() {
+    let taken = ["7-retry", "7-retry-2", "8-cart"].map(String::from).into();
+    assert_eq!(free_among(&taken, "7-retry"), "7-retry-3");
+    assert_eq!(free_among(&taken, "8-cart"), "8-cart-2");
+    assert_eq!(free_among(&taken, "9-login"), "9-login");
+}
+
+#[test]
 fn closing_is_added_once() {
     assert_eq!(with_closing("", 431), "Closes #431");
     assert_eq!(

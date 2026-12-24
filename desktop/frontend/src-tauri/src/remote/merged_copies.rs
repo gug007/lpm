@@ -40,10 +40,12 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         } else {
             Vec::new()
         };
-        let merged = hub.inner.merged_copies.read(copies, &fresh, |root| {
-            let pr = crate::pull_request::branch_pull_request(root.to_string())?;
+        let merged = hub.inner.merged_copies.read(copies, &fresh, |copy| {
+            let pr = crate::pull_request::branch_pull_request(copy.root.clone())?;
             merged(&pr, || {
-                crate::git::git_changed_files(root.to_string()).is_empty()
+                crate::git::git_changed_files(copy.root.clone()).is_empty()
+                    && crate::copy_only_here::of_project(&copy.project)
+                        .is_none_or(|only| only.off_head == 0)
             })
         });
         let _ = out.try_send(json!({ "t": "mergedCopies", "copies": merged }).to_string());
@@ -71,7 +73,8 @@ fn copies(projects: &[Value]) -> Vec<Copy> {
 }
 
 /// A merged pull request that holds all of the copy's commits, or None. `clean`:
-/// no uncommitted or untracked files, so removing the copy loses nothing.
+/// no uncommitted or untracked files, and no commits on another branch that only
+/// the copy has, so removing it loses nothing.
 fn merged(pr: &PullRequestInfo, clean: impl FnOnce() -> bool) -> Option<Value> {
     (pr.state == "MERGED" && pr.head_merged)
         .then(|| json!({ "number": pr.number, "title": pr.title, "clean": clean() }))
@@ -84,7 +87,7 @@ impl Lookups {
         &self,
         copies: Vec<Copy>,
         fresh: &str,
-        look_up: impl Fn(&str) -> Option<Value>,
+        look_up: impl Fn(&Copy) -> Option<Value>,
     ) -> Vec<Value> {
         let mut not_merged = self.0.lock().unwrap_or_else(|e| e.into_inner());
         not_merged.retain(|root, at| {
@@ -95,7 +98,7 @@ impl Lookups {
             if not_merged.contains_key(&copy.root) {
                 continue;
             }
-            match look_up(&copy.root) {
+            match look_up(&copy) {
                 Some(mut merged) => {
                     merged["project"] = json!(copy.project);
                     found.push(merged);
@@ -139,9 +142,9 @@ mod tests {
         let asked = RefCell::new(Vec::new());
         let read = |fresh: &str| {
             asked.borrow_mut().clear();
-            let found = lookups.read(vec![copy("done"), copy("open")], fresh, |root| {
-                asked.borrow_mut().push(root.to_string());
-                (root == "/done").then(|| json!({ "number": 7, "title": "Fix", "clean": true }))
+            let found = lookups.read(vec![copy("done"), copy("open")], fresh, |copy| {
+                asked.borrow_mut().push(copy.root.clone());
+                (copy.root == "/done").then(|| json!({ "number": 7, "title": "Fix", "clean": true }))
             });
             (found, asked.borrow().clone())
         };

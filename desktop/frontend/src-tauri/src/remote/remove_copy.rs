@@ -1,7 +1,8 @@
 //! A phone deletes a copy, or several at once (`names`). A cleanup script can take
 //! minutes, so this runs off the read loop, and what went wrong in it comes back
 //! as a `warning`.
-use crate::projects_crud::{remove_project_noted, remove_projects};
+use crate::config::project_display_name;
+use crate::projects_crud::{remove_project_noted, remove_several};
 use crate::rt::AppHandle;
 use crate::tell_when::{self, Closing};
 use serde_json::{json, Value};
@@ -27,7 +28,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, device: &str, v:
         };
         closes();
         let reply = match several {
-            Some(names) => several_reply(remove_projects(app, names)),
+            Some(names) => several_reply(remove_several(&app, names)),
             None => one_reply(remove_project_noted(app, name)),
         };
         closes();
@@ -53,15 +54,18 @@ fn one_reply(removed: Result<Option<String>, String>) -> Value {
     }
 }
 
-/// `removed` names the ones still here.
-fn several_reply(removed: Result<Vec<String>, String>) -> Value {
-    one_reply(removed.and_then(|failed| {
-        if failed.is_empty() {
-            Ok(None)
-        } else {
-            Err(format!("Failed to remove: {}", failed.join(", ")))
-        }
-    }))
+/// `failed` has the ones still here, each with why.
+fn several_reply(failed: Vec<(String, String)>) -> Value {
+    if failed.is_empty() {
+        return one_reply(Ok(None));
+    }
+    let stayed = failed
+        .iter()
+        .map(|(name, why)| format!("{}: {why}", project_display_name(name)));
+    one_reply(Err(format!(
+        "Failed to remove {}",
+        stayed.collect::<Vec<_>>().join("\n\n")
+    )))
 }
 
 #[cfg(test)]
@@ -69,10 +73,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_copies_that_stayed_are_named() {
-        assert_eq!(several_reply(Ok(vec![]))["ok"], true);
-        let stayed = several_reply(Ok(vec!["shop-2".into(), "shop-3".into()]));
+    fn the_copies_that_stayed_are_named_with_why() {
+        assert_eq!(several_reply(vec![])["ok"], true);
+        let stayed = several_reply(vec![
+            ("shop-2".into(), "It's locked.".into()),
+            ("shop-3".into(), "It's in use.".into()),
+        ]);
         assert_eq!(stayed["ok"], false);
-        assert_eq!(stayed["error"], "Failed to remove: shop-2, shop-3");
+        assert_eq!(
+            stayed["error"],
+            "Failed to remove shop-2: It's locked.\n\nshop-3: It's in use."
+        );
     }
 }

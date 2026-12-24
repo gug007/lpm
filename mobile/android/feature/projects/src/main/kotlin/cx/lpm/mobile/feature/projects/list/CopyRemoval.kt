@@ -16,15 +16,18 @@ sealed interface UnsavedWork {
 
     data class Untracked(val count: Int) : UnsavedWork
 
+    data class NowhereElse(val count: Int) : UnsavedWork
+
     data class NotPushed(val count: Int) : UnsavedWork
 
     data class NotOnDefault(val count: Int, val branch: String) : UnsavedWork
 }
 
 /**
- * Uncommitted and untracked files, and commits not pushed. Without an upstream the
- * commits count against the default branch, which the Mac sends as `aheadOfDefault`.
- * A copy that has [merged] loses no commits.
+ * Uncommitted and untracked files, and the commits nothing else has. A Mac that doesn't
+ * count those sends the ones not pushed, or without an upstream the ones not on the
+ * default branch as `aheadOfDefault`. A copy that has [merged] only loses the commits
+ * on its other branches.
  */
 fun unsavedWork(s: GitSnapshot, merged: Boolean = false): List<UnsavedWork> {
     if (!s.isRepo) return emptyList()
@@ -33,6 +36,11 @@ fun unsavedWork(s: GitSnapshot, merged: Boolean = false): List<UnsavedWork> {
     return buildList {
         if (changed > 0) add(UnsavedWork.Changed(changed))
         if (untracked > 0) add(UnsavedWork.Untracked(untracked))
+        s.onlyHere?.let {
+            val commits = if (merged) it.offHead else it.commits
+            if (commits > 0) add(UnsavedWork.NowhereElse(commits))
+            return@buildList
+        }
         if (merged) return@buildList
         val ahead = s.aheadOfDefault
         if (s.hasUpstream) {
@@ -104,6 +112,9 @@ internal fun unsavedWorkText(work: UnsavedWork): String = when (work) {
 
     is UnsavedWork.Untracked ->
         pluralStringResource(R.plurals.project_remove_untracked, work.count, work.count)
+
+    is UnsavedWork.NowhereElse ->
+        pluralStringResource(R.plurals.project_remove_nowhere_else, work.count, work.count)
 
     is UnsavedWork.NotPushed ->
         pluralStringResource(R.plurals.project_remove_not_pushed, work.count, work.count)

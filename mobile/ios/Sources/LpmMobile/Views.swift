@@ -637,25 +637,9 @@ struct ProjectsView: View {
         .animation(.default, value: model.projectsLoaded)
         .animation(.default, value: model.link.visibleIssue)
         .animation(.default, value: listAge)
-        .confirmationDialog(
-            "Remove duplicate?",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
-            presenting: removing
-        ) { p in
-            Button("Remove", role: .destructive) { Haptics.warning(); model.removeProject(p); removing = nil }
-            Button("Cancel", role: .cancel) { removing = nil }
-        } message: { p in
-            Text(CopyRemoval.message(for: p, snapshot: model.git.snapshots[p.name],
-                                     checking: model.git.loading.contains(p.name),
-                                     cleanup: model.copyCleanup(p)))
-        }
-        .onChange(of: removing?.name) { _, name in
-            if let name {
-                model.git.load(name)
-                model.loadCopyScripts(name)
-            }
-        }
+        .modifier(RemoveCopiesQuestion(
+            removing: Binding(get: { removing.map { [$0] } ?? [] }, set: { removing = $0.first })
+        ) { $0.forEach(model.removeProject) })
         .sheet(item: $duplicating) { p in
             DuplicateOptionsView(project: p, defaults: model.duplicateDefaults) { options in
                 model.duplicateProject(p, options: options)
