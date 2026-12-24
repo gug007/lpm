@@ -1,8 +1,8 @@
 package cx.lpm.mobile.feature.usage.stats
 
 import cx.lpm.mobile.core.model.AgentStats
+import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.UsageDaily
-import cx.lpm.mobile.core.model.UsageSession
 import cx.lpm.mobile.core.model.UsageTokens
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -68,7 +68,8 @@ fun shortUsageDate(date: String): String = parseUsageDate(date)?.format(monthDay
 internal fun LocalDate.monthDayLabel(): String = format(monthDay)
 
 /** Share of input tokens served from cache (0…1). */
-fun cacheShare(t: UsageTokens): Double = t.cachedInputTokens.toDouble() / maxOf(1L, t.inputTokens)
+fun cacheShare(t: UsageTokens): Double =
+    t.cacheReadInputTokens.toDouble() / maxOf(1L, t.inputTokens)
 
 /** Share of output tokens spent on reasoning (0…1). */
 fun reasoningShare(t: UsageTokens): Double =
@@ -83,8 +84,8 @@ fun mostActiveDay(daily: List<UsageDaily>): UsageDaily? {
     return peak
 }
 
-/** Count of distinct models seen across the given sessions. */
-fun distinctModelCount(sessions: List<UsageSession>): Int = sessions.map { it.model }.toSet().size
+/** Count of distinct models among the given rows. */
+fun distinctModelCount(models: List<UsageBreakdown>): Int = models.map { it.key }.toSet().size
 
 /** The days the activity chart draws: all of them, or the last four weeks of all time. */
 fun chartDays(stats: AgentStats, days: Int): List<UsageDaily> =

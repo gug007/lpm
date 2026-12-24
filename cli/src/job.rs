@@ -451,6 +451,17 @@ fn render_ask(ask: &Value) -> String {
     out
 }
 
+/// A gap in the unit it is a whole number of: "6h", "90m", "2d".
+fn gap_text(seconds: i64) -> String {
+    if seconds > 0 && seconds % 86_400 == 0 {
+        format!("{}d", seconds / 86_400)
+    } else if seconds > 0 && seconds % 3_600 != 0 {
+        format!("{}m", (seconds / 60).max(1))
+    } else {
+        format!("{}h", seconds / 3_600)
+    }
+}
+
 fn humanize_schedule(schedule: &Value) -> String {
     let strings = |key: &str| -> Vec<String> {
         schedule
@@ -466,13 +477,11 @@ fn humanize_schedule(schedule: &Value) -> String {
                 .get("everySecs")
                 .and_then(Value::as_i64)
                 .unwrap_or_default();
-            let mut text = if seconds > 0 && seconds % 86_400 == 0 {
-                format!("every {}d", seconds / 86_400)
-            } else if seconds > 0 && seconds < 3_600 {
-                format!("every {}m", (seconds / 60).max(1))
-            } else {
-                format!("every {}h", seconds / 3600)
-            };
+            let mut text = format!("every {}", gap_text(seconds));
+            let longest = schedule.get("everyMaxSecs").and_then(Value::as_i64);
+            if let Some(longest) = longest.filter(|&longest| longest > seconds) {
+                text.push_str(&format!("-{}", gap_text(longest)));
+            }
             let from = schedule.get("fromMinutes").and_then(Value::as_i64);
             let until = schedule.get("untilMinutes").and_then(Value::as_i64);
             if let (Some(from), Some(until)) = (from, until) {
@@ -493,7 +502,15 @@ fn humanize_schedule(schedule: &Value) -> String {
             if let Some(more) = schedule.get("alsoAtMinutes").and_then(Value::as_array) {
                 times.extend(more.iter().filter_map(Value::as_i64).map(clock));
             }
-            let time = times.join(",");
+            let number = |key: &str| schedule.get(key).and_then(Value::as_i64);
+            let time = match number("untilMinutes") {
+                Some(until) => format!("{}-{}", clock(at), clock(until)),
+                None => times.join(","),
+            };
+            let often = match number("times") {
+                Some(times) if times > 1 => format!("{times}x "),
+                _ => String::new(),
+            };
             let mut month_days: Vec<String> = schedule
                 .get("monthDays")
                 .and_then(Value::as_array)
@@ -506,17 +523,21 @@ fn humanize_schedule(schedule: &Value) -> String {
             let nth = schedule.get("nth").and_then(Value::as_str);
             let nth_of = schedule.get("nthOf").and_then(Value::as_str);
             let days = strings("days");
-            if !on_dates.is_empty() {
-                format!("once on {} at {time}", on_dates.join(","))
+            let day_text = if !on_dates.is_empty() {
+                format!("once on {}", on_dates.join(","))
             } else if let (Some(nth), Some(of)) = (nth, nth_of) {
-                format!("{nth} {of} monthly at {time}")
+                format!("{nth} {of} monthly")
             } else if !month_days.is_empty() {
-                format!("monthly on {} at {time}", month_days.join(","))
+                format!("monthly on {}", month_days.join(","))
+            } else if let Some(pick) = number("pickDays").filter(|&pick| pick > 0) {
+                let pool = if days.is_empty() { "days".into() } else { days.join(",") };
+                format!("{pick} random of {pool} weekly")
             } else if days.is_empty() {
-                format!("daily at {time}")
+                "daily".into()
             } else {
-                format!("{} at {time}", days.join(","))
-            }
+                days.join(",")
+            };
+            format!("{often}{day_text} at {time}")
         }
         Some("cron") => match schedule.get("cron").and_then(Value::as_str) {
             Some(line) => format!("cron {line}"),
@@ -639,6 +660,39 @@ mod tests {
             })),
             "every 30m 09:00-18:00 mon,fri"
         );
+    }
+
+    #[test]
+    fn schedule_words_cover_times_and_days_drawn_at_random() {
+        let day = |extra: Value| {
+            let mut schedule = json!({ "mode": "calendar", "atMinutes": 540, "days": [] });
+            for (key, value) in extra.as_object().unwrap() {
+                schedule[key] = value.clone();
+            }
+            humanize_schedule(&schedule)
+        };
+        assert_eq!(day(json!({ "untilMinutes": 1020 })), "daily at 09:00-17:00");
+        assert_eq!(
+            day(json!({ "untilMinutes": 1020, "times": 3 })),
+            "3x daily at 09:00-17:00"
+        );
+        assert_eq!(
+            day(json!({ "days": ["mon", "tue", "wed"], "pickDays": 2 })),
+            "2 random of mon,tue,wed weekly at 09:00"
+        );
+        assert_eq!(day(json!({ "pickDays": 1 })), "1 random of days weekly at 09:00");
+    }
+
+    #[test]
+    fn schedule_words_keep_a_gap_as_long_as_it_is() {
+        let every = |secs: i64, max: Option<i64>| {
+            humanize_schedule(&json!({ "mode": "interval", "everySecs": secs, "everyMaxSecs": max }))
+        };
+        assert_eq!(every(5400, None), "every 90m");
+        assert_eq!(every(300, None), "every 5m");
+        assert_eq!(every(2 * 86_400, None), "every 2d");
+        assert_eq!(every(4 * 3600, Some(8 * 3600)), "every 4h-8h");
+        assert_eq!(every(5400, Some(3 * 3600)), "every 90m-3h");
     }
 
     #[test]

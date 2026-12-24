@@ -13,6 +13,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
@@ -28,6 +29,9 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// The login folders being watched, by account id. Dropping a watcher ends its
 /// thread.
 static WATCHES: Mutex<BTreeMap<String, notify::RecommendedWatcher>> = Mutex::new(BTreeMap::new());
+/// Whether a login had no `sessions` folder yet when its watch was due: Codex
+/// makes it with the first conversation.
+static WAITING: AtomicBool = AtomicBool::new(false);
 
 /// The store key of a Codex login: `codex`, or `codex:<id>` for an account.
 pub fn key_of(id: &str) -> String {
@@ -61,8 +65,13 @@ pub fn watch_all() {
     let homes = crate::codex_accounts::homes();
     let mut watches = WATCHES.lock().unwrap();
     watches.retain(|id, _| homes.iter().any(|home| home.id == *id));
+    let mut waiting = false;
     for home in homes.iter() {
-        if watches.contains_key(&home.id) || !home.dir.join("sessions").is_dir() {
+        if watches.contains_key(&home.id) {
+            continue;
+        }
+        if !home.dir.join("sessions").is_dir() {
+            waiting = true;
             continue;
         }
         if let Some(watcher) = watch(app, home) {
@@ -70,6 +79,7 @@ pub fn watch_all() {
         }
     }
     drop(watches);
+    WAITING.store(waiting, Ordering::Relaxed);
     let store = app.state::<Arc<AgentLimitsStore>>();
     let gone: Vec<String> = store
         .snapshot()
@@ -78,6 +88,14 @@ pub fn watch_all() {
         .collect();
     if store.remove(&gone) {
         emit_snapshot(app, &store);
+    }
+}
+
+/// Starts the watches that had nothing to watch before. Called when Codex says
+/// something and when the meters are read.
+pub fn watch_new() {
+    if WAITING.load(Ordering::Relaxed) {
+        watch_all();
     }
 }
 

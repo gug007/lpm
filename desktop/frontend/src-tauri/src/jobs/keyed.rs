@@ -207,7 +207,10 @@ pub(super) fn answered(app: &AppHandle, key: &str, ask: Ask) {
                 job_id,
                 ERROR,
                 &None,
-                Some(detail),
+                Gist {
+                    detail: Some(detail),
+                    ..Gist::default()
+                },
                 SendOut::Report(output.as_deref()),
             );
         } else {

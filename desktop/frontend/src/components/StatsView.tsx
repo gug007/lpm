@@ -172,11 +172,7 @@ export function StatsView() {
               daily={view.tileDays}
               models={scoped.models}
               projectCount={scoped.projects.length}
-              modelCount={
-                scoped === stats
-                  ? distinctModelCount(stats.recentSessions)
-                  : new Set(scoped.models.map((model) => model.key)).size
-              }
+              modelCount={distinctModelCount(scoped.models)}
               days={view.tileDayCount}
               singleDayCaption={view.singleDayCaption}
               previous={scope.project || scope.range ? undefined : stats.previous}
