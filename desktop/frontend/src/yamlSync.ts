@@ -83,6 +83,16 @@ function renameRows(doc: Doc, { path, names }: RowNames) {
   }
 }
 
+/** Renames an entry of `map` where it stands, with its comments. Returns whether
+ *  there was one. */
+export function renameEntry(doc: Doc, map: YAML.YAMLMap, from: string, to: string): boolean {
+  const pair = map.items.find((p) => nameOf(p.key) === from);
+  if (!pair) return false;
+  map.items = map.items.filter((p) => p === pair || nameOf(p.key) !== to);
+  pair.key = replaced(doc, pair.key, to);
+  return true;
+}
+
 /** `source` changed to hold `value`: what already says the same is left as it's
  *  written, with its comments and its place in the file. */
 export function syncYaml(source: string, value: Record<string, unknown>, renames: RowNames[]): string {
