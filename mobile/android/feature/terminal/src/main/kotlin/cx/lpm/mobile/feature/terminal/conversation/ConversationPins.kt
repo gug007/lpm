@@ -11,7 +11,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.PlacedPin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
@@ -31,13 +30,11 @@ internal class ConversationPinActions(
 @Composable
 internal fun rememberConversationPinning(
     state: ConversationUiState,
-    actions: ConversationPinActions,
-    room: Int
+    actions: ConversationPinActions
 ): ConversationPinning {
     val pinning = remember { ConversationPinning() }
     val pinned = remember(state.pins) { state.pins?.mapTo(HashSet()) { it.id } }
     SideEffect {
-        pinning.room = room
         pinning.pinned = pinned
         pinning.toggle = { id, at, text ->
             if (pinned?.contains(id) == true) actions.onUnpin(id) else actions.onPin(id, at, text)
@@ -47,19 +44,20 @@ internal fun rememberConversationPinning(
 }
 
 /**
- * The bar across the top of the chat while there are pins, and the way back to each. One
- * not loaded yet is loaded back to first, and one folded into a turn's work has the work
- * opened (iOS `ConversationPinsLayer`). [indexOf] is a row's place in [list], and [rows]
- * what the pins are placed in.
+ * The prompt line with the pins' count on it, which is there from the chat's start while
+ * there are any, [onShow] going to a prompt's row, and the way back to each pin. One not
+ * loaded yet is loaded back to first, and one folded into a turn's work has the work
+ * opened (iOS `ConversationPinsLayer`). [indexOf] is a row's place in [list].
  */
 @Composable
 internal fun ConversationPins(
     state: ConversationUiState,
-    rows: List<ConversationRow>,
     list: LazyListState,
     follow: ConversationFollow,
     pinning: ConversationPinning,
     actions: ConversationPinActions,
+    seesEnd: Boolean,
+    onShow: (String) -> Unit,
     indexOf: (ConversationUiState, row: String) -> Int?,
     modifier: Modifier = Modifier
 ) {
@@ -108,19 +106,18 @@ internal fun ConversationPins(
 
     ArrivalEnds(pinning)
     if (state.placed.isNotEmpty()) {
-        ConversationPinsBar(
-            placed = state.placed,
-            rows = rows,
-            list = list,
-            pinning = pinning,
-            onGo = { pin ->
-                if (pinning.finding == null) {
-                    scope.launch { if (pin.row == null) find(pin.id) else arrive(pin) }
-                }
-            },
-            onUnpin = actions.onUnpin,
-            modifier = modifier
-        )
+        ConversationPinnedPromptOver(list, state.rows, ROW_GAP, seesEnd, onShow, modifier) {
+            ConversationPinsChip(
+                placed = state.placed,
+                finding = pinning.finding != null,
+                onGo = { pin ->
+                    if (pinning.finding == null) {
+                        scope.launch { if (pin.row == null) find(pin.id) else arrive(pin) }
+                    }
+                },
+                onUnpin = actions.onUnpin
+            )
+        }
     }
 }
 

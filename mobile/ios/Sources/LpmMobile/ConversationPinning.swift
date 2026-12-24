@@ -17,19 +17,12 @@ final class ConversationPinning {
     var arrived: Arrival?
     /// The pin whose message is being loaded back to.
     var finding: String?
-    /// The pinned messages on screen that start above its top.
-    private(set) var above: Set<String> = []
     /// Pins a message by its entry, time and words, or unpins one that is.
     @ObservationIgnored var toggle: (_ id: String, _ at: Date?, _ text: String) -> Void = { _, _, _ in }
 
     /// The one of a message's entries that's pinned: a reply pinned while it was being
     /// written goes by the piece of it that was there then.
     func held(_ ids: [String]) -> String? { ids.first { pinned?.contains($0) == true } }
-
-    func place(_ id: String, above isAbove: Bool) {
-        guard above.contains(id) != isAbove else { return }
-        if isAbove { above.insert(id) } else { above.remove(id) }
-    }
 }
 
 /// A message the reader can pin: its entry and, for a reply written in pieces, the

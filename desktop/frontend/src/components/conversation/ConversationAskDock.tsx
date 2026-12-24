@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { askedSteps } from "../../conversation/ask";
 import type { ConversationItem } from "../../conversation/types";
@@ -9,7 +10,8 @@ import { COLUMN } from "./conversationScope";
 // answers are at hand wherever the reader has scrolled to: the question on its
 // terminal, or the one its reply ends on when there are answers to pick from.
 // A long one keeps to part of the pane and scrolls, with the chat still above; a
-// short pane is the question's own.
+// short pane is the question's own. A reply's question stays folded once the
+// agent goes from finished to waiting on it, and the next one comes unfolded.
 export function ConversationAskDock({
   terminalId,
   agent,
@@ -39,7 +41,11 @@ export function ConversationAskDock({
   onAsking: (asking: boolean) => void;
   onShowTerminal: () => void;
 }) {
+  const [foldedOn, setFoldedOn] = useState<string | null>(null);
   if (!reads && !question?.options.length) return null;
+  const asked = question?.question ?? null;
+  const folded = asked !== null && asked === foldedOn;
+  const onFold = (fold: boolean) => setFoldedOn(fold ? asked : null);
   return (
     <div className={hidden ? "hidden" : "flex max-h-[max(70%,min(100%,18rem))] min-h-0 flex-col"}>
       <div className={`${COLUMN} flex min-h-0 flex-col pb-1.5 pt-1 empty:hidden`} style={{ zoom }}>
@@ -51,11 +57,22 @@ export function ConversationAskDock({
             steps={askedSteps(items)}
             late={late}
             question={question}
+            folded={folded}
+            onFold={onFold}
             onAsking={onAsking}
             onShowTerminal={onShowTerminal}
           />
         ) : (
-          question && <ConversationAskQuestion key={question.question} terminalId={terminalId} agent={agent} question={question} />
+          question && (
+            <ConversationAskQuestion
+              key={question.question}
+              terminalId={terminalId}
+              agent={agent}
+              question={question}
+              folded={folded}
+              onFold={onFold}
+            />
+          )
         )}
       </div>
     </div>

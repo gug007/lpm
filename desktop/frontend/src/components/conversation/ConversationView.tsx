@@ -37,7 +37,6 @@ import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
-import { ConversationPinsBar } from "./ConversationPinsBar";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationCommands } from "./ConversationCommands";
 import { ConversationRewind } from "./ConversationRewind";
@@ -54,6 +53,7 @@ import {
   type ConversationState,
 } from "./conversationScope";
 import { useChatFind } from "./useChatFind";
+import { usePromptKeys } from "./usePromptKeys";
 import { useChatPins } from "./useChatPins";
 import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useFindIntent } from "./useFindIntent";
@@ -228,7 +228,7 @@ export function ConversationView({
   useFindIntent(find, sessionId, active, focusField);
   const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, leaveEnd, providerMeta(provider).short);
   const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
-  const pinsShown = pins.placed.length > 0 && !agentOpen;
+  usePromptKeys(rowsPlace, findable);
   const { toggle: pin, pinned, arrived } = pins;
   const { openAgent, listed } = tray;
   const scope = useMemo<ConversationScope>(
@@ -292,7 +292,6 @@ export function ConversationView({
           }}
           className="terminal-surface conversation-surface absolute inset-0 z-10 flex flex-col bg-[var(--terminal-bg)] text-[var(--text-primary)]"
         >
-          {pinsShown && <ConversationPinsBar pins={pins} scroller={scroller} place={rowsPlace} zoom={zoom.zoom} />}
           {find.open && !agentOpen && (
             <ConversationFindBar
               find={find}
@@ -332,12 +331,13 @@ export function ConversationView({
                 all={find.searching}
                 place={rowsPlace}
                 onResize={scroll.onRowsResize}
-                pin={!find.open && pins.placed.length === 0}
+                pins={pins}
+                onMoved={leaveEnd}
                 header={<div className={`${COLUMN} pt-4`} style={{ zoom: zoom.zoom }} />}
                 earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom.zoom} onLoad={loadEarlier} />}
                 footer={
                   <div
-                    className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${tailShown && rows.length > 0 ? "pt-2.5" : ""}`}
+                    className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${rows.length === 0 ? "" : pending.length > 0 ? "pt-8" : tailShown ? "pt-2.5" : ""}`}
                     style={{ zoom: zoom.zoom }}
                   >
                     {pending.map((prompt) => (

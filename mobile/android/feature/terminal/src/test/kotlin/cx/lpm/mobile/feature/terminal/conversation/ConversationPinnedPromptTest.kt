@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.conversation
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationRow
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -17,19 +18,57 @@ class ConversationPinnedPromptTest {
 
     private val rows = listOf(prompt("p1"), reply("r1"), reply("r2"), prompt("p2"), reply("r3"))
 
+    private fun line(top: String?, always: Boolean = false, passed: Boolean = false) =
+        ConversationPromptLine.of(rows, top, always, passed)
+
     @Test
-    fun `pins nothing while the top row is the first or a prompt`() {
-        assertNull(PinnedPrompt.prompt(rows, null))
-        assertNull(PinnedPrompt.prompt(rows, "p1"))
-        // Going back to a pinned prompt brings it to the top: the one before doesn't pin.
-        assertNull(PinnedPrompt.prompt(rows, "p2"))
+    fun `shows nothing while the first prompt is the top row`() {
+        assertNull(line(null))
+        assertNull(line("p1"))
+        assertNull(line("gone"))
+        assertNull(ConversationPromptLine.of(listOf(reply("r1")), "r1", always = true))
     }
 
     @Test
-    fun `pins the prompt of the turn at the top`() {
-        assertEquals("Ask p1", PinnedPrompt.prompt(rows, "r2")?.text)
-        assertEquals("p2", PinnedPrompt.prompt(rows, "r3")?.row)
-        assertNull(PinnedPrompt.prompt(rows, "gone"))
+    fun `shows the prompt of the turn at the top, also once it's brought there`() {
+        assertEquals("Ask p1", line("r2")?.prompt?.text)
+        assertEquals("p2", line("p2")?.prompt?.row)
+        assertEquals("p2", line("r3")?.prompt?.row)
+    }
+
+    @Test
+    fun `is there from the start with pins to hold`() {
+        assertEquals("p1", line(null, always = true)?.prompt?.row)
+        assertEquals("p1", line("p1", always = true)?.prompt?.row)
+        assertNull(line("p1", always = true)?.before)
+    }
+
+    @Test
+    fun `steps past a first prompt with only its day over it`() {
+        assertEquals("p2", line(null, always = true)?.after)
+        val dated = listOf(ConversationRow.Day(LocalDate.of(2026, 1, 2), "p1")) + rows
+        assertEquals(
+            "p2",
+            ConversationPromptLine.of(dated, dated[0].id, always = true)?.after
+        )
+        val later = listOf(reply("r0")) + rows
+        assertEquals("p1", ConversationPromptLine.of(later, "r0", always = true)?.after)
+    }
+
+    @Test
+    fun `steps back to the turn's own prompt first, then to the one before`() {
+        assertEquals("p2", line("r3")?.before)
+        assertEquals("p1", line("p2")?.before)
+        assertEquals("p2", line("p2", passed = true)?.before)
+    }
+
+    @Test
+    fun `steps on to the next prompt until the last one`() {
+        assertEquals("p2", line("r1")?.after)
+        assertNull(line("r3")?.after)
+        assertEquals(true, line("r3")?.several)
+        val only = ConversationPromptLine.of(listOf(prompt("p1"), reply("r1")), "r1")
+        assertEquals(false, only?.several)
     }
 
     @Test

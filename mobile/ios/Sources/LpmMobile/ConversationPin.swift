@@ -74,18 +74,4 @@ struct PlacedPin: Identifiable, Equatable {
         let unloaded = left.filter { ($0.at ?? .distantPast) <= since ?? .distantFuture }
         return unloaded.map { PlacedPin(pin: $0) } + placed
     }
-
-    /// Which pin the bar shows: the last one that starts above the top of the screen, so
-    /// going to it shows the one before next. With none above, the last of all, which
-    /// brings the reader round again. `top` is the row at the top of the screen, and
-    /// `above` the pinned messages on screen that start over it.
-    static func shown(_ placed: [PlacedPin], rows: [ConversationRow], top: String?, above: Set<String>) -> Int? {
-        guard !placed.isEmpty else { return nil }
-        guard let top, let at = rows.firstIndex(where: { $0.id == top }) else { return placed.count - 1 }
-        let passed = Set(rows[..<at].map(\.id))
-        return placed.lastIndex { pin in
-            guard let row = pin.row else { return true }
-            return row == top ? above.contains(pin.id) : passed.contains(row)
-        } ?? placed.count - 1
-    }
 }

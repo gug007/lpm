@@ -8,12 +8,14 @@ import {
 } from "./hotkeys";
 
 describe("hotkeyDefs", () => {
-  it("steps tabs and panes with PageDown / PageUp off macOS, where Ctrl+Alt+arrows switch workspaces", () => {
+  it("steps tabs, panes and prompts with PageDown / PageUp off macOS, where Ctrl+Alt+arrows switch workspaces", () => {
     expect(Object.fromEntries(hotkeyDefs(false).map((d) => [d.id, d.default]))).toEqual({
       tabSwitchNext: "cmd+pagedown",
       tabSwitchPrev: "cmd+pageup",
       paneFocusNext: "cmd+shift+pagedown",
       paneFocusPrev: "cmd+shift+pageup",
+      promptPrev: "alt+pageup",
+      promptNext: "alt+pagedown",
       renameProject: "cmd+r",
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
@@ -35,6 +37,8 @@ describe("normalizeHotkeys", () => {
       tabSwitchPrev: "cmd+alt+arrowleft",
       paneFocusNext: "cmd+alt+arrowdown",
       paneFocusPrev: "cmd+alt+arrowup",
+      promptPrev: "cmd+alt+shift+arrowup",
+      promptNext: "cmd+alt+shift+arrowdown",
       renameProject: "cmd+r",
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
@@ -50,6 +54,8 @@ describe("normalizeHotkeys", () => {
       tabSwitchPrev: "cmd+alt+arrowleft",
       paneFocusNext: "cmd+alt+arrowdown",
       paneFocusPrev: "cmd+alt+arrowup",
+      promptPrev: "cmd+alt+shift+arrowup",
+      promptNext: "cmd+alt+shift+arrowdown",
       renameProject: "cmd+r",
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",
@@ -79,6 +85,8 @@ describe("configuredHotkeyCombos", () => {
         ["cmd+alt+arrowleft", "Previous tab"],
         ["cmd+alt+arrowdown", "Next pane"],
         ["cmd+alt+arrowup", "Previous pane"],
+        ["cmd+alt+shift+arrowup", "Previous prompt"],
+        ["cmd+alt+shift+arrowdown", "Next prompt"],
         ["cmd+r", "Rename project"],
         ["cmd+n", "Duplicate project"],
         ["cmd+alt+p", "Pin project"],
