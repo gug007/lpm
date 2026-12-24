@@ -2,6 +2,7 @@
 //! has them, and the same changes to them. Every answer carries the whole list,
 //! so the CLI names what it changed from one reply.
 
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use crate::todos::TodoStore;
 use crate::todos_day::{held, parse_day, text_of, today};
@@ -56,14 +57,17 @@ pub fn cmd_todos(args: &[String], app: &AppHandle) -> String {
             "today": text_of(today()),
             "items": store.snapshot().items,
         }),
-        Err(error) => json!({ "ok": false, "error": error }),
+        Err(refusal) => refusal.reply(),
     }
     .to_string()
 }
 
 /// The id of the to-do it changed, "" for a list.
-fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
-    let day = |on: Option<&str>| on.map(|on| parse_day(on, today())).transpose();
+fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, Refusal> {
+    let day = |on: Option<&str>| {
+        on.map(|on| parse_day(on, today()).map_err(Refusal::usage))
+            .transpose()
+    };
     match ask.op.as_str() {
         "list" => Ok(String::new()),
         "add" => {
@@ -103,7 +107,8 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
                 return Err(format!(
                     "It waits for {}, so it has no place yet. Take its day off first.",
                     todo.next_on
-                ));
+                )
+                .into());
             }
             let first = store.waiting().into_iter().find(|t| t.id != todo.id);
             let before = match ask.first {
@@ -113,7 +118,10 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
             store.move_to(app, &ask.id, before.as_deref(), ask.after.as_deref())?;
             Ok(ask.id)
         }
-        "remove" => store.remove(app, &ask.id).map(|()| ask.id),
+        "remove" => {
+            store.remove(app, &ask.id)?;
+            Ok(ask.id)
+        }
         "run" => {
             let agent = match ask.agent.is_empty() {
                 true => crate::talkplan::offered_agents().into_iter().next(),
@@ -121,15 +129,15 @@ fn run(store: &TodoStore, app: &AppHandle, ask: Ask) -> Result<String, String> {
             };
             let agent = agent.map_or(ask.agent, |a| a.id);
             let v = json!({ "id": ask.id, "agent": agent, "where": ask.place });
-            crate::remote::run_todo(app, &v).map(|()| ask.id)
+            crate::remote::run_todo(app, &v)?;
+            Ok(ask.id)
         }
         "runInTab" => {
             let v = json!({ "id": ask.id, "where": "tab", "tab": ask.tab, "send": ask.send });
-            crate::remote::run_todo(app, &v).map(|()| ask.id)
+            crate::remote::run_todo(app, &v)?;
+            Ok(ask.id)
         }
-        other => Err(format!(
-            "\"{other}\" isn't something lpm can do with a to-do."
-        )),
+        other => Err(format!("\"{other}\" isn't something lpm can do with a to-do.").into()),
     }
 }
 

@@ -6,7 +6,7 @@
 
 use crate::config::Ctx;
 use crate::control;
-use crate::error::RunError;
+use crate::error::{resolve_status_target, RunError};
 use crate::util::print_json;
 use serde_json::json;
 
@@ -17,10 +17,8 @@ pub fn run(
     project: Option<&str>,
     as_json: bool,
 ) -> Result<(), RunError> {
-    let mut request = json!({ "url": url, "reason": reason.unwrap_or_default() });
-    if let Some(project) = project {
-        request["project"] = project.into();
-    }
+    let project = resolve_status_target(ctx, project)?;
+    let request = json!({ "url": url, "reason": reason.unwrap_or_default(), "project": project });
     let reply = control::agent_request(ctx, "agent_signin", request, |progress| {
         if as_json {
             return;

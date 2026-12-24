@@ -256,10 +256,16 @@ fn project_of(ctx: &Ctx, place: &Place) -> Result<Option<String>, RunError> {
 }
 
 fn text_of(text: String) -> Result<String, RunError> {
-    match text.as_str() {
-        "-" => read_stdin(),
-        _ => Ok(text),
+    let text = match text.as_str() {
+        "-" => read_stdin()?,
+        _ => text,
+    };
+    if text.trim().is_empty() {
+        return Err(RunError::NotFound(
+            "a to-do needs some text: say what you want done".into(),
+        ));
     }
+    Ok(text)
 }
 
 /// Prints the to-do a change was made to.

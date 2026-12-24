@@ -36,10 +36,11 @@ fn a_command_starts_in_the_home_folder_unless_one_is_named() {
 #[test]
 fn a_computer_that_allows_no_commands_says_where_to_allow_them() {
     let err = target("studio", vec![computer("Studio", true, false)]).unwrap_err();
-    assert!(err.contains("Settings → Connections → Studio"), "{err}");
+    assert!(err.why.contains("Settings → Connections → Studio"), "{err:?}");
     let err = target("studio", vec![computer("Studio", false, true)]).unwrap_err();
-    assert!(err.contains("newer lpm"), "{err}");
-    assert!(target("nas", vec![computer("Studio", true, true)]).is_err());
+    assert!(err.why.contains("newer lpm"), "{err:?}");
+    let err = target("nas", vec![computer("Studio", true, true)]).unwrap_err();
+    assert!(err.usage, "{err:?}");
     assert!(target(":~/x", vec![computer("Studio", true, true)]).is_err());
 }
 
@@ -48,11 +49,11 @@ fn a_command_that_takes_its_code_along_names_no_folder_there() {
     let studio = || vec![computer("Studio", true, true)];
     assert_eq!(code_target("studio", studio()).unwrap().name, "Studio");
     let err = code_target("studio:~/app", studio()).unwrap_err();
-    assert!(err.contains("leave the path off"), "{err}");
+    assert!(err.why.contains("leave the path off"), "{err:?}");
     let mut old = computer("Studio", true, true);
     old.takes_code = false;
     let err = code_target("studio", vec![old]).unwrap_err();
-    assert!(err.contains("newer lpm"), "{err}");
+    assert!(err.why.contains("newer lpm"), "{err:?}");
 }
 
 #[test]

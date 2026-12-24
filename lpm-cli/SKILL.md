@@ -1,6 +1,6 @@
 ---
 name: lpm-cli
-version: 1.26.6
+version: 1.26.7
 description: "Operate lpm projects with the `lpm` CLI: start or stop projects or services, see logs and agent status, run actions, manage automations, to-dos and lpm `/name` skills, duplicate projects, create Git worktrees, make images or speech audio, and use websites in the project's agent browser (`LPM_BROWSER`), which keeps sign-ins. Use for lpm runtime state, automations, to-dos, skills, images, audio, websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
@@ -10,7 +10,7 @@ description: "Operate lpm projects with the `lpm` CLI: start or stop projects or
 
 - The project name is inferred from `LPM_PROJECT_NAME` or the current directory — omit it inside lpm terminals.
 - Default output is compact text (cheapest); add `--json` only when you need to parse the result.
-- Exit codes: `0` ok, `2` usage / not found / app not running, `1` failure / timeout.
+- Exit codes: `0` ok, `2` usage / not found / app not running, `1` failure / timeout, or the app is running but too busy to answer: try again in a moment.
 - `config get`, `config apply`, `skills`, and control commands need the lpm app running; other inspection commands do not.
 
 ### Commands
