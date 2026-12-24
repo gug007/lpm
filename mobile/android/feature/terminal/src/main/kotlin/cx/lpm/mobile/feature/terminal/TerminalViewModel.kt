@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.PromptHold
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.offersConversation
 import cx.lpm.mobile.core.data.git.GitState
@@ -400,8 +401,26 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.closeTerminalScreen(screenIds.remove(screen) ?: currentId, screen)
     }
 
+    /** The agent CLI the tab runs, "" for none. */
+    fun agentCli(): String = uiState.value.terminal?.cli.orEmpty()
+
+    /** Whether the tab's agent quit, leaving the tab to its shell. */
+    fun agentEnded(): Boolean = uiState.value.terminal?.agentEnded == true
+
     /** Sends a prompt to the agent, as the composer does; false when it couldn't go. */
     fun submit(text: String): Boolean = terminals?.submit(currentId, text) == true
+
+    fun showsConversation(): Boolean = uiState.value.showsConversation
+
+    /** The terminal's page kept a prompt out of the terminal, and says why. */
+    fun promptHeld(text: String, held: String) {
+        session?.store<ConversationStore>()?.noteHeld(currentId, text, PromptHold.of(held))
+    }
+
+    fun closePanelAndSubmit(text: String): Boolean {
+        terminals?.input(currentId, ESC)
+        return submit(text)
+    }
 
     /** What was typed into the terminal, with Control while the key bar's ctrl holds. */
     fun input(data: String) {
@@ -531,6 +550,7 @@ class TerminalViewModel @AssistedInject constructor(
     }
 
     private companion object {
+        const val ESC = "\u001b"
         const val REOPEN_POLLS = 10
         const val REOPEN_POLL_MS = 4_000L
         const val REOPENED_BANNER_MS = 4_000L

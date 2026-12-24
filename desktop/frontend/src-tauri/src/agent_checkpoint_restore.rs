@@ -43,7 +43,7 @@ pub struct UndoPlan {
     pub later: u32,
     /// Commits were made since: they stay on the branch.
     pub head_moved: bool,
-    /// Another tab's agent has worked in this folder since.
+    /// Another tab's agent has worked in this folder since, or beside it.
     pub others: bool,
     /// lpm keeps every one of the paths asked about.
     pub covered: bool,
@@ -110,7 +110,7 @@ pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, Strin
             .count();
         (
             later,
-            records.iter().filter(since).any(|r| r.pane != turn.pane),
+            !turn.theirs.is_empty() || records.iter().filter(since).any(|r| r.pane != turn.pane),
         )
     });
     let (applies, files) = with_worktree(&repo.top, |_| -> Result<(bool, usize), String> {
@@ -118,9 +118,10 @@ pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, Strin
             Some(end) => end,
             None => cgit::working_tree(dir, &repo)?.1,
         };
-        let patch = cgit::patch(dir, &from, &turn.start.commit)?;
-        let files = cgit::changed_files(dir, &turn.start.commit, &from)?.len();
-        Ok((cgit::apply(dir, &repo, &patch, true).is_ok(), files))
+        let patch = cgit::patch(dir, &from, &turn.start.commit, &turn.theirs)?;
+        let mut files = cgit::changed_files(dir, &turn.start.commit, &from)?;
+        files.retain(|file| !turn.theirs.contains(file));
+        Ok((cgit::apply(dir, &repo, &patch, true).is_ok(), files.len()))
     })?;
     Ok(UndoPlan {
         files: u32::try_from(files).unwrap_or(u32::MAX),
@@ -202,7 +203,9 @@ pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undo
         taken: now,
         start: saved,
         end: None,
+        ended: None,
         files: None,
+        theirs: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
@@ -223,7 +226,7 @@ fn put_back(target: &Record, repo: &Repo, whole: bool) -> Result<Snap, String> {
             cgit::rewind(&scratch, &now, &target.start.tree)?;
         } else {
             let from = end_of(target).unwrap_or_else(|| now.clone());
-            let patch = cgit::patch(dir, &from, &target.start.commit)?;
+            let patch = cgit::patch(dir, &from, &target.start.commit, &target.theirs)?;
             cgit::apply(dir, repo, &patch, false).map_err(|_| CHANGED_SINCE.to_string())?;
         }
         Ok(saved)

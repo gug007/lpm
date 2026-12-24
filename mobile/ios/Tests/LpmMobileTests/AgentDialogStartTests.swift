@@ -21,6 +21,19 @@ final class AgentDialogStartTests: XCTestCase {
         XCTAssertNil(try frame(Wire.agentDialog(project: "shop", terminalId: "t"))["start"])
     }
 
+    func testAQuestionAskedBesideTheMessageBoxHoldsNoMessage() throws {
+        for start in [true, false] {
+            let read = try frame(Wire.agentDialog(project: "shop", terminalId: "t", start: start))
+            XCTAssertEqual(read["aside"] as? Bool, true)
+        }
+        func reply(_ dialog: [String: Any]) -> AskReply {
+            AskReply(AgentDialogRead(["project": "shop", "terminalId": "t", "key": "k", "ts": 7, "dialog": dialog]),
+                     agent: "Claude", writes: true)
+        }
+        XCTAssertEqual(reply(trust), .wait)
+        XCTAssertEqual(reply(trust.merging(["aside": true]) { $1 }), .prompt)
+    }
+
     func testAPickOfTheStartQuestionNamesNoReport() throws {
         let read = AgentDialogRead(["project": "shop", "terminalId": "t", "dialog": trust])
         XCTAssertNotNil(read.dialog)

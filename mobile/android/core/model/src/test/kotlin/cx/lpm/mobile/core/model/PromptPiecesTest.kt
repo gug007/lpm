@@ -31,6 +31,18 @@ class PromptPiecesTest {
     private fun obj(json: String) = Json.parseToJsonElement(json).jsonObject
 
     @Test
+    fun `a prompt cut inside a block closes it`() {
+        val logs = "Fix it\napi service logs:\n````\n> next build\n```\nType err"
+        assertEquals("$logs\n````", PromptPieces.closeCut("$logs…"))
+        assertEquals(
+            listOf("text:Fix it", "block(service):api logs · 3 lines"),
+            shape(PromptPieces.closeCut("$logs…").orEmpty())
+        )
+        assertNull(PromptPieces.closeCut("```\na\n```\nand then the wor…"))
+        assertNull(PromptPieces.closeCut("Only words…"))
+    }
+
+    @Test
     fun `plain words stay as they are`() {
         assertEquals(
             listOf("text:Rename useKept\nand update the tests"),

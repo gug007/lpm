@@ -98,7 +98,7 @@ class FileFetches internal constructor(
     override fun reset() {
         val open = fetches.values.toList()
         fetches.clear()
-        open.forEach { it.cancel("Disconnected from the Mac this file is on.") }
+        open.forEach { it.cancel(FileFetch.GONE) }
     }
 
     override fun onConnectionReset() {

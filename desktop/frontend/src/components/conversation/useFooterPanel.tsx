@@ -1,6 +1,6 @@
 import { useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { ReplyDetail } from "../../conversation/replyFooter";
+import type { ReplyButton, ReplyDetail } from "../../conversation/replyFooter";
 import { metaParts, metaProviderOf, type ReplyMeta } from "../../conversation/replyMeta";
 import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationFooterPanel } from "./ConversationFooterPanel";
@@ -23,7 +23,9 @@ export function useFooterPanel({
   canRead: boolean;
   onMore: (e: MouseEvent) => void;
 }): { openMore: (e: MouseEvent) => void; customize: ConversationMenuItem; panel: ReactNode; open: boolean } {
-  const { session, pin } = useConversationScope();
+  const { session, pin, fork, video } = useConversationScope();
+  const offers = (item: ReplyButton) =>
+    ({ copy: true, read: canRead, video: !!video, quote: true, fork: !!fork, pin: !!pin })[item];
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const openMore = (e: MouseEvent) => {
     if (anchor) setAnchor(null);
@@ -44,8 +46,7 @@ export function useFooterPanel({
         anchor={anchor}
         bounds={host}
         footer={footer}
-        canRead={canRead}
-        canPin={pin !== undefined}
+        offers={offers}
         samples={samples}
         onClose={() => setAnchor(null)}
       />

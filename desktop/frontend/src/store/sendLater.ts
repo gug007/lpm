@@ -76,6 +76,7 @@ interface Snapshot {
 export type SendLaterHold =
   | "busy"
   | "asking"
+  | "panel"
   | "starting"
   | "settling"
   | "away"

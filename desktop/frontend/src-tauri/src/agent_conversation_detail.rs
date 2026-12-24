@@ -1,7 +1,9 @@
 //! What one tool call was given and what came back, read when its line is opened:
 //! the list itself carries only the line.
+use crate::agent_command_tail::as_shown;
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_answers::answered;
+use crate::agent_conversation_asked as asked;
 use crate::agent_conversation_background as background;
 use crate::agent_conversation_claude::tool_results;
 use crate::agent_conversation_codex::{error, item_id};
@@ -17,6 +19,7 @@ use crate::agent_conversation_workflow as workflow;
 use crate::agent_session_titles::AgentProvider;
 use serde::Serialize;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
@@ -42,13 +45,23 @@ pub(crate) enum Style {
 }
 
 /// The parts of the call `id` names; empty when there is nothing more to show
-/// than its line. `None` when the conversation no longer has it.
+/// than its line. A prompt is one part, all it says. `None` when the conversation
+/// no longer has it.
 pub(crate) fn read(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
-    match transcript.provider {
+    let parts = match transcript.provider {
         AgentProvider::Claude => claude(transcript, id),
         AgentProvider::Codex => codex(transcript, id),
         AgentProvider::OpenCode => opencode::parts(&transcript.path, id),
+    }?;
+    if parts.as_ref().is_some_and(|parts| !parts.is_empty()) {
+        return Ok(parts);
     }
+    let whole = asked::text(transcript, id)?.map(|text| Part {
+        label: String::new(),
+        style: Style::Markdown,
+        text,
+    });
+    Ok(whole.map(|part| vec![part]).or(parts))
 }
 
 /// A call with no result yet shows what it will change: approving it is
@@ -332,6 +345,7 @@ pub(crate) fn part(label: &str, style: Style, text: &str) -> Option<Part> {
 }
 
 pub(crate) fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
+    let text = printed(text);
     let text = text.trim_end();
     let over = text.chars().count().saturating_sub(PART_CHARS);
     let mut part = part(label, style, text)?;
@@ -339,6 +353,14 @@ pub(crate) fn ending_part(label: &str, style: Style, text: &str) -> Option<Part>
         part.text = format!("…{}", &text[at..]);
     }
     Some(part)
+}
+
+/// What came back, as a terminal would show it.
+fn printed(text: &str) -> Cow<'_, str> {
+    if !text.contains(|c: char| c.is_control() && c != '\n' && c != '\t') {
+        return Cow::Borrowed(text);
+    }
+    Cow::Owned(text.lines().map(as_shown).collect::<Vec<_>>().join("\n"))
 }
 
 pub(crate) fn pretty(value: &Value) -> String {

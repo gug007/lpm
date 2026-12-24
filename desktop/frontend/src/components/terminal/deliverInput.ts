@@ -2,12 +2,17 @@
 // sessions, and a tab someone shared with this machine (SharedTabTerminal),
 // which mirrors the host's screen in an emulator of its own.
 import type { Terminal } from "@xterm/xterm";
+import { agentStarted, agentStarting, claudeStarting } from "../../agentStarting";
 import { sendTerminalInput } from "../../terminal-io";
 import { toast } from "../../notifications/toast";
+import { clearAgentBox, reportsFocus } from "./clearAgentBox";
+import { noteDelivering } from "./deliveries";
 import { screenDialog } from "./screenDialog";
 import { screenLines } from "./consoleActions";
+import { typedInBox } from "../../conversation/inputBox";
 import { openCodeAsks } from "../../conversation/screenTail";
-import { runsOpenCode, shutFileList } from "../../openCodePrompt";
+import { boxedAgent, runsOpenCode, shutFileList } from "../../openCodePrompt";
+import { shutLineBreak } from "../../lineBreakKey";
 import { unquotePastedPath } from "../../composerValue";
 import {
   PASTE_QUIET_MS,
@@ -23,6 +28,12 @@ import {
 } from "./submitGate";
 
 const ANSWER_FIRST_MS = 5000;
+// How long Claude may take to draw a message in its box, and to take its Enter,
+// while it loads on a busy computer.
+const BOX_CEILING_MS = 10_000;
+const TAKES_CEILING_MS = 30_000;
+// How long an agent may take to draw its box cleared.
+const CLEAR_CEILING_MS = 1000;
 
 export const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
 
@@ -41,6 +52,28 @@ export interface DeliveryTarget {
   delivering: boolean;
   handleWriteError?: () => void;
 }
+
+// Resolves true if `ready` became true, false if it hit the ceiling first.
+const waitUntil = (ready: () => boolean, ceiling: number, sentAt: number) =>
+  new Promise<boolean>((resolve) => {
+    const check = () => {
+      if (ready()) resolve(true);
+      else if (performance.now() - sentAt >= ceiling) resolve(false);
+      else setTimeout(check, QUIET_POLL_MS);
+    };
+    setTimeout(check, QUIET_POLL_MS);
+  });
+
+// Wait for `gate`; if the ceiling fires without it settling — the receiver is
+// still redrawing (e.g. an animating spinner keeps output fresh so quiet never
+// arrives) — grant one more bounded quiet window rather than writing
+// mid-redraw. If it still never settles, proceed anyway (never hang forever).
+const waitGated = async (gate: () => boolean, ceiling: number, sentAt: number) => {
+  if (await waitUntil(gate, ceiling, sentAt)) return;
+  await waitUntil(gate, ceiling, performance.now());
+};
+
+const isQuiet = (session: DeliveryTarget) => performance.now() - session.lastOutputAt >= PASTE_QUIET_MS;
 
 // Send composed text to the PTY. A multi-line body is wrapped in bracketed-
 // paste markers (when the program enabled them) so its newlines are pasted
@@ -86,6 +119,27 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // kept). The glued body+CR path honors this too though it never sets the flag
   // — it must not splice a body+CR into a running multi-part delivery.
   if (session.delivering) return false;
+  const settled = () => isQuiet(session);
+  const setDelivering = (delivering: boolean) => {
+    session.delivering = delivering;
+    noteDelivering(terminalId, delivering);
+  };
+
+  // An agent still starting drops what's typed: it goes out once the agent is up
+  // and has drawn, so a question it opens with isn't answered by it.
+  if (agentStarting(terminalId)) {
+    setDelivering(true);
+    const boxed = claudeStarting(terminalId);
+    void agentStarted(terminalId).then(async (up) => {
+      if (up && boxed) {
+        await waitUntil(() => typedInBox(session.term) !== null || asksOnScreen(), BOX_CEILING_MS, performance.now());
+      }
+      if (up) await waitGated(settled, PASTE_CEILING_MS, performance.now());
+      setDelivering(false);
+      if (up) deliverInput(session, terminalId, input);
+    });
+    return true;
+  }
 
   const bracketed = session.term.modes.bracketedPasteMode;
 
@@ -99,27 +153,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   const parts = (Array.isArray(input) ? input : [input]).filter((p) => p.length > 0);
   if (parts.length === 0) return false;
   if (bracketed && opencode) parts.push(shutFileList(parts.pop()!));
-  session.delivering = true;
-
-  // Resolves true if `ready` became true, false if it hit the ceiling first.
-  const waitUntil = (ready: () => boolean, ceiling: number, sentAt: number) =>
-    new Promise<boolean>((resolve) => {
-      const check = () => {
-        if (ready()) resolve(true);
-        else if (performance.now() - sentAt >= ceiling) resolve(false);
-        else setTimeout(check, QUIET_POLL_MS);
-      };
-      setTimeout(check, QUIET_POLL_MS);
-    });
-  const settled = () => performance.now() - session.lastOutputAt >= PASTE_QUIET_MS;
-  // Wait for `gate`; if the ceiling fires without it settling — the receiver is
-  // still redrawing (e.g. an animating spinner keeps output fresh so quiet never
-  // arrives) — grant one more bounded quiet window rather than writing
-  // mid-redraw. If it still never settles, proceed anyway (never hang forever).
-  const waitGated = async (gate: () => boolean, ceiling: number, sentAt: number) => {
-    if (await waitUntil(gate, ceiling, sentAt)) return;
-    await waitUntil(gate, ceiling, performance.now());
-  };
+  if (bracketed && boxedAgent(terminalId) === "claude") parts.push(shutLineBreak(parts.pop()!));
+  setDelivering(true);
 
   // baseY..length is the viewport; the count climbs once Claude Code lifts a
   // pasted path into an image placeholder.
@@ -137,23 +172,46 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   const showsEndOf = (part: string) =>
     plain(screenLines(session.term).join("")).includes(plain(part).slice(-20));
 
-  // Submit, then verify. A real submit redraws immediately, so if no output at
-  // all follows the CR within the grace window it was swallowed mid-collapse:
-  // wait for quiet again (bounded) and re-send, up to CR_MAX_RETRIES. When
-  // output DID follow, never retry — the message likely landed and a stray
-  // extra Enter (e.g. into a permission dialog) would be harmful. Output that
-  // only came in during the second wait, or a question now on screen, counts too.
+  // What's typed in Claude's input box, null for an agent whose box can't be read,
+  // and for one Claude left on the screen when it quit.
+  const box = () => (reportsFocus(session.term) ? typedInBox(session.term) : null);
+  let boxBefore = box();
+
+  // How far the page runs behind the receiver: how long the body took to show, in
+  // the box, or where that can't be read, as any output. Null while it hasn't.
+  let lag: number | null = null;
+  const noteLag = async (sentAt: number) => {
+    const shown =
+      boxBefore === ""
+        ? await waitUntil(() => box() !== "", BOX_CEILING_MS, sentAt)
+        : await waitUntil(() => session.lastOutputAt >= sentAt, PASTE_CEILING_MS, sentAt);
+    if (shown) lag = performance.now() - sentAt;
+  };
+
+  // Submit, then verify. A real submit redraws immediately and empties the box,
+  // so if no output at all follows the CR within the grace window, or the box
+  // still holds the body, it was swallowed: wait for quiet again (bounded) and
+  // re-send, up to CR_MAX_RETRIES, or for longer while the box holds the body, as
+  // Claude takes no Enter until it has loaded. Otherwise never retry: the message
+  // likely landed, and a stray extra Enter would answer a permission dialog or
+  // send the prompt Claude suggests in an empty box. Output that only came in
+  // during the second wait, or a question now on screen, counts too. On a page
+  // running behind, the screen is old, and a question may be up already: the
+  // grace grows with the lag, and with none measured the CR goes once.
   const submitCr = async () => {
+    const startedAt = performance.now();
+    const grace = CR_VERIFY_GRACE_MS + 2 * (lag ?? 0);
     for (let attempt = 0; ; attempt++) {
-      if (session.sessionDead) return;
-      if (asksOnScreen()) return;
+      if (session.sessionDead || asksOnScreen()) return;
+      const held = box();
       await sendTerminalInput(terminalId, "\r");
       const crSentAt = performance.now();
-      await waitUntil(() => session.lastOutputAt >= crSentAt, CR_VERIFY_GRACE_MS, crSentAt);
-      if (!crWasSwallowed(session.lastOutputAt, crSentAt)) return;
-      if (attempt >= CR_MAX_RETRIES) return;
+      const stillHeld = () => !!held && box() === held;
+      const landed = () => !crWasSwallowed(session.lastOutputAt, crSentAt) && !stillHeld();
+      if (await waitUntil(landed, grace, crSentAt) || lag === null) return;
+      if (attempt >= CR_MAX_RETRIES && !(stillHeld() && performance.now() - startedAt < TAKES_CEILING_MS)) return;
       await waitGated(settled, PASTE_CEILING_MS, performance.now());
-      if (!crWasSwallowed(session.lastOutputAt, crSentAt)) return;
+      if (landed()) return;
     }
   };
 
@@ -164,7 +222,25 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // the per-part gate. (canGlueCr already peeled off the plain-shell case.)
   const skipPartGate = parts.length === 1 && canSkipQuietGate(parts[0], bracketed);
   const deliver = async () => {
-    for (const part of parts) {
+    const agent = boxedAgent(terminalId);
+    if (agent) {
+      await clearAgentBox(
+        session,
+        agent,
+        (key) => sendTerminalInput(terminalId, key),
+        (done) => waitUntil(done, CLEAR_CEILING_MS, performance.now()),
+      );
+      // The view just left may have covered a question.
+      if (asksOnScreen()) {
+        toast.error("Answer the question first", {
+          description: "The agent is waiting for an answer, so your message wasn't sent.",
+          duration: ANSWER_FIRST_MS,
+        });
+        return;
+      }
+      boxBefore = box();
+    }
+    for (const [i, part] of parts.entries()) {
       if (session.sessionDead) return;
       // An image path resolves async and silently, so gate it on its placeholder
       // appearing rather than on quiet, else the next part overtakes its cursor
@@ -175,6 +251,9 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       const before = isImage ? visibleImageMarks() : 0;
       await sendTerminalInput(terminalId, wrap(part));
       const sentAt = performance.now();
+      // A CR read together with the body is taken as part of it, so this also
+      // keeps the two apart.
+      if (bracketed && i === 0) await noteLag(sentAt);
       if (isImage) await waitUntil(() => visibleImageMarks() > before && settled(), PASTE_IMAGE_CEILING_MS, sentAt);
       else if (!skipPartGate) await waitGated(() => session.lastOutputAt >= sentAt && settled(), PASTE_CEILING_MS, sentAt);
       // An agent asks for focus events; a shell, which doesn't, needs no wait.
@@ -188,8 +267,6 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   };
   deliver()
     .catch(fail)
-    .finally(() => {
-      session.delivering = false;
-    });
+    .finally(() => setDelivering(false));
   return true;
 }

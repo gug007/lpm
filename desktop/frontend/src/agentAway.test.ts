@@ -58,6 +58,11 @@ describe("heldFromShell", () => {
     expect(start.label).toBe("Start Claude");
     start.onClick();
     await vi.waitFor(() => expect(io.written).toEqual([["term", "claude --permission-mode auto\n"]]));
+
+    expect(heldFromShell(target)).toBe(false);
+    running("claude --permission-mode auto");
+    shellAtPrompt();
+    expect(heldFromShell(target)).toBe(true);
   });
 
   it("types nothing once something else has the terminal", async () => {

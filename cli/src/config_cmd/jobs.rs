@@ -3,9 +3,9 @@ use super::{
     validate_string_field, ConfigKind, Mapping, Report, Value,
 };
 
-// Mirrors the app's job rules (jobs.rs, jobcal.rs). Whether `run.action`
-// exists, and whether a cron line keeps runs 5 minutes apart, depend on more
-// than this file: `lpm automations list` shows those as invalid rows.
+// Mirrors the app's job rules (jobs.rs, jobcal.rs), and reads a cron line with
+// the app's own parser. Whether `run.action` exists depends on more than this
+// file: `lpm automations list` shows that as an invalid row.
 
 const JOB_FIELDS: [&str; 12] = [
     "label",

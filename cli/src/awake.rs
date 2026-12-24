@@ -50,13 +50,18 @@ fn command_line(what: Option<&str>, then: Option<&str>) -> Result<String, RunErr
     Ok(line)
 }
 
+/// The longest the app stays awake for: 99 h 59 min.
+const MAX_MINUTES: u64 = 99 * 60 + 59;
+
 /// `90`, `90m`, `2h`, `1h30m` → minutes.
 fn minutes(text: &str) -> Result<u64, RunError> {
-    let total = minutes_or_zero(text)?;
-    if total == 0 {
-        return Err(usage(text));
+    match minutes_or_zero(text)? {
+        0 => Err(usage(text)),
+        total @ 1..=MAX_MINUTES => Ok(total),
+        _ => Err(RunError::NotFound(format!(
+            "\"{text}\" is too long: the most is 99h59m. Use `lpm awake on` to stay awake until turned off"
+        ))),
     }
-    Ok(total)
 }
 
 fn minutes_or_zero(text: &str) -> Result<u64, RunError> {
@@ -178,6 +183,8 @@ mod tests {
         assert!(minutes("1h30").is_err());
         assert!(minutes("h").is_err());
         assert!(minutes("307445734561825861h").is_err());
+        assert_eq!(minutes("99h59m").unwrap(), MAX_MINUTES);
+        assert_eq!(minutes("100h").unwrap_err().code(), 2);
     }
 
     #[test]

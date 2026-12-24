@@ -77,7 +77,7 @@ export default mergeConfig(
   base,
   defineConfig({
     base: "./",
-    server: { port: 9246 },
+    server: { port: 9246, fs: { allow: ["../../mobile/shared/demo"] } },
     plugins: [demoEntry(), demoLoadProgress()],
     build: {
       outDir: "../../website/public/demo-app",

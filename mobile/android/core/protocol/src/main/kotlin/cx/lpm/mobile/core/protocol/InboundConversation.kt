@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationPage
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
@@ -23,6 +24,13 @@ data class ConversationPageReply(val reqId: String, val page: ConversationPage?)
 data class ConversationPinsReply(
     val reqId: String,
     val pins: List<ConversationPin>?,
+    val error: String?
+) : Inbound
+
+/** The chat's videos once one was asked for or taken away; [videos] null when the Mac refused. */
+data class AnswerVideosReply(
+    val reqId: String,
+    val videos: List<AnswerVideo>?,
     val error: String?
 ) : Inbound
 
@@ -111,6 +119,8 @@ internal val conversationParsers = parsers {
     }
     put("conversationPin", ::conversationPins)
     put("conversationUnpin", ::conversationPins)
+    put("answerVideo", ::answerVideos)
+    put("answerVideoRemove", ::answerVideos)
     put("conversationDetail") { o ->
         ConversationDetailReply(
             reqId = Wire.reqIdString(o["reqId"]),
@@ -136,6 +146,12 @@ private fun conversationPins(o: JsonObject) = ConversationPinsReply(
     reqId = Wire.reqIdString(o["reqId"]),
     pins = if (o.ok) ConversationPin.list(o).orEmpty() else null,
     error = o.failure("Couldn't change the pins.")
+)
+
+private fun answerVideos(o: JsonObject) = AnswerVideosReply(
+    reqId = Wire.reqIdString(o["reqId"]),
+    videos = if (o.ok) AnswerVideo.list(o).orEmpty() else null,
+    error = o.failure("Couldn't make the video.")
 )
 
 private fun decodeBase64(text: String): ByteArray? =

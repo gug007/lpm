@@ -20,6 +20,7 @@ fn run(
     let pull = read(&plan.source_root().to_string_lossy(), number)?;
     let ours = pull.ours();
     let reinstall_deps = ours && reinstall_deps;
+    let _awake = crate::appnap::hold();
     projects_crud::copy_folder(plan, true, reinstall_deps)?;
 
     let root = plan.new_root.to_string_lossy();

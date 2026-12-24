@@ -20,7 +20,7 @@ struct BarTitle<Top: View>: View {
 
     @ViewBuilder private var titled: some View {
         if let menu {
-            Menu { menu.items } label: { lines }
+            Menu { menu.items } label: { BarTitleLabel { lines } }
                 .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { drag in
                     let width = drag.translation.width
                     guard abs(width) > 44, abs(width) > abs(drag.translation.height) * 2 else { return }
@@ -59,6 +59,17 @@ struct BarTitle<Top: View>: View {
                 .frame(height: BarTitleLine.height)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A menu draws its label as wide as it asks to be, so a long name would run under
+/// the bar's buttons: this one keeps to the title's room.
+private struct BarTitleLabel<Lines: View>: View {
+    @Environment(\.barTitleWidth) private var width
+    @ViewBuilder let lines: Lines
+
+    var body: some View {
+        lines.frame(width: width)
     }
 }
 

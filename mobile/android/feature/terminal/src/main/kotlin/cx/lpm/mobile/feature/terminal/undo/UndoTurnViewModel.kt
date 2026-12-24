@@ -70,6 +70,10 @@ class UndoTurnViewModel @AssistedInject constructor(
     suspend fun turns(): UndoableTurns =
         store?.turns(target.terminal) ?: UndoableTurns(null, DISCONNECTED)
 
+    fun promptUnread() {
+        store?.promptUnread(target.terminal)
+    }
+
     /** A rewind's plan, its checkpoint kept only when lpm can put back every file it names. */
     suspend fun withLpmFiles(plan: ConversationRewind.Plan): ConversationRewind.Plan =
         store?.withLpmFiles(plan) ?: plan.copy(checkpoint = null)

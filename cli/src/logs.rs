@@ -10,7 +10,6 @@ use crate::error::{resolve_or_infer, RunError};
 use crate::sessions;
 use serde_json::json;
 
-const MAX_LINES: i64 = 10_000;
 
 /// Pick a service by name (exact, else unambiguous prefix) or, when omitted, the
 /// sole declared service. Returns the service's index in declaration order.
@@ -123,7 +122,6 @@ the service-to-pane mapping may be off",
         )));
     };
 
-    let lines = lines.clamp(1, MAX_LINES);
     let text = sessions::capture_pane(&target.id, lines).map_err(RunError::Internal)?;
     let text = tail_lines(&text, lines);
 

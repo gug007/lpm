@@ -88,6 +88,49 @@ impl AgentWatch {
     }
 }
 
+/// What the app has said of the project's agents, poll by poll.
+struct Polls {
+    own_pane: Option<String>,
+    /// None until the app has answered once.
+    watch: Option<AgentWatch>,
+    last: Vec<StatusEntry>,
+}
+
+impl Polls {
+    fn new(own_pane: Option<String>) -> Self {
+        Polls {
+            own_pane,
+            watch: None,
+            last: Vec::new(),
+        }
+    }
+
+    /// Takes the next answer; true once the agents have settled. None is an app
+    /// that didn't answer in time: nothing is known of its agents then, least of
+    /// all that they are gone.
+    fn settled(&mut self, answer: Option<Vec<StatusEntry>>) -> bool {
+        let Some(entries) = answer else {
+            return false;
+        };
+        let settled = match &mut self.watch {
+            Some(watch) => watch.settled(&entries),
+            None => {
+                self.watch = Some(AgentWatch::new(self.own_pane.clone(), &entries));
+                false
+            }
+        };
+        self.last = entries;
+        settled
+    }
+
+    fn unreported_hint(&self, project: &str) -> String {
+        self.watch
+            .as_ref()
+            .map(|watch| watch.unreported_hint(&self.last, project))
+            .unwrap_or_default()
+    }
+}
+
 fn statuses_json(entries: &[StatusEntry]) -> Vec<Value> {
     entries
         .iter()
@@ -125,28 +168,25 @@ pub fn run(ctx: &Ctx, project: Option<&str>, timeout: i64, as_json: bool) -> Res
     let socket = ctx.socket_path();
     let deadline = Duration::from_secs(timeout as u64);
     let start = Instant::now();
-    // A transient socket failure (None) reads as "nothing new yet" — keep
-    // polling rather than giving up early.
-    let poll = || statussock::list_status(&socket, &file_name).unwrap_or_default();
-    let mut watch = AgentWatch::new(config::own_pane(&file_name), &poll());
+    let mut polls = Polls::new(config::own_pane(&file_name));
 
     loop {
-        std::thread::sleep(POLL_INTERVAL);
-        let entries = poll();
-        if watch.settled(&entries) {
+        let settled = polls.settled(statussock::list_status(&socket, &file_name));
+        let entries = &polls.last;
+        if settled {
             let ms = start.elapsed().as_millis() as u64;
             if as_json {
                 crate::util::print_json(&json!({
                     "ok": true,
                     "elapsedMs": ms,
-                    "statuses": statuses_json(&entries),
+                    "statuses": statuses_json(entries),
                 }));
             } else {
                 println!("agents settled after {:.1}s", start.elapsed().as_secs_f64());
                 let style = Style {
                     on: std::io::stdout().is_terminal(),
                 };
-                for e in &entries {
+                for e in entries {
                     println!(
                         "  {}  {}",
                         style.bold(&e.key),
@@ -167,15 +207,16 @@ pub fn run(ctx: &Ctx, project: Option<&str>, timeout: i64, as_json: bool) -> Res
                     "ok": false,
                     "elapsedMs": ms,
                     "waitingFor": waiting_for,
-                    "statuses": statuses_json(&entries),
+                    "statuses": statuses_json(entries),
                 }));
             }
             return Err(RunError::Internal(format!(
                 "timed out after {timeout}s waiting for {waiting_for}{}{}",
-                paused_hint(&entries),
-                watch.unreported_hint(&entries, &file_name)
+                paused_hint(entries),
+                polls.unreported_hint(&file_name)
             )));
         }
+        std::thread::sleep(POLL_INTERVAL);
     }
 }
 
@@ -248,6 +289,19 @@ mod tests {
         let mut w = AgentWatch::new(None, &running);
         assert!(!w.settled(&running));
         assert!(w.settled(&[]));
+    }
+
+    #[test]
+    fn an_app_that_does_not_answer_settles_nothing() {
+        let done = vec![entry("claude_code_old", "Done", "p1", 10)];
+        let running = vec![done[0].clone(), entry("claude_code_new", "Running", "p2", 20)];
+        let mut polls = Polls::new(None);
+        assert!(!polls.settled(None));
+        assert!(!polls.settled(Some(done.clone())), "Done from before the wait");
+        assert!(!polls.settled(Some(running)));
+        assert!(!polls.settled(None), "still working, for all we know");
+        assert_eq!(polls.last.len(), 2);
+        assert!(polls.settled(Some(done)));
     }
 
     #[test]

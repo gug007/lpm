@@ -12,7 +12,6 @@ interface SelectionContextMenuProps {
   x: number;
   y: number;
   count: number;
-  busy: boolean;
   // Null when the selection's machine doesn't share its folders.
   groups: ProjectGroup[] | null;
   anyInGroup: boolean;
@@ -30,7 +29,6 @@ export function SelectionContextMenu({
   x,
   y,
   count,
-  busy,
   groups,
   anyInGroup,
   claude,
@@ -63,13 +61,13 @@ export function SelectionContextMenu({
         <MoveToFolderSubmenu
           groups={groups}
           showRemove={anyInGroup}
-          disabled={count === 0 || busy}
+          disabled={count === 0}
           onMoveToGroup={onMoveToGroup}
           onCreateGroupWith={onCreateGroupWith}
           onClose={onClose}
         />
       )}
-      <ClaudeAccountSubmenu {...claude.items} disabled={claude.empty || busy} onClose={onClose} />
+      <ClaudeAccountSubmenu {...claude.items} disabled={claude.empty} onClose={onClose} />
       <ContextMenuSeparator />
       <ContextMenuItem
         destructive
@@ -77,7 +75,7 @@ export function SelectionContextMenu({
         icon={<TrashIcon />}
         shortcut={deleteShortcut}
         onClick={close(onDelete)}
-        disabled={count === 0 || busy}
+        disabled={count === 0}
       />
       <ContextMenuItem label="Cancel" icon={<XIcon />} onClick={close(onCancel)} />
     </ContextMenuShell>

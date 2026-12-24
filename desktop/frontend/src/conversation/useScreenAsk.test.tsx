@@ -11,7 +11,7 @@ const bridge = vi.hoisted(() => ({ AgentAsks: vi.fn(async (_terminalId: string) 
 vi.mock("../../bridge/commands", () => bridge);
 vi.mock("../agentDialogScreen", () => ({ readAgentDialog: screen.read }));
 vi.mock("../hooks/useAgentModelSwitch", () => ({ isSwitchingModel: () => false }));
-vi.mock("./agentScreen", () => ({ screenRows: () => screen.rows }));
+vi.mock("./agentScreen", () => ({ screenRows: () => screen.rows, screenCols: () => 80 }));
 
 let root: Root;
 let asking: boolean;

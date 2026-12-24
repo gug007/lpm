@@ -73,6 +73,7 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.UploadStep
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WeeklyRecap
+import cx.lpm.mobile.core.protocol.AnswerVideosReply
 import cx.lpm.mobile.core.protocol.AnswersReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
@@ -118,6 +119,7 @@ abstract class LpmClientCallbacks {
     var onDrew: ((id: String) -> Unit)? = null
     var onSeed: ((id: String, cols: Int, rows: Int, data: String, reset: Boolean) -> Unit)? = null
     var onControl: ((id: String, owner: ControlOwner?) -> Unit)? = null
+    var onSize: ((id: String, cols: Int, rows: Int) -> Unit)? = null
     var onExit: ((id: String, code: Int, gone: Boolean) -> Unit)? = null
     var onProjects: ((List<Project>) -> Unit)? = null
 
@@ -298,6 +300,7 @@ abstract class LpmClientCallbacks {
     // An agent tab's conversation, its earlier entries, and what one tool call held.
     var onConversation: ((update: ConversationUpdate) -> Unit)? = null
     var onConversationPage: ((reply: ConversationPageReply) -> Unit)? = null
+    var onAnswerVideos: ((reply: AnswerVideosReply) -> Unit)? = null
     var onConversationPins: ((reply: ConversationPinsReply) -> Unit)? = null
     var onConversationDetail: ((reply: ConversationDetailReply) -> Unit)? = null
     var onConversationImage: ((reply: ConversationImageReply) -> Unit)? = null

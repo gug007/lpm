@@ -115,6 +115,22 @@ enum PromptPieces {
         return tidy(pieces.flatMap(mentions))
     }
 
+    /// The start of a prompt too long for the list, with the fence it was cut inside
+    /// closed, so it's drawn as that block until the rest is read; nil when it was cut in
+    /// the words.
+    static func closeCut(_ text: String) -> String? {
+        let start = text.dropLast()
+        var open: String?
+        for line in start.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+            if let mark = open {
+                if closes(line, mark) { open = nil }
+            } else {
+                open = fence(line)?.mark
+            }
+        }
+        return open.map { "\(start)\n\($0)" }
+    }
+
     // MARK: Blocks
 
     /// A "<heading>:" line over a fence the "@" menu wrote, and the line its fence
@@ -160,17 +176,22 @@ enum PromptPieces {
 
     /// Fenced code, closed by a fence of its own kind; an unclosed fence is words.
     private static func fenced(_ lines: [String], at i: Int) -> (PromptPiece, Int)? {
-        guard let open = lines[i].wholeMatch(of: #/ {0,3}(`{3,}|~{3,})([^`]*)/#) else { return nil }
-        let mark = open.output.1
-        let closes: (String) -> Bool = { line in
-            let rest = line.drop { $0 == " " }
-            guard line.count - rest.count <= 3 else { return false }
-            let run = rest.prefix { $0 == mark.first }
-            return run.count >= mark.count && rest.dropFirst(run.count).allSatisfy(\.isWhitespace)
-        }
-        guard let close = lines.indices.first(where: { $0 > i && closes(lines[$0]) }) else { return nil }
-        let language = open.output.2.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
+        guard let (mark, info) = fence(lines[i]),
+              let close = lines.indices.first(where: { $0 > i && closes(lines[$0], mark) }) else { return nil }
+        let language = info.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
         return (.code(language: language, code: lines[(i + 1)..<close].joined(separator: "\n")), close)
+    }
+
+    private static func fence(_ line: String) -> (mark: String, info: String)? {
+        guard let open = line.wholeMatch(of: #/ {0,3}(`{3,}|~{3,})([^`]*)/#) else { return nil }
+        return (String(open.output.1), String(open.output.2))
+    }
+
+    private static func closes(_ line: String, _ mark: String) -> Bool {
+        let rest = line.drop { $0 == " " }
+        guard line.count - rest.count <= 3 else { return false }
+        let run = rest.prefix { $0 == mark.first }
+        return run.count >= mark.count && rest.dropFirst(run.count).allSatisfy(\.isWhitespace)
     }
 
     // MARK: Words

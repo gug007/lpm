@@ -6,12 +6,15 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
+import cx.lpm.mobile.core.data.conversation.PromptHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationFileLinks
@@ -62,6 +65,7 @@ class ConversationUiTest {
                 onReview = { events += "review $it" },
                 projectPath = { it.removePrefix("/p/") },
                 onCompose = { events += "compose $it" },
+                onShowTerminal = { events += "terminal" },
                 links = ConversationFileLinks(state.items)
             )
         )
@@ -309,6 +313,25 @@ class ConversationUiTest {
         show(items().copy(sending = listOf(PendingPrompt("s1", "next", queued = true))))
         compose.onNodeWithText("Sent · the agent reads it at its next step").assertExists()
         compose.onNodeWithText("Sending…").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a prompt held since the agent quit says so and points to the terminal`() {
+        val held = PendingPrompt("s1", "hello", failed = true, heldBy = PromptHold.Quit)
+        show(items().copy(sending = listOf(held)))
+        compose.onNodeWithText("isn't running in this tab", substring = true).assertExists()
+        compose.onNodeWithText("Show Terminal").performClick()
+        assertEquals(listOf("terminal"), events)
+    }
+
+    @Test
+    fun `a command the chat never got points to the terminal, not to a failure`() {
+        show(items().copy(sending = listOf(PendingPrompt("s1", "/status", inTerminal = true))))
+        compose.onNodeWithText("Sent to the terminal").assertExists()
+        compose.onNodeWithText("Didn't reach the agent").assertDoesNotExist()
+        // Letters are a pixel wide here, so the next button's touch area covers this one.
+        compose.onNodeWithText("Show Terminal").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("terminal"), events)
     }
 
     @Test

@@ -570,6 +570,33 @@ fn a_compaction_belongs_to_the_prompt_after_the_turn_it_follows() {
 }
 
 #[test]
+fn a_compaction_asked_for_after_a_command_belongs_to_the_compact() {
+    let local = |uuid: &str, name: &str| json!({"type": "system", "subtype": "local_command", "uuid": uuid, "content": format!("<command-name>{name}</command-name>")});
+    let compact = |uuid: &str| json!({"type": "user", "uuid": uuid, "message": {"role": "user", "content": "<command-name>/compact</command-name>\n<command-args>keep the prices</command-args>"}});
+    let boundary =
+        |uuid: &str| json!({"type": "system", "subtype": "compact_boundary", "uuid": uuid});
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer("a1", "u1", text("Fixed.")),
+        local("x", "/context"),
+        boundary("b"),
+        compact("c"),
+        compact("c2"),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "Fixed.",
+            "> /context",
+            "> /compact keep the prices",
+            "- Conversation compacted",
+            "> /compact keep the prices"
+        ]
+    );
+}
+
+#[test]
 fn a_command_the_cli_runs_itself_reads_as_typed() {
     let local = |uuid: &str, content: &str| json!({"type": "system", "subtype": "local_command", "uuid": uuid, "content": content});
     let items = parse(&[

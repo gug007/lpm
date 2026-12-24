@@ -405,6 +405,8 @@ class ConversationViewModel @AssistedInject constructor(
             ahead = promptAhead.read(list.items, list.loaded, agent),
             pins = list.pins,
             placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more, list.items.oldestAt),
+            videos = list.videos,
+            videosOff = list.videosOff,
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }
@@ -502,6 +504,14 @@ class ConversationViewModel @AssistedInject constructor(
     fun markSeen(entry: String) {
         conversations?.seen?.mark(target.terminal, entry)
     }
+
+    /** All a prompt says, once read: the list has only the start of a long one. */
+    fun wholePrompt(held: Map<String, ConversationDetail.Parts>, item: ConversationItem): String? =
+        ConversationStore.wholePrompt(held, target.terminal, item)
+
+    /** The same, read first when it has to be; null when it couldn't be. */
+    suspend fun readWholePrompt(item: ConversationItem): String? =
+        conversations?.readWholePrompt(target.terminal, target.project, item)
 
     fun loadImage(item: String, index: Int) {
         conversations?.loadImage(target.terminal, target.project, item, index)

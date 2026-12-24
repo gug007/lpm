@@ -6,6 +6,7 @@ import type { ConversationItem, PromptItem } from "../../conversation/types";
 
 const commands = vi.hoisted(() => ({
   AgentConversationRewound: vi.fn(() => Promise.resolve()),
+  AgentConversationDetail: vi.fn(),
   AgentCheckpointPlan: vi.fn(),
   AgentCheckpointRestore: vi.fn(),
 }));
@@ -130,5 +131,16 @@ describe("useRewind with lpm's checkpoints", () => {
     expect(await act(() => done)).toBe(true);
     expect(agent.rewindForResend).toHaveBeenCalledWith("term", "p1", false, expect.any(Function), expect.any(Function));
     expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", true);
+  });
+
+  it("puts all of a long prompt back, and rewinds nothing when it can't be read", async () => {
+    const long: PromptItem = { id: "p2", kind: "prompt", text: "Count the log: 10:00 sav…", cut: true };
+    commands.AgentConversationDetail.mockRejectedValueOnce(new Error("offline"));
+    await rewindAnswering([long], false);
+    expect(agent.rewindAgent).not.toHaveBeenCalled();
+    expect(edit).not.toHaveBeenCalled();
+    commands.AgentConversationDetail.mockResolvedValue({ ok: true, item: "p2", parts: [{ style: "markdown", text: "All of it" }] });
+    await rewindAnswering([long], false);
+    expect(edit).toHaveBeenCalledWith("All of it");
   });
 });

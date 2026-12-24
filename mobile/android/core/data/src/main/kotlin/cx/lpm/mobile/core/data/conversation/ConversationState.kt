@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.conversation
 
+import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationMode
@@ -27,7 +28,11 @@ data class ConversationList(
     /** The mode the agent is in, as the newest frame put it. */
     val mode: ConversationMode? = null,
     /** The messages pinned; null where the Mac can't keep them. */
-    val pins: List<ConversationPin>? = null
+    val pins: List<ConversationPin>? = null,
+    /** The videos made of its answers; null where the Mac makes none. */
+    val videos: List<AnswerVideo>? = null,
+    /** Why it makes none, when it says. */
+    val videosOff: String? = null
 ) {
     /** The list once the Mac's [update] is in it. */
     fun with(update: ConversationUpdate): ConversationList = when {
@@ -43,7 +48,9 @@ data class ConversationList(
         usage = update.usage ?: usage,
         held = update.held,
         mode = update.mode,
-        pins = update.pins ?: pins
+        pins = update.pins ?: pins,
+        videos = if (update.reset) update.videos else update.videos ?: videos,
+        videosOff = if (update.reset) update.videosOff else videosOff
     )
 
     /**
@@ -56,10 +63,10 @@ data class ConversationList(
         val head = items.indexOfFirst { it.id == first }
         // A list sent again, as on a reconnect, still lacks what's queued: only the
         // prompts it brings say what got there.
-        val arrived = update.items.filter { it.id !in known }
-            .mapNotNull { it.prompt?.trim() }
-            .toMutableList()
-        val waiting = sending.filterNot { arrived.remove(it.text) }
+        val arrived = update.items.filter { it.isPrompt && it.id !in known }.toMutableList()
+        val waiting = sending.filterNot { sent ->
+            arrived.firstOrNull { it.says(sent.text) }?.let(arrived::remove) == true
+        }
         return if (head > 0) {
             copy(items = items.take(head) + update.items, sending = waiting)
         } else {
@@ -79,7 +86,7 @@ data class ConversationList(
                 next += item
                 // A prompt the agent wrote down is the oldest still on its way.
                 if (item.isPrompt && waiting.isNotEmpty()) {
-                    val settled = waiting.indexOfFirst { !it.failed }.coerceAtLeast(0)
+                    val settled = waiting.indexOfFirst { it.onItsWay }.coerceAtLeast(0)
                     waiting = waiting.filterIndexed { at, _ -> at != settled }
                 }
             }
@@ -89,20 +96,55 @@ data class ConversationList(
 }
 
 /**
+ * What kept a prompt out of the agent's terminal: a panel open in there in place of the
+ * input box, which Esc closes or only steps back in, or the shell of an agent that quit.
+ */
+enum class PromptHold {
+    Closes,
+    Stays,
+    Quit;
+
+    companion object {
+        /** As the terminal's page says it. */
+        fun of(held: String): PromptHold = when (held) {
+            "close" -> Closes
+            "quit" -> Quit
+            else -> Stays
+        }
+    }
+}
+
+/**
  * A prompt on its way to the agent. [queued]: sent while the agent was busy with a turn,
  * so it takes it when it gets to it. [failed]: it never showed up in the conversation, so
- * it didn't reach the agent.
+ * it didn't reach the agent. [inTerminal]: a command that never showed up, so only the
+ * terminal tells what it did.
  */
 data class PendingPrompt(
     val id: String,
     val text: String,
     val queued: Boolean = false,
     val failed: Boolean = false,
+    val inTerminal: Boolean = false,
+    /** What kept a [failed] prompt from being sent. */
+    val heldBy: PromptHold? = null,
     /** Sent without scrolling: the reader stays where they are. */
     val stay: Boolean = false
 ) {
     /** A "!" command, which the conversation holds only once it has run. */
     val shell: Boolean get() = text.startsWith("!")
+
+    /**
+     * A "/" command. The conversation may never hold it: some only open a panel in the
+     * terminal, and Codex writes none of them down.
+     */
+    val command: Boolean get() = COMMAND.containsMatchIn(text)
+
+    val onItsWay: Boolean get() = !failed && !inTerminal
+
+    private companion object {
+        val COMMAND = Regex("""^/[A-Za-z][^\s/]*(\s|$)""")
+    }
 }
 
 /** What a tool call's opened line shows. */

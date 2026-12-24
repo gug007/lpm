@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
@@ -84,6 +85,9 @@ data class ConversationUiState(
     val pins: List<ConversationPin>? = null,
     /** The pins in the conversation's order, with the row each is in. */
     val placed: List<PlacedPin> = emptyList(),
+    /** The videos made of its answers; null where the Mac makes none, and why when it says. */
+    val videos: List<AnswerVideo>? = null,
+    val videosOff: String? = null,
     val connected: Boolean = true
 ) {
     val working: Boolean get() = agent?.state == AgentState.Working
@@ -101,9 +105,9 @@ data class ConversationUiState(
     val awaiting: Boolean
         get() = agent?.pause == null &&
             (
-                sending.any { !it.queued && !it.failed } ||
+                sending.any { !it.queued && it.onItsWay } ||
                     (
-                        loaded && sending.all { it.failed } && (working || ahead) &&
+                        loaded && sending.none { it.onItsWay } && (working || ahead) &&
                             (items.lastOrNull()?.startsTurn ?: true)
                         )
                 )

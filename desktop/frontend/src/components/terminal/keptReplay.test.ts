@@ -26,7 +26,12 @@ const send = (event: string, data: string) => mocks.heard.get(`${event}-web-1`)?
 
 function pane() {
   const written: string[] = [];
-  return { written, hearing: hearTerminal("web-1", (data) => written.push(data)) };
+  const replayed: string[] = [];
+  const hearing = hearTerminal("web-1", (data, replay) => {
+    written.push(data);
+    if (replay) replayed.push(data);
+  });
+  return { written, replayed, hearing };
 }
 
 beforeEach(() => {
@@ -73,16 +78,27 @@ describe("hearTerminal", () => {
   });
 
   it("goes live after the replay of a terminal the host kept", async () => {
-    const { written } = pane();
+    const { written, replayed } = pane();
     await attach();
     send("pty-replay", "$ npm start");
     send("pty-output", "\r\nready");
     expect(written).toEqual(["$ npm start", "\r\nready"]);
+    expect(replayed).toEqual(["$ npm start"]);
+  });
+
+  it("keeps what it heard apart, as a connected computer's replay is told by its start", async () => {
+    mocks.showTerminal.mockResolvedValueOnce(false);
+    const { written, replayed } = pane();
+    send("pty-output", "replay");
+    send("pty-output", "live");
+    await attach();
+    expect(written).toEqual(["replay", "live"]);
+    expect(replayed).toEqual([]);
   });
 
   it("keeps a replay apart from what the terminal writes now", async () => {
     const written: string[] = [];
-    hearTerminal("web-1", (data) => written.push(data), (data) => written.push(`again: ${data}`));
+    hearTerminal("web-1", (data, replayed) => written.push(replayed ? `again: ${data}` : data));
     send("pty-output", "$ ");
     await attach();
     send("pty-replay", "$ npm start");

@@ -2,7 +2,8 @@
 
 Date() reads demoNow() and main-queue timers go through demoAfter(), both defined in
 Harness.swift. The notes image, which the app loads from its bundle (mobile/shared/demo),
-is read from DEMO_PNG instead, and the popup page from the same folder.
+is read from DEMO_PNG instead, and the popup page and the video of an answer from the
+same folder.
 """
 import glob
 import os
@@ -27,5 +28,12 @@ for path in glob.glob(os.path.join(sys.argv[1], 'Demo*.swift')):
             '    let png = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DEMO_PNG"]!)\n'
             '    return try! String(contentsOf: png.deletingLastPathComponent()\n'
             '        .appendingPathComponent("\\(name).html"), encoding: .utf8)\n'
+            '}\n')
+    if path.endswith('DemoAnswerVideos.swift'):
+        s = s[:s.index('/// A sample file, the same')] + (
+            'private func demoSampleFile(_ name: String, _ ext: String) -> Data {\n'
+            '    let png = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DEMO_PNG"]!)\n'
+            '    return try! Data(contentsOf: png.deletingLastPathComponent()\n'
+            '        .appendingPathComponent("\\(name).\\(ext)"))\n'
             '}\n')
     open(path, 'w').write(s)

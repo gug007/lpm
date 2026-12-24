@@ -10,7 +10,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 data class UnansweredPrompt(val text: String, val item: String? = null, val images: Int = 0) {
     companion object {
         fun of(list: ConversationList): UnansweredPrompt? {
-            list.sending.lastOrNull { !it.failed }?.let { sent ->
+            list.sending.lastOrNull { it.onItsWay }?.let { sent ->
                 return if (sent.queued) null else UnansweredPrompt(sent.text)
             }
             // A thought isn't an answer yet.

@@ -97,7 +97,12 @@ data class AgentDialog(
      */
     val notice: Boolean = false,
     /** How many rows of its start the terminal has no room to draw; 0 for none. */
-    val folded: Int = 0
+    val folded: Int = 0,
+    /**
+     * Asked beside the agent's message box, which still takes messages: Claude's sandbox,
+     * whether to let a command reach a site or a folder.
+     */
+    val aside: Boolean = false
 ) {
     /**
      * Whether answering [option] ends the question: a ticked box doesn't, nor a form's
@@ -127,7 +132,8 @@ data class AgentDialog(
                 remarks = o.strings("remarks").orEmpty(),
                 mcpForm = mcpForm,
                 notice = o.bool("notice") ?: false,
-                folded = o.int("folded") ?: 0
+                folded = o.int("folded") ?: 0,
+                aside = o.bool("aside") ?: false
             )
         }
     }

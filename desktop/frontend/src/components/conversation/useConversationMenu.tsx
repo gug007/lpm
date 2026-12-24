@@ -9,8 +9,9 @@ const hostOf = (el: HTMLElement) => el.closest<HTMLElement>(".conversation-surfa
 // An entry's menu: where it opened, and the menu to draw there. It's drawn on
 // the conversation's surface, which gives it the terminal theme's colors,
 // rather than in the entries' column, whose reader zoom would scale the spot it
-// opens at. While the reader has folds open, it can shut them all.
-export function useConversationMenu() {
+// opens at. While the reader has folds open, it can shut them all, unless the
+// menu isn't about an entry (`folds: false`).
+export function useConversationMenu({ folds = true }: { folds?: boolean } = {}) {
   const kept = useContext(ConversationKeptContext);
   const [at, setAt] = useState<(ConversationMenuAt & { host: HTMLElement | null }) | null>(null);
   const onContextMenu = (e: MouseEvent) => {
@@ -33,7 +34,7 @@ export function useConversationMenu() {
   }, [at]);
   const menu = (entry: ConversationMenuItem[]) => {
     if (!at) return null;
-    const items = kept?.anyOpen()
+    const items = folds && kept?.anyOpen()
       ? [...entry, { label: "Collapse all", shortcut: collapseChatLabel(), group: true, onClick: () => kept.shut() }]
       : entry;
     const shown = <ConversationMenu at={at} bounds={at.host} items={items} onClose={() => setAt(null)} />;

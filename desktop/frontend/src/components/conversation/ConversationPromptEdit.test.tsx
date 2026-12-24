@@ -18,6 +18,7 @@ import { ConversationKeptContext } from "./useKept";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const commands = vi.hoisted(() => ({
+  AgentConversationDetail: vi.fn(),
   AgentConversationImage: vi.fn(),
   SaveClipboardImage: vi.fn(async (b64: string) => `/tmp/${b64}.png`),
 }));
@@ -120,6 +121,28 @@ describe("ConversationPrompt editing", () => {
     expect(container.textContent).toContain("prompt · sending rewinds to here · esc to cancel");
     expect(await opened.at(-1)?.before?.()).toBe(true);
     expect(resend).toHaveBeenCalledWith(item);
+  });
+
+  describe("a prompt the list holds only the start of", () => {
+    const start: PromptItem = { ...item, text: "Count the log: 10:00 sav…", cut: true };
+
+    it("opens with all it says", async () => {
+      commands.AgentConversationDetail.mockResolvedValue({ ok: true, item: "p1", parts: [{ style: "markdown", text: "Count the log: 10:00 saved, 10:01 the end" }] });
+      draw({ ...start, id: "long" });
+      expect(field()).toBeNull();
+      click(button("Edit and resend"));
+      await act(async () => {});
+      expect(opened.at(-1)?.seed.text).toBe("Count the log: 10:00 saved, 10:01 the end");
+    });
+
+    it("stays a bubble when the rest can't be read, and says so", async () => {
+      commands.AgentConversationDetail.mockRejectedValue(new Error("offline"));
+      draw({ ...start, id: "lost" });
+      click(button("Edit and resend"));
+      await act(async () => {});
+      expect(field()).toBeNull();
+      expect(toastError).toHaveBeenCalledWith("Couldn't read the whole prompt", expect.anything());
+    });
   });
 
   it("puts the bubble back on Esc or Cancel", () => {

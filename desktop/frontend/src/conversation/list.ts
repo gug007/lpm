@@ -1,3 +1,4 @@
+import type { AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 import type { ConversationFrame, ConversationItem, ConversationPage, ConversationUsage } from "./types";
 
@@ -12,6 +13,9 @@ export interface ConversationList {
   usage?: ConversationUsage;
   /** Absent where the computer running the chat can't keep any. */
   pins?: ChatPin[];
+  /** The videos made of its answers, or why none can be; both absent where the host makes none. */
+  videos?: AnswerVideo[];
+  videosOff?: string;
 }
 
 export const EMPTY_LIST: ConversationList = { items: [], more: false, loaded: false };
@@ -28,23 +32,30 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
   }
   const incoming = frame.items ?? [];
   const usage = frame.usage ?? list.usage;
-  const pins = frame.pins ?? (frame.reset ? undefined : list.pins);
+  const kept = frame.reset ? undefined : list;
+  const pins = frame.pins ?? kept?.pins;
+  const videos = frame.videos ?? kept?.videos;
+  const videosOff = frame.videosOff ?? kept?.videosOff;
+  const aside = { usage, pins, videos, videosOff };
   if (frame.reset) {
     const first = incoming[0];
     const head = first ? list.items.findIndex((item) => item.id === first.id) : -1;
     if (head > 0) {
-      return { ...list, items: [...list.items.slice(0, head), ...incoming], loaded: true, error: undefined, usage, pins };
+      return { ...list, items: [...list.items.slice(0, head), ...incoming], loaded: true, error: undefined, ...aside };
     }
-    return { items: incoming, more: frame.more ?? false, loaded: true, usage, pins };
+    return { items: incoming, more: frame.more ?? false, loaded: true, ...aside };
   }
-  if (incoming.length === 0) return usage === list.usage && pins === list.pins ? list : { ...list, usage, pins };
+  if (incoming.length === 0) {
+    const same = usage === list.usage && pins === list.pins && videos === list.videos && videosOff === list.videosOff;
+    return same ? list : { ...list, ...aside };
+  }
   const items = [...list.items];
   for (const item of incoming) {
     const at = items.findLastIndex((known) => known.id === item.id);
     if (at === -1) items.push(item);
     else items[at] = item;
   }
-  return { ...list, items, loaded: true, error: undefined, usage, pins };
+  return { ...list, items, loaded: true, error: undefined, ...aside };
 }
 
 // Earlier entries asked for before `first`: dropped when the list no longer

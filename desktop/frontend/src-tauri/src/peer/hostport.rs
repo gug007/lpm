@@ -72,6 +72,7 @@ mod tests {
         let refused = check_free(LOOPBACK, port).unwrap_err();
         assert!(refused.starts_with(&format!("Port {port} is already in use")));
         drop(held);
+        crate::readyprobe::wait_closed(port);
         assert_eq!(check_free(LOOPBACK, port), Ok(()));
     }
 

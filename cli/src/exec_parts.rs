@@ -22,7 +22,7 @@ const LAST_LINES: usize = 5;
 struct Part {
     number: u32,
     /// What the app said about it, or why it didn't run.
-    ran: Result<Value, String>,
+    ran: Result<Value, RunError>,
     output: Output,
     took: Duration,
 }
@@ -40,7 +40,7 @@ impl Part {
     fn line(&self, parts: u32) -> String {
         let name = format!("{}/{parts}", self.number);
         match &self.ran {
-            Err(e) => format!("{name} didn't run: {e}"),
+            Err(e) => format!("{name} didn't run: {}", e.message()),
             Ok(_) => {
                 let how = match self.code() {
                     0 => "passed".to_string(),
@@ -54,7 +54,7 @@ impl Part {
     fn json(&self) -> Value {
         let mut reply = match &self.ran {
             Ok(value) => as_json(value, &self.output),
-            Err(e) => json!({ "ok": false, "error": e }),
+            Err(e) => json!({ "ok": false, "error": e.message() }),
         };
         reply["part"] = json!(self.number);
         reply["seconds"] = json!(self.took.as_secs());
@@ -101,10 +101,14 @@ fn total(parts: &[Part]) -> String {
 }
 
 /// Why nothing ran, when that is so and it is the same for every part.
-fn same_error(parts: &[Part]) -> Option<String> {
-    let errors: Option<BTreeSet<&String>> = parts.iter().map(|p| p.ran.as_ref().err()).collect();
-    let errors = errors?;
-    (errors.len() == 1).then(|| errors.into_iter().next().cloned())?
+fn same_error(parts: &[Part]) -> Option<&RunError> {
+    let errors: Vec<&RunError> = parts
+        .iter()
+        .map(|p| p.ran.as_ref().err())
+        .collect::<Option<_>>()?;
+    let first = *errors.first()?;
+    let same = |e: &&RunError| e.message() == first.message();
+    errors.iter().all(same).then_some(first)
 }
 
 /// What is said the same about every part, once.
@@ -195,7 +199,7 @@ pub fn run(
         let took = output.since.map(|since| since.elapsed());
         Part {
             number: part,
-            ran: ran.map_err(|e| e.message().to_string()),
+            ran,
             output,
             took: took.unwrap_or_default(),
         }
@@ -211,7 +215,7 @@ pub fn run(
             .inspect(|part| {
                 if let (true, Err(error)) = (part.output.denied, &part.ran) {
                     // A no is for all of it: going away stops what already runs.
-                    eprintln!("lpm: {error}");
+                    eprintln!("lpm: {}", error.message());
                     std::process::exit(1);
                 }
                 if !json && part.ran.is_ok() {
@@ -222,7 +226,7 @@ pub fn run(
     });
     ended.sort_by_key(|part| part.number);
     if let Some(error) = same_error(&ended) {
-        return Err(RunError::Internal(error));
+        return Err(error.clone());
     }
     let code = total_code(&ended);
     if json {
@@ -251,7 +255,7 @@ mod tests {
             number,
             ran: ran
                 .map(|code| json!({ "ok": true, "machine": "Studio", "code": code }))
-                .map_err(str::to_string),
+                .map_err(|e| RunError::Internal(e.into())),
             output,
             took: Duration::from_secs(72),
         }
@@ -307,7 +311,7 @@ mod tests {
     #[test]
     fn one_error_is_said_once_when_nothing_ran() {
         let all = [part(1, Err("denied")), part(2, Err("denied"))];
-        assert_eq!(same_error(&all).as_deref(), Some("denied"));
+        assert_eq!(same_error(&all).map(RunError::message), Some("denied"));
         let some = [part(1, Err("denied")), part(2, Ok(0))];
         assert!(same_error(&some).is_none());
         let others = [part(1, Err("denied")), part(2, Err("lost"))];

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,7 +56,8 @@ private const val FADE_FROM = 0.82f
 
 /**
  * A prompt's bubble: its pictures whole, then its words, which fade out past twelve
- * lines with how many more there are. One that [failed] to reach the agent is tinted red.
+ * lines with how many more there are, or none counted when [text] is only its start. One
+ * that [failed] to reach the agent is tinted red.
  */
 @Composable
 internal fun ConversationPromptBubble(
@@ -64,10 +66,16 @@ internal fun ConversationPromptBubble(
     images: Int = 0,
     attached: PromptImages? = null,
     links: ConversationPromptLinks = ConversationPromptLinks(),
+    cut: CutPrompt? = null,
     failed: Boolean = false
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var height by remember(text) { mutableIntStateOf(0) }
+    val unread = cut != null && cut.whole == null
+    if (unread && (expanded || cut.closed != null)) {
+        LaunchedEffect(expanded) { cut.read(!expanded) }
+    }
+    val shown = cut?.whole ?: cut?.closed ?: text
+    var height by remember(shown) { mutableIntStateOf(0) }
     val colors = LpmTheme.colors
     val density = LocalDensity.current
     val linePx = with(density) { LpmTheme.typography.callout.lineHeight.toPx() }
@@ -98,14 +106,14 @@ internal fun ConversationPromptBubble(
                 Modifier
             }
             ConversationPromptBody(
-                text = text,
+                text = shown,
                 modifier = fold
                     .wrapContentHeight(Alignment.Top, unbounded = true)
                     .onSizeChanged { height = it.height },
                 links = links
             )
         }
-        if (hidden > 0) ShowLines(hidden, expanded) { expanded = !expanded }
+        if (hidden > 0) ShowLines(hidden.takeIf { !unread }, expanded) { expanded = !expanded }
     }
 }
 
@@ -124,7 +132,7 @@ private fun Modifier.fadeOut(): Modifier = this
     }
 
 @Composable
-private fun ShowLines(hidden: Int, expanded: Boolean, onToggle: () -> Unit) {
+private fun ShowLines(hidden: Int?, expanded: Boolean, onToggle: () -> Unit) {
     val color = LpmTheme.colors.secondaryLabel
     val target = remember { TouchTarget() }
     val interaction = remember { MutableInteractionSource() }
@@ -137,10 +145,10 @@ private fun ShowLines(hidden: Int, expanded: Boolean, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = if (expanded) {
-                stringResource(R.string.conversation_show_less)
-            } else {
-                stringResource(R.string.conversation_show_more_lines, "$hidden")
+            text = when {
+                expanded -> stringResource(R.string.conversation_show_less)
+                hidden == null -> stringResource(R.string.conversation_show_more)
+                else -> stringResource(R.string.conversation_show_more_lines, "$hidden")
             },
             style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
             color = color

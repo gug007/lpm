@@ -13,6 +13,7 @@ export const STALE_WORKING_MS = 2 * 60_000;
 // once it has been quiet this long, it is.
 export const SETTLED_QUIET_MS = 1_500;
 const SWITCH_RETRY_MS = 2_000;
+const PANEL_RETRY_MS = 2_000;
 const STARTING_RETRY_MS = 5_000;
 const OCCUPIED_RETRY_MS = 10_000;
 
@@ -30,6 +31,8 @@ export interface ReadinessInput {
   agent: AgentState | undefined;
   quietMs: number;
   switchingModel: boolean;
+  // A panel a command opened covers the agent's input.
+  panelOpen: boolean;
   lastSentAt: number | null;
   // Queued for when the agent is done, and the turn it waited for ended in a
   // problem: "now commit it" mustn't follow a failure.
@@ -44,9 +47,15 @@ const hold = (h: SendLaterHold, retryAt: number | null): Readiness => ({ ready: 
 
 // Whether a due prompt can go into its terminal now. It never goes into a shell
 // that is waiting for its agent to start — the shell would run it — nor into a
-// question the agent is asking, which it would answer. It waits while the agent
-// works; Send now skips that wait, as pressing ↵ would.
+// question the agent is asking, which it would answer, nor into a panel it has
+// open, which would take it as keys. It waits while the agent works; Send now
+// skips that wait, as pressing ↵ would.
 export function readiness(input: ReadinessInput): Readiness {
+  const verdict = agentReadiness(input);
+  return verdict.ready && input.panelOpen ? hold("panel", input.now + PANEL_RETRY_MS) : verdict;
+}
+
+function agentReadiness(input: ReadinessInput): Readiness {
   const { now } = input;
   if (input.switchingModel) return hold("busy", now + SWITCH_RETRY_MS);
   if (input.forAgent && input.foreground === "shell") return hold("starting", now + STARTING_RETRY_MS);

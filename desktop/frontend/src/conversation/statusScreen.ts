@@ -23,8 +23,9 @@ export interface StatusWindow {
 }
 
 const TABS = /^\s*(?:Settings\s+)?Status\s{2,}Config\s{2,}Usage\b/;
-const CLOSE = /Esc to close\s*$/;
+const CLOSE = /Esc to close\s*$/i;
 const SCROLLS = /\s+[↑↓]\s*$/;
+const DIAGNOSTICS = /^\s*System diagnostics\b/;
 const LABELED = /^ {2}(\S[^:]*?):( {2,})(\S.*)$/;
 
 export function statusWindow(rows: string[]): StatusWindow | null {
@@ -38,6 +39,9 @@ export function statusWindow(rows: string[]): StatusWindow | null {
 
 /** Whether the window shows the Status tab's rows yet. */
 export const showsStatus = (window: StatusWindow): boolean => window.body.some((row) => LABELED.test(row));
+
+/** Whether it shows what Claude found wrong with its own setup. */
+export const showsDiagnostics = (window: StatusWindow): boolean => window.body.some((row) => DIAGNOSTICS.test(row));
 
 /** What `next` shows below `last`, the window before it scrolled. */
 export function scrolledIn(last: string[], next: string[]): string[] {

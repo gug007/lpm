@@ -112,7 +112,8 @@ fn main_file(cli: &str, scope: &str, path: &Path, out: &mut AgentCapabilities) {
 }
 
 /// Lists `path` when it is there and isn't listed yet: the home folder's
-/// `.claude` is both the user's own and one above their projects.
+/// `.claude` is both the user's own and one above their projects. Compared as
+/// paths, since on Windows one file can be written with either separator.
 fn file<'a>(
     cli: &str,
     scope: &str,
@@ -120,18 +121,17 @@ fn file<'a>(
     path: &Path,
     out: &'a mut AgentCapabilities,
 ) -> Option<&'a mut AgentCapability> {
-    let listed = path.to_string_lossy();
     if !path.is_file()
         || out
             .items
             .iter()
-            .any(|cap| cap.cli == cli && cap.path == listed)
+            .any(|cap| cap.cli == cli && Path::new(&cap.path) == path)
     {
         return None;
     }
     let (description, _, bytes) = describe(path);
     let mut cap = AgentCapability::new(cli, KIND_INSTRUCTIONS, scope, name);
-    cap.path = listed.into_owned();
+    cap.path = path.to_string_lossy().into_owned();
     // The file's own first line, not its size: the row already prints the size
     // in its own column, and `@AGENTS.md` says more about an 11-byte CLAUDE.md
     // than "11 B" does.

@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Check, X, type LucideIcon } from "lucide-react";
 import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
 import { Tooltip } from "../ui/Tooltip";
+import { ProgressRing } from "./ProgressRing";
 
 // A failure stays up longer than a success: it's the one worth reading.
 const FAILED_MS = 2500;
@@ -25,6 +26,13 @@ export interface EntryAction {
   spin?: boolean;
   /** Shown in place of the label while it's hovered: a card with buttons of its own (Read aloud's engines). */
   card?: ReactNode;
+  /** The card's buttons each finish the job, so a click on one takes it down. */
+  cardCloses?: boolean;
+  /** How far along it is, from 0 to 1: a ring in place of its icon. */
+  progress?: number;
+  tint?: "violet";
+  /** Why it can't be used here: the button is dimmed and says so. */
+  off?: string;
 }
 
 // What an entry offers: a row that stays under it when `inline`, otherwise a
@@ -43,10 +51,14 @@ export function ConversationEntryActions({
   tips?: "top" | "bottom";
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin, card }, i) => {
+  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin, card, cardCloses, progress, tint, off }, i) => {
     const answer = flashed?.label === label ? flashed : null;
     const Shown = !answer ? Icon : answer.ok ? Check : X;
-    const tone = !answer
+    const tone = off
+      ? "cursor-default text-[var(--text-muted)] opacity-40"
+      : tint && !answer
+      ? "text-[var(--accent-violet)]"
+      : !answer
       ? `hover:text-[var(--text-primary)] ${expanded ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : active || on ? "text-[var(--accent-blue)]" : inline ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"}`
       : answer.ok
         ? "text-[var(--accent-green-text)]"
@@ -55,13 +67,14 @@ export function ConversationEntryActions({
       // Under a reply the tooltip opens below the row, off the words it copies.
       <Tooltip
         key={i}
-        content={answer?.said ?? card ?? label}
+        content={answer?.said ?? off ?? card ?? label}
         side={tips}
-        {...(card && !answer ? { interactive: true, wide: true, flush: true, flip: true, delay: CARD_DELAY_MS } : {})}
+        {...(card && !answer ? { interactive: true, wide: true, flush: true, flip: true, delay: CARD_DELAY_MS, dismissOnClick: cardCloses } : {})}
       >
         <button
           type="button"
-          aria-label={label}
+          aria-label={off ? `${label}. ${off}` : label}
+          aria-disabled={off ? true : undefined}
           aria-haspopup={expanded === undefined ? undefined : "menu"}
           aria-expanded={expanded}
           aria-pressed={on}
@@ -72,9 +85,13 @@ export function ConversationEntryActions({
               flash({ label, ok, said: ok ? confirm.done : confirm.failed }, ok ? undefined : FAILED_MS),
             );
           }}
-          className={`flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-hover)] ${tone}`}
+          className={`flex h-6 w-6 items-center justify-center rounded-md ${off ? "" : "hover:bg-[var(--bg-hover)]"} ${tone}`}
         >
+          {progress !== undefined ? (
+            <ProgressRing share={progress} />
+          ) : (
           <Shown size={13} aria-hidden="true" className={answer ? POP : spin ? "animate-spin" : on ? "fill-current" : undefined} />
+          )}
         </button>
       </Tooltip>
     );

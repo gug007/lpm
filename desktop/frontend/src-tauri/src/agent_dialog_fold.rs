@@ -34,5 +34,6 @@ pub(super) fn cut_fold<S: AsRef<str>>(lines: &[S]) -> (Vec<&str>, u16) {
 
 /// How many rows of a dialog's top a screen ending in `lines` has no room for.
 pub fn folded_rows<S: AsRef<str>>(lines: &[S]) -> u16 {
-    fold(lines).map_or(0, |(_, folded)| folded)
+    let asked = super::above_draft(lines).unwrap_or(lines);
+    fold(asked).map_or(0, |(_, folded)| folded)
 }

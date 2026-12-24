@@ -94,7 +94,7 @@ class FilePreviewViewModel @AssistedInject constructor(
         opened.fetch?.state ?: flowOf(
             FileFetch.State(
                 path = key.paths.firstOrNull().orEmpty(),
-                phase = FileFetch.Phase.Failed(GONE)
+                phase = FileFetch.Phase.Failed(FileFetch.GONE)
             )
         )
     }
@@ -201,7 +201,7 @@ class FilePreviewViewModel @AssistedInject constructor(
     /** Saves [content] over the file, only while it still hashes to [base] on the Mac. */
     fun save(content: String, base: String, done: (FileWriteResult) -> Unit) {
         val path = uiState.value.projectPath
-        val store = extras ?: return done(FileWriteResult("", null, false, GONE))
+        val store = extras ?: return done(FileWriteResult("", null, false, FileFetch.GONE))
         store.save(key.project, path, content, base) { result ->
             if (result.sha256 != null) git?.changed(key.project)
             done(result)
@@ -227,8 +227,4 @@ class FilePreviewViewModel @AssistedInject constructor(
         runCatching { FilePreviewKind.decode(ready.file.readBytes()) }.getOrDefault("")
 
     private class Loaded(val file: File, val text: String)
-
-    private companion object {
-        const val GONE = "Disconnected from the Mac this file is on."
-    }
 }

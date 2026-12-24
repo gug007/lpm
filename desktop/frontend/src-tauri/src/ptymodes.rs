@@ -100,6 +100,12 @@ impl Modes {
         self.flags.iter().any(|&(mode, set)| mode == 2004 && set)
     }
 
+    /// Whether the program asked to be told of focus, as agents do for as long as
+    /// they run, and a shell doesn't.
+    pub fn focus_reports(&self) -> bool {
+        self.flags.iter().any(|&(mode, set)| mode == 1004 && set)
+    }
+
     /// The sequences that restore these modes on a screen just cleared back to
     /// the normal buffer, ahead of the replayed tail. Only modes the stream has
     /// touched are named, so a viewer whose emulator survived also drops a mode
@@ -156,6 +162,13 @@ mod tests {
         assert!(!modes_after(&["$ "]).bracketed_paste());
         assert!(modes_after(&["\x1b[?2004h"]).bracketed_paste());
         assert!(!modes_after(&["\x1b[?2004h", "\x1b[?2004l"]).bracketed_paste());
+    }
+
+    #[test]
+    fn focus_reports_last_until_the_agent_quits() {
+        assert!(!modes_after(&["$ claude"]).focus_reports());
+        assert!(modes_after(&["\x1b[?1004h\x1b[?2004h"]).focus_reports());
+        assert!(!modes_after(&["\x1b[?1004h", "\x1b[?1004l\x1b[?2004h"]).focus_reports());
     }
 
     #[test]

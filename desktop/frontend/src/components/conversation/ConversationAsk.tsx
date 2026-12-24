@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { actOnAgentDialog, actOnMcpForm, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
 import { refuses, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
 import { cancelsForm, type FormAction } from "../../agentDialogForm";
@@ -6,10 +6,10 @@ import type { McpFormAction } from "../../agentDialogMcpForm";
 import { stillAnswers } from "../../agentDialogTicks";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
-import { askKey } from "../../conversation/askKeys";
 import { sameQuestion, stepAsked } from "../../conversation/ask";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../../conversation/ownAnswer";
 import type { ToolItem } from "../../conversation/types";
+import { useAnswerClick } from "../../hooks/useAnswerClick";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
 import { focusComposer } from "../../store/composerDrafts";
@@ -29,6 +29,7 @@ import { ConversationScreenTail } from "./ConversationScreenTail";
 import { MORE_BELOW, PINNED } from "./askPinned";
 import { ASK_CARD } from "./conversationScope";
 import { useAskHighlight } from "./useAskHighlight";
+import { useAskKeys } from "./useAskKeys";
 
 const NO_STEPS: ToolItem[] = [];
 // Where it's given less room than it takes, what it's about gives way first,
@@ -93,6 +94,7 @@ export function ConversationAsk({
   onShowTerminal: () => void;
 }) {
   const dialog = useAgentDialog(terminalId);
+  const counts = useAnswerClick(dialog);
   const card = useRef<HTMLElement>(null);
   const [sent, setSent] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -148,6 +150,61 @@ export function ConversationAsk({
     return () => onAsking?.(false);
   }, [late, shown, onAsking]);
 
+  const failed = (err: unknown) => {
+    toast.error(`Couldn't answer: ${String(err)}`);
+  };
+  // The question stays answered while the keys sent play out on screen, the
+  // highlight moving on the way to the answer.
+  const close = (question: AgentDialog, focus: boolean) => {
+    answered.current = question;
+    setSent(true);
+    if (focus) focusComposer(terminalId);
+  };
+
+  /** Answers `from`, and says whether that ended the question. */
+  const pick = async (option: AgentDialogOption, from: AgentDialog): Promise<boolean> => {
+    if (option.input) {
+      setWriting(answerInComposer(terminalId, from, option) ? null : option.key);
+      return true;
+    }
+    setWriting(null);
+    clearAskAnswer(terminalId);
+    try {
+      if ((await answerAgentDialog(terminalId, from, option)) === "changed") {
+        setChanged(true);
+        return false;
+      }
+    } catch (err) {
+      failed(err);
+      return false;
+    }
+    if (!ends(from, option)) return false;
+    close(from, !!option.chat || refuses(option) || !!from.tabs);
+    if (option.chat || cancelsForm(from.tabs, option)) handBackOwnAnswer(terminalId);
+    else forgetOwnAnswers(terminalId);
+    return true;
+  };
+
+  const act = async (action: FormAction) => {
+    if (!dialog) return;
+    try {
+      const result = await actOnAgentDialog(terminalId, dialog, action);
+      if (result === "changed") return setChanged(true);
+    } catch (err) {
+      return failed(err);
+    }
+    if (action.kind !== "cancel") return;
+    close(dialog, true);
+    handBackOwnAnswer(terminalId);
+  };
+
+  const onKeyDown = useAskKeys(terminalId, dialog, {
+    pick,
+    act,
+    note: () => setNoting(true),
+    changed: () => setChanged(true),
+  });
+
   if (late && !shown) return null;
   if (sent) return <p className="text-xs text-[var(--text-muted)]">Sent</p>;
   const header = (
@@ -176,33 +233,6 @@ export function ConversationAsk({
     );
   }
 
-  const failed = (err: unknown) => toast.error(`Couldn't answer: ${String(err)}`);
-  // The question stays answered while the keys sent play out on screen, the
-  // highlight moving on the way to the answer.
-  const close = (focus: boolean) => {
-    answered.current = dialog;
-    setSent(true);
-    if (focus) focusComposer(terminalId);
-  };
-
-  const pick = (option: AgentDialogOption) => {
-    if (option.input) {
-      if (answerInComposer(terminalId, dialog, option)) return setWriting(null);
-      return setWriting(option.key);
-    }
-    setWriting(null);
-    clearAskAnswer(terminalId);
-    answerAgentDialog(terminalId, dialog, option)
-      .then((result) => {
-        if (result === "changed") return setChanged(true);
-        if (!ends(dialog, option)) return;
-        close(!!option.chat || refuses(option) || !!dialog.tabs);
-        if (option.chat || cancelsForm(dialog.tabs, option)) handBackOwnAnswer(terminalId);
-        else forgetOwnAnswers(terminalId);
-      })
-      .catch(failed);
-  };
-
   const refocus = () => card.current?.focus({ preventScroll: true });
 
   const write = (option: AgentDialogOption, text: string, approve: boolean) => {
@@ -211,19 +241,7 @@ export function ConversationAsk({
         if (result === "changed") return setChanged(true);
         setWriting(null);
         if (!ends(dialog, option)) return refocus();
-        close(!!dialog.tabs);
-      })
-      .catch(failed);
-  };
-
-  const act = (action: FormAction) => {
-    actOnAgentDialog(terminalId, dialog, action)
-      .then((result) => {
-        if (result === "changed") setChanged(true);
-        else if (action.kind === "cancel") {
-          close(true);
-          handBackOwnAnswer(terminalId);
-        }
+        close(dialog, !!dialog.tabs);
       })
       .catch(failed);
   };
@@ -236,7 +254,7 @@ export function ConversationAsk({
       .then(async (result) => {
         if (result === "changed") return setChanged(true);
         if (action.kind === "accept") setAccepting(true);
-        else if (action.kind === "decline") close(false);
+        else if (action.kind === "decline") close(dialog, false);
         await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       })
       .catch((err) => {
@@ -267,22 +285,10 @@ export function ConversationAsk({
     refocus();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.key === " " && e.target instanceof HTMLButtonElement) return;
-    const key = askKey(e, dialog);
-    if (!key) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.repeat && !("form" in key && key.form.kind === "move")) return;
-    if ("pick" in key) pick(key.pick);
-    else if ("form" in key) act(key.form);
-    else setNoting(true);
-  };
-
   const amends = dialog.options.filter((option) => option.amends).map((option) => amendBox(option, agent));
   const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
   const inBox = boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
+  const { submit } = dialog;
   const listed = !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
   const options = (
     <div className={listed ? "flex min-w-0 flex-1 flex-col gap-1.5" : `flex flex-wrap gap-1.5 ${PINNED}`}>
@@ -291,7 +297,7 @@ export function ConversationAsk({
           key={option.key}
           option={inBox && option.checked === undefined ? { ...option, selected: option.key === inBox } : option}
           listed={listed}
-          onPick={() => pick(option)}
+          onPick={(e) => counts(e, option) && pick(option, dialog)}
         />
       ))}
     </div>
@@ -321,7 +327,7 @@ export function ConversationAsk({
       ) : (
         options
       )}
-      {amends.length > 0 && <ConversationAskAmends boxes={amends} onPick={pick} />}
+      {amends.length > 0 && <ConversationAskAmends boxes={amends} onPick={(option) => pick(option, dialog)} />}
       {inBox && (
         <p className="text-xs text-[var(--text-muted)]">Write it in the message box below.</p>
       )}
@@ -337,9 +343,13 @@ export function ConversationAsk({
           }}
         />
       )}
-      {dialog.submit && (
+      {submit && (
         <div className={`flex ${PINNED}`}>
-          <ConversationAskOption option={dialog.submit} listed={false} onPick={pick} />
+          <ConversationAskOption
+            option={submit}
+            listed={false}
+            onPick={(e) => counts(e, submit) && pick(submit, dialog)}
+          />
         </div>
       )}
       {dialog.note !== undefined && (
@@ -361,7 +371,7 @@ export function ConversationAsk({
       {changed && (
         <p className="text-xs text-[var(--accent-red-text)]">The question changed on screen. Look again.</p>
       )}
-      {listed && !dialog.submit && <div aria-hidden="true" className={MORE_BELOW} />}
+      {listed && !submit && <div aria-hidden="true" className={MORE_BELOW} />}
     </section>
   );
 }

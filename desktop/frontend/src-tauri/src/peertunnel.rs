@@ -540,6 +540,7 @@ mod tests {
     fn a_reserved_port_is_actually_free() {
         let port = free_local_port().expect("a port");
         assert!(port > 0);
+        crate::readyprobe::wait_closed(port);
         assert!(TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port)).is_ok());
     }
 

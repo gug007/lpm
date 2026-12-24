@@ -64,7 +64,8 @@ export function agentChanges(
   return { arrivals, settled };
 }
 
-const tabInUse = (project: string, terminalId: string | null) =>
+/** Whether the tab is on screen, in this window or another. */
+export const tabInUse = (project: string, terminalId: string | null) =>
   terminalId !== null &&
   (useTerminalTitles.getState().onScreenByProject[project] === terminalId || inUseElsewhere(project, terminalId));
 

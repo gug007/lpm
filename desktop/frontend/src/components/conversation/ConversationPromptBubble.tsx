@@ -1,8 +1,11 @@
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { useContext, useEffect, useMemo, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { BUBBLE, FAILED_RING, LINK_BUTTON, useFold } from "./conversationScope";
+import { closeCut } from "../../conversation/promptPieces";
+import { rememberedChips } from "../../store/composerChipMemory";
+import { BUBBLE, ConversationScopeContext, FAILED_RING, LINK_BUTTON, useFold } from "./conversationScope";
 import { ConversationPromptBody } from "./ConversationPromptBody";
 import { FOLD_LINES, usePromptFold } from "./usePromptFold";
+import type { WholePrompt } from "./useWholePrompt";
 
 const FADE = "linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent)";
 const FOLDED: CSSProperties = {
@@ -17,6 +20,8 @@ interface ConversationPromptBubbleProps {
   /** Keeps whether it's unfolded, by entry. */
   id: string;
   text: string;
+  /** Reads the rest of a prompt `text` is only the start of. */
+  whole?: WholePrompt;
   /** The entry, for a quote to find the reply it came from. */
   prompt?: string;
   /** The pictures sent with it, at the top. */
@@ -27,10 +32,29 @@ interface ConversationPromptBubbleProps {
 
 // A prompt's bubble: its pictures, then its words, which fade out past a
 // screenful and say how much more there is.
-export function ConversationPromptBubble({ id, text, prompt, images, failed, onContextMenu }: ConversationPromptBubbleProps) {
+export function ConversationPromptBubble({
+  id,
+  text,
+  whole,
+  prompt,
+  images,
+  failed,
+  onContextMenu,
+}: ConversationPromptBubbleProps) {
   const [open, toggle] = useFold(`prompt:${id}`);
   const { content, line, hidden } = usePromptFold();
   const folded = hidden > 0 && !open;
+  const terminalId = useContext(ConversationScopeContext)?.terminalId;
+  const cut = whole?.text === null;
+  const closed = useMemo(
+    () => (cut ? closeCut(text, terminalId ? rememberedChips(terminalId).keys() : []) : null),
+    [cut, text, terminalId],
+  );
+  const unread = cut && (open || closed !== null);
+  const load = whole?.load;
+  useEffect(() => {
+    if (unread) void load?.(!open);
+  }, [unread, open, load]);
   return (
     <div
       onContextMenu={onContextMenu}
@@ -42,7 +66,7 @@ export function ConversationPromptBubble({ id, text, prompt, images, failed, onC
       {text && (
         <div style={folded ? FOLDED : undefined}>
           <div ref={content} className="[&>:first-child]:mt-0 [&>:last-child]:mb-0">
-            <ConversationPromptBody text={text} prompt={prompt} />
+            <ConversationPromptBody text={whole?.text ?? closed ?? text} prompt={prompt} />
           </div>
         </div>
       )}
@@ -54,7 +78,7 @@ export function ConversationPromptBubble({ id, text, prompt, images, failed, onC
           onClick={toggle}
           className={`mt-1 flex items-center gap-0.5 ${LINK_BUTTON}`}
         >
-          {open ? "Show less" : `Show ${hidden} more lines`}
+          {open ? "Show less" : cut ? "Show more" : `Show ${hidden} more lines`}
           {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
         </button>
       )}

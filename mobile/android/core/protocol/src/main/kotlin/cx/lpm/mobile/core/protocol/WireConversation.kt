@@ -69,6 +69,28 @@ sealed interface WireConversation {
             put("reqId", reqId)
         }
 
+    // Videos of a chat's answers, from a Mac with "answerVideos".
+    fun answerVideo(
+        id: String,
+        project: String,
+        item: String,
+        depth: String,
+        reqId: String
+    ): String = frame("answerVideo") {
+        put("id", id)
+        put("project", project)
+        put("item", item)
+        put("depth", depth)
+        put("reqId", reqId)
+    }
+
+    fun answerVideoRemove(id: String, video: String, reqId: String): String =
+        frame("answerVideoRemove") {
+            put("id", id)
+            put("video", video)
+            put("reqId", reqId)
+        }
+
     fun conversationDetail(
         id: String,
         project: String,

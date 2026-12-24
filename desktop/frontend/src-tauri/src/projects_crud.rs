@@ -896,6 +896,7 @@ pub(crate) fn run_duplicate(
     reinstall_deps: bool,
     pull_latest: bool,
 ) -> Result<Option<String>, String> {
+    let _awake = crate::appnap::hold();
     let pull = copy_and_fetch(plan, exclude_uncommitted, reinstall_deps, pull_latest)?;
     let behind = pull.and_then(Pull::finish);
     if let Some(why) = &behind {

@@ -58,27 +58,42 @@ export function withoutQuestion(items: ConversationItem[]): ConversationItem[] {
   return asking.length > 0 ? items.filter((item) => !asking.includes(item as ToolItem)) : items;
 }
 
-// How much of a long command the screen is sure to show.
+// How much of a long command the screen is sure to show, from its start or its end.
 const NAMED_CHARS = 60;
 const squeeze = (text: string) => text.replace(/\s+/g, "");
 
-/** The step the question card shows whole: the call `dialog` names — of
- *  several at once, the first it asks about — or the only one running. Not the
+// Claude Code's title over what a helper agent asks for: "Fetch · from the web-fetch agent".
+const FROM_HELPER = / · from the .+ agent\b/;
+const ABOUT_FILE = /^Do you want to (make this edit to|create|overwrite) /i;
+
+/** How much of `name` is in `said`: 0 when it isn't there. */
+function namedIn(said: string, name: string | undefined): number {
+  const key = squeeze(name ?? "");
+  if (key.length <= 2) return 0;
+  if (said.includes(key)) return key.length;
+  if (key.length <= NAMED_CHARS) return 0;
+  return said.includes(key.slice(0, NAMED_CHARS)) || said.includes(key.slice(-NAMED_CHARS)) ? NAMED_CHARS : 0;
+}
+
+/** The step the question card shows whole: the call `dialog` names, the closest
+ *  of several at once. A tool it doesn't name is the only one running, but a
+ *  command or a file would be named: what's approved is never guessed. Not the
  *  agent's own question, which the card already reads off the screen, nor for a
- *  notice, which asks about none. */
+ *  notice, which asks about none, nor a helper's, which asks about its own calls. */
 export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | undefined {
-  if (dialog.notice) return undefined;
-  const said = squeeze([dialog.question, ...dialog.details, ...(dialog.more ?? [])].join(""));
-  const named = steps.find(
-    (step) =>
-      step.verb !== QUESTION_VERB &&
-      [step.command, step.subject, step.path?.split("/").pop()].some((name) => {
-        const key = name && squeeze(name).slice(0, NAMED_CHARS);
-        return !!key && key.length > 2 && said.includes(key);
-      }),
-  );
+  if (dialog.notice || dialog.details.some((line) => FROM_HELPER.test(line))) return undefined;
+  const aboutFile = ABOUT_FILE.test(dialog.question);
+  const said = squeeze(aboutFile ? dialog.question : [dialog.question, ...dialog.details, ...(dialog.more ?? [])].join(""));
+  let named: ToolItem | undefined;
+  let most = 0;
+  for (const step of steps) {
+    if (step.verb === QUESTION_VERB) continue;
+    const much = Math.max(...[step.command, step.subject, step.path?.split("/").pop()].map((name) => namedIn(said, name)));
+    if (much > most) [named, most] = [step, much];
+  }
   if (named) return named;
-  return steps.length === 1 && steps[0].verb !== QUESTION_VERB ? steps[0] : undefined;
+  const only = steps.length === 1 ? steps[0] : undefined;
+  return only && only.verb !== QUESTION_VERB && only.what !== "run" && !aboutFile && !dialog.folded ? only : undefined;
 }
 
 /** "Claude wants to edit deploy.yml", or null when the step's verb doesn't say

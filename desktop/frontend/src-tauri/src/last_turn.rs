@@ -8,6 +8,7 @@ use crate::agent_checkpoint_store::{self as store, Record};
 use crate::agentkind::AgentKind;
 use crate::git::{changed_files_between, ChangedFile};
 use crate::gitbringapply::has_object;
+use crate::gitpaths::Place;
 use crate::rt::AppHandle;
 use crate::status::StatusStore;
 use serde::Serialize;
@@ -69,7 +70,13 @@ pub(crate) fn last(
                 .all(|c| has_object(cwd, c))
         };
         let files = match changed_files_between(cwd, &turn.start.commit, &head) {
-            Ok(files) => files,
+            Ok(mut files) => {
+                if !turn.theirs.is_empty() {
+                    let place = Place::of(cwd);
+                    files.retain(|file| !turn.theirs.contains(&place.to_top(&file.path)));
+                }
+                files
+            }
             // The folder was cloned again, and the turn's copies went with it.
             Err(_) if !there() => continue,
             Err(e) => return Err(e),

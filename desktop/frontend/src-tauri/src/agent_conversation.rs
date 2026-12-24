@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 const INITIAL_TAIL_BYTES: u64 = 512 << 10;
 const TAIL_GROWTH: u64 = 4;
 /// A prompt is what a person typed or pasted, and the list only has to show
-/// which one it was.
+/// which one it was: agent_conversation_asked.rs reads the rest of a longer one.
 pub(crate) const PROMPT_CHARS: usize = 8_000;
 pub(crate) const TEXT_CHARS: usize = 40_000;
 
@@ -47,6 +47,9 @@ pub(crate) enum Body {
     /// What the person asked.
     Prompt {
         text: String,
+        /// `text` is only its start.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        cut: bool,
         #[serde(skip_serializing_if = "is_zero")]
         images: usize,
         /// What the turn this prompt starts ran on and took.
@@ -532,6 +535,19 @@ pub(crate) fn list<'a>(value: &'a Value, key: &str) -> impl Iterator<Item = &'a 
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
+}
+
+impl Body {
+    pub(crate) fn asked(text: &str, images: usize) -> Self {
+        Body::Prompt {
+            text: capped(text, PROMPT_CHARS),
+            cut: text.char_indices().nth(PROMPT_CHARS).is_some(),
+            images,
+            turn: None,
+            origin: None,
+            checkpoint: None,
+        }
+    }
 }
 
 /// `text` cut to `max` characters, with an ellipsis where it was cut.

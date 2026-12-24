@@ -9,7 +9,17 @@ enum OpenCodePrompt {
 }
 
 extension AppModel {
-    func runsOpenCode(_ terminal: String) -> Bool {
-        terminals.values.contains { $0.contains { $0.id == terminal && $0.cli == "opencode" } }
+    /// The agent CLI a terminal's tab runs, "" for none.
+    func agentCli(_ terminal: String) -> String {
+        tab(terminal)?.cli ?? ""
     }
+
+    /// Whether a terminal's agent quit, leaving the tab to its shell.
+    func agentEnded(_ terminal: String) -> Bool { tab(terminal)?.agentEnded == true }
+
+    private func tab(_ terminal: String) -> TerminalInfo? {
+        terminals.values.lazy.compactMap { $0.first { $0.id == terminal } }.first
+    }
+
+    func runsOpenCode(_ terminal: String) -> Bool { agentCli(terminal) == "opencode" }
 }

@@ -5172,6 +5172,180 @@ Small things, or choices for you to make:
   in the source and its tests pass.
 - The real push relay, Tailscale's sign-in, the QR scanner and dictation: they need your accounts, a camera or a microphone.
 
+# Feature QA, round 3 (2026-12-24): CLI & integrations
+
+Tested at `8128e2c0d` in this duplicate: a debug build of the app and of `lpm` on data folders of their own, with seeded
+sample projects, a sandbox home folder and scripted stand-ins for `claude`, `codex`, `gh`, `glab` and `op`. Two test
+apps were paired with each other for `lpm cp` and `lpm exec`. The fixes are uncommitted. No clips or videos this time.
+
+## Features (14)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| The lpm command | Every command with the app open and closed; text and `--json`; exit codes; the project from the folder, a subfolder, a link to it and `LPM_PROJECT_NAME`; prefixes, unknown and ambiguous names; start, stop, services, ports, connections, rename, archive, remove; output cut off by `head`; Ctrl+C | Fixed 1, 3 and 4; the rest passed |
+| Agent skills | All 329 flags and every command named in the four skills and on the features page, checked against `--help`; `lpm skills` add, list, show, share, remove; copies share the original's memory folder and skills | Fixed 3; the rest passed |
+| Status with no setup | Hooks installed on 16 events with no settings file, one hook missing, a hook of the user's own (kept), settings that aren't valid JSON (left alone, with an error); a stand-in agent going from Running to Done, Waiting and Error | Passed; see "Seen, not fixed" for an empty settings file |
+| lpm wait | A service, a project, a port, agents; a service that crashes, timeouts, bad values; the app busy for a few seconds in the middle of a wait | Fixed 1 and 2; the rest passed |
+| lpm duplicate · lpm worktree | 0, 1, several and 51 copies, labels with accents, groups, `--run`, `--command`, a task without a command, too many labels; the branch and queued command of a worktree | Fixed 5; the rest passed |
+| lpm run | An action, a command, a prompt, `--json`, an ambiguous and an unknown name, an action added a moment before | Passed |
+| lpm close | An agent that is starting or working, a scheduled message, a running command, `--force`, an unknown tab; `lpm send` with and without `--now` | Passed |
+| lpm logs · lpm status | A service, a prefix, `--pane`, out of range, a project that isn't running; status while the app is busy | Fixed 1 and 8; the rest passed |
+| lpm config | get, apply, resolve and validate on the project, repo, global and template layers; a stale revision, an invalid and an empty file (nothing written), comments kept, cycles and unknown fields | Fixed 6 (`validate` and `apply` took a cron line that can't run); the rest passed |
+| lpm automations | Add, edit, show, list, run, stop, enable, disable, open, history, output, remove, remove-run, mark-read, test-check, reply; `lpm ask` with yes/no, a choice, text and a time limit, and the answers to them; 17 schedules | Fixed 6 and 7; the rest passed |
+| lpm set-status | Icon, color, priority, accents, clearing, an unknown project, blank values | Fixed 8; the rest passed |
+| lpm awake | For a time, until a time of day, while agents work, on and off; the computer really is held awake; bad and huge values | Fixed 3 and 9; the rest passed |
+| lpm pair · lpm mobile pair | An invite, `--json`, cancel, an address to listen on, a bad address, the QR code, the list of phones, revoking an unknown one; two test apps paired with the invite | Passed |
+| One-click install | Its code and unit tests only: it asks for an administrator's password and changes `/usr/local/bin/lpm`, so it was never run | Passed in what could be tested |
+
+What changed since round 2: `lpm exec` on this and another computer, split into parts, with `--with-changes` and
+`--bring`, its history and live output in the footer menu, stopping it there, and losing the other computer mid-run (the
+command starts over here); `lpm todo` in open tabs, as a draft and sent.
+
+## Issues (10 found, 10 fixed)
+
+### 1. A busy app was reported as closed (fixed)
+
+- Symptom: `lpm app is not running — start it to control projects`, exit 2, with the app open. `lpm status --json` said
+  `"appReachable": false` with no projects, so a script saw every agent gone.
+- Steps: keep the app from answering for 4 seconds (pause its process, or load the computer heavily), then run
+  `lpm set-status probe x` or `lpm status --json`. It happened once by itself on a loaded Mac, and 3 times out of 3 this way.
+- Cause: `lpm` asks the app for a sign of life and gave it 2 seconds. No answer counted as no app.
+- Fix: only a refused connection means the app is closed. Otherwise `lpm` waits up to 15 seconds, then says the app is
+  running but too busy to answer, exit 1. `cli/src/statussock.rs`, `control.rs`, `status.rs`.
+- Before: "not running", exit 2, after 2 s. After: the command goes through after 4 s; with an 18 s pause it says "running
+  but too busy to answer", exit 1.
+
+### 2. `lpm wait --agent` ended while the agent was still working (fixed)
+
+- Symptom: "agents settled after 5.0s", exit 0, with an agent 9 seconds from done. A script waiting on it goes on too early.
+- Steps: send an agent a task of 14 seconds, run `lpm wait --agent`, and keep the app from answering for 4 seconds.
+- Cause: a status check that got no answer was read as "no agents", and an agent that disappears counts as finished.
+- Fix: a check without an answer changes nothing. `cli/src/waitagent.rs`.
+- Before: ended after 5.0 s, twice out of twice. After: 11.9 s, when the agent was done.
+
+### 3. Exit 1 where the help promises 2 (fixed)
+
+- Symptom: a typing mistake or an unknown name gave exit 1, the code for a failure, so a script couldn't tell them apart.
+- Steps: `lpm cp a nomac:b`; `lpm cp a b`; `lpm exec --on nomac -- true`; `lpm exec --on any -- true`;
+  `lpm exec --on here --with-changes` outside a Git repository; `lpm generate image x --model nope`; `lpm todo add ""`;
+  `lpm todo add x --on blah`; `lpm signin ""`; `lpm awake 99999h`; `lpm skills share nope`; `lpm automations reply x ""`.
+- Cause: the app answers these with an error text only, and `lpm` made every such answer exit 1.
+- Fix: the app now marks a refusal that is about what was typed, and `lpm` gives those exit 2. An older app without the
+  mark works as before. Denied, offline and failed stay exit 1. App: `refusal.rs` (new), `agentexec.rs`, `agentany.rs`,
+  `agentcp.rs`, `generate/mod.rs`, `signin/mod.rs`, `todos_socket.rs`. CLI: `control.rs`, `exec.rs`, `exec_parts.rs`,
+  `todo.rs`, `awake.rs`, `job_runtime.rs`, `lpm_skill_updates.rs`. `lpm skills share` also said a skill that was never
+  there "isn't in this list any more", or told people to update lpm; it now says where to look.
+- Before: exit 1 for all of them. After: exit 2, with the same words or clearer ones.
+
+### 4. `lpm signin` didn't know which project it was in (fixed)
+
+- Symptom: "run this in a project's terminal, or name the project with --project", in a project's own folder.
+- Steps: `cd` into a project's folder in a terminal outside lpm and run `lpm signin https://example.com`. Every other command
+  works there. A shortened name in `--project` wasn't found either.
+- Cause: it passed the name on as typed and never looked at the folder.
+- Fix: it finds the project like the other commands do. `cli/src/signin.rs`.
+- Before: that error, exit 1. After: the card opens in the app.
+
+### 5. `lpm duplicate --command ""` made the copies anyway (fixed)
+
+- Symptom: `queued command ""`, exit 0, and a copy nobody can use for what was meant (an empty variable in a script).
+- Steps: `lpm duplicate storefront --command ""`, or `lpm worktree storefront --command "  "`.
+- Cause: only `lpm run` checked for a blank command.
+- Fix: the same check, before anything is made. `cli/src/duplicate.rs`.
+- Before: a copy, exit 0. After: "--command needs a command to run", exit 2, no copy.
+
+### 6. An automation was saved with a schedule that can never run (fixed)
+
+- Symptom: `lpm automations add` said "added automation", then "is saved, but the app can't run it". With `edit`, a working
+  automation lost its schedule. `lpm config validate` called such a file valid.
+- Steps: `lpm automations edit nightly --cron "0 25 * * *"`. The same with `61 * * * *`, `0 0 30 2 *` (30 February), `5-1 * * * *`,
+  `*/0 * * * *` and `* * * * *` (more often than every 5 minutes).
+- Cause: `lpm` only counted the five fields and left the rest to the app, which reads the line after it is saved.
+- Fix: `lpm` reads the line with the app's own parser first. It moved to a file both build from: `jobcronline.rs` (new, out of
+  `jobcron.rs`), `cli/src/config_cmd/job_schedule.rs`, `config_cmd/jobs.rs`, `main.rs`.
+- Before: saved and invalid, exit 1; `config validate` exit 0. After: "wasn't saved: The hour field takes 0–23, not 25.",
+  exit 2, the old schedule untouched; `config validate` names the line.
+
+### 7. A yes to a question that asks for text reached the script as "true" (fixed)
+
+- Symptom: an automation asks "Which version?" in free text; `lpm automations answer x --yes` was taken, and the
+  automation got the word `true`.
+- Steps: an automation that runs `lpm ask --text "Say"`; answer it with `--yes`.
+- Cause: the kind of answer wasn't compared with the kind of question, and the app turns a yes into text.
+- Fix: `lpm` refuses it and names the right option. `cli/src/job_answer.rs`.
+- Before: "answered the question", the run got `true`. After: `answer "Say" with --text`, exit 2, the question stays open.
+
+### 8. Values out of range were changed or taken without a word (fixed)
+
+- Symptom: `lpm logs -n 0` showed 1 line and `-n 20000` showed 10,000, though the help says 1 to 10000. `lpm set-status "" x`
+  and `lpm set-status k " "` put a blank row in the list.
+- Fix: both are refused, exit 2. `cli/src/main.rs`, `logs.rs`, `setstatus.rs`.
+
+### 9. The first `lpm awake` example on the features page fails (fixed)
+
+- Symptom: the page starts with `lpm awake +1h`. With keep awake off, as it is at first, that says there's no time to add to.
+- Cause: `+1h` adds to a countdown that is running, on purpose, in the app and on the phone as well.
+- Fix: the page says `lpm awake 2h`. `website/app/features/_components/data-cli-platform.ts`.
+
+### 10. A unit test that failed now and then (fixed; it was only timing in the test)
+
+- Symptom: `a_run_that_failed_names_the_results_an_earlier_one_left` failed once in three runs on the MacBook Pro 2021.
+- Cause: the tests in that file share one list of code that has arrived, and one connection number. One of them drops that
+  connection, which also throws away the code another test is about to use. In lpm each connection has its own number, so
+  this can't happen to a real command.
+- Proof: with a pause of 0.4 s added between the two steps, 6 of 8 runs failed at that same line, and 0 of 8 once that test
+  had a connection number of its own.
+- Fix: its own number. `src-tauri/src/peer/agentwork_tests.rs`.
+
+## Seen, not fixed
+
+- `lpm automations add … --at 9:00 --days 2020-01-01` is saved with a date that has passed, exit 0. Only the missing "next
+  run" shows it.
+- `lpm automations add … --action nope` is saved, then called unrunnable, exit 1. The action can come from another config
+  layer or be added later, so refusing it is a choice to make.
+- An empty (0 bytes) `~/.claude/settings.json` counts as broken, so Reset can't install the hooks. lpm never rewrites
+  settings it can't read, on purpose; a file with nothing in it could be an exception.
+
+## Checks
+
+- **CLI:** `cargo test` passes (413 unit, 5 integration), and again after the last fix. `cargo clippy --all-targets` and
+  `cargo check --all-targets --target x86_64-pc-windows-gnu` add no warning in a line changed here.
+- **Desktop:** `cargo test --lib`: 5,435 passed, 1 failed, 44 ignored. The one is `a_server_is_down_only_while_nothing_listens`, listed
+  as a known failure before this round. `cargo check --target x86_64-pc-windows-gnu` passes, with one
+  warning that was there before.
+- **Headless Linux:** `cargo-zigbuild check --all-targets --no-default-features --features headless --target
+  aarch64-unknown-linux-gnu` passes on this Mac, with no warning in a file changed here. A stand-in answered for the system
+  libraries, and no test was run on Linux.
+- **Frontend:** the tests of the run menu and of the demo's answers pass (24). No desktop frontend file changed; on the website,
+  one line of text.
+- `git diff --check` is clean, and the two new Rust files are formatted.
+- Every issue was repeated with the same steps on the fixed build; "after" in the list above is what it said.
+- The CLI is now 0.78.3 and the `lpm-cli` skill 1.26.7: its line on exit codes, and in `references/automations.md` that a cron line
+  that can't run is refused. Nothing the phone apps use changed.
+
+## Blocked by the no-commit rule
+
+- Nothing in this area needed a commit or a push. `lpm exec --with-changes`, worktrees and copies work with uncommitted changes.
+
+## Not testable here, and why
+
+- **One-click install for real:** it asks for an administrator's password and replaces the `lpm` this Mac uses.
+- **Taking over an automation's conversation:** the stand-in agent reports no conversation to carry on, so only the refusals
+  were seen (still starting, already finished).
+- **`lpm generate`, `lpm signin` to the end and secrets from 1Password:** they need real keys, accounts and a paid service. Checked
+  up to the question lpm asks, and every wrong input.
+- **`lpm pair` with a real second computer, and a phone scanning the QR code:** two apps on this Mac were used instead.
+- **The CLI on Windows and Linux:** it was compiled for Windows, not run.
+
+## Cleanup
+
+- Quit both test apps, stopped the dev server and the watcher, and deleted the sample projects, the data and sandbox folders, the
+  stand-ins and both `target` folders. No simulator, emulator or Linux VM was started.
+- **One mistake to know about:** a test build of the app was started without its test data folder for about two minutes, so it opened
+  on the tester's real lpm data, beside the real app. It opened copies of five agent conversations, which were closed before
+  doing any work, and rewrote some of lpm's files. The real app and its conversations kept running. The port saved for lpm's Chrome
+  extension was left wrong; opening lpm again sets it right.
+
 # Feature QA, round 3 (2026-12-24): Privacy, platform & updates
 
 Tested on main at 8128e2c0d, on a Mac, with two test copies of lpm on their own data folders. One of them had pings, crash
@@ -5231,8 +5405,9 @@ the `lpm-linux` machine. No commits, no recordings.
 - **Repro:** run a program that asks the terminal where its cursor is and then logs what it receives; end lpm and start it again.
   Both times the program got answers it hadn't asked for (`ESC[3;8R` and `ESC[?1;2c`).
 - **Cause:** lpm shows a terminal's earlier output again when it takes it back, and the old questions in it were answered a second time.
-- **Fix:** answers to replayed output are dropped: `terminal/silentReplay.ts` (new), `terminal/keptReplay.ts`, `InteractivePane.tsx`.
-- **Before and after:** two restarts each. After the fix the same program received nothing, its screen came back, new
+- **Fix:** answers to replayed output are dropped: `terminal/replayAnswers.ts`, `terminal/keptReplay.ts`, `InteractivePane.tsx`. Main got its own
+  fix for this meanwhile (#255); the two are merged into that one, and a question asked just before the replay is still answered.
+- **Before and after:** two restarts each, run before the two fixes were merged. After the fix the same program received nothing, its screen came back, new
   questions were still answered, and typing worked.
 
 ### 4. When macOS replaces the page in a hidden window, lpm can stay "not ready" (fixed)
@@ -5255,9 +5430,9 @@ the `lpm-linux` machine. No commits, no recordings.
 
 ## Open issues (not fixed)
 
-- **The same stray text (issue 3) in two other places, from reading the code, not reproduced:** a terminal of a connected
-  computer, and a guest who may type in a shared tab. Being silent there could leave a new program waiting for its first answer, so the
-  other side would have to say what was already answered. That is a bigger change.
+- **The same stray text (issue 3) for a guest who may type in a shared tab, from reading the code, not reproduced.** Being silent there
+  could leave a new program waiting for its first answer, so the other side would have to say what was already answered. That is a
+  bigger change. A terminal of a connected computer had it too; #255 fixed that one.
 - **On a Mac, lpm still counts the window as ready between the moment its page ends and the moment the new one starts loading.** That was
   up to 16 seconds on a busy Mac. By reading the code, a tab opened by `lpm run` in that gap would be lost.
 
@@ -5300,7 +5475,7 @@ the `lpm-linux` machine. No commits, no recordings.
 | Vitest: terminals and window; settings, hooks and the demo; support; recovery | 573, 877, 42 and 26 passed |
 | Website `tsc` and `eslint` on the changed pages | Clean |
 
-New tests: `silentReplay.test.ts`, `windowReady.test.ts`, one in `keptReplay.test.ts`, one in `loginitem_linux.rs`, two in `windowready.rs`.
+New tests: one in `replayAnswers.test.ts`, `windowReady.test.ts`, one in `keptReplay.test.ts`, one in `loginitem_linux.rs`, two in `windowready.rs`.
 
 ## Cleanup
 

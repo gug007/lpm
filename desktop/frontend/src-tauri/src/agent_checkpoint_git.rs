@@ -153,11 +153,17 @@ pub(crate) fn changed_files(cwd: &str, from: &str, to: &str) -> Result<Vec<Strin
         .collect())
 }
 
-/// What turns `from` into `to`, as a patch `git apply` takes.
-pub(crate) fn patch(cwd: &str, from: &str, to: &str) -> Result<Vec<u8>, String> {
+/// What turns `from` into `to`, as a patch `git apply` takes, but for the files
+/// in `leave`, named from the worktree's top.
+pub(crate) fn patch(cwd: &str, from: &str, to: &str, leave: &[String]) -> Result<Vec<u8>, String> {
     let mut args = vec!["diff-tree", "-p", "--binary", "--full-index"];
     args.extend(DIFF);
-    args.extend([from, to]);
+    args.extend([from, to, "--", ":(top)"]);
+    let left: Vec<String> = leave
+        .iter()
+        .map(|file| format!(":(exclude,top,literal){file}"))
+        .collect();
+    args.extend(left.iter().map(String::as_str));
     run(cwd, &args, None)
 }
 
@@ -218,7 +224,7 @@ pub(crate) fn uncovered(cwd: &str, repo: &Repo, paths: &[String]) -> bool {
 }
 
 /// `path` with its folder's links resolved, as git names the repo's own top.
-fn real_path(path: &str) -> String {
+pub(crate) fn real_path(path: &str) -> String {
     let path = Path::new(path);
     let resolved = match (path.parent(), path.file_name()) {
         (Some(parent), Some(name)) => dunce::canonicalize(parent).map(|p| p.join(name)),
