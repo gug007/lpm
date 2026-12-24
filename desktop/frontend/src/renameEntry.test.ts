@@ -12,50 +12,45 @@ vi.mock("../bridge/commands", () => ({
 import { renameProfile } from "./profileConfig";
 import { renameService } from "./serviceConfig";
 
-const CONFIG = `services:
+const config = ({ api = "api", worker = "worker", phone = "phone" } = {}) => `services:
   web:
     cmd: npm run dev
-    dependsOn: [api]
+    dependsOn: [${api}]
   # Needs the VPN
-  api: go run . # port 8080
-  worker: node worker.js
+  ${api}: go run . # port 8080
+  ${worker}: node worker.js
 profiles:
-  all: [web, api, worker]
+  all: [web, ${api}, ${worker}]
   # What the phone app needs
-  phone: [api]
+  ${phone}: [${api}]
   site: [web]
 `;
 
 beforeEach(() => {
-  h.files = { project: CONFIG, repo: "" };
+  h.files = { project: config(), repo: "" };
 });
 
 describe("renameService", () => {
   it("keeps the service in its place, with its comments", async () => {
     await renameService("app", "api", "backend");
-    expect(h.files.project).toBe(
-      CONFIG.replace("  api: go", "  backend: go")
-        .replace("dependsOn: [api]", "dependsOn: [backend]")
-        .replace("[web, api, worker]", "[web, backend, worker]")
-        .replace("phone: [api]", "phone: [backend]"),
-    );
+    expect(h.files.project).toBe(config({ api: "backend" }));
   });
 
   it("does the same in the repo's config", async () => {
-    h.files = { project: "name: app\n", repo: CONFIG };
+    h.files = { project: "name: app\n", repo: config() };
     await renameService("app", "worker", "jobs");
-    expect(h.files).toEqual({ project: "name: app\n", repo: CONFIG.replace("worker:", "jobs:").replace("api, worker]", "api, jobs]") });
+    expect(h.files).toEqual({ project: "name: app\n", repo: config({ worker: "jobs" }) });
   });
 
   it("leaves the files alone when no layer has the service", async () => {
     await renameService("app", "db", "database");
-    expect(h.files).toEqual({ project: CONFIG, repo: "" });
+    expect(h.files).toEqual({ project: config(), repo: "" });
   });
 });
 
 describe("renameProfile", () => {
   it("keeps the profile in its place, with its comments", async () => {
     await renameProfile("app", "phone", "mobile");
-    expect(h.files.project).toBe(CONFIG.replace("  phone:", "  mobile:"));
+    expect(h.files.project).toBe(config({ phone: "mobile" }));
   });
 });

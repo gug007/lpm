@@ -27,6 +27,23 @@ function same(a: unknown, b: unknown): boolean {
 
 const nameOf = (key: unknown) => String(YAML.isScalar(key) ? key.value : key);
 
+const entryOf = (map: YAML.YAMLMap, name: string) => map.items.find((p) => nameOf(p.key) === name);
+
+const valueOf = (doc: Doc, node: unknown) => (YAML.isNode(node) ? node.toJS(doc) : node);
+
+function holdsAnchor(node: unknown): boolean {
+  let found = false;
+  if (YAML.isNode(node)) {
+    YAML.visit(node, {
+      Value: (_, { anchor }) => {
+        found ||= !!anchor;
+        return found ? YAML.visit.BREAK : undefined;
+      },
+    });
+  }
+  return found;
+}
+
 function replaced(doc: Doc, node: unknown, value: unknown): YAML.Node {
   const fresh = doc.createNode(value) as YAML.Node;
   if (!YAML.isNode(node)) return fresh;
@@ -46,8 +63,7 @@ function replaced(doc: Doc, node: unknown, value: unknown): YAML.Node {
 }
 
 function synced(doc: Doc, node: unknown, value: unknown): unknown {
-  const now = YAML.isNode(node) ? node.toJS(doc) : node;
-  if (same(now, value)) return node;
+  if (same(valueOf(doc, node), value)) return node;
   if (YAML.isMap(node) && isPlainObject(value)) {
     syncMap(doc, node, value);
     return node;
@@ -55,7 +71,7 @@ function synced(doc: Doc, node: unknown, value: unknown): unknown {
   if (YAML.isSeq(node) && Array.isArray(value)) {
     const left = [...node.items];
     node.items = value.map((v) => {
-      const at = left.findIndex((item) => same(YAML.isNode(item) ? item.toJS(doc) : item, v));
+      const at = left.findIndex((item) => same(valueOf(doc, item), v));
       return at < 0 ? doc.createNode(v) : left.splice(at, 1)[0];
     });
     return node;
@@ -67,7 +83,7 @@ function syncMap(doc: Doc, map: YAML.YAMLMap, value: Record<string, unknown>) {
   map.items = map.items.filter((pair) => Object.hasOwn(value, nameOf(pair.key)));
   if (map.items.length === 0) map.flow = false;
   for (const [key, v] of Object.entries(value)) {
-    const pair = map.items.find((p) => nameOf(p.key) === key);
+    const pair = entryOf(map, key);
     if (pair) pair.value = synced(doc, pair.value, v);
     else map.items.push(doc.createPair(key, v));
   }
@@ -86,11 +102,25 @@ function renameRows(doc: Doc, { path, names }: RowNames) {
 /** Renames an entry of `map` where it stands, with its comments. Returns whether
  *  there was one. */
 export function renameEntry(doc: Doc, map: YAML.YAMLMap, from: string, to: string): boolean {
-  const pair = map.items.find((p) => nameOf(p.key) === from);
+  const pair = entryOf(map, from);
   if (!pair) return false;
   map.items = map.items.filter((p) => p === pair || nameOf(p.key) !== to);
   pair.key = replaced(doc, pair.key, to);
   return true;
+}
+
+/** Sets an entry of `map`: what already says the same is left as it's written,
+ *  with its comments. */
+export function setEntry(doc: Doc, map: YAML.YAMLMap, key: string, value: unknown) {
+  const pair = entryOf(map, key);
+  if (!pair) {
+    map.items.push(doc.createPair(key, value));
+  } else if (!same(valueOf(doc, pair.value), value)) {
+    // Changed in place, a list or map under an anchor would change wherever
+    // else the file uses it.
+    const change = holdsAnchor(pair.value) ? replaced : synced;
+    pair.value = change(doc, pair.value, value);
+  }
 }
 
 /** `source` changed to hold `value`: what already says the same is left as it's

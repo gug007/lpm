@@ -7,7 +7,7 @@ import {
   projectLayer,
   repoLayer,
 } from "./yamlQueue";
-import { renameEntry } from "./yamlSync";
+import { renameEntry, setEntry } from "./yamlSync";
 
 export interface ServicePatch {
   set: Record<string, unknown>;
@@ -129,12 +129,12 @@ export async function replaceService(projectName: string, key: string, patch: Se
     const raw = services.get(key, true);
     if (!YAML.isMap(raw)) {
       const cmd = YAML.isScalar(raw) ? String(raw.value ?? "") : "";
-      services.set(key, doc.createNode({ cmd }));
+      setEntry(doc, services, key, { cmd });
     }
     const entry = services.get(key, true);
     if (!YAML.isMap(entry)) return false;
 
-    for (const [k, v] of Object.entries(patch.set)) entry.set(k, v);
+    for (const [k, v] of Object.entries(patch.set)) setEntry(doc, entry, k, v);
     for (const k of patch.remove) entry.delete(k);
     return true;
   });

@@ -6,7 +6,7 @@ import {
   projectLayer,
   repoLayer,
 } from "./yamlQueue";
-import { renameEntry } from "./yamlSync";
+import { renameEntry, setEntry } from "./yamlSync";
 
 // The runtime treats the top-level `profiles:` map as the source of truth
 // for which services a profile runs. Per-service `profiles:` lists exist in
@@ -41,7 +41,7 @@ export async function replaceProfile(projectName: string, name: string, services
   await editFirstLayer(profileLayers(projectName), (doc) => {
     const profiles = getProfilesMap(doc);
     if (!profiles?.has(name)) return false;
-    profiles.set(name, services);
+    setEntry(doc, profiles, name, services);
     return true;
   });
 }
