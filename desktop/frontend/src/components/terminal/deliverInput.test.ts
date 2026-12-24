@@ -179,6 +179,36 @@ describe("deliverInput", () => {
     expect(writtenAt[1] - writtenAt[0]).toBeGreaterThan(330);
   });
 
+  it("waits for the last words after an image too, which Codex draws late on Windows", async () => {
+    const t = target(true);
+    const rows = ["› "];
+    t.term = screen(rows, true);
+    receiver = null;
+    const draw = (row: string) => {
+      rows[0] = row;
+      t.lastOutputAt = performance.now();
+    };
+    const parts = ["check", ' "/tmp/shot.png" ', "against the header"];
+    expect(deliverInput(t, "t1", parts)).toBe(true);
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    setTimeout(() => draw("› check"), 5);
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    setTimeout(() => draw("› check[Image #1]"), 5);
+    await vi.waitFor(() => expect(writes).toHaveLength(3));
+    setTimeout(() => (t.lastOutputAt = performance.now()), 5);
+    let drawnAt = 0;
+    setTimeout(() => {
+      draw("› check[Image #1] against the header");
+      drawnAt = performance.now();
+    }, 400);
+    await vi.waitFor(() => expect(writes).toHaveLength(4), 3000);
+    expect(writes[3]).toBe("\r");
+    expect(drawnAt).toBeGreaterThan(0);
+    expect(writtenAt[3] - drawnAt).toBeGreaterThanOrEqual(55);
+    t.lastOutputAt = performance.now();
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+  });
+
   it("holds a message back while a permission prompt would take its Enter as Yes", () => {
     expect(deliverInput(showing(PERMISSION), "t1", "wait, use another name")).toBe(false);
     expect(writes).toEqual([]);

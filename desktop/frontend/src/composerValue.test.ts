@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   composerValueToText,
   EMPTY_COMPOSER,
+  promptTextToSeed,
+  seedPartsToText,
   quoteImagePathForPaste,
   textToPrompt,
   unquotePastedPath,
@@ -119,5 +121,46 @@ describe("unquotePastedPath", () => {
     expect(unquotePastedPath(quoteImagePathForPaste(path), true)).toBe(path);
     expect(unquotePastedPath(quoteImagePathForPaste("\\\\srv\\s\\a b.png"), true)).toBe("\\\\srv\\s\\a b.png");
     expect(unquotePastedPath(quoteImagePathForPaste(path), false)).toBe(quoteImagePathForPaste(path));
+  });
+});
+
+describe("promptTextToSeed", () => {
+  it("sends each image path as its own part", () => {
+    expect(promptTextToSeed("match /tmp/a.png\nin the header", false)).toEqual([
+      "match",
+      " /tmp/a.png ",
+      "in the header",
+    ]);
+  });
+
+  it("does the same for a Windows image path on Windows", () => {
+    const text = "match C:\\Users\\me\\shot.png and \\\\srv\\s\\b.jpg";
+    expect(promptTextToSeed(text, true)).toEqual([
+      "match",
+      ` ${quoteImagePathForPaste("C:\\Users\\me\\shot.png")} `,
+      "and",
+      ` ${quoteImagePathForPaste("\\\\srv\\s\\b.jpg")} `,
+    ]);
+    expect(promptTextToSeed(text, false)).toBe(text);
+  });
+
+  it("keeps a prompt without images as one line", () => {
+    expect(promptTextToSeed("read C:\\repo\\notes.txt\nthen fix it", true)).toBe(
+      "read C:\\repo\\notes.txt then fix it",
+    );
+    expect(promptTextToSeed("  ", true)).toBeUndefined();
+  });
+});
+
+describe("seedPartsToText", () => {
+  it("puts a Windows prompt back as it was saved", () => {
+    const text = "match C:\\Users\\me\\shot.png in the header";
+    expect(seedPartsToText(promptTextToSeed(text, true) as string[], true)).toBe(text);
+  });
+
+  it("spaces adjacent images apart and unquotes a spaced path", () => {
+    expect(seedPartsToText(["compare", " /tmp/a.png ", ' "/tmp/b c.png" '], false)).toBe(
+      "compare /tmp/a.png /tmp/b c.png",
+    );
   });
 });
