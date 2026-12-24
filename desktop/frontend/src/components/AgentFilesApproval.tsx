@@ -45,11 +45,13 @@ export function AgentFilesApproval() {
       open
       onClose={() => answer("deny")}
       zIndexClassName={APPROVAL_LAYER}
-      contentClassName="w-[460px] rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-2xl"
+      contentClassName="flex max-h-[85vh] w-[460px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
     >
-      {active.kind === "run" ? <AgentRunDetails request={active} /> : <AgentCopyDetails request={active} />}
+      <div className="min-h-0 overflow-y-auto px-6 pt-6">
+        {active.kind === "run" ? <AgentRunDetails request={active} /> : <AgentCopyDetails request={active} />}
+      </div>
 
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="flex shrink-0 justify-end gap-2 px-6 pb-6 pt-5">
         <button type="button" onClick={() => answer("deny")} className={BUTTON}>
           Deny
         </button>
