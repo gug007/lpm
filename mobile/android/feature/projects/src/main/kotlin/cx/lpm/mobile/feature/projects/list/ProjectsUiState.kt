@@ -73,7 +73,11 @@ data class ProjectsUiState(
     /** Agents archived here, held back behind Undo for a few seconds. */
     val pendingArchive: PendingAgentArchive? = null,
     /** Felt when the Mac turns down an answer picked from an agent's question. */
-    val dialogFeedback: HapticCue? = null
+    val dialogFeedback: HapticCue? = null,
+    /** The agents in [rows] waiting on the user, but for the one whose tab is on screen. */
+    val asks: List<ProjectAsk> = emptyList(),
+    /** The questions docked at the list's ends stay folded to one line. */
+    val askDockFolded: Boolean = false
 )
 
 data class RepairFooter(val device: String, val mac: String)
@@ -122,6 +126,9 @@ sealed interface ProjectsListRow {
     /** A row of a machine's own card, under the live Mac's projects. */
     val onMachine: Boolean get() = this is MachineEntry || this is MachineProjectEntry
 
+    /** The agents waiting on the user in its deck, or folded away under it. */
+    val waiting: List<ProjectAsk>
+
     data class ProjectEntry(
         val project: Project,
         val indented: Boolean,
@@ -151,6 +158,13 @@ sealed interface ProjectsListRow {
         val asks: Map<String, AgentAsk>? = null
     ) : ProjectsListRow {
         override val key: String get() = (if (pinLink) "pin:" else "p:") + project.name
+
+        override val waiting: List<ProjectAsk>
+            get() = if (stale || pinLink) {
+                emptyList()
+            } else {
+                waitingAsks(key, project, machine = null, agents, asks)
+            }
     }
 
     data class FolderEntry(
@@ -158,7 +172,8 @@ sealed interface ProjectsListRow {
         val count: Int,
         val expanded: Boolean,
         /** The agents its members hold while it is shut, for the list's end lines. */
-        val foldedAgents: List<AgentState> = emptyList()
+        val foldedAgents: List<AgentState> = emptyList(),
+        override val waiting: List<ProjectAsk> = emptyList()
     ) : ProjectsListRow {
         override val key: String get() = "g:" + folder.id
     }
@@ -176,7 +191,8 @@ sealed interface ProjectsListRow {
         val canOpen: Boolean,
         val expanded: Boolean,
         /** The agents its projects hold while it is shut, for the list's end lines. */
-        val foldedAgents: List<AgentState> = emptyList()
+        val foldedAgents: List<AgentState> = emptyList(),
+        override val waiting: List<ProjectAsk> = emptyList()
     ) : ProjectsListRow {
         override val key: String get() = "m:$slug"
     }
@@ -190,6 +206,13 @@ sealed interface ProjectsListRow {
         val stale: Boolean
     ) : ProjectsListRow {
         override val key: String get() = "m:$slug/" + project.name
+
+        override val waiting: List<ProjectAsk>
+            get() = if (canOpen) {
+                waitingAsks(key, project, slug, agents, asks = null)
+            } else {
+                emptyList()
+            }
     }
 }
 
@@ -277,11 +300,7 @@ fun ProjectsState.listRows(inputs: RowInputs): List<ProjectsListRow> {
                     expanded = open,
                     foldedAgents = if (open) emptyList() else item.rows.foldedAgents(inputs)
                 )
-                listOf(header) + if (open) {
-                    item.rows.map { projectEntry(it, indented = true, inputs) }
-                } else {
-                    emptyList()
-                }
+                header.over(item.rows.map { projectEntry(it, indented = true, inputs) })
             }
 
             is SidebarItem.Machine -> machines[item.slug]?.let {
@@ -295,6 +314,14 @@ fun ProjectsState.listRows(inputs: RowInputs): List<ProjectsListRow> {
 internal fun List<SidebarRow>.foldedAgents(inputs: RowInputs): List<AgentState> = flatMap { row ->
     projectAgentRows(row.project, inputs.now, emptyMap()).flatMap { it.edgeStates }
 }
+
+/** This folder's rows with its [members] under it, or shut, standing for those waiting in them. */
+private fun ProjectsListRow.FolderEntry.over(members: List<ProjectsListRow>) =
+    if (expanded) listOf(this) + members else listOf(copy(waiting = members.foldedInto(key)))
+
+/** The asks of rows folded away under the header [key], which stands for them in the list. */
+internal fun List<ProjectsListRow>.foldedInto(key: String): List<ProjectAsk> =
+    flatMap { it.waiting }.map { it.copy(row = key) }
 
 /** The Pinned section: each pinned project there is, in pinned order. */
 fun ProjectsState.pinnedRows(inputs: RowInputs): List<ProjectsListRow.ProjectEntry> =

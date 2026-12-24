@@ -24,8 +24,7 @@ internal fun machineListRows(section: MachineSection, inputs: RowInputs): List<P
         expanded = open,
         foldedAgents = if (open) emptyList() else section.rows.foldedAgents(inputs)
     )
-    if (!open) return listOf(header)
-    return listOf(header) + section.rows.map { row ->
+    val projects = section.rows.map { row ->
         ProjectsListRow.MachineProjectEntry(
             slug = section.id,
             project = row.project,
@@ -33,6 +32,11 @@ internal fun machineListRows(section: MachineSection, inputs: RowInputs): List<P
             canOpen = section.canOpen,
             stale = inputs.stale
         )
+    }
+    return if (open) {
+        listOf(header) + projects
+    } else {
+        listOf(header.copy(waiting = projects.foldedInto(header.key)))
     }
 }
 

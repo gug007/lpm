@@ -7,8 +7,11 @@ struct ListEdgeRow: Equatable {
     let id: String
     /// One state for each agent worth raising, on an agent's line or a folded header.
     var states: [AgentState] = []
+    /// The agents among them that wait on you, for the docks at the ends of the list.
+    var asks: [ProjectAsk] = []
 
-    static func folderID(_ id: String) -> String { "f:" + id }
+    /// Rows go by the ids the list's own `ForEach` knows them by, to scroll to one.
+    static func folderID(_ id: String) -> String { "g:" + id }
     static func machineID(_ id: String) -> String { "m:" + id }
     static func pinnedID(_ name: String) -> String { "pin:" + name }
     static let tipID = "tip"
@@ -27,11 +30,32 @@ struct ListEdgeRow: Equatable {
         "a:\(machine ?? "")/\(project)/\(id)"
     }
 
-    /// A project's row and the agent lines under it.
-    static func project(_ name: String, machine: String? = nil, agents: [ProjectAgentRow]) -> [ListEdgeRow] {
-        [ListEdgeRow(id: projectID(name, machine: machine))] + agents.map {
-            ListEdgeRow(id: agentID($0.id, project: name, machine: machine), states: [$0].edgeStates)
+    /// A project's row and the agent lines under it. `asking` is whether its waiting
+    /// agents can be reached from here.
+    static func project(_ project: Project, machine: String? = nil, agents: [ProjectAgentRow],
+                        asking: Bool) -> [ListEdgeRow] {
+        [ListEdgeRow(id: projectID(project.name, machine: machine))] + agents.map {
+            ListEdgeRow(id: agentID($0.id, project: project.name, machine: machine), states: [$0].edgeStates,
+                        asks: asking ? ProjectAsk.all(project, machine: machine, agents: [$0]) : [])
         }
+    }
+
+    /// This row without the ask of the agent whose tab is on screen, beside the list:
+    /// its question is already in front of you.
+    func leavingOut(_ terminalOnScreen: String?) -> ListEdgeRow {
+        guard let terminalOnScreen, !asks.isEmpty else { return self }
+        var row = self
+        row.asks.removeAll { $0.terminal == terminalOnScreen }
+        return row
+    }
+
+    /// The first and last of `rows` on screen. With none of Projects there, the tip,
+    /// Pinned or Usage rows that are say which side of it the list has stopped on.
+    static func shown(_ rows: [ListEdgeRow], inView: Set<String>) -> (first: Int, last: Int)? {
+        guard !inView.isEmpty else { return nil }
+        let shown = rows.indices.filter { inView.contains(rows[$0].id) }
+        let first = shown.first ?? (inView.contains(where: isUsage) ? rows.endIndex : 0)
+        return (first, shown.last ?? first - 1)
     }
 }
 
@@ -55,14 +79,9 @@ struct AgentsOutOfView: Equatable {
     var below: [AgentState] = []
 
     init(rows: [ListEdgeRow], inView: Set<String>) {
-        guard !inView.isEmpty else { return }
-        let shown = rows.indices.filter { inView.contains(rows[$0].id) }
-        // With none of Projects on screen, the tip, Pinned or Usage rows that are
-        // say which side of it the list has stopped on.
-        let first = shown.first ?? (inView.contains(where: ListEdgeRow.isUsage) ? rows.endIndex : 0)
-        let last = shown.last ?? first - 1
-        above = Self.agents(rows[..<first])
-        below = Self.agents(rows[(last + 1)...])
+        guard let shown = ListEdgeRow.shown(rows, inView: inView) else { return }
+        above = Self.agents(rows[..<shown.first])
+        below = Self.agents(rows[(shown.last + 1)...])
     }
 
     private static func agents(_ rows: ArraySlice<ListEdgeRow>) -> [AgentState] {
@@ -97,31 +116,55 @@ private func edgeLineSpans(count: Int, width: CGFloat) -> [Range<CGFloat>] {
 @Observable
 final class ListRowsInView {
     private(set) var ids: Set<String> = []
+    /// The end each row on the display is cut off at. One too tall to ever show whole
+    /// goes by its middle, as `ids` does.
+    private(set) var cut: [String: ListEnd] = [:]
     var viewport: CGRect = .zero
 
-    func set(_ id: String, _ inView: Bool) {
-        if inView { ids.insert(id) } else { ids.remove(id) }
+    fileprivate func set(_ id: String, _ place: ListRowPlace) {
+        if place.inView != ids.contains(id) {
+            if place.inView { ids.insert(id) } else { ids.remove(id) }
+        }
+        if cut[id] != place.cut { cut[id] = place.cut }
+    }
+}
+
+struct ListRowPlace: Equatable {
+    var inView = false
+    var cut: ListEnd?
+
+    init() {}
+
+    init(row: CGRect, viewport: CGRect) {
+        inView = row.midY >= viewport.minY && row.midY <= viewport.maxY
+        // Rows land on fractions of a point.
+        let slack: CGFloat = 1
+        let tall = row.height > viewport.height
+        if (tall ? row.midY : row.minY + slack) < viewport.minY {
+            cut = .above
+        } else if (tall ? row.midY : row.maxY - slack) > viewport.maxY {
+            cut = .below
+        }
     }
 }
 
 private struct ListRowTracker: View {
     @Environment(ListRowsInView.self) private var rows: ListRowsInView?
-    @State private var inView = false
+    @State private var place = ListRowPlace()
     let id: String
 
     var body: some View {
         if let rows {
             let viewport = rows.viewport
             Color.clear
-                .onGeometryChange(for: Bool.self) { geo in
-                    let middle = geo.frame(in: .global).midY
-                    return middle >= viewport.minY && middle <= viewport.maxY
+                .onGeometryChange(for: ListRowPlace.self) { geo in
+                    ListRowPlace(row: geo.frame(in: .global), viewport: viewport)
                 } action: { now in
-                    inView = now
+                    place = now
                     rows.set(id, now)
                 }
-                .onAppear { rows.set(id, inView) }
-                .onDisappear { rows.set(id, false) }
+                .onAppear { rows.set(id, place) }
+                .onDisappear { rows.set(id, ListRowPlace()) }
         }
     }
 }
@@ -134,10 +177,23 @@ extension View {
         background { ListRowTracker(id: id) }
     }
 
-    /// Lines the ends of a list when an agent sits past them. The bottom one
-    /// hugs the display, since rows run on under the home indicator, or the bottom
-    /// bar's top with the tabs up, since rows under those can't be read.
-    func showsAgentEdges(rows: [ListEdgeRow], inView: ListRowsInView, overTabs: Bool) -> some View {
+    /// Lines the ends of a list when an agent sits past them, and docks there what one
+    /// waiting on you asks. The bottom line hugs the display, since rows run on under
+    /// the home indicator, or the bottom bar's top with the tabs up, since rows under
+    /// those can't be read.
+    func showsAgentEdges(rows: [ListEdgeRow], inView: ListRowsInView, overTabs: Bool,
+                         open: @escaping (ProjectAsk) -> Void) -> some View {
+        ScrollViewReader { scroll in
+            agentEdges(rows: rows, inView: inView, overTabs: overTabs)
+                .overlay {
+                    ProjectAskDocks(rows: rows, inView: inView, show: { row in
+                        withAnimation { scroll.scrollTo(row, anchor: .center) }
+                    }, open: open)
+                }
+        }
+    }
+
+    private func agentEdges(rows: [ListEdgeRow], inView: ListRowsInView, overTabs: Bool) -> some View {
         environment(inView)
             .onGeometryChange(for: CGRect.self) { geo in
                 var box = geo.frame(in: .global)
@@ -155,14 +211,20 @@ private struct ListAgentEdges: View {
 
     var body: some View {
         let edges = AgentsOutOfView(rows: rows, inView: inView.ids)
+        let asks = AsksOutOfView(rows: rows, inView: inView.ids, cut: inView.cut)
         VStack(spacing: 0) {
-            ListEdgeLine(states: edges.above)
+            ListEdgeLine(states: line(edges.above, docked: !asks.above.isEmpty))
             Spacer(minLength: 0)
-            ListEdgeLine(states: edges.below)
+            ListEdgeLine(states: line(edges.below, docked: !asks.below.isEmpty))
         }
         .ignoresSafeArea(edges: overTabs ? [] : .bottom)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The dock at an end speaks for those waiting past it.
+    private func line(_ states: [AgentState], docked: Bool) -> [AgentState] {
+        docked ? states.filter { $0 != .needsYou } : states
     }
 }
 

@@ -16,15 +16,20 @@ const sameId = (shown: string | null, sent: string) => shown === sent;
 
 /** The question an agent on a paired computer waits on, read there whenever its
  *  wait changes (`since`), and answered there. No polling: a wait that ends
- *  takes the row's question away with it. */
-export function usePeerAgentAsk(projectName: string, terminalId: string, since: number | null, onOpen: () => void) {
+ *  takes the row's question away with it. Reads nothing without a `terminalId`. */
+export function usePeerAgentAsk(
+  projectName: string,
+  terminalId: string | null,
+  since: number | null,
+  onOpen: () => void,
+) {
   const [ask, setAsk] = useState<PeerAsk | null>(null);
   const live = useRef(true);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const read = useCallback(
     async () => {
-      const next = await AgentAskRead(projectName, terminalId).catch(() => null);
+      const next = terminalId === null ? null : await AgentAskRead(projectName, terminalId).catch(() => null);
       if (live.current) setAsk(next);
       return next;
     },
@@ -53,7 +58,7 @@ export function usePeerAgentAsk(projectName: string, terminalId: string, since: 
   const { markSent, waiting, stuck } = useSentAnswer(dialog?.id ?? null, sameId);
 
   const answer = async (option: AgentDialogOption) => {
-    if (!dialog || !ask?.key) return;
+    if (terminalId === null || !dialog || !ask?.key) return;
     try {
       const movedOn = await AgentAskPick(projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id, option.key);
       if (movedOn) {

@@ -259,7 +259,8 @@ fun ProjectTerminalRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onLongPress: (() -> Unit)? = null,
-    onArchive: (() -> Unit)? = null
+    onArchive: (() -> Unit)? = null,
+    surface: Color = LpmTheme.colors.tertiarySystemGroupedBackground
 ) {
     val description = listOfNotNull(
         row.title,
@@ -274,6 +275,7 @@ fun ProjectTerminalRow(
             .fillMaxWidth()
             .deckLine(
                 enabled = enabled || onLongPress != null,
+                surface = surface,
                 onLongClick = onLongPress,
                 onClick = { if (enabled) onOpen() }
             )
@@ -325,6 +327,7 @@ fun ProjectTerminalRow(
 @Composable
 internal fun Modifier.deckLine(
     enabled: Boolean = true,
+    surface: Color = LpmTheme.colors.tertiarySystemGroupedBackground,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ): Modifier {
@@ -342,7 +345,7 @@ internal fun Modifier.deckLine(
             if (pressed) {
                 LpmTheme.colors.gray4
             } else {
-                LpmTheme.colors.tertiarySystemGroupedBackground
+                surface
             }
         )
         .heightIn(min = 44.dp)
