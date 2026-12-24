@@ -350,4 +350,10 @@ struct ConversationReveal: Equatable {
         self.within = within
         self.at = at
     }
+
+    /// The top of a row, right under the bar. It's gone to until the list has settled, as
+    /// a list that learns its rows' heights on the way can stop with the top off screen.
+    static func top(of row: String) -> ConversationReveal {
+        ConversationReveal(row, within: conversationRowTop(row))
+    }
 }

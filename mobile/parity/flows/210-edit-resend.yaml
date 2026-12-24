@@ -24,7 +24,7 @@ tags: [demo, terminal, conversation]
     visible: "Option 2: Not now"
     timeout: 10000
 # The chat is dragged to its start from above the card, which takes the middle of the
-# screen: with the prompt in view nothing is pinned over the top, whose words iOS
+# screen: with the first prompt in view its line isn't over the top, whose words iOS
 # reports as text too.
 - repeat:
     times: 20

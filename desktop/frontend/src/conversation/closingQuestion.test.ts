@@ -16,6 +16,35 @@ describe("closingQuestion", () => {
     expect(closingQuestion("Should I push it or not?")?.options).toEqual(["Yes", "No"]);
   });
 
+  it("takes a question that opens with a verb as an offer", () => {
+    for (const question of [
+      "Refit and score it so you see the honest ones before this is committed?",
+      "Push it?",
+      "Now run the full suite?",
+      "Also re-run the migration?",
+      "Push it or not?",
+    ]) {
+      expect(closingQuestion(`Done. ${question}`)).toEqual({ question, options: ["Yes", "No"] });
+    }
+    expect(closingQuestion("Keep the cache or drop it?")?.options).toEqual(["Keep the cache", "Drop it"]);
+    expect(closingQuestion("So, merge it now, or wait for review?")?.options).toEqual(["Merge it now", "Wait for review"]);
+  });
+
+  it("asks for words when a verb asks for something, or for which one", () => {
+    for (const question of [
+      "Send me the log?",
+      "Pick one of these?",
+      "Use which port?",
+      "Run it when the build is done?",
+      "Any objections?",
+      "Additional context?",
+      "Release notes?",
+      "Use Postgres, SQLite or keep the files?",
+    ]) {
+      expect(closingQuestion(question)).toEqual({ question, options: [] });
+    }
+  });
+
   it("asks for words when the answer can't be picked", () => {
     expect(closingQuestion("Which port should the server use?")).toEqual({
       question: "Which port should the server use?",

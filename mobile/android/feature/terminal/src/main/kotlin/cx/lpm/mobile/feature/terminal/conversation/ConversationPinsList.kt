@@ -25,14 +25,13 @@ import cx.lpm.mobile.core.model.PlacedPin
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * Every pin in the chat, in its order, under the bar's list button: one to go to, or to
- * unpin. [shown] is the one the bar shows.
+ * Every pin in the chat, in its order, under their count on the prompt line: one to go
+ * to, or to unpin.
  */
 @Composable
 internal fun ConversationPinsList(
     open: Boolean,
     placed: List<PlacedPin>,
-    shown: String,
     onGo: (PlacedPin) -> Unit,
     onUnpin: (String) -> Unit,
     onDismiss: () -> Unit
@@ -55,7 +54,7 @@ internal fun ConversationPinsList(
                     Text(
                         entry.pin.label,
                         style = LpmTheme.typography.subheadline,
-                        color = if (entry.id == shown) colors.tint else colors.label,
+                        color = colors.label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

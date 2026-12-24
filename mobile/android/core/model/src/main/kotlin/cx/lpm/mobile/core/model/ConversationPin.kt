@@ -83,31 +83,6 @@ data class PlacedPin(
             val unloaded = left.values.filter { (it.at ?: 0) <= (since ?: Long.MAX_VALUE) }
             return unloaded.map { PlacedPin(it) } + placed
         }
-
-        /**
-         * Which of [placed] the bar shows: the last one that starts above the top of the
-         * screen, so going to it shows the one before next. With none above, the last of
-         * all, which brings the reader round again. [top] is the row at the top of the
-         * screen, and [above] the pinned messages on screen that start over it.
-         */
-        fun shown(
-            placed: List<PlacedPin>,
-            rows: List<ConversationRow>,
-            top: String?,
-            above: Set<String>
-        ): Int? {
-            if (placed.isEmpty()) return null
-            val at = top?.let { id -> rows.indexOfFirst { it.id == id } } ?: -1
-            if (at < 0) return placed.lastIndex
-            val passed = (0 until at).mapTo(HashSet()) { rows[it].id }
-            return placed.indexOfLast { pin ->
-                when (pin.row) {
-                    null -> true
-                    top -> pin.id in above
-                    else -> pin.row in passed
-                }
-            }.takeIf { it >= 0 } ?: placed.lastIndex
-        }
     }
 }
 

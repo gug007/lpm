@@ -207,8 +207,9 @@ class ConversationViewUiTest {
     @Test
     fun `a pin in work the focus view leaves out is opened to`() {
         mode = Focus
-        show((0 until 40).flatMap(::turn), listOf(ConversationPin("e10", label = "Pin")))
-        compose.onNodeWithContentDescription("Go to pin", substring = true).performClick()
+        show((0 until 40).flatMap(::turn), listOf(ConversationPin("e10", label = "Pinned words")))
+        compose.onNodeWithText("1 pin").performClick()
+        compose.onNodeWithText("Pinned words").performClick()
         compose.waitForIdle()
         words("Looking at 10").assertIsDisplayed()
     }
@@ -216,8 +217,9 @@ class ConversationViewUiTest {
     @Test
     fun `a pin in work comes to the top in the detailed view`() {
         mode = Detailed
-        show((0 until 40).flatMap(::turn), listOf(ConversationPin("e10", label = "Pin")))
-        compose.onNodeWithContentDescription("Go to pin", substring = true).performClick()
+        show((0 until 40).flatMap(::turn), listOf(ConversationPin("e10", label = "Pinned words")))
+        compose.onNodeWithText("1 pin").performClick()
+        compose.onNodeWithText("Pinned words").performClick()
         compose.waitForIdle()
         words("Looking at 10").assertIsDisplayed()
     }
