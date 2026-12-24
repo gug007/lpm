@@ -164,7 +164,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // the per-part gate. (canGlueCr already peeled off the plain-shell case.)
   const skipPartGate = parts.length === 1 && canSkipQuietGate(parts[0], bracketed);
   const deliver = async () => {
-    for (const part of parts) {
+    for (const [i, part] of parts.entries()) {
       if (session.sessionDead) return;
       // An image path resolves async and silently, so gate it on its placeholder
       // appearing rather than on quiet, else the next part overtakes its cursor
@@ -175,10 +175,15 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       const before = isImage ? visibleImageMarks() : 0;
       await sendTerminalInput(terminalId, wrap(part));
       const sentAt = performance.now();
-      if (isImage) await waitUntil(() => visibleImageMarks() > before && settled(), PASTE_IMAGE_CEILING_MS, sentAt);
-      else if (!skipPartGate) await waitGated(() => session.lastOutputAt >= sentAt && settled(), PASTE_CEILING_MS, sentAt);
-      // An agent asks for focus events; a shell, which doesn't, needs no wait.
-      else if (bracketed && session.term.modes.sendFocusMode) {
+      if (isImage) {
+        await waitUntil(() => visibleImageMarks() > before && settled(), PASTE_IMAGE_CEILING_MS, sentAt);
+        continue;
+      }
+      if (!skipPartGate) await waitGated(() => session.lastOutputAt >= sentAt && settled(), PASTE_CEILING_MS, sentAt);
+      // The Enter comes next. An agent asks for focus events; a shell, which
+      // doesn't, needs no wait.
+      const isLast = i === parts.length - 1;
+      if (isLast && canSkipQuietGate(part, bracketed) && bracketed && session.term.modes.sendFocusMode) {
         await waitUntil(() => session.lastOutputAt >= sentAt && showsEndOf(part), PASTE_CEILING_MS, sentAt);
         const gap = enterGap(performance.now() - sentAt);
         await new Promise((done) => setTimeout(done, gap));

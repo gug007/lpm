@@ -139,3 +139,12 @@ export function promptTextToSeed(text: string, win = isWindows): string | string
   if (tail) parts.push(tail);
   return parts.length ? parts : undefined;
 }
+
+// Delivery parts back as one line of prose, each image as its bare path, for an
+// agent that takes its prompt as an argument and has no input to paste into.
+export function seedPartsToText(parts: string[], win = isWindows): string {
+  return parts
+    .map((part) => unquotePastedPath(part, win))
+    .filter(Boolean)
+    .join(" ");
+}

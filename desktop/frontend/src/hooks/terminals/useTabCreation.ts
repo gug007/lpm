@@ -82,7 +82,7 @@ interface UseTabCreationProps {
     cmd: string,
     prompt?: string | string[],
   ) => void;
-  scheduleSeedInject: (id: string, prompt?: string | string[]) => void;
+  scheduleSeedInject: (id: string, prompt?: string | string[], launched?: string) => void;
   scheduleTypedInject: (id: string, text: string) => void;
 }
 
@@ -228,7 +228,7 @@ export function useTabCreation({
             const busy = Boolean(useTerminalCommands.getState().byId[tabId]?.running);
             const reused = reuseLaunch(cmd, opts.prompt, busy);
             if (reused.cmd) await sendTerminalInput(tabId, reused.cmd + "\n");
-            scheduleSeedInject(tabId, reused.prompt);
+            scheduleSeedInject(tabId, reused.prompt, reused.cmd);
             return { id: tabId, reused: true };
           }
         }

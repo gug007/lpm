@@ -1,7 +1,9 @@
 import { useRef, useCallback, type RefObject } from "react";
 import { EventsOn } from "../../../bridge/runtime";
 import { interactivePaneOutputAt, pasteIntoTerminal } from "../../components/InteractivePane";
+import { detectAICLI } from "../../slashCommands";
 import { sendTerminalInput } from "../../terminal-io";
+import { whenAgentReady } from "./whenAgentReady";
 
 // Injection waits for pty output to go quiet for PROMPT_IDLE_MS before
 // typing a command, bounded by PROMPT_MAX_WAIT_MS in case the shell never
@@ -82,9 +84,10 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   // write submits an LF (not the CR agents read as Enter) in one shot, so an
   // agent like Claude Code swallows it mid-redraw and the prompt sits unsent. A
   // blank prompt is a no-op; the handle path falls back to a raw CR write only
-  // if no live handle is registered.
+  // if no live handle is registered. `launched` is the command just typed into the
+  // tab: when it starts an agent, the prompt waits for that agent's own input.
   const scheduleSeedInject = useCallback(
-    (id: string, prompt?: string | string[]) => {
+    (id: string, prompt?: string | string[], launched?: string) => {
       let payload: string | string[] | undefined;
       if (typeof prompt === "string") payload = prompt.trim() || undefined;
       else if (Array.isArray(prompt)) {
@@ -92,13 +95,23 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
         payload = parts.length ? parts : undefined;
       }
       if (payload === undefined) return;
-      runWhenIdle(id, () => {
+      const submit = () => {
         const submitted = submitPromptRef.current?.(id, payload) ?? false;
         if (!submitted) {
           const flat = Array.isArray(payload) ? payload.join("") : payload;
           sendTerminalInput(id, `${flat}\r`).catch(() => {});
         }
+      };
+      const cli = detectAICLI(launched);
+      if (!cli) {
+        runWhenIdle(id, submit);
+        return;
+      }
+      const cancel = whenAgentReady(id, cli, () => {
+        pendingInjectCleanups.current.delete(cancel);
+        submit();
       });
+      pendingInjectCleanups.current.add(cancel);
     },
     [runWhenIdle],
   );
@@ -107,7 +120,7 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   // optional follow-up prompt once the launched program is ready.
   const scheduleCmdInject = useCallback(
     (id: string, cmd: string, prompt?: string | string[]) => {
-      scheduleInputInject(id, cmd, () => scheduleSeedInject(id, prompt));
+      scheduleInputInject(id, cmd, () => scheduleSeedInject(id, prompt, cmd));
     },
     [scheduleInputInject, scheduleSeedInject],
   );

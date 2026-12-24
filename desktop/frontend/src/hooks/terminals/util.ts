@@ -1,4 +1,6 @@
 import { agentPromptCommand } from "../../agentPromptCommand";
+import { seedPartsToText } from "../../composerValue";
+import { isOneShotAgent } from "../../oneShotAgent";
 import { detectAICLI } from "../../slashCommands";
 import { type PaneLeaf, type TerminalInstance } from "../../paneTree";
 
@@ -26,13 +28,15 @@ export function appendTerminal(pane: PaneLeaf, term: TerminalInstance, backgroun
 // the submit is swallowed and the prompt sits unsent. Only plain-text prompts
 // fold; an image prompt stays an array so it can be delivered as an isolated
 // bracketed paste (the only reliable way to attach a file), and a non-agent
-// command is left untouched.
+// command is left untouched. A one-shot agent (`claude -p`) has no TUI to paste
+// into, so its image prompt folds too, with the paths as text.
 export function foldAgentPrompt(
   cmd: string,
   prompt?: string | string[],
 ): { cmd: string; prompt?: string | string[] } {
-  if (typeof prompt === "string" && prompt.trim() && detectAICLI(cmd)) {
-    return { cmd: agentPromptCommand(cmd, prompt.trim()), prompt: undefined };
+  const text = Array.isArray(prompt) && isOneShotAgent(cmd) ? seedPartsToText(prompt) : prompt;
+  if (typeof text === "string" && text.trim() && detectAICLI(cmd)) {
+    return { cmd: agentPromptCommand(cmd, text.trim()), prompt: undefined };
   }
   return { cmd, prompt };
 }

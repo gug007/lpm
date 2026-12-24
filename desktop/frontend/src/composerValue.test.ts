@@ -3,6 +3,7 @@ import {
   composerValueToText,
   EMPTY_COMPOSER,
   promptTextToSeed,
+  seedPartsToText,
   quoteImagePathForPaste,
   textToPrompt,
   unquotePastedPath,
@@ -148,5 +149,18 @@ describe("promptTextToSeed", () => {
       "read C:\\repo\\notes.txt then fix it",
     );
     expect(promptTextToSeed("  ", true)).toBeUndefined();
+  });
+});
+
+describe("seedPartsToText", () => {
+  it("puts a Windows prompt back as it was saved", () => {
+    const text = "match C:\\Users\\me\\shot.png in the header";
+    expect(seedPartsToText(promptTextToSeed(text, true) as string[], true)).toBe(text);
+  });
+
+  it("spaces adjacent images apart and unquotes a spaced path", () => {
+    expect(seedPartsToText(["compare", " /tmp/a.png ", ' "/tmp/b c.png" '], false)).toBe(
+      "compare /tmp/a.png /tmp/b c.png",
+    );
   });
 });
