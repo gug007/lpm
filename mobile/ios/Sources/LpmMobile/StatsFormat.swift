@@ -64,7 +64,7 @@ func providerMeta(_ key: String) -> ProviderMeta {
 
 /// Share of input tokens served from cache (0…1).
 func cacheShare(_ t: UsageTokens) -> Double {
-    Double(t.cachedInputTokens) / Double(max(1, t.inputTokens))
+    Double(t.cacheReadInputTokens) / Double(max(1, t.inputTokens))
 }
 
 /// Share of output tokens spent on reasoning (0…1).
@@ -81,9 +81,9 @@ func mostActiveDay(_ daily: [UsageDaily]) -> UsageDaily? {
     return peak
 }
 
-/// Count of distinct models seen across the given sessions.
-func distinctModelCount(_ sessions: [UsageSession]) -> Int {
-    Set(sessions.map(\.model)).count
+/// Count of distinct models among the given rows.
+func distinctModelCount(_ models: [UsageBreakdown]) -> Int {
+    Set(models.map(\.key)).count
 }
 
 // MARK: - Cost estimation

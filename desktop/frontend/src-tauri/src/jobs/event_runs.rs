@@ -354,7 +354,9 @@ pub(super) fn drain(app: &AppHandle) {
             continue;
         }
         match super::find_job(&project, &id) {
-            Some(job) => spawn_pipeline(app, &project, job, Trigger::Event),
+            Some(job) => {
+                spawn_pipeline(app, &project, job, Trigger::Event);
+            }
             None => {
                 take(&key);
             }

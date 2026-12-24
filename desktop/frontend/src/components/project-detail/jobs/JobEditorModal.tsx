@@ -563,13 +563,14 @@ export function JobEditorModal({
                 problem={scheduleProblem}
                 ai={{ project: contextProject, cwd: aiCwd ?? "" }}
                 event={{ project: runProject, host: machine.host, canDuplicate }}
+                saved={editing?.job}
               />
             </div>
           )}
 
           <JobEditorFooter
             draft={draft}
-            isEditing={isEditing}
+            saved={editing?.job}
             hint={touched && !loading ? validationError : null}
             saving={saving}
             imagesPending={imagesPending}

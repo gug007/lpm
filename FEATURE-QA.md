@@ -4189,3 +4189,209 @@ While testing "delete to the Trash", one sample skill folder, `sync-prices`, wen
 ## Cleanup
 
 Both test apps are quit and unregistered, the dev server is stopped, the sandbox, sample files, test simulators and the test app's caches are deleted, and every lock is released. The unfinished videos were deleted. The eight "before" recordings are kept.
+
+# Feature QA, round 3 (2026-12-24): Automations & usage
+
+Area `automations`, on `main` at `bbab098f1`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude`, `codex`, `gemini`, `opencode` and `gh`, for Telegram and for Linear. No real agent, account, bot, repository or issue tracker was used. The fixes are uncommitted in the duplicate.
+
+## Results per feature (12)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily, chosen weekdays, several times a day, N random runs in a window, random weekdays, days of the month, once on a date, gaps from 5 minutes to 90 minutes and random bands, cron lines; agent prompts, commands and saved actions; the 0 to 5 minute hold; runs missed while lpm was closed; a run that outlives a relaunch; the days the clocks change, in five time zones; fish as the login shell; how the list, the editor, the CLI and both phone apps word a schedule | Works; issues 1 to 10, 13, 14, 17, 21 and 22 |
+| Token usage stats | Totals, input, cache, output and reasoning, cost, projects, sessions, models and tools, every range, against totals worked out separately from the same made-up logs | Works; issues 15 and 16 |
+| Plan limit meters | Claude's one-click opt-in and what it writes, both windows from 3 to 100%, "will last", "on pace", "too fast", "limit reached", a window that reset, the reset reminder over a relaunch, the sidebar meter; Codex with several accounts, two of them on one plan, one per project, one removed | Works; issue 9 |
+| Started by an event | Service crash (any, one service, once a day), agent finished (own project, another one), pull request opened (two at once, a draft, a stranger's), review with a branch filter, issue labeled and assigned, a Linear label and team; a title holding shell code | Works. CI and email: see below |
+| Work in a fresh copy | Copy and worktree, waiting while the last copy is there, going on once it's gone, removing a job with its copies | Works; issue 20 |
+| Only when there's work | A check that finds work, finds none, is killed, isn't installed, or ends in a comment; checks after the run that pass and fail, the failed-check card and "Send to Claude" | Works; issues 8, 18 and 19 |
+| Reply to a run | A reply resumes the same session with the same access | Works |
+| Run now, stop, or pause | Live output, the timer, Stop, on and off from the app and the CLI, for one project and for several | Works; issues 1, 11 and 22 |
+| Week view and unread results | The board, the next 24 hours, the Running mark, unread marks, Mark all read | Works; issues 2, 4, 6, 10, 12, 13 and 14 |
+| Results in Telegram | Linking, results, escaping, a long report in parts, questions answered with a button, Telegram answering with an error or not at all, a second Mac | Works; issue 19 |
+| Agent, model, and access per job | The flags all four agents get, read-only access, OpenCode refusing it, a Codex account per project | Works |
+| Many projects, or none | A job in three projects, in none, switched off for one | Works |
+
+## Issues (22 found, 22 fixed)
+
+No video, at the user's request. Each issue was reproduced on the unfixed code first, in the test app unless it says otherwise, and the same steps were repeated on the fixed build.
+
+### 1. A run that comes due during another starts right after it (fixed)
+
+- **Symptom:** the app says "Only one run of a job goes at a time; a run due during it is skipped", but the skipped run started as soon as the first one ended.
+- **Repro:** a job at two times five minutes apart whose run takes seven minutes.
+- **Cause:** `jobs.rs` recorded the skip and left the job due, so the next look at the schedule started it.
+- **Fix:** the schedule counts on from a skipped run (`jobs.rs`, `scheduleFrom`).
+- **Before and after:** before, the second run started within a minute of the first one's end. After, the skip is noted once and the job waits for its next time, both with set times and with "every 5 minutes".
+
+### 2. "Next 24 hours" keeps listing a window that already had its run (fixed)
+
+- **Symptom:** a job with a random time between 14:00 and 18:00 that ran at 14:20 stayed at the top as due, until 18:00.
+- **Cause:** `jobsOccurrences.ts` only looked at whether the window was still open.
+- **Fix:** it goes by the job's real next run (`jobsOccurrences.ts`, `ScheduleAgenda.tsx`).
+- **Checks:** new `jobsUpcomingRun.test.ts`.
+
+### 3. The editor's "First run" skips a window that is open now (fixed)
+
+- **Symptom:** make a job for "between 14:00 and 18:00" at 15:00 and the editor says it first runs tomorrow. It runs today.
+- **Cause:** `jobsFirstRun.ts` only looked at windows that hadn't started.
+- **Fix:** an open window counts, as "Earliest run today before 18:00", unless the job being edited already had its run in it (`jobsFirstRun.ts`, `NextRunsPreview.tsx`, and the saved job handed down through `JobEditorModal.tsx`, `JobEditorFooter.tsx` and `JobFrequencyCard.tsx`).
+- **Checks:** new cases in `jobsFirstRun.test.ts`.
+
+### 4. A run due now reads as tomorrow's (fixed)
+
+- **Symptom:** daily jobs start up to five minutes after their time. In those minutes the row said "Next run Tomorrow 09:00", and the week board "Was due, no run recorded".
+- **Cause:** the next run was worked out from the clock, not from what the job still had to do.
+- **Fix:** new `jobs/upcoming.rs` names the run that is owed. The row says "In a moment"; so do both phone apps, which would have said "30 seconds ago" (`AutomationFormat.swift`, `AutomationDetailRows.swift`, `AutomationClock.kt`, `AutomationStatus.kt`). The board leaves a held run alone (`jobsOccurrences.ts`).
+- **Checks:** new `upcoming_tests.rs`, cases in `AutomationFormatTest.kt` and `AutomationScheduleTests.swift`.
+
+### 5. Schedules lose part of what they say (fixed)
+
+- **Symptom:** `lpm automations list` showed "daily at 09:00" for a window from 09:00 to 17:00, for three runs a day and for two random days a week, and only one end of a random gap. "Every 90 minutes" read as "every 1h" in the CLI, "Every 2 hours" in the app and "Every hour" on both phones.
+- **Cause:** the CLI's wording knew only the plain schedules, and all four rounded gaps to hours.
+- **Fix:** `cli/src/job.rs` (0.78.2), `jobsFormat.ts`, `AutomationFormat.swift`, `AutomationSchedule.kt`. Now "3x daily at 09:00-17:00", "2 random of mon,tue weekly at 09:00", "every 4h-8h", "every 90m".
+- **Checks:** new tests in all four.
+
+### 6. The week board shifts a day where midnight is skipped (fixed)
+
+- **Symptom:** where the clocks go forward at midnight (Cairo, Santiago, Beirut), the board's days after the change showed the runs of the day before.
+- **Repro:** the demo app in Cairo's time zone, in the week of the change.
+- **Cause:** `scheduleBoard.ts` stepped from one midnight to the next; a day without one threw off the rest.
+- **Fix:** each day's start is worked out by itself.
+- **Checks:** new `scheduleBoardDst.test.ts`; the board read in five time zones, before and after.
+
+### 7. With fish as the login shell, every run fails (fixed)
+
+- **Symptom:** every command, check and agent run ends as "Problem during the run", with nothing said. Round 1 suspected this but had no fish to try.
+- **Repro:** start lpm with fish 4.10 as the shell and press Run now.
+- **Cause:** lpm wraps the command in `( … )` and reads `$?`. fish has neither.
+- **Fix:** new `jobs/shellline.rs`: fish hands the line to `/bin/sh`, with fish's own PATH and settings kept (`jobs/exitcode.rs`, `jobs.rs`).
+- **Before and after:** before, five jobs of five kinds failed. After, all five finish, accents and line breaks included.
+- **Checks:** new `shellline_tests.rs`.
+
+### 8. A command that ends in a comment never runs (fixed)
+
+- **Symptom:** `npm test # nightly` fails at once, in a job, in a check and in a check after the run.
+- **Cause:** the closing bracket lpm adds landed inside the comment.
+- **Fix:** it goes on its own line (`jobs/shellline.rs`).
+
+### 9. Codex's meter stays empty until a relaunch (fixed)
+
+- **Symptom:** if Codex had never been used when lpm started, its plan usage didn't show up after the first conversation.
+- **Cause:** lpm watches Codex's `sessions` folder, and gave up when there wasn't one yet.
+- **Fix:** a login without the folder is looked at again when Codex says something and when the meters are read (`agent_limits_codex.rs`, `agent_limits.rs`, `socketsrv.rs`). No polling.
+- **Before and after:** before, nothing until a relaunch, twice. After, 18% and 47% within four seconds.
+
+### 10. One busy job fills "Next 24 hours" (fixed)
+
+- **Symptom:** a job every 5 minutes took all 25 lines of the list. Jobs due that evening weren't on it.
+- **Fix:** a job that runs more often than the list has room for takes one line: "× 288 · Every 5 minutes" (`scheduleBoard.ts`, `ScheduleAgenda.tsx`).
+
+### 11. A job's own run is logged as "Other automations were running" (fixed)
+
+- **Symptom:** a run due during the job's own run, with the limit of three reached, was put down to other automations and tried again every minute.
+- **Fix:** it is skipped like any run due during another (`jobs.rs`).
+
+### 12. The week board warns about doubled keys (fixed)
+
+- **Symptom:** React warnings, and rows that could be drawn twice, for a job with two runs in one slot.
+- **Fix:** `ScheduleWeekView.tsx`, `ScheduleUnscheduled.tsx`.
+
+### 13. Run now crosses off a run that is still to come (fixed)
+
+- **Symptom:** press Run now at 08:50 and the board shows the 09:00 run as done.
+- **Fix:** a run belongs to the slot it started in (`jobsOccurrences.ts`).
+
+### 14. A window's run shows at the window's start (fixed)
+
+- **Symptom:** a run at 16:20 in a window from 14:00 stood on the board as 14:00.
+- **Fix:** it stands at the time it ran (`jobsOccurrences.ts`).
+
+### 15. Stats count models wrong (fixed)
+
+- **Symptom:** "2 models" for five. Only each session's main model was counted.
+- **Fix:** `statsDerive.ts`, `StatsView.tsx`, and the same on both phones (`StatsFormat.swift`, `StatsFormat.kt`).
+
+### 16. "Read from cache" counts what was written to it (fixed)
+
+- **Symptom:** the share read from cache was too high (63% is right for the sample logs).
+- **Fix:** only reads count, in the app and on both phones (same files as issue 15).
+
+### 17. Runs stop on a day without a midnight (fixed)
+
+- **Symptom:** on the day the clocks skip midnight, the schedule's log says "could not resolve local date", and that day's runs aren't found.
+- **Fix:** the day then starts at its first real moment (`localday.rs`).
+- **Checks:** the Rust tests of the scheduler, also run as if in Cairo. Shown by tests, not in the app.
+
+### 18. Run now says "Found work" for a job that looks for none (fixed)
+
+- **Symptom:** the open point of round 2: start a job without a check by hand, and a "Found work" message comes before "Finished".
+- **Fix:** only a job with a check says it (`jobs.rs`). The same goes for the Mac's own notification at the start of a scheduled run, which said "Automation found work". The phones' "Started" notification says "Automation started" and still comes (`remote.rs`).
+- **Checks:** new test in `remote.rs`. The push itself was not sent.
+
+### 19. A run whose checks failed is announced as a success (fixed)
+
+- **Symptom:** a green "Finished" message in the app and "✅ … is done." in Telegram for a run whose own check command said no. Only the run's page told.
+- **Fix:** the app says "Finished, but its checks failed" with Retry, and Telegram marks it ⚠️ (`jobs.rs`, `jobResultToast.ts`, `useAppEvents.ts`).
+- **Checks:** new `jobResultToast.test.ts`.
+
+### 20. Jobs waiting for their copy keep others from running (fixed)
+
+- **Symptom:** three jobs that wait for you to remove their last copy, and the next job due is put off every minute with "Other automations were already running", though none is.
+- **Repro:** three jobs every 5 minutes, each in a fresh copy that is left there, and any other job.
+- **Cause:** a waiting job stayed due and took one of the three places for an instant on every look, just when the next job was considered.
+- **Fix:** it takes no place (`jobs.rs`).
+- **Before and after:** before, a job due was put off 13 times in a row. After, with four jobs waiting, a job ran at its time.
+
+### 21. A saved action's result is thrown away (fixed)
+
+- **Symptom:** a job that runs a saved action in the background says "Found work, running" in green for good, also when the action failed. What it printed and how long it took are nowhere.
+- **Repro:** a saved action of type background that ends with `exit 3`, and a job that runs it.
+- **Cause:** `jobs.rs` started the action and dropped its result.
+- **Fix:** new `jobs/action_run.rs` follows the action to its end and records it like a command: finished, failed or stopped, with its output and duration.
+- **Before and after:** before, green "Found work". After, "Hit a problem" with what it printed and Retry; one that works says "Finished".
+- **Checks:** new `action_run_tests.rs`.
+
+### 22. Two runs of a saved action at once, and Stop does nothing (fixed)
+
+- **Symptom:** a background action started by a job isn't counted as that job's run, so a second one starts on top of it, and Stop answers "isn't running".
+- **Repro:** a background action that takes 12 seconds; start its job twice, then stop it.
+- **Cause and fix:** as issue 21. The job shows Running with its output, a second start is skipped, Stop ends the action, and removing the job does too. As before, an action has no time limit and takes none of the places the limit of three runs at once counts.
+- **Before and after:** before, both runs wrote "start" three seconds apart. After, the second is logged as skipped, and Stop records "Stopped, 4s", also from a paired Mac.
+
+## Checks
+
+- **App screens:** the whole frontend suite passes (9,461 tests), and so does the type check.
+- **App core (Rust):** the whole suite, on a second Mac: 5,383 passed, 5 failed. Two of the five were my own new tests, whose expected text was wrong; they are corrected and pass. The other three are in files this work didn't touch: `runcancel.rs` and `peertunnel.rs` pass on this Mac, and `a_server_is_down_only_while_nothing_listens` in `pageserver.rs` fails on both, every time (not looked into). After the correction only the automations tests and these three were run again, not the whole suite.
+- **CLI:** 411 tests pass. Version 0.78.2.
+- **Windows and headless Linux:** `cargo check` passes for both.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true` passes.
+- **iPhone:** the app and its tests build. The four new tests pass, run on the Mac against the app's own formatting code. The rest of the iPhone suite was not run: another session held the simulator all afternoon.
+- **Final build in the test app:** a job without a check shows only "Finished", a failing action shows its error, and quitting during an action leaves "The app closed before this run finished." in its log.
+
+## Open issues (your call)
+
+- **After its page reloads, lpm can keep thinking its window isn't ready (not reproduced, not fixed).** Another session saw it in the installed 0.8.1: the page had been replaced while the Mac was short of memory, the window worked, and `lpm status --json` still said `"windowReady": false` half an hour later. In that state `lpm run` refuses to open a tab, and an automation that opens one waits.
+  - **Tried, on the test app only:** the page ended 83 times: once, twice in a row, with the page or the app held still for up to 3 seconds, and with WebKit's network and graphics processes ended too, in a dev build and in one with its page built in. The window was ready again within 11 seconds every time, on a busy Mac.
+  - **What the code says:** the page reports itself ready once, with a single call (`DrainPendingJobTasks` in `useAppEvents.ts`) whose error is dropped. If that call is lost, nothing repeats it until the next reload. What would lose it is unknown.
+  - **Suggestion:** repeat the call until lpm answers, and report the error.
+- A saved action that opens a terminal still reads "Found work, running" after it ended: lpm doesn't follow a terminal back to the job. The words are odd for a job without a check.
+- A saved action with "Ask before running" runs unasked from a job. Nobody may be there to answer, so this may be meant.
+- When Telegram says it is getting too many messages, lpm tells you and doesn't try again.
+- Issues assigned to you in the first two minutes after a job starts listening count as already there.
+- A run once on a date that has passed is accepted without a word.
+- From round 2, unchanged: jobs in a project's `.lpm.yml` are noticed within a minute, not at once.
+- With an hourly cron line, the hour that comes twice when the clocks go back gets one run.
+
+## Blocked by the no-commit rule
+
+- "CI fails" as a trigger needs a push from this computer. Its unit tests pass; the picker, the branch filter and the wording were checked in the app.
+
+## Not testable here
+
+- Email as a trigger: it needs a real Gmail account.
+- Real plan limits, bots, repositories and trackers: stand-ins only.
+- System notifications on screen: the test app sends none that can be read back.
+
+## Cleanup
+
+Both test apps and the stand-in servers are stopped. The test folders, sample projects and build output are deleted, and the Linux VM is cleaned and stopped.

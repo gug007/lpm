@@ -25,7 +25,7 @@ fun automationStatusText(job: AutomationJob, now: AutomationClock): String {
     if (!job.enabled) return "Off · ${automationScheduleText(job)}"
     if (automationLastRunFailed(job)) return automationFailureText(job)
     val next = job.nextFireAt ?: return automationScheduleText(job)
-    return "${automationScheduleText(job)} · ${now.relative(next)}"
+    return "${automationScheduleText(job)} · ${now.nextRun(next)}"
 }
 
 fun automationStatusTone(job: AutomationJob): AutomationTone = when {
@@ -109,7 +109,7 @@ fun automationPillText(job: AutomationJob, now: AutomationClock): String = when 
 
     !job.enabled -> "Off"
 
-    else -> job.nextFireAt?.let { "Next run ${now.relative(it)}" }
+    else -> job.nextFireAt?.let { "Next run ${now.nextRun(it)}" }
         ?: if (job.scheduleMode == "event") automationScheduleText(job) else "No run scheduled"
 }
 

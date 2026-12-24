@@ -160,6 +160,8 @@ describe("formatInterval", () => {
   it("prefers whole days when evenly divisible", () => {
     expect(formatInterval(48 * 3600)).toBe("Every 2 days");
     expect(formatInterval(5 * 3600)).toBe("Every 5 hours");
+    expect(formatInterval(5400)).toBe("Every 90 minutes");
+    expect(formatInterval(5400, 3 * 3600)).toBe("Every 90 minutes to 3 hours");
   });
 
   it("joins a band's ends, spelling both out when their units differ", () => {
