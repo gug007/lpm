@@ -100,6 +100,7 @@ import { useCiFixLoopEvents } from "./hooks/useCiFixLoopEvents";
 import { useServiceCrashAlerts } from "./hooks/useServiceCrashAlerts";
 import { useCopyCleanupFailures } from "./hooks/useCopyCleanupFailures";
 import { useCopyPullFailures } from "./hooks/useCopyPullFailures";
+import { useRemovalFailures } from "./hooks/useRemovalFailures";
 import { useKeepAwakeHeadsUp } from "./hooks/useKeepAwakeHeadsUp";
 import { useQuietHoursOver } from "./hooks/useQuietHoursOver";
 import { usePeerState } from "./peer/usePeerState";
@@ -235,6 +236,7 @@ export default function App() {
   useQuietHoursOver();
   useCopyCleanupFailures();
   useCopyPullFailures();
+  useRemovalFailures();
   useCiResultToasts();
   useAnswerVideoToasts();
   usePrMergeWatchEvents();

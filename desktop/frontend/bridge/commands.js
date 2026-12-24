@@ -774,6 +774,9 @@ export function GitScanSecrets(cwd, files, parts) {
 export function GitCommitCount(cwd, from, to) {
   return invoke("git_commit_count", { cwd, from, to });
 }
+export function CopyOnlyHere(cwd) {
+  return invoke("copy_only_here", { cwd });
+}
 export function GitDefaultBranch(cwd) {
   return invoke("git_default_branch", { cwd });
 }

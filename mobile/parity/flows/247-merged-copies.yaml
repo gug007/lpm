@@ -75,6 +75,8 @@ tags: [demo, projects, git]
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
+# The question opens with the Mac's answer in it: iOS doesn't draw it again.
+- assertNotVisible: ".*Checking for unsaved work.*"
 - takeScreenshot: 2-confirm
 - tapOn: "Remove"
 - extendedWaitUntil:

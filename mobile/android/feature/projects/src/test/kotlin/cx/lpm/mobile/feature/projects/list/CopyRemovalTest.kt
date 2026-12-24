@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.list
 
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.OnlyHere
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,6 +12,7 @@ class CopyRemovalTest {
         hasUpstream: Boolean = true,
         ahead: Int = 0,
         aheadOfDefault: Int? = null,
+        onlyHere: OnlyHere? = null,
         isRepo: Boolean = true
     ) = GitSnapshot(
         isRepo = isRepo,
@@ -21,6 +23,7 @@ class CopyRemovalTest {
         behind = 0,
         defaultBranch = "main",
         aheadOfDefault = aheadOfDefault,
+        onlyHere = onlyHere,
         ghCli = false,
         files = files,
         autoPulled = null
@@ -54,6 +57,15 @@ class CopyRemovalTest {
         )
         assertEquals(emptyList<UnsavedWork>(), unsavedWork(snapshot(hasUpstream = false)))
         assertEquals(emptyList<UnsavedWork>(), unsavedWork(snapshot(isRepo = false, ahead = 1)))
+    }
+
+    @Test
+    fun `a Mac that counts the commits nothing else has is taken at its word`() {
+        val pushedElsewhere = snapshot(ahead = 2, onlyHere = OnlyHere(commits = 0, offHead = 0))
+        assertEquals(emptyList<UnsavedWork>(), unsavedWork(pushedElsewhere))
+        val s = snapshot(onlyHere = OnlyHere(commits = 3, offHead = 1))
+        assertEquals(listOf(UnsavedWork.NowhereElse(3)), unsavedWork(s))
+        assertEquals(listOf(UnsavedWork.NowhereElse(1)), unsavedWork(s, merged = true))
     }
 
     @Test

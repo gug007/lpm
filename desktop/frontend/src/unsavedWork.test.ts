@@ -5,6 +5,7 @@ const git = vi.hoisted(() => ({
   files: [] as { path: string; status: string }[],
   defaultBranch: "main",
   commitCount: 0,
+  onlyHere: null as { commits: number; offHead: number } | null,
 }));
 
 vi.mock("../bridge/commands", () => ({
@@ -12,16 +13,18 @@ vi.mock("../bridge/commands", () => ({
   GitChangedFiles: vi.fn(async () => git.files),
   GitDefaultBranch: vi.fn(async () => git.defaultBranch),
   GitCommitCount: vi.fn(async () => git.commitCount),
+  CopyOnlyHere: vi.fn(async () => git.onlyHere),
 }));
 
-import { GitCommitCount } from "../bridge/commands";
-import { loadUnsavedWork, unsavedWorkLines, worktreeBranch, worktreeBranchName } from "./unsavedWork";
+import { CopyOnlyHere, GitCommitCount } from "../bridge/commands";
+import { loadUnsavedWork, unsavedWorkLines, withoutMerged, worktreeBranch, worktreeBranchName } from "./unsavedWork";
 
 beforeEach(() => {
   git.status = { isGitRepo: true, branch: "main", hasUpstream: true, ahead: 0 };
   git.files = [];
   git.defaultBranch = "main";
   git.commitCount = 0;
+  git.onlyHere = null;
   vi.mocked(GitCommitCount).mockClear();
 });
 
@@ -60,6 +63,23 @@ describe("loadUnsavedWork", () => {
     expect(GitCommitCount).toHaveBeenCalledWith("/wt", "main", "HEAD");
   });
 
+  it("counts only the commits nothing else has when the computer can tell", async () => {
+    git.status = { isGitRepo: true, branch: "main", hasUpstream: true, ahead: 2 };
+    git.onlyHere = { commits: 0, offHead: 0 };
+    expect(unsavedWorkLines((await loadUnsavedWork("/copy"))!)).toEqual([]);
+    git.status = { isGitRepo: true, branch: "main", hasUpstream: false };
+    git.onlyHere = { commits: 3, offHead: 1 };
+    expect(unsavedWorkLines((await loadUnsavedWork("/copy"))!)).toEqual(["3 commits found nowhere else"]);
+    expect(CopyOnlyHere).toHaveBeenLastCalledWith("/copy");
+    expect(GitCommitCount).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the upstream when a paired computer has no such command", async () => {
+    git.status = { isGitRepo: true, branch: "main", hasUpstream: true, ahead: 2 };
+    vi.mocked(CopyOnlyHere).mockRejectedValueOnce(new Error("unknown command"));
+    expect(unsavedWorkLines((await loadUnsavedWork("/copy"))!)).toEqual(["2 commits not pushed"]);
+  });
+
   it("doesn't compare the default branch with itself", async () => {
     git.status = { isGitRepo: true, branch: "main", hasUpstream: false };
     expect((await loadUnsavedWork("/copy"))?.unpushed).toBe(0);
@@ -81,6 +101,17 @@ describe("unsavedWorkLines", () => {
     expect(unsavedWorkLines({ changed: 0, untracked: 0, unpushed: 4, base: "main" })).toEqual([
       "4 commits not on main",
     ]);
+  });
+});
+
+describe("withoutMerged", () => {
+  it("keeps the commits a merged pull request doesn't have", () => {
+    const work = { changed: 0, untracked: 0, unpushed: 0, base: null };
+    expect(unsavedWorkLines(withoutMerged({ ...work, onlyHere: { commits: 3, offHead: 1 } }))).toEqual([
+      "1 commit found nowhere else",
+    ]);
+    expect(unsavedWorkLines(withoutMerged({ ...work, onlyHere: { commits: 3, offHead: 0 } }))).toEqual([]);
+    expect(unsavedWorkLines(withoutMerged({ ...work, unpushed: 3, base: "main" }))).toEqual([]);
   });
 });
 

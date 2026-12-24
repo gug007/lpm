@@ -71,6 +71,10 @@ describe("unsavedWorkPills", () => {
       "1 uncommitted file",
       "1 commit not on main",
     ]);
+    const onlyHere = { commits: 2, offHead: 0 };
+    expect(unsavedWorkPills({ changed: 0, untracked: 0, unpushed: 0, base: null, onlyHere })).toEqual([
+      "2 commits found nowhere else",
+    ]);
   });
 });
 

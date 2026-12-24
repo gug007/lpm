@@ -181,6 +181,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "duplicate-done",
   // A copy deleted on the host left something behind: { name, message }.
   "copy-cleanup-failed",
+  // One of several projects deleted on the host stayed: { name, message }.
+  "project-removal-failed",
   // A copy made on the host couldn't pull the newest commits: { project, message }.
   "copy-pull-failed",
   "agent-session",
@@ -571,6 +573,7 @@ export function translatePeerEventPayload(
     case "clone-done":
     case "duplicate-done":
     case "copy-cleanup-failed":
+    case "project-removal-failed":
       // { name: hostProjectName, ok, error } — prefix the name so a client
       // waiting on its remote clone/duplicate matches on the id it can see.
       if (payload && typeof payload === "object") {

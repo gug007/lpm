@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
+import cx.lpm.mobile.core.model.OnlyHere
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.RepoIssueText
 import org.junit.Assert.assertEquals
@@ -33,13 +34,16 @@ class InboundGitTest {
         assertEquals(listOf("src/app.ts", "new.txt"), snap.files.map { it.id })
         assertEquals("3 commits on main", snap.autoPulled!!.summary)
         assertNull(snap.aheadOfDefault)
+        assertNull(snap.onlyHere)
         assertTrue(snap.canReviewPrs)
         assertNull(f.error)
         val worktree = decode<Inbound.Git>(
             """{ "t": "git", "project": "storefront-2", "ok": true, "isRepo": true, "branch": "feat/x",
-                 "hasUpstream": false, "defaultBranch": "main", "aheadOfDefault": 3 }"""
+                 "hasUpstream": false, "defaultBranch": "main", "aheadOfDefault": 3,
+                 "onlyHere": { "commits": 2, "offHead": 1 } }"""
         )
         assertEquals(3, worktree.snapshot!!.aheadOfDefault)
+        assertEquals(OnlyHere(commits = 2, offHead = 1), worktree.snapshot.onlyHere)
         assertFalse(worktree.snapshot.canReviewPrs)
         val notRepo =
             decode<Inbound.Git>(

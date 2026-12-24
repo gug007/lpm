@@ -14,7 +14,7 @@ struct MergedOfferSection: View {
                     Text(MergedOffer.text(offered, in: model.projects))
                         .font(.subheadline)
                     HStack(spacing: 10) {
-                        Button(MergedOffer.removeLabel(offered.count)) { confirm(offered) }
+                        Button(MergedOffer.removeLabel(offered.count)) { confirming = offered }
                             .buttonStyle(.borderedProminent)
                         Button("Not now") { withAnimation { model.mergedCopies.dismiss(offered) } }
                             .buttonStyle(.bordered)
@@ -22,36 +22,11 @@ struct MergedOfferSection: View {
                     .controlSize(.small)
                 }
                 .padding(.vertical, 4)
-                .confirmationDialog(
-                    CopyRemoval.title(confirming.count),
-                    isPresented: Binding(get: { !confirming.isEmpty }, set: { if !$0 { confirming = [] } }),
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove", role: .destructive) {
-                        Haptics.warning()
-                        withAnimation { model.mergedCopies.remove(confirming) }
-                        confirming = []
-                    }
-                    Button("Cancel", role: .cancel) { confirming = [] }
-                } message: {
-                    Text(CopyRemoval.message(forMerged: confirming.map(going)))
-                }
+                .modifier(RemoveCopiesQuestion(removing: $confirming, merged: true) { copies in
+                    withAnimation { model.mergedCopies.remove(copies) }
+                })
             }
         }
-    }
-
-    /// The copies as they are now: work left in one since it was offered is named.
-    private func confirm(_ copies: [Project]) {
-        confirming = copies
-        for copy in copies {
-            model.git.load(copy.name)
-            model.loadCopyScripts(copy.name)
-        }
-    }
-
-    private func going(_ copy: Project) -> CopyRemoval.Going {
-        CopyRemoval.Going(project: copy, snapshot: model.git.snapshots[copy.name],
-                          checking: model.git.loading.contains(copy.name), cleanup: model.copyCleanup(copy))
     }
 }
 

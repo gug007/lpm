@@ -641,6 +641,7 @@ macro_rules! all_command_handlers {
             wsl_home,
             copy_space,
             free_copy_space,
+            copy_only_here,
             duplicate_space,
             machine_disk_space,
             remove_projects,

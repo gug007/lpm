@@ -132,7 +132,13 @@ pub fn remove_folder(p: &std::path::Path) -> Result<(), String> {
     #[cfg(windows)]
     return crate::dirdelete::remove(p);
     #[cfg(not(windows))]
-    remove_dir_all_retry(p)
+    {
+        let refused = |e: std::io::Error| e.kind() == std::io::ErrorKind::PermissionDenied;
+        if std::fs::remove_dir_all(p).is_err_and(refused) {
+            crate::copy_discard::open_up(p);
+        }
+        remove_dir_all_retry(p)
+    }
 }
 
 /// Recursive delete with backoff for transiently-held files (e.g. a process

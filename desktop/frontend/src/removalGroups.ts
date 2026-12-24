@@ -1,5 +1,5 @@
 import type { ProjectInfo } from "./types";
-import type { UnsavedWork } from "./unsavedWork";
+import { onlyHereText, type UnsavedWork } from "./unsavedWork";
 import { count } from "./count";
 
 export interface RemovalGroups {
@@ -44,6 +44,8 @@ export function unsavedWorkPills(work: UnsavedWork): string[] {
   const pills: string[] = [];
   const uncommitted = work.changed + work.untracked;
   if (uncommitted > 0) pills.push(count(uncommitted, "uncommitted file", "uncommitted files"));
+  const onlyHere = onlyHereText(work);
+  if (onlyHere) pills.push(onlyHere);
   if (work.unpushed > 0) {
     pills.push(
       work.base
