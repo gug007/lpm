@@ -101,3 +101,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Which Claude is ready to ship?
 - Claude's plan is almost right? Fix it and approve
 - Claude just gave ChatGPT homework
+- Claude changed your logo. Spot the difference

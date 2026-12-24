@@ -1,7 +1,8 @@
-import { Fragment, lazy, memo, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { archiveAgents, finishPaused, markAgentSeen, markAgentUnread } from "../agentArchive";
 import { edgeAgentsOfRow } from "../sidebarAgentEdges";
 import type { SidebarAgentRow } from "../sidebarAgents";
+import { AGENT_BLOCK_ATTR } from "../sidebarAskDock";
 import { useExpandedSeenAgents } from "../sidebarCollapsed";
 import { isPeerName } from "../peer/markers";
 import { canArchive, foldSeenRows } from "../sidebarSeenAgents";
@@ -130,7 +131,7 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
         />
       )}
       {visible.map((agent) => (
-        <Fragment key={agent.key}>
+        <div key={agent.key} {...{ [AGENT_BLOCK_ATTR]: agent.key }}>
           <SidebarAgentLine
             agent={agent}
             where={label ?? projectName}
@@ -160,7 +161,7 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
             ) : (
               <SidebarAgentAsk terminalId={agent.terminalId} lead={lead} onOpen={() => open(agent)} />
             ))}
-        </Fragment>
+        </div>
       ))}
       {folded.length > 0 && (
         <SidebarAgentFold

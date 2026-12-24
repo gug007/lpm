@@ -159,7 +159,7 @@ fn resolve_branch_ref(cwd: &str, name: &str) -> String {
 }
 
 /// Resolve and validate a base branch for the `_ref` (base...HEAD) commands.
-fn resolve_base(cwd: &str, base: &str) -> Result<String, String> {
+pub(crate) fn resolve_base(cwd: &str, base: &str) -> Result<String, String> {
     if base.is_empty() {
         return Err("base branch required".into());
     }
@@ -647,7 +647,7 @@ fn header_tokens(s: &str) -> Vec<&str> {
 /// Decode git's C-style quoted path (`"caf\303\251.txt"`) to its literal form.
 /// Handles `\n \t \r \" \\` and 3-digit octal byte escapes; reassembled bytes
 /// are lossily decoded so a UTF-8 path round-trips.
-fn c_unquote(tok: &str) -> String {
+pub(crate) fn c_unquote(tok: &str) -> String {
     let inner = tok
         .strip_prefix('"')
         .and_then(|s| s.strip_suffix('"'))
@@ -797,7 +797,7 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
 
 #[tauri::command(async)]
 pub fn git_diff_branch(cwd: String, base: String) -> Result<String, String> {
-    let base = resolve_base(&cwd, &base)?;
+    let base = crate::git_branch_base::pull_base(&cwd, &base)?;
     let range = format!("{base}...HEAD");
     git_out(&cwd, &[&["diff"], &PLAIN[..], &[&range]].concat())
 }
@@ -1129,6 +1129,7 @@ pub fn git_discard_files(cwd: String, files: Vec<String>) -> Result<Option<Strin
     if files.is_empty() {
         return Ok(None);
     }
+    crate::gitdiscards::check_can_discard(&cwd)?;
     let paths: Vec<&str> = files.iter().map(String::as_str).collect();
     let indexed = tracked_files(&cwd, &paths).map_err(|e| format!("ls-files: {e}"))?;
     let at_head = crate::gitdiscards::in_head(&cwd, &paths).map_err(|e| format!("ls-tree: {e}"))?;
@@ -1154,6 +1155,7 @@ pub fn git_discard_files(cwd: String, files: Vec<String>) -> Result<Option<Strin
     reset(&["rm", "-f", "-q"], &added, "rm")?;
     reset(&["checkout", "HEAD"], &restore, "checkout")?;
     reset(&["clean", "-fd"], &untracked, "clean")?;
+    crate::gitdiscards::remove_emptied_folders(&cwd, &untracked);
     Ok(saved)
 }
 
@@ -1161,6 +1163,7 @@ pub fn git_discard_files(cwd: String, files: Vec<String>) -> Result<Option<Strin
 /// for Undo, or None when there was nothing to keep.
 #[tauri::command(async)]
 pub fn git_discard_all(cwd: String) -> Result<Option<String>, String> {
+    crate::gitdiscards::check_can_discard(&cwd)?;
     let saved = crate::gitdiscards::save_all(&cwd)
         .map_err(|e| format!("Couldn't keep a copy, so nothing was discarded: {e}"))?;
     git_out(&cwd, &["reset", "--hard", "HEAD"]).map_err(|e| format!("reset: {e}"))?;
@@ -1389,7 +1392,7 @@ pub fn git_default_branch(cwd: String) -> String {
 
 #[tauri::command(async)]
 pub fn git_log_branch(cwd: String, base: String) -> Result<Vec<BranchCommit>, String> {
-    let base = resolve_base(&cwd, &base)?;
+    let base = crate::git_branch_base::pull_base(&cwd, &base)?;
     let out = git_out(&cwd, &["log", COMMIT_LOG_FORMAT, &format!("{base}..HEAD")])?;
     Ok(parse_commits(&out))
 }

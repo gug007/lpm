@@ -8,7 +8,6 @@ struct TerminalScreen: View {
     @Environment(\.dismiss) private var dismiss
     let term: TerminalInfo
     let project: Project
-    @StateObject private var keyboard = KeyboardObserver()
     @State private var composerRoom: CGFloat = 0
     @State private var textExtent = TextExtent()
     // Flips when the first screen snapshot renders, hiding the loading spinner.
@@ -93,7 +92,7 @@ struct TerminalScreen: View {
             ZStack {
                 // Resizing the web view every keyboard frame reflowed xterm and sent
                 // the Mac a PTY resize each time; it slides instead and refits once.
-                KeyboardSteadyFrame(keyboard: keyboard, extent: textExtent) { hidden in
+                KeyboardSteadyFrame(extent: textExtent) { hidden in
                     WebTerminalView(term: term, onFirstContent: {
                         withAnimation(.easeOut(duration: 0.2)) {
                             hasContent = true
@@ -212,10 +211,10 @@ struct TerminalScreen: View {
             } else if let endedHere {
                 TerminalEndedBar(label: term.label, ending: endedHere, background: ground, scheme: chrome,
                                  onRestart: model.canRestartTerminals ? { model.restartTerminal(term) } : nil,
-                                 onClose: {
+                                 onClose: term.closable ? {
                                      model.closeTerminal(term.project, id: term.id)
                                      dismiss()
-                                 })
+                                 } : nil)
             }
         }
             .background(ground.ignoresSafeArea(.all, edges: .all))
@@ -243,6 +242,9 @@ struct TerminalScreen: View {
             .tabMenuConfirmations(forkingIntoCopy: Binding(get: { forkingAt.map { _ in term } },
                                                            set: { if $0 == nil { forkingAt = nil } }),
                                   closingOthers: .constant(nil), at: forkingAt)
+            .yieldsKeyboard(while: reviewing != nil || preview != nil) {
+                model.composerStore(for: term.id, project: term.project, label: term.label)
+            }
             .sheet(item: $reviewing) { focus in
                 NavigationStack {
                     GitReviewView(project: liveProject, focus: focus.path, from: term.id)

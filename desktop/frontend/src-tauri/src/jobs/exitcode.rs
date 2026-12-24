@@ -12,14 +12,10 @@ fn exit_path(log_path: &Path) -> PathBuf {
     log_path.with_extension("exit")
 }
 
-/// `captured_shell_line` that also writes down the exit code, still ending with
-/// it. The second subshell keeps the login shell from exiting by itself.
+/// The run's command as the shell line that keeps its output in `log_path` and
+/// writes its exit code down beside it.
 pub(super) fn recorded_shell_line(cmdline: &str, log_path: &Path) -> String {
-    format!(
-        "{}; (code=$?; echo $code > {}; exit $code)",
-        captured_shell_line(cmdline, log_path),
-        config::shell_quote(&crate::shellpath::shell_path(&exit_path(log_path)))
-    )
+    shellline::recorded(cmdline, log_path, &exit_path(log_path))
 }
 
 /// None while the command is going, when it was killed, and for a run started

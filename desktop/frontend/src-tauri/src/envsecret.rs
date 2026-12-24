@@ -91,7 +91,7 @@ fn split(owner: &str, env: &Env, how: Read, source: Source) -> Result<(Env, Env)
             }
             Some(found) => {
                 let read = if found.unfinished() {
-                    Err(Miss::Failed(UNFINISHED.into()))
+                    Err(Miss::Failed(unfinished(&found).into()))
                 } else {
                     value_of(&found, how, source)
                 };
@@ -104,7 +104,12 @@ fn split(owner: &str, env: &Env, how: Read, source: Source) -> Result<(Env, Env)
     Ok((plain, secret))
 }
 
-const UNFINISHED: &str = "Its 1Password reference isn't complete.";
+fn unfinished(secret: &EnvRef) -> &'static str {
+    match secret {
+        EnvRef::OnePassword(_) => "Its 1Password reference isn't complete.",
+        EnvRef::Keychain(_) => "Its keychain:// reference isn't complete.",
+    }
+}
 
 fn keychain_name() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -296,7 +301,7 @@ fn state_of(secret: &EnvRef, ask: bool, source: Source) -> SecretState {
     if secret.unfinished() {
         return SecretState {
             state: "failed",
-            message: UNFINISHED.into(),
+            message: unfinished(secret).into(),
         };
     }
     if !ask {

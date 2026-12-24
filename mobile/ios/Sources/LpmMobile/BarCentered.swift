@@ -10,6 +10,11 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// The width a title centered on the bar has.
+    @Entry var barTitleWidth: CGFloat?
+}
+
 private struct BarCentered: ViewModifier {
     let axis: CGFloat?
     @State private var room: CGRect = .zero
@@ -17,8 +22,10 @@ private struct BarCentered: ViewModifier {
     func body(content: Content) -> some View {
         let middle = room.width > 0 ? axis : nil
         let half = middle.map { max(0, min($0 - room.minX, room.maxX - $0)) }
+        let width = half.map { $0 * 2 }
         content
-            .frame(width: half.map { $0 * 2 })
+            .environment(\.barTitleWidth, width)
+            .frame(width: width)
             .offset(x: middle.map { $0 - room.midX } ?? 0)
             // The bar sizes the title to what it asks for, so ask for more than any
             // bar has: it then gets all the room between the buttons to work in.

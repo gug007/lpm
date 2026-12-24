@@ -1,5 +1,7 @@
 import { useRef, useCallback, type RefObject } from "react";
+import { TerminalSignIn } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
+import { noteAgentStarting, noteAgentTyped } from "../../agentStarting";
 import { interactivePaneOutputAt, pasteIntoTerminal } from "../../components/InteractivePane";
 import { detectAICLI } from "../../slashCommands";
 import { sendTerminalInput } from "../../terminal-io";
@@ -12,6 +14,11 @@ import { whenAgentReady } from "./whenAgentReady";
 // typing before the prompt renders echoes the command to a raw TTY.
 const PROMPT_IDLE_MS = 150;
 const PROMPT_MAX_WAIT_MS = 3000;
+// An SSH terminal is asked how far it is instead: what is typed while ssh logs in
+// answers its password prompt. Its shell can then take a while to draw a prompt on
+// a slow server, but one that never does still gets the command.
+const SIGN_IN_CHECK_MS = 1000;
+const REMOTE_PROMPT_MAX_WAIT_MS = 20_000;
 
 interface UseCmdInjectProps {
   submitPromptRef: RefObject<
@@ -32,25 +39,46 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let fired = false;
+    let startingSince: number | null = null;
+    let outputAt = 0;
 
     const unsubscribe = EventsOn(`pty-output-${id}`, () => {
       if (fired) return;
+      outputAt = performance.now();
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(fire, PROMPT_IDLE_MS);
     });
 
     const cleanup = () => {
+      fired = true;
       if (idleTimer) clearTimeout(idleTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       unsubscribe();
       pendingInjectCleanups.current.delete(cleanup);
     };
 
+    // An lpm too old to say, as on another machine, has its terminals typed into
+    // as local ones are.
+    async function shellIsThere() {
+      const state = await TerminalSignIn(id).catch(() => null);
+      // Still drawing, so the quiet after it will ask again.
+      if (state === "ready") return performance.now() - outputAt >= PROMPT_IDLE_MS;
+      if (state !== "starting") return state !== "login";
+      startingSince ??= performance.now();
+      return performance.now() - startingSince >= REMOTE_PROMPT_MAX_WAIT_MS;
+    }
+
     function fire() {
-      if (fired) return;
-      fired = true;
-      cleanup();
-      action();
+      void shellIsThere().then((there) => {
+        if (fired) return;
+        if (!there) {
+          if (fallbackTimer) clearTimeout(fallbackTimer);
+          fallbackTimer = setTimeout(fire, SIGN_IN_CHECK_MS);
+          return;
+        }
+        cleanup();
+        action();
+      });
     }
 
     const drewAt = settled ? interactivePaneOutputAt(id) : 0;
@@ -120,7 +148,11 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   // optional follow-up prompt once the launched program is ready.
   const scheduleCmdInject = useCallback(
     (id: string, cmd: string, prompt?: string | string[]) => {
-      scheduleInputInject(id, cmd, () => scheduleSeedInject(id, prompt, cmd));
+      noteAgentStarting(id, cmd);
+      scheduleInputInject(id, cmd, () => {
+        noteAgentTyped(id);
+        scheduleSeedInject(id, prompt, cmd);
+      });
     },
     [scheduleInputInject, scheduleSeedInject],
   );

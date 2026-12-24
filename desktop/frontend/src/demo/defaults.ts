@@ -6,7 +6,7 @@ const NULL: string[] = [
   "support_github_status", "support_github_account", "support_pull", "support_copy_size", "delete_support_copy", "start_support_recording",
   "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
-  "agent_asks", "agent_session_title", "terminal_ending", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
+  "agent_asks", "agent_session_title", "terminal_ending", "terminal_sign_in", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
   "branch_commit_checks", "pull_request_discussion", "git_host_info", "browser_back", "browser_forward", "browser_reload", "inspect_browser", "pick_in_browser", "cancel_browser_pick", "page_errors", "clear_page_errors",
   "cancel_action_background", "cancel_file_download", "check_aicl_is", "check_claude_hooks", "check_for_update",
@@ -31,7 +31,7 @@ const NULL: string[] = [
   "message_history_set_folder", "message_history_toggle_favorite",
   "move_project_root", "navigate_browser",
   "notify_unattended", "open_browser", "open_file_in_editor", "open_in",
-  "open_path_in_default_app", "pause_tts", "peer_add", "peer_discovery_start",
+  "open_path_in_default_app", "pause_tts", "peer_add",
   "peer_agent_answer", "peer_agent_files_set", "peer_discovery_stop", "peer_dispatch_reply",
   "peer_host_cancel_pairing",
   "peer_host_respond_pairing", "peer_host_revoke_device", "peer_host_set_agent_files",
@@ -75,6 +75,8 @@ const NULL: string[] = [
 ];
 
 const EMPTY_LIST: string[] = [
+  "take_peer_removals",
+  "peer_discovery_start",
   "remote_tab_phones",
   "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_start",
   "duplicate_projects", "follow_list", "get_suggested_ports",

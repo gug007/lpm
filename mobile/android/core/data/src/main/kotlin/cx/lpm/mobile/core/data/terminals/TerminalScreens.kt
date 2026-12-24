@@ -5,7 +5,11 @@ class TerminalHooks(
     val seed: (cols: Int, rows: Int, data: String, reset: Boolean) -> Unit,
     val output: (String) -> Unit,
     val submit: (String) -> Unit,
-    val capture: (lines: Int, done: (String) -> Unit) -> Unit
+    val capture: (lines: Int, done: (String) -> Unit) -> Unit,
+    /** Whether a message submitted here is still on its way into the terminal. */
+    val submitting: () -> Boolean = { false },
+    /** The size the terminal now has. */
+    val size: (cols: Int, rows: Int) -> Unit = { _, _ -> }
 )
 
 /**

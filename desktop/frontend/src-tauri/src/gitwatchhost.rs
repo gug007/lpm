@@ -11,13 +11,15 @@
 // things in a repo and neither means the working state moved. And the fingerprint
 // behind them is rate limited, so even a pathological event storm cannot ask more
 // of this Mac than the old polling did.
+use crate::git::watch_root;
+use crate::gitoutside::OutsideGit;
 use crate::gitworkstate::working_state_tree;
 use notify::{RecursiveMode, Watcher};
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// This Mac can watch followed folders and push their changes.
@@ -44,6 +46,37 @@ struct ConnWatch {
     /// debounce worker with it.
     _events: Sender<String>,
     watched: HashSet<String>,
+}
+
+/// One followed folder.
+struct Followed {
+    /// The path the follower knows it by.
+    cwd: String,
+    /// The same folder as the watcher reports it.
+    root: String,
+    /// Its Git folder when that is elsewhere, as a linked worktree's is.
+    git: Option<OutsideGit>,
+}
+
+impl Followed {
+    fn new(cwd: &str) -> Self {
+        let root = watch_root(cwd.to_string());
+        Self {
+            cwd: cwd.to_string(),
+            git: OutsideGit::of(&root),
+            root,
+        }
+    }
+
+    /// Whether `path` says a commit or a branch switch happened in a Git folder
+    /// kept elsewhere. Its index churns on its own, as the one in `.git` does.
+    fn moved_outside(&self, path: &Path) -> bool {
+        path.file_name().is_none_or(|name| name != "index")
+            && self
+                .git
+                .as_ref()
+                .is_some_and(|git| git.moved(&path.to_string_lossy()))
+    }
 }
 
 fn registry() -> &'static Mutex<HashMap<u64, ConnWatch>> {
@@ -78,7 +111,8 @@ pub fn drop_conn(conn_id: u64) {
 
 fn start(out: SyncSender<String>, wanted: &HashSet<String>) -> Option<ConnWatch> {
     let (events, inbox) = std::sync::mpsc::channel::<String>();
-    let roots: Vec<String> = wanted.iter().cloned().collect();
+    let followed: Arc<[Followed]> = wanted.iter().map(|cwd| Followed::new(cwd)).collect();
+    let folders = followed.clone();
     let sink = events.clone();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         let Ok(event) = res else {
@@ -90,19 +124,22 @@ fn start(out: SyncSender<String>, wanted: &HashSet<String>) -> Option<ConnWatch>
             return;
         }
         for path in event.paths {
-            if let Some(root) = owning_root(&roots, &path) {
-                let _ = sink.send(root.clone());
+            for folder in owners(&folders, &path) {
+                let _ = sink.send(folder.cwd.clone());
             }
         }
     })
     .ok()?;
     let mut watched = HashSet::new();
-    for cwd in wanted {
+    for folder in followed.iter() {
         if watcher
-            .watch(Path::new(cwd), RecursiveMode::Recursive)
+            .watch(Path::new(&folder.root), RecursiveMode::Recursive)
             .is_ok()
         {
-            watched.insert(cwd.clone());
+            watched.insert(folder.cwd.clone());
+            if let Some(git) = &folder.git {
+                git.watch(&mut watcher);
+            }
         }
     }
     if watched.is_empty() {
@@ -177,19 +214,21 @@ fn fingerprint(root: &str) -> Option<(String, String)> {
     Some((head, tree))
 }
 
-/// Which watched folder an event path belongs to, or None when the path is one
-/// whose changes cannot move the working state.
-fn owning_root<'a>(roots: &'a [String], path: &Path) -> Option<&'a String> {
-    let root = roots
+/// The followed folders whose working state an event path may have moved: the
+/// one it lies in, and those that keep their Git folder there.
+fn owners<'a>(folders: &'a [Followed], path: &'a Path) -> impl Iterator<Item = &'a Followed> {
+    let inside = folders
         .iter()
-        .filter(|r| path.starts_with(Path::new(r)))
+        .filter(|f| path.starts_with(Path::new(&f.root)))
         // Nested projects: the deepest match owns the event.
-        .max_by_key(|r| r.len())?;
-    let rest = path.strip_prefix(Path::new(root)).ok()?;
-    if is_noise(rest) {
-        return None;
-    }
-    Some(root)
+        .max_by_key(|f| f.root.len())
+        .filter(|f| {
+            path.strip_prefix(Path::new(&f.root))
+                .is_ok_and(|rest| !is_noise(rest))
+        });
+    inside
+        .into_iter()
+        .chain(folders.iter().filter(|f| f.moved_outside(path)))
 }
 
 fn is_noise(rest: &Path) -> bool {
@@ -231,12 +270,15 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn roots() -> Vec<String> {
-        vec!["/Users/dev/app".to_string()]
+    fn owners_of(cwds: &[&str], path: &str) -> Vec<String> {
+        let folders: Vec<Followed> = cwds.iter().map(|cwd| Followed::new(cwd)).collect();
+        let path = PathBuf::from(path);
+        let found = owners(&folders, &path).map(|f| f.cwd.clone()).collect();
+        found
     }
 
     fn owns(path: &str) -> bool {
-        owning_root(&roots(), &PathBuf::from(path)).is_some()
+        !owners_of(&["/Users/dev/app"], path).is_empty()
     }
 
     #[test]
@@ -291,14 +333,49 @@ mod tests {
 
     #[test]
     fn the_deepest_watched_folder_owns_a_nested_path() {
-        let nested = vec![
-            "/Users/dev/app".to_string(),
-            "/Users/dev/app/packages/inner".to_string(),
-        ];
-        let path = PathBuf::from("/Users/dev/app/packages/inner/src/x.ts");
+        let inner = "/Users/dev/app/packages/inner";
         assert_eq!(
-            owning_root(&nested, &path),
-            Some(&"/Users/dev/app/packages/inner".to_string())
+            owners_of(&["/Users/dev/app", inner], &format!("{inner}/src/x.ts")),
+            [inner]
         );
+    }
+
+    #[test]
+    fn a_worktree_follows_its_git_folder_in_the_main_checkout() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = |path: &str| {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(&path).unwrap();
+            watch_root(path.to_string_lossy().into_owned())
+        };
+        let shared = folder("main/.git");
+        let own = folder("main/.git/worktrees/copy");
+        let copy = folder("copy");
+        let main = folder("main");
+        std::fs::write(format!("{own}/commondir"), "../..\n").unwrap();
+        std::fs::write(format!("{copy}/.git"), format!("gitdir: {own}\n")).unwrap();
+
+        let owners = |path: String| owners_of(&[&main, &copy], &path);
+        assert_eq!(owners(format!("{own}/HEAD")), [copy.clone()]);
+        assert_eq!(
+            owners(format!("{shared}/refs/heads/x")),
+            [main.clone(), copy.clone()]
+        );
+        assert_eq!(owners(format!("{shared}/HEAD")), [main.clone()]);
+        assert!(owners(format!("{own}/index")).is_empty());
+        assert_eq!(owners(format!("{copy}/src/x.ts")), [copy.clone()]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_reached_through_a_link_is_named_as_the_follower_knows_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir(&real).unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let link = link.to_string_lossy().into_owned();
+        let seen = std::fs::canonicalize(&real).unwrap().join("a.ts");
+        assert_eq!(owners_of(&[&link], &seen.to_string_lossy()), [link]);
     }
 }

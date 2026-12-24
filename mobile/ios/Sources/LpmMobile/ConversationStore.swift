@@ -19,6 +19,10 @@ struct ConversationList: Equatable {
     var mode: ConversationMode?
     /// The messages pinned; nil where the Mac can't keep them.
     var pins: [ConversationPin]?
+    /// The videos made of its answers; nil where the Mac makes none.
+    var videos: [AnswerVideo]?
+    /// Why it makes none, when it says.
+    var videosOff: String?
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
@@ -33,10 +37,9 @@ struct ConversationList: Equatable {
         }
         // A list sent again, as on a reconnect, still lacks what's queued: only the
         // prompts it brings say what got there.
-        var arrived = update.items.filter { !known.contains($0.id) }.compactMap(\.prompt)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var arrived = update.items.filter { $0.isPrompt && !known.contains($0.id) }
         sending.removeAll { prompt in
-            guard let at = arrived.firstIndex(of: prompt.text) else { return false }
+            guard let at = arrived.firstIndex(where: { $0.says(prompt.text) }) else { return false }
             arrived.remove(at: at)
             return true
         }
@@ -50,7 +53,7 @@ struct ConversationList: Equatable {
             } else {
                 items.append(item)
                 // A prompt the agent wrote down is the oldest still on its way.
-                if item.isPrompt, !sending.isEmpty { sending.remove(at: sending.firstIndex { !$0.failed } ?? 0) }
+                if item.isPrompt, !sending.isEmpty { sending.remove(at: sending.firstIndex(where: \.onItsWay) ?? 0) }
             }
         }
     }
@@ -61,13 +64,21 @@ struct PendingPrompt: Identifiable, Equatable {
     let id = UUID()
     let text: String
     /// Sent while the agent was busy with a turn: it takes it when it gets to it.
-    let queued: Bool
+    var queued: Bool
     /// Sent without scrolling: the reader stays where they are.
     var stay = false
     /// A "!" command, which the conversation holds only once it has run.
     var shell: Bool { text.hasPrefix("!") }
+    /// A "/" command. The conversation may never hold it: some only open a panel in
+    /// the terminal, and Codex writes none of them down.
+    var command: Bool { text.range(of: #"^/[A-Za-z][^\s/]*(\s|$)"#, options: .regularExpression) != nil }
     /// Never showed up in the conversation: it didn't reach the agent.
     var failed = false
+    /// A command that never showed up: only the terminal tells what it did.
+    var inTerminal = false
+    /// What kept a failed prompt from being sent.
+    var heldBy: PromptHold?
+    var onItsWay: Bool { !failed && !inTerminal }
 }
 
 /// An image attached to a prompt, as the phone has it.
@@ -107,6 +118,7 @@ final class ConversationStore {
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
     @ObservationIgnored private let pins = MacRequests<[ConversationPin]>(timeout: .seconds(20))
+    @ObservationIgnored private let films = MacRequests<[AnswerVideo]>(timeout: .seconds(20))
     @ObservationIgnored private let modes = MacRequests<ConversationMode>(timeout: .seconds(20))
     /// The tabs whose agent is being switched to another mode.
     private(set) var switchingMode: Set<String> = []
@@ -118,6 +130,8 @@ final class ConversationStore {
 
     /// How long a prompt sent to an agent that isn't working may take to show up.
     private static let sendingLapse: Duration = .seconds(12)
+    /// How often a send is looked at until it's in the terminal.
+    private static let submittingLook: Duration = .milliseconds(500)
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentConversationFeature) == true }
     /// The Mac reads the agents Claude sends off, so their own chats open here.
@@ -169,6 +183,10 @@ final class ConversationStore {
             list.held = update.held
             list.mode = update.mode
             if let pins = update.pins { list.pins = pins }
+            if update.reset || update.videos != nil {
+                list.videos = update.videos
+                list.videosOff = update.videosOff
+            }
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
         guard lists[key] != list else { return }
@@ -242,6 +260,31 @@ final class ConversationStore {
         }
     }
 
+    /// Has the Mac make a video of an answer, in place of the last one; gives what went wrong.
+    func makeVideo(_ source: AnswerSource, item: String, depth: AnswerVideoDepth) async -> String? {
+        await changeVideos(source) { [weak self] reqId in
+            self?.client?.makeAnswerVideo(id: source.terminal, project: source.project, item: item, depth: depth,
+                                          reqId: reqId)
+        }
+    }
+
+    /// Takes a video away, or stops one on its way.
+    func removeVideo(_ source: AnswerSource, video: String) async -> String? {
+        await changeVideos(source) { [weak self] reqId in
+            self?.client?.removeAnswerVideo(id: source.terminal, video: video, reqId: reqId)
+        }
+    }
+
+    private func changeVideos(_ source: AnswerSource, _ send: (String) -> Void) async -> String? {
+        do {
+            let made = try await films.request(send)
+            lists[source.key]?.videos = made
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     private func changePins(_ source: AnswerSource, _ send: (String) -> Void) async -> String? {
         do {
             let kept = try await pins.request(send)
@@ -291,6 +334,23 @@ final class ConversationStore {
         } catch {
             details[key] = .failed(error.localizedDescription)
         }
+    }
+
+    /// All a prompt says, once read: the list has only the start of a long one.
+    func wholePrompt(_ source: AnswerSource, _ item: ConversationItem) -> String? {
+        item.cut ? held["\(source.key)/\(item.id)"]?.first?.text : item.prompt
+    }
+
+    /// The same, read first when it has to be; nil when it couldn't be.
+    func readWholePrompt(_ source: AnswerSource, _ item: ConversationItem) async -> String? {
+        if let text = wholePrompt(source, item) { return text }
+        let loaded = try? await parts.request { [weak self] reqId in
+            self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
+                                                    item: item.id, reqId: reqId, agent: source.agent)
+        }
+        guard let loaded, let text = loaded.first?.text, !text.isEmpty else { return nil }
+        held["\(source.key)/\(item.id)"] = loaded
+        return text
     }
 
     func image(_ source: AnswerSource, item: String, index: Int) -> ConversationImage? {
@@ -353,16 +413,27 @@ final class ConversationStore {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
         let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
-        let prompt = PendingPrompt(text: text, queued: busy, stay: stay)
+        var prompt = PendingPrompt(text: text, queued: busy, stay: stay)
+        // Codex runs a command at once, even while it's at work.
+        if prompt.command, model?.conversationProvider(source) == "codex" { prompt.queued = false }
         lists[terminal, default: ConversationList()].sending.append(prompt)
         guard !prompt.shell else { return }
         Task { [weak self] in
+            while self?.model?.isSubmitting(terminal) == true { try? await Task.sleep(for: Self.submittingLook) }
             repeat {
                 try? await Task.sleep(for: Self.sendingLapse)
             } while self?.model?.isAgentWorking(source) == true
-            guard let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id }) else { return }
-            self?.lists[terminal]?.sending[at].failed = true
+            guard let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id && $0.onItsWay }) else { return }
+            if prompt.command {
+                self?.lists[terminal]?.sending[at].inTerminal = true
+            } else {
+                self?.lists[terminal]?.sending[at].failed = true
+            }
         }
+    }
+
+    func noteHeld(_ terminal: String, _ text: String, _ hold: PromptHold) {
+        lists[terminal]?.hold(text, by: hold)
     }
 
     /// Puts away a prompt that didn't reach the agent.
@@ -380,6 +451,7 @@ final class ConversationStore {
     func handleConnectionReset() {
         pages.failAll()
         pins.failAll()
+        films.failAll()
         modes.failAll()
         parts.failAll()
         pictures.failAll()
@@ -391,6 +463,10 @@ final class ConversationStore {
 
     func deliverPins(reqId: String, _ kept: [ConversationPin]?, error: String?) {
         pins.deliver(reqId: reqId, kept, error: error)
+    }
+
+    func deliverVideos(reqId: String, _ made: [AnswerVideo]?, error: String?) {
+        films.deliver(reqId: reqId, made, error: error)
     }
 
     func deliverMode(reqId: String, _ mode: ConversationMode?, error: String?) {

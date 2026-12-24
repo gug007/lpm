@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import { AgentAsks } from "../../bridge/commands";
-import { readSandboxAsk } from "../agentDialogSandbox";
 import { subscribePaneOutput } from "../components/terminal/paneOutput";
-import { screenRows } from "./agentScreen";
 import { justAnswered } from "./answeredAsk";
-import { screenQuestion } from "./screenAsks";
+import { asksAside, screenQuestion } from "./screenAsks";
 
 // A question draws in a few writes.
 const DRAWN_MS = 250;
@@ -36,7 +34,7 @@ export function useScreenAsk(terminalId: string | null, working = false): { aski
       const question = screenQuestion(terminalId);
       asked = !!question;
       setAsking(asked);
-      setAside(!question && !!readSandboxAsk(screenRows(terminalId)));
+      setAside(!question && asksAside(terminalId));
       if (!working || settle) return;
       const anew = !!question && !justAnswered(terminalId, question);
       if (anew && !told) void AgentAsks(terminalId).catch(() => {});

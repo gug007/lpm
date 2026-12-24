@@ -48,7 +48,7 @@ export function ProjectPullsTab({ projectName, projectRoot, visible, onRunComman
   // No file list means the repository itself moved, which is when another
   // branch may have been checked out.
   const onGitChanged = useCallback((files: string[] | null) => files === null && look(), [look]);
-  useGitChanged(projectRoot, onGitChanged, visible);
+  useGitChanged(projectRoot, onGitChanged, visible, { catchUp: false });
 
   const refresh = () => void load(projectName, projectRoot, true);
   const listed = !!list && !list.problem;

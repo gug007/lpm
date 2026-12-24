@@ -16,6 +16,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -34,7 +35,7 @@ internal fun MarkdownTableView(
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
-    val callout = LpmTheme.typography.callout
+    val callout = LpmTheme.typography.callout.copy(textDirection = TextDirection.ContentOrLtr)
     val lines = remember(table) { listOf(table.header) + table.rows }
     val columns = table.header.size
     Box(modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

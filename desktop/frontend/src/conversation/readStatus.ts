@@ -1,7 +1,7 @@
 import { sendTerminalInput } from "../terminal-io";
 import { heldInput, screenCols, screenRows, sleep, until } from "./agentScreen";
 import { showsInput } from "./rewindScreen";
-import { scrolledIn, showsStatus, statusGroups, statusWindow, type StatusGroup, type StatusWindow } from "./statusScreen";
+import { scrolledIn, showsDiagnostics, showsStatus, statusGroups, statusWindow, type StatusGroup, type StatusWindow } from "./statusScreen";
 import { typeCommand } from "./typeCommand";
 
 const ESC = "\x1b";
@@ -12,6 +12,9 @@ const COMMAND = "/status";
 const SHOWS_MS = 4000;
 // The panel is drawn a moment before it takes keys.
 const TAKES_KEYS_MS = 150;
+// What's wrong with Claude's setup is added a moment after the rest, and nothing
+// is when all is well.
+const DIAGNOSES_MS = 1000;
 const SCROLLS_MS = 700;
 const CLOSES_MS = 1000;
 const MAX_PAGES = 40;
@@ -35,8 +38,12 @@ export async function readStatus(terminalId: string): Promise<StatusGroup[]> {
   try {
     if (!first) throw new Error("Claude didn't show its status.");
     await sleep(TAKES_KEYS_MS);
-    const read = [...first.body];
-    let shown: StatusWindow = first;
+    await until(() => {
+      const now = statusWindow(rows());
+      return now && showsDiagnostics(now);
+    }, DIAGNOSES_MS);
+    let shown: StatusWindow = statusWindow(rows()) ?? first;
+    const read = [...shown.body];
     for (let n = 0; n < MAX_PAGES && !shown.end; n++) {
       const next = (await scroll(PAGE_DOWN, shown.body)) ?? (await scroll(DOWN, shown.body));
       if (!next) break;

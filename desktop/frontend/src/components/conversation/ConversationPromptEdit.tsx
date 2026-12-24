@@ -19,10 +19,13 @@ function promptSeed(text: string, images: ComposerImage[]): ComposerValue {
 // The pictures show as they were while they're made ready.
 export function ConversationPromptEdit({
   item,
+  text,
   pictures,
   onClose,
 }: {
   item: PromptItem;
+  /** All it says, where the entry holds only its start. */
+  text: string;
   pictures: ReactNode;
   onClose: () => void;
 }) {
@@ -41,7 +44,7 @@ export function ConversationPromptEdit({
     e.stopPropagation();
     done();
   };
-  const seed = kept ?? (images && promptSeed(item.text, images));
+  const seed = kept ?? (images && promptSeed(text, images));
   if (!seed) return pictures;
   return (
     <>

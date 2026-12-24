@@ -41,7 +41,11 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
 
     // What was sent before it did: the page had no lpmSubmit yet, and the paste
     // needs the program's bracketed-paste mode, which the seed turns on.
-    private val unsent = mutableListOf<String>()
+    private val unsent = mutableListOf<Message>()
+
+    // The messages the page, or this before it, still has to deliver.
+    private val delivering = mutableListOf<Message>()
+    val submitting: Boolean get() = delivering.isNotEmpty()
     private var savedScreen: String? = null
     private var shownSaved: String? = null
 
@@ -65,6 +69,10 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     private var lastCols = 0
     private var lastRows = 0
     private var wasDriving = false
+
+    // The size the PTY has, and the one the page was told to keep to.
+    private var ptySize = 0 to 0
+    private var followed = 0 to 0
 
     // What the page last got, so unchanged values skip a cross-process call.
     private var lastAppliedInsets: Insets? = null
@@ -104,6 +112,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
      */
     fun seed(data: String, reset: Boolean, ptyCols: Int, ptyRows: Int) {
         matchPtySize(ptyCols, ptyRows)
+        sized(ptyCols, ptyRows)
         if (!reset) {
             feed(data)
             return
@@ -143,15 +152,41 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         surface?.evaluate(TerminalScripts.SNAPSHOT) { keep(TerminalScripts.captured(it), at) }
     }
 
-    /** Submit a composed message via the page's bracketed-paste-aware helper. */
-    fun submit(text: String) {
-        unsent += text
+    /**
+     * Submit a composed message via the page's bracketed-paste-aware helper, which
+     * holds it while [agent], the CLI the tab runs, is still starting. With [covered],
+     * neither a panel open in the terminal nor the shell an agent that [ended] left gets
+     * it: [onHeld] is told what held it.
+     */
+    fun submit(
+        text: String,
+        agent: String = "",
+        covered: Boolean = false,
+        ended: Boolean = false,
+        onHeld: (String) -> Unit = {}
+    ) {
+        val message = Message(TerminalScripts.submit(text, agent, covered, ended), onHeld)
+        unsent += message
+        delivering += message
         sendUnsent()
+    }
+
+    private class Message(val script: String, val onHeld: (String) -> Unit)
+
+    private fun submitted(held: String?) {
+        if (delivering.size <= unsent.size) return
+        val message = delivering.removeAt(0)
+        held?.let(message.onHeld)
+    }
+
+    private fun forgetDelivering() {
+        delivering.clear()
+        delivering += unsent
     }
 
     private fun sendUnsent() {
         if (unsent.isEmpty() || !ready || !drawn) return
-        unsent.forEach { surface?.evaluate(TerminalScripts.submit(it)) }
+        unsent.forEach { surface?.evaluate(it.script) }
         unsent.clear()
     }
 
@@ -198,6 +233,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     internal fun pageLost() {
         ready = false
         drawn = false
+        forgetDelivering()
         shownSaved = null
         feedBuffer.reset()
         pendingSeed = null
@@ -233,8 +269,27 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
      */
     internal fun drivesSizeChanged(drives: Boolean) {
         val gained = drives && !wasDriving
+        // The page stays live under what covers it now: a keyboard left open would
+        // type into it unseen.
+        if (wasDriving && !drives) surface?.dropInput()
         wasDriving = drives
-        if (gained && lastCols > 0 && lastRows > 0) callbacks.onResize(lastCols, lastRows)
+        follow()
+        if (!gained || lastCols <= 0 || lastRows <= 0) return
+        ptySize = lastCols to lastRows
+        callbacks.onResize(lastCols, lastRows)
+    }
+
+    fun sized(cols: Int, rows: Int) {
+        ptySize = cols to rows
+        follow()
+    }
+
+    /** Has the page keep the PTY's size while this view doesn't drive it. */
+    private fun follow() {
+        val size = if (wasDriving) 0 to 0 else ptySize
+        if (!ready || size == followed) return
+        followed = size
+        surface?.evaluate(TerminalScripts.follow(size.first, size.second))
     }
 
     internal fun applyHiddenInsets(top: Int, bottom: Int) {
@@ -269,6 +324,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
                 val rows = message.int("rows") ?: return
                 lastCols = cols
                 lastRows = rows
+                if (wasDriving) ptySize = cols to rows
                 callbacks.onResize(cols, rows)
             }
 
@@ -285,6 +341,8 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
 
             // The text comes from whatever the terminal printed: open web links only.
             "openURL" -> message.string?.takeIf(::isWebLink)?.let(callbacks.onOpenUrl)
+
+            "submitted" -> submitted(message.string("held"))
 
             "ready" -> onReady()
 
@@ -303,6 +361,8 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         // Font and theme before the seed, so the first paint uses them.
         applyFontSize(fontSize)
         applyTheme(theme)
+        followed = 0 to 0
+        follow()
         // Seed first (full snapshot), then any output that arrived after it. No
         // auto-focus: opening a terminal shouldn't raise the keyboard.
         pendingSeed?.let { (data, cols) ->

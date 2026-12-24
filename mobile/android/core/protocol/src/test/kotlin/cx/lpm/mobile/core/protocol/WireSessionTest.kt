@@ -67,6 +67,10 @@ class WireSessionTest {
             Wire.auth("d-1", "tok", "p-1")
         )
         assertFrame(
+            """{ "t": "auth", "deviceId": "d-1", "token": "tok", "phoneId": "p-1", "active": false }""",
+            Wire.auth("d-1", "tok", "p-1", away = true)
+        )
+        assertFrame(
             """{ "t": "relay", "deviceId": "d-1", "token": "tok", "slug": "box", "phoneId": "p-1" }""",
             Wire.relay("d-1", "tok", "box", "p-1")
         )
@@ -145,7 +149,7 @@ class WireSessionTest {
     @Test
     fun agentDialogAsksForATerminalsDialogAndPicksFromIt() {
         assertFrame(
-            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1" }""",
+            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "aside": true }""",
             Wire.agentDialog("api", "t-1")
         )
         val dialog = AgentDialog(
@@ -169,7 +173,8 @@ class WireSessionTest {
     @Test
     fun theQuestionBeforeAnAgentStartsIsReadAndPickedWithNoReport() {
         assertFrame(
-            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "start": true }""",
+            """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "start": true,
+                 "aside": true }""",
             Wire.agentDialog("api", "t-1", start = true)
         )
         val dialog = AgentDialog(

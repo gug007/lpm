@@ -24,7 +24,7 @@ class MergedOfferTest {
     @Test
     fun `a copy merged from the phone is offered, and removing it ends the offer`() = runTest {
         val t = demoSession()
-        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips)
+        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips, t.prefs)
         backgroundScope.launch { vm.mergedOffer.collect() }
         val projects = t.store<ProjectsStore>()
         fun copies() = projects.state.value.projects.filter { it.parentName == "blog" }

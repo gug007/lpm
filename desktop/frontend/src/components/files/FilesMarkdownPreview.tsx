@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -9,7 +9,8 @@ import { joinAbs } from "../../path";
 import { markdownComponents } from "../MessageMarkdown";
 import { allowCallouts, remarkCallouts } from "../remarkCallouts";
 import { FilesMarkdownImage } from "./FilesMarkdownImage";
-import { scrollToAnchor } from "./markdownAnchor";
+import { showFrontMatter } from "./frontMatter";
+import { followRememberedAnchor, rememberAnchor, scrollToAnchor } from "./markdownAnchor";
 import { markdownTarget } from "./markdownLinks";
 
 export interface MarkdownPreviewOptions {
@@ -57,7 +58,10 @@ export function FilesMarkdownPreview({
             onClick={(e) => {
               e.preventDefault();
               if (target?.kind === "external") BrowserOpenURL(target.url);
-              else if (target?.kind === "file") onOpenFile(target.path);
+              else if (target?.kind === "file") {
+                rememberAnchor(joinAbs(projectRoot, target.path), href ?? "");
+                onOpenFile(target.path);
+              }
               else if (href) {
                 const page = e.currentTarget.closest<HTMLElement>("[data-files-preview]");
                 if (page) scrollToAnchor(page, href);
@@ -109,6 +113,13 @@ export function FilesMarkdownPreview({
     [path, projectRoot, onOpenFile, hostRoot],
   );
 
+  const contentRef = useRef<HTMLDivElement>(null);
+  const document = useMemo(() => showFrontMatter(text), [text]);
+  useEffect(() => {
+    const page = contentRef.current?.parentElement;
+    if (page) followRememberedAnchor(page, joinAbs(projectRoot, path));
+  }, [document, projectRoot, path]);
+
   return (
     <div
       ref={zoom.surfaceRef}
@@ -117,6 +128,7 @@ export function FilesMarkdownPreview({
       className="h-full overflow-y-auto outline-none"
     >
       <div
+        ref={contentRef}
         className="mx-auto max-w-3xl select-text px-8 py-6 text-sm text-[var(--text-primary)]"
         style={{ zoom: zoom.zoom }}
       >
@@ -125,7 +137,7 @@ export function FilesMarkdownPreview({
           rehypePlugins={REHYPE_PLUGINS}
           components={components}
         >
-          {text}
+          {document}
         </ReactMarkdown>
       </div>
     </div>

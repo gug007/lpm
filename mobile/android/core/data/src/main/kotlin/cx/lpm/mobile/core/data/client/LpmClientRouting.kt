@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.client
 
 import cx.lpm.mobile.core.model.GitDiffResult
+import cx.lpm.mobile.core.protocol.AnswerVideosReply
 import cx.lpm.mobile.core.protocol.AnswersReply
 import cx.lpm.mobile.core.protocol.BranchDiffsReply
 import cx.lpm.mobile.core.protocol.BranchFilesReply
@@ -140,6 +141,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         Inbound.JobsChanged -> onJobsChanged?.invoke()
 
         is Inbound.Control -> onControl?.invoke(frame.id, frame.owner)
+
+        is Inbound.Size -> onSize?.invoke(frame.id, frame.cols, frame.rows)
 
         // A duplicate reply lands only after the desktop finished the clone and
         // rewrote its config, so a re-request is guaranteed to reflect it.
@@ -565,6 +568,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is ConversationPageReply -> onConversationPage?.invoke(frame)
 
         is ConversationPinsReply -> onConversationPins?.invoke(frame)
+
+        is AnswerVideosReply -> onAnswerVideos?.invoke(frame)
 
         is ConversationDetailReply -> onConversationDetail?.invoke(frame)
 

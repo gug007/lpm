@@ -1,19 +1,19 @@
 //! A phone duplicates a project, as the desktop's dialog does. The copies are made
 //! here one at a time, a `duplicateProgress` frame for each, and then filed under a
 //! sidebar folder if it asked for one; none of that needs the main window. A run
-//! task (action/command + prompt) does: Rust can't drive a terminal, so each copy's
-//! is relayed to the window's spawnTasks via `remote-run-task`, and without it the
-//! reply carries a `warning`.
+//! task (action/command + prompt) does (copy_tasks.rs), and without it the reply
+//! carries a `warning`.
 //!
 //! A copy can take minutes, its setup script more, so this runs off the read loop:
 //! a phone whose pings go unanswered hangs up.
 use super::group_copies_into_folder;
+use crate::copy_tasks::CopyTasks;
 use crate::projects_crud::{self, Copied, CopyMarks};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
     let (app, out, v) = (app.clone(), out.clone(), v.clone());
@@ -24,7 +24,8 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
 
 fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
     let name = text(v, "name");
-    let (created, behind, err) = make(app, out, v, name);
+    let mut tasks = CopyTasks::new(app, task(v), false);
+    let (created, behind, err) = make(app, out, v, name, &mut tasks);
     if created.is_empty() {
         let error = err.unwrap_or_else(|| "Couldn't duplicate the project.".into());
         return json!({ "t": "duplicate", "ok": false, "error": error });
@@ -39,16 +40,10 @@ fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
         .into_iter()
         .chain(crate::copy_pull::summary(&behind))
         .collect();
-    if let Some(task) = task(v) {
-        if app.get_window("main").is_some() {
-            for copy in &created {
-                let _ = app.emit("remote-run-task", json!({ "project": copy, "task": task }));
-            }
-        } else {
-            warnings.push(format!(
-                "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
-            ));
-        }
+    if !tasks.finish() {
+        warnings.push(format!(
+            "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
+        ));
     }
     if let Some(e) = err {
         warnings.push(format!("Stopped after {} — {}", created.len(), e));
@@ -67,6 +62,7 @@ fn make(
     out: &SyncSender<String>,
     v: &Value,
     name: &str,
+    tasks: &mut CopyTasks,
 ) -> (Vec<String>, Vec<(String, String)>, Option<String>) {
     let flag = |key: &str| v.get(key).and_then(Value::as_bool).unwrap_or(false);
     let (labels, abouts) = (strings(v, "labels"), strings(v, "abouts"));
@@ -99,6 +95,7 @@ fn make(
             Err(e) => return (created, behind, Some(e.said())),
         };
         created.push(copy.clone());
+        tasks.copied(&copy);
         behind.extend(why.map(|why| (copy.clone(), why)));
         let progress = json!({ "t": "duplicateProgress", "done": created.len(), "total": total, "name": copy });
         let _ = out.try_send(progress.to_string());

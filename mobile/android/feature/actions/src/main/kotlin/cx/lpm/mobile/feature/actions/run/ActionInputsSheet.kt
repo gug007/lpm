@@ -44,6 +44,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberTypedText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ActionInput
@@ -267,9 +268,10 @@ private fun SecretField(
 ) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.body.copy(color = colors.label)
+    val typed = rememberTypedText(value)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = typed.shown,
+        onValueChange = { if (typed.type(it)) onValueChange(it.text) },
         modifier = modifier,
         textStyle = style,
         singleLine = true,
@@ -278,7 +280,7 @@ private fun SecretField(
         keyboardOptions = PlainKeyboard.copy(keyboardType = KeyboardType.Password),
         decorationBox = { field ->
             Box {
-                if (value.isEmpty()) {
+                if (typed.shown.text.isEmpty()) {
                     Text(
                         placeholder,
                         style = style.copy(color = colors.placeholderText)

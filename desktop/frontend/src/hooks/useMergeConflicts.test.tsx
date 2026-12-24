@@ -74,3 +74,18 @@ describe("an AI run started elsewhere", () => {
     expect(conflicts.state?.resolving).toBeUndefined();
   });
 });
+
+it("forgets the side taken for a file that is in conflict again", async () => {
+  const resolved = (now: boolean): MergeState => ({
+    ...at(),
+    files: [{ path: "a.ts", conflicts: now ? 0 : 1, firstLine: 0, resolved: now }],
+  });
+  bridge.state.mockResolvedValue(resolved(true));
+  await act(async () => void (await conflicts.takeSide("a.ts", "theirs")));
+  expect(conflicts.sides.get("a.ts")).toBe("theirs");
+  bridge.state.mockResolvedValue(resolved(false));
+  await act(async () => void (await conflicts.reload()));
+  bridge.state.mockResolvedValue(resolved(true));
+  await act(async () => void (await conflicts.reload()));
+  expect(conflicts.sides.size).toBe(0);
+});

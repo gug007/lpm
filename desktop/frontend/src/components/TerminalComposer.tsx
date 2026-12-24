@@ -55,6 +55,7 @@ import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { providerMeta } from "../agentStatus";
 import { stopKeys } from "../agentStop";
 import { forwardedTo } from "../conversation/agentsTray";
+import { heldFromTab } from "../conversation/heldFromAgent";
 import { setOpenAgent, useOpenAgent } from "../store/agentTray";
 import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
@@ -1828,6 +1829,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         deliverPromptDraft(row.terminalId, row.historyKey, text, images, { todoId });
       } else {
         const payload = await buildTerminalPayload(row.terminalId, text, images);
+        if (heldFromTab(row.projectName, row.terminalId)) return;
         if (!sendToTerminal(row.projectName, row.terminalId, payload)) {
           toast.error(
             row.terminalId in useEndedTerminals.getState().ended

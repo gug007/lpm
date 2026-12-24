@@ -37,7 +37,7 @@ extension AppModel {
     /// Send the prompts kept for every Mac that answers: the live one over its link,
     /// any other, or all of them from the background, over a short link of its own.
     func sendKeptPrompts() async {
-        guard !demoMode, !isVisit, outbox.begin() else { return }
+        guard !demoMode, !isVisit, readMacs(), outbox.begin() else { return }
         repeat { await sweepKeptPrompts() } while outbox.goAgain()
     }
 

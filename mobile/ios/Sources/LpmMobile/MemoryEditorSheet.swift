@@ -47,7 +47,7 @@ struct MemoryEditorSheet: View {
                     }
                 }
         }
-        .interactiveDismissDisabled(saving || dirty)
+        .keepsUnsaved(dirty, busy: saving, asking: $confirmingDiscard) { dismiss() }
         .onAppear {
             model.memory.beginEditing(project, name: name)
             seed()
@@ -56,11 +56,6 @@ struct MemoryEditorSheet: View {
         .onChange(of: revision) { _, _ in seed() }
         .onChange(of: model.memory.savedTick[key]) { _, tick in
             if tick != nil { dismiss() }
-        }
-        .confirmationDialog("Discard changes?", isPresented: $confirmingDiscard,
-                            titleVisibility: .visible) {
-            Button("Discard", role: .destructive) { dismiss() }
-            Button("Keep Editing", role: .cancel) {}
         }
         .alert("Session changed on your Mac", isPresented: conflictPresented) {
             Button("OK", role: .cancel) { model.memory.consumeConflict(project, name: name) }

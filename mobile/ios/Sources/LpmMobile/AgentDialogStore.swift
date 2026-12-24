@@ -151,7 +151,8 @@ final class AgentDialogStore {
     /// What an agent asks before it starts, while its chat reads the screen for it:
     /// Enter would pick its highlighted answer, so nothing may be sent meanwhile.
     func asksBeforeStart(terminal: String) -> AgentDialogRead? {
-        guard starting[terminal] != nil, let read = startRead(terminal: terminal), read.dialog != nil else { return nil }
+        guard starting[terminal] != nil, let read = startRead(terminal: terminal),
+              let dialog = read.dialog, !dialog.aside else { return nil }
         return read
     }
 

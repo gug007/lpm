@@ -13,6 +13,9 @@ struct EnvValueCell: View {
     @State private var typed = ""
     @State private var picking = false
     @State private var error: String?
+    /// A reference typed by hand stays text until the field is left; a pasted one is whole.
+    @State private var typing = false
+    @FocusState private var focused: Bool
 
     private var secrets: EnvSecretStore { model.envSecrets }
     private var secret: EnvSecret? { EnvSecret(value) }
@@ -23,11 +26,12 @@ struct EnvValueCell: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let secret {
+            if let secret, !typing {
                 Menu { choices } label: { label(secret) }
                     .buttonStyle(.plain)
             } else {
-                TextField("value", text: $value)
+                TextField("value", text: text)
+                    .focused($focused)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .font(.system(.callout, design: .monospaced))
@@ -38,6 +42,11 @@ struct EnvValueCell: View {
                     .accessibilityLabel("Where the value is kept")
                 }
             }
+        }
+        .onChange(of: focused) {
+            guard !focused, typing else { return }
+            typing = false
+            Task { await secrets.look(project, [value]) }
         }
         .alert(secrets.stores.keychainLabel, isPresented: $asksValue) {
             SecureField("Value", text: $typed)
@@ -56,6 +65,14 @@ struct EnvValueCell: View {
                 value = picked
                 Task { await secrets.check(project, picked) }
             }
+        }
+    }
+
+    private var text: Binding<String> {
+        Binding { value } set: { new in
+            guard new != value else { return }
+            typing = EnvSecret.isTyped(new, over: value)
+            value = new
         }
     }
 

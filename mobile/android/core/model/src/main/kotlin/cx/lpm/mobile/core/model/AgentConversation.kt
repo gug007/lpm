@@ -28,7 +28,11 @@ data class ConversationItem(
      */
     val checkpoint: String? = null,
     /** On a failed request a plan's limit stopped: the agent went on by itself once it reset. */
-    val resumed: Boolean = false
+    val resumed: Boolean = false,
+    /** On a prompt too long for the list: its text is only the start, ending in "…". */
+    val cut: Boolean = false,
+    /** What a cut one that ended inside a block draws as until the rest is read. */
+    val closed: String? = null
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -54,6 +58,12 @@ data class ConversationItem(
         get() = kind is Kind.Prompt || kind is Kind.Teammate ||
             (kind as? Kind.Notice)?.notice == ConversationNoticeKind.Background
     val prompt: String? get() = (kind as? Kind.Prompt)?.text
+
+    /** Whether it's the prompt that said [sent]. */
+    fun says(sent: String): Boolean {
+        val shown = prompt?.trim() ?: return false
+        return if (cut) sent.startsWith(shown.dropLast(1)) else sent == shown
+    }
 
     companion object {
         fun parse(o: JsonObject): ConversationItem? {
@@ -88,7 +98,9 @@ data class ConversationItem(
                 turn,
                 origin,
                 checkpoint,
-                resumed = o.bool("resumed") ?: false
+                resumed = o.bool("resumed") ?: false,
+                cut = o.bool("cut") ?: false,
+                closed = if (o.bool("cut") == true) PromptPieces.closeCut(text) else null
             )
         }
     }
@@ -278,7 +290,11 @@ data class ConversationUpdate(
      * The messages pinned, on a whole list and whenever they change; null otherwise, and
      * always from a Mac that can't keep them.
      */
-    val pins: List<ConversationPin>? = null
+    val pins: List<ConversationPin>? = null,
+    /** The videos made of its answers, said as [pins] is. */
+    val videos: List<AnswerVideo>? = null,
+    /** Why none can be made, on a whole list from a Mac that can't make any. */
+    val videosOff: String? = null
 ) {
     /** Its conversation's key in the store, as [conversationKey]. */
     val key: String get() = conversationKey(id, agent)
@@ -298,7 +314,9 @@ data class ConversationUpdate(
             usage = o.obj("usage")?.let(ConversationUsage::parse),
             held = o.obj("held")?.let { ConversationHeld.parse(it) },
             mode = o.obj("mode")?.let(ConversationMode::parse),
-            pins = ConversationPin.list(o)
+            pins = ConversationPin.list(o),
+            videos = AnswerVideo.list(o),
+            videosOff = o.string("videosOff")
         )
     }
 }

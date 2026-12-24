@@ -3,6 +3,7 @@
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { ASK_TABS, FORM_TABS, wrappedTabs } from "./agentDialogForm";
+import { joinWrapped, rowWidth, WRAP_MARGIN, wrapped } from "./agentDialogWrap";
 
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
@@ -25,32 +26,8 @@ const LISTED = /^(?:[-*•]|\d{1,2}[.)])\s/;
 // How far up a dialog goes that has nothing drawn over it.
 const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
-// A row this close to the screen's width was wrapped by the CLI itself, so the
-// indented row under it carries on the same label rather than describing it.
-export const WRAP_MARGIN = 25;
 
 export const isBlank = (line: string) => line.trim() === "";
-
-/** How far short of the edge the CLI may break a row it wraps. */
-export const EDGE_SLACK = 6;
-
-/** Whether the CLI broke `row` off `above`: its first word wouldn't have fit. */
-function wrapped(above: string, row: string, cols: number): boolean {
-  return above.length + 1 + row.trim().split(/\s/, 1)[0].length > cols - EDGE_SLACK;
-}
-
-/** Whether `text`, in a label's column under a row `above` wide, carries that
- *  label on: its first word wouldn't have fit up there, and it starts no new
- *  label, each of which starts with a capital. */
-export function carriesOn(above: number, text: string, cols: number): boolean {
-  return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
-}
-
-/** Whether the CLI cut a word in two where `text` carries `label` on: whole, it
- *  wouldn't have fit in the `room` a row of the label has. */
-export function cutsWord(label: string, text: string, room: number): boolean {
-  return label.length - (label.lastIndexOf(" ") + 1) + text.split(/\s/, 1)[0].length > room - EDGE_SLACK;
-}
 
 /** The row over the dialog whose options start at `first`: the full-width rule
  *  or the "Ask" tabs Claude draws over one, over which it only says where its
@@ -112,26 +89,25 @@ export function readRemarks(lines: string[], first: number, cols: number): strin
       above = "";
       continue;
     }
-    const text = row.replace(GUTTER, "").trim();
-    if (above && remarks.length && wrapped(above, text, cols)) remarks[remarks.length - 1] += ` ${text}`;
-    else remarks.push(text);
+    if (above && remarks.length && wrapped(above, row, cols)) remarks.push(joinWrapped(remarks.pop()!, above, row, cols));
+    else remarks.push(row.replace(GUTTER, "").trim());
     above = row;
   }
   return remarks;
 }
 
-/** Rows of one question back into its text: a paragraph's rows joined by
- *  spaces, its paragraphs by newlines. */
-export function joinRows(rows: string[]): string {
-  const paragraphs: string[][] = [[]];
+/** Rows back into the paragraphs the CLI wrapped them from. */
+function joinRows(rows: string[], cols: number): string[] {
+  const paragraphs: string[] = [];
+  let above = "";
   for (const row of rows) {
-    if (row) paragraphs[paragraphs.length - 1].push(row);
-    else if (paragraphs[paragraphs.length - 1].length) paragraphs.push([]);
+    if (isBlank(row)) above = "";
+    else {
+      paragraphs.push(above ? joinWrapped(paragraphs.pop()!, above, row, cols) : row.replace(GUTTER, "").trim());
+      above = row;
+    }
   }
-  return paragraphs
-    .filter((paragraph) => paragraph.length)
-    .map((paragraph) => paragraph.join(" "))
-    .join("\n");
+  return paragraphs;
 }
 
 /** Rows of what the agent wrote back into its lines: only a row the CLI wrapped
@@ -141,8 +117,8 @@ function joinLines(rows: string[], cols: number): string {
   let above = "";
   for (const row of rows) {
     const text = row.replace(GUTTER, "");
-    if (above && text.trim() && !LISTED.test(text.trim()) && wrapped(above, text, cols)) {
-      lines[lines.length - 1] += ` ${text.trim()}`;
+    if (above && text.trim() && !LISTED.test(text.trim()) && wrapped(above, row, cols)) {
+      lines.push(joinWrapped(lines.pop()!, above, row, cols));
     } else if (text.trim()) {
       lines.push(GUTTER.test(row) ? text.trimEnd() : text.trim());
     }
@@ -178,7 +154,7 @@ function questionRows(body: string[], cols: number): [number, number] | null {
   const end = body.findIndex((row) => row.endsWith("?"));
   if (end < 0) return null;
   let start = end;
-  while (start > 0 && body[start - 1].length >= cols - WRAP_MARGIN) start--;
+  while (start > 0 && rowWidth(body[start - 1]) >= cols - WRAP_MARGIN) start--;
   return [start, end];
 }
 
@@ -204,16 +180,16 @@ export function splitAsked(body: string[], cols: number): Pick<AgentDialog, "que
 /** A dialog without numbers says what it is in its top row ("Claude wants to
  *  use Calculator"), and about it in the paragraphs under that, where a label
  *  and its value make a line of their own. */
-export function splitTitled(body: string[]): Pick<AgentDialog, "question" | "details" | "more"> {
+export function splitTitled(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
   const rows = body.flatMap((row) => {
     const parts = row.replace(GUTTER, "").trim().split(GAP);
-    return parts.length > 1 ? ["", parts.join(" "), ""] : parts;
+    return parts.length > 1 ? ["", parts.join(" "), ""] : [row];
   });
-  const top = rows.findIndex(Boolean);
+  const top = rows.findIndex((row) => !isBlank(row));
   if (top < 0) return { question: "", details: [] };
-  const details = joinRows(rows.slice(top + 1)).split("\n").filter(Boolean);
+  const details = joinRows(rows.slice(top + 1), cols);
   const more = details.slice(MAX_DETAILS);
-  return { question: rows[top], details: details.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+  return { question: rows[top].replace(GUTTER, "").trim(), details: details.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
 }
 
 /** Whether picking `option` says no to what the agent asked: the agent then

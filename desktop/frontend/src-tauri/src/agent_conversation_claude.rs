@@ -272,7 +272,7 @@ impl ClaudeParser {
 
     fn take_prompt(&mut self, record: &Value, body: Body) {
         self.drop_abandoned(record);
-        let compacted = self.compacted_since_turn();
+        let compacted = self.compacted_since_turn(is_compact(&body));
         self.stop_running();
         self.prompts.push(self.read);
         self.open_turn(record, body);
@@ -282,10 +282,16 @@ impl ClaudeParser {
     /// Claude writes a compaction before the /compact that asked for it, and an
     /// automatic one once the turn before it is over: either way it's the next
     /// prompt's, not part of the finished turn and the time it took. One right
-    /// after a prompt is that prompt's.
-    fn compacted_since_turn(&mut self) -> Vec<Item> {
+    /// after a prompt is that prompt's, unless a /compact comes next: a command
+    /// such as /context has no turn to compact.
+    fn compacted_since_turn(&mut self, by_hand: bool) -> Vec<Item> {
         let from = match self.items.iter().rposition(|item| !is_compaction(item)) {
-            Some(at) if opens_turn(&self.items[at]) => at + 2,
+            Some(at)
+                if opens_turn(&self.items[at])
+                    && (!by_hand || is_compact(&self.items[at].body)) =>
+            {
+                at + 2
+            }
             Some(at) => at + 1,
             None => 0,
         };
@@ -474,7 +480,7 @@ impl ClaudeParser {
         let Some(said) = background::summary(text) else {
             return;
         };
-        let compacted = self.compacted_since_turn();
+        let compacted = self.compacted_since_turn(false);
         self.stop_running();
         self.notice(record, NoticeKind::Background, &said);
         self.turn.started(self.items.len() - 1);
@@ -560,6 +566,11 @@ pub(crate) fn opens_turn(item: &Item) -> bool {
     )
 }
 
+/// A `/compact`, with or without what to keep.
+fn is_compact(body: &Body) -> bool {
+    matches!(body, Body::Prompt { text, .. } if text.split_whitespace().next() == Some("/compact"))
+}
+
 fn is_compaction(item: &Item) -> bool {
     matches!(
         item.body,
@@ -593,13 +604,7 @@ struct Said {
 
 impl Said {
     fn into_prompt(self) -> Body {
-        Body::Prompt {
-            text: capped(&self.text, PROMPT_CHARS),
-            images: self.images,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        }
+        Body::asked(&self.text, self.images)
     }
 }
 
@@ -610,6 +615,20 @@ fn from_person(record: &Value) -> bool {
         Some(kind) => kind == "human",
         None => true,
     }
+}
+
+/// What was asked in `record`, however long. One typed while the agent worked is
+/// an attachment, and one the CLI ran itself a system record. Of several passed on
+/// to an agent at once, the longest.
+pub(crate) fn asked(record: &Value) -> Option<String> {
+    let content = record
+        .pointer("/message/content")
+        .or_else(|| record.pointer("/attachment/prompt"))
+        .or_else(|| record.get("content"))?;
+    let passed = sidechain::passed(content)
+        .filter(|_| flag(record, "isSidechain"))
+        .and_then(|messages| messages.into_iter().map(|m| m.text).max_by_key(String::len));
+    passed.or_else(|| prompt(content).map(|said| said.text))
 }
 
 fn prompt(content: &Value) -> Option<Said> {

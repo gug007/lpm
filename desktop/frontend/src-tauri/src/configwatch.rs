@@ -14,7 +14,7 @@ use crate::rt::AppHandle;
 use crate::syncsurface::sync_global_dirs;
 use std::path::PathBuf;
 use std::sync::mpsc::{sync_channel, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
 
@@ -57,7 +57,7 @@ pub fn start(app: AppHandle) {
     // FSEvents delivers canonical absolute paths; canonicalize the root so
     // strip_prefix matches (mirrors git.rs).
     let root = std::fs::canonicalize(&lpm).unwrap_or(lpm);
-    let skill_roots = skill_roots();
+    let skill_roots = Arc::new(OnceLock::<Vec<PathBuf>>::new());
     let dirty = Arc::new(Mutex::new(Dirty::default()));
     let (tx, rx) = sync_channel::<()>(1);
 
@@ -72,7 +72,9 @@ pub fn start(app: AppHandle) {
         match notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             let Ok(ev) = res else { return };
             let mut d = fold_event(&cb_root, &ev);
-            d.skills |= touches_skills(&cb_skill_roots, &ev);
+            d.skills |= cb_skill_roots
+                .get()
+                .is_some_and(|roots| touches_skills(roots, &ev));
             if d.any() {
                 cb_dirty.lock().unwrap().merge(d);
                 let _ = tx.try_send(());
@@ -104,14 +106,23 @@ pub fn start(app: AppHandle) {
 
     // Skills sync without these watches too, on the next run, so one that can't be
     // armed costs a delay rather than the whole watcher.
-    for path in &skill_roots {
-        if let Err(e) = watcher.watch(path, RecursiveMode::Recursive) {
-            eprintln!(
-                "warning: config watcher could not watch {}: {e}",
-                path.display()
-            );
+    // On a thread of their own: where they are can take the login shell's word.
+    let watcher = Arc::new(Mutex::new(watcher));
+    let skills_watcher = watcher.clone();
+    std::thread::spawn(move || {
+        for path in skill_roots.get_or_init(self::skill_roots) {
+            let armed = skills_watcher
+                .lock()
+                .unwrap()
+                .watch(path, RecursiveMode::Recursive);
+            if let Err(e) = armed {
+                eprintln!(
+                    "warning: config watcher could not watch {}: {e}",
+                    path.display()
+                );
+            }
         }
-    }
+    });
 
     // Coalesce a burst (a peersync apply writes many files at once) into one emit
     // per category after ~500ms of quiet. The watcher is moved in so it lives as

@@ -10,6 +10,7 @@ pub(crate) mod peers;
 pub(crate) mod relay;
 pub(crate) mod relay_host;
 
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use approval::{LoginCard, Request, ASKING};
 use relay_host::{CODE_CMD, END_CMD, FILL_CMD};
@@ -39,7 +40,7 @@ pub fn cmd_agent_signin(
     peer: Option<u32>,
     w: &mut impl Write,
 ) -> std::io::Result<()> {
-    let reply = run(args, app, peer, w).unwrap_or_else(|e| json!({ "ok": false, "error": e }));
+    let reply = run(args, app, peer, w).unwrap_or_else(|e| e.reply());
     writeln!(w, "{reply}")
 }
 
@@ -48,7 +49,7 @@ fn run(
     app: &AppHandle,
     peer: Option<u32>,
     w: &mut impl Write,
-) -> Result<Value, String> {
+) -> Result<Value, Refusal> {
     let (_, options) = crate::socketsrv::parse_options(args);
     let ask: Ask = options
         .get("request")
@@ -56,10 +57,12 @@ fn run(
         .ok_or("usage: agent_signin --request-hex=<JSON>")?;
     let project = ask.project.trim().to_string();
     if project.is_empty() {
-        return Err("run this in a project's terminal, or name the project with --project".into());
+        return Err(Refusal::usage(
+            "run this in a project's terminal, or name the project with --project",
+        ));
     }
-    let info =
-        crate::config::spawn_info(&project).map_err(|_| format!("no project named {project}"))?;
+    let info = crate::config::spawn_info(&project)
+        .map_err(|_| Refusal::usage(format!("no project named {project}")))?;
     if info.is_remote {
         return Err(
             "an SSH project's agents have no agent browser on this computer to sign in to".into(),
@@ -73,7 +76,7 @@ fn run(
                 .into(),
         );
     }
-    let url = crate::agentbrowser::web_address(&ask.url)?;
+    let url = crate::agentbrowser::web_address(&ask.url).map_err(Refusal::usage)?;
     let site = site_of(&url);
     let who = crate::agentapprove::caller(app, peer, &ask.pane);
     let found = crate::logins::find(&project, &site);

@@ -43,9 +43,6 @@
 
     <!-- MemoryEditorSheet -->
     <string name="memory_editor_save">Save</string>
-    <string name="memory_editor_discard_title">Discard changes?</string>
-    <string name="memory_editor_discard">Discard</string>
-    <string name="memory_editor_keep_editing">Keep Editing</string>
     <string name="memory_editor_conflict_title">Session changed on your Mac</string>
     <string name="memory_editor_save_failed">Couldn\'t save session</string>
 

@@ -5,6 +5,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +58,8 @@ internal fun ConversationRoute(
     ) -> Unit = { text, _, _ -> onCompose(text) },
     onFocusComposer: () -> Unit = {},
     onSend: (String) -> Boolean = { false },
+    /** Closes what the agent has open in its terminal first. */
+    onCloseAndSend: (String) -> Boolean = { false },
     onReview: (String?) -> Unit = {},
     projectPath: (String) -> String? = { null },
     onFork: ((String) -> Unit)? = null,
@@ -179,6 +183,7 @@ internal fun ConversationRoute(
         onEditPrompt,
         onFocusComposer,
         onSend,
+        onCloseAndSend,
         onReview,
         projectPath,
         onShowTerminal,
@@ -208,11 +213,22 @@ internal fun ConversationRoute(
             onShowTerminal = onShowTerminal,
             onDontContinue = viewModel::dontContinue,
             onSend = onSend,
+            onCloseAndSend = onCloseAndSend,
             agent = agent,
             onRewind = if (canRewind) {
                 { item -> rewind.ask(items, item) }
             } else {
                 null
+            },
+            cut = { item ->
+                if (item.cut) {
+                    CutPrompt(viewModel.wholePrompt(held, item), item.closed) { quiet ->
+                        viewModel.readWholePrompt(item)
+                            ?: null.also { if (!quiet) undoModel.promptUnread() }
+                    }
+                } else {
+                    null
+                }
             },
             onUndoTurn = if (canUndo) undoModel::undo else null,
             undoChecking = { undoChecking.value },
@@ -278,20 +294,22 @@ internal fun ConversationRoute(
     val readPrefix = "${target.terminal}:"
     Column(modifier) {
         Box(Modifier.weight(1f)) {
-            CompositionLocalProvider(LocalListedAgents provides listed) {
-                ConversationScreen(
-                    state = state,
-                    background = background,
-                    actions = actions,
-                    meter = meterState,
-                    onReadUpTo = viewModel::markSeen,
-                    reading = follow,
-                    readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
-                        ?.removePrefix(readPrefix),
-                    reveal = reveal,
-                    pins = pinsModel.actions,
-                    onHoldTurns = viewModel::holdTurns
-                )
+            ConversationVideosHost(target, state, actions, slots) {
+                CompositionLocalProvider(LocalListedAgents provides listed) {
+                    ConversationScreen(
+                        state = state,
+                        background = background,
+                        actions = actions,
+                        meter = meterState,
+                        onReadUpTo = viewModel::markSeen,
+                        reading = follow,
+                        readingRow = follow?.source?.takeIf { it.startsWith(readPrefix) }
+                            ?.removePrefix(readPrefix),
+                        reveal = reveal,
+                        pins = pinsModel.actions,
+                        onHoldTurns = viewModel::holdTurns
+                    )
+                }
             }
             opened?.let { agent ->
                 ConversationAgentChat(
@@ -316,6 +334,8 @@ internal fun ConversationRoute(
                 )
             }
         }
+        val question = rememberClosingQuestion(state)
+        val asking = opened == null && asks(state, question)
         if (tray.isNotEmpty()) {
             val mainStep = remember(tray, state.working, state.items) {
                 val activity = WorkingActivity.of(state.items)
@@ -333,14 +353,18 @@ internal fun ConversationRoute(
                 onOpen = { id -> openAgent(id.takeIf { it != opened?.id }) },
                 onMain = { openAgent(null) },
                 onFold = viewModel::foldAgents,
-                modifier = Modifier.background(conversationSurface(background))
+                modifier = Modifier
+                    .background(conversationSurface(background))
+                    .trayRoom(asking)
+                    .verticalScroll(rememberScrollState())
             )
         }
         if (opened == null) {
             ConversationAskDock(
                 state,
                 actions,
-                Modifier.background(conversationSurface(background))
+                Modifier.background(conversationSurface(background)),
+                question
             )
         }
         slots.speechBar(conversationSurface(background))

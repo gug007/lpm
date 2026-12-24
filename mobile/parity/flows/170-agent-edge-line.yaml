@@ -30,7 +30,13 @@ tags: [demo, projects, agents]
     start: 50%, 85%
     end: 50%, 20%
     duration: 500
-- assertNotVisible: "storefront"
+# On a slow computer the agent may be asking by now: its question docks there instead
+# (252-ask-dock).
+- runFlow:
+    when:
+      notVisible: "Show storefront in the list"
+    commands:
+      - assertNotVisible: "storefront"
 - waitForAnimationToEnd:
     timeout: 1000
 - takeScreenshot: 2-agent-above

@@ -38,11 +38,14 @@ sealed interface WireSession {
             putNonEmpty("replaces", replaces)
         }
 
-    fun auth(deviceId: String, token: String, phoneId: String): String = frame("auth") {
-        put("deviceId", deviceId)
-        put("token", token)
-        put("phoneId", phoneId)
-    }
+    /** `away` for an app that isn't on screen, so the Mac keeps sending it alerts. */
+    fun auth(deviceId: String, token: String, phoneId: String, away: Boolean = false): String =
+        frame("auth") {
+            put("deviceId", deviceId)
+            put("token", token)
+            put("phoneId", phoneId)
+            if (away) put("active", false)
+        }
 
     /**
      * Sign in to the Mac and ask it to carry this connection to one of the machines
@@ -226,6 +229,7 @@ sealed interface WireSession {
         frame("agentDialog") {
             put("project", project)
             put("terminalId", terminalId)
+            put("aside", true)
             if (start) put("start", true)
         }
 

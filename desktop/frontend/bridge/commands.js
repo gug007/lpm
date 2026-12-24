@@ -115,6 +115,12 @@ export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whol
 export function AgentConversationPage(projectName, provider, sessionId, before, agent, until) {
   return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent, until });
 }
+export function AnswerVideoRemove(projectName, provider, sessionId, id) {
+  return invoke("answer_video_remove", { projectName, provider, sessionId, id });
+}
+export function AnswerVideoStart(projectName, provider, sessionId, item, depth) {
+  return invoke("answer_video_start", { projectName, provider, sessionId, item, depth });
+}
 export function AgentConversationPin(projectName, provider, sessionId, item, at, text) {
   return invoke("agent_conversation_pin", { projectName, provider, sessionId, item, at, text });
 }
@@ -977,6 +983,9 @@ export function RestartServices() {
 }
 export function IsTerminalRemote(id) {
   return invoke("is_terminal_remote", { id });
+}
+export function TerminalSignIn(id) {
+  return invoke("terminal_sign_in", { id });
 }
 export function TerminalExists(id) {
   return invoke("terminal_exists", { id });
@@ -2148,6 +2157,9 @@ export function PeerUninstallHost(slug, purgeData, sudoPassword) {
 }
 export function PeerRemove(slug) {
   return invoke("peer_remove", { slug });
+}
+export function TakePeerRemovals() {
+  return invoke("take_peer_removals");
 }
 export function PeerSetEnabled(slug, enabled) {
   return invoke("peer_set_enabled", { slug, enabled });

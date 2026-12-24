@@ -507,11 +507,14 @@
 {"at": 47700, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "again\r"}}
 {"at": 47800, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "again", "skip": 0, "restore": "conversation", "reqId": "r3"}}
 {"at": 47900, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "again", "skip": 0, "restore": "conversation", "stop": true, "reqId": "r4"}}
+{"at": 48000, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront"}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "main", "remote": ""}}
 {"at": 48000, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "fix/cart-badge", "remote": ""}}
+{"at": 48100, "frame": {"t": "answerVideo", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "depth": "steps", "reqId": "v-1"}}
 {"at": 48500, "frame": {"t": "gitCheckout", "project": "storefront", "branch": "release", "remote": "origin"}}
 {"at": 48600, "frame": {"t": "gitBranches", "project": "storefront"}}
 {"at": 48600, "frame": {"t": "git", "project": "storefront"}}
+{"at": 49000, "frame": {"t": "answerVideo", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/ask", "depth": "idea", "reqId": "v-2"}}
 {"at": 49000, "frame": {"t": "gitCreateBranch", "project": "storefront", "name": " feat/new thing "}}
 {"at": 49000, "frame": {"t": "gitCreateBranch", "project": "storefront", "name": ""}}
 {"at": 49000, "frame": {"t": "gitCreateBranch", "project": "storefront", "name": "main"}}
@@ -542,6 +545,7 @@
 {"at": 52500, "frame": {"t": "duplicate", "name": "nope"}}
 {"at": 52600, "frame": {"t": "duplicate", "name": "blog", "count": 1, "runMode": "action", "action": "new-post"}}
 {"at": 52600, "frame": {"t": "duplicateDefaults"}}
+{"at": 53000, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-2", "reqId": "v-3"}}
 {"at": 53000, "frame": {"t": "gitAutoState", "project": "storefront"}}
 {"at": 55000, "frame": {"t": "projects"}}
 {"at": 55000, "frame": {"t": "sidebar"}}
@@ -621,6 +625,7 @@
 {"at": 61000, "frame": {"t": "memory", "project": "storefront"}}
 {"at": 61000, "frame": {"t": "memoryDelete", "project": "storefront", "name": "cart-badge-bug"}}
 {"at": 61000, "frame": {"t": "memory", "project": "blog"}}
+{"at": 61500, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
 {"at": 61500, "frame": {"t": "memory", "project": "storefront"}}
 {"at": 61500, "frame": {"t": "notesCreateChat", "project": "storefront", "title": "  Launch  "}}
 {"at": 61500, "frame": {"t": "notesCreateChat", "project": "storefront", "title": "   "}}
@@ -628,6 +633,8 @@
 {"at": 61500, "frame": {"t": "notesAddMessage", "project": "storefront", "chatId": "chat-1", "text": "With file", "attachments": [{"data": "aGVsbG8=", "name": "a.txt", "mimeType": "text/plain"}]}}
 {"at": 61500, "frame": {"t": "notesAddMessage", "project": "storefront", "chatId": "chat-1", "text": "bad", "attachments": [{"data": "abc"}]}}
 {"at": 61500, "frame": {"t": "notesAddMessage", "project": "storefront", "chatId": "chat-x", "text": "bad chat"}}
+{"at": 61600, "frame": {"t": "fileChunk", "project": "storefront", "path": "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/why-checkout-checks-your-coupon-twice.mp4", "offset": 0, "length": 64, "reqId": "v-4"}}
+{"at": 61600, "frame": {"t": "fileChunk", "project": "storefront", "path": "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/frames/04-again.jpg", "offset": 0, "length": 64, "reqId": "v-5"}}
 {"at": 62500, "frame": {"t": "notesEditMessage", "project": "storefront", "id": "note-2", "text": "Edited mock note"}}
 {"at": 62500, "frame": {"t": "notesEditMessage", "project": "storefront", "id": "note-x", "text": "x"}}
 {"at": 62500, "frame": {"t": "notesDeleteMessage", "project": "storefront", "id": "note-3"}}

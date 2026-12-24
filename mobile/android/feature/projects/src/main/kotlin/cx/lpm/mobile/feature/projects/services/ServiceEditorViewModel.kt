@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 data class ServiceEditorUiState(
     val editing: Boolean = false,
     val draft: ServiceDraft = ServiceDraft(),
+    /** Changed since it opened: closing it asks first. */
+    val unsaved: Boolean = false,
     /** The project's other services: names it can't take, and what it may depend on. */
     val otherServices: List<String> = emptyList(),
     /**
@@ -67,26 +69,29 @@ class ServiceEditorViewModel @AssistedInject constructor(
     /** Where the form's secrets are kept, and keeping or picking one. */
     val secrets: EnvSecretStore? = session?.store()
     private val draft = MutableStateFlow(ServiceDraft())
-    private val seeded = MutableStateFlow(editingKey == null)
+
+    /** The form as it opened; null while an edited service's body is on its way. */
+    private val base = MutableStateFlow(ServiceDraft().takeIf { editingKey == null })
 
     // The done-token at the last Save/Delete; a higher one means that write landed.
     private var pendingToken: Int? = null
 
     val uiState: StateFlow<ServiceEditorUiState> = combine(
         draft,
-        seeded,
+        base,
         config?.state ?: flowOf(ProjectConfigState()),
         session?.store<ProjectsStore>()?.state ?: flowOf(null)
-    ) { d, isSeeded, c, p ->
+    ) { d, opened, c, p ->
         val all = p?.project(project)?.allServices.orEmpty()
         val services = all.map { it.name }
         ServiceEditorUiState(
             editing = editingKey != null,
             draft = d,
+            unsaved = opened != null && d != opened,
             otherServices = services.filter { it != savedOver(p?.project(project)) },
             runsOn = all.firstOrNull { it.name == editingKey && it.configPort != null }?.port,
             restartsNow = restartsNow(all),
-            loading = !isSeeded && c.serviceBodyError == null,
+            loading = opened == null && c.serviceBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             bodyError = c.serviceBodyError,
@@ -102,10 +107,10 @@ class ServiceEditorViewModel @AssistedInject constructor(
             store.state
                 .onEach { c ->
                     val body = c.serviceBody
-                    if (!seeded.value && !c.serviceBodyLoading && body != null) {
+                    if (base.value == null && !c.serviceBodyLoading && body != null) {
                         draft.value =
                             ServiceDraft.from(body, editingKey, restartsNow(allServices()))
-                        seeded.value = true
+                        base.value = draft.value
                         lookUpSecrets()
                     }
                 }

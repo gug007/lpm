@@ -70,10 +70,23 @@ class StatsFormatTest {
         assertEquals(0.83, cacheShare(t), 1e-9)
         assertEquals(0.0, reasoningShare(t), 1e-9)
         assertEquals(0.0, cacheShare(tokens()), 1e-9)
+        val written = t.copy(cachedInputTokens = 1_000, cacheCreationInputTokens = 170)
+        assertEquals(0.83, cacheShare(written), 1e-9)
         val days =
             listOf(UsageDaily("a", 1, 0, 5), UsageDaily("b", 0, 0, 9), UsageDaily("c", 9, 0, 9))
         assertEquals("b", mostActiveDay(days)?.date)
         assertNull(mostActiveDay(listOf(UsageDaily("a", 0, 0, 0))))
+    }
+
+    @Test
+    fun `a model counts once however fast it ran`() {
+        val t = tokens(input = 1)
+        val rows = listOf(
+            UsageBreakdown("claude-opus-5-5", "", 1, t, "claude", fast = false),
+            UsageBreakdown("claude-opus-5-5", "", 1, t, "claude", fast = true),
+            UsageBreakdown("gpt-6-astra", "", 1, t, "codex", fast = false)
+        )
+        assertEquals(2, distinctModelCount(rows))
     }
 
     @Test

@@ -16,7 +16,7 @@ extension AppModel {
     }
 
     func publishShareDirectory() {
-        guard !demoMode else { return }
+        guard !demoMode, savedMacs == .read else { return }
         let saved = Set(macs.filter { $0.via == nil }.compactMap(\.serverId))
         let before = ShareDirectory.load()
         let next = before.updating(shareDirectoryMac, keeping: saved, phoneId: Keychain.phoneId)
@@ -36,7 +36,7 @@ extension AppModel {
     /// the Mac turned down stays, with Retry on the notification saying so, and goes
     /// again only from there (`ShareInbox.retry`).
     func sendWaitingShares() {
-        guard !demoMode, !sendingShares else { return }
+        guard !demoMode, !sendingShares, readMacs() else { return }
         let now = Date()
         let waiting = ShareInbox.all().filter { share in
             guard share.failure != nil else { return true }

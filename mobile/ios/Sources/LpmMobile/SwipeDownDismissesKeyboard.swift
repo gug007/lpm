@@ -2,8 +2,12 @@ import SwiftUI
 import UIKit
 
 enum Keyboard {
+    /// Asks the windows, not the first responder: a menu that is still closing takes
+    /// what is sent to that one, and the keyboard stays.
     static func dismiss() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            scene.windows.forEach { $0.endEditing(true) }
+        }
     }
 }
 

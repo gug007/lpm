@@ -6,7 +6,8 @@ interface TerminalEndedBarProps {
   exitCode: number | null;
   // Absent where this window can't restart it (a tab on another Mac).
   onRestart?: () => void;
-  onClose: () => void;
+  // Absent on a pinned tab, which stays open until it's unpinned.
+  onClose?: () => void;
 }
 
 // Stands in for the composer once the terminal's process has ended: nothing
@@ -31,14 +32,16 @@ export function TerminalEndedBar({ targetLabel, exitCode, onRestart, onClose }: 
           Restart
         </button>
       )}
-      <button
-        type="button"
-        onClick={onClose}
-        className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-      >
-        <XIcon />
-        Close tab
-      </button>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+        >
+          <XIcon />
+          Close tab
+        </button>
+      )}
     </div>
   );
 }

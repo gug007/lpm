@@ -11,6 +11,7 @@ use crate::agentfiles;
 use crate::ignoredrun::{self, AgentCopy, Remote, Side};
 use crate::ignoredscan::FileRec;
 use crate::peerclient::{names_computer, take_computer, Computer, PeerClientHub};
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -61,14 +62,14 @@ impl End {
 
 /// `NAME:PATH` on another computer, or a path here. A one-letter prefix is a
 /// Windows drive, not a computer.
-fn parse_end(raw: &str, computers: &mut Vec<Computer>) -> Result<End, String> {
+fn parse_end(raw: &str, computers: &mut Vec<Computer>) -> Result<End, Refusal> {
     let Some((prefix, path)) = raw.split_once(':') else {
         return Ok(End::Here(raw.to_string()));
     };
     if !names_computer(prefix) {
         return Ok(End::Here(raw.to_string()));
     }
-    let computer = take_computer(prefix, computers)?;
+    let computer = take_computer(prefix, computers).map_err(Refusal::usage)?;
     Ok(End::There(computer, path.to_string()))
 }
 
@@ -227,27 +228,30 @@ struct Plan<'h> {
 }
 
 /// Which computer the copy reaches, and whether it pulls from it.
-fn target(src: &End, dst: &End) -> Result<(String, String, bool), String> {
+fn target(src: &End, dst: &End) -> Result<(String, String, bool), Refusal> {
     let (computer, pulling) = match (src, dst) {
         (End::There(c, _), End::Here(_)) => (c, true),
         (End::Here(_), End::There(c, _)) => (c, false),
         (End::Here(_), End::Here(_)) => {
-            return Err("one side must be another computer, written NAME:PATH".into())
+            return Err(Refusal::usage(
+                "one side must be another computer, written NAME:PATH",
+            ))
         }
         (End::There(..), End::There(..)) => {
-            return Err(
-                "copy between two other computers through this one: first here, then on".into(),
-            )
+            return Err(Refusal::usage(
+                "copy between two other computers through this one: first here, then on",
+            ))
         }
     };
     if !computer.connected {
-        return Err(format!("{} isn't connected right now", computer.name));
+        return Err(format!("{} isn't connected right now", computer.name).into());
     }
     if !computer.supported {
         return Err(format!(
             "{} needs a newer lpm for agents to copy files",
             computer.name
-        ));
+        )
+        .into());
     }
     if computer.policy.allows(!pulling).is_err() {
         let what = if pulling {
@@ -259,13 +263,14 @@ fn target(src: &End, dst: &End) -> Result<(String, String, bool), String> {
             "agents here can't {what} {} yet. In lpm, open Settings → Connections → {} and set \
              what this computer's agents may copy",
             computer.name, computer.name
-        ));
+        )
+        .into());
     }
     Ok((computer.slug.clone(), computer.name.clone(), pulling))
 }
 
 impl<'h> Plan<'h> {
-    fn new(hub: &'h PeerClientHub, ask: &Ask) -> Result<Plan<'h>, String> {
+    fn new(hub: &'h PeerClientHub, ask: &Ask) -> Result<Plan<'h>, Refusal> {
         let mut computers = crate::peerclient::computers(hub);
         let src_end = parse_end(&ask.src, &mut computers)?;
         let dst_end = parse_end(&ask.dst, &mut computers)?;
@@ -277,7 +282,10 @@ impl<'h> Plan<'h> {
         let src = spot(&src_end, false)?;
         let dst = spot(&dst_end, true)?;
         if !src.exists {
-            return Err(format!("{} isn't there", src_end.label(&src.path)));
+            return Err(Refusal::usage(format!(
+                "{} isn't there",
+                src_end.label(&src.path)
+            )));
         }
         let base = landing(&src, &dst, dst_end.raw())?;
         if base.is_empty() {
@@ -299,7 +307,7 @@ impl<'h> Plan<'h> {
         };
         plan.files = plan.side(true).files(&source_paths(&plan.src))?;
         if plan.files.is_empty() {
-            return Err(format!("{} holds no files to copy", plan.from()));
+            return Err(format!("{} holds no files to copy", plan.from()).into());
         }
         let placed: HashSet<String> = plan.files.iter().map(|f| plan.place(&f.path)).collect();
         plan.existing = plan
@@ -314,7 +322,8 @@ impl<'h> Plan<'h> {
                 "{} already there; --force replaces {}",
                 agentapprove::count(plan.existing as u64),
                 if plan.existing == 1 { "it" } else { "them" }
-            ));
+            )
+            .into());
         }
         plan.sensitive = plan.sensitive_paths();
         Ok(plan)
@@ -464,7 +473,7 @@ pub fn cmd_agent_cp(
     peer: Option<u32>,
     w: &mut impl Write,
 ) -> std::io::Result<()> {
-    let reply = run(args, app, peer, w).unwrap_or_else(|e| json!({ "ok": false, "error": e }));
+    let reply = run(args, app, peer, w).unwrap_or_else(|e| e.reply());
     writeln!(w, "{reply}")
 }
 
@@ -485,7 +494,7 @@ fn run(
     app: &AppHandle,
     peer: Option<u32>,
     w: &mut impl Write,
-) -> Result<Value, String> {
+) -> Result<Value, Refusal> {
     let (_, options) = crate::socketsrv::parse_options(args);
     let ask: Ask = options
         .get("request")
@@ -495,7 +504,7 @@ fn run(
     let plan = Plan::new(state.inner(), &ask)?;
     let who = agentapprove::caller(app, peer, &ask.pane);
     approve(app, w, &plan, &who, &ask.project)?;
-    copy(&plan, w, &who, &ask.project)
+    Ok(copy(&plan, w, &who, &ask.project)?)
 }
 
 #[cfg(test)]

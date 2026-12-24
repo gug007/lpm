@@ -91,6 +91,27 @@ describe("reifyTreeWithFreshPtys", () => {
     expect(pane.tabs.map((t) => [t.id, t.agentReports])).toEqual([["demo-41", true], ["demo-50", undefined]]);
   });
 
+  // Nothing else says which conversation an OpenCode tab runs until its agent
+  // reports again, at the next prompt.
+  it("keeps the conversation a terminal's agent reported for as long as it runs", async () => {
+    const agentSession = { provider: "opencode" as const, sessionId: "ses_1" };
+    const saved = treeToPersisted({
+      kind: "leaf",
+      id: "pane",
+      activeTabIdx: 0,
+      tabs: [{ id: "demo-41", label: "OpenCode", resumeCmd: "opencode --session ses_1", agentSession }],
+    });
+
+    h.adoptTerminal.mockResolvedValue(true);
+    const kept = asLeaf(await reifyTreeWithFreshPtys(saved, "demo", []));
+    expect(kept.tabs[0].agentSession).toEqual(agentSession);
+
+    h.adoptTerminal.mockResolvedValue(false);
+    h.startTerminal.mockResolvedValue("demo-50");
+    const relaunched = asLeaf(await reifyTreeWithFreshPtys(saved, "demo", []));
+    expect(relaunched.tabs[0].agentSession).toBeUndefined();
+  });
+
   it("marks a tab whose agent nothing brings back, unless its terminal was kept", async () => {
     h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
     h.startTerminal.mockResolvedValue("demo-50");

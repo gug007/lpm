@@ -4,8 +4,9 @@
 // serde_norway writes configs.
 use crate::adopt::{self, AdoptedProject};
 use crate::config;
+use crate::copy_git;
 use crate::copy_prune::{copied_whole, Prune};
-use crate::copy_pull;
+use crate::copy_pull::{self, Pull};
 use crate::copy_scripts::{self, Cleanup};
 use crate::copy_worktrees;
 use crate::copyports_app::with_free_slot;
@@ -478,7 +479,7 @@ fn clone_args() -> &'static [&'static str] {
 }
 
 #[cfg(unix)]
-fn cp_c_r(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn cp_c_r(from: &Path, to: &Path) -> Result<(), String> {
     let out = crate::osproc::command("/bin/cp")
         .args(clone_args())
         .arg(from)
@@ -496,14 +497,19 @@ fn cp_c_r(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn cp_c_r(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn cp_c_r(from: &Path, to: &Path) -> Result<(), String> {
     copy_entry(from, to, (from, to))
 }
 
 /// One entry of a duplicate. `roots` are the whole source and copy: on Windows a
 /// junction anywhere in the entry that points into the source project (pnpm's
 /// node_modules, workspace links) is pointed at the same place in the copy.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+fn copy_entry(from: &Path, to: &Path, _roots: (&Path, &Path)) -> Result<(), String> {
+    crate::dirclone::copy(from, to)
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn copy_entry(from: &Path, to: &Path, _roots: (&Path, &Path)) -> Result<(), String> {
     cp_c_r(from, to)
 }
@@ -513,12 +519,24 @@ fn copy_entry(from: &Path, to: &Path, roots: (&Path, &Path)) -> Result<(), Strin
     crate::treecopy::copy(from, to, roots).map_err(|e| format!("clone copy failed: {e}"))
 }
 
-/// macOS APFS copy-on-write clone (kernel falls back to a full copy off-APFS).
-/// Recurses only into dirs holding something prunable, so the rest is cloned whole
-/// in one `cp -c -R` and keeps COW. Caches are pruned at every depth outside
-/// installed packages, and node_modules when `prune` says so.
-fn cp_clone(src: &Path, dst: &Path, prune: &Prune) -> Result<(), String> {
-    clone_pruned(src, dst, prune, (src, dst))
+/// macOS APFS copy-on-write clone (a full copy off APFS). Recurses only into dirs
+/// holding something prunable, so the rest is cloned whole and keeps COW. Caches
+/// are pruned at every depth outside installed packages, and node_modules when
+/// `prune` says so. The project's own `.git` goes first, and `with_git` runs once
+/// it's there; one that is a link to elsewhere is copied with the rest.
+fn cp_clone(src: &Path, dst: &Path, prune: &Prune, with_git: impl FnOnce()) -> Result<(), String> {
+    let git = src.join(".git");
+    create_copy_dir(dst)?;
+    let first = std::fs::symlink_metadata(&git).is_ok_and(|m| m.is_dir());
+    if first {
+        copy_entry(&git, &dst.join(".git"), (src, dst))?;
+        with_git();
+    }
+    clone_entries(src, dst, prune, (src, dst), first.then_some(&git))
+}
+
+fn create_copy_dir(dst: &Path) -> Result<(), String> {
+    std::fs::create_dir(dst).map_err(|e| format!("create duplicate dir failed: {e}"))
 }
 
 fn clone_pruned(
@@ -527,13 +545,23 @@ fn clone_pruned(
     prune: &Prune,
     roots: (&Path, &Path),
 ) -> Result<(), String> {
-    std::fs::create_dir(dst).map_err(|e| format!("create duplicate dir failed: {e}"))?;
+    create_copy_dir(dst)?;
+    clone_entries(src, dst, prune, roots, None)
+}
+
+fn clone_entries(
+    src: &Path,
+    dst: &Path,
+    prune: &Prune,
+    roots: (&Path, &Path),
+    copied: Option<&PathBuf>,
+) -> Result<(), String> {
     for entry in std::fs::read_dir(src).map_err(|e| format!("read source failed: {e}"))? {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name();
         let from = entry.path();
         let kind = entry.file_type().map_err(|e| e.to_string())?;
-        if prune.skips(&from, kind) {
+        if copied == Some(&from) || prune.skips(&from, kind) {
             continue;
         }
         let to = dst.join(&name);
@@ -868,10 +896,9 @@ pub(crate) fn run_duplicate(
     reinstall_deps: bool,
     pull_latest: bool,
 ) -> Result<Option<String>, String> {
-    copy_folder(plan, exclude_uncommitted, reinstall_deps)?;
-    let behind = pull_latest
-        .then(|| copy_pull::pull_latest(&plan.new_root))
-        .flatten();
+    let _awake = crate::appnap::hold();
+    let pull = copy_and_fetch(plan, exclude_uncommitted, reinstall_deps, pull_latest)?;
+    let behind = pull.and_then(Pull::finish);
     if let Some(why) = &behind {
         copy_pull::report(app, &plan.original, why);
     }
@@ -890,28 +917,49 @@ pub(crate) fn copy_folder(
     exclude_uncommitted: bool,
     skip_node_modules: bool,
 ) -> Result<(), String> {
-    let new_root = &plan.new_root;
-    if is_linked_checkout(plan.source_root()) {
+    copy_and_fetch(plan, exclude_uncommitted, skip_node_modules, false).map(drop)
+}
+
+/// `copy_folder`, with the newest commits already on their way when `fetch`.
+fn copy_and_fetch(
+    plan: &DuplicatePlan,
+    exclude_uncommitted: bool,
+    skip_node_modules: bool,
+    fetch: bool,
+) -> Result<Option<Pull>, String> {
+    let (source, new_root) = (plan.source_root(), &plan.new_root);
+    if is_linked_checkout(source) {
         return Err(
             "This project is a linked Git checkout. Choose Git worktree mode to duplicate it."
                 .into(),
         );
     }
 
-    let prune = Prune::of(plan.source_root(), skip_node_modules);
-    if let Err(e) = cp_clone(plan.source_root(), new_root, &prune) {
-        let _ = std::fs::remove_dir_all(new_root);
+    let prune = Prune::of(source, skip_node_modules);
+    let mut pull = None;
+    let with_git = || {
+        // Before the fetch, whose own locks have to stay.
+        copy_git::settle(source, new_root, &[source.to_path_buf()]);
+        pull = fetch.then(|| copy_pull::begin(new_root)).flatten();
+    };
+    let copied = cp_clone(source, new_root, &prune, with_git).and_then(|()| {
+        let nested: Vec<_> = prune.repos().iter().filter(|r| *r != source).collect();
+        copy_git::settle(source, new_root, &nested);
+        copy_git::take_in(new_root);
+        if exclude_uncommitted {
+            strip_uncommitted(new_root)?;
+        }
+        Ok(())
+    });
+    if let Err(e) = copied {
+        drop(pull);
+        crate::copy_discard::discard(new_root);
         return Err(e);
     }
-    crate::copy_git::settle(plan.source_root(), new_root, prune.repos());
-
-    if exclude_uncommitted {
-        if let Err(e) = strip_uncommitted(new_root) {
-            let _ = std::fs::remove_dir_all(new_root);
-            return Err(e);
-        }
+    if fetch && pull.is_none() {
+        pull = copy_pull::begin(new_root);
     }
-    Ok(())
+    Ok(pull)
 }
 
 /// Gets a copy whose config is written ready to work in. Claude Code's trust in
@@ -934,9 +982,7 @@ fn open_copy(
     let _ = app.emit("projects-changed", ());
 
     if reinstall_deps {
-        if let Some(pm) = crate::detect::package_manager_of(new_root) {
-            run_install(new_root, pm)?;
-        }
+        crate::copy_reinstall::install_as_in(plan.source_root(), new_root)?;
     }
     if runs_scripts {
         copy_scripts::set_up(&plan.original, &plan.new_name, new_root)?;
@@ -967,7 +1013,7 @@ pub(crate) fn settle_copy(
         })
     });
     if let Err(e) = write {
-        let _ = std::fs::remove_dir_all(new_root);
+        crate::copy_discard::discard(new_root);
         return Err(e);
     }
     open_copy(app, plan, trusted, reinstall_deps)
@@ -2033,7 +2079,7 @@ mod tests {
         let src = tmp.path().join("src");
         make_src(&src);
         let prune = Prune::of(&src, skip_node_modules);
-        cp_clone(&src, &tmp.path().join("dst"), &prune).unwrap();
+        cp_clone(&src, &tmp.path().join("dst"), &prune, || ()).unwrap();
         tmp
     }
 
@@ -2156,6 +2202,90 @@ mod tests {
         assert!(crosses_volumes(&std::io::Error::from_raw_os_error(
             libc::EXDEV
         )));
+    }
+
+    fn repository(root: &Path, files: &[&str]) {
+        for file in files {
+            write_file(&root.join(file), "one");
+        }
+        for args in [
+            &["init", "--quiet", "-b", "main"][..],
+            &["config", "user.email", "test@example.com"],
+            &["config", "user.name", "Test"],
+            &["add", "."],
+            &["commit", "--quiet", "-m", "initial"],
+        ] {
+            git_in(root, args).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_copy_drops_uncommitted_work_and_leaves_the_rest_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        repository(&src, &["edited", "lib/same"]);
+        write_file(&src.join("edited"), "two");
+        write_file(&src.join("new"), "new");
+        cp_clone(&src, &dst, &Prune::of(&src, false), || ()).unwrap();
+        #[cfg(target_os = "macos")]
+        let id = |path: PathBuf| std::os::unix::fs::MetadataExt::ino(&path.metadata().unwrap());
+        #[cfg(target_os = "macos")]
+        let before = id(dst.join("lib/same"));
+
+        copy_git::take_in(&dst);
+        strip_uncommitted(&dst).unwrap();
+
+        let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
+        assert_eq!(read(dst.join("edited")), "one", "same size, other text");
+        assert!(!dst.join("new").exists());
+        assert_eq!(
+            read(src.join("edited")),
+            "two",
+            "the original keeps its work"
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(id(dst.join("lib/same")), before, "written again");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_that_cant_be_made_ends_its_fetch_and_leaves_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } == 0 {
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        repository(&src, &["a", "locked/b"]);
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/a.git", silent.local_addr().unwrap());
+        for args in [
+            &["remote", "add", "origin", &url][..],
+            &["update-ref", "refs/remotes/origin/main", "HEAD"],
+            &["branch", "--quiet", "--set-upstream-to=origin/main"],
+        ] {
+            git_in(&src, args).unwrap();
+        }
+        let lock = |mode| {
+            let mode = std::fs::Permissions::from_mode(mode);
+            std::fs::set_permissions(src.join("locked"), mode).unwrap();
+        };
+        let plan = DuplicatePlan {
+            src_root: src.to_string_lossy().into_owned(),
+            original: "src".into(),
+            new_name: "dst".into(),
+            new_root: tmp.path().join("dst"),
+            runs_scripts: false,
+        };
+        assert!(copy_pull::begin(&src).is_some(), "there is a fetch to end");
+
+        lock(0o000);
+        let started = std::time::Instant::now();
+        let made = copy_and_fetch(&plan, true, false, true);
+        lock(0o755);
+        assert!(made.is_err());
+        assert!(!plan.new_root.exists());
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
 
     #[test]

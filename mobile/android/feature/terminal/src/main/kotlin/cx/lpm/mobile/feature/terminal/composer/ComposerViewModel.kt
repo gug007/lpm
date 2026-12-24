@@ -149,6 +149,7 @@ class ComposerViewModel @AssistedInject constructor(
         viewModelScope,
         prefill = ::replaceText,
         warn = { warning.value = it },
+        settle = ::settleSent,
         onSent = { body ->
             noteSent(body)
             historyPicks.dismiss()
@@ -406,6 +407,13 @@ class ComposerViewModel @AssistedInject constructor(
         if (input.text.toString() != text) input.setTextAndPlaceCursorAtEnd(text)
     }
 
+    /** A message left the field a moment after its Send; what was typed since stays. */
+    private fun settleSent(sent: SentDraft) {
+        pushInput(input.text.toString())
+        store?.afterSend(sent)
+        showStoreText()
+    }
+
     private fun sendAs(
         onSend: ((String) -> Unit)?,
         reply: AskReply,
@@ -435,7 +443,7 @@ class ComposerViewModel @AssistedInject constructor(
         if (dictation.state.value.isActive(dictationOwner)) return false
         pushInput(input.text.toString())
         val composer = store?.current ?: return false
-        return askAnswer.send(composer.sendState, composer.activeTab.id, approve)
+        return askAnswer.send(composer.sendState, composer.activeTab, approve)
     }
 
     /** Puts the answer away; what's written stays. */
@@ -465,7 +473,7 @@ class ComposerViewModel @AssistedInject constructor(
         if (reply is AskReply.Answer && composer != null &&
             (state is SendState.Ready || state is SendState.DroppedFailures)
         ) {
-            return askAnswer.sendToQuestion(reply.target, state, composer.activeTab.id)
+            return askAnswer.sendToQuestion(reply.target, state, composer.activeTab)
         }
         return when (state) {
             SendState.Empty ->
@@ -528,11 +536,16 @@ class ComposerViewModel @AssistedInject constructor(
         ) {
             return false
         }
+        retireSent()
+        return true
+    }
+
+    /** The prompt went out, so it leaves the field. */
+    private fun retireSent() {
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
         dictation.noteSent()
-        return true
     }
 
     /** A reply from the key bar goes out as Send would send it, and leaves the draft be. */
@@ -635,9 +648,19 @@ class ComposerViewModel @AssistedInject constructor(
 
     fun retryWaiting(id: String) = waiting.retry(id)
 
-    /** Text straight into the terminal, leaving the tab alone ("Send now", the duplicates' first copy). */
+    /** Text straight into the terminal, leaving the tab alone ("Send now"). */
     fun sendRaw(text: String, onSend: ((String) -> Unit)? = null) {
         if (text.isNotBlank()) dispatch(text, onSend, waits = false)
+    }
+
+    /** The duplicates' first copy: this terminal runs the prompt too, and it leaves the field once sent. */
+    fun sendFirstCopy(text: String) {
+        val todo = store?.current?.activeTab?.todo
+        if (text.isNotBlank() &&
+            dispatch(text, onSend = null, waits = false, todo = todo)
+        ) {
+            retireSent()
+        }
     }
 
     /** Counts a sent message that runs one of the agent's commands; an lpm skill counts on expanding. */

@@ -15,6 +15,9 @@ internal interface TerminalSurface {
 
     fun blurInput()
 
+    /** Closes the keyboard if it is typing into the terminal. */
+    fun dropInput()
+
     fun pause()
 
     fun resume()
@@ -93,6 +96,10 @@ internal class TerminalPage private constructor(val view: TerminalInputWebView) 
         view.context.getSystemService(
             InputMethodManager::class.java
         )?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    override fun dropInput() {
+        if (view.hasFocus()) blurInput()
     }
 
     override fun pause() = view.onPause()

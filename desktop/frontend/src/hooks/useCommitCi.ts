@@ -41,7 +41,7 @@ export function useCommitCi(projectPath: string): CommitCiStates {
     },
     [load],
   );
-  useGitChanged(projectPath, onGitChanged);
+  useGitChanged(projectPath, onGitChanged, true, { catchUp: false });
   useEffect(
     () => () => {
       if (delayed.current) clearTimeout(delayed.current);

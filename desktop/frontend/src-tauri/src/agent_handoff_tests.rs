@@ -12,13 +12,7 @@ fn item(id: &str, body: Body) -> Item {
 fn prompt(id: &str, text: &str) -> Item {
     item(
         id,
-        Body::Prompt {
-            text: text.into(),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        Body::asked(text, 0),
     )
 }
 

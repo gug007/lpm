@@ -277,5 +277,6 @@ class FileFetch internal constructor(
         private const val MAX_STALLS = 2
         private const val CHANGED = "The file changed while it was loading."
         internal const val UNREADABLE = "Couldn't read the file."
+        internal const val GONE = "Disconnected from the Mac this file is on."
     }
 }

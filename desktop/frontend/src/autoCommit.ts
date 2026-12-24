@@ -42,7 +42,7 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
   const id = toast.loading(title, { id: opts.id, description: writing, progress: { step: 0, steps } });
   try {
     const msg = (await generate(opts.retry))?.trim();
-    if (!msg) throw new Error("empty commit message");
+    if (!msg) throw new Error("AI sent back no commit message. Try again.");
     toast.loading(title, { id, description: "Committing", progress: { step: 1, steps } });
     const failure = await commitChecked({
       cwd: projectPath,

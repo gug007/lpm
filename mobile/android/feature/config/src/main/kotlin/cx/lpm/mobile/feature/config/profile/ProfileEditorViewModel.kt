@@ -32,6 +32,8 @@ data class ProfileEditorUiState(
     /** The project's services in its own order, each one a row to pick. */
     val services: List<String> = emptyList(),
     val selected: List<String> = emptyList(),
+    /** Changed since it opened: closing it asks first. */
+    val unsaved: Boolean = false,
     /** Names the profile can't take. */
     val otherProfiles: List<String> = emptyList(),
     val saving: Boolean = false,
@@ -64,6 +66,9 @@ class ProfileEditorViewModel @AssistedInject constructor(
     private val config: ProjectConfigStore? = session?.store()
     private val name = MutableStateFlow("")
     private val selected = MutableStateFlow(emptyList<String>())
+
+    /** The name and services it opened with. */
+    private val base = MutableStateFlow("" to emptySet<String>())
     private val live = session?.store<ProjectsStore>()?.state?.map { it.project(project) }
         ?: flowOf(null)
 
@@ -73,14 +78,16 @@ class ProfileEditorViewModel @AssistedInject constructor(
     val uiState: StateFlow<ProfileEditorUiState> = combine(
         name,
         selected,
+        base,
         live,
         config?.state ?: flowOf(ProjectConfigState())
-    ) { n, picked, p, c ->
+    ) { n, picked, opened, p, c ->
         ProfileEditorUiState(
             editing = editingName != null,
             name = n,
             services = p.serviceNames(),
             selected = picked,
+            unsaved = n to picked.toSet() != opened,
             otherProfiles = p?.profiles.orEmpty().map { it.name }.filter { it != editingName },
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
@@ -95,6 +102,7 @@ class ProfileEditorViewModel @AssistedInject constructor(
                 val profile = p.profiles.firstOrNull { it.name == editingName } ?: return@launch
                 name.value = profile.name
                 selected.value = p.serviceNames().filter { it in profile.services }
+                base.value = name.value to selected.value.toSet()
             }
         }
     }

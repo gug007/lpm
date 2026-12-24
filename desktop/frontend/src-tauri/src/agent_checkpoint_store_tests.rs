@@ -23,7 +23,9 @@ pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
         taken: at + 300,
         start: snap(&format!("{id}s")),
         end: None,
+        ended: None,
         files: Some(2),
+        theirs: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
@@ -36,13 +38,7 @@ fn prompt(id: &str, at: i64) -> Item {
     Item {
         id: id.into(),
         at: Some(at),
-        body: Body::Prompt {
-            text: format!("prompt {id}"),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        body: Body::asked(&format!("prompt {id}"), 0),
     }
 }
 
@@ -146,7 +142,11 @@ fn a_turn_that_changed_nothing_or_was_undone_is_not_offered() {
     assert!(matched_ids(&[undone], &items).is_empty());
     let mut running = turn("t1", "claude/s", 10_000);
     running.files = None;
-    assert_eq!(matched_ids(&[running], &items), vec![(0, "t1")]);
+    assert!(matched_ids(&[running.clone()], &items).is_empty());
+    let read = vec![prompt("p1", 10_000), tool("r1", What::Read, 11_000)];
+    assert!(matched_ids(&[running.clone()], &read).is_empty());
+    let edited = vec![prompt("p1", 10_000), tool("e1", What::Edit, 11_000)];
+    assert_eq!(matched_ids(&[running], &edited), vec![(0, "t1")]);
 }
 
 #[test]
@@ -208,4 +208,20 @@ fn a_turn_nothing_said_the_end_of_is_closed_once() {
     assert_eq!(open(&records, 300, true).as_deref(), Some("2"));
     records[1].stopped = false;
     assert_eq!(open(&records, 300, true), None);
+}
+
+#[test]
+fn a_closing_terminal_names_the_agents_with_a_turn_still_open() {
+    let mut ended = turn("1", "s", 100);
+    ended.end = Some(snap("1e"));
+    ended.key = "claude_code_ended".into();
+    let mut elsewhere = turn("2", "s", 200);
+    elsewhere.pane = "pane-2".into();
+    elsewhere.key = "claude_code_elsewhere".into();
+    let mut safety = turn("3", "s", 300);
+    safety.safety = true;
+    safety.key = "claude_code_safety".into();
+    let records = [ended, elsewhere, safety, turn("4", "s", 400)];
+    let named: Vec<_> = agents_on(&records, "pane-1").into_iter().collect();
+    assert_eq!(named, [("proj".to_string(), "claude_code_s".to_string())]);
 }

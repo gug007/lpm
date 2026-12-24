@@ -35,7 +35,7 @@ struct ProjectTabsSection: View {
                         TabMoveToMenu(term: t)
                         ShareTabButton(term: t, sharing: $sharing)
                         KeepTabOpenButton(term: t)
-                        closeButton(t)
+                        if t.closable { closeButton(t) }
                         CloseOtherTabsButton(term: t, closingOthers: $closingOthers)
                     }
                     .compactRow()
@@ -47,12 +47,14 @@ struct ProjectTabsSection: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         // Not a destructive role: the list removes the row itself,
                         // and Undo puts it back.
-                        Button {
-                            close(t)
-                        } label: {
-                            Label("Close", systemImage: "xmark")
+                        if t.closable {
+                            Button {
+                                close(t)
+                            } label: {
+                                Label("Close", systemImage: "xmark")
+                            }
+                            .tint(.red)
                         }
-                        .tint(.red)
                         renameButton(t).tint(.gray)
                     }
             }

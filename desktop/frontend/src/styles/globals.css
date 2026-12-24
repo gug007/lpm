@@ -386,6 +386,12 @@ body {
   background: var(--accent-red);
 }
 
+/* Fades in without moving: scrolled away from, the question's own row is right
+   behind it. */
+.sidebar-ask-dock {
+  animation: sidebar-edge-in 160ms ease-out;
+}
+
 @keyframes sidebar-edge-in {
   from {
     opacity: 0;
@@ -401,6 +407,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sidebar-waiting,
   .sidebar-edge,
+  .sidebar-ask-dock,
   .sidebar-edge-run,
   .sidebar-edge-working::before {
     animation: none;

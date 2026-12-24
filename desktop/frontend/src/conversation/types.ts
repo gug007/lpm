@@ -3,6 +3,7 @@
 
 import type { GalleryChapter } from "../gallery/galleryModel";
 import type { TokenUsage } from "../types";
+import type { AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 
 export type ToolWhat = "read" | "search" | "edit" | "run" | "other" | "think";
@@ -37,6 +38,8 @@ export interface PromptOrigin {
 export interface PromptItem extends Entry {
   kind: "prompt";
   text: string;
+  /** `text` is only its start: useWholePrompt.ts reads the rest. */
+  cut?: true;
   images?: number;
   turn?: TurnStats;
   origin?: PromptOrigin;
@@ -179,6 +182,9 @@ export interface ConversationFrame {
   usage?: ConversationUsage;
   /** The pinned messages, with a whole list and as they change; never from a host that keeps none. */
   pins?: ChatPin[];
+  /** The videos made of its answers, sent like the pins, and why none can be made; neither from a host that makes none. */
+  videos?: AnswerVideo[];
+  videosOff?: string;
 }
 
 export interface ConversationPage {

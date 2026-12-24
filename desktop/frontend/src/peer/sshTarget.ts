@@ -49,22 +49,18 @@ function parseDestination(destination: string): Omit<SshTarget, "key"> | null {
 
   const at = destination.lastIndexOf("@");
   const user = at === -1 ? "" : destination.slice(0, at);
-  let host = at === -1 ? destination : destination.slice(at + 1);
+  const host = at === -1 ? destination : destination.slice(at + 1);
   if (at !== -1 && !user) return null;
 
-  let port = 0;
-  // Only a trailing `:digits` is a port. An IPv6 literal has colons throughout,
-  // so anything else colon-bearing is left alone for ssh to interpret.
-  const colon = host.lastIndexOf(":");
-  if (colon > 0 && /^\d+$/.test(host.slice(colon + 1))) {
-    const parsed = parsePort(host.slice(colon + 1));
-    if (!parsed) return null;
-    port = parsed;
-    host = host.slice(0, colon);
-  }
-  if (!host) return null;
+  // One colon splits off a port. An IPv6 address has several and ends in digits
+  // that aren't one, so its port needs brackets around the address, which ssh
+  // itself doesn't take.
+  const [, address = host, portText] =
+    /^\[([^[\]]+)\](?::(\d+))?$/.exec(host) ?? /^([^:]+):(\d+)$/.exec(host) ?? [];
+  const port = portText ? parsePort(portText) : 0;
+  if (!address || port === null) return null;
 
-  return { host, user, port };
+  return { host: address, user, port };
 }
 
 function parsePort(text: string): number | null {

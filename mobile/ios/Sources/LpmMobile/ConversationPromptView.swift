@@ -13,6 +13,8 @@ struct ConversationPrompt: View {
     /// Where its images are, to show them: the tab and the entry.
     var image: (source: AnswerSource, item: String)?
     var links = ConversationPromptLinks()
+    /// `text` is only its start.
+    var cut: CutPrompt?
     /// It never reached the agent.
     var failed = false
     var pin: PinnableMessage?
@@ -41,13 +43,14 @@ struct ConversationPrompt: View {
                         // Clear of the pin in the margin.
                         .padding(.trailing, isPinned ? 16 : 0)
                 }
-                ConversationPromptBubble(text: text, images: images, image: image, links: links, failed: failed)
+                ConversationPromptBubble(text: text, images: images, image: image, links: links, cut: cut,
+                                         failed: failed)
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .contextMenu {
                         ConversationPinMenuButton(message: pin)
-                        Button { UIPasteboard.general.string = text } label: { Label("Copy", systemImage: "doc.on.doc") }
+                        Button { whole { UIPasteboard.general.string = $0 } } label: { Label("Copy", systemImage: "doc.on.doc") }
                         if let onCompose, !text.isEmpty {
-                            Button { onCompose(text) } label: { Label("Edit and Resend", systemImage: "pencil") }
+                            Button { whole(onCompose) } label: { Label("Edit and Resend", systemImage: "pencil") }
                         }
                         if let onRewind, ConversationRewind.rewindsTo(text) {
                             Button(action: onRewind) {
@@ -83,6 +86,20 @@ struct ConversationPrompt: View {
         }
         .accessibilityElement(children: .combine)
     }
+
+    private func whole(_ go: @escaping (String) -> Void) {
+        guard let cut else { return go(text) }
+        Task { if let text = await cut.read(false) { go(text) } }
+    }
+}
+
+/// A prompt too long for the list, which has only its start: all it says once read, what
+/// to draw until then when it was cut inside a block, and what reads it, nil when it
+/// couldn't. `quiet`: nobody asked, so a failure isn't said.
+struct CutPrompt {
+    let whole: String?
+    let closed: String?
+    let read: (_ quiet: Bool) async -> String?
 }
 
 /// A prompt's bubble: its pictures whole, then its words, which fade out past
@@ -93,6 +110,7 @@ struct ConversationPromptBubble: View {
     var images = 0
     var image: (source: AnswerSource, item: String)?
     var links = ConversationPromptLinks()
+    var cut: CutPrompt?
     var failed = false
     @State private var expanded = false
     @State private var height: CGFloat = 0
@@ -104,13 +122,14 @@ struct ConversationPromptBubble: View {
         let over = Int((height / line).rounded()) - Self.foldedLines
         return over >= 2 ? over : 0
     }
+    private var unread: Bool { cut != nil && cut?.whole == nil }
 
     var body: some View {
         let folded = hidden > 0 && !expanded
         VStack(alignment: .leading, spacing: 6) {
             if images > 0 { attached }
             if !text.isEmpty {
-                ConversationPromptBody(text: text, links: links)
+                ConversationPromptBody(text: cut?.whole ?? cut?.closed ?? text, links: links)
                     .equatable()
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
@@ -125,7 +144,7 @@ struct ConversationPromptBubble: View {
             }
             if hidden > 0 {
                 Button { expanded.toggle() } label: {
-                    Label(expanded ? "Show Less" : "Show \(hidden) More Lines",
+                    Label(expanded ? "Show Less" : unread ? "Show More" : "Show \(hidden) More Lines",
                           systemImage: expanded ? "chevron.up" : "chevron.down")
                         .labelStyle(TrailingIconLabelStyle())
                 }
@@ -133,6 +152,10 @@ struct ConversationPromptBubble: View {
                 .foregroundStyle(.secondary)
                 .buttonStyle(.plain)
             }
+        }
+        .task(id: unread && (expanded || cut?.closed != nil)) {
+            guard unread, expanded || cut?.closed != nil else { return }
+            _ = await cut?.read(!expanded)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

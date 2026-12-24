@@ -103,6 +103,10 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     /** A tap while the tab's agent works, which may be changing the same files. */
     fun hold(terminal: String) = show(terminal, TurnToast.Says.Wait)
 
+    /** A long prompt's rest couldn't be read, and its start alone isn't handed over. */
+    fun promptUnread(terminal: String) =
+        failed(terminal, "Couldn't read the whole prompt. Try again in a moment.")
+
     /** The reader's answer to the undo asked about, once. */
     fun answer(ask: UndoTurnAsk, go: Boolean) {
         if (mutable.value.ask?.id != ask.id) return

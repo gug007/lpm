@@ -54,9 +54,10 @@ fun SearchField(
         focus.clearFocus()
         onSearch()
     }
+    val typed = rememberTypedText(query)
     BasicTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        value = typed.shown,
+        onValueChange = { if (typed.type(it)) onQueryChange(it.text) },
         singleLine = true,
         textStyle = textStyle,
         cursorBrush = SolidColor(colors.tint),
@@ -86,7 +87,7 @@ fun SearchField(
                 )
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
+                    if (typed.shown.text.isEmpty()) {
                         Text(
                             text = placeholder,
                             style = textStyle,
@@ -96,7 +97,7 @@ fun SearchField(
                     }
                     field()
                 }
-                if (query.isNotEmpty()) {
+                if (typed.shown.text.isNotEmpty()) {
                     ClearButton(onClick = { onQueryChange("") })
                 }
             }

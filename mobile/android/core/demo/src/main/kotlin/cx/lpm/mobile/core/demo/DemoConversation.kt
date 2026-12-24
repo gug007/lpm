@@ -40,6 +40,7 @@ internal fun DemoServer.registerConversationHandlers() {
         )
     }
     registerPinHandlers()
+    registerAnswerVideoHandlers()
     register("rewindAgent") { o ->
         val reply = mutableMapOf<String, Any?>("t" to "rewindAgent", "reqId" to (o["reqId"] ?: ""))
         val error = demoRewind(o)
@@ -169,6 +170,7 @@ internal fun DemoServer.conversationFrame(id: String, reset: Boolean, items: Lis
     if (reset) {
         frame["more"] = false
         frame["pins"] = world.conversationPins[id].orEmpty()
+        frame["videos"] = world.answerVideos[id].orEmpty()
     }
     demoUsage(id)?.let { frame["usage"] = it }
     demoMode(id)?.let { frame["mode"] = it }

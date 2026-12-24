@@ -12,6 +12,7 @@ interface ScheduleAgendaProps {
   horizonHours: number;
   now: number;
   scopeLabelFor: (job: BoardJob) => string;
+  keyOf: (job: BoardJob) => string;
   onOpen: (job: BoardJob) => void;
   onStop: (job: BoardJob) => void;
 }
@@ -59,6 +60,7 @@ export function ScheduleAgenda({
   horizonHours,
   now,
   scopeLabelFor,
+  keyOf,
   onOpen,
   onStop,
 }: ScheduleAgendaProps) {
@@ -72,6 +74,7 @@ export function ScheduleAgenda({
   // A horizon that stays inside one day needs no day headers — they'd all say
   // "Today".
   const showDays = groups.length > 1;
+  const runsAhead = ahead.reduce((sum, occ) => sum + occ.count, 0);
 
   return (
     <section className={PANEL}>
@@ -88,7 +91,7 @@ export function ScheduleAgenda({
         <p className={QUIET}>Nothing running right now.</p>
       ) : (
         running.map((job) => (
-          <div key={`run/${job.id}/${job.runningSince ?? 0}`} className={ROW}>
+          <div key={`run/${keyOf(job)}`} className={ROW}>
             <button
               type="button"
               onClick={() => onOpen(job)}
@@ -135,7 +138,7 @@ export function ScheduleAgenda({
         Next {horizonHours} hours
         {ahead.length > 0 && (
           <span className={HEADING_COUNT}>
-            {ahead.length} {ahead.length === 1 ? "run" : "runs"}
+            {runsAhead} {runsAhead === 1 ? "run" : "runs"}
           </span>
         )}
       </h3>

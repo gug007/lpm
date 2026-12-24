@@ -58,6 +58,23 @@ pub fn git_branch_base(cwd: String) -> Option<BranchBase> {
     })
 }
 
+/// What a pull request into `base` is compared with: the remote's copy of it,
+/// as the local one may be behind and would count others' merged work in. Of
+/// several remotes (a fork and where it came from), the closest to HEAD.
+pub(crate) fn pull_base(cwd: &str, base: &str) -> Result<String, String> {
+    if base.is_empty() {
+        return Err("base branch required".into());
+    }
+    let copies = format!("refs/remotes/*/{base}");
+    let copies = crate::git::git_out(cwd, &["for-each-ref", "--format=%(refname)", &copies])
+        .unwrap_or_default();
+    let ahead = |rev: &str| crate::git::git_commit_count(cwd.into(), rev.into(), "HEAD".into());
+    match copies.lines().min_by_key(|copy| ahead(copy)) {
+        Some(copy) => Ok(copy.to_string()),
+        None => crate::git::resolve_base(cwd, base),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +131,32 @@ mod tests {
         assert_eq!(base.name, "main");
         assert_eq!(base.range, "since");
         assert_eq!(base.commits, 2);
+    }
+
+    #[test]
+    fn a_pull_request_leaves_out_what_the_remote_already_has() {
+        let dir = repo();
+        let cwd = dir.path().to_string_lossy().into_owned();
+        let subjects = || -> Vec<String> {
+            let commits = crate::git::git_log_branch(cwd.clone(), "main".into()).unwrap();
+            commits.into_iter().map(|c| c.subject).collect()
+        };
+        git(dir.path(), &["checkout", "-q", "-b", "feat"]);
+        for (n, theirs) in [("merged by someone else", true), ("mine", false)] {
+            std::fs::write(dir.path().join(format!("{n}.txt")), "x\n").unwrap();
+            git(dir.path(), &["add", "."]);
+            git(dir.path(), &["commit", "-q", "-m", n]);
+            if theirs {
+                assert_eq!(subjects(), [n]);
+                for (remote, at) in [("fork", "main"), ("origin", "HEAD")] {
+                    let copy = format!("refs/remotes/{remote}/main");
+                    git(dir.path(), &["update-ref", &copy, at]);
+                }
+            }
+        }
+        assert_eq!(subjects(), ["mine"]);
+        let diff = crate::git::git_diff_branch(cwd.clone(), "main".into()).unwrap();
+        assert!(diff.contains("mine.txt") && !diff.contains("someone else"));
     }
 
     #[test]

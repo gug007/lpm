@@ -1,0 +1,22 @@
+import Foundation
+
+/// What a chat's answers know of their videos, and how to ask for one. Read by the
+/// buttons and strips alone, so a video on its way doesn't draw the answers again.
+@Observable @MainActor
+final class ConversationVideos {
+    /// By the answer's entry; nil where none can be made.
+    var made: [String: AnswerVideo]?
+    /// Why none can be made, where the Mac says.
+    var off: String?
+    /// The answer whose depth is being picked.
+    var asking: Answer?
+    /// The video open in the player.
+    var watching: AnswerVideo?
+    @ObservationIgnored var start: (_ item: String, _ depth: AnswerVideoDepth) -> Void = { _, _ in }
+    @ObservationIgnored var remove: (_ video: AnswerVideo) -> Void = { _ in }
+
+    struct Answer: Identifiable { let id: String }
+
+    /// The button shows, dimmed where there's a reason none can be made.
+    var offered: Bool { made != nil || off != nil }
+}

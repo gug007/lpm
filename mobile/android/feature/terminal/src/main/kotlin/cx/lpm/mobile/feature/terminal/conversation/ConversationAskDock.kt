@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.model.ClosingQuestion
 import cx.lpm.mobile.core.model.ConversationAsk
@@ -28,6 +29,9 @@ import cx.lpm.mobile.core.ui.providerMeta
 
 /** How much of the chat's height a question takes at most. */
 private const val SHARE = 0.8f
+
+/** How much of it the list of agents over a question takes at most. */
+private const val TRAY_SHARE = 0.35f
 
 /**
  * What the agent asks, pinned over the composer and out of the list, so its answers are
@@ -41,20 +45,14 @@ private const val SHARE = 0.8f
 internal fun ConversationAskDock(
     state: ConversationUiState,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    question: ClosingQuestion? = rememberClosingQuestion(state)
 ) {
-    val question = remember(state.items, state.ahead, state.working, state.sending) {
-        closingQuestion(state)
-    }
     var foldedOn by rememberSaveable { mutableStateOf<String?>(null) }
+    if (!asks(state, question)) return
     val waiting = state.agent?.takeIf { state.needsYou }
     val start = state.start?.takeIf { state.items.isNotEmpty() }
     val ask = state.ask?.takeIf { waiting != null }
-    val asks = when {
-        waiting != null -> ask != null || !state.awaiting
-        else -> start != null || question?.options?.isNotEmpty() == true
-    }
-    if (!asks) return
     val name = providerMeta(waiting?.provider ?: actions.provider).short
     val room = remember { AskRoom() }
     Box(
@@ -105,6 +103,30 @@ internal fun ConversationAskDock(
         }
     }
 }
+
+/** There is something to show here: a question on the agent's terminal, or [question]. */
+internal fun asks(state: ConversationUiState, question: ClosingQuestion?): Boolean =
+    if (state.agent != null && state.needsYou) {
+        state.ask != null || !state.awaiting
+    } else {
+        (state.start != null && state.items.isNotEmpty()) ||
+            question?.options?.isNotEmpty() == true
+    }
+
+/** The list of agents, which scrolls to leave a question under it its room. */
+internal fun Modifier.trayRoom(asking: Boolean): Modifier = layout { measurable, constraints ->
+    val most = if (asking && constraints.hasBoundedHeight) {
+        (constraints.maxHeight * TRAY_SHARE).toInt()
+    } else {
+        constraints.maxHeight
+    }
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = most))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+@Composable
+internal fun rememberClosingQuestion(state: ConversationUiState): ClosingQuestion? =
+    remember(state.items, state.ahead, state.working, state.sending) { closingQuestion(state) }
 
 /** The question the agent's last reply ends on, once it has finished or waits at its own input. */
 internal fun closingQuestion(state: ConversationUiState): ClosingQuestion? {

@@ -169,18 +169,23 @@ fn an_entry_goes_out_as_one_flat_object() {
     let item = Item {
         id: "p".into(),
         at: None,
-        body: Body::Prompt {
-            text: "hi".into(),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        body: Body::asked("hi", 0),
     };
     assert_eq!(
         serde_json::to_value(item).unwrap(),
         json!({"id": "p", "kind": "prompt", "text": "hi"})
     );
+}
+
+#[test]
+fn a_prompt_too_long_for_the_list_says_its_only_the_start() {
+    let shown = |chars: usize| {
+        let body = serde_json::to_value(Body::asked(&"é".repeat(chars), 0)).unwrap();
+        let text = body["text"].as_str().unwrap().chars().count();
+        (text, body["cut"].as_bool().unwrap_or_default())
+    };
+    assert_eq!(shown(PROMPT_CHARS), (PROMPT_CHARS, false));
+    assert_eq!(shown(PROMPT_CHARS + 1), (PROMPT_CHARS + 1, true));
 }
 
 #[test]

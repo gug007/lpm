@@ -7,6 +7,7 @@ import type { ConversationItem, PromptItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
 import { putFilesBack, withLpmFiles } from "../../undoTurn/rewindFiles";
 import { bringBackAction, UNDO_TOAST_MS } from "../../undoTurn/useUndoTurn";
+import { wholePrompt } from "./useWholePrompt";
 
 /** A rewind waiting on whether the files go back too, or on not going at all. */
 export interface RewindAsk {
@@ -79,7 +80,9 @@ export function useRewind(tab: RewindTab): Rewinds {
       if (code === null) return;
       const id = toast.loading("Rewinding…");
       let undo: string | undefined;
+      let prompt: string;
       try {
+        prompt = await wholePrompt(latest.current.projectName, latest.current.session, item);
         await rewindAgent(terminalId, plan, code && !plan.checkpoint);
         undo = await filesBack(code, plan.checkpoint);
       } catch (error) {
@@ -87,7 +90,7 @@ export function useRewind(tab: RewindTab): Rewinds {
         return;
       }
       void rewound(item.id);
-      latest.current.edit(plan.prompt);
+      latest.current.edit(prompt);
       toast.success("Rewound. The prompt is back in the composer.", {
         id,
         actions: undoAction(undo),

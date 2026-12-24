@@ -41,8 +41,14 @@ describe("MessageMarkdown", () => {
     const boxes = items.map((li) => li.querySelector<HTMLInputElement>("input[type=checkbox]"));
     expect(items.map((li) => li.className.includes("list-none"))).toEqual([true, true, false]);
     expect(boxes.map((box) => box?.checked)).toEqual([true, false, undefined]);
-    expect(boxes[0]!.className).toContain("mr-[5px]");
+    expect(boxes[0]!.className).toContain("me-[5px]");
     expect(items[0].textContent).toBe(" Grind the beans");
+  });
+
+  it("leaves a link with nowhere safe to go as its words", async () => {
+    await show("[open it](vscode://file/a.ts), [run](javascript:alert(1)), [soon]() and [docs](https://lpm.cx/docs)");
+    expect([...host.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["https://lpm.cx/docs"]);
+    expect(host.textContent).toBe("open it, run, soon and docs");
   });
 
   it("wraps a block of plain text, such as a drafted reply, instead of scrolling it sideways", async () => {

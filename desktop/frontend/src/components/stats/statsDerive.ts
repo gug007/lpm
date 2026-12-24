@@ -1,9 +1,9 @@
-import type { AgentSessionUsage, DailyUsage, TokenUsage } from "../../types";
+import type { DailyUsage, TokenUsage, UsageBreakdown } from "../../types";
 
 export { providerMeta, type ProviderMeta } from "../../agentStatus";
 
 export function cacheShare(totals: TokenUsage): number {
-  return totals.cachedInputTokens / Math.max(1, totals.inputTokens);
+  return totals.cacheReadInputTokens / Math.max(1, totals.inputTokens);
 }
 
 export function reasoningShare(totals: TokenUsage): number {
@@ -20,8 +20,8 @@ export function mostActiveDay(daily: DailyUsage[]): DailyUsage | null {
   return peak;
 }
 
-export function distinctModelCount(sessions: AgentSessionUsage[]): number {
-  return new Set(sessions.map((session) => session.model)).size;
+export function distinctModelCount(models: UsageBreakdown[]): number {
+  return new Set(models.map((model) => model.key)).size;
 }
 
 export type TokenTypeKey = "input" | "cached" | "output" | "reasoning";

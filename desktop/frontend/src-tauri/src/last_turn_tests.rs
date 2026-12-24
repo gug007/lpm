@@ -26,7 +26,9 @@ fn note(root: &str, repo: &Repo, turn: Turn) {
         taken: at,
         start: turn.start,
         end: turn.end,
+        ended: None,
         files: turn.files,
+        theirs: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
@@ -82,6 +84,33 @@ fn the_last_turn_is_what_it_changed_and_not_what_came_before_or_after() {
     assert_eq!(names(&turn), [("b.txt", "modified"), ("new.txt", "added")]);
     assert_eq!((turn.base, turn.head), (start.commit, end.commit));
     assert!(!turn.running);
+}
+
+#[test]
+fn files_another_agent_changed_during_the_turn_are_not_its_own() {
+    let (_d, root, repo) = repo_dir();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "a by the turn\n");
+    write(&root, "sub/c.txt", "c by another agent\n");
+    let end = snapshot(&root, &repo, None).unwrap();
+    note(
+        &root,
+        &repo,
+        Turn {
+            ago: 60_000,
+            pane: "one",
+            start,
+            end: Some(end),
+            files: Some(1),
+        },
+    );
+    store::change(|records| {
+        let turn = records.iter_mut().find(|r| r.dir == root).unwrap();
+        turn.theirs = vec!["sub/c.txt".into()];
+    });
+
+    let turn = last(&root, idle).unwrap().unwrap();
+    assert_eq!(names(&turn), [("a.txt", "modified")]);
 }
 
 #[test]

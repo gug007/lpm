@@ -1,3 +1,4 @@
+import { isAnswerVideoDepth, type AnswerVideoDepth } from "../conversation/answerVideo";
 import { create } from "zustand";
 import { LoadSettings, SaveSettings } from "../../bridge/commands";
 import type { main } from "../../bridge/models";
@@ -243,6 +244,8 @@ export interface Settings {
   videoOpenAiModel?: string;
   videoGoogleModel?: string;
   videoGoogleVoice?: string;
+  // How far the last video of an answer went; unset is its main idea.
+  videoDepth?: AnswerVideoDepth;
   preferredEditor?: string;
   detachedWindows?: Record<string, DetachedWindowState>;
   searchFilterMode?: boolean;
@@ -421,6 +424,7 @@ function normalize(s: main.Settings): Settings {
     generateVoice: s.generateVoice || undefined,
     generateKeepOutOfGit: s.generateKeepOutOfGit === false ? false : undefined,
     videoNarrator: s.videoNarrator && VIDEO_NARRATORS.includes(s.videoNarrator) ? s.videoNarrator : undefined,
+    videoDepth: isAnswerVideoDepth(s.videoDepth) ? s.videoDepth : undefined,
     videoLocalVoice: s.videoLocalVoice || undefined,
     videoCloudVoice: s.videoCloudVoice || undefined,
     videoOpenAiModel: s.videoOpenAiModel || undefined,

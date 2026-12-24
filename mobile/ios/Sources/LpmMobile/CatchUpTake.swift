@@ -36,7 +36,7 @@ final class CatchUpTake {
     /// there are headphones on so it's their wearer who pressed play, and lpm's own lock
     /// isn't in the way.
     static func mayListenAway(_ speech: SpeechStore) -> Bool {
-        speech.hasHeadphones && !AppLock.shared.enabled
+        speech.hasHeadphones && !AppLock.on
             && AVAudioApplication.shared.recordPermission == .granted
             && SFSpeechRecognizer.authorizationStatus() == .authorized
     }

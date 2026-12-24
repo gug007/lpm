@@ -82,6 +82,19 @@
     </plurals>
     <string name="agents_show_fewer">Show fewer</string>
     <string name="agent_archived">Archived “%1$s”</string>
+    <!-- Questions docked at the ends of the projects list -->
+    <string name="ask_dock_above">Waiting for you, further up</string>
+    <string name="ask_dock_below">Waiting for you, further down</string>
+    <string name="ask_dock_show">Show %1$s in the list</string>
+    <string name="ask_dock_place">%1$d of %2$d</string>
+    <string name="ask_dock_next" tools:ignore="PluralsCandidate">%1$d of %2$d waiting, show the next</string>
+    <string name="ask_dock_fold">Fold to one line</string>
+    <string name="ask_dock_unfold">Show the whole question</string>
+    <string name="ask_dock_needs_you">needs you</string>
+    <plurals name="ask_dock_more">
+        <item quantity="one">%1$d more waiting</item>
+        <item quantity="other">%1$d more waiting</item>
+    </plurals>
     <plurals name="agents_archived">
         <item quantity="one">Archived %1$d agent</item>
         <item quantity="other">Archived %1$d agents</item>

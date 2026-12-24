@@ -44,7 +44,9 @@ fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<Snap>) -> St
         taken: at,
         start,
         end,
+        ended: None,
         files: Some(1),
+        theirs: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
@@ -153,4 +155,33 @@ fn commits_since_the_turn_and_uncovered_paths_are_said() {
 fn a_checkpoint_lpm_no_longer_keeps_says_so() {
     assert_eq!(plan("no-such-turn", &[]).unwrap_err(), GONE);
     assert_eq!(undo("pane", "no-such-turn", false).unwrap_err(), GONE);
+}
+
+#[test]
+fn undoing_a_turn_leaves_what_an_agent_beside_it_edited() {
+    let (_d, root, repo) = setup();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "by the turn\n");
+    write(&root, "b.txt", "by the agent beside it\n");
+    write(&root, "made [x].txt", "made beside it\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let id = turn(&root, &repo, 60_000, start, Some(end));
+    store::change(|records| {
+        let r = records.iter_mut().find(|r| r.id == id).unwrap();
+        r.theirs = vec!["b.txt".into(), "made [x].txt".into()];
+    });
+
+    let plan = plan(&id, &[]).unwrap();
+    assert!(plan.applies && plan.others);
+    assert_eq!(plan.files, 1);
+    undo("pane", &id, false).unwrap();
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("a\n"));
+    assert_eq!(
+        read(&root, "b.txt").as_deref(),
+        Some("by the agent beside it\n")
+    );
+    assert_eq!(
+        read(&root, "made [x].txt").as_deref(),
+        Some("made beside it\n")
+    );
 }

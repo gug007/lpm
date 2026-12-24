@@ -80,7 +80,7 @@ export const CLI_AREA: FeatureArea = {
     },
     {
       title: "lpm awake",
-      body: "Keep the computer awake from any terminal or agent: lpm awake +1h, lpm awake 18:00, lpm awake agents, or lpm awake off.",
+      body: "Keep the computer awake from any terminal or agent: lpm awake 2h, lpm awake 18:00, lpm awake agents, or lpm awake off.",
       mono: true,
       since: "0.7.66",
     },

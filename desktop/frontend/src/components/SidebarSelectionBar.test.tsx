@@ -35,7 +35,6 @@ describe("SidebarSelectionBar", () => {
       root.render(
         <SidebarSelectionBar
           count={2}
-          busy={false}
           width={260}
           folders={{
             groups: [{ id: "g1", name: "Clients", members: [] }],

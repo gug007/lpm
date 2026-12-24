@@ -32,6 +32,35 @@ fn head(cwd: &str) -> Option<String> {
     git_out(cwd, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok()
 }
 
+/// Before a first commit there is no version to go back to and none to keep a
+/// copy on, so a discard would only delete the files.
+pub(crate) fn check_can_discard(cwd: &str) -> Result<(), String> {
+    match git_out(cwd, &["rev-parse", "--verify", "HEAD^{commit}"]) {
+        Err(_) if git_out(cwd, &["symbolic-ref", "-q", "HEAD"]).is_ok() => Err(
+            "There's no commit to go back to yet. Commit first, or delete the files you don't want."
+                .into(),
+        ),
+        _ => Ok(()),
+    }
+}
+
+/// Removes the folders that held only the untracked files just discarded, which
+/// `git clean` leaves behind when it's given files.
+pub(crate) fn remove_emptied_folders(cwd: &str, discarded: &[&str]) {
+    if crate::sshexec::remote_project_for_path(cwd).is_some() {
+        return;
+    }
+    let root = Path::new(cwd);
+    for file in discarded {
+        for folder in Path::new(file).ancestors().skip(1) {
+            // Refused by a folder that still holds something.
+            if folder.as_os_str().is_empty() || std::fs::remove_dir(root.join(folder)).is_err() {
+                break;
+            }
+        }
+    }
+}
+
 /// The tree of every tracked change in the repo: the index as it stands, with
 /// each tracked file's working copy (deletions included) folded in.
 fn tracked_tree_all(cwd: &str) -> Result<String, String> {

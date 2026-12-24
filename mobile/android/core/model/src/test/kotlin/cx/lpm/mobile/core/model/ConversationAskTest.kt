@@ -110,6 +110,62 @@ class ConversationAskTest {
     }
 
     @Test
+    fun `the card's step is none for what a helper asks, whatever the agent itself is running`() {
+        val create = asks(
+            "Do you want to create prices.js?",
+            "Create file · from the general-purpose agent",
+            "src/prices.js"
+        )
+        assertNull(ConversationAsk.stepAsked(listOf(run("a", "sleep 45")), create))
+        val build = asks(
+            "Do you want to proceed?",
+            "Bash command · from the code-reviewer agent",
+            "npm run build -- --all"
+        )
+        assertNull(ConversationAsk.stepAsked(listOf(run("b", "npm run build")), build))
+    }
+
+    @Test
+    fun `the card's step is never a command or a file the question doesn't name`() {
+        val waiting = listOf(run("a", "sleep 45"))
+        assertNull(ConversationAsk.stepAsked(waiting, asks("Do you want to create prices.js?")))
+        assertNull(
+            ConversationAsk.stepAsked(waiting, asks("Do you want to proceed?", "Use", "save_note"))
+        )
+        val search = tool("s", what = "read", verb = "Searching", subject = "total")
+        val edit = tool("e", subject = "cart.js", path = "/repo/src/cart.js")
+        val change =
+            asks("Do you want to make this edit to cart.js?", "src/cart.js", "1 +  return total;")
+        assertEquals("e", ConversationAsk.stepAsked(listOf(search, edit), change)?.id)
+        assertNull(ConversationAsk.stepAsked(listOf(search), change))
+    }
+
+    @Test
+    fun `the card's step is the closest of several alike, not the first`() {
+        fun fetch(id: String, url: String) =
+            tool(id, what = "read", verb = "Fetching", subject = url)
+        val docs = "https://example.com/docs"
+        val pages = listOf(fetch("a", docs), fetch("b", "$docs/private"))
+        val asked = { url: String ->
+            ConversationAsk.stepAsked(pages, asks("Do you want to allow this?", "url: $url"))?.id
+        }
+        assertEquals("b", asked("$docs/private"))
+        assertEquals("a", asked(docs))
+        val start = "cd /repo/packages/" + "storefront-".repeat(6) + " && npm run "
+        val alike = listOf(run("a", start + "lint"), run("b", start + "publish"))
+        val ask = asks("Do you want to proceed?", start + "publish")
+        assertEquals("b", ConversationAsk.stepAsked(alike, ask)?.id)
+    }
+
+    @Test
+    fun `knows a long command by its end once its start is folded away`() {
+        val long = "node -e \"" + "console.log(1);".repeat(20) + "\" && npm run publish -- --tag=" +
+            "x".repeat(50)
+        val folded = asks("Do you want to proceed?", long.takeLast(90)).copy(folded = 12)
+        assertEquals("a", ConversationAsk.stepAsked(listOf(run("a", long)), folded)?.id)
+    }
+
+    @Test
     fun `the card's step is none for the agent's own question, or a sub-agent`() {
         val asking = tool("q", what = "other", verb = "Asking", subject = "Which date format?")
         assertNull(

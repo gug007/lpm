@@ -3,10 +3,11 @@
 //! prompt text. The conversation feed gives each prompt its turn's checkpoint
 //! from here by time, a lookup and never a git call.
 use crate::agent_checkpoint_git::Snap;
+use crate::agent_checkpoint_whose::changes_files;
 use crate::agent_conversation::{Body, Item, What};
 use crate::remote_answers::AgentSession;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -42,9 +43,16 @@ pub(crate) struct Record {
     pub(crate) start: Snap,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) end: Option<Snap>,
+    /// When its end was saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ended: Option<i64>,
     /// Files the turn changed, once it ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) files: Option<u32>,
+    /// Files its copies hold changes to that aren't its own, from the worktree's
+    /// top (agent_checkpoint_whose.rs): undoing it leaves them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) theirs: Vec<String>,
     /// It ended where a stop left it, which the agent's own word on its end moves.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) stopped: bool,
@@ -204,6 +212,15 @@ pub(crate) fn open_turn<'a>(
     records.iter().rev().find(own).filter(open)
 }
 
+/// The agents whose turns `pane` still has open, as (project, key).
+pub(crate) fn agents_on(records: &[Record], pane: &str) -> BTreeSet<(String, String)> {
+    records
+        .iter()
+        .filter(|r| !r.safety && r.end.is_none() && r.pane == pane)
+        .map(|r| (r.project.clone(), r.key.clone()))
+        .collect()
+}
+
 /// Gives each prompt in `items` the checkpoint its turn started at, when one
 /// was saved before the agent did anything.
 pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
@@ -260,11 +277,20 @@ pub(crate) fn matched(turns: &[Record], items: &[Item]) -> Vec<(usize, String)> 
             continue;
         };
         let end = next.map_or(items.len(), |&(i, _)| i);
-        if turn.offered() && !acted_before(&items[index + 1..end], turn.taken) {
+        let did = &items[index + 1..end];
+        // How a turn left the files is saved a moment after it ends: one that only
+        // talked has nothing to undo meanwhile.
+        let talked = turn.files.is_none() && !acted(did);
+        if turn.offered() && !talked && !acted_before(did, turn.taken) {
             out.push((index, turn.id.clone()));
         }
     }
     out
+}
+
+fn acted(turn: &[Item]) -> bool {
+    turn.iter()
+        .any(|item| matches!(&item.body, Body::Tool(call) if changes_files(call.what)))
 }
 
 /// Whether the agent changed anything in its turn before `taken`, which the
@@ -278,4 +304,4 @@ fn acted_before(turn: &[Item], taken: i64) -> bool {
 
 #[cfg(test)]
 #[path = "agent_checkpoint_store_tests.rs"]
-mod tests;
+pub(crate) mod tests;

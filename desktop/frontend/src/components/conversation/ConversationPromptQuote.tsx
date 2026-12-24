@@ -1,5 +1,6 @@
 import { Reply } from "lucide-react";
 import { clockLabel } from "../../sendLater/time";
+import { OWN_DIRECTION } from "../ownDirection";
 import { useConversationScope } from "./conversationScope";
 
 const BOX =
@@ -17,7 +18,7 @@ export function ConversationPromptQuote({ text, prompt }: { text: string; prompt
         <Reply size={11} aria-hidden="true" />
         {from || "Quote"}
       </span>
-      <span className="block whitespace-pre-wrap break-words">{text}</span>
+      <span className={`${OWN_DIRECTION} block whitespace-pre-wrap break-words`}>{text}</span>
     </>
   );
   if (!source || !showItem) return <div className={BOX}>{body}</div>;

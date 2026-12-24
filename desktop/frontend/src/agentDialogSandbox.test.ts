@@ -36,7 +36,7 @@ const ANSWERED = [
 
 describe("Claude Code's sandbox asking about a host", () => {
   it("reads the question in the transcript, its chords as the answers", () => {
-    const dialog = readSandboxAsk(OPEN)!;
+    const dialog = readSandboxAsk(OPEN, 80)!;
     expect(dialog.question).toBe("Allow example.org in the sandbox?");
     expect(dialog.options.map((o) => [o.key, o.label])).toEqual([
       ["1", "Always"],
@@ -65,10 +65,44 @@ describe("Claude Code's sandbox asking about a host", () => {
       " esc to cancel",
     ];
     expect(parseAgentDialog(below, 80)?.question).toBe("Do you want to proceed?");
-    expect(readSandboxAsk(below)?.question).toBe("Allow example.org in the sandbox?");
+    expect(readSandboxAsk(below, 80)?.question).toBe("Allow example.org in the sandbox?");
+  });
+
+  // Captured from Claude Code 2.1.357 (2026-12-24).
+  it("reads one about a folder, over two rows with what a yes means", () => {
+    const folder = [
+      "  ⎿  cat: /Users/Shared/lpm-qa/cq/outside/note.txt: Operation not permitted",
+      "  ╭ Allow /Users/Shared/lpm-qa/cq/outside in the sandbox? Sandboxed commands",
+      "  │ could then read it",
+      "  ╰ ctrl+x o this session · ctrl+x d deny · Learn more",
+      ...OPEN.slice(4),
+    ];
+    const dialog = readSandboxAsk(folder, 80)!;
+    expect(dialog.question).toBe("Allow /Users/Shared/lpm-qa/cq/outside in the sandbox?");
+    expect(dialog.details).toEqual(["Sandboxed commands could then read it"]);
+    expect(dialog.options.map((o) => [o.label, answerKeys(dialog, o)])).toEqual([
+      ["This session", "\x18o"],
+      ["Deny", "\x18d"],
+    ]);
+  });
+
+  it("joins a folder too long for its row", () => {
+    const long = [
+      "  ╭ Allow /Users/Shared/storefront/packages/checkout/src/components/payment/prov",
+      "  │ iders/stripe in the sandbox? Sandboxed commands could then read it",
+      "  ╰ ctrl+x o this session · ctrl+x d deny · Learn more",
+    ];
+    expect(readSandboxAsk(long, 80)!.question).toBe(
+      "Allow /Users/Shared/storefront/packages/checkout/src/components/payment/providers/stripe in the sandbox?",
+    );
+  });
+
+  it("is no table or tree the agent wrote", () => {
+    expect(readSandboxAsk(["  ╭ Build", "  │ ok", "  ╰ ctrl+x o this session · ctrl+x d deny"], 80)).toBeNull();
+    expect(readSandboxAsk(["  ╭ Ready to ship?", "  ╰ yes"], 80)).toBeNull();
   });
 
   it("is gone once answered", () => {
-    expect(readSandboxAsk(ANSWERED)).toBeNull();
+    expect(readSandboxAsk(ANSWERED, 80)).toBeNull();
   });
 });

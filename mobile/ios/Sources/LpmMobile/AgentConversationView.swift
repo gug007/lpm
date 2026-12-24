@@ -108,6 +108,14 @@ struct AgentConversationView: View {
                                                      shut.remove(place.row)
                                                  }
                                                  reveal = ConversationReveal(place.row)
+                                             },
+                                             cut: { item in
+                                                 guard item.cut else { return nil }
+                                                 return CutPrompt(whole: model.conversations.wholePrompt(source, item),
+                                                                  closed: item.closed) { quiet in
+                                                     quiet ? await model.conversations.readWholePrompt(source, item)
+                                                         : await model.wholePrompt(source, item)
+                                                 }
                                              })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
@@ -117,8 +125,8 @@ struct AgentConversationView: View {
         // Grey lines where the answer will land, from the moment a prompt goes in until
         // the agent writes something back or its working line shows.
         let awaiting = agent?.pause == nil
-            && (list.sending.contains { !$0.queued && !$0.failed }
-                || (list.loaded && !list.sending.contains { !$0.failed } && (agent?.state == .working || ahead)
+            && (list.sending.contains { !$0.queued && $0.onItsWay }
+                || (list.loaded && !list.sending.contains(where: \.onItsWay) && (agent?.state == .working || ahead)
                     && (list.items.last?.startsTurn ?? true)))
         // A finished reply that ends on a question waits on the reader.
         let asked = live || ahead || !list.sending.isEmpty ? nil : closingQuestion(list.items.last)
@@ -135,7 +143,7 @@ struct AgentConversationView: View {
         let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : conversationRowGap
         let line = placed.isEmpty ? room : room + 1
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                            returnToEnd: list.sending.contains { !$0.failed && !$0.stay },
+                            returnToEnd: list.sending.contains { $0.onItsWay && !$0.stay },
                             entries: shown.entries, newest: shown.newest, sent: stay.note(list.sending),
                             start: newRow, reveal: reveal, above: room, drawnAs: mode.rawValue,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
@@ -174,10 +182,17 @@ struct AgentConversationView: View {
                                                       model.conversations.dismissSending(source.terminal, prompt.id)
                                                   }
                                               },
+                                              onCloseAndSend: {
+                                                  model.input(source.terminal, "\u{1b}")
+                                                  if onSend(prompt.text) {
+                                                      model.conversations.dismissSending(source.terminal, prompt.id)
+                                                  }
+                                              },
                                               onEdit: {
                                                   onCompose(prompt.text)
                                                   model.conversations.dismissSending(source.terminal, prompt.id)
                                               },
+                                              onShowTerminal: onShowTerminal,
                                               onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
                 }
                 if awaiting, agent?.state != .working { ConversationAwaiting() }
@@ -207,6 +222,7 @@ struct AgentConversationView: View {
                                         seesEnd: seesEnd,
                                         opened: Binding { opened } set: { opened = $0; shut.subtract($0) },
                                         reveal: $reveal))
+        .modifier(ConversationVideosLayer(source: source, list: list, onCompose: onCompose))
         .overlay { placeholder(list, live: live) }
         // What was opened to read the turns before a new prompt shuts, so it doesn't
         // push the new turn down. A reader who stayed up there is still reading it.
@@ -223,7 +239,8 @@ struct AgentConversationView: View {
                                       question: waitingOn ?? asked, answering: awaiting,
                                       readsScreen: readsStart && !list.items.isEmpty, surface: surface,
                                       onSend: onSend, onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer))
-        .modifier(ConversationRewindPrompt(plan: $rewinding, busy: model.rewinding.contains(source.terminal),
+        .modifier(ConversationRewindPrompt(source: source, plan: $rewinding,
+                                           busy: model.rewinding.contains(source.terminal),
                                            rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))
         .modifier(ConversationCommandSheets(source: source, rewinding: $rewinding))
         .modifier(SpeechBarInset(store: model.speech, background: surface))

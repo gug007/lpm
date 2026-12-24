@@ -27,6 +27,7 @@ final class LpmClient: NSObject {
     var onOutput: ((_ id: String, _ data: String) -> Void)?
     var onSeed: ((_ id: String, _ cols: Int, _ rows: Int, _ data: String, _ reset: Bool) -> Void)?
     var onControl: ((_ id: String, _ owner: ControlOwner?) -> Void)?
+    var onSize: ((_ id: String, _ cols: Int, _ rows: Int) -> Void)?
     var onExit: ((_ id: String, _ code: Int, _ gone: Bool) -> Void)?
     var onProjects: (([Project]) -> Void)?
     // The Mac's work-status palette, delivered with every projects reply: the
@@ -59,6 +60,7 @@ final class LpmClient: NSObject {
     var onAnswers: ((_ reqId: String, _ answers: [RecentAnswer]?, _ error: String?) -> Void)?
     var onConversation: ((_ update: ConversationUpdate) -> Void)?
     var onConversationPage: ((_ reqId: String, _ page: ConversationPage?, _ error: String?) -> Void)?
+    var onAnswerVideos: ((_ reqId: String, _ videos: [AnswerVideo]?, _ error: String?) -> Void)?
     var onConversationPins: ((_ reqId: String, _ pins: [ConversationPin]?, _ error: String?) -> Void)?
     var onConversationDetail: ((_ reqId: String, _ parts: [ConversationPart]?, _ error: String?) -> Void)?
     var onConversationImage: ((_ reqId: String, _ data: Data?, _ error: String?) -> Void)?
@@ -646,6 +648,7 @@ final class LpmClient: NSObject {
     // The handshake is `auth` or `relay`, whose `ready` times the first round
     // trip, and when it went out.
     private var handshakeIsAuth = false
+    private var signedInAway = false
     private var authSentAt: Date?
 
     /// This device's id (once paired/authenticated), for comparing against a
@@ -910,7 +913,9 @@ final class LpmClient: NSObject {
         } else if let c = credential, let slug = relaySlug {
             pendingHandshakeFrame = Wire.relay(deviceId: c.deviceId, token: c.token, slug: slug, phoneId: phoneId)
         } else if let c = credential {
-            pendingHandshakeFrame = Wire.auth(deviceId: c.deviceId, token: c.token, phoneId: phoneId)
+            signedInAway = !inForeground
+            pendingHandshakeFrame = Wire.auth(deviceId: c.deviceId, token: c.token, phoneId: phoneId,
+                                              away: signedInAway)
         } else {
             return fatal(Self.noCredentialError)
         }
@@ -963,7 +968,11 @@ final class LpmClient: NSObject {
     /// "unreachable", "secure handshake failed", and "refused" need different
     /// user action.
     private func transientFailure(_ reason: String, error: Error? = nil) {
-        failureHint = dialedThroughTailnet ? Self.offlineHint : Self.classifyFailure(error)
+        if !dialedThroughTailnet, (error as NSError?)?.code == NSURLErrorCannotConnectToHost {
+            checkRefused()
+        } else {
+            failureHint = dialedThroughTailnet ? Self.offlineHint : Self.classifyFailure(error)
+        }
         lastTransportErrorCode = (error as NSError?).flatMap {
             $0.domain == NSURLErrorDomain ? $0.code : nil
         }
@@ -998,8 +1007,22 @@ final class LpmClient: NSObject {
             .contains(e.code) {
             return secureFailedError
         }
-        if e.code == NSURLErrorCannotConnectToHost { return refusedError }
         return offlineHint
+    }
+
+    /// Whether "couldn't connect" means nothing listens there or nobody is there. Until
+    /// that's known the last attempt's answer stands, so the message doesn't flicker.
+    private func checkRefused() {
+        if failureHint != Self.refusedError { failureHint = Self.offlineHint }
+        let host = endpoint.host, port = endpoint.port
+        PortCheck.refuses(host: host, port: port) { [weak self] refused in
+            guard let self, self.wantConnected, self.state != .ready,
+                  self.endpoint.host == host, self.endpoint.port == port else { return }
+            let hint = refused ? Self.refusedError : Self.offlineHint
+            guard hint != self.failureHint else { return }
+            self.failureHint = hint
+            if case .failed = self.state { self.set(.failed(hint)) }
+        }
     }
 
     /// A terminal failure — the server rejected our auth/pairing, or the endpoint
@@ -1196,6 +1219,12 @@ final class LpmClient: NSObject {
     }
     func pinConversation(id: String, project: String, item: String, at: Date?, text: String, reqId: String) {
         sendLive(Wire.conversationPin(id: id, project: project, item: item, at: at, text: text, reqId: reqId))
+    }
+    func makeAnswerVideo(id: String, project: String, item: String, depth: AnswerVideoDepth, reqId: String) {
+        sendLive(Wire.answerVideo(id: id, project: project, item: item, depth: depth.rawValue, reqId: reqId))
+    }
+    func removeAnswerVideo(id: String, video: String, reqId: String) {
+        sendLive(Wire.answerVideoRemove(id: id, video: video, reqId: reqId))
     }
     func unpinConversation(id: String, project: String, item: String, reqId: String) {
         sendLive(Wire.conversationUnpin(id: id, project: project, item: item, reqId: reqId))
@@ -1400,12 +1429,12 @@ final class LpmClient: NSObject {
         send(Wire.setCodexAccount(project: project, account: account))
     }
     func sidebarCreateFolder(name: String) { send(Wire.sidebarCreateFolder(name: name)) }
-    func sidebarRenameFolder(name: String, newName: String) {
-        send(Wire.sidebarRenameFolder(name: name, newName: newName))
+    func sidebarRenameFolder(id: String, name: String, newName: String) {
+        send(Wire.sidebarRenameFolder(id: id, name: name, newName: newName))
     }
-    func sidebarDeleteFolder(name: String) { send(Wire.sidebarDeleteFolder(name: name)) }
-    func sidebarMoveProject(project: String, folder: String?) {
-        send(Wire.sidebarMoveProject(project: project, folder: folder))
+    func sidebarDeleteFolder(id: String, name: String) { send(Wire.sidebarDeleteFolder(id: id, name: name)) }
+    func sidebarMoveProject(project: String, folder: String?, folderId: String?) {
+        send(Wire.sidebarMoveProject(project: project, folder: folder, folderId: folderId))
     }
     func sidebarPin(project: String, pinned: Bool) { send(Wire.sidebarPin(project: project, pinned: pinned)) }
     func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
@@ -2015,8 +2044,11 @@ final class LpmClient: NSObject {
                 }
                 self.set(.ready)
                 self.onConnected()
-                // A new connection starts out counted as on screen.
-                if !self.inForeground { self.sendLive(Wire.presence(active: false)) }
+                // A Mac that ignores the sign-in's `active` counts a new connection as on
+                // screen, and the app may have come back since it signed in.
+                if !self.inForeground || self.signedInAway {
+                    self.sendLive(Wire.presence(active: self.inForeground))
+                }
                 // Re-subscribe to any terminals we were watching before a drop,
                 // each from where its screen got to, so a reconnect resumes the
                 // stream instead of rebuilding the screen from a replay.
@@ -2074,6 +2106,7 @@ final class LpmClient: NSObject {
             case .conversationPage(let reqId, let page, let error): self.onConversationPage?(reqId, page, error)
             case .conversationDetail(let reqId, let parts, let error): self.onConversationDetail?(reqId, parts, error)
             case .conversationImage(let reqId, let data, let error): self.onConversationImage?(reqId, data, error)
+            case .answerVideos(let reqId, let videos, let error): self.onAnswerVideos?(reqId, videos, error)
             case .conversationPins(let reqId, let pins, let error): self.onConversationPins?(reqId, pins, error)
             case .upload(let id, let reqId, let path): self.onUpload?(id, reqId, path)
             case .uploadStep(let step): self.onUploadStep?(step)
@@ -2106,6 +2139,7 @@ final class LpmClient: NSObject {
                     self.onComposerDraft?(id, draftText, draftRev, "mac", true, draftTodo)
                 }
             case .control(let id, let owner): self.onControl?(id, owner)
+            case .size(let id, let cols, let rows): self.onSize?(id, cols, rows)
             case .output(let id, let d, let off): self.deliverOutput(id, d, off)
             case .exit(let id, let code, let gone):
                 self.streamOffset[id] = nil

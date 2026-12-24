@@ -5,6 +5,8 @@ import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
+import cx.lpm.mobile.core.model.AnswerVideo
+import cx.lpm.mobile.core.model.AnswerVideoDepth
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
@@ -249,6 +251,48 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `keeps videos while a frame says nothing, and drops them with their conversation`() =
+        runTest {
+            val f = ready()
+            f.store.watch(TERM, "api")
+            f.receive(videoFrame(reset = true))
+            assertNull("a Mac that makes none says nothing", f.list.videos)
+            f.receive(videoFrame(reset = true, ""","videos":[$VIDEO]"""))
+            f.receive(videoFrame(reset = false))
+            assertEquals(listOf("v"), f.list.videos?.map { it.id })
+            f.receive(videoFrame(reset = false, ""","videos":[]"""))
+            assertEquals(emptyList<AnswerVideo>(), f.list.videos)
+            f.receive(videoFrame(reset = true, ""","videosOff":"Videos need Claude Code""""))
+            assertNull(f.list.videos)
+            assertEquals("Videos need Claude Code", f.list.videosOff)
+        }
+
+    @Test
+    fun `asks for a video and says why one couldn't be made`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.receive(videoFrame(reset = true, ""","videos":[]"""))
+        val made = async { f.store.makeVideo(TERM, "api", "a", AnswerVideoDepth.STEPS) }
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("answerVideo").single()
+        assertEquals("steps", asked.string("depth"))
+        val reqId = asked.string("reqId")
+        f.receive("""{"t":"answerVideo","ok":true,"videos":[$VIDEO],"reqId":"$reqId"}""")
+        assertNull(made.await())
+        assertEquals(listOf("a"), f.list.videos?.map { it.item })
+
+        val removed = async { f.store.removeVideo(TERM, "v") }
+        f.h.scheduler.runCurrent()
+        val again = f.socket.sentOf("answerVideoRemove").single().string("reqId")
+        f.receive("""{"t":"answerVideoRemove","ok":false,"error":"No","reqId":"$again"}""")
+        assertEquals("No", removed.await())
+        assertEquals(1, f.list.videos?.size)
+    }
+
+    private fun videoFrame(reset: Boolean, extra: String = "") =
+        """{"t":"conversation","id":"$TERM","ok":true,"reset":$reset,"items":[]$extra}"""
+
+    @Test
     fun `a step is read once, and again once it ends`() = runTest {
         val f = ready()
         f.store.watch(TERM, "api")
@@ -270,6 +314,43 @@ class ConversationStoreTest {
         f.push(tool("b", "done"))
         f.loadDetail(f.list.items.single())
         assertEquals(2, f.socket.sentOf("conversationDetail").size)
+    }
+
+    private val cut = """{"id":"a","kind":"prompt","text":"Count the log: 10:00 sav…","cut":true}"""
+
+    @Test
+    fun `the rest of a long prompt is read once`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push(cut, reset = true)
+        val item = f.list.items.single()
+        val lost = async { f.store.readWholePrompt(TERM, "api", item) }
+        f.h.scheduler.runCurrent()
+        f.receive(
+            """{"t":"conversationDetail","ok":false,"error":"Gone.",""" +
+                """"reqId":"${f.socket.sentOf("conversationDetail").last().string("reqId")}"}"""
+        )
+        assertNull(lost.await())
+        val read = async { f.store.readWholePrompt(TERM, "api", item) }
+        f.h.scheduler.runCurrent()
+        f.receive(
+            """{"t":"conversationDetail","ok":true,""" +
+                """"parts":[{"style":"markdown","text":"All of it"}],""" +
+                """"reqId":"${f.socket.sentOf("conversationDetail").last().string("reqId")}"}"""
+        )
+        assertEquals("All of it", read.await())
+        assertEquals("All of it", f.store.readWholePrompt(TERM, "api", item))
+        assertEquals(2, f.socket.sentOf("conversationDetail").size)
+    }
+
+    @Test
+    fun `a long prompt sent from here is known by its start`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        f.store.noteSent(TERM, "Count the log: 10:00 saved, 10:01 the end")
+        f.push(cut, reset = true)
+        assertTrue(f.list.sending.isEmpty())
     }
 
     @Test
@@ -381,6 +462,23 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a prompt has its time from when it's in the terminal`() = runTest {
+        val f = ready()
+        var submitting = true
+        f.h.terminals.openTerminalScreen(TERM, this, hooks { submitting })
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        f.h.terminals.submit(TERM, "hello")
+        settleAlive(f.socket, 25_000)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
+        submitting = false
+        settleAlive(f.socket, 11_000)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
+        settleAlive(f.socket, 2_000)
+        assertEquals(listOf(true), f.list.sending.map { it.failed })
+    }
+
+    @Test
     fun `a prompt that never shows up fails once the agent isn't working`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())
@@ -396,6 +494,27 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a prompt kept out of an open panel fails at once and says what's in the way`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push("", reset = true)
+        f.h.terminals.submit(TERM, "/model")
+        f.h.terminals.submit(TERM, "hello ")
+        f.h.terminals.submit(TERM, "ls")
+        f.store.noteHeld(TERM, "/model", PromptHold.of("cancel"))
+        f.store.noteHeld(TERM, "hello ", PromptHold.of("close"))
+        f.store.noteHeld(TERM, "ls", PromptHold.of("quit"))
+        assertEquals(listOf(true, true, true), f.list.sending.map { it.failed })
+        settleAlive(f.socket, 13_000)
+        assertEquals(
+            listOf(PromptHold.Stays, PromptHold.Closes, PromptHold.Quit),
+            f.list.sending.map { it.heldBy }
+        )
+        assertEquals(listOf(false, false, false), f.list.sending.map { it.inTerminal })
+    }
+
+    @Test
     fun `a shell command has all the time it takes`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())
@@ -405,6 +524,28 @@ class ConversationStoreTest {
         settleAlive(f.socket, 60_000)
         assertEquals(listOf(false), f.list.sending.map { it.failed })
         assertTrue(f.list.sending.single().shell)
+    }
+
+    @Test
+    fun `a command that never shows up points to the terminal and lets the next prompt settle`() =
+        runTest {
+            val f = ready()
+            f.h.terminals.openTerminalScreen(TERM, this, hooks())
+            f.store.watch(TERM, "api")
+            f.push("", reset = true)
+            f.h.terminals.submit(TERM, "/status")
+            settleAlive(f.socket, 13_000)
+            assertEquals(listOf(true), f.list.sending.map { it.inTerminal })
+            assertEquals(listOf(false), f.list.sending.map { it.failed })
+            f.h.terminals.submit(TERM, "next")
+            f.push(prompt("a"))
+            assertEquals(listOf("/status"), f.list.sending.map { it.text })
+        }
+
+    @Test
+    fun `a path that starts a message isn't a command`() {
+        assertFalse(PendingPrompt("1", "/Users/me/shot.png what is this?").command)
+        assertTrue(PendingPrompt("1", "/compact").command)
     }
 
     @Test
@@ -519,14 +660,16 @@ class ConversationStoreTest {
 
     private fun visit(f: Fixture) = f.store.seen.visits.value[TERM]
 
-    private fun hooks() = TerminalHooks(
+    private fun hooks(submitting: () -> Boolean = { false }) = TerminalHooks(
         seed = { _, _, _, _ -> },
         output = {},
         submit = {},
-        capture = { _, done -> done("") }
+        capture = { _, done -> done("") },
+        submitting = submitting
     )
 
     private companion object {
         const val TERM = "t-1"
+        const val VIDEO = """{"id":"v","item":"a","depth":"idea","stage":"making","step":0}"""
     }
 }

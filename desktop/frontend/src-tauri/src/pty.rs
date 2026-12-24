@@ -54,7 +54,8 @@ enum Feed {
     /// recent output, then show it everything from there on.
     Replay,
     /// A window's new pane now hears this terminal, already showing: what was
-    /// sent before that reached no pane, so none will ack it.
+    /// sent before that reached no pane, so none will ack it, and the first pane
+    /// of a new terminal is sent it again.
     Heard,
 }
 
@@ -98,11 +99,14 @@ pub struct PtySession {
     /// tells a working agent from a dialog that only blinks.
     recent_output: Mutex<std::collections::VecDeque<i64>>,
     pub(crate) command_marks: Mutex<crate::cmdmarks::Scanner>,
+    /// Whether ssh is past its login. Read for remote panes only.
+    sign_in: Mutex<crate::sshsignin::Watch>,
     /// Run by the terminal host (termhost.rs), so it outlives this app.
     pub hosted: bool,
     /// Whether the windows are sent its output. An adopted terminal's is held
     /// back until its pane has a screen to replay onto.
     shown: AtomicBool,
+    opening: Mutex<crate::ptyopening::Opening>,
     feed: SyncSender<Feed>,
 }
 
@@ -231,6 +235,7 @@ impl PtySession {
         );
         if was != (cols, rows) {
             crate::peer::ptysize::resized(app, &self.id, cols, rows);
+            crate::remote::push_size(app, &self.id, cols, rows);
         }
         Ok(())
     }
@@ -475,7 +480,11 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // from_utf8_lossy == strings.ToValidUTF8(..., "\u{FFFD}"): invalid byte runs
     // become U+FFFD.
     let text = String::from_utf8_lossy(bytes).into_owned();
+    if sess.remote {
+        sess.sign_in.lock().unwrap().feed(&text);
+    }
     if sess.shown.load(Ordering::Acquire) {
+        sess.opening.lock().unwrap().add(&text);
         // Counted before it is sent: a page that acks first finds no count to
         // take its ack from, and the part dropped holds the terminal back for good.
         add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
@@ -590,7 +599,7 @@ fn spawn_io_threads(
                     flush_owed = !pending.is_empty();
                     replay(&app, &sess, read_to - pending.len() as u64);
                 }
-                Ok(Feed::Heard) => host::release_flow(&sess),
+                Ok(Feed::Heard) => host::heard(&app, &sess),
                 Ok(Feed::End) | Err(RecvTimeoutError::Disconnected) => {
                     flush_all(&mut pending, &app, &sess);
                     break;
@@ -965,6 +974,7 @@ fn put(
         rows: 24,
         shown: true,
         marks: Default::default(),
+        sign_in: crate::sshsignin::Watch::new(),
     };
     register(app, state, terminal, io);
     Ok(id)
@@ -1310,6 +1320,7 @@ fn close_session(app: &AppHandle, state: &PtyState, id: &str) -> Option<i32> {
     // leave an orphaned sidebar badge behind.
     let store = app.state::<Arc<crate::status::StatusStore>>();
     let project = sess.project();
+    crate::agent_checkpoint::pane_gone(app, id);
     if store.clear_pane(&project, id) {
         let _ = app.emit("status-changed", &project);
     }
@@ -1400,6 +1411,17 @@ pub fn is_terminal_remote(state: State<'_, PtyState>, id: String) -> bool {
         .get(&id)
         .map(|s| s.remote)
         .unwrap_or_else(|| crate::ptyended::was_remote(&id))
+}
+
+/// How far an SSH terminal is with coming up, or null for any other: a command
+/// typed before its shell is there would answer ssh's own questions.
+#[tauri::command]
+pub fn terminal_sign_in(
+    state: State<'_, PtyState>,
+    id: String,
+) -> Option<crate::sshsignin::SignIn> {
+    let sess = session(&state, &id)?;
+    sess.remote.then(|| sess.sign_in.lock().unwrap().state())
 }
 
 /// (remote, ssh) for a terminal id, or None if no such session. Used by the

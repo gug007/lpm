@@ -4,6 +4,8 @@ import SwiftUI
 /// Claude Code rewind and puts the prompt back in the composer: the desktop's
 /// ConversationRewind.tsx.
 struct ConversationRewindPrompt: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let source: AnswerSource
     @Binding var plan: ConversationRewind.Plan?
     /// Claude is going back, from here or from the composer's edit of a prompt.
     let busy: Bool
@@ -68,14 +70,26 @@ struct ConversationRewindPrompt: ViewModifier {
 
     private func run(_ plan: ConversationRewind.Plan, code: Bool) {
         Task {
+            guard let prompt = await whole(plan) else {
+                Haptics.warning()
+                failure = "The whole prompt couldn't be read, so nothing was rewound. Try again in a moment."
+                return
+            }
             let error = await rewind(plan, code)
             if let error {
                 Haptics.warning()
                 failure = error
             } else {
                 Haptics.tap()
-                onCompose(plan.prompt)
+                onCompose(prompt)
             }
         }
+    }
+
+    /// All the prompt says, read before Claude forgets it.
+    private func whole(_ plan: ConversationRewind.Plan) async -> String? {
+        let items = model.conversations.list(source.terminal).items
+        guard let item = items.first(where: { $0.id == plan.item }) else { return plan.prompt }
+        return await model.conversations.readWholePrompt(source, item)
     }
 }

@@ -46,6 +46,8 @@ struct ConversationRowActions {
     var onOpenTab: ((String) -> Void)?
     /// Brings an entry into view.
     var onShowItem: ((String) -> Void)?
+    /// The rest of a prompt too long for the list, as read so far; nil for any other.
+    var cut: (ConversationItem) -> CutPrompt? = { _ in nil }
 
     /// What a prompt's body does with what it names; `prompt` is its entry.
     func promptLinks(_ prompt: String?) -> ConversationPromptLinks {
@@ -136,6 +138,7 @@ struct ConversationRowView: View, Equatable {
             case .prompt(let text, let images):
                 ConversationPrompt(text: text, images: images, at: item.at, origin: item.origin,
                                    image: (actions.source, item.id), links: actions.promptLinks(item.id),
+                                   cut: actions.cut(item),
                                    pin: PinnableMessage(item),
                                    onCompose: { text in
                                        if let edit = actions.onEditPrompt { edit(text, item.id, images) }
@@ -163,7 +166,7 @@ struct ConversationRowView: View, Equatable {
     private func answer(_ text: String, at: String, reply: Bool,
                         media: (made: [ConversationMedia], named: [ConversationMedia]),
                         meta: ConversationReplyMeta? = nil, pin: PinnableMessage?) -> some View {
-        ConversationAnswer(text: text, links: actions.links, reply: reply, project: actions.source.project,
+        ConversationAnswer(text: text, item: at, links: actions.links, reply: reply, project: actions.source.project,
                            source: actions.source, media: media,
                            reading: reply ? ConversationReading(id: "\(actions.source.terminal):\(row.id)",
                                                                 title: actions.agentName,
@@ -202,14 +205,16 @@ private extension ConversationItem {
 /// A prompt sent from here that the transcript doesn't have yet: on its way,
 /// typed into the turn under way for the agent to take at its next step, or, when
 /// it never showed up, a failure that can go again. A shell command runs in the
-/// terminal until then.
+/// terminal until then, and what a "/" command did may show only there.
 struct ConversationPendingPrompt: View {
     let prompt: PendingPrompt
     /// The agent, as the line names it.
     let agent: String
     var links = ConversationPromptLinks()
     var onRetry: () -> Void = {}
+    var onCloseAndSend: () -> Void = {}
     var onEdit: () -> Void = {}
+    var onShowTerminal: () -> Void = {}
     var onDismiss: () -> Void = {}
 
     var body: some View {
@@ -222,6 +227,13 @@ struct ConversationPendingPrompt: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { failure; choices }
                     VStack(alignment: .trailing, spacing: 4) { failure; HStack(spacing: 12) { choices } }
+                }
+                .font(.caption)
+                .padding(.trailing, 6)
+            } else if prompt.inTerminal {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { inTerminal; terminalChoices }
+                    VStack(alignment: .trailing, spacing: 4) { inTerminal; HStack(spacing: 12) { terminalChoices } }
                 }
                 .font(.caption)
                 .padding(.trailing, 6)
@@ -253,14 +265,38 @@ struct ConversationPendingPrompt: View {
         }
     }
 
+    private var inTerminal: some View {
+        Label("Sent to the terminal", systemImage: "terminal").foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var terminalChoices: some View {
+        Button("Show Terminal", action: onShowTerminal)
+        Button("Dismiss", action: onDismiss)
+    }
+
     private var failure: some View {
-        Label("Didn't reach the agent", systemImage: "exclamationmark.circle")
-            .foregroundStyle(.red)
+        Label(whatHappened, systemImage: "exclamationmark.circle").foregroundStyle(.red)
+    }
+
+    private var whatHappened: String {
+        switch prompt.heldBy {
+        case nil: "Didn't reach the agent"
+        case .quit: "\(agent) isn't running in this tab"
+        case .closes, .stays: "\(agent) has something open in the terminal"
+        }
     }
 
     @ViewBuilder
     private var choices: some View {
-        Button(action: onRetry) { Label("Retry", systemImage: "arrow.clockwise") }
+        if prompt.heldBy == .stays || prompt.heldBy == .quit {
+            Button(action: onShowTerminal) { Label("Show Terminal", systemImage: "terminal") }
+        }
+        if prompt.heldBy == .closes {
+            Button(action: onCloseAndSend) { Label("Close and Send", systemImage: "arrow.clockwise") }
+        } else {
+            Button(action: onRetry) { Label("Retry", systemImage: "arrow.clockwise") }
+        }
         Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
         Button(action: onDismiss) { Label("Dismiss", systemImage: "xmark") }
             .foregroundStyle(.secondary)

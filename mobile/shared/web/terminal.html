@@ -24,6 +24,8 @@
 <script src="pathtap.js"></script>
 <script src="select.js"></script>
 <script src="snapshot.js"></script>
+<script src="submit.js"></script>
+<script src="signs.js"></script>
 <script>
   const post = (name, body) => window.webkit?.messageHandlers?.[name]?.postMessage(body);
 
@@ -46,9 +48,9 @@
   const term = new Terminal({
     fontSize: 12,
     // Match the desktop's effective font stack exactly (no color-emoji font):
-    // adding one pulls dual-presentation symbols like the ⏺ message bullet into
-    // emoji rendering (boxed/tinted) instead of the monospace text glyph. Real
-    // emoji still render via WebKit's automatic system fallback.
+    // adding one pulls dual-presentation symbols like ✔ and ▶ into emoji rendering
+    // (boxed/tinted) instead of the monospace text glyph; signs.js covers the ones
+    // these fonts lack. Real emoji still render via the automatic system fallback.
     fontFamily: "ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace",
     cursorBlink: true,
     scrollback: 10000,
@@ -312,6 +314,15 @@
     el.addEventListener('touchcancel', () => { cancelHold(); held = false; lastY = null; }, { passive: true });
   })();
 
+  // The size something else gives the PTY, as while the chat covers this page. Kept
+  // to then: at the page's own, what an agent draws lands on the wrong rows, and
+  // its input box can't be read.
+  let followed = null;
+  window.lpmFollow = (cols, rows) => {
+    followed = cols > 0 && rows > 0 ? { cols, rows } : null;
+    refit();
+  };
+
   // Report geometry after a fit so the PTY reflows to the phone's real size.
   let lastCols = 0, lastRows = 0;
   function refit() {
@@ -320,8 +331,8 @@
     // the PTY to match; the real fit follows once the page has a size.
     const dims = fit.proposeDimensions();
     if (!dims || dims.cols <= 2) return;
-    try { fit.fit(); } catch (e) {}
-    const c = term.cols, r = term.rows;
+    try { if (followed) term.resize(followed.cols, followed.rows); else fit.fit(); } catch (e) {}
+    const { cols: c, rows: r } = followed ? dims : term;
     if (c !== lastCols || r !== lastRows) {
       lastCols = c; lastRows = r;
       post('resize', { cols: c, rows: r });
@@ -431,34 +442,10 @@
     replay(b64ToBytes(b64), () => term.scrollToBottom());
   };
 
-  // Submit a composed message the way the desktop composer does (InteractivePane
-  // submitInput): wrap the body in bracketed-paste markers when the running program
-  // enabled them — so newlines are pasted content, not executed — and neutralize ESC
-  // so the body can't break out of the paste.
-  //
-  // The submitting CR is then sent SEPARATELY, gated on the terminal settling: a CR
-  // glued onto the paste-end marker arrives while Claude Code is still doing its async
-  // "[Pasted text]" redraw and gets swallowed, so the first send would only paste and
-  // never submit. Wait for output to go quiet (capped by a ceiling) before the CR.
-  // A send made during that wait queues behind it instead of being dropped — the
-  // composer has already cleared it.
-  const PASTE_QUIET_MS = 100, PASTE_CEILING_MS = 1500, QUIET_POLL_MS = 20;
-  const deliver = async b64 => {
-    const body = b64ToStr(b64).replace(/\r?\n/g, '\r');
-    if (!term.modes.bracketedPasteMode) { post('input', body + '\r'); return; }
-    post('input', '\x1b[200~' + body.replace(/\x1b/g, '␛') + '\x1b[201~');
-    const sentAt = performance.now();
-    await new Promise(resolve => {
-      const check = () => {
-        const now = performance.now();
-        const settled = lastOutputAt >= sentAt && now - lastOutputAt >= PASTE_QUIET_MS;
-        if (settled || now - sentAt >= PASTE_CEILING_MS) resolve();
-        else setTimeout(check, QUIET_POLL_MS);
-      };
-      setTimeout(check, QUIET_POLL_MS);
-    });
-    post('input', '\r');
-  };
+  // Sends a composed message (submit.js). `agent` is the CLI the Mac says the tab
+  // runs, '' for a plain terminal. One made while another is still going queues
+  // behind it instead of being dropped: the composer has already cleared it.
+  LpmSubmit.watchModes(term);
   let delivering = Promise.resolve();
   // xterm parses writes later: a send right behind the seed waits for it, so the
   // program's bracketed-paste mode is known before the paste goes out.
@@ -466,10 +453,11 @@
   // A send jumps to the live end: left scrolled back, the reply lands out of
   // sight and the viewport, pinned to the oldest retained line once scrollback
   // trims, reads as a frozen terminal.
-  window.lpmSubmit = b64 => {
+  window.lpmSubmit = (b64, agent, covered, ended) => {
     term.scrollToBottom();
-    const send = () => parsed().then(() => deliver(b64));
-    delivering = delivering.then(send, send);
+    const send = () => parsed().then(() =>
+      LpmSubmit(term, b64ToStr(b64), agent, data => post('input', data), () => lastOutputAt, covered, ended));
+    delivering = delivering.then(send, send).then(held => post('submitted', held ? { held } : {}), () => post('submitted', {}));
   };
 
   // Find in the terminal, as the desktop's search bar does: every match marked,

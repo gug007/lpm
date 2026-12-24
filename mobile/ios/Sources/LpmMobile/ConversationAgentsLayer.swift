@@ -4,6 +4,7 @@ import SwiftUI
 /// ones sent off pinned at the bottom, and the own chat of the one open.
 struct ConversationAgentsLayer: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.trayRoom) private var trayRoom
     let source: AnswerSource
     let items: [ConversationItem]
     let live: Bool
@@ -34,14 +35,22 @@ struct ConversationAgentsLayer: ViewModifier {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !agents.isEmpty {
-                    ConversationTray(agents: agents, open: opened?.id,
-                                     folded: model.conversations.foldedTrays.contains(source.terminal),
-                                     // The chat's own line says it while Claude works.
-                                     mainStep: busy && opened == nil ? nil : tray.mainStep,
-                                     onOpen: { openAgent($0 == opened?.id ? nil : $0) },
-                                     onMain: { openAgent(nil) },
-                                     onFold: { model.conversations.foldTray(source.terminal, $0) })
-                        .background(surface)
+                    AskDockLayout(most: trayRoom ?? .infinity) {
+                        ScrollView {
+                            ConversationTray(agents: agents, open: opened?.id,
+                                             folded: model.conversations.foldedTrays.contains(source.terminal),
+                                             // The chat's own line says it while Claude works.
+                                             mainStep: busy && opened == nil ? nil : tray.mainStep,
+                                             onOpen: { openAgent($0 == opened?.id ? nil : $0) },
+                                             onMain: { openAgent(nil) },
+                                             onFold: { model.conversations.foldTray(source.terminal, $0) })
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    }
+                    .background(surface)
+                    .background {
+                        GeometryReader { Color.clear.preference(key: ConversationTrayHeight.self, value: $0.size.height) }
+                    }
                 }
             }
             // The composer reads the agent open from the store: its name and whether
@@ -66,6 +75,12 @@ struct ConversationAgentsLayer: ViewModifier {
         guard let id = model.conversations.openAgents[source.terminal]?.id else { return nil }
         return agents.first { $0.id == id } ?? ConversationAgentsTray.find(items, id, live: live)
     }
+}
+
+/// How much of the chat the list of agents takes, for a question under it.
+struct ConversationTrayHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 /// The list over the composer and what main is at, worked out again only when the

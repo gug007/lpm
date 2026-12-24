@@ -231,10 +231,16 @@ pub fn video_voices(model: String) -> Result<Vec<crate::speech::commands::VoiceI
 // ~/Movies/explaincast.
 #[cfg(target_os = "macos")]
 pub(crate) fn videos_dir() -> Option<String> {
-    let dir = std::env::var_os("EXPLAINCAST_DIR")
-        .map(std::path::PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|h| h.join("Movies").join("explaincast")))?;
+    let dir = videos_root()?;
     dir.is_dir().then(|| dir.to_string_lossy().into_owned())
+}
+
+/// Where explaincast makes its videos, before the first one too.
+#[cfg(target_os = "macos")]
+pub(crate) fn videos_root() -> Option<std::path::PathBuf> {
+    std::env::var_os("EXPLAINCAST_DIR")
+        .map(std::path::PathBuf::from)
+        .or_else(|| dirs::home_dir().map(|h| h.join("Movies").join("explaincast")))
 }
 
 // The item explaincast's scripts read with `security find-generic-password`.

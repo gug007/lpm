@@ -64,6 +64,7 @@ const NOTHING_TO_REPORT: &str = "NOTHING_TO_REPORT";
 const QUIET_INSTRUCTION: &str = "If you find nothing new or worth reporting, reply with exactly NOTHING_TO_REPORT and nothing else.";
 const ASK_INSTRUCTION: &str = "If you can't go on without a decision or information only the user has, ask them with `lpm ask` (yes/no: `lpm ask \"Deploy to staging?\" --confirm`; a pick from a list: `lpm ask \"Which region?\" --choice us-east --choice eu-west`; free text: `lpm ask \"What should the release be called?\" --text`; `lpm ask --help` for more), then end your turn: their answer comes back as your next message. Only the user answers it; never answer or dismiss it yourself. Don't ask about anything you can decide yourself.";
 
+mod action_run;
 pub(crate) mod anchor;
 pub(crate) mod ask;
 pub(crate) mod askform;
@@ -80,8 +81,10 @@ pub(crate) mod machines;
 mod removal;
 mod rowruns;
 mod runstep;
+mod shellline;
 mod signin;
 pub(crate) mod takeover;
+mod upcoming;
 mod verify;
 
 // ---- config parsing ---------------------------------------------------------
@@ -1686,6 +1689,7 @@ fn request_cancel(key: &str) -> bool {
         || active_runs().lock().unwrap().contains_key(key);
     if running {
         canceled_keys().lock().unwrap().insert(key.to_string());
+        action_run::stop(key);
     }
     running
 }
@@ -1746,7 +1750,7 @@ fn err_outcome(note: impl Into<String>) -> Outcome {
 }
 
 enum Dispatch {
-    /// The work was handed off — an action opened in the app — and nothing
+    /// The work was handed off — an action opened in a terminal — and nothing
     /// reports back afterwards, so the pipeline's own entry is the only record
     /// the run ever gets.
     Ran,
@@ -2008,7 +2012,7 @@ fn watch_check(
         let _ = std::fs::create_dir_all(dir);
     }
     let _ = std::fs::remove_file(&log_path);
-    let mut child = shell_command(root, &captured_shell_line(check, &log_path), env, accounts)
+    let mut child = shell_command(root, &shellline::captured(check, &log_path), env, accounts)
         .spawn()
         .map_err(|e| e.to_string())?;
     if let Some(k) = key {
@@ -2673,13 +2677,6 @@ fn reap_run(
 /// A subshell, not a brace group: a command that exits by itself would otherwise
 /// end the login shell while the redirect is still in force, and bash greets that
 /// with `logout` — captured as if the command had said it.
-fn captured_shell_line(cmdline: &str, log_path: &Path) -> String {
-    format!(
-        "( {cmdline} ) > {} 2>&1",
-        config::shell_quote(&crate::shellpath::shell_path(log_path))
-    )
-}
-
 /// Run a command headless in `root` with output streamed to a log file under
 /// ~/.lpm/job-logs; a watcher thread reaps the exit off the job lock and
 /// records a completion entry with the output tail, so the run's result is
@@ -2938,20 +2935,7 @@ fn dispatch_run(
                 }
                 emit_or_park(app, key, target, task)
             } else {
-                let app2 = app.clone();
-                let target2 = target.to_string();
-                let id2 = id.clone();
-                std::thread::spawn(move || {
-                    // now_secs() alone collides when two action jobs fire in the same
-                    // wall-clock second; a colliding id would merge both runs in the
-                    // background registry. A process-wide counter keeps ids distinct.
-                    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-                    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let run_id = format!("job-{}-{}", now_secs(), seq);
-                    let _ =
-                        crate::actions::run_action_background_for_job(app2, target2, id2, run_id);
-                });
-                Dispatch::Ran
+                action_run::start(app, key, target, copy, ran_in, id)
             }
         }
         RunTarget::Prompt {
@@ -3013,6 +2997,15 @@ fn dispatch_run(
     }
 }
 
+/// The copy the last run made, while it's still around.
+fn leftover_copy(st: &JobState) -> Option<String> {
+    st.history
+        .iter()
+        .rev()
+        .find_map(|h| h.copy.clone())
+        .filter(|copy| config::project_exists(copy))
+}
+
 fn pipeline_body(
     app: &AppHandle,
     project: &str,
@@ -3036,24 +3029,16 @@ fn pipeline_body(
     // Each issue's work is its own, so a copy made for another doesn't hold it up.
     let own_work =
         trigger == Trigger::Event && event_runs::pending_kind(key).is_some_and(|k| k.is_issue());
-    if let Some(prev) = st
-        .history
-        .iter()
-        .rev()
-        .find_map(|h| h.copy.clone())
-        .filter(|_| !own_work)
-    {
-        if config::project_exists(&prev) {
-            return Outcome {
-                result: SKIPPED_PENDING_COPY,
-                copy: None,
-                advance: false,
-                note: Some(format!(
-                    "The copy the last run made, {prev}, is still around. Look it over and remove it and this job picks up again."
-                )),
-                record: true,
-            };
-        }
+    if let Some(prev) = leftover_copy(&st).filter(|_| !own_work) {
+        return Outcome {
+            result: SKIPPED_PENDING_COPY,
+            copy: None,
+            advance: false,
+            note: Some(format!(
+                "The copy the last run made, {prev}, is still around. Look it over and remove it and this job picks up again."
+            )),
+            record: true,
+        };
     }
 
     let root = if project.is_empty() {
@@ -3065,9 +3050,11 @@ fn pipeline_body(
         }
     };
 
-    let scheduled_for = st
-        .last_run_at
-        .and_then(|last| due_fire_at(&job.schedule, last, now_secs(), job_seed(project, &job.id)));
+    let scheduled_for = st.last_run_at.and_then(|_| {
+        let now = now_secs();
+        let from = st.counts_from(&anchor::name_of(&job.schedule), now);
+        due_fire_at(&job.schedule, from, now, job_seed(project, &job.id))
+    });
     let event = (trigger == Trigger::Event)
         .then(|| event_runs::take(key))
         .flatten();
@@ -3384,6 +3371,11 @@ fn announce_end(
         }
     }
     let (result, detail, body) = status;
+    let gist = Gist {
+        detail,
+        checks_failed: result == COMPLETED && entry.verified == Some(false),
+        started: false,
+    };
     // A reply someone is reading in lpm isn't news to send out; the job's own
     // work resuming after an answer is.
     let send_out = match (
@@ -3394,7 +3386,7 @@ fn announce_end(
         (true, Some(ask)) => SendOut::Asked(body.as_deref(), ask),
         (true, None) => SendOut::Report(body.as_deref()),
     };
-    emit_status_detail(app, project, job_id, result, &None, detail, send_out);
+    emit_status_detail(app, project, job_id, result, &None, gist, send_out);
 }
 
 /// A quiet job's run that found nothing: enough for the views to drop its
@@ -3410,6 +3402,16 @@ fn emit_quiet(app: &AppHandle, key: &str, manual: bool) {
         "manual": manual,
     });
     let _ = app.emit("job-status", payload);
+}
+
+/// What lpm itself says of a run beside how it ended.
+#[derive(Default)]
+struct Gist {
+    detail: Option<String>,
+    /// It finished, but the command that checks its work said no.
+    checks_failed: bool,
+    /// Its run has just been handed off, for a phone that asked to hear of it.
+    started: bool,
 }
 
 /// What outside destinations get for a status: the run's report (or nothing
@@ -3436,7 +3438,7 @@ fn emit_status(app: &AppHandle, project: &str, job_id: &str, result: &str, copy:
         job_id,
         result,
         copy,
-        None,
+        Gist::default(),
         SendOut::Report(None),
     );
 }
@@ -3450,9 +3452,14 @@ fn emit_status_detail(
     job_id: &str,
     result: &str,
     copy: &Option<String>,
-    detail: Option<String>,
+    gist: Gist,
     send_out: SendOut,
 ) {
+    let Gist {
+        detail,
+        checks_failed,
+        started,
+    } = gist;
     let job = find_job(project, job_id);
     let label = label_of(job.as_ref(), job_id);
     let in_lpm = job.as_ref().map_or(true, |j| j.sends_to(sendto::LPM));
@@ -3463,6 +3470,12 @@ fn emit_status_detail(
     }
     if let Some(d) = &detail {
         payload["detail"] = json!(d);
+    }
+    if checks_failed {
+        payload["checksFailed"] = json!(true);
+    }
+    if started {
+        payload["started"] = json!(true);
     }
     if !in_lpm {
         payload["notify"] = json!(false);
@@ -3482,6 +3495,7 @@ fn emit_status_detail(
     let (Some(job), Some((_, verb, mark))) = (job, outcome_words(result)) else {
         return;
     };
+    let mark = if checks_failed { "⚠️" } else { mark };
     sendto::deliver(
         app,
         &job.send_to,
@@ -3601,8 +3615,13 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
 
     if let LockDecision::Busy = decision {
         let _ = with_state(|f| {
+            let st = f.jobs.entry(key.clone()).or_default();
+            // Skipped, not queued: the schedule counts on from here.
+            if trigger == Trigger::Schedule {
+                st.schedule_from = Some(now_secs());
+            }
             push_entry(
-                f.jobs.entry(key.clone()).or_default(),
+                st,
                 HistoryEntry {
                     at: now_secs(),
                     result: SKIPPED_OVERLAP.to_string(),
@@ -3663,10 +3682,12 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
     }
     // A quiet job's agent has only just started: whether it found anything is
     // for its own run to report, so the start stays as quiet as the outcome.
-    let result = if job.quiet() && outcome.result == FOUND_WORK {
-        RUNNING
+    // Without a check nothing looked for work, and the run's own end is news.
+    let only_started = job.check.is_empty() && !outcome.record;
+    let (result, started) = if outcome.result == FOUND_WORK && (job.quiet() || only_started) {
+        (RUNNING, !job.quiet())
     } else {
-        outcome.result
+        (outcome.result, false)
     };
     // An agent run that has just been handed off reports for itself when it
     // ends; anything else ending here is the run's whole story.
@@ -3675,22 +3696,38 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
     } else {
         SendOut::Report(outcome.note.as_deref())
     };
-    emit_status_detail(app, project, &job.id, result, &outcome.copy, None, send_out);
+    emit_status_detail(
+        app,
+        project,
+        &job.id,
+        result,
+        &outcome.copy,
+        Gist {
+            started,
+            ..Gist::default()
+        },
+        send_out,
+    );
 }
 
-fn spawn_pipeline(app: &AppHandle, project: &str, job: JobResolved, trigger: Trigger) {
+fn spawn_pipeline(
+    app: &AppHandle,
+    project: &str,
+    job: JobResolved,
+    trigger: Trigger,
+) -> Option<std::thread::JoinHandle<()>> {
     let key = state_key(project, &job.id);
     if !mark_inflight(&key) {
-        return;
+        return None;
     }
     let app2 = app.clone();
     let project2 = project.to_string();
-    std::thread::spawn(move || {
+    Some(std::thread::spawn(move || {
         run_pipeline(&app2, &project2, &job, trigger);
         // An event the run never read (it was skipped) is done with.
         event_runs::take(&key);
         clear_inflight(&key);
-    });
+    }))
 }
 
 // ---- orphaned-run recovery ----------------------------------------------------
@@ -4002,13 +4039,23 @@ fn max_concurrent() -> usize {
 /// A job counts as under way for its whole life: the in-flight set covers the
 /// check and duplicate steps, the active-run map covers the agent that outlives
 /// them. Neither alone spans the gap between the two.
-/// A run held up on a question gives its seat back until it's answered.
 fn under_way() -> usize {
     let pipelines: Vec<String> = inflight().lock().unwrap().keys().cloned().collect();
     let mut keys: HashSet<String> = pipelines.into_iter().collect();
     keys.extend(active_runs().lock().unwrap().keys().cloned());
-    keys.retain(|k| !ask::is_blocked(k));
+    keys.retain(|k| seated(k));
     keys.len()
+}
+
+/// A run held up on a question gives its seat back until it's answered, and a
+/// background action takes none.
+fn seated(key: &str) -> bool {
+    !ask::is_blocked(key) && !action_run::follows(key)
+}
+
+/// Whether a run of the job itself is what a due one would wait for.
+fn is_under_way(key: &str) -> bool {
+    inflight().lock().unwrap().contains_key(key) || active_runs().lock().unwrap().contains_key(key)
 }
 
 /// Record a run deferred for capacity. It deliberately does not advance the
@@ -4081,11 +4128,17 @@ fn tick(app: &AppHandle) {
         ) {
             continue;
         }
-        if under_way() >= cap {
+        // A job held up by its last copy stays due and starts nothing: given a
+        // seat, it would push out whichever comes next at every tick.
+        let held_up = leftover_copy(&load_job_state(&key)).is_some();
+        if !held_up && under_way() >= cap && !is_under_way(&key) {
             record_capacity_skip(app, &project, &job);
             continue;
         }
-        spawn_pipeline(app, &project, job, Trigger::Schedule);
+        let run = spawn_pipeline(app, &project, job, Trigger::Schedule);
+        if let Some(run) = run.filter(|_| held_up) {
+            let _ = run.join();
+        }
     }
 }
 
@@ -4181,6 +4234,7 @@ fn global_job_row(
     id: &str,
     def: &JobDef,
     projects: &[String],
+    archived: &HashSet<String>,
     now: u64,
     names: &machines::Names,
 ) -> Value {
@@ -4249,11 +4303,12 @@ fn global_job_row(
         }
         if let Ok(job) = &resolved {
             if job_enabled {
-                if let Some(nf) = next_fire_at(
+                if let Some(nf) = upcoming::next_run_at(
                     &job.schedule,
                     st.counts_from(&anchor::name_of(&job.schedule), now),
                     now,
                     job_seed(t, id),
+                    !archived.contains(t),
                 ) {
                     next = Some(next.map_or(nf, |n: i64| n.min(nf)));
                 }
@@ -4336,9 +4391,10 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
     let now = now_secs();
     let projects = config::project_names();
     let names = machines::Names::load();
+    let archived = crate::project_archive::hidden_names();
     let mut out: Vec<Value> = Vec::new();
     for project in &projects {
-        for mut row in project_job_rows(project, &names) {
+        for mut row in project_job_rows(project, archived.contains(project), &names) {
             if row.get("source") == Some(&json!(SOURCE_GLOBAL)) {
                 continue;
             }
@@ -4350,7 +4406,7 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
     }
     for (id, def) in load_jobs_yaml(&config::global_path()) {
         out.push(match def {
-            Ok(d) => global_job_row(&id, &d, &projects, now, &names),
+            Ok(d) => global_job_row(&id, &d, &projects, &archived, now, &names),
             Err(e) => json!({
                 "id": id,
                 "valid": false,
@@ -4364,7 +4420,6 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
             }),
         });
     }
-    let archived = crate::project_archive::hidden_names();
     if !archived.is_empty() {
         out.iter_mut()
             .for_each(|row| mark_archived_targets(row, &archived));
@@ -4411,10 +4466,15 @@ pub(crate) fn resume_from_now(project: &str) {
 
 #[tauri::command(async)]
 pub fn list_jobs(project: String) -> Result<Vec<Value>, String> {
-    Ok(project_job_rows(&project, &machines::Names::load()))
+    let archived = crate::project_archive::hidden_names().contains(&project);
+    Ok(project_job_rows(
+        &project,
+        archived,
+        &machines::Names::load(),
+    ))
 }
 
-fn project_job_rows(project: &str, names: &machines::Names) -> Vec<Value> {
+fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> Vec<Value> {
     let now = now_secs();
     resolve_jobs(project)
         .into_iter()
@@ -4424,11 +4484,12 @@ fn project_job_rows(project: &str, names: &machines::Names) -> Vec<Value> {
             match res {
                 Ok(job) => {
                     let enabled = st.job_on(&job);
-                    let next = next_fire_at(
+                    let next = upcoming::next_run_at(
                         &job.schedule,
                         st.counts_from(&anchor::name_of(&job.schedule), now),
                         now,
                         job_seed(&project, &id),
+                        enabled && !archived,
                     );
                     let since = running_since(&key);
                     let mut row = json!({
@@ -5268,11 +5329,13 @@ const LIVE_READ_BYTES: u64 = 256 * 1024;
 /// nothing is being captured (idle, or still in the check/duplicate phase).
 #[tauri::command(async)]
 pub fn job_live_output(project: String, job_id: String) -> Result<Value, String> {
-    let st = load_job_state(&state_key(&project, &job_id));
+    let key = state_key(&project, &job_id);
+    let st = load_job_state(&key);
     let Some(run) = st.active_run else {
         return Ok(Value::Null);
     };
-    let raw = read_log_tail(Path::new(&run.log_path), LIVE_READ_BYTES);
+    let raw = action_run::said(&key)
+        .unwrap_or_else(|| read_log_tail(Path::new(&run.log_path), LIVE_READ_BYTES));
     let text = match run.agent.as_deref() {
         Some("claude") => render_claude_stream(&raw).unwrap_or_default(),
         _ => raw,

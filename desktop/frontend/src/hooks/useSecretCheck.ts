@@ -8,12 +8,15 @@ export interface SecretCheck {
   findings: SecretFinding[];
   checking: boolean;
   /** Scans what is ticked; true when the commit can go ahead now. Otherwise the
-   *  findings show and `next` waits for "Commit anyway". */
-  guard: (contents: CommitContents, next: () => void) => Promise<boolean>;
+   *  findings show and `next` waits for `anyway`, "Commit anyway" by default. */
+  guard: (contents: CommitContents, next: () => void, anyway?: string) => Promise<boolean>;
+  anyway: string;
   ignore: (finding: SecretFinding) => void;
   commitAnyway: () => void;
   dismiss: () => void;
 }
+
+const COMMIT_ANYWAY = "Commit anyway";
 
 /** The commit dialog's look for credentials before a commit. Ignored lines
  *  hold for as long as the dialog stays open. */
@@ -25,6 +28,7 @@ export function useSecretCheck(
   const [found, setFound] = useState<SecretFinding[]>([]);
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
   const [checking, setChecking] = useState(false);
+  const [anyway, setAnyway] = useState(COMMIT_ANYWAY);
   const ignoredRef = useRef(ignored);
   ignoredRef.current = ignored;
   const pending = useRef<(() => void) | null>(null);
@@ -39,7 +43,7 @@ export function useSecretCheck(
   const findings = useMemo(() => openFindings(found, selected, ignored), [found, selected, ignored]);
 
   const guard = useCallback(
-    async ({ paths, files, parts }: CommitContents, next: () => void) => {
+    async ({ paths, files, parts }: CommitContents, next: () => void, label = COMMIT_ANYWAY) => {
       setChecking(true);
       // A computer on an older lpm has no scan to run; that mustn't stop a commit.
       const scanned: SecretFinding[] = await GitScanSecrets(projectPath, files, parts).catch(() => []);
@@ -50,6 +54,7 @@ export function useSecretCheck(
         return true;
       }
       pending.current = next;
+      setAnyway(label);
       return false;
     },
     [projectPath],
@@ -71,5 +76,5 @@ export function useSecretCheck(
     setFound([]);
   }, []);
 
-  return { findings, checking, guard, ignore, commitAnyway, dismiss };
+  return { findings, checking, guard, anyway, ignore, commitAnyway, dismiss };
 }

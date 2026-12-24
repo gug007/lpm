@@ -103,6 +103,7 @@ import { LaptopIcon } from "./connections/LaptopIcon";
 import { GroupContextMenu } from "./GroupContextMenu";
 import { FolderDropZone } from "./FolderDropZone";
 import { SidebarFolderDropOverlay } from "./SidebarFolderDropOverlay";
+import { useSidebarAsks } from "../hooks/useSidebarAsks";
 import { useSidebarFolderDrop } from "../hooks/useSidebarFolderDrop";
 import { FOLDER_DROP_ATTR } from "../sidebarFolderDrop";
 import { useSidebarResize } from "../hooks/useSidebarResize";
@@ -259,7 +260,6 @@ interface SidebarProps {
   showSettings: boolean;
   duplicatingNames: string[];
   pendingDuplicates: PendingDuplicate[];
-  removingNames: Set<string>;
 }
 
 // One rendered sidebar row: a folder header, a project (loose, member, or
@@ -298,7 +298,7 @@ interface PeerRowOptions {
   mark?: React.ReactNode;
 }
 
-export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, onCollapsedChange, onSelect, onOpenProjectView, onToggle, onTerminals, onTerminalTab, onStats, onUsage, onScheduled, onMobile, onFeedback, onSettings, onAddProject, onBulkDuplicate, onRemoveProject, onRemoveProjectCascade, onRemoveProjectFromDisk, onRemoveProjectsBatch, onRenameProject, onSetWorkStatus, onMoveProjectRoot, onApplySidebarLayout, onReorderDuplicate, onCreateGroup, onRenameGroup, onDeleteGroup, onToggleGroupCollapsed, onMoveProjectToGroup, onMoveProjectsToGroup, onDetachProject, onAttachProject, detached, detachedSelf, showTerminals, showStats, showUsage, showMobile, showScheduled, showSettings, duplicatingNames, pendingDuplicates, removingNames }: SidebarProps) {
+export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, onCollapsedChange, onSelect, onOpenProjectView, onToggle, onTerminals, onTerminalTab, onStats, onUsage, onScheduled, onMobile, onFeedback, onSettings, onAddProject, onBulkDuplicate, onRemoveProject, onRemoveProjectCascade, onRemoveProjectFromDisk, onRemoveProjectsBatch, onRenameProject, onSetWorkStatus, onMoveProjectRoot, onApplySidebarLayout, onReorderDuplicate, onCreateGroup, onRenameGroup, onDeleteGroup, onToggleGroupCollapsed, onMoveProjectToGroup, onMoveProjectsToGroup, onDetachProject, onAttachProject, detached, detachedSelf, showTerminals, showStats, showUsage, showMobile, showScheduled, showSettings, duplicatingNames, pendingDuplicates }: SidebarProps) {
   const checkedUpdate = useUpdateCheck((s) => s.info);
   const updateInfo = checkedUpdate?.updateAvail ? checkedUpdate : null;
   const update = useUpdateInstall();
@@ -447,6 +447,14 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const layoutRef = useRef<SidebarLayout>({ order, groups });
   layoutRef.current = { order, groups };
 
+  // One being deleted with everything in it is out of sight, but keeps its place
+  // in the layout a drag saves until it's gone.
+  const removingGroups = useAppStore((s) => s.removingGroups);
+  const shownGroups = useMemo(
+    () => (removingGroups.size === 0 ? groups : groups.filter((g) => !removingGroups.has(g.id))),
+    [groups, removingGroups],
+  );
+
   const contextProject = contextMenu
     ? projects.find((p) => p.name === contextMenu.name)
     : null;
@@ -515,6 +523,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
   const agentsByProject = useAgentsByProject(projects);
   useArchiveAgentShortcut(agentsByProject, selected);
+  const asks = useSidebarAsks(
+    projects,
+    agentsByProject,
+    pinnedNames,
+    selected === null ? null : focusedTerminals[selected] ?? null,
+  );
   const rowLayout = useSidebarRowLayout();
   const rowDataOf = useRowDataOf(rowLayout);
 
@@ -543,7 +557,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         else childrenByParent.set(p.parentName!, [p]);
       }
     }
-    const groupsById = new Map(groups.map((g) => [g.id, g]));
+    const groupsById = new Map(shownGroups.map((g) => [g.id, g]));
     // A copy on its way joins its parent's deck as a skeleton. Select mode lists
     // what can be ticked, and a copy that isn't there yet can't be.
     const pendingByParent = new Map<string, PendingDuplicate[]>();
@@ -633,7 +647,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       pushProject(p);
     }
     // Folders missing from the order (defensive — reconcile normally adds them).
-    for (const g of groups) {
+    for (const g of shownGroups) {
       if (!seenGroups.has(g.id)) emitGroup(g);
     }
     // Brand-new loose projects not yet persisted into the order.
@@ -667,7 +681,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       childProjectsOf: new Map([...childrenByParent, ...peerDecks]),
       childOf,
     };
-  }, [localProjects, groups, order, peerSections, pendingDuplicates, collapsedDecks, selectMode, hostFolders]);
+  }, [localProjects, groups, shownGroups, order, peerSections, pendingDuplicates, collapsedDecks, selectMode, hostFolders]);
   const childOfRef = useRef(childOf);
   childOfRef.current = childOf;
 
@@ -720,7 +734,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   };
   const scopeNames = visualProjectNames.filter((n) => peerSlugOf(n) === selectScope);
   const allSelected = scopeNames.length > 0 && scopeNames.every((n) => selectedForDelete.has(n));
-  const selectionGroups = selectScope ? (selectionHostFolders?.groups ?? null) : groups;
+  const selectionGroups = selectScope ? (selectionHostFolders?.groups ?? null) : shownGroups;
   const selectionInGroup = [...selectedForDelete].some((n) =>
     selectScope ? Boolean(selectionHostFolders && groupOf(selectionHostFolders, n)) : memberOf.has(n),
   );
@@ -808,7 +822,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   );
 
   const openDuplicate = (name: string, mode: DuplicateMode) => {
-    if (selectMode || !allByName.has(name) || removingNames.has(name)) return;
+    if (selectMode || !allByName.has(name)) return;
     setContextMenu(null);
     setBulkDuplicate({ name, mode });
   };
@@ -831,12 +845,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     onDelete: (name) => {
       setContextMenu(null);
       if (selectMode) {
-        if (selectedForDelete.size > 0 && removingNames.size === 0) setConfirmBatch(true);
-      } else if (
-        allByName.has(name) &&
-        !removingNames.has(name) &&
-        !duplicatingNames.includes(name)
-      ) {
+        if (selectedForDelete.size > 0) setConfirmBatch(true);
+      } else if (allByName.has(name) && !duplicatingNames.includes(name)) {
         setConfirmRemove(name);
       }
     },
@@ -1128,7 +1138,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     // window highlights it when selected like any other project.
     const isSelected = selected === project.name;
     const isContextTarget = contextMenu?.name === project.name;
-    const isBusy = duplicatingNames.includes(project.name) || removingNames.has(project.name);
+    const isBusy = duplicatingNames.includes(project.name);
     const parent = project.parentName ? allByName.get(project.parentName) : undefined;
     const displayName = peerRow?.label ?? projectDisplayName(project, parent);
     const isChecked = selectedForDelete.has(project.name);
@@ -1420,8 +1430,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     !isSelecting(project.name, inPeerSection) &&
     !project.isRemote &&
     !project.configError &&
-    !duplicatingNames.includes(project.name) &&
-    !removingNames.has(project.name);
+    !duplicatingNames.includes(project.name);
 
   // `connector` is supplied only inside a folder, where each row takes an elbow
   // off the folder's trunk like any member.
@@ -1923,13 +1932,14 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           )}
           {!selectMode && <SidebarArchivedOpen width={width - 8} />}
         </nav>
-        {!selectMode && !activeId && <SidebarAgentEdges listRef={listRef} />}
+        {!selectMode && !activeId && !collapsed && (
+          <SidebarAgentEdges listRef={listRef} asks={asks} onOpenAgent={openAgent} />
+        )}
       </div>
       <SidebarFolderDropOverlay hover={folderDrop} />
       {selectMode && (
         <SidebarSelectionBar
           count={selectedForDelete.size}
-          busy={removingNames.size > 0}
           width={width}
           onSideBySide={openSelectionSideBySide}
           folders={
@@ -1952,7 +1962,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             x={contextMenu.x}
             y={contextMenu.y}
             count={selectedForDelete.size}
-            busy={removingNames.size > 0}
             groups={selectionGroups}
             anyInGroup={selectionInGroup}
             claude={claudeMenu}
@@ -1968,11 +1977,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           <ProjectContextMenu
             x={contextMenu.x}
             y={contextMenu.y}
-            duplicateDisabled={removingNames.has(contextMenu.name)}
-            removeDisabled={
-              removingNames.has(contextMenu.name) ||
-              duplicatingNames.includes(contextMenu.name)
-            }
+            removeDisabled={duplicatingNames.includes(contextMenu.name)}
             isDuplicate={Boolean(contextProject?.parentName)}
             parentName={contextProject?.parentName ?? null}
             parentLabel={displayNameForProjectName(contextProject?.parentName ?? "", projects)}
@@ -1987,7 +1992,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             running={contextProject?.running ?? false}
             services={contextProject?.services ?? []}
             projectPath={contextProject?.root ?? null}
-            groups={contextSlug ? (contextHostFolders?.groups ?? null) : groups}
+            groups={contextSlug ? (contextHostFolders?.groups ?? null) : shownGroups}
             currentGroupId={
               contextSlug
                 ? ((contextHostFolders && groupOf(contextHostFolders, contextMenu.name)?.id) ?? null)
@@ -1996,7 +2001,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             pinned={pinned.some((p) => p.name === contextMenu.name)}
             onTogglePin={(pin) => togglePinned(contextMenu.name, pin)}
             onArchive={
-              removingNames.has(contextMenu.name) || duplicatingNames.includes(contextMenu.name)
+              duplicatingNames.includes(contextMenu.name)
                 ? undefined
                 : () =>
                     askArchiveProject({
@@ -2274,7 +2279,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       <SidebarMergedOffer
         projects={projects}
         projectByName={allByName}
-        removingNames={removingNames}
         onRemove={onRemoveProjectsBatch}
       />
 

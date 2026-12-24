@@ -29,7 +29,7 @@ struct ManageMacsView: View {
                         }
                     }
                 } footer: {
-                    Text("lpm Link connects to one machine at a time. Switch from the name at the top of the projects list.")
+                    Text("The projects list can show several machines at once. Choose them from the name at the top of it.")
                 }
                 Section {
                     Button {

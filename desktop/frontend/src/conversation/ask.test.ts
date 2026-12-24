@@ -53,6 +53,42 @@ describe("stepAsked", () => {
     expect(stepAsked([mcp, run("a", "echo one")], asks("Do you want to proceed?", "Tool use"))).toBeUndefined();
   });
 
+  it("is none for what a helper agent asks, whatever Claude itself is running", () => {
+    const waiting = run("a", "sleep 45");
+    const create = asks("Do you want to create prices.js?", "Create file · from the general-purpose agent", "src/prices.js");
+    expect(stepAsked([waiting], create)).toBeUndefined();
+    const build = run("b", "npm run build");
+    const helper = asks("Do you want to proceed?", "Bash command · from the code-reviewer agent", "npm run build -- --all");
+    expect(stepAsked([build], helper)).toBeUndefined();
+  });
+
+  it("is never a command or a file the question doesn't name", () => {
+    expect(stepAsked([run("a", "sleep 45")], asks("Do you want to create prices.js?"))).toBeUndefined();
+    expect(stepAsked([run("a", "sleep 45")], asks("Do you want to proceed?", "Tool use", "save_note"))).toBeUndefined();
+    const search = tool("s", { what: "read", verb: "Searching", subject: "total" });
+    const edit = tool("e", { path: "/repo/src/cart.js", subject: "cart.js" });
+    const change = asks("Do you want to make this edit to cart.js?", "Edit file", "src/cart.js", "1 +  return total;");
+    expect(stepAsked([search, edit], change)?.id).toBe("e");
+    expect(stepAsked([search], change)).toBeUndefined();
+  });
+
+  it("is the closest of several alike, not the first", () => {
+    const fetch = (id: string, url: string) => tool(id, { what: "read", verb: "Fetching", subject: url });
+    const pages = [fetch("a", "https://example.com/docs"), fetch("b", "https://example.com/docs/private")];
+    const ask = (url: string) => asks("Do you want to allow Claude to fetch this content?", "Fetch", `url: ${url}`);
+    expect(stepAsked(pages, ask("https://example.com/docs/private"))?.id).toBe("b");
+    expect(stepAsked(pages, ask("https://example.com/docs"))?.id).toBe("a");
+    const start = `cd /repo/packages/${"storefront-".repeat(6)} && npm run `;
+    const alike = [run("a", `${start}lint`), run("b", `${start}publish`)];
+    expect(stepAsked(alike, asks("Do you want to proceed?", "Bash command", `${start}publish`))?.id).toBe("b");
+  });
+
+  it("knows a long command by its end once its start is folded away", () => {
+    const long = `node -e "${"console.log(1);".repeat(20)}" && npm run publish -- --tag=${"x".repeat(50)}`;
+    const folded = { ...asks("Do you want to proceed?", long.slice(-90)), folded: 12 };
+    expect(stepAsked([run("a", long)], folded)?.id).toBe("a");
+  });
+
   it("is none for the agent's own question, nor a sub-agent sent off, whose questions are its calls'", () => {
     const asking = tool("q", { what: "other", verb: "Asking", subject: "Which date format?" });
     expect(stepAsked(askedSteps([prompt("p"), asking]), asks("Which date format?"))).toBeUndefined();

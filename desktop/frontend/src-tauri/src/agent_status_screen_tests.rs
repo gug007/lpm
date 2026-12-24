@@ -69,6 +69,19 @@ fn the_window_is_under_the_tabs_up_to_the_closing_line() {
 }
 
 #[test]
+fn the_closing_line_ends_it_however_claude_capitalizes_it() {
+    let screen: Vec<String> = [TABS_ROW, ""]
+        .into_iter()
+        .chain(ROWS)
+        .chain(["", "  ←/→ to switch · esc to close"])
+        .map(String::from)
+        .collect();
+    let shown = window(&screen).unwrap();
+    assert!(shown.end);
+    assert_eq!(shown.body.len(), ROWS.len() + 1);
+}
+
+#[test]
 fn a_window_cut_short_loses_its_scroll_marks() {
     let screen = vec![
         TABS_ROW.to_string(),

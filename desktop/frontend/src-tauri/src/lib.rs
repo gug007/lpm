@@ -6,15 +6,18 @@ mod agent_activity;
 mod agent_activity_claude;
 mod agent_activity_codex;
 mod agent_caps;
+mod agent_box;
 mod agent_checkpoint;
 mod agent_checkpoint_git;
 mod agent_checkpoint_restore;
 mod agent_checkpoint_store;
+mod agent_checkpoint_whose;
 mod agent_command_files;
 mod agent_command_tail;
 mod agent_conversation;
 mod agent_conversation_answers;
 mod agent_conversation_artifact;
+mod agent_conversation_asked;
 mod agent_conversation_background;
 mod agent_conversation_claude;
 mod agent_conversation_codex;
@@ -108,6 +111,7 @@ mod aigen_agent_limit;
 mod aigen_limit;
 mod aigen_split;
 mod applog;
+mod answervideo;
 mod appnap;
 mod approvalgrace;
 mod attention_badge;
@@ -176,6 +180,7 @@ mod conptyhost;
 #[cfg(any(windows, test))]
 mod conptyreply;
 mod control;
+mod copy_discard;
 mod copy_git;
 mod copy_prune;
 mod copy_pull;
@@ -183,6 +188,7 @@ mod copy_reinstall;
 mod copy_script_run;
 mod copy_scripts;
 mod copy_space;
+mod copy_tasks;
 mod copy_worktrees;
 mod copyports;
 mod copyports_app;
@@ -194,6 +200,8 @@ mod detached;
 mod detect;
 #[cfg(any(windows, test))]
 mod dib_png;
+#[cfg(target_os = "macos")]
+mod dirclone;
 #[cfg(any(windows, test))]
 mod dirdelete;
 mod diskspace;
@@ -311,6 +319,7 @@ mod issue_watch_state;
 mod issues;
 mod jobcal;
 mod jobcron;
+mod jobcronline;
 mod jobmemory;
 mod jobopen;
 mod jobs;
@@ -343,6 +352,7 @@ mod linkhelper_agent;
 mod linkwatch;
 mod localday;
 mod log_streaming;
+mod login_env;
 mod loginitem;
 mod logins;
 mod loopbackhttp;
@@ -474,6 +484,7 @@ mod projects_crud;
 mod prompt_origin;
 mod pty;
 mod ptyended;
+mod ptyopening;
 mod ptymodes;
 mod ptyring;
 mod pull_request;
@@ -493,6 +504,7 @@ mod readyspec;
 mod recent_folders;
 mod releasenotes;
 mod releasesite;
+mod refusal;
 mod remote;
 mod remote_agents;
 mod remote_answers;
@@ -581,6 +593,7 @@ mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
 mod sshjoin;
+mod sshsignin;
 mod sshkey;
 mod sshprobe;
 mod sshprogram;
@@ -800,6 +813,7 @@ use file_replace::*;
 use file_search::*;
 use files::*;
 use fonts::*;
+use answervideo::{answer_video_remove, answer_video_start};
 use gallery::{gallery_media, gallery_trash, note_video_request};
 use generate::approval::{generate_answer, generate_requests};
 use generate::commands::{
@@ -898,7 +912,7 @@ use peerclient::{
     peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair, peer_remove,
     peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_share_ask_type, peer_share_join,
     peer_share_join_cancel, peer_share_leave, peer_sync_run, peer_sync_status, peer_term_attach,
-    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake,
+    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake, take_peer_removals,
 };
 use peerdiscovery::{peer_discovery_start, peer_discovery_stop};
 use peermacupdate::{peer_cancel_mac_update, peer_update_mac};
@@ -1376,6 +1390,9 @@ pub fn run() {
             // Scheduled-jobs runner: a wall-clock tick that fires per-project
             // jobs on their schedule. Same sleep-survival model as the updater.
             jobs::start_scheduler(handle.clone());
+
+            // Videos of answers an earlier start left being made.
+            answervideo::resume(&handle);
 
             // Answers to automation questions from Telegram: reads the bot
             // while a question posted there is open.

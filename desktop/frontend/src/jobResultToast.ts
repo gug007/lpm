@@ -15,6 +15,8 @@ export interface JobResult {
   copy?: string;
   detail?: string;
   manual?: boolean;
+  /** It finished, but the command that checks its work said no. */
+  checksFailed?: boolean;
 }
 
 // Opens the job in Automations; only the main window can.
@@ -53,6 +55,14 @@ export function announceJobResult(job: JobResult, openAutomation?: OpenAutomatio
       });
       return;
     case "completed":
+      if (job.checksFailed) {
+        toast.error(job.name, {
+          ...card,
+          description: "Finished, but its checks failed",
+          retry: () => runAgain(job),
+        });
+        return;
+      }
       toast.success(job.name, { ...card, description: "Finished", actions: [again] });
       return;
     case "error":
