@@ -3,6 +3,7 @@
 //! page before it, or a blank one, under the new address.
 use std::io::{ErrorKind, Read};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::sync::mpsc;
 use std::time::Duration;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
@@ -15,7 +16,19 @@ const TUNNEL_TIMEOUT: Duration = Duration::from_millis(800);
 #[tauri::command(async)]
 pub fn local_server_down(url: String, tunnelled: bool) -> bool {
     let addrs = loopback_addrs(&url);
-    !addrs.is_empty() && addrs.iter().all(|addr| refuses(addr, tunnelled))
+    !addrs.is_empty() && all_refuse(addrs, tunnelled)
+}
+
+/// Asked all at once: a server on one address answers for the page without
+/// waiting out the timeout of another.
+fn all_refuse(addrs: Vec<SocketAddr>, tunnelled: bool) -> bool {
+    let (tx, rx) = mpsc::channel();
+    for addr in addrs {
+        let tx = tx.clone();
+        std::thread::spawn(move || tx.send(refuses(&addr, tunnelled)));
+    }
+    drop(tx);
+    rx.iter().all(|down| down)
 }
 
 /// The addresses on this computer `url` may be served at; none when it is
@@ -41,10 +54,13 @@ fn loopback_addrs(url: &str) -> Vec<SocketAddr> {
 fn refuses(addr: &SocketAddr, tunnelled: bool) -> bool {
     match TcpStream::connect_timeout(addr, CONNECT_TIMEOUT) {
         Ok(stream) => tunnelled && hangs_up(stream),
-        Err(e) => matches!(
-            e.kind(),
-            ErrorKind::ConnectionRefused | ErrorKind::AddrNotAvailable
-        ),
+        Err(e) => match e.kind() {
+            ErrorKind::ConnectionRefused | ErrorKind::AddrNotAvailable => true,
+            // Windows keeps trying a closed port of its own for 2 seconds
+            // before it says so. One that is listened on answers at once.
+            ErrorKind::TimedOut => cfg!(windows),
+            _ => false,
+        },
     }
 }
 
@@ -72,9 +88,19 @@ mod tests {
         let (listener, url) = listener();
         assert!(!local_server_down(url.clone(), false));
         drop(listener);
-        if cfg!(unix) {
-            assert!(local_server_down(url, false));
-        }
+        assert!(local_server_down(url, false));
+    }
+
+    #[test]
+    fn a_server_on_one_address_is_enough() {
+        let (server, _) = listener();
+        let up = server.local_addr().unwrap();
+        let (gone, _) = listener();
+        let down = gone.local_addr().unwrap();
+        drop(gone);
+        assert!(!all_refuse(vec![down, up], false));
+        assert!(!all_refuse(vec![up, down], false));
+        assert!(all_refuse(vec![down], false));
     }
 
     #[test]
