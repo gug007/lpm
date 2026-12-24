@@ -569,6 +569,7 @@ function PaneViewImpl(props: PaneViewProps) {
           terminalId: composerTab.id,
           agent: composerAgent,
           launchCmd: composerTab.resumeCmd ?? composerTab.startCmd,
+          startCmd: composerTab.startCmd,
         }
       : null;
 

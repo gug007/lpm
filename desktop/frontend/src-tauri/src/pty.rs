@@ -708,12 +708,11 @@ fn start_internal(
     let mut builder;
     if let Some(ssh) = ssh {
         // REMOTE: ssh -t ... bash -ilc 'cd <dir> && export ... && exec "$SHELL" -l'.
-        // TERM_PROGRAM is forced (ssh doesn't forward it); extra_env is baked into
+        // termenv is forced (ssh doesn't forward it); extra_env is baked into
         // the remote script, NOT the local ssh process env. raw_cwd stays
         // project-relative so join_remote_dir/quote_remote_path can expand ~.
         config::ensure_ssh_control_dir()?;
-        let mut remote_env: BTreeMap<String, String> = BTreeMap::new();
-        remote_env.insert("TERM_PROGRAM".into(), "kitty".into());
+        let mut remote_env: BTreeMap<String, String> = crate::termenv::over_ssh().collect();
         // Baked into the remote script so the agent hooks running on the host can
         // report status back (LPM_* on the local ssh client below is never
         // forwarded). LPM_SOCKET_PATH must resolve to an absolute REMOTE path, so
@@ -757,8 +756,7 @@ fn start_internal(
         if let Some(key) = crate::webengine::app_only_env() {
             builder.env_remove(key);
         }
-        builder.env("TERM", "xterm-256color");
-        builder.env("TERM_PROGRAM", "kitty");
+        crate::termenv::apply(&mut builder);
         builder.env(
             "LPM_SOCKET_PATH",
             crate::socketsrv::serving(&config::socket_path()),
@@ -822,8 +820,7 @@ fn start_internal(
         if let Some(key) = crate::webengine::app_only_env() {
             builder.env_remove(key);
         }
-        builder.env("TERM", "xterm-256color");
-        builder.env("TERM_PROGRAM", "kitty");
+        crate::termenv::apply(&mut builder);
         builder.env(
             "LPM_SOCKET_PATH",
             crate::socketsrv::serving(&config::socket_path()),
@@ -973,47 +970,6 @@ fn put(
     Ok(id)
 }
 
-// --- resume-command rewrite (terminal_resume.go) -----------------------------
-
-/// Index of the first whitespace-token that isn't a `KEY=value` env assignment.
-fn program_index(fields: &[&str]) -> Option<usize> {
-    fields.iter().position(|f| !f.contains('='))
-}
-
-/// Insert `[flag, value]` immediately after the program token.
-fn inject_args(cmd: &str, flag: &str, value: &str) -> String {
-    let fields: Vec<&str> = cmd.split_whitespace().collect();
-    match program_index(&fields) {
-        Some(idx) => {
-            let mut out: Vec<String> = fields.iter().map(|s| s.to_string()).collect();
-            out.insert(idx + 1, value.to_string());
-            out.insert(idx + 1, flag.to_string());
-            out.join(" ")
-        }
-        None => cmd.to_string(),
-    }
-}
-
-/// (startCmd, resumeCmd). Known recipe: claude --session-id/--resume <uuid>.
-/// Unknown programs return an empty resumeCmd (not persisted). Codex is NOT
-/// handled here — it has no launch-time session id; its resumeCmd is assigned
-/// after the fact from the SessionStart hook -> socketsrv `set_resume` ->
-/// provider-aware `agent-session` event (see hooks/ and useTerminals.ts).
-fn resolve_restore_cmds(cmd: &str) -> (String, String) {
-    let fields: Vec<&str> = cmd.split_whitespace().collect();
-    let prog = program_index(&fields).map(|i| fields[i]).unwrap_or("");
-    match prog {
-        "claude" => {
-            let id = uuid::Uuid::new_v4().to_string();
-            (
-                inject_args(cmd, "--session-id", &id),
-                inject_args(cmd, "--resume", &id),
-            )
-        }
-        _ => (cmd.to_string(), String::new()),
-    }
-}
-
 // --- commands ----------------------------------------------------------------
 
 /// `session_id` is set when the terminal continues an existing Claude or Codex
@@ -1142,7 +1098,7 @@ pub fn start_terminal_for_config(
     // frontend injects nothing.
     let (cwd, env, cmd) = resolve_terminal_spawn(&project_name, &terminal_name)?;
     let id = start_internal(&app, &state, &project_name, &target, &cwd, &env)?;
-    let (start_cmd, resume_cmd) = resolve_restore_cmds(&cmd);
+    let (start_cmd, resume_cmd) = crate::restorecmd::resolve(&cmd);
     Ok(TerminalLaunch {
         id,
         start_cmd,
@@ -1248,8 +1204,7 @@ fn start_login(
     if let Some(key) = crate::webengine::app_only_env() {
         builder.env_remove(key);
     }
-    builder.env("TERM", "xterm-256color");
-    builder.env("TERM_PROGRAM", "kitty");
+    crate::termenv::apply(&mut builder);
     // Git Bash rewrites a native program's `/login` argument into a Windows
     // path (`C:/Program Files/Git/login`) unless told not to.
     #[cfg(windows)]

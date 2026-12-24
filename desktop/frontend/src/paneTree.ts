@@ -56,6 +56,9 @@ export interface TerminalInstance {
   // agent names its conversation; some never do. Not kept over a restart, which
   // brings back a shell.
   launchedCli?: string;
+  // That command itself, whose options go into resumeCmd once the agent names
+  // its conversation. Not kept over a restart either.
+  launchedCmd?: string;
   actionName?: string;
   // The shell a plain terminal asked for (shells.ts), asked for again on a
   // restart. Absent: the login shell, which agent and action tabs always use.
@@ -167,6 +170,7 @@ export function makeTerminal(
     agentEnded?: boolean;
     agentReports?: boolean;
     launchedCli?: string;
+    launchedCmd?: string;
     actionName?: string;
     shell?: string;
     cwd?: string;
@@ -196,6 +200,7 @@ export function makeTerminal(
     ...(opts?.agentEnded ? { agentEnded: true } : {}),
     ...(opts?.agentReports ? { agentReports: true } : {}),
     ...(opts?.launchedCli ? { launchedCli: opts.launchedCli } : {}),
+    ...(opts?.launchedCmd ? { launchedCmd: opts.launchedCmd } : {}),
     ...(opts?.actionName ? { actionName: opts.actionName } : {}),
     ...(opts?.shell ? { shell: opts.shell } : {}),
     ...(opts?.cwd ? { cwd: opts.cwd } : {}),

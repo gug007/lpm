@@ -156,6 +156,12 @@ function startFresh(t: PersistedTab, projectName: string): Promise<string> {
   return startTabTerminal(projectName, t, t.agentEnded ? undefined : accountSessionId(t.resumeCmd));
 }
 
+// Its agent never named a conversation to bring back, as Gemini doesn't, so the
+// tab reopens as a plain shell.
+function leftToItsShell(t: PersistedTab): boolean {
+  return t.agentReports === true && !(t.resumeCmd ?? t.startCmd);
+}
+
 // A tab's pty as the tab last ran: in the folder it moved with, else as its
 // action, else as a plain terminal in its shell.
 export function startTabTerminal(
@@ -224,7 +230,7 @@ async function reifyTree(
           memory: t.memory,
           startCmd: t.startCmd,
           resumeCmd: t.resumeCmd,
-          agentEnded: t.agentEnded,
+          agentEnded: t.agentEnded || (!adopted && leftToItsShell(t)),
           agentReports: adopted && t.agentReports,
           actionName: t.actionName,
           shell: t.shell,

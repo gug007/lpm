@@ -19,6 +19,7 @@ import {
   canGlueCr,
   canSkipQuietGate,
   crWasSwallowed,
+  enterGap,
 } from "./submitGate";
 
 const ANSWER_FIRST_MS = 5000;
@@ -131,6 +132,11 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
     return marks;
   };
 
+  // Compared by letters and digits, wherever the prompt box wraps the text.
+  const plain = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
+  const showsEndOf = (part: string) =>
+    plain(screenLines(session.term).join("")).includes(plain(part).slice(-20));
+
   // Submit, then verify. A real submit redraws immediately, so if no output at
   // all follows the CR within the grace window it was swallowed mid-collapse:
   // wait for quiet again (bounded) and re-send, up to CR_MAX_RETRIES. When
@@ -140,7 +146,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   const submitCr = async () => {
     for (let attempt = 0; ; attempt++) {
       if (session.sessionDead) return;
-      if (attempt > 0 && asksOnScreen()) return;
+      if (asksOnScreen()) return;
       await sendTerminalInput(terminalId, "\r");
       const crSentAt = performance.now();
       await waitUntil(() => session.lastOutputAt >= crSentAt, CR_VERIFY_GRACE_MS, crSentAt);
@@ -171,6 +177,12 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       const sentAt = performance.now();
       if (isImage) await waitUntil(() => visibleImageMarks() > before && settled(), PASTE_IMAGE_CEILING_MS, sentAt);
       else if (!skipPartGate) await waitGated(() => session.lastOutputAt >= sentAt && settled(), PASTE_CEILING_MS, sentAt);
+      // An agent asks for focus events; a shell, which doesn't, needs no wait.
+      else if (bracketed && session.term.modes.sendFocusMode) {
+        await waitUntil(() => session.lastOutputAt >= sentAt && showsEndOf(part), PASTE_CEILING_MS, sentAt);
+        const gap = enterGap(performance.now() - sentAt);
+        await new Promise((done) => setTimeout(done, gap));
+      }
     }
     await submitCr();
   };
