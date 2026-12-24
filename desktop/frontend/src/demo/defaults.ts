@@ -2,7 +2,7 @@
 // Rust return type. defaults.test.ts fails on a bridge command that is neither
 // handled by a demo module nor listed here.
 const NULL: string[] = [
-  "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item", "prepare_support_sandbox", "support_fix",
+  "copy_only_here", "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item", "prepare_support_sandbox", "support_fix",
   "support_github_status", "support_github_account", "support_pull", "support_copy_size", "delete_support_copy", "start_support_recording",
   "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",

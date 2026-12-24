@@ -379,7 +379,6 @@ struct SrcInfo {
     root: String,
     parent: Option<String>,
     worktree: bool,
-    worktree_branch: Option<String>,
 }
 
 fn load_root_and_parent(name: &str) -> Result<SrcInfo, String> {
@@ -391,7 +390,6 @@ fn load_root_and_parent(name: &str) -> Result<SrcInfo, String> {
         root,
         parent: config::peek_parent(name),
         worktree: config::peek_worktree(name),
-        worktree_branch: config::peek_worktree_branch(name),
     })
 }
 
@@ -574,6 +572,7 @@ fn clone_entries(
     Ok(())
 }
 
+#[cfg(test)]
 fn git_in(dir: &Path, args: &[&str]) -> Result<(), String> {
     let out = crate::osproc::command("git")
         .args(args)
@@ -745,12 +744,17 @@ pub(crate) fn remove_linked_worktree(
     }
     .map_err(|e| format!("could not remove Git worktree: {e}"))?;
     if !output.status.success() {
-        let message = git_output_message(&output);
-        return Err(if message.is_empty() {
-            "could not remove Git worktree".into()
+        // git forgets the worktree even when a folder closed to it stays behind.
+        if copy_worktrees::is_orphan(worktree_root) {
+            config::remove_folder(worktree_root)?;
         } else {
-            format!("could not remove Git worktree: {message}")
-        });
+            let message = git_output_message(&output);
+            return Err(if message.is_empty() {
+                "could not remove Git worktree".into()
+            } else {
+                format!("could not remove Git worktree: {message}")
+            });
+        }
     }
     if let Some(branch) = branch {
         let _ = crate::osproc::command("git")
@@ -759,15 +763,6 @@ pub(crate) fn remove_linked_worktree(
             .args(["branch", "-D", branch])
             .output();
     }
-    Ok(())
-}
-
-fn strip_uncommitted(root: &Path) -> Result<(), String> {
-    if !root.join(".git").exists() {
-        return Ok(());
-    }
-    git_in(root, &["reset", "--hard", "HEAD"]).map_err(|e| format!("reset: {e}"))?;
-    git_in(root, &["clean", "-fd"]).map_err(|e| format!("clean: {e}"))?;
     Ok(())
 }
 
@@ -947,7 +942,9 @@ fn copy_and_fetch(
         copy_git::settle(source, new_root, &nested);
         copy_git::take_in(new_root);
         if exclude_uncommitted {
-            strip_uncommitted(new_root)?;
+            let copied = |repo: &PathBuf| Some(new_root.join(repo.strip_prefix(source).ok()?));
+            let repos: Vec<_> = prune.repos().iter().filter_map(copied).collect();
+            crate::copy_committed::reset(new_root, &repos)?;
         }
         Ok(())
     });
@@ -1626,6 +1623,18 @@ fn worktree_repository_root(info: &SrcInfo) -> Option<PathBuf> {
     })
 }
 
+/// The branch that goes with a worktree's folder.
+pub(crate) fn branch_dropped_with(name: &str, root: &str) -> Option<String> {
+    match config::peek_worktree_branch(name) {
+        // Named like the forge names its own, so another branch may have the
+        // name now; git's link to the issue or pull request tells them apart.
+        Some(branch) => (issue_branch::of_branch(root, &branch).is_some()
+            || crate::pr_worktree::can_drop_branch(root, &branch))
+        .then_some(branch),
+        None => Some(worktree_branch_name(name)),
+    }
+}
+
 /// Runs a copy's cleanup script, its services stopped first: one that drops a
 /// database needs them off it.
 fn clean_up(app: &AppHandle, name: &str, root: &str, script: &Cleanup) -> Option<String> {
@@ -1633,16 +1642,11 @@ fn clean_up(app: &AppHandle, name: &str, root: &str, script: &Cleanup) -> Option
     script.run(app, name, Path::new(root))
 }
 
-/// What would keep a copy's folder, found before its cleanup script takes down
-/// what the copy needs.
-fn ensure_removable(root: &str, worktree: bool) -> Result<(), String> {
-    #[cfg(windows)]
-    if Path::new(root).exists() {
-        crate::dirdelete::ensure_unused(Path::new(root))?;
-    }
-    let locked = worktree
-        && crate::git::git_out(root, &["rev-parse", "--absolute-git-dir"])
-            .is_ok_and(|dir| Path::new(dir.trim()).join("locked").exists());
+/// Git won't delete a worktree while it's locked, so say so before anything in it
+/// is stopped.
+fn ensure_unlocked(root: &str) -> Result<(), String> {
+    let locked = crate::git::git_out(root, &["rev-parse", "--absolute-git-dir"])
+        .is_ok_and(|dir| Path::new(dir.trim()).join("locked").exists());
     if locked {
         return Err(format!(
             "Git keeps this worktree locked. Run `git worktree unlock {root}`, then try again."
@@ -1676,6 +1680,9 @@ fn remove_one(
     if is_duplicate && worktree_root.is_none() {
         copy_worktrees::ensure_none_made_from(name)?;
     }
+    if worktree_root.is_some() {
+        ensure_unlocked(&root)?;
+    }
 
     // Stop the running session before deleting files (session name == file name
     // for created projects), then tear down port forwards/poller + sync mirror.
@@ -1692,8 +1699,10 @@ fn remove_one(
     if cleanup.is_none() {
         let _ = crate::sessions::kill_session(name);
     }
-    if cleanup.is_some() {
-        ensure_removable(&root, info.as_ref().is_some_and(|i| i.worktree))?;
+    // Found before its cleanup script takes down what the copy needs.
+    #[cfg(windows)]
+    if cleanup.is_some() && Path::new(&root).exists() {
+        crate::dirdelete::ensure_unused(Path::new(&root))?;
     }
     let cleanup_failed = cleanup
         .as_ref()
@@ -1710,18 +1719,10 @@ fn remove_one(
     if is_duplicate {
         let is_worktree = info.as_ref().is_some_and(|i| i.worktree);
         if is_worktree && !copy_worktrees::is_orphan(Path::new(&root)) {
-            let branch = match info.as_ref().and_then(|i| i.worktree_branch.clone()) {
-                // Named like the forge names its own, so another branch may have the
-                // name now; git's link to the issue or pull request tells them apart.
-                Some(branch) => (issue_branch::of_branch(&root, &branch).is_some()
-                    || crate::pr_worktree::can_drop_branch(&root, &branch))
-                .then_some(branch),
-                None => Some(worktree_branch_name(name)),
-            };
             remove_linked_worktree(
                 worktree_root.as_ref().unwrap(),
                 Path::new(&root),
-                branch.as_deref(),
+                branch_dropped_with(name, &root).as_deref(),
             )
             .map_err(still_there)?;
         } else if !root.trim().is_empty() {
@@ -1852,14 +1853,27 @@ pub fn remove_project_cascade(app: AppHandle, name: String) -> Result<(), String
 /// once at the end to avoid a refresh storm.
 #[tauri::command(async)]
 pub fn remove_projects(app: AppHandle, names: Vec<String>) -> Result<Vec<String>, String> {
+    let failed = remove_several(&app, names);
+    for (name, message) in &failed {
+        let failure = serde_json::json!({ "name": name, "message": message });
+        let _ = app.emit(REMOVAL_FAILED_EVENT, failure);
+    }
+    Ok(failed.into_iter().map(|(name, _)| name).collect())
+}
+
+/// Says why one of several projects stayed.
+pub(crate) const REMOVAL_FAILED_EVENT: &str = "project-removal-failed";
+
+/// `remove_projects`, answering with the ones that stayed and why.
+pub(crate) fn remove_several(app: &AppHandle, names: Vec<String>) -> Vec<(String, String)> {
     let mut failed = Vec::new();
-    for name in &copy_worktrees::worktrees_first(names) {
-        if remove_one(&app, name, copy_scripts::cleanup_of(name)).is_err() {
-            failed.push(name.clone());
+    for name in copy_worktrees::worktrees_first(names) {
+        if let Err(why) = remove_one(app, &name, copy_scripts::cleanup_of(&name)) {
+            failed.push((name, why));
         }
     }
     let _ = app.emit("projects-changed", ());
-    Ok(failed)
+    failed
 }
 
 /// Drop the project's entry from the persisted terminals config so a future
@@ -2233,7 +2247,7 @@ mod tests {
         let before = id(dst.join("lib/same"));
 
         copy_git::take_in(&dst);
-        strip_uncommitted(&dst).unwrap();
+        crate::copy_committed::reset(&dst, std::slice::from_ref(&dst)).unwrap();
 
         let read = |path: PathBuf| std::fs::read_to_string(path).unwrap();
         assert_eq!(read(dst.join("edited")), "one", "same size, other text");

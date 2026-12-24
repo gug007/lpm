@@ -16,7 +16,7 @@ enum CopyRemoval {
     }
 
     /// For copies whose pull requests have merged, so commits a squash left off the
-    /// base aren't lost and go unsaid.
+    /// base aren't lost and go unsaid. Those on another branch still are.
     static func message(forMerged copies: [Going]) -> String {
         if copies.count == 1, let copy = copies.first {
             return message(for: copy.project, snapshot: copy.snapshot, checking: copy.checking,
@@ -56,9 +56,9 @@ enum CopyRemoval {
         return text
     }
 
-    /// Uncommitted and untracked files, and commits not pushed. Without an
-    /// upstream the commits count against the default branch, which the Mac
-    /// sends as `aheadOfDefault`.
+    /// Uncommitted and untracked files, and the commits nothing else has. A Mac
+    /// that doesn't count those sends the ones not pushed, or without an upstream
+    /// the ones not on the default branch as `aheadOfDefault`.
     static func unsavedWorkLines(_ s: GitSnapshot, merged: Bool = false) -> [String] {
         guard s.isRepo else { return [] }
         let untracked = s.files.filter { $0.status == "untracked" }.count
@@ -66,6 +66,11 @@ enum CopyRemoval {
         var lines: [String] = []
         if changed > 0 { lines.append("\(count(changed, "changed file", "changed files")) not committed") }
         if untracked > 0 { lines.append(count(untracked, "untracked file", "untracked files")) }
+        if let only = s.onlyHere {
+            let commits = merged ? only.offHead : only.commits
+            if commits > 0 { lines.append("\(count(commits, "commit", "commits")) found nowhere else") }
+            return lines
+        }
         if merged { return lines }
         if s.hasUpstream {
             if s.ahead > 0 { lines.append("\(count(s.ahead, "commit", "commits")) not pushed") }

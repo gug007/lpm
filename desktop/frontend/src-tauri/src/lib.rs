@@ -180,8 +180,10 @@ mod conptyhost;
 #[cfg(any(windows, test))]
 mod conptyreply;
 mod control;
+mod copy_committed;
 mod copy_discard;
 mod copy_git;
+mod copy_only_here;
 mod copy_prune;
 mod copy_pull;
 mod copy_reinstall;
@@ -794,6 +796,7 @@ use codex_choice::*;
 use commands_real::*;
 use config_cmds::*;
 use control::*;
+use copy_only_here::copy_only_here;
 use copy_space::{copy_space, free_copy_space};
 use copy_scripts::{allow_copy_scripts, copy_scripts, set_copy_scripts};
 use copyports_app::set_copy_ports;

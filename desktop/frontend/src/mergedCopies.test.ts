@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { mergedOfferText, offeredCopies, removeCopiesLabel } from "./mergedCopies";
+import { BranchPullRequest, CopyOnlyHere, GitChangedFiles } from "../bridge/commands";
+import { mergedOfferText, offeredCopies, readMergedCopy, removeCopiesLabel } from "./mergedCopies";
 import { prefixName } from "./peer/markers";
 import type { MergedCopy } from "./store/mergedCopies";
 import type { ProjectInfo } from "./types";
 
-vi.mock("../bridge/commands", () => ({ BranchPullRequest: vi.fn(), GitChangedFiles: vi.fn() }));
+vi.mock("../bridge/commands", () => ({ BranchPullRequest: vi.fn(), CopyOnlyHere: vi.fn(), GitChangedFiles: vi.fn() }));
 
 const project = (name: string, parentName?: string) => ({ name, root: `/${name}`, parentName }) as ProjectInfo;
 const merged = (over: Partial<MergedCopy> = {}): MergedCopy => ({ number: 7, title: "t", clean: true, ...over });
@@ -14,6 +15,24 @@ const offer = (
   dismissed: Record<string, number> = {},
   skip: (p: ProjectInfo) => boolean = () => false,
 ) => offeredCopies(projects, { entries, dismissed, skip }).map((p) => p.name);
+
+describe("readMergedCopy", () => {
+  const read = async (offHead: number, files: unknown[] = []) => {
+    vi.mocked(BranchPullRequest).mockResolvedValue({ number: 7, title: "t", state: "MERGED", headMerged: true } as never);
+    vi.mocked(GitChangedFiles).mockResolvedValue(files);
+    vi.mocked(CopyOnlyHere).mockResolvedValue({ commits: offHead + 2, offHead });
+    return (await readMergedCopy("/app-2"))?.clean;
+  };
+
+  it("is clean when all that's left are commits the pull request merged", async () => {
+    expect(await read(0)).toBe(true);
+  });
+
+  it("isn't with changed files, or commits only its other branches have", async () => {
+    expect(await read(0, [{}])).toBe(false);
+    expect(await read(1)).toBe(false);
+  });
+});
 
 describe("offeredCopies", () => {
   const copy = project("app-2", "app");

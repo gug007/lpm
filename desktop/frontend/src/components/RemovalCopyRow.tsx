@@ -1,12 +1,12 @@
 import { useUnsavedWork } from "../hooks/useUnsavedWork";
 import { unsavedWorkPills } from "../removalGroups";
-import { worktreeBranch } from "../unsavedWork";
+import { withoutMerged, worktreeBranch } from "../unsavedWork";
 import type { ProjectInfo } from "../types";
 
 interface RemovalCopyRowProps {
   project: ProjectInfo;
   label: string;
-  // Its pull request has merged, so commits a squash left off the base aren't lost.
+  // Its pull request has merged.
   merged?: boolean;
 }
 
@@ -17,7 +17,7 @@ const MUTED_PILL = `${PILL} bg-[var(--bg-hover)] text-[var(--text-muted)]`;
 // A copy or worktree in a batch delete, with the work that dies with its folder.
 export function RemovalCopyRow({ project, label, merged = false }: RemovalCopyRowProps) {
   const work = useUnsavedWork(project.root);
-  const pills = work ? unsavedWorkPills(merged ? { ...work, unpushed: 0 } : work) : [];
+  const pills = work ? unsavedWorkPills(merged ? withoutMerged(work) : work) : [];
   return (
     <li className="flex items-center gap-2 px-3 py-1.5">
       <div className="min-w-0 flex-1">

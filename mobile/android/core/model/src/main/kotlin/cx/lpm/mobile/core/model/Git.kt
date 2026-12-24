@@ -30,6 +30,17 @@ data class GitFile(
 }
 
 /**
+ * The commits only a copy has: on no remote, and not in the project it was made from.
+ * [offHead] counts those that what it has checked out doesn't have.
+ */
+data class OnlyHere(val commits: Int, val offHead: Int) {
+    companion object {
+        fun parse(o: JsonObject): OnlyHere? =
+            o.int("commits")?.let { OnlyHere(it, o.int("offHead") ?: 0) }
+    }
+}
+
+/**
  * A repository snapshot for the review screen: the branch and its relation to the
  * upstream, whether the GitHub CLI is available for PRs, and the changed files.
  * `isRepo` false is a valid snapshot (the project just isn't a git repo).
@@ -45,6 +56,9 @@ data class GitSnapshot(
     // Commits on HEAD that aren't on the default branch, sent only for a branch with
     // no upstream; null from a Mac that doesn't count them.
     val aheadOfDefault: Int? = null,
+    // A copy's commits that go with it; null for an original and from a Mac that
+    // doesn't count them.
+    val onlyHere: OnlyHere? = null,
     val ghCli: Boolean,
     // The repository's pull requests are on GitHub and the Mac has `gh` to ask it.
     val canReviewPrs: Boolean = false,
@@ -68,6 +82,7 @@ data class GitSnapshot(
             behind = o.int("behind") ?: 0,
             defaultBranch = o.string("defaultBranch").orEmpty(),
             aheadOfDefault = o.int("aheadOfDefault"),
+            onlyHere = o.obj("onlyHere")?.let(OnlyHere::parse),
             ghCli = o.bool("ghCli") ?: false,
             canReviewPrs = o.bool("canReviewPrs") ?: false,
             files = o.list("files", GitFile::parse),

@@ -3,6 +3,7 @@ import { count } from "./count";
 import { peerSlugOf } from "./peer/markers";
 import type { MergedCopy } from "./store/mergedCopies";
 import type { ProjectInfo, PullRequestInfo } from "./types";
+import { loadOnlyHere } from "./unsavedWork";
 
 // A copy whose pull request has merged and holds all of its commits, or null.
 // Anything that can't be read counts as not merged.
@@ -11,7 +12,8 @@ export async function readMergedCopy(root: string): Promise<MergedCopy | null> {
     const pr = (await BranchPullRequest(root)) as PullRequestInfo | null;
     if (pr?.state !== "MERGED" || !pr.headMerged) return null;
     const files = (await GitChangedFiles(root)) as unknown[] | null;
-    return { number: pr.number, title: pr.title, clean: (files ?? []).length === 0 };
+    const clean = (files ?? []).length === 0 && !(await loadOnlyHere(root))?.offHead;
+    return { number: pr.number, title: pr.title, clean };
   } catch {
     return null;
   }

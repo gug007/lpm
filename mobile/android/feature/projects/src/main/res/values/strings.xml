@@ -187,6 +187,10 @@
         <item quantity="one">%1$d untracked file</item>
         <item quantity="other">%1$d untracked files</item>
     </plurals>
+    <plurals name="project_remove_nowhere_else">
+        <item quantity="one">%1$d commit found nowhere else</item>
+        <item quantity="other">%1$d commits found nowhere else</item>
+    </plurals>
     <plurals name="project_remove_not_pushed">
         <item quantity="one">%1$d commit not pushed</item>
         <item quantity="other">%1$d commits not pushed</item>
