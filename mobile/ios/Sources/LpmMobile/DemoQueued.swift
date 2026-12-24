@@ -8,8 +8,13 @@ struct DemoQueuedPrompt {
     let tabKey: String
     let text: String
     let at: Int
+    let todo: String?
 
-    var wire: [String: Any] { ["id": id, "project": project, "tabKey": tabKey, "text": text, "at": at] }
+    var wire: [String: Any] {
+        var o: [String: Any] = ["id": id, "project": project, "tabKey": tabKey, "text": text, "at": at]
+        if let todo { o["todo"] = todo }
+        return o
+    }
 }
 
 /// Demo Mode's queued prompts (`queued` and its requests): a prompt sent while the
@@ -25,9 +30,12 @@ extension DemoServer {
                 return self.pushQueued(o, refused: "That tab isn't open on the Mac any more.")
             }
             self.world.queuedSeq += 1
+            let now = Int(Date().timeIntervalSince1970 * 1000)
             self.world.queued.append(DemoQueuedPrompt(id: "demo-queued-\(self.world.queuedSeq)", terminal: id,
                                                       project: term.project, tabKey: term.tabKey ?? id, text: text,
-                                                      at: Int(Date().timeIntervalSince1970 * 1000)))
+                                                      at: (o["at"] as? NSNumber)?.intValue ?? now,
+                                                      todo: o["todo"] as? String))
+            self.world.queued.sort { $0.at < $1.at }
             self.pushQueued(o)
         }
         register("queuedSendNow") { [weak self] o in

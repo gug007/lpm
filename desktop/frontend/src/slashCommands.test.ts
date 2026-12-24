@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mergeSlashCommands, type LpmCommand, type LpmCommandLists } from "./lpmCommands";
 import {
   filterSlashCommands,
+  refreshedCommands,
   slashTag,
   type SlashCommand,
 } from "./slashCommands";
@@ -138,5 +139,18 @@ describe("slashTag", () => {
 
   it("leaves the agent's own untagged", () => {
     expect(slashTag(agent("clear"))).toBeNull();
+  });
+});
+
+describe("refreshedCommands", () => {
+  it("stays on the highlighted row when new ones land above it", () => {
+    const next = refreshedCommands([agent("checklist"), agent("clear"), agent("compact")], agent("clear"));
+    expect(next.items.map((c) => c.name)).toEqual(["checklist", "clear", "compact"]);
+    expect(next.index).toBe(1);
+  });
+
+  it("starts from the top when that row is gone", () => {
+    expect(refreshedCommands([agent("clear")], agent("old")).index).toBe(0);
+    expect(refreshedCommands([agent("clear")], undefined).index).toBe(0);
   });
 });

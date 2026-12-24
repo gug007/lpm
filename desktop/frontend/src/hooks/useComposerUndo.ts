@@ -1,8 +1,9 @@
 import { useEffect, useRef, type RefObject } from "react";
+import type { PromptTies } from "../store/composerDrafts";
 
-// One undo step: the field's serialized text, the attachments in it, and where
-// the caret was (an offset into the text).
-export interface UndoSnapshot {
+// One undo step: the field's serialized text, the attachments in it, what the
+// prompt stands for, and where the caret was (an offset into the text).
+export interface UndoSnapshot extends PromptTies {
   text: string;
   images: Record<string, string>;
   caret: number | null;
@@ -33,7 +34,7 @@ const COALESCE_MS = 350;
 const LIMIT = 200;
 
 function sameState(a: UndoSnapshot, b: UndoSnapshot): boolean {
-  if (a.text !== b.text) return false;
+  if (a.text !== b.text || a.todoId !== b.todoId || a.edited !== b.edited) return false;
   const keys = Object.keys(a.images);
   return keys.length === Object.keys(b.images).length && keys.every((k) => a.images[k] === b.images[k]);
 }
@@ -77,8 +78,9 @@ export function useComposerUndo({ editorRef, read, apply, locked }: ComposerUndo
       const next = from.pop();
       if (!next) return null;
       if (base) to.push(base);
-      base = next;
       latest.current.apply(next);
+      // As the field took it: its to-do may be run or in another tab by now.
+      base = latest.current.read() ?? next;
       return next;
     };
     control.current = {

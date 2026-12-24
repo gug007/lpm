@@ -1,19 +1,20 @@
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
-import { deliverPromptDraft } from "../store/composerDrafts";
+import { deliverPromptDraft, type PromptTies } from "../store/composerDrafts";
 import { deleteMessage, saveDraft } from "../store/messageHistory";
 import {
   isWhenDone,
-  rememberEditedTiming,
   removePrompt,
   schedulePrompt,
   sendPromptNow,
+  timingOf,
   useSendLater,
   type NewScheduledPrompt,
   type ScheduledPrompt,
   type SendLaterHold,
 } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
+import { todoFreeFor, todoStillWaits, todoWaitsHere } from "../todoTab";
 import { keepAsDraft } from "./closeout";
 import { promptPreview } from "./preview";
 import { promptNoun } from "./status";
@@ -22,7 +23,7 @@ import { promptNoun } from "./status";
 // its input, opening its Send later picker for a prompt already scheduled, and
 // opening its History on Drafts, which says whether the input is on screen.
 export interface ComposerSendLaterHost {
-  restore: (text: string, images: Record<string, string>) => void;
+  restore: (text: string, images: Record<string, string>, ties?: PromptTies) => void;
   openPicker: (item: ScheduledPrompt) => void;
   openDrafts: () => boolean;
 }
@@ -41,7 +42,7 @@ interface HomedPrompt extends PromptHome {
 // A prompt in a terminal's input, as it goes on the schedule.
 export type InputPrompt = Pick<
   NewScheduledPrompt,
-  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images"
+  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "todoId"
 >;
 
 // A prompt just filed with the drafts. `id` is empty when the draft can't be
@@ -83,15 +84,15 @@ function canPutBack(home: PromptHome): boolean {
   return hosts.has(home.historyKey) || liveTarget(home) !== null;
 }
 
-function putBack(prompt: HomedPrompt): void {
+function putBack(prompt: HomedPrompt, ties: PromptTies = {}): void {
   const host = hosts.get(prompt.historyKey);
   if (host) {
-    host.restore(prompt.text, prompt.images);
+    host.restore(prompt.text, prompt.images, ties);
     return;
   }
   const target = liveTarget(prompt);
   if (!target) return;
-  deliverPromptDraft(target.id, prompt.historyKey, prompt.text, prompt.images);
+  deliverPromptDraft(target.id, prompt.historyKey, prompt.text, prompt.images, ties);
   useAppStore.getState().focusProjectTerminal(prompt.projectName, target.id);
 }
 
@@ -104,6 +105,12 @@ function openDrafts(home: PromptHome): void {
   if (!target) return;
   if (!host) draftsWanted.set(home.historyKey, Date.now() + DRAFTS_WAIT_MS);
   useAppStore.getState().focusProjectTerminal(home.projectName, target.id);
+}
+
+// Off the schedule and back into its input, still the to-do it is, and with how
+// it was to go out.
+function putBackToEdit(removed: ScheduledPrompt): void {
+  putBack(removed, { todoId: todoStillWaits(removed.todoId) ? removed.todoId : undefined, edited: timingOf(removed) });
 }
 
 // Undo takes the draft back out of History into its input. With that input not
@@ -130,7 +137,7 @@ export function announceSavedDraft(draft: SavedDraft): void {
 export const DRAFT_FAILED = "Couldn't save draft";
 
 // File a prompt with the drafts. The call handed back says so, with Undo.
-export async function fileDraft(prompt: Omit<InputPrompt, "agent">): Promise<() => void> {
+export async function fileDraft(prompt: Omit<InputPrompt, "agent" | "todoId">): Promise<() => void> {
   const { projectName, historyKey, terminalLabel, text, images } = prompt;
   const id = await saveDraft({ text, projectName, terminalId: historyKey, terminalLabel, images });
   return () => announceSavedDraft({ id, projectName, historyKey, text, images });
@@ -157,8 +164,13 @@ export async function scheduleWithUndo(
 }
 
 // Queue a prompt to go out once the agent (or a shell's command) finishes: due
-// at once, held by the sender while the terminal is busy.
-export function queueWhenDone(prompt: InputPrompt, done: string | null, placed?: () => void): Promise<boolean> {
+// at once, held by the sender while the terminal is busy. One that was queued
+// before says since when, and which other tab it waits on too.
+export function queueWhenDone(
+  prompt: InputPrompt & Pick<NewScheduledPrompt, "createdAt" | "after">,
+  done: string | null,
+  placed?: () => void,
+): Promise<boolean> {
   return scheduleWithUndo({ ...prompt, dueAt: Date.now(), kind: "done", repeatMs: 0 }, done, "Couldn't queue it", placed);
 }
 
@@ -199,14 +211,11 @@ export function sendScheduledNow(item: ScheduledPrompt): void {
   if (target) useAppStore.getState().focusProjectTerminal(item.projectName, target.id);
 }
 
-// Take a prompt off the schedule into the input to change it. Its time and
-// repeat are kept, so Send later opens on them again.
+// Take a prompt off the schedule into the input to change it.
 export async function editScheduled(item: ScheduledPrompt): Promise<void> {
   if (!canPutBack(item)) return toDrafts(item);
   const removed = await removePrompt(item.id).catch(() => null);
-  if (!removed) return;
-  rememberEditedTiming(removed.historyKey, { dueAt: removed.dueAt, repeatMs: removed.repeatMs });
-  putBack(removed);
+  if (removed) putBackToEdit(removed);
 }
 
 export async function cancelScheduled(item: ScheduledPrompt): Promise<void> {
@@ -217,12 +226,17 @@ export async function cancelScheduled(item: ScheduledPrompt): Promise<void> {
     action: {
       label: "Undo",
       onClick: () => {
-        const { projectName, historyKey, terminalLabel, agent, text, images, kind, repeatMs, after } = removed;
+        const { projectName, historyKey, terminalLabel, agent, text, images, kind, repeatMs, after, createdAt } = removed;
         const dueAt = isWhenDone(removed) ? Date.now() : Math.max(removed.dueAt, Date.now() + 60_000);
+        const tab = liveTarget(removed)?.id;
+        const todoId = tab && todoFreeFor(removed.todoId, tab) ? removed.todoId : undefined;
         void scheduleWithUndo(
-          { projectName, historyKey, terminalLabel, agent, text, images, dueAt, kind, repeatMs, after },
+          { projectName, historyKey, terminalLabel, agent, text, images, dueAt, kind, repeatMs, after, createdAt, todoId },
           null,
           "Couldn't put it back",
+          () => {
+            if (tab && todoId) todoWaitsHere(todoId, projectName, tab);
+          },
         );
       },
     },
@@ -248,7 +262,7 @@ export async function keepScheduledAsDraft(item: ScheduledPrompt): Promise<void>
 export async function unschedule(item: ScheduledPrompt): Promise<void> {
   if (!canPutBack(item)) return toDrafts(item);
   const removed = await removePrompt(item.id).catch(() => null);
-  if (removed) putBack(removed);
+  if (removed) putBackToEdit(removed);
 }
 
 // Pick a new time for a waiting prompt, in the picker of the input it was
