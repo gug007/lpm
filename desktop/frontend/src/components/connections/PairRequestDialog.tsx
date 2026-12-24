@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EventsOn } from "../../../bridge/runtime";
 import { PeerState, PeerHostRespondPairing } from "../../../bridge/commands";
 import { Modal } from "../ui/Modal";
+import { APPROVAL_LAYER } from "../ui/layers";
 import type { PeerPairRequest, PeerStateShape } from "../../peer/usePeerState";
 import { MACHINE } from "../../machineWords";
 import { groupSas } from "./groupSas";
@@ -53,6 +54,7 @@ export function PairRequestDialog() {
     <Modal
       open
       onClose={() => respond(false)}
+      zIndexClassName={APPROVAL_LAYER}
       contentClassName="w-[380px] rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-2xl"
     >
       <h2 className="text-base font-semibold text-[var(--text-primary)]">

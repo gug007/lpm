@@ -72,11 +72,38 @@ fn host(target: &SshTarget) -> &str {
     target.host.trim()
 }
 
-fn port(target: &SshTarget) -> u16 {
-    if target.port == 0 {
-        22
+/// The port ssh tried, by its own account: an SSH config entry can name another
+/// than the one typed here.
+fn port(target: &SshTarget, raw: &str) -> u16 {
+    let tried = raw.split(" port ").skip(1).find_map(|rest| {
+        let digits = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+        digits.parse().ok()
+    });
+    match tried {
+        Some(port) => port,
+        None if target.port == 0 => 22,
+        None => target.port,
+    }
+}
+
+/// The name ssh saved a changed server under, by its own account: for another port or
+/// an SSH config entry that isn't the name typed here. Only a plain address is taken,
+/// as the person is asked to put it in a command.
+fn saved_name(target: &SshTarget, raw: &str) -> String {
+    let name = raw
+        .split("Host key for ")
+        .skip(1)
+        .find_map(|rest| rest.split_once(" has changed"))
+        .map(|(name, _)| name)
+        .filter(|name| {
+            name.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "[]:.-_%".contains(c))
+        })
+        .unwrap_or_else(|| host(target));
+    if name.contains('[') {
+        crate::config::shell_quote(name)
     } else {
-        target.port
+        name.to_string()
     }
 }
 
@@ -88,8 +115,9 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
         SshFailure::ChangedHost => format!(
             "{host} doesn't match the identity this computer saved for it. If the server was \
              reinstalled, or its address now belongs to another machine, remove the old entry \
-             with `ssh-keygen -R {host}` and connect again. If neither is true, don't connect: \
-             someone may be intercepting the connection."
+             with `ssh-keygen -R {}` and connect again. If neither is true, don't connect: \
+             someone may be intercepting the connection.",
+            saved_name(target, raw)
         ),
         SshFailure::Refused { password: false } => format!(
             "{host} only accepts SSH keys, and it didn't accept any from this computer. Add your \
@@ -103,7 +131,7 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
         SshFailure::ConnectionRefused => format!(
             "{host} turned the connection away on port {}. Check that SSH is running there, and \
              on that port — type user@server:port for another one.",
-            port(target)
+            port(target, raw)
         ),
         SshFailure::Unreachable => format!(
             "{host} didn't answer. Check that it's on and reachable from this computer — a VPN \
@@ -256,6 +284,18 @@ mod tests {
     }
 
     #[test]
+    fn a_changed_machine_is_removed_by_the_name_it_was_saved_under() {
+        let words = |raw: &str| plain_words(&target(), &SshFailure::ChangedHost, raw);
+        let on_a_port = words("Host key for [10.0.0.7]:2222 has changed and you have requested");
+        assert!(
+            on_a_port.contains("`ssh-keygen -R '[10.0.0.7]:2222'`"),
+            "{on_a_port}"
+        );
+        let odd = words("Host key for x; rm y has changed and you have requested");
+        assert!(odd.contains("ssh-keygen -R build-box"), "{odd}");
+    }
+
+    #[test]
     fn a_refusal_says_whether_a_password_would_do() {
         assert_eq!(
             classify("deploy@build-box: Permission denied (publickey,password)."),
@@ -282,6 +322,10 @@ mod tests {
         );
         assert!(
             words("ssh: connect to host build-box port 22: Connection refused").contains("port 22")
+        );
+        assert!(
+            words("ssh: connect to host 10.0.0.7 port 2222: Connection refused")
+                .contains("on port 2222.")
         );
         assert!(
             words("ssh: connect to host build-box port 22: Operation timed out")

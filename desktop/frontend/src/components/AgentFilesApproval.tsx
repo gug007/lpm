@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EventsOn } from "../../bridge/runtime";
 import { PeerAgentAnswer, PeerAgentRequests } from "../../bridge/commands";
 import { Modal } from "./ui/Modal";
+import { APPROVAL_LAYER } from "./ui/layers";
 import type { AgentFilesRequest } from "../peer/agentFilesWords";
 import { AgentCopyDetails } from "./AgentCopyDetails";
 import { AgentRunDetails } from "./AgentRunDetails";
@@ -43,6 +44,7 @@ export function AgentFilesApproval() {
     <Modal
       open
       onClose={() => answer("deny")}
+      zIndexClassName={APPROVAL_LAYER}
       contentClassName="w-[460px] rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-2xl"
     >
       {active.kind === "run" ? <AgentRunDetails request={active} /> : <AgentCopyDetails request={active} />}

@@ -27,6 +27,15 @@ static WAKE: Mutex<Option<SyncSender<()>>> = Mutex::new(None);
 
 const REMOVED_EVENT: &str = "peer-removed-remotely";
 
+/// Machines that removed this Mac and the page hasn't said so yet. One that did
+/// while lpm was closed answers before the page listens.
+static UNTOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[tauri::command]
+pub fn take_peer_removals() -> Vec<String> {
+    std::mem::take(&mut *UNTOLD.lock().unwrap())
+}
+
 /// A machine removed here that hasn't confirmed it heard.
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default, rename_all = "camelCase")]
@@ -80,8 +89,9 @@ impl PeerClientHub {
         {
             return;
         }
+        UNTOLD.lock().unwrap().push(name);
         if let Some(app) = self.app() {
-            let _ = app.emit(REMOVED_EVENT, json!({ "name": name }));
+            let _ = app.emit(REMOVED_EVENT, ());
         }
     }
 
@@ -309,6 +319,7 @@ mod tests {
             host: "127.0.0.1".into(),
             port,
             enabled: true,
+            alias: "studio".into(),
             ..entry("d")
         }
     }
@@ -361,6 +372,13 @@ mod tests {
             assert!(config.lock().unwrap().peers.is_empty());
             assert!(config.lock().unwrap().forgets.is_empty());
             assert!(peer::load_config().peers.is_empty());
+            let mut untold = take_peer_removals();
+            while untold.is_empty() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(20));
+                untold = take_peer_removals();
+            }
+            assert_eq!(untold, ["studio"]);
+            assert!(take_peer_removals().is_empty(), "said once");
         });
     }
 

@@ -224,9 +224,16 @@ impl Engine {
     /// connection state, and the peer client nudges this engine, so the two locks
     /// must never nest.
     fn claim_due(&self) -> (Vec<SourceBatch>, bool) {
+        let paired: Vec<(String, String)> = self
+            .core
+            .hub
+            .paired_hosts()
+            .into_iter()
+            .map(|(host_id, slug, ..)| (host_id, slug))
+            .collect();
+        let mut noted = store::rejoin(&paired);
         let live = store::prune_missing(&crate::config::project_names());
         let mut ready: Vec<Follow> = Vec::new();
-        let mut noted = false;
         for follow in live.iter().filter(|f| !f.is_paused()) {
             match self.core.hub.require_git_follow(&follow.slug) {
                 Ok(()) => ready.push(follow.clone()),
@@ -444,9 +451,12 @@ fn pending_note(follow: &Follow, reason: &str) -> Option<String> {
 /// The peer guard's wording as a synced project's status line should read it. A
 /// follow that cannot run has to say so itself — left silent, the last unrelated
 /// fault stays on screen and reads as the reason.
-fn availability_note(reason: &str) -> String {
-    if reason == crate::peerclient::PEER_NOT_CONNECTED {
+pub(crate) fn availability_note(reason: &str) -> String {
+    if crate::peerclient::is_lost(reason) {
         return format!("that {MACHINE} is not connected");
+    }
+    if reason == crate::peerclient::PEER_UNKNOWN {
+        return format!("connect to that {MACHINE} again to go on syncing");
     }
     reason.to_string()
 }
@@ -554,6 +564,10 @@ mod tests {
         assert_eq!(
             availability_note(crate::peerclient::PEER_NOT_CONNECTED),
             format!("that {MACHINE} is not connected")
+        );
+        assert_eq!(
+            availability_note(crate::peerclient::PEER_UNKNOWN),
+            format!("connect to that {MACHINE} again to go on syncing")
         );
         let needs_update = "the other Mac needs to update lpm to send its changes";
         assert_eq!(availability_note(needs_update), needs_update);

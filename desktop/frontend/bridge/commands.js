@@ -978,6 +978,9 @@ export function RestartServices() {
 export function IsTerminalRemote(id) {
   return invoke("is_terminal_remote", { id });
 }
+export function TerminalSignIn(id) {
+  return invoke("terminal_sign_in", { id });
+}
 export function TerminalExists(id) {
   return invoke("terminal_exists", { id });
 }
@@ -2148,6 +2151,9 @@ export function PeerUninstallHost(slug, purgeData, sudoPassword) {
 }
 export function PeerRemove(slug) {
   return invoke("peer_remove", { slug });
+}
+export function TakePeerRemovals() {
+  return invoke("take_peer_removals");
 }
 export function PeerSetEnabled(slug, enabled) {
   return invoke("peer_set_enabled", { slug, enabled });

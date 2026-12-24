@@ -4051,3 +4051,245 @@ Nothing in this area needs a commit or a push.
 - Deleted: the sandbox and sample projects, the Rust build folders of the app and the CLI, the unfixed copy, the iPhone simulator made for this, and spare recording files.
 - Kept: the clips, the videos and this report.
 - Left alone: the emulator `fq_composer` (38 MB) from the round of 21 December, which this round neither made nor used.
+
+# Feature QA, round 3 (2026-12-24): Across devices
+
+Duplicate: `~/Projects/lpm-n9ISO7`, tested on `655576c7d` (main, 24 December). Two debug builds on this Mac, "FQ Devices
+A" and "FQ Devices B", paired with each other only, each with its own data folder, home folder, certificate and sample
+projects. No daily ping and no crash report. The SSH server and the Linux host ran in the `lpm-linux` VM (ARM).
+
+- **Stand-ins:** Claude, `gh`, the clipboard, the editor and the Trash were small scripts, so nothing was spent, posted or
+  written to your clipboard. Tab sharing used a local relay, never the real one.
+- Clicks and keys in the test apps came from the page's own script. What that can't stand in for is under "Not testable
+  here".
+- **Videos:** from issue 2 on none was made, at the user's request, passed on by the coordinating session. The clips made
+  before that are in `~/Movies/lpm-qa/fq3-devices`: issue 1 before and after, issues 2 and 3 before.
+- Every issue was reproduced on unfixed code first, then checked on the fixed build with the same steps.
+
+## Results per feature (17)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| 1 | Connect computers | Projects, services, terminals, review window and a diff with odd file names on the other Mac; `lpm exec` (approval, exit code, changes brought back, `--on any --prefer`, Stop, a killed client; #223 and f3e22caae); `lpm cp` both ways and its errors | Pass |
+| 2 | A Linux host from one SSH string | ARM refused, wrong sudo password, failed download, wrong signature, lpm already there, pairing, folder browser, a project with a service and an agent, its page in the browser, work going on after A quits | **Issues 9 and 13** fixed |
+| 3 | SSH projects | From the SSH config and from YAML, terminals, branch, services; servers that ask for a password or are slow, more than 10 tabs to one server | **Issues 7 and 10** fixed |
+| 4 | Share a tab with anyone | Mac to Mac: same four emojis, Let in, Deny, view only, ask to type, taken back, Stop sharing, an ended link | Pass. Browser guest: see below |
+| 5 | Pair the way that suits you | Invite, nearby with matching codes, typed address and code (wrong code, nobody there, lower case with spaces), cancel, decline | **Issues 1 and 2** fixed |
+| 6 | Pinned, revocable connections | A new certificate on the same address refused, the old one accepted again; access removed with the other Mac open and closed | **Issues 12 and 14** fixed |
+| 7 | Away from home with Tailscale | The setup card, Not now, state stays off | Pass as far as it goes without an account (see below) |
+| 8 | Sync to this computer | First sync, an edit that follows, link lost at rest and in the middle, pairing anew several times, a folder that can't be written, Remove copy | **Issues 3, 4 and 5** fixed |
+| 9 | Config sync between computers | First sync, an edit on either side (4 to 5 s), both sides at once (the newer wins, the other is in the backup), off. Each Mac keeps its own folder path | Pass |
+| 10 | SSH port forwarding | Declared, suggested and typed forwards, a taken local port, an impossible port, Stop, made again after a lost link | Pass |
+| 11 | SSH that reconnects | Link lost and back with the key accepted, refused and slow; Claude resumes its conversation | **Issues 6 and 7** fixed |
+| 12 | Files to remote terminals | Files with accents, spaces and quotes, and a 3 MB file, to the SSH server, the Linux host and the other Mac: same checksums. A folder on the other Mac is refused with a reason | Pass |
+| 13 | Server alerts on your computer | An agent on the server chimes here and shows in the sidebar | Pass. The macOS banner: see below |
+| 14 | Manage Linux hosts | Version, free space, automatic update switch, Reinstall, Reinstall skills, removal: lpm goes, projects and files stay | **Issue 8** fixed |
+| 15 | Remote folders in your editor | SSH project and Linux host: right address, user, port and key; a folder the login can't read says so; the other Mac, not reached over SSH, has no such button | Pass, with a stand-in editor |
+| 16 | Take control | Taking a terminal back and forth, every size and layout change | Pass |
+| 17 | Continue on another computer | To B and back with a conversation and an uncommitted file; without a saved conversation it says so | **Issue 11** fixed |
+
+## Issues (14 found, 14 fixed)
+
+Paths are under `desktop/frontend` unless they start with `~`; Rust files without a folder are in `src-tauri/src`. No video,
+at the user's request.
+
+### 1. A question from another computer hides behind an open dialog (fixed)
+- **Symptom:** another Mac asks to connect while "Add a Mac" is open here. Its question opens underneath: you don't see it,
+  and the other Mac waits.
+- **Repro:** on B open Add a project > Another computer > Add Mac…, then on A press Connect for B. Every time.
+- **Root cause:** the question used the same layer as every other dialog. The question whether an agent on another Mac may
+  run a command did too.
+- **Fix:** a layer of its own for questions that wait for a yes: `src/components/ui/layers.ts`,
+  `connections/PairRequestDialog.tsx`, `PairApprovalHost.tsx`, `AgentFilesApproval.tsx`.
+- **Before / after:** hidden / on top, and Accept connects. New `approvalLayer.test.tsx`, for both questions.
+
+### 2. Nearby computers are missing on the second screen that looks for them (fixed)
+- **Symptom:** a Mac listed in Settings > Connections isn't in Add a project > Another computer, and neither list has
+  it after the window reloads.
+- **Repro:** open Settings > Connections with a Mac nearby, then Add a project > Another computer.
+- **Root cause:** the search announces changes only. A screen that joins a search already running hears nothing until
+  something changes.
+- **Fix:** a screen that joins is given the list so far: `src-tauri/src/peerdiscovery.rs`, `src/peer/usePeerConnect.ts`.
+- **Before / after:** the second screen stayed empty / it lists the Mac within 0.1 s, also after a reload. New unit test.
+
+### 3. A first sync that fails at once can't be closed (fixed)
+- **Symptom:** "Sync to this Mac" stays on "Making the folder" for good. Cancel and × do nothing.
+- **Repro:** sync a project into a folder lpm may not write to (`chmod 555`).
+- **Root cause:** the failure was announced before the dialog knew which sync it belonged to, so it threw it away.
+- **Fix:** the dialog keeps what comes early (`src/components/SyncSetupModal.tsx`), and lpm makes the folder before it
+  answers (`src-tauri/src/gitsync.rs`).
+- **Before / after:** stuck until lpm restarts / "couldn't make the folder …: Permission denied", and Close closes it, 3
+  of 3. New `SyncSetupModal.test.tsx`.
+
+### 4. A synced copy never syncs again after you pair its Mac anew (fixed; open since round 2)
+- **Symptom:** disconnect a Mac and pair it again. Its copy here stays on "unknown peer", and Retry now changes nothing.
+- **Repro:** sync a project, disconnect that Mac, connect it again. Every time.
+- **Root cause:** a copy remembered its Mac by the id of the pairing, which is new each time.
+- **Fix:** it also remembers the Mac's own lasting id and finds it again: `gitfollowstore.rs`, `gitfollow.rs`,
+  `peerclient.rs`. While the Mac is away the copy says "connect to that Mac again to go on syncing".
+- **Before / after:** "unknown peer" for good / a line added on the other Mac arrived within 4 s of pairing again.
+- **Limit:** a copy whose Mac was already gone before this update has no lasting id, so it can't be matched.
+
+### 5. A synced copy stays paused after the link drops at the wrong moment (fixed)
+- **Symptom:** the copy says "Sync paused: peer disconnected" and stays so after the Mac is back.
+- **Repro:** cut the link while the copy is asking for changes.
+- **Root cause:** only some of the messages for a lost link counted as passing, the others paused the copy.
+- **Fix:** one test for every way a link can be lost: `gitfollowrun.rs`, `gitfollow.rs`.
+- **Before / after:** paused until Resume / a line added on the other Mac arrived within 4 s of its return.
+- **Limit:** a copy that paused this way before the update needs one Resume.
+
+### 6. An SSH tab doesn't say why it can't reconnect (fixed; partly open since round 2)
+- **Symptom:** "[Connection lost — reconnecting…]" and nothing more, whatever is wrong.
+- **Repro:** open a tab of an SSH project, stop its SSH server.
+- **Root cause:** each new try had no pane yet, so what ssh said was thrown away.
+- **Fix:** the tab shows ssh's reason, once for each new reason: `src/components/terminal/sshFailure.ts` (new),
+  `src/hooks/terminals/useSshReconnect.ts`.
+- **Before / after:** only the line above / "[Still trying — ssh: connect to host 127.0.0.1 port 22808: Connection
+  refused]". New `sshFailure.test.ts`, a new case in `useSshReconnect.test.tsx`.
+
+### 7. On a server that asks for a password, lpm types commands into the password prompt (fixed; open since round 2)
+- **Symptom:** start Claude on such a server, or let its tab reconnect, and `claude --resume …` is taken as the
+  password. On a slow server the command comes before the prompt and can show two or three times.
+- **Repro:** an SSH project whose server refuses the key and asks for a password; press Claude.
+- **Root cause:** lpm typed after a short quiet moment. A password prompt is quiet too.
+- **Fix:** the command lpm runs on the server first prints a mark that no terminal draws, so lpm knows the login is
+  over, and only then types: `src-tauri/src/sshsignin.rs` (new), `statusfwd.rs`, `pty.rs`, `ptyhost.rs`,
+  `src/hooks/terminals/useCmdInject.ts`. A connected computer with an older lpm works as before.
+- **Before / after:** the command went into the password question / the question stays empty, and after the password the
+  command runs by itself, once. When the login takes 18 s it comes right after the prompt, on a quick server within 0.7 s.
+- **Checks:** 4 Rust tests, new `useCmdInject.test.tsx`.
+
+### 8. "Reinstall lpm" on a Linux host doesn't check the server first (fixed; open since round 1)
+- **Symptom:** the first setup refuses an ARM server, as lpm's server version is for Intel and AMD only. Reinstall and the
+  automatic update don't look: they download the Intel version and would put it in place of the one that works.
+- **Repro:** connect an ARM Linux host with a hand-made lpm, then its menu > Reinstall lpm there. The server's log shows
+  both downloads. Only my package's missing signature stopped it.
+- **Root cause:** only the first setup asked the server what it is.
+- **Fix:** both ask the same question first: `src-tauri/src/peerssh.rs`.
+- **Before / after:** both downloads tried / "build-box has an ARM processor, and lpm's server version runs on x86-64
+  (Intel or AMD) machines only for now", nothing downloaded, lpm there keeps running. An Intel server goes on as before.
+
+### 9. "Turned the connection away on port 22" when another port was tried (fixed)
+- **Symptom:** a Linux host whose port comes from `~/.ssh/config` is down, and lpm names port 22 and tells you to type
+  the right port, which it already uses.
+- **Repro:** a host entry with `Port 22809`, connected by its name, then stopped.
+- **Root cause:** lpm named the port typed in lpm, and not the one ssh says it tried.
+- **Fix:** `src-tauri/src/peersshexplain.rs` reads it from ssh's own message.
+- **Before / after:** "on port 22" / "on port 22809". New case in its unit test.
+
+### 10. A new terminal can open blank, without its prompt or password question (fixed)
+- **Symptom:** a new tab stays empty until you press Enter. On a nearby server that asks for a password, nothing says
+  that it does.
+- **Repro:** `terminal: { shell: dash }` in a project, then ⌘T six times: all blank. With an SSH server that asks for a
+  password: 2 of 2.
+- **Root cause:** a terminal's output goes to the window from its first moment, and the tab starts listening a little
+  later. What a quick shell or a nearby server says before that reached nobody.
+- **Fix:** lpm keeps the start of a new terminal's output until its tab says it listens, then sends it once:
+  `src-tauri/src/ptyopening.rs` (new), `pty.rs`, `ptyhost.rs`, `termkeep.rs`, `src/components/terminal/keptReplay.ts`,
+  `InteractivePane.tsx`.
+- **Before / after:** 6 of 6 blank and 2 of 2 password questions missing / none of 6 blank, and 6 of 6 password questions
+  shown.
+- **Checks:** 3 Rust tests, `keptReplay.test.ts` rewritten (7 tests).
+
+### 11. "Couldn't move Claude" stays on screen after the move worked (fixed; open since round 2)
+- **Symptom:** "Continue on" another Mac fails, you try again and it works. The error of the first try stays next to the
+  session that did move. Bringing one back said "continues on This Mac".
+- **Repro:** Continue on > FQ Devices B with an empty conversation, send a message, then the same again.
+- **Root cause:** each try had a message of its own, and errors stay until closed.
+- **Fix:** one message per conversation: `src/hooks/terminals/useSessionHandoff.ts`.
+- **Before / after:** the error stayed after "Claude continues on FQ Devices B" / only the success shows, and it says "on
+  this Mac". New `useSessionHandoff.test.tsx`.
+
+### 12. A changed identity is announced in the middle of a sentence (fixed; open since round 2)
+- **Symptom:** the red line under a Mac's name reads "that machine's identity changed — remove it and pair again".
+- **Repro:** pair, then start the other lpm with a new certificate on the same address.
+- **Fix:** it reads "Its identity changed. Remove it and pair again"; the same for a pairing that can't be verified.
+  `peerclient.rs`.
+- **Before / after:** the refusal itself was right both times. Now the text can be read on its own.
+
+### 13. The command lpm gives for a reinstalled server does nothing (fixed)
+- **Symptom:** a Linux host was reinstalled. lpm says to run `ssh-keygen -R build-box` and connect again. That answers
+  "Host build-box not found", and lpm goes on saying the same.
+- **Repro:** any server on a port other than 22, or reached by a name from `~/.ssh/config`: reinstall it, connect.
+- **Root cause:** ssh saves such a server as `[address]:port`. lpm put the name you typed in the command.
+- **Fix:** the command uses the name ssh gives, in quotes where zsh needs them: `src-tauri/src/peersshexplain.rs`.
+- **Before / after:** "Host build-box not found" and the same refusal / the command it gives, run on the sandbox's own list
+  of servers, removes the entry, and Try again gets through.
+- **Checks:** 1 new Rust test, also that an odd name never gets into the command.
+
+### 14. A Mac that removed this one while lpm was closed vanishes without a word (fixed)
+- **Symptom:** you open lpm, and a connected Mac with all its projects is gone. With lpm open you're told "FQ Devices B
+  removed this Mac".
+- **Repro:** quit lpm on A, on B choose Remove access for A, open A. Every message A shows from its first moment on was
+  recorded: none.
+- **Root cause:** the other Mac answers before the window listens, and the news was sent only once.
+- **Fix:** lpm keeps it until the window has shown it: `src-tauri/src/peerclient/removal.rs`,
+  `src/peer/usePeerRemovedNotices.ts` (and the lists for the new command).
+- **Before / after:** nothing / the message is there 2 s after the window opens, once. With lpm open it still shows once.
+- **Checks:** the Rust test for a removed Mac extended, new `usePeerRemovedNotices.test.tsx`.
+
+## Checks run
+- **Rust:** `cargo test --lib` with all fixes: 5370 passed, 0 failed, 43 ignored in 2 of 5 full runs. In the other 3 one
+  test failed, always the same: `pageserver::tests::a_server_is_down_only_while_nothing_listens`. Not touched here: it
+  passes alone (5 of 5) and also failed once in 3 full runs without my new tests. See "Open issues".
+- **Desktop frontend:** the full `vitest` run passes with all fixes, 9461 tests in 1214 files. `tsc --noEmit` is clean.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu` passes, with one warning that was there before.
+- **Headless Linux:** in the VM, the app itself passes `cargo check --no-default-features --features headless` with all fixes,
+  with no warning in a file changed here. Its tests' compile (`--all-targets`) was not checked: the first run stopped at a
+  test file I hadn't sent to the VM, and the second had to be dropped, as the Mac was short of memory and then on battery.
+- New Rust files are formatted. Clippy was not run.
+- Nothing in `cli/` or `mobile/` changed, so there is no CLI version bump and no phone build.
+- Nothing was committed or pushed. HEAD is still `655576c7d`.
+
+## Open issues (not fixed; your call)
+1. **A service of an SSH project counts as crashed when only the link dropped.** It shows "web crashed, exited with code
+   255" with "Fix with Claude", and stays down when the link is back. A better answer touches the notifications and the
+   phone apps too, so the wording and the restart are your call.
+2. **Who may let a guest in:** a request to join a tab shared from A can be approved on B, when B itself controls A
+   (round 2's open issue).
+3. If moving a synced copy to the Trash fails, the copy stays as a normal project, but its syncing has already stopped.
+4. After a Linux host is reinstalled and set up again, its old entry stays next to the new one until you disconnect it. It
+   says so.
+5. **A flaky Rust test:** `pageserver.rs`, `a_server_is_down_only_while_nothing_listens`, expects a port to refuse right
+   after it was closed, which it sometimes doesn't while thousands of other tests run. The app itself isn't affected.
+6. Smaller things seen, not changed:
+   - A few messages start in lower case: "there is no saved conversation yet…", "the connection closed before that machine
+     answered…", "what that machine downloaded is not the lpm release…".
+   - A guest who opens a link after the sharing Mac quit reads "The link still works once it's back", also when sharing had
+     been stopped before. The guest's Mac can't know.
+   - Settings says a Linux host's terminals restart on an update, the Reinstall dialog that they keep running (round 2's
+     open issue).
+   - A long unbroken word in the command palette's "Nothing matches" is cut off.
+
+Round 2's other open issues for this area were not looked at again.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push, and none was made anywhere. "Continue on" and "Sync" were tested with
+uncommitted files.
+
+## Not testable here
+- **Tailscale:** signing in, addresses and reaching a Mac from outside need a real account, and yours was not to be touched.
+- **A guest in the browser:** the join page only accepts the real relay. Round 2 tested it; its code changed since only for
+  dictation.
+- **macOS banners:** the test app isn't a signed app, so macOS shows none for it.
+- **Pasting a file or picture into a remote terminal:** needs the real clipboard. Dropping was tested.
+- **Real Cursor, VS Code, Windsurf, Zed:** your own apps. A stand-in received the address.
+- **Installing the released Linux version from start to finish:** the VM is ARM and the release is for Intel and AMD. The
+  setup's own steps ran up to its signature check, then a build from this source was installed the documented way.
+- **Two real computers, and Windows:** both test apps ran on this Mac; Windows was compiled, not run.
+
+## Slips
+- A script of mine that should press Connect for B once pressed the first Connect on the page instead. That was B's row
+  too, as the only one there, so no other Mac was contacted. The script checks the name since.
+- A script click once stopped the test host's own service. It was started again.
+- I once started a build in the VM though memory was short. I paused it and let it go on when there was room.
+
+## Cleanup
+- Stopped, by process id: both test apps, their terminals, the page server, the local relay, the SSH server and the Linux
+  host. The `lpm-linux` VM is stopped again. No lock is held, and no simulator or emulator was used.
+- Deleted: the sandbox and the sample projects, this duplicate's build output (`src-tauri/target`, `cli/target`) and helper
+  programs, the local relay's test rooms, and the test files dropped on terminals. In the VM: my test user, network, packages,
+  sources and build output, and its free space handed back to the Mac.
+- Left in the VM: a few system packages that Ubuntu updated by a small step when I installed one of mine.
+- Kept: four clips and this report. No other Mac, account or clipboard was touched. Your own lpm only ran the print-only
+  checks above, through `lpm exec`.

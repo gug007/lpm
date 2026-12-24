@@ -474,6 +474,7 @@ mod projects_crud;
 mod prompt_origin;
 mod pty;
 mod ptyended;
+mod ptyopening;
 mod ptymodes;
 mod ptyring;
 mod pull_request;
@@ -581,6 +582,7 @@ mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
 mod sshjoin;
+mod sshsignin;
 mod sshkey;
 mod sshprobe;
 mod sshprogram;
@@ -897,7 +899,7 @@ use peerclient::{
     peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair, peer_remove,
     peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_share_ask_type, peer_share_join,
     peer_share_join_cancel, peer_share_leave, peer_sync_run, peer_sync_status, peer_term_attach,
-    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake,
+    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake, take_peer_removals,
 };
 use peerdiscovery::{peer_discovery_start, peer_discovery_stop};
 use peermacupdate::{peer_cancel_mac_update, peer_update_mac};

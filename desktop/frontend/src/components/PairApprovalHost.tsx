@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { EventsOn } from "../../bridge/runtime";
 import { RemoteRespondPairRequest } from "../../bridge/commands";
 import { Modal } from "./ui/Modal";
+import { APPROVAL_LAYER } from "./ui/layers";
 import { MACHINE } from "../machineWords";
 
 interface PairRequest {
@@ -50,6 +51,7 @@ export function PairApprovalHost() {
     <Modal
       open
       onClose={() => respond(false)}
+      zIndexClassName={APPROVAL_LAYER}
       contentClassName="w-[380px] rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-2xl"
     >
       <h2 className="text-base font-semibold text-[var(--text-primary)]">
