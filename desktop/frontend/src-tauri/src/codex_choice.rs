@@ -121,7 +121,7 @@ fn write_choice(doc: &mut Yaml, account: Option<&str>, has_parent: bool) -> Resu
     }
     match next {
         Some(id) => map.insert(KEY.into(), id),
-        None => map.remove(KEY),
+        None => map.shift_remove(KEY),
     };
     Ok(true)
 }

@@ -7,6 +7,7 @@ export type DiffRow =
   | { kind: "note"; text: string }
   | { kind: "code"; type: DiffLineType; text: string; oldNo: number | null; newNo: number | null };
 
+const MODE = /^(old|new) mode \d{3}(\d{3})$/;
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/;
 
 // A unified diff as rows with both sides' line numbers. A hunk is read for as
@@ -18,6 +19,7 @@ export function parseDiffRows(diff: string): DiffRow[] {
   let newNo = 0;
   let oldLeft = 0;
   let newLeft = 0;
+  let oldMode = "";
   for (const line of diff.split("\n")) {
     const header = HUNK_HEADER.exec(line);
     if (header) {
@@ -29,6 +31,9 @@ export function parseDiffRows(diff: string): DiffRow[] {
       continue;
     }
     if (oldLeft <= 0 && newLeft <= 0) {
+      const mode = MODE.exec(line);
+      if (mode?.[1] === "old") oldMode = mode[2];
+      else if (mode) rows.push({ kind: "note", text: `Permissions changed from ${oldMode} to ${mode[2]}` });
       if (line && !DIFF_META_PREFIXES.some((p) => line.startsWith(p))) {
         rows.push({ kind: "note", text: line });
       }
@@ -66,4 +71,18 @@ export function gutterDigits(rows: DiffRow[]): number {
     if (r.kind === "code") max = Math.max(max, r.oldNo ?? 0, r.newNo ?? 0);
   }
   return Math.max(String(max).length, 2);
+}
+
+const TAB_CHARS = 8;
+
+/** The most characters any row takes, its line numbers, marker and padding
+ *  included. */
+export function longestRowChars(rows: DiffRow[]): number {
+  let max = 0;
+  for (const r of rows) {
+    if (r.kind === "hunk") continue;
+    const tabs = r.text.includes("\t") ? r.text.split("\t").length - 1 : 0;
+    max = Math.max(max, r.text.length + tabs * (TAB_CHARS - 1));
+  }
+  return max + 2 * gutterDigits(rows) + 6;
 }

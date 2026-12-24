@@ -1,28 +1,61 @@
 import { ShowTerminal } from "../../../bridge/commands";
 import { EventsOnReady } from "../../../bridge/runtime";
 
+export interface Hearing {
+  /** Writes what still waits, for a terminal that ends first. */
+  release: () => void;
+  stop: () => void;
+}
+
 /**
- * A terminal taken back from the terminal host opens on a blank screen while
- * its program carries on: its output reaches the windows once a pane asks for
- * it, starting with a replay of what the screen missed. Asking about one already
- * showing only tells lpm a pane hears it, so it stops waiting for acks of what
- * came before. Returns the stop for when the pane goes.
+ * Writes a terminal's output onto a new pane. By then it has written before anyone
+ * listened: one taken back from the terminal host carries on while its screen is
+ * blank, and a new one may have drawn its prompt, or ssh its question, before the
+ * tab was there. lpm sends that once told the pane hears the terminal. What arrives
+ * until then is the end of it, so it waits, and is written only when nothing is
+ * coming.
  */
-export function replayKeptTerminal(terminalId: string, write: (data: string) => void): () => void {
+export function hearTerminal(terminalId: string, write: (data: string) => void): Hearing {
+  let waiting: string | null = "";
   let stopped = false;
-  let off: (() => void) | null = null;
-  EventsOnReady("pty-replay-" + terminalId, write)
-    .then((unlisten: () => void) => {
+  let offs: Array<() => void> = [];
+
+  const settle = (missed: string) => {
+    if (waiting === null) return;
+    const data = missed || waiting;
+    waiting = null;
+    if (data) write(data);
+  };
+  const release = () => settle("");
+  const receive = (data: string) => {
+    if (waiting === null) write(data);
+    else waiting += data;
+  };
+
+  Promise.all([
+    EventsOnReady("pty-output-" + terminalId, receive),
+    EventsOnReady("pty-replay-" + terminalId, (data: string) => {
+      release();
+      write(data);
+    }),
+    EventsOnReady("pty-opening-" + terminalId, settle),
+  ])
+    .then(async (unlisten: Array<() => void>) => {
       if (stopped) {
-        unlisten();
+        unlisten.forEach((off) => off());
         return;
       }
-      off = unlisten;
-      void ShowTerminal(terminalId).catch(() => {});
+      offs = unlisten;
+      const coming = await ShowTerminal(terminalId);
+      if (!coming) release();
     })
-    .catch(() => {});
-  return () => {
-    stopped = true;
-    off?.();
+    .catch(release);
+
+  return {
+    release,
+    stop: () => {
+      stopped = true;
+      offs.forEach((off) => off());
+    },
   };
 }

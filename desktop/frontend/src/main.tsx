@@ -9,6 +9,7 @@ import { findKeptPages } from "./keptPages";
 import { loadGroups } from "./store/groups";
 import { hydrateComposerActions } from "./store/composerActions";
 import { applySettingsOutsideStore } from "./settingsEffects";
+import { shareSettingsWithOtherWindows } from "./settingsWindows";
 import { hydrateAppStore } from "./store/app";
 import { initTTSEvents } from "./store/tts";
 import { useGeneratorsStore } from "./store/generators";
@@ -23,6 +24,7 @@ import { initScrollbarFade } from "./scrollbarFade";
 import { installBackTab } from "./backTab";
 import { applyPlatformClass } from "./platform";
 import { AppRecovery } from "./components/AppRecovery";
+import { LinkContextMenu } from "./components/LinkContextMenu";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import {
   initializeDiagnostics,
@@ -85,6 +87,7 @@ function renderApplication() {
           ) : (
             <App />
           )}
+          <LinkContextMenu />
         </QueryClientProvider>
       </ErrorBoundary>
     </StrictMode>,
@@ -121,6 +124,7 @@ async function startApplication() {
       surface === "main" ? findKeptPages() : null,
     ]);
     applySettingsOutsideStore(settings);
+    shareSettingsWithOtherWindows();
     hydrateAppStore(groups);
     useGeneratorsStore.getState().hydrate();
     useWorkStatusesStore.getState().hydrate();

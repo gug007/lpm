@@ -53,7 +53,7 @@ const button = (text: string) => [...container.querySelectorAll("button")].find(
 const yesNo: ClosingQuestion = { question: "Want me to wire it into the sidebar nav next?", options: ["Yes", "No"] };
 
 describe("ConversationAsk, waiting on the question its reply ends on", () => {
-  it("names the question in a line, as the reply already asks it whole, not the terminal's screen", () => {
+  it("asks the whole question, not the terminal's screen", () => {
     show(yesNo);
     expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Codex's question");
     expect(container.textContent).toContain("Wire it into the sidebar nav next?");
@@ -79,7 +79,7 @@ describe("ConversationAsk, waiting on the question its reply ends on", () => {
 
   it("shows the terminal's screen on a click, with the way there", () => {
     show(yesNo);
-    const toggle = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="Terminal screen"]')!;
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     act(() => toggle.click());
     expect(toggle.getAttribute("aria-expanded")).toBe("true");

@@ -399,6 +399,7 @@ mod originwatch;
 mod osproc;
 mod palette_chat_search;
 mod page_holes;
+mod pageserver;
 mod paneexit;
 mod panehook;
 #[cfg(any(windows, test))]
@@ -473,6 +474,7 @@ mod projects_crud;
 mod prompt_origin;
 mod pty;
 mod ptyended;
+mod ptyopening;
 mod ptymodes;
 mod ptyring;
 mod pull_request;
@@ -522,6 +524,7 @@ mod remotetls;
 mod repo_setup;
 mod repo_watch;
 mod restartspec;
+mod restorecmd;
 mod review_threads;
 mod rowstats;
 mod rt;
@@ -554,6 +557,7 @@ mod sharelink;
 mod sharenoise;
 mod sharerelay;
 mod sharerelaydial;
+mod shellgroup;
 mod shellpath;
 #[cfg(any(windows, test))]
 mod shellprompt;
@@ -578,6 +582,7 @@ mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
 mod sshjoin;
+mod sshsignin;
 mod sshkey;
 mod sshprobe;
 mod sshprogram;
@@ -627,6 +632,7 @@ mod telegramsync;
 mod tell_when;
 mod templates;
 mod termclient;
+mod termenv;
 mod termgrid;
 mod termhost;
 mod termhosted;
@@ -712,6 +718,7 @@ mod wslprompt;
 mod wslstatus;
 #[cfg(windows)]
 mod wslterm;
+mod yamlsplice;
 mod zone_layers;
 mod zones;
 
@@ -880,6 +887,7 @@ use openin::*;
 use openlink::take_open_link;
 use originwatch::watch_origin_refs;
 use page_holes::*;
+use pageserver::*;
 use palette_chat_search::palette_chat_search;
 use pausedturn::finish_paused_agent;
 use peer::{
@@ -892,7 +900,7 @@ use peerclient::{
     peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair, peer_remove,
     peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_share_ask_type, peer_share_join,
     peer_share_join_cancel, peer_share_leave, peer_sync_run, peer_sync_status, peer_term_attach,
-    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake,
+    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake, take_peer_removals,
 };
 use peerdiscovery::{peer_discovery_start, peer_discovery_stop};
 use peermacupdate::{peer_cancel_mac_update, peer_update_mac};

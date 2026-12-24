@@ -92,11 +92,19 @@ export function usePeerConnect({
 
   // --- LAN discovery --------------------------------------------------------
   useEffect(() => {
-    void PeerDiscoveryStart();
+    let heard = false;
     const off = EventsOn("peer-discovery", (list: DiscoveredPeer[]) => {
+      heard = true;
       setDiscovered(Array.isArray(list) ? list : []);
     });
+    // Another screen may be looking already, and only changes are announced.
+    PeerDiscoveryStart()
+      .then((list: DiscoveredPeer[]) => {
+        if (!heard) setDiscovered(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
     return () => {
+      heard = true;
       if (typeof off === "function") off();
       void PeerDiscoveryStop();
     };

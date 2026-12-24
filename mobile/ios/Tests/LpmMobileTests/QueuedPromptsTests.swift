@@ -39,4 +39,31 @@ final class QueuedPromptsTests: XCTestCase {
         XCTAssertFalse(TerminalInfo(["id": "t1", "cli": "claude", "agentEnded": true]).agentRunning)
         XCTAssertFalse(TerminalInfo(["id": "t1", "cli": ""]).agentRunning)
     }
+
+    func testAnEditedPromptGoesBackInItsPlaceAsTheToDoItIs() throws {
+        let frame = #"{"t":"queued","rev":6,"ok":true,"items":[{"id":"a","project":"app","tabKey":"k1","text":"Fix the cart","agent":"claude","at":1798089339405,"todo":"t1"}]}"#
+        guard case let .queued(_, items, _, _) = Wire.Inbound.parse(frame), let prompt = items.first else {
+            return XCTFail("not read as the queue")
+        }
+        let composer = ComposerStore(termId: "lpm-1", project: "app", label: "Claude", model: AppModel())
+        composer.takeBack(prompt.text, todo: prompt.todo, queuedAt: prompt.at)
+        composer.text = "Fix the empty cart"
+        let tab = composer.activeTab
+        let sent = Wire.queuePrompt(project: "app", terminalId: "lpm-1", text: tab.text, todo: tab.todo, at: tab.queuedAt)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
+        XCTAssertEqual(object["at"] as? Int, 1_798_089_339_405)
+        XCTAssertEqual(object["todo"] as? String, "t1")
+
+        composer.text = " "
+        composer.text = "Something else"
+        XCTAssertNil(composer.activeTab.queuedAt)
+        XCTAssertNil(composer.activeTab.todo)
+    }
+
+    func testANewPromptJoinsTheEnd() throws {
+        let sent = Wire.queuePrompt(project: "app", terminalId: "lpm-1", text: "Run the tests")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: Any])
+        XCTAssertNil(object["at"])
+        XCTAssertNil(object["todo"])
+    }
 }

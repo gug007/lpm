@@ -13,6 +13,7 @@ import {
 import { forgetChips } from "./composerChipMemory";
 import { setComposerWriting } from "./composerWriting";
 import { showDraftOnPhone } from "./phoneDraft";
+import type { EditedTiming } from "./sendLater";
 
 // One recalled (already-sent) message: the tokenized text plus the token→path
 // map, so Arrow-Up recall rebuilds image chips exactly like the history popover.
@@ -24,7 +25,7 @@ export interface ComposerHistoryEntry {
 // One prepared prompt ("input tab"). A composer can hold several at once so a
 // user drafts multiple prompts and sends them one at a time; each carries its
 // own text, pasted images and recall cursor.
-export interface ComposerInputTab {
+export interface ComposerInputTab extends PromptTies {
   id: string;
   text: string; // serialized with [Image #N] tokens
   imagePaths: Map<number, string>; // token index -> local file path
@@ -32,10 +33,20 @@ export interface ComposerInputTab {
   histIdx: number; // -1 == live draft; 0..n-1 indexes the shared history ring
   // The unsent draft Arrow-Up recall stepped off, restored when the cursor comes
   // back down past the newest message (the field is its only other copy).
-  stash: ComposerHistoryEntry | null;
+  stash: ComposerStash | null;
+}
+
+// What a prompt stands for beyond its words, let go once they are cleared.
+export interface PromptTies {
   // The to-do this prompt was put here for: sending it runs that to-do.
   todoId?: string;
+  // Taken off the schedule to edit: what it goes back on with.
+  edited?: EditedTiming;
 }
+
+export interface ComposerStash extends ComposerHistoryEntry, PromptTies {}
+
+export const tiesOf = ({ todoId, edited }: PromptTies): PromptTies => ({ todoId, edited });
 
 export interface ComposerDraft {
   tabs: ComposerInputTab[];
@@ -53,8 +64,8 @@ function cloneTab(tab: ComposerInputTab): ComposerInputTab {
     imagePaths: new Map(tab.imagePaths),
     imgCounter: tab.imgCounter,
     histIdx: tab.histIdx,
-    stash: tab.stash ? { text: tab.stash.text, images: { ...tab.stash.images } } : null,
-    todoId: tab.todoId,
+    stash: tab.stash ? { ...tab.stash, images: { ...tab.stash.images } } : null,
+    ...tiesOf(tab),
   };
 }
 
@@ -89,6 +100,12 @@ export function createInputTab(): ComposerInputTab {
   return { id: crypto.randomUUID(), text: "", imagePaths: new Map(), imgCounter: 0, histIdx: -1, stash: null };
 }
 
+// A lone blank prompt is the empty state, not something the user prepared: a
+// prompt that arrives takes its place rather than leaving an empty tab behind.
+export function isLoneBlank(tabs: ComposerInputTab[]): boolean {
+  return tabs.length === 1 && tabs[0].text.trim() === "";
+}
+
 function activeTabOf(draft: ComposerDraft): ComposerInputTab | undefined {
   return draft.tabs.find((t) => t.id === draft.activeTabId) ?? draft.tabs[0];
 }
@@ -102,7 +119,7 @@ export function activePrompt(terminalId: string, historyKey?: string): ComposerI
 /** Whether a prompt in a terminal's composer is the to-do `todoId`. */
 export function composerHoldsTodo(terminalId: string, historyKey: string, todoId: string): boolean {
   const draft = drafts.get(terminalId) ?? (historyKey === terminalId ? undefined : loadPersistedDraft(historyKey));
-  return draft?.tabs.some((tab) => tab.todoId === todoId) ?? false;
+  return draft?.tabs.some((tab) => tab.todoId === todoId || tab.stash?.todoId === todoId) ?? false;
 }
 
 // loadComposerDraft hands back a deep clone so each composer owns an isolated
@@ -164,9 +181,9 @@ export function applyRemoteDraft(terminalId: string, text: string, historyKey?: 
   const draft = loadComposerDraft(terminalId, durable);
   const active = draft && activeTabOf(draft);
   if (active) {
-    const freed = text.trim() === "" ? active.todoId : undefined;
-    Object.assign(active, { text, histIdx: -1, stash: null });
-    if (freed) active.todoId = undefined;
+    const blank = text.trim() === "";
+    const freed = active.stash?.todoId ?? (blank ? active.todoId : undefined);
+    Object.assign(active, { text, histIdx: -1, stash: null }, blank ? tiesOf({}) : {});
     saveComposerDraft(terminalId, draft, durable);
     return freed;
   }
@@ -179,7 +196,7 @@ export function applyRemoteDraft(terminalId: string, text: string, historyKey?: 
 // A prompt handed to this terminal from another composer ("move to another
 // tab"). Unlike a remote draft it never overwrites what is already typed there:
 // it arrives as its own prepared prompt, so the target keeps whatever it had.
-type InboundPromptCallback = (text: string, images: Record<string, string>, todoId?: string) => void;
+type InboundPromptCallback = (text: string, images: Record<string, string>, ties?: PromptTies) => void;
 const inboundPromptSubs = new Map<string, InboundPromptCallback>();
 
 export function subscribeInboundPrompt(terminalId: string, cb: InboundPromptCallback): () => void {
@@ -189,10 +206,9 @@ export function subscribeInboundPrompt(terminalId: string, cb: InboundPromptCall
   };
 }
 
-export function tabFromPrompt(text: string, images: Record<string, string>, todoId?: string): ComposerInputTab {
-  const tab = createInputTab();
+export function tabFromPrompt(text: string, images: Record<string, string>, ties: PromptTies = {}): ComposerInputTab {
+  const tab = { ...createInputTab(), ...tiesOf(ties) };
   tab.text = text;
-  tab.todoId = todoId;
   for (const [token, path] of Object.entries(images)) {
     const n = Number(token);
     if (!Number.isFinite(n) || !path) continue;
@@ -214,32 +230,27 @@ export function tabFromPrompt(text: string, images: Record<string, string>, todo
 // this one's parked copy and is overwritten when that window next saves. A tab
 // mounted here — the ordinary case — goes through the callback instead and is
 // never affected.
-//
-// `todoId` names the to-do the prompt is (todoTab.ts).
 export function deliverPromptDraft(
   terminalId: string,
   historyKey: string,
   text: string,
   images: Record<string, string>,
-  todoId?: string,
+  ties: PromptTies = {},
 ): void {
   const cb = inboundPromptSubs.get(terminalId);
   if (cb) {
-    cb(text, images, todoId);
+    cb(text, images, ties);
     return;
   }
-  showDraftOnPhone(terminalId, text, todoId);
-  const tab = tabFromPrompt(text, images, todoId);
+  showDraftOnPhone(terminalId, text, ties.todoId);
+  const tab = tabFromPrompt(text, images, ties);
   // A tab old enough to predate history keys falls back to its pty id, which Rust
   // re-mints every launch — durable storage under that key would resurface this
   // prompt in whatever tab inherits the id next, so it stays in memory only.
   const durable = historyKey === terminalId ? undefined : historyKey;
   const draft = loadComposerDraft(terminalId, durable);
   if (draft && draft.tabs.length > 0) {
-    // A lone blank prompt is the empty state, not something the user prepared;
-    // the moved prompt takes its place rather than leaving an empty tab behind.
-    const only = draft.tabs.length === 1 ? draft.tabs[0] : null;
-    const tabs = only && only.text.trim() === "" ? [tab] : [...draft.tabs, tab];
+    const tabs = isLoneBlank(draft.tabs) ? [tab] : [...draft.tabs, tab];
     saveComposerDraft(terminalId, { ...draft, tabs, activeTabId: tab.id }, durable);
     return;
   }

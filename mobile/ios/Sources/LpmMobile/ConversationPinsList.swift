@@ -4,8 +4,6 @@ import SwiftUI
 /// unpin.
 struct ConversationPinsList: View {
     let placed: [PlacedPin]
-    /// The one the bar shows.
-    let shown: String
     let onGo: (PlacedPin) -> Void
     let onUnpin: (String) -> Void
 
@@ -18,7 +16,7 @@ struct ConversationPinsList: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.pin.label)
                                     .font(.subheadline)
-                                    .foregroundStyle(entry.id == shown ? Color.accentColor : .primary)
+                                    .foregroundStyle(.primary)
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                                 if let when = entry.pin.when {

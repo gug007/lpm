@@ -29,7 +29,7 @@ function tabsOf(project: ProjectInfo): ProjectTab[] {
         key: id,
         title,
         cli: "",
-        ended: false,
+        ended: running.get(id)?.ended === true,
         pinned: running.get(id)?.pinned === true,
         reports: running.get(id)?.reports === true,
         session: savedTabSession(project.name, id),

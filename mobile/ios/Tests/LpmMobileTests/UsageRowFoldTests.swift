@@ -85,6 +85,8 @@ final class UsageRowFoldTests: XCTestCase {
         XCTAssertEqual(accounts.inUse(Project(["name": "api-1", "parentName": "api"]), parent: parent), "team")
         XCTAssertEqual(accounts.inUse(Project(["name": "api-1", "parentName": "api", "codexAccount": ""]), parent: parent), "default")
         XCTAssertEqual(accounts.inUse(Project(["name": "web", "codexAccount": "gone"]), parent: nil), "default")
+        XCTAssertTrue(accounts.isRemoved("gone"))
+        for id in ["team", "", nil] { XCTAssertFalse(accounts.isRemoved(id)) }
         XCTAssertNil(accounts.inUse(Project(["name": "ssh", "isRemote": true]), parent: nil))
     }
 

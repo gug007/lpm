@@ -119,10 +119,15 @@ class ComposerStore internal constructor(
         s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(editing = edit) })
     }
 
-    /** Ties the prompt on screen to the to-do it is, taken back into the field. */
-    fun nameTodo(todo: String?) = update { s ->
+    /**
+     * Ties the prompt on screen to the to-do it is and its place in the queue, taken back
+     * into the field.
+     */
+    fun nameTodo(todo: String?, queuedAt: Long? = null) = update { s ->
         if (s.activeIndex !in s.tabs.indices) return@update s
-        s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(todo = todo) })
+        s.copy(
+            tabs = s.tabs.replaced(s.activeIndex) { it.copy(todo = todo, queuedAt = queuedAt) }
+        )
     }
 
     /**
@@ -201,6 +206,7 @@ class ComposerStore internal constructor(
             ComposerTab(
                 text = old.text,
                 todo = old.todo,
+                queuedAt = old.queuedAt,
                 attachments = old.attachments.filter {
                     it.macPath != null
                 }

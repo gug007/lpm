@@ -69,10 +69,9 @@ extension Wire {
     /// (`^[a-z0-9][a-z0-9-]{0,63}$`), matching the desktop Memory pane. Returns
     /// "" for a title with nothing usable in it.
     static func slugify(_ raw: String) -> String {
-        let lowered = raw.lowercased()
         var slug = ""
         var pendingSeparator = false
-        for ch in lowered.unicodeScalars {
+        for ch in plainLetters(raw).unicodeScalars {
             if CharacterSet.alphanumerics.contains(ch), ch.isASCII {
                 if pendingSeparator, !slug.isEmpty { slug.append("-") }
                 pendingSeparator = false
@@ -82,5 +81,16 @@ extension Wire {
             }
         }
         return String(slug.prefix(64))
+    }
+
+    /// Lower case, with Latin letters freed of their accents ("Über Café" is
+    /// "uber cafe"), as the desktop's `plainLetters`.
+    static func plainLetters(_ raw: String) -> String {
+        let whole: [Character: String] = ["æ": "ae", "đ": "d", "ð": "d", "ħ": "h", "ı": "i", "ł": "l",
+                                          "ø": "o", "œ": "oe", "ß": "ss", "ŧ": "t", "þ": "th"]
+        let marked = raw.lowercased().map { whole[$0] ?? String($0) }.joined()
+        let bare = marked.decomposedStringWithCanonicalMapping.unicodeScalars
+            .filter { $0.properties.generalCategory != .nonspacingMark }
+        return String(String.UnicodeScalarView(bare))
     }
 }

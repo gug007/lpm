@@ -26,16 +26,11 @@ internal class ConversationPinning {
     /** The pin whose message is being loaded back to. */
     var finding by mutableStateOf<String?>(null)
 
-    /** The pinned messages on screen that start above its top. */
-    var above by mutableStateOf(emptySet<String>())
-        private set
-
     /** Pins a message by its entry, time and words, or unpins one that is. */
     var toggle: (id: String, at: Long?, text: String) -> Unit = { _, _, _ -> }
 
-    /** Where the list is, and how far under its top a row brought there lands. */
+    /** Where the list is. */
     var list: LayoutCoordinates? = null
-    var room = 0
     private val marks = mutableMapOf<String, LayoutCoordinates>()
 
     /**
@@ -50,9 +45,6 @@ internal class ConversationPinning {
 
     fun place(id: String, at: LayoutCoordinates) {
         marks[id] = at
-        val top = topOf(id) ?: return
-        val isAbove = top < room - ABOVE_SLACK
-        if ((id in above) != isAbove) above = if (isAbove) above + id else above - id
     }
 
     /** How far under the list's top the pinned message [id] starts; null while it isn't drawn. */
@@ -60,11 +52,6 @@ internal class ConversationPinning {
         val list = list?.takeIf { it.isAttached } ?: return null
         val mark = marks[id]?.takeIf { it.isAttached } ?: return null
         return list.localPositionOf(mark, Offset.Zero).y
-    }
-
-    private companion object {
-        // A row brought to the top lands on a whole pixel, so a hair off isn't above it.
-        const val ABOVE_SLACK = 4
     }
 }
 

@@ -38,7 +38,8 @@ type BranchCommit = main.BranchCommit;
 type Branch = main.Branch;
 
 const TITLE_MAX_HEIGHT = { maxHeight: "calc(3 * 1.4em + 0.5rem)" };
-const DESC_MAX_HEIGHT = { maxHeight: "50vh" };
+// Short windows shrink it, so the AI buttons below stay above the footer.
+const DESC_MAX_HEIGHT = { maxHeight: "clamp(5rem, calc(80vh - 22rem), 50vh)" };
 
 interface PRModalProps {
   open: boolean;
@@ -203,6 +204,7 @@ export function PRModal({
         generate(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, base, genId),
       );
       if (result) (isTitle ? setTitle : setDescription)(result);
+      else toast.error(`AI sent back no ${isTitle ? "title" : "description"}. Try again.`);
       limit.done();
     } catch (err) {
       if (isCanceledError(err)) return;

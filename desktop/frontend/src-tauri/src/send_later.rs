@@ -7,8 +7,8 @@
 use crate::config;
 use crate::rt::AppHandle;
 use crate::send_later_model::{
-    check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch, NewPrompt,
-    PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
+    check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch, waiting_since,
+    NewPrompt, PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
 };
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -267,7 +267,7 @@ pub fn send_later_add(
         agent: prompt.agent,
         text: prompt.text,
         due_at,
-        created_at: now,
+        created_at: waiting_since(prompt.created_at, now),
         state,
         kind: if prompt.kind.is_empty() {
             "time".into()
@@ -277,6 +277,7 @@ pub fn send_later_add(
         force: prompt.force,
         repeat_ms: prompt.repeat_ms,
         after,
+        todo_id: prompt.todo_id,
     };
     store.mutate(&app, |items| {
         items.push(item.clone());

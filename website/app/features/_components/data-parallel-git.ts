@@ -124,8 +124,8 @@ export const GIT_AREA: FeatureArea = {
   features: [
     {
       title: "Commit dialog",
-      body: "Tick files or whole folders, see each diff inline, discard what you don't want, then commit or commit and push.",
-      note: "Whole files only; there's no line-level staging.",
+      body: "Tick files, whole folders or single changes in a file, see each diff inline, discard what you don't want, then commit or commit and push.",
+      note: "New, renamed and deleted files go in whole.",
       keys: ["⌘↩"],
     },
     {

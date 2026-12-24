@@ -10,7 +10,7 @@ import { CronScheduleEditor } from "./cron/CronScheduleEditor";
 import { EventScheduleRows } from "./EventScheduleRows";
 import type { CronAIContext } from "./cron/CronDescribeBox";
 import { Card, GroupLabel, Row, TIME_INPUT_CLASS } from "./JobFormRows";
-import type { JobDraft, ScheduleKind } from "../../../jobsFormat";
+import type { JobDraft, JobInfo, ScheduleKind } from "../../../jobsFormat";
 import { REPEAT_OPTIONS, repeatOf, repeatPatch } from "../../../jobsRepeat";
 import { cronFormPatch, DEFAULT_CRON, formCron } from "../../../jobsCron";
 
@@ -42,6 +42,7 @@ export function JobFrequencyCard({
   problem,
   ai,
   event,
+  saved,
 }: {
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
@@ -50,6 +51,8 @@ export function JobFrequencyCard({
   // The one project the job runs in, the paired computer it lives on, and
   // whether its runs can work in a copy, for the event's pickers.
   event: { project?: string; host?: string; canDuplicate: boolean };
+  /** The job being edited, as saved. */
+  saved?: JobInfo;
 }) {
   // The form's cron line as of leaving the cron editor: while the form still
   // says that, coming back keeps the line as it was typed.
@@ -171,7 +174,7 @@ export function JobFrequencyCard({
           {problem}
         </p>
       )}
-      {repeat !== "manual" && <NextRunsPreview draft={draft} />}
+      {repeat !== "manual" && <NextRunsPreview draft={draft} saved={saved} />}
     </div>
   );
 }

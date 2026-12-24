@@ -365,3 +365,35 @@ fn tracked_non_ascii_files_get_their_real_diff() {
 
 #[path = "gitdiscards_staged_tests.rs"]
 mod staged;
+
+#[test]
+fn discarding_untracked_files_takes_the_folders_they_leave_empty() {
+    let (_d, root) = repo();
+    let names = ["new/deep/x.txt", "new/deep/y.txt", "kept/z.txt"];
+    for file in names.iter().chain(&["kept/mine.txt"]) {
+        write(&root, file, "x\n");
+    }
+    let id = git_discard_files(root.clone(), names.map(String::from).to_vec())
+        .unwrap()
+        .unwrap();
+    assert!(!Path::new(&root).join("new").exists());
+    assert!(Path::new(&root).join("kept/mine.txt").exists());
+
+    git_restore_discarded(root.clone(), id).unwrap();
+    assert!(names.iter().all(|n| Path::new(&root).join(n).exists()));
+}
+
+#[test]
+fn a_repository_with_no_commits_says_why_nothing_was_discarded() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_string_lossy().to_string();
+    git_out(&root, &["init", "-q", "-b", "main"]).unwrap();
+    write(&root, "a.txt", "a\n");
+    for result in [
+        git_discard_files(root.clone(), vec!["a.txt".into()]),
+        git_discard_all(root.clone()),
+    ] {
+        assert!(result.unwrap_err().contains("no commit to go back to"));
+    }
+    assert!(dir.path().join("a.txt").exists());
+}

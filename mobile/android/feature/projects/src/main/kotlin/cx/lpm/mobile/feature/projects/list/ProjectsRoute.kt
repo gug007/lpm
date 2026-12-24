@@ -178,6 +178,7 @@ fun ProjectsRoute(
                     viewModel.visit(slug, project, terminal)?.let { onNavigate(it.destination) }
                 }
             ),
+            onFoldAskDock = viewModel::foldAskDock,
             onUndoArchive = {
                 tap()
                 viewModel.undoArchive()

@@ -9,6 +9,7 @@ import {
   BrowserReload,
   InspectBrowser,
   HideBrowser,
+  LocalServerDown,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { useLivePage } from "../pageHoles/useLivePage";
@@ -19,6 +20,7 @@ import { isDarkTheme } from "../theme";
 import { isLinux, isWindows } from "../platform";
 import { toWindowPoints, useInterfaceZoom } from "../interfaceZoom";
 import { toast } from "../notifications/toast";
+import { peerSlugOf } from "../peer/markers";
 import { projectAddress } from "../peer/projectPorts";
 import { toTarget } from "./browserTarget";
 import { browserStartUrl, forgetBrowserStartUrl } from "../browserStartUrls";
@@ -64,6 +66,7 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
   const openedRef = useRef(kept !== undefined);
   const lastRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
   const [address, setAddress] = useState(kept ?? "");
+  const typingRef = useRef(false);
   const [opened, setOpened] = useState(kept !== undefined);
   const [dark, setDark] = useState(() => {
     const remembered = getSettings().browserTheme;
@@ -135,7 +138,7 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
     () =>
       EventsOn("browser-url-changed", (p: { id: string; url: string }) => {
         if (p?.id === id && p.url && p.url !== "about:blank") {
-          setAddress(p.url);
+          if (!typingRef.current) setAddress(p.url);
           useBrowserUrls.getState().setUrl(id, p.url);
         }
       }),
@@ -143,12 +146,19 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
   );
 
   const open = async (raw: string) => {
-    let target = toTarget(raw);
+    const asked = toTarget(raw);
+    let target = asked;
     if (!target) return;
     try {
       target = await projectAddress(projectName, target);
     } catch (err) {
       toast.error(`Couldn't open ${target}: ${err}`);
+      return;
+    }
+    if (await LocalServerDown(target, peerSlugOf(projectName) !== null).catch(() => false)) {
+      toast.error(`Nothing is running at ${new URL(asked).host}`, {
+        description: "Start its server, then open the address again.",
+      });
       return;
     }
     // Known before the page reports it, so a second link to the same server
@@ -187,6 +197,7 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
 
   const go = (e: FormEvent) => {
     e.preventDefault();
+    typingRef.current = false;
     if (address.trim() || opened || !services[0]) void open(address);
     else openService(serviceAddress(services[0].port));
   };
@@ -219,7 +230,11 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
           <input
             ref={inputRef}
             value={address}
-            onChange={(e) => setAddress(e.target.value)}
+            onChange={(e) => {
+              typingRef.current = true;
+              setAddress(e.target.value);
+            }}
+            onBlur={() => (typingRef.current = false)}
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"

@@ -212,7 +212,7 @@ describe("ConversationView", () => {
       draw();
     });
     expect(row()!.textContent).toContain("Push it?");
-    expect([...row()!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Yes", "No", "Something else…"]);
+    expect([...row()!.querySelectorAll("button:not([aria-expanded])")].map((button) => button.textContent)).toEqual(["Yes", "No", "Something else…"]);
     // Out of the list that scrolls, so it stays wherever the reader goes.
     expect(row()!.closest(".overflow-y-auto:not(section)")).toBeNull();
     act(() => probe.unmount());

@@ -20,9 +20,10 @@ pub(crate) fn builder(
     crate::wslstatus::ensure_bridge(app, &target.distro);
     crate::wslprompt::remember(pane_id, &target.distro);
     crate::hooks::install_wsl_agent_hooks_once(&target.distro);
-    let mut env: BTreeMap<String, String> = BTreeMap::new();
-    env.insert("TERM".into(), "xterm-256color".into());
-    env.insert("TERM_PROGRAM".into(), "kitty".into());
+    let mut env: BTreeMap<String, String> = crate::termenv::TERMINAL_ENV
+        .iter()
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .collect();
     env.insert("LPM_PROJECT_NAME".into(), project_name.to_string());
     env.insert("LPM_PANE_ID".into(), pane_id.to_string());
     if let Some(dir) = crate::session_memory_scope::memory_dir(project_name)

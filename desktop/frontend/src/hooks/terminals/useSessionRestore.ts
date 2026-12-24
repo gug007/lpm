@@ -218,7 +218,7 @@ export function useSessionRestore({
         if (!launched.has(t.id)) return;
         // A tab whose agent was quit reopens as the shell it was left as.
         const cmd = t.agentEnded ? undefined : (t.resumeCmd ?? t.startCmd);
-        void agentRelaunchCmd(projectName, cmd).then((run) => {
+        void agentRelaunchCmd(projectName, cmd, t.startCmd).then((run) => {
           if (run && !cancelled) scheduleCmdInject(t.id, run);
         });
       });

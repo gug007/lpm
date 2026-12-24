@@ -23,6 +23,7 @@ import {
   type ConversationState,
 } from "./conversationScope";
 import { useChatFind } from "./useChatFind";
+import { usePromptKeys } from "./usePromptKeys";
 import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
@@ -71,6 +72,7 @@ export function AgentConversationView({
   const [drafts] = useState(() => new Map<string, ComposerValue>());
   const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, active, zoom, rowsPlace);
   const { find, focusKey } = useChatFind(scroller, rows, rowsPlace, scroll.leaveEnd, active && focused);
+  usePromptKeys(rowsPlace, active && focused);
   const revealed = find.searching;
   const { view, shown: shownRows } = useChatRows(rows, kept, revealed);
   useChatViewPicked(kept, rowsPlace);
@@ -131,7 +133,7 @@ export function AgentConversationView({
                     all={revealed}
                     place={rowsPlace}
                     onResize={scroll.onRowsResize}
-                    pin={!find.open}
+                    onMoved={scroll.leaveEnd}
                     header={<div className={`${COLUMN} pt-4`} style={{ zoom }} />}
                     earlier={list.more && <ConversationEarlier loading={loadingEarlier} zoom={zoom} onLoad={loadEarlier} />}
                     footer={

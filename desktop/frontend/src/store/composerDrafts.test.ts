@@ -118,8 +118,8 @@ describe("deliverPromptDraft", () => {
   it("hands a to-do's prompt over with the to-do it stands for", async () => {
     const m = await import("./composerDrafts");
     const seen: Array<string | undefined> = [];
-    m.subscribeInboundPrompt("term-1", (_text, _images, todoId) => seen.push(todoId));
-    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    m.subscribeInboundPrompt("term-1", (_text, _images, ties) => seen.push(ties?.todoId));
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, { todoId: "todo-1" });
     m.deliverPromptDraft("term-1", "hk-1", "just words", {});
 
     expect(seen).toEqual(["todo-1", undefined]);
@@ -128,7 +128,7 @@ describe("deliverPromptDraft", () => {
   it("shows a phone a parked prompt, unless a composer or another computer does", async () => {
     const m = await import("./composerDrafts");
     m.deliverPromptDraft("term-1", "hk-1", "moved in", {});
-    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, { todoId: "todo-1" });
     expect(push.mock.calls).toEqual([
       ["term-1", "moved in", undefined],
       ["term-1", "Fix the cart", "todo-1"],
@@ -143,7 +143,7 @@ describe("deliverPromptDraft", () => {
   it("keeps the to-do on a parked prompt through a restart", async () => {
     const persist = await import("./composerDraftPersist");
     const m = await import("./composerDrafts");
-    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, { todoId: "todo-1" });
     vi.advanceTimersByTime(500);
 
     expect(m.loadComposerDraft("term-1")?.tabs[0].todoId).toBe("todo-1");
@@ -157,7 +157,7 @@ describe("deliverPromptDraft", () => {
 
   it("lets the to-do go when a phone empties the prompt with no composer mounted", async () => {
     const m = await import("./composerDrafts");
-    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, "todo-1");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, { todoId: "todo-1" });
 
     expect(m.applyRemoteDraft("term-1", "Fix the cart today", "hk-1")).toBeUndefined();
     expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].todoId).toBe("todo-1");
@@ -329,5 +329,36 @@ describe("applyRemoteDraft", () => {
     m.applyRemoteDraft("pty-1", "hello", "hk-1");
     expect(seen).toEqual(["hello"]);
     expect(m.loadComposerDraft("pty-1", "hk-1")).toBeUndefined();
+  });
+});
+
+describe("a to-do's prompt under a recalled message", () => {
+  const recalling = () => ({
+    id: "t1",
+    text: "an old message",
+    imagePaths: new Map(),
+    imgCounter: 0,
+    histIdx: 0,
+    stash: { text: "Fix the cart", images: {}, todoId: "todo-1" },
+  });
+
+  it("is still held by the box, and let go when the phone writes over it", async () => {
+    const m = await import("./composerDrafts");
+    m.saveComposerDraft("term-9", { tabs: [recalling()], activeTabId: "t1", history: [] });
+    expect(m.composerHoldsTodo("term-9", "term-9", "todo-1")).toBe(true);
+    expect(m.activePrompt("term-9")?.stash?.todoId).toBe("todo-1");
+
+    expect(m.applyRemoteDraft("term-9", "typed on the phone")).toBe("todo-1");
+    expect(m.composerHoldsTodo("term-9", "term-9", "todo-1")).toBe(false);
+  });
+});
+
+describe("isLoneBlank", () => {
+  it("is a single prompt with nothing in it", async () => {
+    const m = await import("./composerDrafts");
+    const blank = m.createInputTab();
+    expect(m.isLoneBlank([blank])).toBe(true);
+    expect(m.isLoneBlank([blank, m.createInputTab()])).toBe(false);
+    expect(m.isLoneBlank([m.tabFromPrompt("[Image #1]", { "1": "/a.png" })])).toBe(false);
   });
 });

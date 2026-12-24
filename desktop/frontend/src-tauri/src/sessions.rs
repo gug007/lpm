@@ -420,6 +420,10 @@ mod tests {
             build_command("/srv/my app", "web", &env, "npm start", None),
             "cd '/srv/my app/web' && export PORT='3000' && npm start"
         );
+        assert_eq!(
+            build_command("/srv/app", "", &env, "npm run api & npm run web", None),
+            "cd '/srv/app' && export PORT='3000' && { npm run api & npm run web; }"
+        );
     }
 
     #[cfg(windows)]

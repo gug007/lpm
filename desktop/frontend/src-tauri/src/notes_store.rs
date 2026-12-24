@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod keyfit;
 mod pins;
+pub(crate) use keyfit::{databases, key_fits};
 
 pub const DEFAULT_CHAT_TITLE: &str = "General";
 
@@ -81,6 +83,26 @@ fn new_uuid() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+fn unlock(db_path: &Path, key: &[u8; 32]) -> Result<Connection, String> {
+    let conn = Connection::open(db_path).map_err(|e| format!("notes: open db: {e}"))?;
+
+    // Raw-key blob literal — the double-quoted x'..' makes SQLCipher use the
+    // 32 bytes directly (no PBKDF2 over a passphrase). Key is our own hex, so
+    // no injection risk. cipher_page_size 4096 is the SQLCipher-4 default but
+    // set explicitly to match Go's DSN.
+    let set_key = format!("PRAGMA key = \"x'{}'\";", hex::encode(key));
+    conn.execute_batch(&set_key)
+        .map_err(|e| format!("notes: set key: {e}"))?;
+    conn.execute_batch("PRAGMA cipher_page_size = 4096;")
+        .map_err(|e| format!("notes: set cipher_page_size: {e}"))?;
+
+    // Force decryption + page-HMAC validation: a wrong key / corrupt file
+    // fails here (Go's PingContext equivalent).
+    conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
+        .map_err(|e| format!("notes: ping db (bad key or corrupted file?): {e}"))?;
+    Ok(conn)
+}
+
 impl Store {
     /// Opens (and migrates) the per-project encrypted db. `key` comes pre-fetched
     /// from vault so one Keychain round-trip serves every project this session.
@@ -89,22 +111,7 @@ impl Store {
         let _ = crate::fsperm::set_mode(dir, 0o700);
 
         let db_path = dir.join("notes.db");
-        let conn = Connection::open(&db_path).map_err(|e| format!("notes: open db: {e}"))?;
-
-        // Raw-key blob literal — the double-quoted x'..' makes SQLCipher use the
-        // 32 bytes directly (no PBKDF2 over a passphrase). Key is our own hex, so
-        // no injection risk. cipher_page_size 4096 is the SQLCipher-4 default but
-        // set explicitly to match Go's DSN.
-        let set_key = format!("PRAGMA key = \"x'{}'\";", hex::encode(key));
-        conn.execute_batch(&set_key)
-            .map_err(|e| format!("notes: set key: {e}"))?;
-        conn.execute_batch("PRAGMA cipher_page_size = 4096;")
-            .map_err(|e| format!("notes: set cipher_page_size: {e}"))?;
-
-        // Force decryption + page-HMAC validation: a wrong key / corrupt file
-        // fails here (Go's PingContext equivalent).
-        conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
-            .map_err(|e| format!("notes: ping db (bad key or corrupted file?): {e}"))?;
+        let conn = unlock(&db_path, key)?;
 
         let store = Store {
             conn: Mutex::new(conn),

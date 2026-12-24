@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { describeFirstRun } from "./jobsFirstRun";
-import type { JobSchedule } from "./jobsFormat";
+import type { JobInfo, JobSchedule } from "./jobsFormat";
+import type { Weekday } from "./weekdays";
 
 const now = new Date(2026, 9, 11, 8, 0, 0); // Sun Oct 11 2026 08:00 local
 
@@ -98,6 +99,20 @@ describe("describeFirstRun", () => {
       first: `First run ${dayOf(9, 16)} at 18:00`,
       then: "Then at 18:00 on Fridays",
     });
+  });
+
+  it("looks past a window open now once its run has come", () => {
+    const schedule = { mode: "calendar", atMinutes: 7 * 60, untilMinutes: 12 * 60, days: [] } as const;
+    const tomorrow = Math.floor(new Date(2026, 9, 12, 10, 0).getTime() / 1000);
+    const later = Math.floor(new Date(2026, 9, 11, 11, 0).getTime() / 1000);
+    const saved = (nextFireAt: number) =>
+      ({ id: "a", enabled: true, schedule: { ...schedule, days: [] }, nextFireAt }) as unknown as JobInfo;
+    const first = (job?: JobInfo, days: Weekday[] = []) =>
+      describeFirstRun({ ...schedule, days }, "Next run", now, job)?.first;
+    expect(first()).toBe(`Earliest run ${dayOf(9, 11)} before 12:00`);
+    expect(first(saved(later))).toBe(`Earliest run ${dayOf(9, 11)} before 12:00`);
+    expect(first(saved(tomorrow))).toBe(`Next run ${dayOf(9, 12)} between 07:00 and 12:00`);
+    expect(first(saved(tomorrow), ["sun"])).toBe(`Earliest run ${dayOf(9, 11)} before 12:00`);
   });
 
   it("has nothing to schedule for a manual job", () => {

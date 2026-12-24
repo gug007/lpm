@@ -26,7 +26,7 @@ import { sendTerminalInput, shellQuote } from "../terminal-io";
 import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
-import { replayKeptTerminal } from "./terminal/keptReplay";
+import { hearTerminal } from "./terminal/keptReplay";
 import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
 import { selectionCopyKey } from "./terminal/selectionCopyKey";
 import { numpadEnterAsEnter } from "./terminal/numpadEnter";
@@ -1096,7 +1096,7 @@ function createInteractiveSession(
 
   const placeNotice = relaunchNoticePlacer(relaunchNotice);
   let heardOutput = false;
-  const cleanupOutput = EventsOn("pty-output-" + terminalId, (data: string) => {
+  const writeOutput = (data: string) => {
     heardOutput = true;
     session.lastOutputAt = performance.now();
     const placed = placeNotice(data, session.fitted);
@@ -1107,9 +1107,10 @@ function createInteractiveSession(
     writeData(placed.before);
     term.write(placed.notice);
     writeData(placed.after);
-  });
-  // After the output listener: it tells lpm this pane hears the terminal.
-  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, writeData);
+  };
+  // A mirror starts from its owner's screen instead.
+  const hearing = IS_MIRROR_WINDOW ? null : hearTerminal(terminalId, writeOutput);
+  const cleanupOutput = IS_MIRROR_WINDOW ? EventsOn("pty-output-" + terminalId, writeOutput) : null;
 
   // Sent just ahead of the exit for a peer terminal the host no longer has, so the
   // pane says why instead of reporting an exit code nothing actually returned.
@@ -1125,6 +1126,7 @@ function createInteractiveSession(
     (exitCode, missed) => {
       // A mirror's snapshot of its owner's screen shows it already.
       if (missed !== undefined && IS_MIRROR_WINDOW) return;
+      hearing?.release();
       session.exited = true;
       if (missed && !heardOutput) writeData(missed);
       // A remote terminal's SSH transport dropping exits 255; useTerminals then
@@ -1321,7 +1323,7 @@ function createInteractiveSession(
   session.destroy = () => {
     textarea?.removeEventListener("paste", handlePaste, true);
     if (typeof cleanupOutput === "function") cleanupOutput();
-    stopReplay?.();
+    hearing?.stop();
     cleanupExit();
     if (typeof cleanupGone === "function") cleanupGone();
     if (typeof cleanupSize === "function") cleanupSize();

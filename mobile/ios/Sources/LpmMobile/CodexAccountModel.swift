@@ -67,6 +67,13 @@ struct CodexAccounts {
         return accounts.first { $0.id == id }?.name ?? "Removed account"
     }
 
+    /// Whether a project's own account is gone from the Mac, so its sessions
+    /// start on the main login.
+    func isRemoved(_ id: String?) -> Bool {
+        guard let id, !id.isEmpty else { return false }
+        return !accounts.contains { $0.id == id }
+    }
+
     /// What a row says under an account's name.
     func detail(_ account: CodexAccountInfo, usage: String?) -> String? {
         account.detail(usage: usage, label: label)

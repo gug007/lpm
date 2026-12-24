@@ -183,7 +183,11 @@ export function MergeBranchDialog({
     setBusy(true);
     try {
       await GitMerge(projectPath, branchKey(source));
-      toast.success(`Merged ${source.name} into ${currentBranch}`);
+      toast.success(
+        commitCount === 0
+          ? `${currentBranch} already has everything in ${source.name}`
+          : `Merged ${source.name} into ${currentBranch}`,
+      );
       onMerged();
       onClose();
     } catch (err) {

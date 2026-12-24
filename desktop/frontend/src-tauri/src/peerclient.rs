@@ -38,6 +38,7 @@ pub(crate) use agentfiles::{
     computers, names_computer, peer_agent_files_set, reach_name, take_computer, Computer,
 };
 pub(crate) use phone::PhoneChannelError;
+pub use removal::take_peer_removals;
 pub(crate) use removal::PendingForget;
 use removal::Tell;
 pub(crate) use share::{
@@ -68,6 +69,8 @@ pub(crate) const PEER_DISCONNECTED: &str = "peer disconnected";
 pub(crate) const PEER_REQUEST_TIMED_OUT: &str = "peer request timed out";
 const PEER_TURNED_OFF: &str = "peer turned off";
 const PEER_REMOVED: &str = "peer removed";
+/// The slug is of no machine paired now.
+pub(crate) const PEER_UNKNOWN: &str = "unknown peer";
 
 /// Whether a request failed with `error` because the connection went: lost, or
 /// ended by the user here.
@@ -1054,7 +1057,7 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .cloned()
-            .ok_or_else(|| "unknown peer".to_string())?;
+            .ok_or_else(|| PEER_UNKNOWN.to_string())?;
         if !conn.connected.load(Ordering::Relaxed) {
             return Err(PEER_NOT_CONNECTED.to_string());
         }
@@ -1131,7 +1134,7 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .cloned()
-            .ok_or_else(|| "unknown peer".to_string())?;
+            .ok_or_else(|| PEER_UNKNOWN.to_string())?;
         if !conn.connected.load(Ordering::Relaxed) {
             return Err(PEER_NOT_CONNECTED.to_string());
         }
@@ -1330,7 +1333,7 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .cloned()
-            .ok_or_else(|| "unknown peer".to_string())?;
+            .ok_or_else(|| PEER_UNKNOWN.to_string())?;
         conn.send(frame.to_string())
     }
 
@@ -1372,7 +1375,7 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .cloned()
-            .ok_or_else(|| "unknown peer".to_string())?;
+            .ok_or_else(|| PEER_UNKNOWN.to_string())?;
         if !conn.connected.load(Ordering::Relaxed) {
             return Err(PEER_NOT_CONNECTED.to_string());
         }
@@ -1416,7 +1419,7 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .cloned()
-            .ok_or_else(|| "unknown peer".to_string())?;
+            .ok_or_else(|| PEER_UNKNOWN.to_string())?;
         if !conn.connected.load(Ordering::Relaxed) {
             return Err(PEER_NOT_CONNECTED.to_string());
         }
@@ -2008,9 +2011,9 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
 /// Stable, user-facing markers for a failed pin. Shown verbatim in the peer row's
 /// status; deliberately in product terms (no transport jargon), and about a
 /// "machine" rather than a Mac — a peer is just as often a Linux host now.
-const IDENTITY_CHANGED: &str = "that machine's identity changed — remove it and pair again";
+const IDENTITY_CHANGED: &str = "Its identity changed. Remove it and pair again";
 const IDENTITY_UNVERIFIED: &str =
-    "couldn't verify that machine's identity — get a fresh invite and try again";
+    "Couldn't verify that machine's identity. Get a fresh invite and try again";
 /// The handshake never got as far as a certificate. Named separately because they
 /// answer a completely different question than the two above — and the silent one
 /// is its own case: a stranger holding the port (a stray file server, say) accepts
@@ -3690,7 +3693,7 @@ pub fn peer_term_attach(
         .unwrap()
         .get(&slug)
         .cloned()
-        .ok_or_else(|| "unknown peer".to_string())?;
+        .ok_or_else(|| PEER_UNKNOWN.to_string())?;
     conn.subscribe(&raw, resume);
     Ok(())
 }

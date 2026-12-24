@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TokenUsage } from "../../types";
-import { cacheShare, providerMeta, reasoningShare, tokenTypeSegments } from "./statsDerive";
+import {
+  cacheShare,
+  distinctModelCount,
+  providerMeta,
+  reasoningShare,
+  tokenTypeSegments,
+} from "./statsDerive";
 
 const claudeTotals: TokenUsage = {
   inputTokens: 152,
@@ -34,8 +40,9 @@ describe("providerMeta", () => {
 });
 
 describe("cacheShare", () => {
-  it("treats cached as a subset of input (never input + cached)", () => {
-    expect(cacheShare(claudeTotals)).toBeCloseTo(150 / 152, 6);
+  it("counts what was read from the cache, not what was written to it", () => {
+    expect(cacheShare(claudeTotals)).toBeCloseTo(50 / 152, 6);
+    expect(cacheShare(codexTotals)).toBeCloseTo(400 / 1_000, 6);
   });
 
   it("guards a zero input denominator", () => {
@@ -50,6 +57,27 @@ describe("cacheShare", () => {
         totalTokens: 0,
       }),
     ).toBe(0);
+  });
+});
+
+describe("distinctModelCount", () => {
+  it("counts a model once however many agents or speeds it was used with", () => {
+    const model = (key: string, provider: string, fast?: boolean) => ({
+      key,
+      label: key,
+      sessions: 1,
+      tokens: claudeTotals,
+      provider,
+      fast,
+    });
+    expect(
+      distinctModelCount([
+        model("claude-opus-5-5", "claude"),
+        model("claude-opus-5-5", "claude", true),
+        model("claude-haiku-5", "claude"),
+        model("gpt-6-astra", "codex"),
+      ]),
+    ).toBe(3);
   });
 });
 

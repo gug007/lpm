@@ -54,7 +54,7 @@ it("reads the running terminals of projects not open here, and again when they c
   await act(async () => root.render(<Harness />));
   expect(mocks.list.mock.calls).toEqual([["api"]]);
   expect(useKeptTerminalsStore.getState().byProject.api).toEqual([
-    { terminalId: "api-1", title: "Claude", pinned: false, agent: true, reports: false },
+    { terminalId: "api-1", title: "Claude", pinned: false, agent: true, reports: false, ended: false },
   ]);
 
   mocks.list.mockResolvedValue([]);

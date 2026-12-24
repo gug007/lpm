@@ -89,4 +89,18 @@ describe("CodexAccountSubmenu", () => {
     act(() => row("Same as parent").click());
     expect(onPick).toHaveBeenCalledWith(null);
   });
+
+  it("shows that a project's account was removed, and what it uses now", async () => {
+    const { onPick } = await open({ own: "gone" });
+    expect(row("Removed account").textContent).toContain("uses main login");
+    expect(host.textContent).not.toContain("in use");
+    act(() => row("Removed account").click());
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("has no removed account to show for one that still works", async () => {
+    await open({ own: "work" });
+    expect(row("Work").textContent).toContain("in use");
+    expect(host.textContent).not.toContain("Removed account");
+  });
 });

@@ -143,9 +143,9 @@ describe("a connected computer's project in the sidebar", () => {
     useKeptTerminalsStore.setState({
       byProject: {
         api: [
-          { terminalId: "api-1", title: "Claude", pinned: false, agent: true, reports: true },
-          { terminalId: "api-sh", title: "Shell", pinned: false, agent: false, reports: false },
-          { terminalId: "api-2", title: "Login", pinned: true, agent: true, reports: false },
+          { terminalId: "api-1", title: "Claude", pinned: false, agent: true, reports: true, ended: false },
+          { terminalId: "api-sh", title: "Shell", pinned: false, agent: false, reports: false, ended: false },
+          { terminalId: "api-2", title: "Login", pinned: true, agent: true, reports: false, ended: false },
         ],
       },
     });

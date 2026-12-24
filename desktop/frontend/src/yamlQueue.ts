@@ -9,6 +9,7 @@ import {
   SaveRepoConfig,
 } from "../bridge/commands";
 import { peerSlugOf } from "./peer/markers";
+import { yamlText } from "./yamlText";
 
 const queues = new Map<string, Promise<unknown>>();
 const GLOBAL_QUEUE_KEY = "__global__";
@@ -94,12 +95,19 @@ export async function saveLayer(layer: ConfigLayer, content: string): Promise<vo
 
 type Doc = ReturnType<typeof YAML.parseDocument>;
 
+function parseLayer(content: string): Doc {
+  const doc = YAML.parseDocument(content || "{}");
+  // What is added to an empty `{}` would be written inside its braces.
+  if (YAML.isMap(doc.contents) && !doc.contents.items.length) doc.contents.flow = false;
+  return doc;
+}
+
 function editLayer(layer: ConfigLayer, mutate: (doc: Doc) => void) {
   return queueWrite(layer.queueKey, async () => {
     const content = await layer.read();
-    const doc = YAML.parseDocument(content || "{}");
+    const doc = parseLayer(content);
     mutate(doc);
-    await layer.save(String(doc));
+    await layer.save(yamlText(doc, content));
   });
 }
 
@@ -128,9 +136,9 @@ async function walkLayers(
   for (const layer of layers) {
     const changed = await queueWrite(layer.queueKey, async () => {
       const content = await layer.read();
-      const doc = YAML.parseDocument(content || "{}");
+      const doc = parseLayer(content);
       if (!attempt(doc)) return false;
-      await layer.save(String(doc));
+      await layer.save(yamlText(doc, content));
       return true;
     });
     if (changed) {

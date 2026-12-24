@@ -24,6 +24,7 @@ import {
 import {
   ANY_RULE,
   carriesOn,
+  cutsWord,
   isBlank,
   KEY_HINT,
   readBody,
@@ -203,6 +204,7 @@ function readOptions(
   let rule = false;
   let submit: AgentDialogOption | undefined;
   let above = 0;
+  let room = cols;
   let end = last;
   while (ask && end + 1 < lines.length && !isBlank(lines[end + 1])) end++;
   const column = numberColumn(OPTION.exec(lines[first])!);
@@ -215,6 +217,7 @@ function readOptions(
       ruled.push(rule);
       rule = false;
       above = width;
+      room = cols - (width - m[4].length);
       continue;
     }
     if (ANY_RULE.test(line)) rule = true;
@@ -231,8 +234,8 @@ function readOptions(
     }
     const text = line.trim();
     if (!option.description && carriesOn(above, text, cols)) {
-      // A row cut at the very edge broke a word; one cut short broke at a space.
-      option.label += above >= cols - 1 ? text : ` ${text}`;
+      const cut = above >= cols - 1 && cutsWord(option.label, text, room);
+      option.label += cut ? text : ` ${text}`;
     } else {
       option.description = option.description ? `${option.description} ${text}` : text;
     }

@@ -6534,6 +6534,18 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     });
 }
 
+/// What a `job-status` is to a phone. The app passes over a run that has only
+/// started, but a phone can ask to hear of it.
+fn automation_result(payload: &Value) -> &str {
+    if payload.get("started").and_then(Value::as_bool) == Some(true) {
+        return "found-work";
+    }
+    payload
+        .get("result")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 /// `ask` is the automation's question when a press or a few words on the
 /// notification can answer it (`ask_alert`).
 fn push_automation_notification(
@@ -6793,10 +6805,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
             .get("jobId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let result = payload
-            .get("result")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let result = automation_result(&payload);
         let label = payload
             .get("label")
             .and_then(Value::as_str)
@@ -9490,6 +9499,18 @@ mod tests {
         // All disabled -> nothing survives (such a device is dropped upstream).
         let none = dev(false, false, false);
         assert!(!jobs.iter().any(|s| none.wants(s)));
+    }
+
+    #[test]
+    fn a_run_that_only_started_reaches_a_phone_that_asked() {
+        let status = |v: Value| automation_result(&v).to_string();
+        assert_eq!(
+            status(json!({ "result": "running", "started": true })),
+            "found-work"
+        );
+        assert_eq!(status(json!({ "result": "running" })), "running");
+        assert_eq!(status(json!({ "result": "completed" })), "completed");
+        assert_eq!(status(json!({ "project": "shop" })), "");
     }
 
     #[test]

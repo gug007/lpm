@@ -253,30 +253,37 @@ pub(crate) fn play_spec(spec: &str, event: &str) {
     if is_silent(spec) {
         return;
     }
-    if spec.eq_ignore_ascii_case("chime") {
-        if let Some(p) = chime_path(None, event) {
-            play_file(&p);
-        }
-        return;
+    let path = match resolve(spec) {
+        Sound::File(path) => Some(path),
+        Sound::Chime(set) => chime_path(set, event),
+    };
+    if let Some(path) = path {
+        play_file(&path);
     }
+}
+
+#[derive(Debug, PartialEq)]
+enum Sound<'a> {
+    File(PathBuf),
+    /// lpm's own, of the set named or the default one.
+    Chime(Option<&'a str>),
+}
+
+/// What a sound spec plays. A sound that's no longer there, such as a file
+/// moved since it was picked, gives way to the default chime: the setting still
+/// asks to be told.
+fn resolve(spec: &str) -> Sound<'_> {
     if let Some(set) = spec.strip_prefix(SET_PREFIX) {
-        if let Some(p) = chime_path(Some(set), event) {
-            play_file(&p);
-        }
-        return;
+        return Sound::Chime(Some(set).filter(|set| is_sound_set(set)));
     }
-    if std::path::Path::new(spec).is_absolute() {
-        let p = PathBuf::from(spec);
-        if p.is_file() {
-            play_file(&p);
-        }
-        return;
-    }
-    if is_safe_name(spec) {
-        if let Some(p) = system_sound(spec) {
-            play_file(&p);
-        }
-    }
+    let file = if std::path::Path::new(spec).is_absolute() {
+        Some(PathBuf::from(spec)).filter(|p| p.is_file())
+    } else if is_safe_name(spec) && !spec.eq_ignore_ascii_case("chime") {
+        system_sound(spec)
+    } else {
+        None
+    };
+    file.map_or(Sound::Chime(None), Sound::File)
 }
 
 #[cfg(target_os = "macos")]
@@ -450,6 +457,25 @@ mod tests {
             Some(("errorSound", "error"))
         );
         assert_eq!(sound_of(NotificationEvent::Automation), None);
+    }
+
+    #[test]
+    fn a_sound_no_longer_there_gives_way_to_the_chime() {
+        let dir = tempfile::tempdir().unwrap();
+        let bell = dir.path().join("my bell.wav");
+        std::fs::write(&bell, b"RIFF").unwrap();
+        let spec = bell.to_str().unwrap();
+        assert_eq!(resolve(spec), Sound::File(bell.clone()));
+        std::fs::remove_file(&bell).unwrap();
+        assert_eq!(resolve(spec), Sound::Chime(None));
+        assert_eq!(resolve("No Such System Sound"), Sound::Chime(None));
+        assert_eq!(resolve("lpm:no-such-set"), Sound::Chime(None));
+    }
+
+    #[test]
+    fn a_chime_plays_from_the_set_it_names() {
+        assert_eq!(resolve("chime"), Sound::Chime(None));
+        assert_eq!(resolve("lpm:bell"), Sound::Chime(Some("bell")));
     }
 
     #[test]

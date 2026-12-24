@@ -18,6 +18,10 @@ pub struct Follow {
     /// the record's identity.
     pub project: String,
     pub slug: String,
+    /// The machine behind the slug, which is new each time that machine is paired.
+    /// Empty until it has been seen paired, and for one too old to send it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub host_id: String,
     /// The project's folder on the other Mac, host-native.
     pub source_root: String,
     /// Why syncing stopped, when it has. Set means paused: either the user asked
@@ -48,6 +52,7 @@ impl Follow {
         Follow {
             project,
             slug,
+            host_id: String::new(),
             source_root,
             paused: None,
             last_error: None,
@@ -153,6 +158,54 @@ pub fn carry_over(old: &str, new: &str) {
     }
 }
 
+/// Match the follows to the machines paired now, given as `(host_id, slug)`: note
+/// which machine each is from while its pairing stands, and hand those of a machine
+/// that was disconnected and paired afresh over to its new slug. True when a follow
+/// moved.
+pub fn rejoin(paired: &[(String, String)]) -> bool {
+    let mut all = load();
+    if note_hosts(&mut all, paired) && save(&all).is_err() {
+        return false;
+    }
+    let moves = moved_hosts(&all, paired);
+    for (old, new) in &moves {
+        carry_over(old, new);
+    }
+    !moves.is_empty()
+}
+
+fn note_hosts(follows: &mut [Follow], paired: &[(String, String)]) -> bool {
+    let mut noted = false;
+    for follow in follows {
+        if let Some((host_id, _)) = paired.iter().find(|(_, slug)| *slug == follow.slug) {
+            if follow.host_id != *host_id {
+                follow.host_id = host_id.clone();
+                noted = true;
+            }
+        }
+    }
+    noted
+}
+
+/// `(old slug, new slug)` of each machine that follows still name by a pairing it
+/// no longer has.
+fn moved_hosts(follows: &[Follow], paired: &[(String, String)]) -> Vec<(String, String)> {
+    let mut moves: Vec<(String, String)> = Vec::new();
+    for follow in follows {
+        if follow.host_id.is_empty() || paired.iter().any(|(_, slug)| *slug == follow.slug) {
+            continue;
+        }
+        let Some((_, slug)) = paired.iter().find(|(id, _)| *id == follow.host_id) else {
+            continue;
+        };
+        let to = (follow.slug.clone(), slug.clone());
+        if !moves.contains(&to) {
+            moves.push(to);
+        }
+    }
+    moves
+}
+
 fn repoint(follows: &mut [Follow], old: &str, new: &str) -> Vec<String> {
     follows
         .iter_mut()
@@ -245,6 +298,26 @@ mod tests {
         assert_eq!(all[0].slug, "be411e43");
         assert!(all[0].last_error.is_none());
         assert_eq!(all[1].slug, "11112222");
+    }
+
+    #[test]
+    fn a_machine_paired_afresh_gets_its_follows_back() {
+        let paired = |slug: &str| vec![("studio".to_string(), slug.to_string())];
+        let mut all = vec![follow("web"), follow("api")];
+        all[1].slug = "11112222".into();
+
+        assert!(note_hosts(&mut all, &paired("a0af5f07")));
+        assert!(!note_hosts(&mut all, &paired("a0af5f07")));
+        assert_eq!(all[0].host_id, "studio");
+        assert_eq!(all[1].host_id, "");
+        assert!(moved_hosts(&all, &paired("a0af5f07")).is_empty());
+
+        // Disconnected, and then paired again under a slug of its own.
+        assert!(moved_hosts(&all, &[]).is_empty());
+        assert_eq!(
+            moved_hosts(&all, &paired("be411e43")),
+            vec![("a0af5f07".to_string(), "be411e43".to_string())]
+        );
     }
 
     #[test]

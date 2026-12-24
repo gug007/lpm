@@ -12,6 +12,8 @@ export interface DiffRowState {
   dirty: boolean;
   binary: boolean;
   tooLarge: boolean;
+  // Both sides hold the same text: only renamed, or only its permissions changed.
+  sameText: boolean;
   // Disk content of a file that changed under unsaved edits.
   theirs?: string;
 }
@@ -21,6 +23,7 @@ export const EMPTY_ROW: DiffRowState = {
   dirty: false,
   binary: false,
   tooLarge: false,
+  sameText: false,
 };
 
 interface DiffRowsState {

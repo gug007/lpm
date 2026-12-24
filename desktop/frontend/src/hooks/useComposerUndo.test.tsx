@@ -8,15 +8,18 @@ let container: HTMLDivElement;
 let root: Root;
 let edits: ComposerUndo;
 let field: HTMLDivElement;
+let todoId: string | undefined;
+let todoWaits = true;
 
-// The field's state is just its textContent; a step restores it.
+// The field's state is its textContent and its to-do; a step restores both.
 function Harness() {
   const editorRef = useRef<HTMLDivElement>(null);
   edits = useComposerUndo({
     editorRef,
-    read: () => (editorRef.current ? { text: editorRef.current.textContent ?? "", images: {}, caret: null } : null),
+    read: () => (editorRef.current ? { text: editorRef.current.textContent ?? "", images: {}, caret: null, todoId } : null),
     apply: (snap) => {
       if (editorRef.current) editorRef.current.textContent = snap.text;
+      todoId = todoWaits ? snap.todoId : undefined;
     },
   });
   return <div ref={editorRef} tabIndex={0} />;
@@ -28,6 +31,8 @@ function type(text: string, data: string | null = text) {
 }
 
 beforeEach(() => {
+  todoId = undefined;
+  todoWaits = true;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -54,6 +59,32 @@ describe("useComposerUndo", () => {
     expect(edits.redo()).toBe(true);
     expect(edits.redo()).toBe(true);
     expect(field.textContent).toBe("aa bb");
+  });
+
+  function clearTodoPrompt() {
+    field.textContent = "Fix the cart";
+    todoId = "todo-1";
+    edits.reset();
+    field.textContent = "";
+    todoId = undefined;
+    edits.commit();
+  }
+
+  it("brings a cleared prompt back as the to-do it was", () => {
+    clearTodoPrompt();
+    edits.undo();
+    expect([field.textContent, todoId]).toEqual(["Fix the cart", "todo-1"]);
+    edits.redo();
+    expect([field.textContent, todoId]).toEqual(["", undefined]);
+  });
+
+  it("still redoes when the to-do has been run elsewhere since", () => {
+    clearTodoPrompt();
+    todoWaits = false;
+    edits.undo();
+    expect([field.textContent, todoId]).toEqual(["Fix the cart", undefined]);
+    expect(edits.redo()).toBe(true);
+    expect(field.textContent).toBe("");
   });
 
   it("makes a line break its own step", () => {

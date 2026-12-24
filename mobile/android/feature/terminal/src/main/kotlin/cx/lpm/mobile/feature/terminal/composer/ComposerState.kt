@@ -55,10 +55,19 @@ data class ComposerTab(
      * The to-do this prompt is, put in the tab's prompt box to be read and sent: sending it
      * runs that to-do.
      */
-    val todo: String? = null
+    val todo: String? = null,
+    /**
+     * Since when this prompt was queued before it was taken off to edit: Send when done puts
+     * it back in that place.
+     */
+    val queuedAt: Long? = null
 ) {
-    /** This prompt saying [text]; one that was cleared is no to-do's. */
-    fun saying(text: String) = copy(text = text, todo = todo.takeIf { text.isNotBlank() })
+    /** This prompt saying [text]; one that was cleared is no to-do's and has no place. */
+    fun saying(text: String) = copy(
+        text = text,
+        todo = todo.takeIf { text.isNotBlank() },
+        queuedAt = queuedAt.takeIf { text.isNotBlank() }
+    )
 
     val preview: String
         get() {

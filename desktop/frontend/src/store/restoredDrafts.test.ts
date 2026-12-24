@@ -22,7 +22,7 @@ describe("tellPhoneOfDraft", () => {
   });
 
   it("names the to-do the prompt is", () => {
-    const tab = tabFromPrompt("Fix the cart", {}, "todo-1");
+    const tab = tabFromPrompt("Fix the cart", {}, { todoId: "todo-1" });
     saveComposerDraft("pty-4", { tabs: [tab], activeTabId: tab.id, history: [] });
     tellPhoneOfDraft("pty-4", "hk-4");
     expect(push).toHaveBeenCalledWith("pty-4", "Fix the cart", "todo-1");

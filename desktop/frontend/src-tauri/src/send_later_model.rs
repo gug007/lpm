@@ -51,6 +51,9 @@ pub struct ScheduledPrompt {
     /// (`lpm when-done`), besides this tab's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<AfterTab>,
+    /// The to-do the prompt is: the window marks it running once it goes out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub todo_id: Option<String>,
 }
 
 /// The tab a prompt waits on, by its persisted key: its pty id changes on every launch.
@@ -93,6 +96,12 @@ pub struct NewPrompt {
     pub repeat_ms: i64,
     #[serde(default)]
     pub after: Option<AfterTab>,
+    /// Since when a prompt that was taken off to edit has waited, which is its
+    /// place in the queue; a new one joins the end.
+    #[serde(default)]
+    pub created_at: Option<i64>,
+    #[serde(default)]
+    pub todo_id: Option<String>,
 }
 
 /// The list as windows see it. `rev` orders snapshots, so one that arrives late
@@ -190,6 +199,12 @@ pub const PAST_TIME: &str = "That time has already passed. Pick a time ahead of 
 /// A prompt queued to go out once its agent finishes the turn it's on.
 pub const KIND_DONE: &str = "done";
 
+/// Since when a prompt counts as waiting: as it did before it was taken off to
+/// edit, never from a time still to come.
+pub fn waiting_since(before: Option<i64>, now: i64) -> i64 {
+    before.filter(|at| (1..=now).contains(at)).unwrap_or(now)
+}
+
 /// A time a prompt can be set for: still ahead of the clock.
 pub fn check_due_at(due_at: i64, now: i64) -> Result<(), String> {
     if due_at > now {
@@ -232,6 +247,7 @@ mod tests {
             force: false,
             repeat_ms: 0,
             after: None,
+            todo_id: None,
         }
     }
 
@@ -258,6 +274,23 @@ mod tests {
         };
         let json = serde_json::to_value(&waiting).unwrap();
         assert_eq!(json["after"]["historyKey"], "k2");
+    }
+
+    #[test]
+    fn an_edited_prompt_waits_since_it_was_first_queued() {
+        assert_eq!(waiting_since(None, 1_000), 1_000);
+        assert_eq!(waiting_since(Some(400), 1_000), 400);
+        assert_eq!(waiting_since(Some(2_000), 1_000), 1_000);
+        assert_eq!(waiting_since(Some(0), 1_000), 1_000);
+    }
+
+    #[test]
+    fn a_prompt_says_which_to_do_it_is_only_when_it_is_one() {
+        let plain = serde_json::to_string(&prompt("a", 5, PromptState::Due)).unwrap();
+        assert!(!plain.contains("todoId"));
+        let saved = r#"{"projectName":"p","historyKey":"k","text":"t","dueAt":1,"createdAt":7,"todoId":"t1"}"#;
+        let new: NewPrompt = serde_json::from_str(saved).unwrap();
+        assert_eq!((new.created_at, new.todo_id.as_deref()), (Some(7), Some("t1")));
     }
 
     #[test]

@@ -3472,6 +3472,1378 @@ duplicate's `src-tauri/target` and `cli/target` too), the sample projects, their
 source copy in the Lima VM is deleted and the VM is stopped again. All locks are released. The clips, the videos
 and this report stay.
 
+# Feature QA, round 3 (2026-12-24): Projects & services
+
+Tested on commit `6dd89b834` (main), on a debug build of this duplicate with a production build of the page
+(the dev page runs React's StrictMode, which shows problems users don't get). Instance A held the sample
+projects, instance B a first run. Both ran on sandbox data (`~/.lpm-qa/fq/projects`, project folders under
+`/Users/Shared/lpm-qa/fq-projects`) with no daily ping and no crash report. Every issue was recorded on the
+unfixed build first, then fixed, then recorded again with the same steps.
+
+- **Stand-ins, not the real thing:** a small script named `gemini` for AI drafts, one named `op` for
+  1Password. No agent plan was used and no vault was touched.
+- **No desktop mouse or keyboard control:** the permission request got no answer. Clicks, keys and drags came
+  from a script in the page. What that can't stand in for is under "Not testable here".
+
+## Results per feature (25)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| H1 | Automatic service detection | 54 sample folders (Node, Procfile, Python, Go, Rust, .NET, Compose, monorepos and more) compared with the docs | Pass for 49. Four small gaps under open issue 5; the fifth is a documented limit |
+| H2 | One-click start and stop | Start, Stop, the dot in the sidebar, several services, a crashing one, a service made of two commands | **Issue 5** fixed |
+| H3 | Action buttons | Every way to run, test results and "rerun failed" (#238) with 7 test runners, actions written as a plain command (#236) | Pass. Moving a button: **issue 4** fixed |
+| 1 | Four ways to add a project | Local folder; clone over HTTPS with one branch, a missing branch, an address that isn't supported; the first-run screen with a recent folder's last agent (cf86071f9) | Pass. SSH not repeated this round, see open issue 1 |
+| 2 | Project templates | Settings › Templates: made a template, a project took it in with `extends`, its action ran | That part passes. What the website describes, starting a new project from a template, still has no button: open issue 4 |
+| 3 | Services keep running after you quit | Quit and reopened: services and their output were still there | Pass. The real app's daemon was never touched |
+| 4 | Profiles | Start by profile, the menu, the last-used profile after a relaunch | Pass: round 2's open issue 5 is fixed on main. Renaming a service in a profile: **issue 3** fixed |
+| 5 | Toggle single services | One on and off while others run; what it depends on starts first | Pass |
+| 6 | Live output with real ports | Tabs per service, the All tab, a service on another port than its config says (shown in amber) | Pass |
+| 7 | Port conflicts, explained | A real listener on the port; Stop & start; cancel | Pass |
+| 8 | Open in the browser | Open in lpm and Copy URL list both ports | Pass. See "One slip" |
+| 9 | Four ways to run an action | Pop-up, background card, reused terminal, typed into the current terminal | Pass |
+| 10 | Suggested actions | package.json, Cargo, Go, pytest, Makefile, justfile | Pass. `make _hidden` and `just default` are suggested too |
+| 11 | Inputs and confirmations | Text and choice inputs, quotes and backticks typed into them (passed on as plain text), the confirm step, a locked 1Password ("Unlock 1Password and try again") | Pass |
+| 12 | Shortcuts, menus, and colors | Own shortcut, emoji, color, reorder, nest into a split button | **Issue 4** fixed |
+| 13 | Mini apps | Hover card with live data, the same page in a tab, `lpm.run("check")` from inside the page | Pass. No real mouse click in the page |
+| 14 | AI-drafted config and actions | With the stand-in: progress, review of the changes, the warning about replaced services, nothing saved before the review | Pass |
+| 15 | Form or source editor | Form and source on one file, comments, lists, unquoted values, renames, deletes, autocomplete, "Go to line", ⌘S, changes from outside | **Issues 1, 2 and 3** fixed |
+| 16 | Personal, team, and global setups | Project, `.lpm.yml` and global actions together; editing each layer | Pass. **Issue 4** also changed the team's file: fixed |
+| 17 | Open in your editor | Only installed apps are listed | Pass. None was opened: that would drive your own apps |
+| 18 | Customizable project rows | The row dialog; dragging "commit" to line 3 changes every row; open agents per project (c3b59138c) | Pass |
+| 19 | An About for each copy | Edited in the app and with the CLI; a Linear link gets its icon | Pass |
+| 20 | Folders and work statuses | Status menu, a status from the CLI, a new folder, drag to reorder | Pass |
+| 21 | Archive a project | Archive, the archive page, unarchive | Pass |
+| 22 | Fast switching | ⌘1/3/5, ⌃Tab between the last two, ⌘B, resizing the sidebar | Pass |
+
+Environment secrets (`op://` references) were tested with the stand-in: a value in a service and in an action, the
+picker, a locked vault, an item whose name has parentheses. Pass. Storing a secret in the Keychain was not tried:
+a test build writes to the same Keychain entries as your real app.
+
+## Issues (5 found, 5 fixed)
+
+### 1. Opening a service in the config form takes the whole window down (fixed)
+- **Symptom:** a variable written without quotes (`WORKERS: 4`) replaces the app with "lpm hit a problem" as soon as its
+  service is opened in the form.
+- **Repro:** put `WORKERS: 4` under a service's `env`, open Config › Form, click the service. Every time.
+- **Root cause:** `parseYaml` passed env values on as they came. The form's field calls `value.trim()`, which a number
+  doesn't have.
+- **Fix:** env values are read as text, the way the file writes them (`1.10` stays `1.10`, an empty one is an empty
+  field). After a save the value is quoted and the project loads. Files: `desktop/frontend/src/visualConfigYaml.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/01-form-crash-before.mp4`, `~/Movies/lpm-qa/fq3-projects/01-form-crash-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-01-form-crash/fq3-projects-01-form-crash.mp4`
+
+### 2. One edit in the config form deletes every comment in the file (fixed)
+- **Symptom:** change one port in the form and the file loses all its comments and blank lines, short lists are spread
+  over more lines, and actions without a command get `cmd: ""`.
+- **Repro:** a config with comments; Config › Form, change a port, look at YAML. Every time.
+- **Root cause:** the form turned the file into plain values and wrote a new file from them.
+- **Fix:** the form's changes are applied to the file as it is. Lines you didn't edit keep their text, order and comments.
+  If the result wouldn't mean the same (an anchor lost to an edit), the file is written plainly as before. Files:
+  `desktop/frontend/src/yamlSync.ts` (new), `yamlText.ts` (new), `visualConfigYaml.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/02-form-comments-before.mp4`, `~/Movies/lpm-qa/fq3-projects/02-form-comments-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-02-form-comments/fq3-projects-02-form-comments.mp4`
+
+### 3. Renaming a service in the config form stops the project from starting (fixed)
+- **Symptom:** after renaming `api` to `backend-api`, Start fails: `service "web" depends on unknown service "api"`.
+  Profiles list the old name too.
+- **Repro:** two services, `web` with `dependsOn: [api]`, a profile with both; rename `api` in the form, Save, Start.
+  Every time.
+- **Root cause:** the form changed the service's own name only. The service dialog and the phone already did the rest.
+- **Fix:** profiles and `dependsOn` follow a rename, and a deleted service is taken out of them. Files:
+  `desktop/frontend/src/visualConfigYaml.ts`, `src/components/VisualConfigEditor.tsx`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/03-rename-refs-before.mp4`, `~/Movies/lpm-qa/fq3-projects/03-rename-refs-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-03-rename-refs/fq3-projects-03-rename-refs.mp4`
+
+### 4. Moving an action button rewrites other lines of the config (fixed)
+- **Symptom:** dragging a button cuts long commands over two lines and turns `[api]` into `[ api ]`, also in the team's
+  `.lpm.yml`, where it shows up as changes nobody made.
+- **Repro:** an action with a command over 80 characters; drag any button to another place; look at the file. Every time.
+- **Root cause:** every edit that goes through `yamlQueue.ts` wrote the file with the YAML library's defaults: break lines at
+  80 columns, put spaces inside brackets.
+- **Fix:** the file is written in the layout it already has. The same goes for "Keep my actions too" after an AI draft. The
+  first thing added to an empty config no longer lands inside `{ }`. Files: `desktop/frontend/src/yamlText.ts` (new),
+  `yamlQueue.ts`, `configReview.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/04-button-rewraps-before.mp4`, `~/Movies/lpm-qa/fq3-projects/04-button-rewraps-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-04-button-rewraps/fq3-projects-04-button-rewraps.mp4`
+
+### 5. In a service of two commands, the second one doesn't get the variables (fixed)
+- **Symptom:** with `cmd: node api.js & node web.js` and an `env`, only the first command gets the variables when the
+  shell is bash (Linux, Windows, every SSH project). On an SSH project the second one also starts in the home folder
+  instead of the project's.
+- **Repro:** the service above with `MODE: production`, each script printing `MODE`, lpm started with `SHELL=/bin/bash`.
+  Every time. Zsh, the Mac's default, isn't affected. The SSH half was checked on the same line in bash, sh and dash, not
+  on a server.
+- **Root cause:** lpm types `cd … && export … && a & b`. Bash, sh and dash read everything before the `&` as one background
+  job, so `cd` and `export` happen in that job only.
+- **Fix:** a command that sends something to the background is typed as one group, `{ a & b; }`. Every other command is typed
+  as before. It covers services and actions, local, SSH and WSL. Files: `desktop/frontend/src-tauri/src/shellgroup.rs`
+  (new), `config.rs`, `lib.rs`, `sessions.rs` (test).
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/05-second-command-env-before.mp4`, `~/Movies/lpm-qa/fq3-projects/05-second-command-env-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-05-second-command-env/fq3-projects-05-second-command-env.mp4`
+
+## Checks
+- `npx tsc --noEmit`: clean.
+- Vitest, all 1,198 files: 9,373 tests pass. `src/monacoRuby.test.ts` ran out of time once while the Mac was busy (loading the
+  editor took 25 seconds) and passes alone. New or extended: `visualConfigYamlEdits`, `yamlText`, `yamlQueue`, `configReview`,
+  `VisualConfigEditor`.
+- `cargo test` for the parts touched (`shellgroup`, `config`, `sessions`, `actions`, env secrets): 41 pass. The typed line was
+  also run in bash, sh, zsh and dash.
+- `cargo check --target x86_64-pc-windows-gnu`: passes, with one warning about code this round didn't touch (`ci_watch.rs`).
+- On the fixed app, Stop ends both commands of the service in issue 5, and Start brings both back.
+- **Skipped:** the headless Linux check. It needs the `lpm-linux` VM, and this Mac had no memory left for it. The new Rust code is
+  plain text handling with nothing specific to a platform.
+- The five videos pass their own checks (0 FAIL, 0 WARN), and their frames were looked at one by one.
+
+## Open issues (not fixed; your call)
+1. **An SSH project's first Start still stops at ssh's host-key question** (round 2's open issue 1). From the code only:
+   `sshhostkey::scan` is still used by Add a project alone, and nothing asks before a service starts. It needs a new
+   step in the start check.
+2. **Unsaved text still wins over a change from outside, without a word** (round 2's open issue 2). Seen again. What to show
+   is a design decision.
+3. **lpm Link still says nothing when a start is refused** (round 2's open issue 3). From the code: neither phone app reads
+   the answer to `start` (iOS `LpmProtocol.swift`, Android `InboundServices.kt`). Adding `start` beside `restartService`
+   looks small; it wasn't done here because it needs both phone builds and the simulators were in use.
+4. **Project templates:** the website says you can start a new project from a template, with a Next.js one built in. The data
+   for it is in `desktop/frontend/src/generators.ts`, but no screen opens it. Either add the entry or change the text.
+5. Smaller things seen, not changed:
+   - Detection misses `deno.jsonc`, a `package.json` that starts with a byte-order mark, a Cargo project with only
+     `src/bin`, and the port of a .NET project whose settings file starts with a byte-order mark.
+   - `lpm project` prints the parser's raw message for an unquoted variable. The app's message is clear.
+   - `lpm list` and `lpm project` call a service stopped when it runs on another port than its config says.
+   - Editing an action written as a plain command drops a comment at the end of its line.
+   - Editing a config on the phone still reflows comments, as `config_edit.rs` says it does.
+
+## Blocked by the no-commit rule
+Nothing. No commit or push was made anywhere.
+
+## Not testable here
+- A real mouse click inside a mini app's page, and real drags: computer use was not allowed (the request ran out unanswered).
+- Storing a secret in the Keychain, see above.
+- SSH projects on a real host: the `lpm-linux` VM stayed off, for lack of memory.
+- Starting your real editors, and opening pages in your real browser.
+
+## One slip
+While testing Copy URL, the test app wrote `http://localhost:20105` to the Mac's real clipboard, twice, over what was there.
+The app has its own clipboard command that the stand-in didn't catch at first.
+
+## Cleanup
+Both test instances and the page server are stopped. `~/.lpm-qa/fq/projects`, `/Users/Shared/lpm-qa/fq-projects`,
+`desktop/frontend/src-tauri/target` and `cli/target` are deleted. No lock is held. The clips, the videos and this report stay.
+
+# Feature QA, round 3 (2026-12-24): Terminals & AI agents
+
+Duplicate: `~/Projects/lpm-lSRz33`, tested on `6dd89b834` (main, 24 December; it did not move during the run), on
+debug builds with sandbox data and sample projects, a home folder of their own, a local push relay stand-in, no daily
+ping and no crash report. Each issue was recorded on the unfixed build first, then fixed, then recorded again with the
+same steps.
+
+- **The agents were the real CLIs, the models were not.** Claude Code 2.1.357, Codex 0.180.0, Gemini CLI 0.74.0 and
+  OpenCode 2.0.27 ran in the sandbox home against a small local server that plays back scripted answers, so their
+  screens, hooks, forms and transcripts are real and nothing was spent.
+- Clicks and keys in the test app came from the page's own script. What that can't stand in for is listed under "Not
+  testable here".
+
+## Results per feature (22)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| H1 | One-click agent launchers | Claude and Codex on every project, the suggested Gemini and OpenCode launchers, a custom command, a button with inputs and one with a quoted value. The new first-run offer to start a recent folder's last agent: none, one and two folders picked | **Issue 5** fixed |
+| H2 | Live agent status | All four states for Claude; Working, Needs you and Done for Codex and Gemini; Done for OpenCode; the timers; a click on a row opens its tab; an agent typed by hand in a shell (#205); open agents per project, with close idle, pinned tabs spared and Undo; a message from one Claude tab to another | **Issues 7, 8 and 14** fixed |
+| H3 | Alerts when an agent needs you | Chime for each event, a system sound, your own file (accents and spaces in its name), none, Preview | **Issue 3** fixed. System banners: unit tests only (see below) |
+| 1 | Terminal tabs per project | ⌘T, ⌘W, project folder and login shell, next to service output | **Issue 1** fixed |
+| 2 | Split panes | ⌘D, ⌘⇧D, ⌘⌥ arrows, four panes with their sizes and order after a relaunch, one pane filling the window, a tab dropped on a pane's middle and edge | Pass. One drag not confirmed with a real mouse (see below) |
+| 3 | Resume past sessions | Sessions of Claude, Codex, Gemini and OpenCode started inside and outside lpm; search (accents, capitals, Japanese, no match), agent filters, hide and restore, "In a tab" | **Issue 4** fixed |
+| 4 | Session restore | Quit and reopen with splits, forks, a detached window, drafts with attachments, and Claude, Codex, OpenCode, Gemini and shell tabs | **Issues 5, 6 and 7** fixed. Button tabs still don't re-run their command: round 1's open issue |
+| 5 | Fork a conversation | Into a tab and into a copy, Claude and Codex, a second fork, the "Forked here" links, a quoted value kept from a button (#237) | **Issues 5 and 6** fixed |
+| 6 | Tabs that keep up | Titles from the conversation; rename with emoji, Japanese and HTML as text; an emoji; pin; Undo after closing | Pass |
+| 7 | Find and filter output | Find and filter in terminals and service logs, match case, regex, an invalid pattern, counts | **Issue 13** fixed |
+| 8 | Smart copy, clickable paths | Claude's margins stripped and a wrapped line joined; `path:line:col` opens at 3:5; a missing file says so. Windows copy and numpad Enter (#226) by code and tests | Pass |
+| 9 | Clipboard from terminal apps | Copy from a program (accents, Japanese), a broken request and a read request ignored, only shortly after input. Into a stand-in: your clipboard was never written | Pass |
+| 10 | Paste screenshots for agents | An image pasted and files with odd names dropped, on shells, Claude, Gemini and the message box | Pass. Uploads to SSH hosts not run live |
+| 11 | Images and speech from agents | The approval with cost, model and limit; allow, deny, cancel; no key saved; bad model, size and prompt. The request itself stops at a dead address | Pass up to the request (see below) |
+| 12 | Talk: one sentence to an agent | A typed sentence to a copy with Claude working in it, to a to-do, to starting services, an unclear project, a question, an unreadable plan and Try again | Pass. Typed, not spoken |
+| 13 | To-dos for later | Made by Talk; the run menu; sent to an open agent tab (new); "Needs your review" when the agent finished | Pass. Not run live: run with Claude or Codex, run in a duplicate, drag order, Save as to-do |
+| 14 | Chat view for agent tabs | Reads, edits, diffs, sub-agents, find, pin, undo a turn; questions with one, several and folded answers; MCP forms with each field type and limits (#219); plan approval; Codex approvals. CPU: 0.6 % app and 1.0 % page idle, 1.0 % and 1.8 % while an agent works | **Issues 8 and 9** fixed |
+| 15 | Standalone terminals | Empty state, new terminal, Claude in one, its status in the sidebar and in `lpm status`, a split | Pass |
+| 16 | Detached windows | Pop out, Take control both ways, a service log in both windows, back at its place after a relaunch | **Issue 12** fixed |
+| 17 | Browser tab | Addresses, a search, localhost, back, forward, reload, a slow page, no server | **Issues 10 and 11** fixed |
+| 18 | Keep awake | From the footer and `lpm awake`, screen on, the heads-up exactly 5 minutes before, one more hour, off; no power assertion left behind | Pass. The battery level by its 39 unit tests |
+| 19 | Themes and fonts | Every theme, sizes 8 to 24, line height, fonts, import from Ghostty and Kitty, a broken Alacritty file not offered | Pass. The app has 11 themes, the page says eight |
+
+Also done, as asked for this round: `lpm send` right after `lpm run`, and `lpm run` of an action added a moment
+earlier: 3 of 3 each. Project notes in a pane tab (Markdown, Japanese, HTML as text): pass.
+
+**Issue 2** (a message to Gemini was typed but never sent, fixed) has no row above: it's about the message box under
+every agent tab, which I used for almost every feature here.
+
+## Issues (14 found, 14 fixed)
+
+Paths are under `desktop/frontend` unless they start with `~`. The clips are in `~/Movies/lpm-qa/fq3-agents`, the
+videos in `~/Movies/explaincast`.
+
+### 1. Programs in lpm terminals believe they have only 256 colors (fixed)
+- **Symptom:** charts, diffs and agent screens draw with 256 colors. Gemini warns "True color support not detected".
+- **Repro:** in any lpm terminal, `echo $COLORTERM` is empty, and a program that asks before it draws picks 256 colors.
+- **Root cause:** lpm set `TERM` and `TERM_PROGRAM` but never `COLORTERM`, though its terminal draws 24-bit color.
+- **Fix:** one place for the three names, used for local, WSL and SSH terminals: `src-tauri/src/termenv.rs` (new),
+  `pty.rs`, `wslterm.rs`, `lib.rs`. Service logs are left as they were.
+- **Checks:** 2 new Rust tests; live, the same script reports 16 million colors.
+- **Clips:** `01-colors-before.mp4`, `01-colors-after.mp4`
+- **Video:** `fq3-agents-01-colors/fq3-agents-01-colors.mp4`
+
+### 2. A message sent to Gemini is typed but never sent (fixed)
+- **Symptom:** after Send, the text sits in Gemini's own input until you go there and press Enter.
+- **Repro:** start `gemini` in a tab, write in lpm's message box, press Send. 6 of 6.
+- **Root cause:** Gemini takes an Enter that comes within 40 ms of a paste as a new line of that paste. lpm pressed
+  Enter right behind it.
+- **Fix:** with a program that asks for focus events (Claude, Codex and Gemini do, a shell doesn't), lpm waits until the
+  end of the text is on the screen, then twice the time that took, between 60 and 500 ms, before Enter. It also never
+  presses Enter on a question that came up meanwhile. `src/components/terminal/deliverInput.ts`, `submitGate.ts`.
+- **Checks:** `deliverInput.test.ts` (13 tests, 4 new); live at a machine load of 28 to 54: Gemini 10 of 10, Claude 4 of
+  4, Codex 4 of 4, a shell as fast as before. My first version failed once under heavy load, which is why it now waits
+  for the text and not for a fixed time.
+- **Clips:** `02-gemini-send-before.mp4`, `02-gemini-send-after.mp4`
+- **Video:** `fq3-agents-02-gemini-send/fq3-agents-02-gemini-send.mp4`
+
+### 3. When your own alert sound is gone, alerts are silent (fixed)
+- **Symptom:** move or delete the audio file you picked, and agents finish without a sound. Preview is silent too.
+- **Repro:** choose a file for Finished, move it, let an agent finish. Every time.
+- **Root cause:** `sound.rs` skipped a file or system sound it couldn't find and played nothing.
+- **Fix:** a missing file, system sound or set plays the default chime. `src-tauri/src/sound.rs`.
+- **Checks:** 2 new Rust tests; live, the list of played sounds shows `done.wav` for the alert and for Preview.
+- **Clips:** `03-missing-sound-before.mp4`, `03-missing-sound-after.mp4`
+- **Video:** `fq3-agents-03-missing-sound/fq3-agents-03-missing-sound.mp4`
+
+### 4. Resume session misses Codex sessions started outside lpm (fixed)
+- **Symptom:** a conversation that `codex resume` lists first isn't in lpm's list, nor found by its search.
+- **Repro:** run `codex` in the project folder in any other terminal, then open Resume session. 2 of 2.
+- **Root cause:** Codex 0.180 runs through a shared background server and records such sessions as `vscode`. lpm kept
+  only `cli`.
+- **Fix:** both are listed; runs by scripts and sub-agents stay out. `src-tauri/src/agent_sessions_codex.rs`.
+- **Checks:** `agent_sessions_codex_tests.rs` extended; live, found by search and resumed with its text. The phone reads
+  the same list.
+- **Clips:** `04-codex-resume-before.mp4`, `04-codex-resume-after.mp4`
+- **Video:** `fq3-agents-04-codex-resume/fq3-agents-04-codex-resume.mp4`
+
+### 5. A forked or resumed Claude tab loses plan mode and other options (fixed)
+- **Symptom:** the button starts Claude in plan mode; its fork, or the tab after a restart, is in manual mode.
+- **Repro:** a button `RELEASE="Spring 2027" claude --permission-mode plan`, then Fork session. Also
+  `lpm run --command "claude --permission-mode plan"`, and buttons with inputs. Every time.
+- **Root cause:** lpm split the command at every space, so a quoted value with a space hid `claude` from it. For
+  `lpm run` and buttons with inputs it kept no command at all. The model survived, because Claude restores that itself.
+- **Fix:** the command is read with quotes the way a shell does, the launch command is kept for the tab, and Claude's
+  options go into the resume and fork commands. `src-tauri/src/restorecmd.rs` (new), `pty.rs`, `src/claudeOptions.ts`
+  (new), `src/agentSession.ts`, `src/paneTree.ts`, `src/hooks/terminals/agentSessionTab.ts`, `useTabCreation.ts`.
+- **Checks:** 3 new Rust tests, `claudeOptions.test.ts` and `agentSessionTab.test.ts` (new), `agentSession.test.ts`.
+- **Clips:** `05-plan-mode-before.mp4`, `05-plan-mode-after.mp4`
+- **Video:** `fq3-agents-05-plan-mode/fq3-agents-05-plan-mode.mp4`
+
+### 6. A fork you haven't written in yet comes back empty after a restart (fixed)
+- **Symptom:** the forked tab opens as a brand new conversation.
+- **Repro:** fork a Claude tab, type nothing, quit lpm, open it again. 3 of 3, in a tab and in a copy.
+- **Root cause:** Claude saves a fork only after its first message. lpm saw no saved session and started a new one,
+  though the tab still knew the original.
+- **Fix:** lpm makes the same fork again. `src/agentRelaunch.ts`, `src/agentAway.ts`,
+  `src/hooks/terminals/useSessionRestore.ts`, `useTerminalRestart.ts`, `src/components/PaneView.tsx`.
+- **Checks:** `agentRelaunch.test.ts` extended; live over a real restart.
+- **Clips:** `06-fork-restart-before.mp4`, `06-fork-restart-after.mp4`
+- **Video:** `fq3-agents-06-fork-restart/fq3-agents-06-fork-restart.mp4`
+
+### 7. After a restart, a Gemini tab is a plain shell but still counts as an open agent (fixed)
+- **Symptom:** the sidebar's open agents include it, and "Close 6 idle agents" would close your shell.
+- **Repro:** let Gemini answer in a tab, quit lpm, open it again, click the robot under the project. Every time.
+- **Root cause:** the finished status is kept over a restart on purpose, and it was taken as proof of a running agent.
+- **Fix:** a tab that comes back without its agent is marked as left, until an agent works there again.
+  `src/hooks/terminals/persistedTree.ts`, `useAgentReports.ts`, `src/openAgents.ts`, `src/peer/projectTabs.ts`.
+- **Checks:** tests in five files; live, 6 before the restart, 5 after, 6 again once Gemini runs. See open issue 1.
+- **Clips:** `07-gemini-restart-before.mp4`, `07-gemini-restart-after.mp4`
+- **Video:** `fq3-agents-07-gemini-restart/fq3-agents-07-gemini-restart.mp4`
+
+### 8. After Cancel on Claude's questions, lpm keeps saying "Claude needs you" (fixed)
+- **Symptom:** the sidebar, the chat and `lpm status` keep waiting, and the time keeps counting, until your next prompt.
+- **Repro:** answer a form with several questions, choose Cancel on the last page. Also "No" on "Exit plan mode?"
+  when there is no plan file. 2 of 2 each.
+- **Root cause:** Claude runs no hook when a form is cancelled, and lpm left forms out of its own check.
+- **Fix:** when the form is gone from the screen, lpm looks in Claude's transcript, and clears the wait if the turn was
+  stopped. `src-tauri/src/agentturn.rs`, `claude_turn.rs`, a comment in `status.rs`. It needs the transcript on this
+  computer, so a Claude on an SSH host still waits until the next prompt.
+- **Checks:** `agentturn` (18) and `claude_turn` (15) tests; live, the wait ends about 2 seconds after Cancel.
+- **Clips:** `08-cancel-form-before.mp4`, `08-cancel-form-after.mp4`
+- **Video:** `fq3-agents-08-cancel-form/fq3-agents-08-cancel-form.mp4`
+
+### 9. The card for a Codex approval shows words that aren't in the question (fixed)
+- **Symptom:** the card begins with "▸ Running npm publish…", as if it had started, and its second choice says
+  `--accesspublic`.
+- **Repro:** Codex with `-a on-request -s read-only` in a pane 80 columns wide, a command that needs approval. 3 of 3.
+- **Root cause:** the card is read from Codex's screen. Codex 0.180 marks activity with ▸, which lpm didn't know, and
+  two halves of a line that fills the row were joined without a space.
+- **Fix:** both readers know the mark, and join without a space only when the word can't have fit in the row.
+  `src/agentDialogBody.ts`, `src/agentDialog.ts`, and for phones and banners `src-tauri/src/agent_dialog.rs`,
+  `agent_dialog_unnumbered.rs`.
+- **Checks:** `agentDialogCodex.test.ts` and `agent_dialog_codex_tests.rs` (new) on Codex's real screens; live.
+- **Clips:** `09-codex-card-before.mp4`, `09-codex-card-after.mp4`
+- **Video:** `fq3-agents-09-codex-card/fq3-agents-09-codex-card.mp4`
+
+### 10. A loading page overwrites the address you are typing (fixed)
+- **Symptom:** the previous page's address lands in the middle of yours, and Enter opens a page that doesn't exist.
+- **Repro:** open an address that takes seconds to answer, and type the next one while it loads. Every time.
+- **Root cause:** every address a page reports was written into the field, also while you were typing in it.
+- **Fix:** the field is yours from the first key until Enter or until you leave it. `src/components/BrowserPane.tsx`.
+- **Checks:** `BrowserPane.address.test.tsx` (new); live.
+- **Clips:** `10-browser-address-before.mp4`, `10-browser-address-after.mp4`
+- **Video:** `fq3-agents-10-browser-address/fq3-agents-10-browser-address.mp4`
+
+### 11. A Browser tab says nothing when no server is running (fixed)
+- **Symptom:** the old page stays under the new address, or a new tab stays blank white. No message.
+- **Repro:** open `localhost:<a free port>` in a Browser tab. Every time.
+- **Root cause:** the web view reports no failed load to lpm.
+- **Fix:** before a local address opens, lpm checks that something answers there. If not, it says "Nothing is running at
+  localhost:20240. Start its server, then open the address again." and leaves the page alone.
+  `src-tauri/src/pageserver.rs` (new command `local_server_down`), `lib.rs`, `generated_commands.rs`, `bridge/commands.*`,
+  `src/demo/defaults.ts`, `src/components/BrowserPane.tsx`. An unreachable address on the internet is still blank.
+- **Checks:** 3 new Rust tests, `BrowserPane.address.test.tsx`; live.
+- **Clips:** `11-browser-no-server-before.mp4`, `11-browser-no-server-after.mp4`
+- **Video:** `fq3-agents-11-no-server/fq3-agents-11-no-server.mp4`
+
+### 12. Settings changed in one window never reach a project's own window (fixed)
+- **Symptom:** pick Light, and the project's window stays dark until it is closed and opened. Same for fonts, terminal
+  themes and shortcuts.
+- **Repro:** a project in its own window, change the theme in the main one. 2 of 2.
+- **Root cause:** every window has its own copy of the settings, and a save told nobody.
+- **Fix:** a window that saves tells the others which settings changed, and they load them again. Window sizes and the
+  like stay each window's own. `src/settingsWindows.ts` (new), `src/store/settings.ts`, `src/main.tsx`.
+- **Checks:** `settingsWindows.test.ts` (new, 3 tests); live, dark to light and back.
+- **Clips:** `12-own-window-before.mp4`, `12-own-window-after.mp4`
+- **Video:** `fq3-agents-12-own-window/fq3-agents-12-own-window.mp4`
+
+### 13. The newest line of a service log loses its end when the pane gets narrower (fixed)
+- **Symptom:** "docs site listening on http://localhost:20220" becomes "docs site list", also after widening again.
+- **Repro:** open a service's log and split the pane until the last line no longer fits. 4 of 4.
+- **Root cause:** when a terminal narrows, xterm wraps every line but the one with the cursor, and in a log that is
+  always the newest one.
+- **Fix:** `reflowCursorLine: true` for service logs. `src/components/Pane.tsx`.
+- **Checks:** live, wrapped when narrow and whole again when wide.
+- **Clips:** `13-log-line-before.mp4`, `13-log-line-after.mp4`
+- **Video:** `fq3-agents-13-log-line/fq3-agents-13-log-line.mp4`
+
+### 14. A message from another Claude makes a paused tab say Done while its build still runs (fixed)
+- **Symptom:** Claude leaves a command running in the background and its tab says "1 shell" (paused). A Claude in another
+  tab sends it a message, it answers, and the tab says Done. Claude's own screen still says "1 shell still running", and
+  the command wakes it later. Seen in daily use on 24 December and passed on as a lead.
+- **Repro:** ask Claude for something that runs in the background, then ask a second Claude in the same project to tell
+  the first one something. 2 of 2.
+- **Root cause:** a prompt you type yourself ends the wait for commands that were already running; one that Claude Code
+  writes itself doesn't. lpm tells them apart by how they start. In the transcript such a message starts with "Another
+  Claude session sent a message:", which lpm knew, but the hook gets it without that line, starting with
+  `<cross-session-message`. So it counted as yours.
+- **Fix:** the hook knows that start, and also "[Cross-session delivery notice]", which Claude gets when a message it
+  sent was held back. `src-tauri/src/hooks/claude.rs`.
+- **Checks:** both starts, and the notice's name in the middle of your own words, are new cases in `claude_tests.rs`.
+  Live with the fix, 4 of 4: the tab stays paused after the message, and in the three runs filmed to the end it says
+  Done once the build has woken Claude. The held-back notice was seen at the hook and is covered by the test, not
+  filmed. The change is only in the hook's text, so both clips use the same app build: the first with the hooks as they
+  were, the second with the fixed ones, both written out by lpm's own code.
+- **Clips:** `14-message-wake-before.mp4`, `14-message-wake-after.mp4`
+- **Video:** `fq3-agents-14-message-wake/fq3-agents-14-message-wake.mp4`
+
+## Checks run
+- **Rust, with all fixes:** every test of the parts touched passes: `termenv` 2, `sound` 12, `agent_sessions` 40,
+  `restorecmd` 3, `pageserver` 3, `agentturn` 18, `claude_turn` 15, `agent_dialog` 126, `status` 242, `pty` 8, `hooks` 96,
+  `notif` 25, `detached` 8, `sessionpane` 3, `remote` 308. For fix 14, which came last, `hooks` 96, `bgtasks` 12,
+  `donehold` 12, `socketsrv` 28 and `status::` 63 ran with it in place. The rest of the Rust suite was not run.
+- **Desktop frontend:** `tsc --noEmit` is clean and the full `vitest` suite passes, run in two halves. In an earlier run
+  on a very busy Mac one test out of 9,376 failed (`ConversationRows.test.tsx`, "keeps the next row…"); it isn't about
+  anything changed here and passes on its own, 3 of 3.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu` passes, with one warning that was there before.
+- **Headless Linux:** `cargo-zigbuild check --all-targets --no-default-features --features headless --target
+  aarch64-unknown-linux-gnu` passes on this Mac, with no warning in a file changed here. A stand-in answered for the
+  system libraries, and no test was run on Linux.
+- `rustfmt --check` on the new Rust files and `git diff --check` are clean. Clippy was not run.
+- **Videos:** all 14 pass explaincast's own checks with no FAIL and no WARN, 46 to 62 seconds each, and none has a
+  stretch where the picture stands still.
+- Nothing in `cli/` or `mobile/` changed, so there is no CLI version bump and no phone build. Phones get
+  fixes 4, 8 and 9 from the desktop app they are paired with.
+- Nothing was committed or pushed. HEAD is still `6dd89b834`.
+
+## Open issues (not fixed; your call)
+1. **A Gemini you quit yourself still counts as an open agent until lpm restarts.** What is left of issue 7. Gemini
+   gives lpm no conversation to bring back, so lpm doesn't follow its process and never learns that it ended. Following
+   it means changing what "this tab brings an agent back" decides elsewhere (updates, command tracking), so I left it.
+2. **Button tabs don't run their command again after a restart**, though the features page says so (round 1's open issue).
+3. The features page says "Eight terminal color themes"; the app has 11 (`website/app/features/_components/data-agents.ts`
+   and `data-devices.ts`).
+4. An agent started by hand in a subfolder comes back in the project's top folder after a restart.
+5. Smaller things seen, not changed:
+   - Settings doesn't say that the sound file you chose is missing (it now plays the chime).
+   - Closing a pinned tab shows a red error that never goes away by itself.
+   - A tab where Codex ran keeps its name when Gemini is started there afterwards (seen once).
+   - In a pane about 240 px wide, the counter of hidden tabs on the right covers the one on the left. Its menu lists all.
+   - Two images pasted one after the other in a plain shell have no space between their paths.
+   - In the API key dialog, "Save and continue" with an empty key does nothing you can see.
+   - Accents in the file name of a generated image become "-"; `lpm generate --json` prints its errors as plain text.
+   - Talk's answer to "which agents are running" stops at 8 lines and doesn't say that there are more.
+   - Searching "reservation" in Resume session doesn't find "réservation". Its screen reader text says "1 sessions".
+   - `lpm stop` once printed "Resource temporarily unavailable (os error 35)" on a very busy Mac, though it worked.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push, and none was made anywhere.
+
+## Not testable here
+- **System banners:** macOS would ask you to allow notifications for the test app. Covered by the 25 `notif` tests.
+- **A finished image or spoken audio:** needs a real key and costs money. Tested up to the request leaving lpm.
+- **Speaking to Talk:** VoiceToText is your own app. The sentence was typed.
+- **Battery level for keep awake:** the Mac stayed on power. Covered by unit tests.
+- **Uploads to an SSH host or another computer**, and anything on a phone: not run live; no phone file changed.
+- **One tab drag with a real mouse:** from a very narrow pane (268 px) onto the next pane's tab bar, a scripted drag did
+  nothing. Other drags worked, so I can't say whether it's the script or lpm.
+- **Windows and Linux:** compiled, not run.
+
+## Cleanup
+Both test apps, their terminals and agents, the servers and the local model stand-in are stopped, by process id. The
+sandbox, the sample projects, the build output (`src-tauri/target` and `cli/target` of this duplicate, and what the Linux
+check left in lpm's cache), the pasted test images and the recorder's logs are deleted. No simulator, emulator or Linux
+VM was used, and no lock is held. The clipboard was never written. The clips, the videos and this report stay.
+
+# Feature QA, round 3 (2026-12-24): Prompt composer
+
+All 16 features tested again on the desktop app, built from 6dd89b834. 11 new issues, all 11 fixed here, uncommitted. Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
+
+## Setup
+
+- A test instance with its own data folder and home, Vite on 9603, sample projects only. Daily ping and crash reports off, push and share relays local.
+- A stand-in `claude`/`codex` that answers, stays busy, asks, fails and quits; a stand-in `gh`, speech app and one-shot AI. No real agent was called.
+- "Before" clips were recorded on the unfixed code.
+
+## Features
+
+| # | Feature | What was tested in this round | Result |
+|---|---|---|---|
+| 1 | A composer under every terminal | ⌘I, line breaks, undo and redo, a draft kept across projects | Issue 6, fixed |
+| 2 | @ mentions | Files with spaces, quotes, emoji and brackets; an issue and a pull request picked and sent at once | Issue 7, fixed |
+| 3 | Slash commands with hints | The lists for Claude and Codex, their hints, filtering, a command added while the tab is open | Issue 9, fixed |
+| 4 | Images and files | Two images pasted, a 29 MB PNG, a broken PNG, a text file (left alone), undo, seven odd files dropped; an image in a to-do and back | Pass |
+| 5 | Switch model and effort | Claude's model and effort; Codex's own menu opens | Pass |
+| 6 | Switch the agent's mode | ⇧⇥ reaches the agent | Pass |
+| 7 | Refine with AI | One and three versions, an instruction of your own, Stop, an empty answer, a failure (the prompt stays, the reason is shown), no agent installed (the button isn't offered), a long to-do | Issue 8, fixed |
+| 8 | Copy the last answer | The button and the list of earlier answers | Pass |
+| 9 | Prompt tabs and drafts | ⌘⇧T, ⌘⇧W, Save as draft, several prompts over a relaunch | Pass |
+| 10 | History and favorites | ↑ and ↓, search, favorites, drafts, folders with emoji in the name | Issues 5 and 8, fixed |
+| 11 | Send later | Typed times, a relaunch before it fires, one due while lpm is closed, an hourly repeat | Pass |
+| 12 | Send when done | Several prompts, Edit, Remove and Undo, a question, a problem, an agent that quits, `lpm when-done`, two real hook captures (`cc-race`: held through the split-second Done, sent 2 s after the real one) | Issues 1, 2, 3 and 10, fixed |
+| 13 | Send to another tab | Send, move with an image, search, a new tab in a closed project | Pass |
+| 14 | Voice dictation | Insert, cancel, finish in another tab, busy, dropped and failed, with a stand-in speech app; a phone's take across a reconnect in unit tests | Pass. Real speech: see "Not tested" |
+| 15 | Video answers | The setup card and the button | Pass, without recording a video |
+| 16 | Toolbar customization | Tools from More pinned as buttons, still there after a relaunch | Pass |
+
+To-dos in the prompt box are new since round 2 (b77a11fbd, fe4bccdad, 0945d85a5): drafted into a tab, sent into one, queued, edited, cleared, undone, recalled over, saved back, with an image, long titles, an AI rewrite, a tab closed while it holds one, a relaunch while one is queued, and `lpm todo run --tab` with and without `--send`. That gave issues 3, 4, 5, 6 and 11.
+
+## Issues
+
+Each was reproduced at least twice on the unfixed code. Clips are in `~/Movies/lpm-qa/fq3-composer/` as `NN-…-before.mp4` and `NN-…-after.mp4`, explainer videos in `~/Movies/explaincast/<name>/<name>.mp4`. Paths start at `desktop/frontend/src/` unless they say otherwise.
+
+### 1. Editing a queued prompt sends it to the end of the queue (fixed)
+- Symptom: queue three prompts with Send when done, press Edit on the first, change it and queue it again. It now goes in last. Remove, then Undo, does the same.
+- Cause: both take the prompt off the list and add a new one, which counted as queued just now.
+- Fix: a prompt taken off to edit keeps the time it was first queued, until its box is cleared. `store/sendLater.ts`, `sendLater/actions.ts`, `hooks/useComposerSendLater.ts`, `store/composerDrafts.ts`, `src-tauri/src/send_later.rs`, `send_later_model.rs`, `remote/queued.rs`, `demo/commands/sendLater.ts`. lpm Link had the same fault: it now sends the prompt's place back (`mobile/PROTOCOL.md`; iOS `ComposerStore.swift`, `WaitingPrompt.swift`, `TerminalComposer.swift`, `QueuedPromptsStore.swift`; Android `ComposerState.kt`, `ComposerStore.kt`, `ComposerQueue.kt`, `QueuedPrompt.kt`; both Demo Modes).
+- Checks: `actions.test.ts`, `composerDrafts.test.ts`, Rust tests in `send_later_model.rs`, `QueuedPromptsTests.swift`, `ComposerQueueTest.kt`.
+- Clips: `01-queue-order`. Video: `fq3-composer-01-queue-order`
+
+### 2. Editing a prompt that waits for another tab drops that wait (fixed)
+- Symptom: `lpm when-done` queues a prompt in one tab until the agent in another is done. Press Edit, change a word and queue it again: it goes in as soon as its own tab is free, while the other agent still works.
+- Cause: Edit kept the time and the repeat of a scheduled prompt, not the tab a queued one waits for.
+- Fix: the wait goes with the words, and the message names the other tab. `store/sendLater.ts`, `sendLater/actions.ts`, `sendLater/status.ts`, `hooks/useComposerSendLater.ts`.
+- Checks: `actions.test.ts`, `composerDrafts.test.ts`.
+- Clips: `02-after-wait`. Video: `fq3-composer-02-after-wait`
+
+### 3. A to-do sent with Send when done or Send later never shows as running (fixed)
+- Symptom: put a to-do into a tab's prompt box and press ⌥⇧↩. The agent does the work, and the to-do list still says nobody has started it.
+- Cause: a queued prompt held only words and images, not which to-do it was.
+- Fix: it holds the to-do too, and lpm marks it running when the prompt goes in. A to-do whose queued prompt is removed is free again. New `sendLater/queuedTodos.ts`; `sendLater/runner.ts`, `todoTab.ts`, the files of issue 1. On the phones too, which dropped it the same way.
+- Checks: `queuedTodos.test.ts`, `todoTab.test.ts`, Rust tests in `queued.rs` and `send_later_model.rs`, `QueuedPromptsTests.swift`, `ComposerQueueTest.kt`.
+- Clips: `03-todo-when-done`. Video: `fq3-composer-03-todo-when-done`
+
+### 4. Save as to-do makes a second copy of a to-do (fixed)
+- Symptom: open a to-do in the prompt box, change it, choose Save as to-do. The list has the old one and a new one.
+- Cause: saving always added a to-do, whatever the prompt was.
+- Fix: a prompt that is a to-do updates that to-do ("To-do updated"). `components/TerminalComposer.tsx`.
+- Checks: in the app, also with an image in it.
+- Clips: `04-todo-twice`. Video: `fq3-composer-04-todo-twice`
+
+### 5. An old message recalled over a to-do is sent as that to-do (fixed)
+- Symptom: with a to-do in the box, press ↑ and send the old message that comes up. The to-do list says the agent finished the to-do, which it never saw.
+- Cause: the link to the to-do stayed with the box while the words changed.
+- Fix: the link is put aside with its own words and comes back with them on ↓. `components/composerRecall.ts`, `store/composerDrafts.ts`, `store/composerDraftPersist.ts`, `components/TerminalComposer.tsx`.
+- Checks: `composerRecall.test.ts`, `composerDrafts.test.ts`, `composerDraftPersist.test.ts`.
+- Clips: `05-todo-recall`. Video: `fq3-composer-05-todo-recall`
+
+### 6. Undo brings back a to-do's words without the to-do (fixed)
+- Symptom: clear the box that holds a to-do, press ⌘Z and send. The words are back, the to-do line under them isn't, and the list never shows it running.
+- Cause: undo kept words and images only.
+- Fix: each undo step also keeps which to-do it was. `hooks/useComposerUndo.ts`, `components/TerminalComposer.tsx`.
+- Checks: `useComposerUndo.test.tsx`.
+- Clips: `06-todo-undo`. Video: `fq3-composer-06-todo-undo`
+
+### 7. Enter right after picking an issue sends only what was typed (fixed)
+- Symptom: type `Fix @cart`, pick the issue and press Enter at once. The agent gets "Fix @cart", without the issue.
+- Cause: the issue's text is fetched after the pick, and sending didn't wait for it. The same for a pull request, a commit or terminal output.
+- Fix: sending, queueing and saving wait until what was picked is in; Send shows as busy meanwhile. New `components/composerPickLoads.ts`; `components/TerminalComposer.tsx`.
+- Checks: `composerPickLoads.test.ts`.
+- Clips: `07-early-enter`. Video: `fq3-composer-07-early-enter`
+
+### 8. An AI rewrite of a recalled message is lost on quitting (fixed)
+- Symptom: write a note, press ↑ for an old message, choose Improve prompt, quit and reopen lpm. The improved prompt is gone and the note is back. A prompt picked from History over a recalled message goes the same way.
+- Cause: while you browse old messages lpm saves the note you left, and the new text still counted as browsing.
+- Fix: text that is put in the box ends the browsing and is what gets saved. `components/TerminalComposer.tsx`, `components/composerRecall.ts`.
+- Checks: `composerRecall.test.ts`, and a relaunch in the app.
+- Clips: `08-lost-rewrite`. Video: `fq3-composer-08-lost-rewrite`
+
+### 9. A command that was just added is missing from the open `/` list (fixed)
+- Symptom: the agent adds a project command. Type `/`: it isn't there. Close the list and type `/` again: now it is.
+- Cause: the list is read again when it opens, but the open one kept showing what it had.
+- Fix: the open list takes in what was found and keeps the highlighted row. `slashCommands.ts`, `components/TerminalComposer.tsx`.
+- Checks: `slashCommands.test.ts`.
+- Clips: `09-new-command`. Video: `fq3-composer-09-new-command`
+
+### 10. A paused prompt goes out when you look at the tab (fixed)
+- Symptom: queue "Commit the change" and let the agent's turn end in an error. The queue says Paused. Scroll or click in the tab, and the prompt is sent.
+- Cause: the pause was read from the tab's Problem mark, which looking at the tab clears.
+- Fix: lpm remembers per tab that the turn failed. The prompt goes out after the agent's next good turn, or with Send now. New `sendLater/stoppedLog.ts`; `sendLater/readiness.ts`, `sendLater/runner.ts`.
+- Checks: `stoppedLog.test.ts`, `readiness.test.ts`.
+- Clips: `10-paused-queue`. Video: `fq3-composer-10-paused-queue`
+
+### 11. A to-do opened in an empty tab leaves an empty prompt tab behind (fixed)
+- Symptom: send a to-do to an open tab whose prompt box is empty. It opens in a second prompt tab, and an empty "New input" stays beside it.
+- Cause: a prompt that arrives always got a prompt tab of its own, so as not to cover words being typed, also when there were none.
+- Fix: an empty box takes it. `store/composerDrafts.ts`, `components/TerminalComposer.tsx`.
+- Checks: `composerDrafts.test.ts`, `restoredDrafts.test.ts`.
+- Clips: `11-empty-input`. Video: `fq3-composer-11-empty-input`
+
+## Checks run
+
+- Frontend: the whole `npx vitest run`, 1,199 files: 9,371 tests passed, 5 skipped. Three Monaco files timed out in it on the busy Mac and passed alone. After the last change, the composer, queue, to-do and draft tests again: 46 files, 387 passed. `npx tsc --noEmit` is clean.
+- Rust: `cargo test --lib`: 5,342 passed, 43 ignored, 2 failed, in code this work doesn't touch. `clonerun` cancelling took 14.8 s against its 10 s limit on a busy Mac, and in `runcancel` the other Mac's shell setup printed codes into the output. Both passed on their own with a clean shell setup.
+- Windows: `cargo check --target x86_64-pc-windows-gnu` passes. Its one warning, an unused method in `ci_watch.rs`, was there before.
+- Linux host: `cargo check --all-targets --no-default-features --features headless` in the `lpm-linux` machine passes. Its 9 warnings are in files this work doesn't touch.
+- Android: `./gradlew check assembleRelease` with warnings as errors passes. Its first run found a mistake in a new test, now fixed.
+- iPhone: the unit tests of lpm Link: 698 of 704 passed, the queued prompt tests among them. Five in `CatchUpRunTests` time out waiting for "the demo's replies". They fail the same way on the unchanged code, so they were broken before this work and are still open. The sixth, in `AgentDialogWaitTests`, failed once on a busy Mac and passed when run again.
+- The CLI didn't change. It was built to run `lpm todo` against the test app.
+
+## Open issues (not fixed; your call)
+
+- After a Problem mark is cleared, lpm Link says "queued for when Claude is done" while the Mac still holds the prompt as paused: phones go by the tab's mark.
+- Editing a prompt on the phone still drops a wait for another tab (issue 2): phones aren't told about that wait.
+- When a Stop hook makes Claude go on more than 2 seconds after it reported being done, a queued prompt goes in at that point (seen with the `cc-blockstop` capture: Claude went on after 2.3 s).
+- From round 2, still as they were: no Undo for closing a prompt tab, plugin commands missing from the `/` list, and Send to another tab can't be searched by computer name.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needs a commit or a push.
+
+## Not tested, and why
+
+- Real speech, the microphone and a real video answer: a stand-in speech app was used, and video answers were tested up to the recording.
+- Real agents: they cost your plan. Stand-ins and earlier hook captures were used.
+- The phones' side of issues 1 and 3 on a device or simulator screen: unit tests only.
+
+## Cleanup
+
+- Stopped: the test app, Vite, the relays and the `lpm-linux` machine.
+- Deleted: the sandbox and sample projects, the Rust build folders of the app and the CLI, the unfixed copy, the iPhone simulator made for this, and spare recording files.
+- Kept: the clips, the videos and this report.
+- Left alone: the emulator `fq_composer` (38 MB) from the round of 21 December, which this round neither made nor used.
+
+# Feature QA, round 3 (2026-12-24): Across devices
+
+Duplicate: `~/Projects/lpm-n9ISO7`, tested on `655576c7d` (main, 24 December). Two debug builds on this Mac, "FQ Devices
+A" and "FQ Devices B", paired with each other only, each with its own data folder, home folder, certificate and sample
+projects. No daily ping and no crash report. The SSH server and the Linux host ran in the `lpm-linux` VM (ARM).
+
+- **Stand-ins:** Claude, `gh`, the clipboard, the editor and the Trash were small scripts, so nothing was spent, posted or
+  written to your clipboard. Tab sharing used a local relay, never the real one.
+- Clicks and keys in the test apps came from the page's own script. What that can't stand in for is under "Not testable
+  here".
+- **Videos:** from issue 2 on none was made, at the user's request, passed on by the coordinating session. The clips made
+  before that are in `~/Movies/lpm-qa/fq3-devices`: issue 1 before and after, issues 2 and 3 before.
+- Every issue was reproduced on unfixed code first, then checked on the fixed build with the same steps.
+
+## Results per feature (17)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| 1 | Connect computers | Projects, services, terminals, review window and a diff with odd file names on the other Mac; `lpm exec` (approval, exit code, changes brought back, `--on any --prefer`, Stop, a killed client; #223 and f3e22caae); `lpm cp` both ways and its errors | Pass |
+| 2 | A Linux host from one SSH string | ARM refused, wrong sudo password, failed download, wrong signature, lpm already there, pairing, folder browser, a project with a service and an agent, its page in the browser, work going on after A quits | **Issues 9 and 13** fixed |
+| 3 | SSH projects | From the SSH config and from YAML, terminals, branch, services; servers that ask for a password or are slow, more than 10 tabs to one server | **Issues 7 and 10** fixed |
+| 4 | Share a tab with anyone | Mac to Mac: same four emojis, Let in, Deny, view only, ask to type, taken back, Stop sharing, an ended link | Pass. Browser guest: see below |
+| 5 | Pair the way that suits you | Invite, nearby with matching codes, typed address and code (wrong code, nobody there, lower case with spaces), cancel, decline | **Issues 1 and 2** fixed |
+| 6 | Pinned, revocable connections | A new certificate on the same address refused, the old one accepted again; access removed with the other Mac open and closed | **Issues 12 and 14** fixed |
+| 7 | Away from home with Tailscale | The setup card, Not now, state stays off | Pass as far as it goes without an account (see below) |
+| 8 | Sync to this computer | First sync, an edit that follows, link lost at rest and in the middle, pairing anew several times, a folder that can't be written, Remove copy | **Issues 3, 4 and 5** fixed |
+| 9 | Config sync between computers | First sync, an edit on either side (4 to 5 s), both sides at once (the newer wins, the other is in the backup), off. Each Mac keeps its own folder path | Pass |
+| 10 | SSH port forwarding | Declared, suggested and typed forwards, a taken local port, an impossible port, Stop, made again after a lost link | Pass |
+| 11 | SSH that reconnects | Link lost and back with the key accepted, refused and slow; Claude resumes its conversation | **Issues 6 and 7** fixed |
+| 12 | Files to remote terminals | Files with accents, spaces and quotes, and a 3 MB file, to the SSH server, the Linux host and the other Mac: same checksums. A folder on the other Mac is refused with a reason | Pass |
+| 13 | Server alerts on your computer | An agent on the server chimes here and shows in the sidebar | Pass. The macOS banner: see below |
+| 14 | Manage Linux hosts | Version, free space, automatic update switch, Reinstall, Reinstall skills, removal: lpm goes, projects and files stay | **Issue 8** fixed |
+| 15 | Remote folders in your editor | SSH project and Linux host: right address, user, port and key; a folder the login can't read says so; the other Mac, not reached over SSH, has no such button | Pass, with a stand-in editor |
+| 16 | Take control | Taking a terminal back and forth, every size and layout change | Pass |
+| 17 | Continue on another computer | To B and back with a conversation and an uncommitted file; without a saved conversation it says so | **Issue 11** fixed |
+
+## Issues (14 found, 14 fixed)
+
+Paths are under `desktop/frontend` unless they start with `~`; Rust files without a folder are in `src-tauri/src`. No video,
+at the user's request.
+
+### 1. A question from another computer hides behind an open dialog (fixed)
+- **Symptom:** another Mac asks to connect while "Add a Mac" is open here. Its question opens underneath: you don't see it,
+  and the other Mac waits.
+- **Repro:** on B open Add a project > Another computer > Add Mac…, then on A press Connect for B. Every time.
+- **Root cause:** the question used the same layer as every other dialog. The question whether an agent on another Mac may
+  run a command did too.
+- **Fix:** a layer of its own for questions that wait for a yes: `src/components/ui/layers.ts`,
+  `connections/PairRequestDialog.tsx`, `PairApprovalHost.tsx`, `AgentFilesApproval.tsx`.
+- **Before / after:** hidden / on top, and Accept connects. New `approvalLayer.test.tsx`, for both questions.
+
+### 2. Nearby computers are missing on the second screen that looks for them (fixed)
+- **Symptom:** a Mac listed in Settings > Connections isn't in Add a project > Another computer, and neither list has
+  it after the window reloads.
+- **Repro:** open Settings > Connections with a Mac nearby, then Add a project > Another computer.
+- **Root cause:** the search announces changes only. A screen that joins a search already running hears nothing until
+  something changes.
+- **Fix:** a screen that joins is given the list so far: `src-tauri/src/peerdiscovery.rs`, `src/peer/usePeerConnect.ts`.
+- **Before / after:** the second screen stayed empty / it lists the Mac within 0.1 s, also after a reload. New unit test.
+
+### 3. A first sync that fails at once can't be closed (fixed)
+- **Symptom:** "Sync to this Mac" stays on "Making the folder" for good. Cancel and × do nothing.
+- **Repro:** sync a project into a folder lpm may not write to (`chmod 555`).
+- **Root cause:** the failure was announced before the dialog knew which sync it belonged to, so it threw it away.
+- **Fix:** the dialog keeps what comes early (`src/components/SyncSetupModal.tsx`), and lpm makes the folder before it
+  answers (`src-tauri/src/gitsync.rs`).
+- **Before / after:** stuck until lpm restarts / "couldn't make the folder …: Permission denied", and Close closes it, 3
+  of 3. New `SyncSetupModal.test.tsx`.
+
+### 4. A synced copy never syncs again after you pair its Mac anew (fixed; open since round 2)
+- **Symptom:** disconnect a Mac and pair it again. Its copy here stays on "unknown peer", and Retry now changes nothing.
+- **Repro:** sync a project, disconnect that Mac, connect it again. Every time.
+- **Root cause:** a copy remembered its Mac by the id of the pairing, which is new each time.
+- **Fix:** it also remembers the Mac's own lasting id and finds it again: `gitfollowstore.rs`, `gitfollow.rs`,
+  `peerclient.rs`. While the Mac is away the copy says "connect to that Mac again to go on syncing".
+- **Before / after:** "unknown peer" for good / a line added on the other Mac arrived within 4 s of pairing again.
+- **Limit:** a copy whose Mac was already gone before this update has no lasting id, so it can't be matched.
+
+### 5. A synced copy stays paused after the link drops at the wrong moment (fixed)
+- **Symptom:** the copy says "Sync paused: peer disconnected" and stays so after the Mac is back.
+- **Repro:** cut the link while the copy is asking for changes.
+- **Root cause:** only some of the messages for a lost link counted as passing, the others paused the copy.
+- **Fix:** one test for every way a link can be lost: `gitfollowrun.rs`, `gitfollow.rs`.
+- **Before / after:** paused until Resume / a line added on the other Mac arrived within 4 s of its return.
+- **Limit:** a copy that paused this way before the update needs one Resume.
+
+### 6. An SSH tab doesn't say why it can't reconnect (fixed; partly open since round 2)
+- **Symptom:** "[Connection lost — reconnecting…]" and nothing more, whatever is wrong.
+- **Repro:** open a tab of an SSH project, stop its SSH server.
+- **Root cause:** each new try had no pane yet, so what ssh said was thrown away.
+- **Fix:** the tab shows ssh's reason, once for each new reason: `src/components/terminal/sshFailure.ts` (new),
+  `src/hooks/terminals/useSshReconnect.ts`.
+- **Before / after:** only the line above / "[Still trying — ssh: connect to host 127.0.0.1 port 22808: Connection
+  refused]". New `sshFailure.test.ts`, a new case in `useSshReconnect.test.tsx`.
+
+### 7. On a server that asks for a password, lpm types commands into the password prompt (fixed; open since round 2)
+- **Symptom:** start Claude on such a server, or let its tab reconnect, and `claude --resume …` is taken as the
+  password. On a slow server the command comes before the prompt and can show two or three times.
+- **Repro:** an SSH project whose server refuses the key and asks for a password; press Claude.
+- **Root cause:** lpm typed after a short quiet moment. A password prompt is quiet too.
+- **Fix:** the command lpm runs on the server first prints a mark that no terminal draws, so lpm knows the login is
+  over, and only then types: `src-tauri/src/sshsignin.rs` (new), `statusfwd.rs`, `pty.rs`, `ptyhost.rs`,
+  `src/hooks/terminals/useCmdInject.ts`. A connected computer with an older lpm works as before.
+- **Before / after:** the command went into the password question / the question stays empty, and after the password the
+  command runs by itself, once. When the login takes 18 s it comes right after the prompt, on a quick server within 0.7 s.
+- **Checks:** 4 Rust tests, new `useCmdInject.test.tsx`.
+
+### 8. "Reinstall lpm" on a Linux host doesn't check the server first (fixed; open since round 1)
+- **Symptom:** the first setup refuses an ARM server, as lpm's server version is for Intel and AMD only. Reinstall and the
+  automatic update don't look: they download the Intel version and would put it in place of the one that works.
+- **Repro:** connect an ARM Linux host with a hand-made lpm, then its menu > Reinstall lpm there. The server's log shows
+  both downloads. Only my package's missing signature stopped it.
+- **Root cause:** only the first setup asked the server what it is.
+- **Fix:** both ask the same question first: `src-tauri/src/peerssh.rs`.
+- **Before / after:** both downloads tried / "build-box has an ARM processor, and lpm's server version runs on x86-64
+  (Intel or AMD) machines only for now", nothing downloaded, lpm there keeps running. An Intel server goes on as before.
+
+### 9. "Turned the connection away on port 22" when another port was tried (fixed)
+- **Symptom:** a Linux host whose port comes from `~/.ssh/config` is down, and lpm names port 22 and tells you to type
+  the right port, which it already uses.
+- **Repro:** a host entry with `Port 22809`, connected by its name, then stopped.
+- **Root cause:** lpm named the port typed in lpm, and not the one ssh says it tried.
+- **Fix:** `src-tauri/src/peersshexplain.rs` reads it from ssh's own message.
+- **Before / after:** "on port 22" / "on port 22809". New case in its unit test.
+
+### 10. A new terminal can open blank, without its prompt or password question (fixed)
+- **Symptom:** a new tab stays empty until you press Enter. On a nearby server that asks for a password, nothing says
+  that it does.
+- **Repro:** `terminal: { shell: dash }` in a project, then ⌘T six times: all blank. With an SSH server that asks for a
+  password: 2 of 2.
+- **Root cause:** a terminal's output goes to the window from its first moment, and the tab starts listening a little
+  later. What a quick shell or a nearby server says before that reached nobody.
+- **Fix:** lpm keeps the start of a new terminal's output until its tab says it listens, then sends it once:
+  `src-tauri/src/ptyopening.rs` (new), `pty.rs`, `ptyhost.rs`, `termkeep.rs`, `src/components/terminal/keptReplay.ts`,
+  `InteractivePane.tsx`.
+- **Before / after:** 6 of 6 blank and 2 of 2 password questions missing / none of 6 blank, and 6 of 6 password questions
+  shown.
+- **Checks:** 3 Rust tests, `keptReplay.test.ts` rewritten (7 tests).
+
+### 11. "Couldn't move Claude" stays on screen after the move worked (fixed; open since round 2)
+- **Symptom:** "Continue on" another Mac fails, you try again and it works. The error of the first try stays next to the
+  session that did move. Bringing one back said "continues on This Mac".
+- **Repro:** Continue on > FQ Devices B with an empty conversation, send a message, then the same again.
+- **Root cause:** each try had a message of its own, and errors stay until closed.
+- **Fix:** one message per conversation: `src/hooks/terminals/useSessionHandoff.ts`.
+- **Before / after:** the error stayed after "Claude continues on FQ Devices B" / only the success shows, and it says "on
+  this Mac". New `useSessionHandoff.test.tsx`.
+
+### 12. A changed identity is announced in the middle of a sentence (fixed; open since round 2)
+- **Symptom:** the red line under a Mac's name reads "that machine's identity changed — remove it and pair again".
+- **Repro:** pair, then start the other lpm with a new certificate on the same address.
+- **Fix:** it reads "Its identity changed. Remove it and pair again"; the same for a pairing that can't be verified.
+  `peerclient.rs`.
+- **Before / after:** the refusal itself was right both times. Now the text can be read on its own.
+
+### 13. The command lpm gives for a reinstalled server does nothing (fixed)
+- **Symptom:** a Linux host was reinstalled. lpm says to run `ssh-keygen -R build-box` and connect again. That answers
+  "Host build-box not found", and lpm goes on saying the same.
+- **Repro:** any server on a port other than 22, or reached by a name from `~/.ssh/config`: reinstall it, connect.
+- **Root cause:** ssh saves such a server as `[address]:port`. lpm put the name you typed in the command.
+- **Fix:** the command uses the name ssh gives, in quotes where zsh needs them: `src-tauri/src/peersshexplain.rs`.
+- **Before / after:** "Host build-box not found" and the same refusal / the command it gives, run on the sandbox's own list
+  of servers, removes the entry, and Try again gets through.
+- **Checks:** 1 new Rust test, also that an odd name never gets into the command.
+
+### 14. A Mac that removed this one while lpm was closed vanishes without a word (fixed)
+- **Symptom:** you open lpm, and a connected Mac with all its projects is gone. With lpm open you're told "FQ Devices B
+  removed this Mac".
+- **Repro:** quit lpm on A, on B choose Remove access for A, open A. Every message A shows from its first moment on was
+  recorded: none.
+- **Root cause:** the other Mac answers before the window listens, and the news was sent only once.
+- **Fix:** lpm keeps it until the window has shown it: `src-tauri/src/peerclient/removal.rs`,
+  `src/peer/usePeerRemovedNotices.ts` (and the lists for the new command).
+- **Before / after:** nothing / the message is there 2 s after the window opens, once. With lpm open it still shows once.
+- **Checks:** the Rust test for a removed Mac extended, new `usePeerRemovedNotices.test.tsx`.
+
+## Checks run
+- **Rust:** `cargo test --lib` with all fixes: 5370 passed, 0 failed, 43 ignored in 2 of 5 full runs. In the other 3 one
+  test failed, always the same: `pageserver::tests::a_server_is_down_only_while_nothing_listens`. Not touched here: it
+  passes alone (5 of 5) and also failed once in 3 full runs without my new tests. See "Open issues".
+- **Desktop frontend:** the full `vitest` run passes with all fixes, 9461 tests in 1214 files. `tsc --noEmit` is clean.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu` passes, with one warning that was there before.
+- **Headless Linux:** in the VM, the app itself passes `cargo check --no-default-features --features headless` with all fixes,
+  with no warning in a file changed here. Its tests' compile (`--all-targets`) was not checked: the first run stopped at a
+  test file I hadn't sent to the VM, and the second had to be dropped, as the Mac was short of memory and then on battery.
+- New Rust files are formatted. Clippy was not run.
+- Nothing in `cli/` or `mobile/` changed, so there is no CLI version bump and no phone build.
+- Nothing was committed or pushed. HEAD is still `655576c7d`.
+
+## Open issues (not fixed; your call)
+1. **A service of an SSH project counts as crashed when only the link dropped.** It shows "web crashed, exited with code
+   255" with "Fix with Claude", and stays down when the link is back. A better answer touches the notifications and the
+   phone apps too, so the wording and the restart are your call.
+2. **Who may let a guest in:** a request to join a tab shared from A can be approved on B, when B itself controls A
+   (round 2's open issue).
+3. If moving a synced copy to the Trash fails, the copy stays as a normal project, but its syncing has already stopped.
+4. After a Linux host is reinstalled and set up again, its old entry stays next to the new one until you disconnect it. It
+   says so.
+5. **A flaky Rust test:** `pageserver.rs`, `a_server_is_down_only_while_nothing_listens`, expects a port to refuse right
+   after it was closed, which it sometimes doesn't while thousands of other tests run. The app itself isn't affected.
+6. Smaller things seen, not changed:
+   - A few messages start in lower case: "there is no saved conversation yet…", "the connection closed before that machine
+     answered…", "what that machine downloaded is not the lpm release…".
+   - A guest who opens a link after the sharing Mac quit reads "The link still works once it's back", also when sharing had
+     been stopped before. The guest's Mac can't know.
+   - Settings says a Linux host's terminals restart on an update, the Reinstall dialog that they keep running (round 2's
+     open issue).
+   - A long unbroken word in the command palette's "Nothing matches" is cut off.
+
+Round 2's other open issues for this area were not looked at again.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push, and none was made anywhere. "Continue on" and "Sync" were tested with
+uncommitted files.
+
+## Not testable here
+- **Tailscale:** signing in, addresses and reaching a Mac from outside need a real account, and yours was not to be touched.
+- **A guest in the browser:** the join page only accepts the real relay. Round 2 tested it; its code changed since only for
+  dictation.
+- **macOS banners:** the test app isn't a signed app, so macOS shows none for it.
+- **Pasting a file or picture into a remote terminal:** needs the real clipboard. Dropping was tested.
+- **Real Cursor, VS Code, Windsurf, Zed:** your own apps. A stand-in received the address.
+- **Installing the released Linux version from start to finish:** the VM is ARM and the release is for Intel and AMD. The
+  setup's own steps ran up to its signature check, then a build from this source was installed the documented way.
+- **Two real computers, and Windows:** both test apps ran on this Mac; Windows was compiled, not run.
+
+## Slips
+- A script of mine that should press Connect for B once pressed the first Connect on the page instead. That was B's row
+  too, as the only one there, so no other Mac was contacted. The script checks the name since.
+- A script click once stopped the test host's own service. It was started again.
+- I once started a build in the VM though memory was short. I paused it and let it go on when there was room.
+
+## Cleanup
+- Stopped, by process id: both test apps, their terminals, the page server, the local relay, the SSH server and the Linux
+  host. The `lpm-linux` VM is stopped again. No lock is held, and no simulator or emulator was used.
+- Deleted: the sandbox and the sample projects, this duplicate's build output (`src-tauri/target`, `cli/target`) and helper
+  programs, the local relay's test rooms, and the test files dropped on terminals. In the VM: my test user, network, packages,
+  sources and build output, and its free space handed back to the Mac.
+- Left in the VM: a few system packages that Ubuntu updated by a small step when I installed one of mine.
+- Kept: four clips and this report. No other Mac, account or clipboard was touched. Your own lpm only ran the print-only
+  checks above, through `lpm exec`.
+
+# Feature QA, round 3 (2026-12-24): Accounts, skills & memory
+
+Area `agent-setup`, on `main` at `d737c87f6`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude` and `codex` that print the folder and account they were started with. No real account, `~/.claude`, `~/.codex` or Keychain entry was used, except for one mistake, told under "One slip". The fixes are uncommitted in the duplicate.
+
+## Results per feature (6)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Multiple Claude Code accounts | Add and sign in Claude and Codex accounts, name, email and plan shown, one account for three selected projects at once, an ordered list ("Choose accounts…") with the "Only mine" question, a session really starts in the picked account's folder, moving an open tab to another account keeps its session, an account per project for Codex, a copy following its original, renaming, removing an account in use, an automation whose account was removed (read in the code) | Works; issues 1, 2 and 6 |
+| Status line designer | Presets, a custom line, refused settings, the script it writes, going back to the line that was there before, the Codex footer applied and reset, folders beside home and on Windows | Works; issue 7 |
+| Agent setup inspector (⌘⇧K) | Skills, commands, subagents, plugins, MCP servers, hooks, clashes between copies, the "trust this folder" warning, the token estimate, every place instructions can be in, the filter with an input method | Works; issues 6 and 8 |
+| Write agent skills | Name rules, create, edit, delete to the Trash, a draft by AI (stand-in), accents in names | Works; issue 9 |
+| Shared session memory (⌘⇧M) | List with odd file names, create, edit, rename, delete, a file changed by an agent while you edit it, a copy sharing its original's sessions, typing with an input method, titles with accents or no Latin letters, an SSH project | Works; issues 6 and 9 |
+| Encrypted project notes (⌘⇧N) | Chats created, renamed and pinned to the top, notes and files, search, drafts kept while switching projects, a relaunch, a notes file that can't be read without its key, key backup and restore through the real file dialogs, a missing key, a wrong key, saving a file from a note, the same chat open in two panes, an SSH project whose server doesn't answer | Works; issues 3, 4, 5 and 6 |
+
+By design: Notes, Memory and Agent setup tabs don't come back after a relaunch.
+
+## Issues (9 found, 9 fixed)
+
+No video, at the user's request (passed on by the coordinating session). Recordings of issues 1 to 8 on the unfixed app were made before that request and are in `~/Movies/lpm-qa/fq3-agent-setup/` as `NN-<name>-before.mp4`. Each issue's steps were then repeated on the fixed app; what both runs showed is under "Before and after".
+
+### 1. Picking an account deletes the comments in a project's config (fixed)
+
+- **Symptom:** after picking a Claude or Codex account from a project's menu, the project's config file has lost its comments and blank lines, and one-line entries are spread out. The same happens for the label, status, About text, copy ports, scripts, worktree files, auto pull, moving the project's folder, automations, and edits from the phone.
+- **Repro:** put comments in `~/.lpm/projects/<name>.yml`. Right-click the project › More › Codex account › pick one. Open the config again.
+- **Cause:** `config::edit_project_yaml` and three others read the file into values and wrote the values back, so everything that isn't a value was lost. Removing a key also moved the last key into its place.
+- **Fix:** new `yamlsplice.rs` writes again only the keys that changed and keeps every other line. It reads the result back, and writes the whole file as before if it doesn't hold exactly the same values (a file with anchors, say). Used by `config.rs`, `config_edit.rs`, `projects_crud.rs` and `jobs.rs`. Keys are now removed without reordering (`codex_choice.rs`, `claude_account_pin.rs`, `gitautopull.rs`, `config_edit.rs`).
+- **Before and after:** before, the three comments were gone after picking an account. After, the file gains the one `codexAccount` line and every other line is as it was; picking Main login again gives back exactly the original file.
+- **Checks:** new tests in `yamlsplice_tests.rs`.
+
+### 2. The Codex menu marks nothing after the account is removed (fixed)
+
+- **Symptom:** remove a Codex account a project uses, and that project's Codex menu marks no account. It doesn't say which login the project uses now. The phone apps had the same gap in both account menus.
+- **Repro:** pick an account for a project, remove it in Settings › Accounts & usage, open the project's Codex account menu.
+- **Cause:** the menu drew only the accounts that exist, and the project still names the removed one.
+- **Fix:** a "Removed account · uses main login" row, as the Claude menu has (`CodexAccountMenuList.tsx`, `CodexAccountSubmenu.tsx`). On iPhone and Android a checked "Removed account" row in the Claude and Codex menus (`CodexAccountMenu`, `ClaudeAccountMenu` and their models).
+- **Before and after:** before, no row had a tick. After, the menu shows "Removed account · uses main login", and picking Main login clears the leftover from the config.
+- **Checks:** new tests in `CodexAccountSubmenu.test.tsx`, `CodexAccountsTest.kt`, `CodexAccountMenuTest.kt`, `ClaudeAccountMenuTest.kt`, `UsageRowFoldTests.swift`. The phone menus were checked by tests only, not on screen.
+
+### 3. Saving a file from a note replaces your file of the same name (fixed)
+
+- **Symptom:** saving a note's `first.txt` into a folder that has a `first.txt` replaces it, with no question and no hint.
+- **Repro:** attach a file to a note, click it, pick a folder that holds a file with that name.
+- **Cause:** the dialog asks for a folder only, so macOS has no reason to ask, and `notes_cmds.rs` wrote straight to that name.
+- **Fix:** it creates a new file and never replaces one: `first 2.txt`, then `first 3.txt` (`notes_cmds.rs`, `create_beside`). The message names the file it made.
+- **Before and after:** before, my own `first.txt` was replaced. After, it still says "my own file, written earlier" and the note's file is beside it as `first 2.txt`.
+- **Checks:** new test in `notes_cmds.rs`.
+
+### 4. A file added while a note is sending is lost (fixed)
+
+- **Symptom:** a big file takes seconds to send (24 MB took 4 to 5 s here). A file dropped, or words typed, in that time vanish when the note lands.
+- **Repro:** drop a 24 MB file into a note, Send, and drop another before the note shows up.
+- **Cause:** once the note was saved, `NotesView.tsx` and `NotesComposer.tsx` emptied the whole box.
+- **Fix:** they take out only what was sent. The iPhone app already did.
+- **Before and after:** before, the box was empty once the first file was sent. After, `logo.png`, dropped while a 24 MB file was sending, is still there.
+- **Checks:** new test in `NotesView.test.tsx`.
+
+### 5. Restoring the wrong key backup locks the right one out (fixed)
+
+- **Symptom:** on a computer whose notes key is missing, Restore accepts a backup from another computer and says "Vault key imported". The notes still don't open, and the right backup is then refused: "local keychain holds a different vault key".
+- **Repro:** two key backups with the same password, one from another computer. Remove the key, relaunch, restore the wrong one in Settings › Backup & transfer, then the right one.
+- **Cause:** `vault::import_key` never tried the key on the notes, and never replaces a stored key.
+- **Fix:** the key must open at least one of the notes here, if there are any; otherwise nothing is stored and lpm says the backup is for other notes (`vault.rs`, new `notes_store/keyfit.rs`). The Restore dialog also described its two steps in the wrong order (`BackupPane.tsx`).
+- **Before and after:** before, the wrong backup was accepted and the right one refused. After, the wrong one is refused with the reason and no key is written; the right one then gives "Vault key imported", the same key as at first, and the notes open. This is also the first time Restore was tested through the real file dialogs.
+- **Checks:** new test in `keyfit.rs`.
+
+### 6. Enter and Escape act while an input method has them (fixed)
+
+- **Symptom:** typing Japanese, Chinese or Korean, the Enter that picks a word sends the half-written note, renames an account to half a name, or opens a skill from the Agent setup filter. The Escape that closes the word list throws a Memory edit away or empties the filter.
+- **Repro:** with a Japanese input source, type a word in Notes and press Enter to pick it. In Memory › Edit, press Escape with the word list open.
+- **Cause:** these fields didn't check `isImeComposing`, as the message box does.
+- **Fix:** the check in `NotesComposer.tsx`, `NoteRow.tsx`, `NotesSearchBar.tsx`, `RenameInput.tsx`, `MemoryEditor.tsx`, `ComposerMemoryButton.tsx`, `StatusLineSegmentPopover.tsx`, `InlineNameEditor.tsx` (account and template names) and `toolkit/ToolkitView.tsx`.
+- **Before and after:** before, Enter sent the half-typed note, renamed the account or opened a skill, and Escape closed the Memory edit or emptied the filter. After, none of that happens in Notes (new note, edit, search, chat rename), Memory, account names and the Agent setup filter, and a plain Enter or Escape still works in each.
+- **Checks:** new `imeFields.test.tsx` and `toolkit/ToolkitView.test.tsx`, and a test in `NotesView.test.tsx`. The test runs send the same key events an input method causes; the Mac's input source was not changed.
+
+### 7. The status line shows a wrong folder (fixed)
+
+- **Symptom:** in `/Users/ada-work/shop`, with the home folder `/Users/ada`, the line says `~-work/shop`. On Windows, `C:\Users\new\team` is broken over two lines and loses letters.
+- **Repro:** a status line with the path item, in a folder whose name starts like the home folder's; the script's output for a Windows folder.
+- **Cause:** the script compared the first letters only, and its final `printf '%b'` read `\n` and `\t` in the folder as a new line and a tab.
+- **Fix:** only the home folder and what is inside it become `~`, and backslashes are doubled before printing (`claude_statusline/script.rs`). Lines already in use get the new script at the next start.
+- **Before and after:** before, `~-work/shop`, and the Windows folder on two lines. After, all five lines (four ready-made, one custom) were run for seven folders each, and every folder is right.
+- **Checks:** new test in `claude_statusline/tests.rs`. The Windows folder was run through the script on this Mac, not on Windows.
+
+### 8. Agent setup misses instruction files (fixed)
+
+- **Symptom:** Agent setup doesn't list `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/rules/`, the instruction files of folders above the project, or `AGENTS.override.md`, so its estimate of what is read each time is too low.
+- **Repro:** add those files to a project and press ⌘⇧K.
+- **Cause:** `agent_caps/scan.rs` looked for one file name in the project and one in the home folder.
+- **Fix:** new `agent_caps/instructions.rs` looks where Claude Code and Codex do. A rule that names `paths` is marked "read with matching files" and isn't counted up front; an `AGENTS.md` beside an override is shown as shadowed (`toolkit.ts`, `toolkitRowText.ts`). For an SSH project the project's own folder and the home folder are covered (`agent_caps/remote.rs`), the folders above it are not.
+- **Before and after:** before, two of the project's five instruction files were listed. After, all seven that count are there (five in the project, two in the home folder).
+- **Checks:** new tests in `instructions.rs`, `toolkit.test.ts`, `toolkitRowText.test.ts`. The SSH scan's script was run by hand on sample folders.
+
+### 9. Accents are cut out of names, and Create can be off without a reason (fixed)
+
+- **Symptom:** a Memory session titled "Über Café" gets the short name `ber-caf`. Skill names and suggested `/names` did the same. A title in Japanese, Chinese, Russian and so on left Create greyed out with no reason. Both were on round 2's list of smaller notes.
+- **Repro:** Memory › New session, type "Über Café", then a Japanese title.
+- **Cause:** every character outside a to z was dropped.
+- **Fix:** accented Latin letters become the plain ones, as the branch names lpm makes from issues do (new `plainLetters.ts` and `memorySlug.ts`, used by `MemoryView.tsx`, `MemoryRenameDialog.tsx`, `toolkitSkill.ts` and `commands/skillNames.ts`). With nothing usable in the title, the form says "The short name needs a letter from a to z or a number." The iPhone and Android apps do the same (`MemoryTypes.swift`, `MemoryCreateSheet.swift`, `WireMemory.kt`, `MemoryCreateSheet.kt`). Sessions that exist keep their names.
+- **Before and after:** before, shown by a test on the unfixed rule (`ber-caf`), not in the app. After, in the app, "Über Café — launch" makes `uber-cafe-launch.md`, "Smørrebrød Straße" shows `smorrebrod-strasse.md`, and a Japanese title shows the reason, in New session and in Rename.
+- **Checks:** new `plainLetters.test.ts`, `MemorySlugTests.swift`, and cases in `WireSessionTest.kt` and `MemoryCreateSheetTest.kt`. The phone screens were checked by tests only.
+
+## Checks
+
+- **Desktop frontend:** `npx vitest run`: 9,423 tests in 1,208 files, all passed. `npx tsc --noEmit`: clean.
+- **Desktop Rust:** `cargo test --lib`: 5,369 passed, 43 ignored, 2 failed, both in files this work doesn't touch. `runcancel` fails on the second Mac because its shell setup prints codes in front of the text the test waits for; with an empty shell setup it passes. `pageserver` frees a port and expects nobody to take it, which can go wrong with thousands of tests beside it; alone it passed 5 of 5.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true`: passed.
+- **iPhone:** the whole suite on an iPhone Duo simulator: 707 of 708 passed. The one that failed, `ConversationPinLandingTests` (scrolling in the chat, not touched here), passed 3 of 3 when repeated.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu`: passed, on this Mac. Its one warning, an unused method in `ci_watch.rs`, is not from this work.
+- **Headless Linux check:** skipped. Another area held the Linux VM the whole time. The Rust changes add no code for one platform only, and the headless build shares them.
+- The builds and suites ran on the second Mac, as this one was short of memory.
+
+## Open issues (your call)
+
+- Someone who already restored a wrong key with an older version still gets the "different vault key" message, and has to remove the key by hand first, as the dialog says. Replacing a stored key could break the notes of another Mac that shares it, so it was left alone.
+- Many other text fields in the app don't check for an input method either. Only this area's were changed.
+- The code marks Agent setup as going away in a later release. If that is soon, the fix for issue 8 (the new `instructions.rs` and the SSH scan) may not be worth merging.
+- Applying a status line sorts the keys of `~/.claude/settings.json` in a new order. Nothing is lost.
+- From round 2, unchanged: a Memory save that clashes with an agent's drops what you typed; a note's draft isn't kept when its tab closes; attachment names aren't searched; a memory file that isn't UTF-8 isn't listed.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needed a commit.
+
+## Not testable here
+
+- A real sign-in to Claude or Codex, and real usage limits: the brief rules out the real accounts. The stand-ins cover the folder, the account and the session that lpm hands over.
+- The macOS Keychain: a test app keeps its key in a file in its own data folder. The restore logic is the same for both.
+- A real Windows computer, and a real input method (see issues 6 and 7).
+
+## One slip
+
+While testing "delete to the Trash", one sample skill folder, `sync-prices`, went to the real Trash of this Mac instead of the sandbox's. It holds only sample text and can be deleted if it is still there. After that the test apps used a stand-in Trash.
+
+## Cleanup
+
+Both test apps are quit and unregistered, the dev server is stopped, the sandbox, sample files, test simulators and the test app's caches are deleted, and every lock is released. The unfinished videos were deleted. The eight "before" recordings are kept.
+
+# Feature QA, round 3 (2026-12-24): Automations & usage
+
+Area `automations`, on `main` at `bbab098f1`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude`, `codex`, `gemini`, `opencode` and `gh`, for Telegram and for Linear. No real agent, account, bot, repository or issue tracker was used. The fixes are uncommitted in the duplicate.
+
+## Results per feature (12)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Scheduled automations | Daily, chosen weekdays, several times a day, N random runs in a window, random weekdays, days of the month, once on a date, gaps from 5 minutes to 90 minutes and random bands, cron lines; agent prompts, commands and saved actions; the 0 to 5 minute hold; runs missed while lpm was closed; a run that outlives a relaunch; the days the clocks change, in five time zones; fish as the login shell; how the list, the editor, the CLI and both phone apps word a schedule | Works; issues 1 to 10, 13, 14, 17, 21 and 22 |
+| Token usage stats | Totals, input, cache, output and reasoning, cost, projects, sessions, models and tools, every range, against totals worked out separately from the same made-up logs | Works; issues 15 and 16 |
+| Plan limit meters | Claude's one-click opt-in and what it writes, both windows from 3 to 100%, "will last", "on pace", "too fast", "limit reached", a window that reset, the reset reminder over a relaunch, the sidebar meter; Codex with several accounts, two of them on one plan, one per project, one removed | Works; issue 9 |
+| Started by an event | Service crash (any, one service, once a day), agent finished (own project, another one), pull request opened (two at once, a draft, a stranger's), review with a branch filter, issue labeled and assigned, a Linear label and team; a title holding shell code | Works. CI and email: see below |
+| Work in a fresh copy | Copy and worktree, waiting while the last copy is there, going on once it's gone, removing a job with its copies | Works; issue 20 |
+| Only when there's work | A check that finds work, finds none, is killed, isn't installed, or ends in a comment; checks after the run that pass and fail, the failed-check card and "Send to Claude" | Works; issues 8, 18 and 19 |
+| Reply to a run | A reply resumes the same session with the same access | Works |
+| Run now, stop, or pause | Live output, the timer, Stop, on and off from the app and the CLI, for one project and for several | Works; issues 1, 11 and 22 |
+| Week view and unread results | The board, the next 24 hours, the Running mark, unread marks, Mark all read | Works; issues 2, 4, 6, 10, 12, 13 and 14 |
+| Results in Telegram | Linking, results, escaping, a long report in parts, questions answered with a button, Telegram answering with an error or not at all, a second Mac | Works; issue 19 |
+| Agent, model, and access per job | The flags all four agents get, read-only access, OpenCode refusing it, a Codex account per project | Works |
+| Many projects, or none | A job in three projects, in none, switched off for one | Works |
+
+## Issues (22 found, 22 fixed)
+
+No video, at the user's request. Each issue was reproduced on the unfixed code first, in the test app unless it says otherwise, and the same steps were repeated on the fixed build.
+
+### 1. A run that comes due during another starts right after it (fixed)
+
+- **Symptom:** the app says "Only one run of a job goes at a time; a run due during it is skipped", but the skipped run started as soon as the first one ended.
+- **Repro:** a job at two times five minutes apart whose run takes seven minutes.
+- **Cause:** `jobs.rs` recorded the skip and left the job due, so the next look at the schedule started it.
+- **Fix:** the schedule counts on from a skipped run (`jobs.rs`, `scheduleFrom`).
+- **Before and after:** before, the second run started within a minute of the first one's end. After, the skip is noted once and the job waits for its next time, both with set times and with "every 5 minutes".
+
+### 2. "Next 24 hours" keeps listing a window that already had its run (fixed)
+
+- **Symptom:** a job with a random time between 14:00 and 18:00 that ran at 14:20 stayed at the top as due, until 18:00.
+- **Cause:** `jobsOccurrences.ts` only looked at whether the window was still open.
+- **Fix:** it goes by the job's real next run (`jobsOccurrences.ts`, `ScheduleAgenda.tsx`).
+- **Checks:** new `jobsUpcomingRun.test.ts`.
+
+### 3. The editor's "First run" skips a window that is open now (fixed)
+
+- **Symptom:** make a job for "between 14:00 and 18:00" at 15:00 and the editor says it first runs tomorrow. It runs today.
+- **Cause:** `jobsFirstRun.ts` only looked at windows that hadn't started.
+- **Fix:** an open window counts, as "Earliest run today before 18:00", unless the job being edited already had its run in it (`jobsFirstRun.ts`, `NextRunsPreview.tsx`, and the saved job handed down through `JobEditorModal.tsx`, `JobEditorFooter.tsx` and `JobFrequencyCard.tsx`).
+- **Checks:** new cases in `jobsFirstRun.test.ts`.
+
+### 4. A run due now reads as tomorrow's (fixed)
+
+- **Symptom:** daily jobs start up to five minutes after their time. In those minutes the row said "Next run Tomorrow 09:00", and the week board "Was due, no run recorded".
+- **Cause:** the next run was worked out from the clock, not from what the job still had to do.
+- **Fix:** new `jobs/upcoming.rs` names the run that is owed. The row says "In a moment"; so do both phone apps, which would have said "30 seconds ago" (`AutomationFormat.swift`, `AutomationDetailRows.swift`, `AutomationClock.kt`, `AutomationStatus.kt`). The board leaves a held run alone (`jobsOccurrences.ts`).
+- **Checks:** new `upcoming_tests.rs`, cases in `AutomationFormatTest.kt` and `AutomationScheduleTests.swift`.
+
+### 5. Schedules lose part of what they say (fixed)
+
+- **Symptom:** `lpm automations list` showed "daily at 09:00" for a window from 09:00 to 17:00, for three runs a day and for two random days a week, and only one end of a random gap. "Every 90 minutes" read as "every 1h" in the CLI, "Every 2 hours" in the app and "Every hour" on both phones.
+- **Cause:** the CLI's wording knew only the plain schedules, and all four rounded gaps to hours.
+- **Fix:** `cli/src/job.rs` (0.78.2), `jobsFormat.ts`, `AutomationFormat.swift`, `AutomationSchedule.kt`. Now "3x daily at 09:00-17:00", "2 random of mon,tue weekly at 09:00", "every 4h-8h", "every 90m".
+- **Checks:** new tests in all four.
+
+### 6. The week board shifts a day where midnight is skipped (fixed)
+
+- **Symptom:** where the clocks go forward at midnight (Cairo, Santiago, Beirut), the board's days after the change showed the runs of the day before.
+- **Repro:** the demo app in Cairo's time zone, in the week of the change.
+- **Cause:** `scheduleBoard.ts` stepped from one midnight to the next; a day without one threw off the rest.
+- **Fix:** each day's start is worked out by itself.
+- **Checks:** new `scheduleBoardDst.test.ts`; the board read in five time zones, before and after.
+
+### 7. With fish as the login shell, every run fails (fixed)
+
+- **Symptom:** every command, check and agent run ends as "Problem during the run", with nothing said. Round 1 suspected this but had no fish to try.
+- **Repro:** start lpm with fish 4.10 as the shell and press Run now.
+- **Cause:** lpm wraps the command in `( … )` and reads `$?`. fish has neither.
+- **Fix:** new `jobs/shellline.rs`: fish hands the line to `/bin/sh`, with fish's own PATH and settings kept (`jobs/exitcode.rs`, `jobs.rs`).
+- **Before and after:** before, five jobs of five kinds failed. After, all five finish, accents and line breaks included.
+- **Checks:** new `shellline_tests.rs`.
+
+### 8. A command that ends in a comment never runs (fixed)
+
+- **Symptom:** `npm test # nightly` fails at once, in a job, in a check and in a check after the run.
+- **Cause:** the closing bracket lpm adds landed inside the comment.
+- **Fix:** it goes on its own line (`jobs/shellline.rs`).
+
+### 9. Codex's meter stays empty until a relaunch (fixed)
+
+- **Symptom:** if Codex had never been used when lpm started, its plan usage didn't show up after the first conversation.
+- **Cause:** lpm watches Codex's `sessions` folder, and gave up when there wasn't one yet.
+- **Fix:** a login without the folder is looked at again when Codex says something and when the meters are read (`agent_limits_codex.rs`, `agent_limits.rs`, `socketsrv.rs`). No polling.
+- **Before and after:** before, nothing until a relaunch, twice. After, 18% and 47% within four seconds.
+
+### 10. One busy job fills "Next 24 hours" (fixed)
+
+- **Symptom:** a job every 5 minutes took all 25 lines of the list. Jobs due that evening weren't on it.
+- **Fix:** a job that runs more often than the list has room for takes one line: "× 288 · Every 5 minutes" (`scheduleBoard.ts`, `ScheduleAgenda.tsx`).
+
+### 11. A job's own run is logged as "Other automations were running" (fixed)
+
+- **Symptom:** a run due during the job's own run, with the limit of three reached, was put down to other automations and tried again every minute.
+- **Fix:** it is skipped like any run due during another (`jobs.rs`).
+
+### 12. The week board warns about doubled keys (fixed)
+
+- **Symptom:** React warnings, and rows that could be drawn twice, for a job with two runs in one slot.
+- **Fix:** `ScheduleWeekView.tsx`, `ScheduleUnscheduled.tsx`.
+
+### 13. Run now crosses off a run that is still to come (fixed)
+
+- **Symptom:** press Run now at 08:50 and the board shows the 09:00 run as done.
+- **Fix:** a run belongs to the slot it started in (`jobsOccurrences.ts`).
+
+### 14. A window's run shows at the window's start (fixed)
+
+- **Symptom:** a run at 16:20 in a window from 14:00 stood on the board as 14:00.
+- **Fix:** it stands at the time it ran (`jobsOccurrences.ts`).
+
+### 15. Stats count models wrong (fixed)
+
+- **Symptom:** "2 models" for five. Only each session's main model was counted.
+- **Fix:** `statsDerive.ts`, `StatsView.tsx`, and the same on both phones (`StatsFormat.swift`, `StatsFormat.kt`).
+
+### 16. "Read from cache" counts what was written to it (fixed)
+
+- **Symptom:** the share read from cache was too high (63% is right for the sample logs).
+- **Fix:** only reads count, in the app and on both phones (same files as issue 15).
+
+### 17. Runs stop on a day without a midnight (fixed)
+
+- **Symptom:** on the day the clocks skip midnight, the schedule's log says "could not resolve local date", and that day's runs aren't found.
+- **Fix:** the day then starts at its first real moment (`localday.rs`).
+- **Checks:** the Rust tests of the scheduler, also run as if in Cairo. Shown by tests, not in the app.
+
+### 18. Run now says "Found work" for a job that looks for none (fixed)
+
+- **Symptom:** the open point of round 2: start a job without a check by hand, and a "Found work" message comes before "Finished".
+- **Fix:** only a job with a check says it (`jobs.rs`). The same goes for the Mac's own notification at the start of a scheduled run, which said "Automation found work". The phones' "Started" notification says "Automation started" and still comes (`remote.rs`).
+- **Checks:** new test in `remote.rs`. The push itself was not sent.
+
+### 19. A run whose checks failed is announced as a success (fixed)
+
+- **Symptom:** a green "Finished" message in the app and "✅ … is done." in Telegram for a run whose own check command said no. Only the run's page told.
+- **Fix:** the app says "Finished, but its checks failed" with Retry, and Telegram marks it ⚠️ (`jobs.rs`, `jobResultToast.ts`, `useAppEvents.ts`).
+- **Checks:** new `jobResultToast.test.ts`.
+
+### 20. Jobs waiting for their copy keep others from running (fixed)
+
+- **Symptom:** three jobs that wait for you to remove their last copy, and the next job due is put off every minute with "Other automations were already running", though none is.
+- **Repro:** three jobs every 5 minutes, each in a fresh copy that is left there, and any other job.
+- **Cause:** a waiting job stayed due and took one of the three places for an instant on every look, just when the next job was considered.
+- **Fix:** it takes no place (`jobs.rs`).
+- **Before and after:** before, a job due was put off 13 times in a row. After, with four jobs waiting, a job ran at its time.
+
+### 21. A saved action's result is thrown away (fixed)
+
+- **Symptom:** a job that runs a saved action in the background says "Found work, running" in green for good, also when the action failed. What it printed and how long it took are nowhere.
+- **Repro:** a saved action of type background that ends with `exit 3`, and a job that runs it.
+- **Cause:** `jobs.rs` started the action and dropped its result.
+- **Fix:** new `jobs/action_run.rs` follows the action to its end and records it like a command: finished, failed or stopped, with its output and duration.
+- **Before and after:** before, green "Found work". After, "Hit a problem" with what it printed and Retry; one that works says "Finished".
+- **Checks:** new `action_run_tests.rs`.
+
+### 22. Two runs of a saved action at once, and Stop does nothing (fixed)
+
+- **Symptom:** a background action started by a job isn't counted as that job's run, so a second one starts on top of it, and Stop answers "isn't running".
+- **Repro:** a background action that takes 12 seconds; start its job twice, then stop it.
+- **Cause and fix:** as issue 21. The job shows Running with its output, a second start is skipped, Stop ends the action, and removing the job does too. As before, an action has no time limit and takes none of the places the limit of three runs at once counts.
+- **Before and after:** before, both runs wrote "start" three seconds apart. After, the second is logged as skipped, and Stop records "Stopped, 4s", also from a paired Mac.
+
+## Checks
+
+- **App screens:** the whole frontend suite passes (9,461 tests), and so does the type check.
+- **App core (Rust):** the whole suite, on a second Mac: 5,383 passed, 5 failed. Two of the five were my own new tests, whose expected text was wrong; they are corrected and pass. The other three are in files this work didn't touch: `runcancel.rs` and `peertunnel.rs` pass on this Mac, and `a_server_is_down_only_while_nothing_listens` in `pageserver.rs` fails on both, every time (not looked into). After the correction only the automations tests and these three were run again, not the whole suite.
+- **CLI:** 411 tests pass. Version 0.78.2.
+- **Windows and headless Linux:** `cargo check` passes for both.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true` passes.
+- **iPhone:** the app and its tests build. The four new tests pass, run on the Mac against the app's own formatting code. The rest of the iPhone suite was not run: another session held the simulator all afternoon.
+- **Final build in the test app:** a job without a check shows only "Finished", a failing action shows its error, and quitting during an action leaves "The app closed before this run finished." in its log.
+
+## Open issues (your call)
+
+- **After its page reloads, lpm can keep thinking its window isn't ready (not reproduced, not fixed).** Another session saw it in the installed 0.8.1: the page had been replaced while the Mac was short of memory, the window worked, and `lpm status --json` still said `"windowReady": false` half an hour later. In that state `lpm run` refuses to open a tab, and an automation that opens one waits.
+  - **Tried, on the test app only:** the page ended 83 times: once, twice in a row, with the page or the app held still for up to 3 seconds, and with WebKit's network and graphics processes ended too, in a dev build and in one with its page built in. The window was ready again within 11 seconds every time, on a busy Mac.
+  - **What the code says:** the page reports itself ready once, with a single call (`DrainPendingJobTasks` in `useAppEvents.ts`) whose error is dropped. If that call is lost, nothing repeats it until the next reload. What would lose it is unknown.
+  - **Suggestion:** repeat the call until lpm answers, and report the error.
+- A saved action that opens a terminal still reads "Found work, running" after it ended: lpm doesn't follow a terminal back to the job. The words are odd for a job without a check.
+- A saved action with "Ask before running" runs unasked from a job. Nobody may be there to answer, so this may be meant.
+- When Telegram says it is getting too many messages, lpm tells you and doesn't try again.
+- Issues assigned to you in the first two minutes after a job starts listening count as already there.
+- A run once on a date that has passed is accepted without a word.
+- From round 2, unchanged: jobs in a project's `.lpm.yml` are noticed within a minute, not at once.
+- With an hourly cron line, the hour that comes twice when the clocks go back gets one run.
+
+## Blocked by the no-commit rule
+
+- "CI fails" as a trigger needs a push from this computer. Its unit tests pass; the picker, the branch filter and the wording were checked in the app.
+
+## Not testable here
+
+- Email as a trigger: it needs a real Gmail account.
+- Real plan limits, bots, repositories and trackers: stand-ins only.
+- System notifications on screen: the test app sends none that can be read back.
+
+## Cleanup
+
+Both test apps and the stand-in servers are stopped. The test folders, sample projects and build output are deleted, and the Linux VM is cleaned and stopped.
+
+---
+
+# Feature QA, round 3 (2026-12-24): Review, Git & files
+
+Tested in a separate duplicate on top of `6dd89b834`, with the duplicate's own test build, sample repositories
+(small public ones cloned into a sandbox, each with a local bare copy as `origin`) and stand-ins for `gh`, `glab` and
+the agent CLIs. The user asked for fixes only, so this round has no videos. "Before" is the unfixed build or the
+unfixed interface, "after" is the same steps on the fixed one. Paths under `src-tauri/` and `src/` are in
+`desktop/frontend/`. All fixes are uncommitted.
+
+A second test copy, paired with the first over the loopback address, stood in for another computer. On its projects the
+footer, Commit with its secret check and Split, Review with a picture, discard and undo, a real conflict, video preview
+and a synced copy were tried too.
+
+## Features tested (20)
+
+| # | Feature | What was tried | Result |
+|---|---|---|---|
+| 1 | Review every change | Uncommitted, Last turn and Branch; split and unified; renames, deletes, untracked, binary, images (changed, renamed, new, deleted), non-English names, a symlink, a 200,000-line file, permission-only changes, "Viewed" | Issues 2, 10, 13, 21 |
+| 2 | AI commit messages | Generate for ticked files only, the repository's own rules, a bad and an empty reply, the AI menu, Split into Commits up to the last click | Issues 22, 23 |
+| 3 | Auto Create PR | The dialog, what it says on the default branch, a run stopped by an empty AI answer: no branch and no commit made | Issues 18, 22 |
+| 4 | Commit dialog | Whole files, folders, single changes in a file (no newline at the end, CRLF, renames, non-English names), secret check, drafts, hook output, short windows | Issues 1, 3, 5 |
+| 5 | Pull request dialog | Commit list, base picker, AI title, reviewers' states, missing `gh`; up to Create PR | Issues 16, 24, 25 |
+| 6 | PR status in the footer | Open, draft, failing, review required, conflicts, no PR, GitLab | Passed |
+| 7 | CI checks in the footer | Running, failing, passed, menu, failed log | Issue 7 |
+| 8 | CI alerts | A planted "pushed" line and a failing answer: the alert came after about a minute with Fix and Open | Passed |
+| 9 | Keep fixing until green | Turned on with a failing check and a stand-in agent: its tab opened with the failure and "round 1 of 3", the menu showed the round, Stop ended it. Later rounds need a push | Passed as far as tested |
+| 10 | GitHub and GitLab | The same card for a GitLab merge request: pipeline jobs, a manual job, approvals, discussions | Issue 15 |
+| 11 | Merge pull requests | Card, blocked states, merge when checks pass, stacks, submitting a review and a refused one; up to Merge | Issue 14 |
+| 12 | Branch switcher | Search, switch (the PR and its checks followed), create, uncommitted files, PR labels | Passed (issue 26 in the website demo) |
+| 13 | Merge with AI conflict help | A real conflict: open at its line, use ours or theirs, resolve with AI, up to Continue merge | Issues 17, 20 |
+| 14 | Sync, publish, pull, push | Pull and fetch against the local copies; push and publish up to the click | Issue 4 |
+| 15 | Your rules for AI git text | Repository rules, project and app instructions in what is sent to the AI | Passed |
+| 16 | Git from the sidebar | Every item of the menu, discard all with Undo | Issues 8, 9 |
+| 17 | Files tab | ⌘⇧E, ⌘P, tree, filter, opening files | Issues 27, 29 |
+| 18 | Markdown, image, and video preview | Headings, links between files, front matter, images, video | Issues 11, 12 |
+| 19 | Open at the exact line | Conflicts and paths with a line in lpm's viewer; editors only in code and tests | Passed as far as tested |
+| 20 | Always current | Edits, a resolved and a returning conflict, new files and a branch switch made outside lpm, in the open project, in one you left and on a paired computer | Issues 19, 27, 28 |
+
+## Issues fixed
+
+### 1. The Commit button is cut off in a window of the default size
+- **Repro:** open Commit with about ten changed files in a 960 × 640 window.
+- **Cause:** the file list and the panels under it could not shrink, so they pushed the buttons out of the dialog.
+- **Fix:** `src/components/CommitModal.tsx`: one scrolling part, with the buttons always below it.
+- **Before / after:** the button ended at 632 px in a dialog ending at 576 px; now at 563 px, and it also fits a 500 px high window.
+
+### 2. Opening a big file's diff freezes the window
+- **Repro:** in Commit, open the diff of a new file with 10,000 lines.
+- **Cause:** every line became an element and was colored at once.
+- **Fix:** `DiffViewer.tsx`, `CommitPartsDiff.tsx`, new `DiffRowList.tsx`, `DiffLongRowList.tsx`, `DiffHunkLine.tsx`, `diffRows.ts`, `syntaxTokens.ts`: long diffs draw only the lines in view.
+- **Before / after:** 9.2 s frozen; now 0.3 s. A 60,000-line file goes from 160,744 elements to about 910.
+
+### 3. The secret check misses files with non-English names
+- **Repro:** put a GitHub token in `ключ.ts` and commit it.
+- **Cause:** Git quotes such names in a diff, and the check used the quoted text as the file name.
+- **Fix:** `src-tauri/src/secretscan.rs`, `git.rs`; new test.
+- **Before / after:** no warning; now "GitHub token ключ.ts:1", with Leave file out and Ignore line.
+
+### 4. Sync offers only Retry when local edits stop the pull
+- **Repro:** edit a file that the incoming commits also change, press Sync in the footer.
+- **Cause:** Sync treated every failure alike and didn't refresh, unlike Pull.
+- **Fix:** `src/components/BranchSwitcher.tsx`; new `BranchSwitcher.sync.test.tsx`. Sync now offers the same way out as Pull, and refreshes.
+
+### 5. A symlink is counted with its target's lines
+- **Repro:** add a symlink to a long file and look at its line count in Commit.
+- **Fix:** `src-tauri/src/gitlines.rs`, new test. It now counts as one line, as in Git.
+
+### 6. The website says you can't commit part of a file
+- **Fix:** five texts in `website/` (features, git-terminal-for-mac, review-changes-in-terminal).
+
+### 7. The CI menu shows its title in capitals
+- **Fix:** `src/components/ChecksButton.tsx`. "CHECKS ON #42" is now "Checks on #42"; commit IDs and branch names keep their case.
+
+### 8. Discard in a repository without commits shows a raw Git error
+- **Fix:** `src-tauri/src/gitdiscards.rs`, new test. It now says: "There's no commit to go back to yet. Commit first, or delete the files you don't want."
+
+### 9. Discarding new files leaves their empty folders
+- **Fix:** `src-tauri/src/gitdiscards.rs`, `git.rs`, new test. Undo brings the folder back.
+
+### 10. A permission-only change shows an empty diff
+- **Repro:** `chmod +x` a file, open Review or its diff in Commit.
+- **Fix:** `diffRows.ts` ("Permissions changed from 644 to 755"), and in `src/components/review/` a "No lines changed" note. New test.
+
+### 11. A link to a heading in another Markdown file opens at the top
+- **Cause:** the heading was looked for before the other file had been drawn.
+- **Fix:** `src/components/files/markdownAnchor.ts`, `FilesMarkdownPreview.tsx`, new tests.
+
+### 12. Front matter shows as a heading in the Markdown preview
+- **Fix:** new `src/components/files/frontMatter.ts`: it is shown as a YAML block. New test.
+
+### 13. "Viewed" ticks drop and come back while an agent works
+- **Repro:** in Last turn, tick a file while the turn is still changing other files.
+- **Cause:** the marks were kept per saved copy of the turn, and every edit makes a new copy.
+- **Fix:** `src/components/files/useViewedFiles.ts`, new test.
+
+### 14. Merging can delete the wrong branch on GitHub
+- **Repro:** merge a pull request from a branch named `fix#12` with "Delete the branch" ticked.
+- **Cause:** the branch name went into the address unescaped, so everything after `#` was dropped: GitHub was asked to delete `fix`. Confirmed with the real `gh` against a local server.
+- **Fix:** `src-tauri/src/pull_request_merge.rs`, new test.
+
+### 15. Long pull request discussions show only the oldest 100 line comments
+- **Fix:** `src-tauri/src/pull_request_review.rs`, `gitlab_review.rs`: the newest 100 are read, for GitHub and GitLab.
+
+### 16. The pull request dialog lists other people's commits
+- **Repro:** let the local `master` fall behind `origin/master`, branch from the newer one, open Create PR.
+- **Cause:** the commit list and the AI title and description compared with the local copy of the base branch.
+- **Fix:** `src-tauri/src/git_branch_base.rs` (`pull_base`), `git.rs`, new test.
+- **Before / after:** 4 commits listed; now the 1 that GitHub would show. The AI title gets that one commit's diff only.
+
+### 17. Merge says "Merged" when there was nothing to merge
+- **Fix:** `src/components/MergeBranchDialog.tsx`: "feat/x already has everything in main".
+
+### 18. Auto Create PR says there are no changes when `main` has commits to push
+- **Fix:** `src/autoPR.ts`, new test: "Your 2 commits are on main itself. Create a branch for them first, then try again."
+
+### 19. A synced copy of a worktree learns about commits late
+- **Repro:** sync a worktree project from another computer, then commit in it there.
+- **Cause:** the other computer watched only the project's folder. A worktree keeps its commits in the main checkout's Git folder, so only the check every 60 s found them. A project reached through a symlinked folder never matched at all.
+- **Fix:** `src-tauri/src/gitwatchhost.rs`, using the helper that local projects already use. Two new tests.
+- **Before / after:** up to 60 s (from the code; not timed); now 2.3, 2.7 and 2.8 s in three tries, moving the commit with `git reset --soft`.
+
+### 20. Merge conflicts: broken buttons and a wrong label
+- **Symptom:** "Abort merge" and "Continue merge" break onto two lines when no agent CLI is installed. A file still says "used theirs" after its conflict came back and was solved another way.
+- **Fix:** `src/components/MergeConflictsPanel.tsx`, `src/hooks/useMergeConflicts.ts`, new test.
+
+### 21. The Last turn tooltip reads wrong
+- "What Claude Code’s turn, 13:41 changed" is now "What changed in Claude Code’s turn, 13:41". `src/components/files/ReviewScopeSwitch.tsx`
+
+### 22. Nothing happens when the AI sends back an empty answer
+- **Repro:** Generate with AI in Commit or Create PR, with an agent CLI that ends without an answer.
+- **Fix:** `CommitModal.tsx`, `PRModal.tsx`: "AI sent back no message. Try again." Auto Create PR and Auto Commit said "empty branch name" and "empty commit message"; they now use the same words (`src/autoPR.ts`, `src/autoCommit.ts`).
+
+### 23. Split into Commits offers "Commit anyway"
+- **Repro:** choose Split with a secret in one of the files. The button did the split, but its name said it would commit.
+- **Fix:** `src/hooks/useSecretCheck.ts`, `SecretFindingsPanel.tsx`: it says "Split anyway".
+
+### 24. The AI buttons in the pull request dialog are hidden at the default window size
+- **Cause:** the description box is 12 rows high in any window.
+- **Fix:** `src/components/PRModal.tsx`: the box shrinks in short windows. The buttons moved from 514–538 px, behind the footer, to 392–416 px, and the commit list fits too.
+
+### 25. The AI menu in the pull request dialog is cut off
+- **Symptom:** the menu opens upwards past the dialog's edge, and the Claude choices at its top can't be reached.
+- **Cause:** its height was limited by the window, not by the scrolling dialog around it.
+- **Fix:** `src/hooks/useMenuMaxHeight.ts`, new test. The menu stays inside and scrolls.
+
+### 26. Website demo: the sample pull request shows on every branch
+- **Fix:** `src/demo/commands/pullRequest.ts`.
+
+### 27. The Files tab is out of date when you come back to a project
+- **Repro:** open the Files tab in one project, switch to another, let something add or change files in the first, go back.
+- **Symptom:** the new files are missing from the tree, though the list of changes beside it has them.
+- **Cause:** only the project in front is watched. What changed meanwhile raised no event, and the Files tab didn't look again. The open file's text, its diff, search, the file index and History depend on the same events.
+- **Fix:** new `src/watchGaps.ts`, `src/hooks/useProjectWatcher.ts`, `useGitChanged.ts`: these views read again once the project is watched again. The pull request and CI lookups are left out, so switching projects makes no extra GitHub calls. New `useProjectWatcher.test.tsx`.
+- **Before / after:** a file added while away stayed missing; now the tree and the open file's text are current within 3 s of coming back.
+
+### 28. A paired project stops updating after its connection drops
+- **Repro:** open a project of a paired computer, let the connection drop and come back, edit a file there.
+- **Cause:** the other computer ends its watches with the connection, and nothing asked for them again.
+- **Fix:** `src/hooks/useProjectWatcher.ts`: it asks again once connected, and the views catch up. Same test file.
+- **Before / after:** the footer's count was unchanged 13 s after the edit; now it changes within 4 s.
+
+### 29. A worktree's `.git` file shows in the Files tree
+- **Cause:** the rule that hides Git's internals covered only a `.git` folder. In a worktree it is a file.
+- **Fix:** `src-tauri/src/file_browser.rs`, new test. Checked by that test only: the test app wasn't rebuilt for it.
+
+## Open issues (not fixed)
+
+- The Commit dialog doesn't say which project it is for, and stays on the first one when you pick another in the sidebar.
+- Undoing the discard of a staged rename brings all contents back, but as a new and a deleted file.
+- Review shows the text of a symlink's target instead of the link.
+- The line count of a new file over 4 MB is an estimate (200,000 lines showed as 134,545).
+- Auto Commit and Auto Create PR don't run the secret check that the Commit dialog runs. This may be on purpose.
+- A GitLab merge request shows its first 100 discussions only.
+- With Git's `diff.suppressBlankEmpty` or `diff.relative` turned on, the secret check can give a wrong line or path.
+- Paths without an extension (`src/Dockerfile:3`) are not links in a terminal.
+- "Pull with autostash" doesn't say that it rebases.
+- Your decision, unchanged since earlier rounds: renames in the phone's diff, zoom keys in the docked viewer, what cancelling Keep fixing does.
+
+## Blocked by the no-commit rule
+
+Tested up to the last click, then only by the existing unit tests: Commit, Commit and Push, Amend, Split's commits, undo
+of a commit, Continue merge, Push, Publish, the push half of Sync, Create PR, Auto Create PR from its first commit on,
+Merge, Merge when checks pass, and a full Keep fixing until green run.
+
+## Not tested, and why
+
+- Real GitHub and GitLab accounts: nothing may be sent out. Stand-ins answered instead.
+- Real agent runs: they cost the user's plan. Stand-ins wrote the texts and solved the conflict.
+- Opening a file in a real editor: that would open the user's own apps.
+
+## Checks
+
+- Frontend: `npx tsc --noEmit` is clean. The full `vitest` run passed 9,373 of 9,374 tests. The other one, `reviewSource.test.ts`, hit its 5 s limit while the Mac was short of memory; it uses none of the changed files and passed 3 times out of 3 on its own.
+- Rust: the full `cargo test --lib` run passed 5,349 of 5,350 tests. The other one, `a_real_service_comes_back_after_a_crash`, starts a real shell and depends on timing; it is in a module this round didn't change, and passed 5 times out of 5 on its own.
+- Windows: `cargo check` for `x86_64-pc-windows-gnu` passed.
+- Website: `tsc` clean, and `eslint` clean on the changed files.
+- Skipped: the headless Linux check. It needs the Linux VM, which another session was using throughout, and the headless build does compile the changed Rust files. Run it before a release.
+- `mobile/` and `cli/` weren't changed.
+
+## Cleanup
+
+The test copies and servers are stopped. Their data, the sample repositories, the frozen unfixed copy and the duplicate's
+`src-tauri/target` are deleted, and no lock is held. Two unusable black clips from before the videos were dropped are
+still in `~/Movies/lpm-qa/fq3-git`.
+
 # Feature QA, round 3 (2026-12-24): lpm Link on your phone
 
 Tested at `6dd89b834` in this duplicate: a debug build on a data folder of its own, seeded sample projects only, and

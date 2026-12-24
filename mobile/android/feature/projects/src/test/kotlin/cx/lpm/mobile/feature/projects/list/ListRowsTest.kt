@@ -85,6 +85,24 @@ class ListRowsTest {
     }
 
     @Test
+    fun `a shut folder holds its waiting agents' place in the list, unless it is an old one`() {
+        val waiting = StatusEntry("claude_code_1", "Waiting", 0, 500, "t1", 0, 0)
+        val state = ProjectsState(
+            projects = listOf(project("blog", statusEntries = listOf(waiting))),
+            groups = listOf(folder.copy(collapsed = true))
+        )
+        fun waiting(inputs: RowInputs) = state.listRows(inputs).flatMap { it.waiting }
+            .map { it.id to it.row }
+        val id = "p:blog/claude_code_1"
+        assertEquals(listOf(id to "g:g1"), waiting(RowInputs()))
+        assertEquals(
+            listOf(id to id),
+            waiting(RowInputs(expanded = mapOf("g1" to true)))
+        )
+        assertEquals(emptyList<Pair<String, String>>(), waiting(RowInputs(stale = true)))
+    }
+
+    @Test
     fun `a row carries its spinner, waiting actions, folder and agents`() {
         val waiting = StatusEntry("claude_code_1", "Waiting", 0, 500, "t1", 0, 0)
         val state = ProjectsState(

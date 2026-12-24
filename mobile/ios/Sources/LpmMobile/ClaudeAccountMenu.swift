@@ -50,6 +50,9 @@ struct ClaudeAccountMenu: View {
                     row(a.label, accounts.detail(a, usage: usage(a.id)), on: own.account == id)
                 }
             }
+            if accounts.isRemoved(own.account) {
+                Button {} label: { row(accounts.label(own.account ?? ""), "Uses main login", on: true) }
+            }
         }
         Section {
             Menu {

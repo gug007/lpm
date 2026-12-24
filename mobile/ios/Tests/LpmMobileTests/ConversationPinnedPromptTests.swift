@@ -13,17 +13,47 @@ final class ConversationPinnedPromptTests: XCTestCase {
 
     private lazy var rows = [prompt("p1"), reply("r1"), reply("r2"), prompt("p2"), reply("r3")]
 
-    func testPinsNothingWhileTheTopRowIsTheFirstOrAPrompt() {
-        XCTAssertNil(ConversationPinnedPrompt.prompt(rows, top: nil))
-        XCTAssertNil(ConversationPinnedPrompt.prompt(rows, top: "p1"))
-        // Going back to a pinned prompt brings it to the top: the one before doesn't pin.
-        XCTAssertNil(ConversationPinnedPrompt.prompt(rows, top: "p2"))
+    private func line(_ top: String?, always: Bool = false, passed: Bool = false) -> ConversationPromptLine? {
+        ConversationPromptLine.of(rows, top: top, always: always, passed: passed)
     }
 
-    func testPinsThePromptOfTheTurnAtTheTop() {
-        XCTAssertEqual(ConversationPinnedPrompt.prompt(rows, top: "r2")?.text, "Ask p1")
-        XCTAssertEqual(ConversationPinnedPrompt.prompt(rows, top: "r3")?.row, "p2")
-        XCTAssertNil(ConversationPinnedPrompt.prompt(rows, top: "gone"))
+    func testShowsNothingWhileTheFirstPromptIsTheTopRow() {
+        XCTAssertNil(line(nil))
+        XCTAssertNil(line("p1"))
+        XCTAssertNil(line("gone"))
+        XCTAssertNil(ConversationPromptLine.of([reply("r1")], top: "r1", always: true))
+    }
+
+    func testShowsThePromptOfTheTurnAtTheTopAlsoOnceItsBroughtThere() {
+        XCTAssertEqual(line("r2")?.prompt.text, "Ask p1")
+        XCTAssertEqual(line("p2")?.prompt.row, "p2")
+        XCTAssertEqual(line("r3")?.prompt.row, "p2")
+    }
+
+    func testIsThereFromTheStartWithPinsToHold() {
+        XCTAssertEqual(line(nil, always: true)?.prompt.row, "p1")
+        XCTAssertEqual(line("p1", always: true)?.prompt.row, "p1")
+        XCTAssertNil(line("p1", always: true)?.before)
+    }
+
+    func testStepsPastAFirstPromptWithOnlyItsDayOverIt() {
+        XCTAssertEqual(line(nil, always: true)?.after, "p2")
+        let dated = [ConversationRow.day(Date(), first: "p1")] + rows
+        XCTAssertEqual(ConversationPromptLine.of(dated, top: dated[0].id, always: true)?.after, "p2")
+        XCTAssertEqual(ConversationPromptLine.of([reply("r0")] + rows, top: "r0", always: true)?.after, "p1")
+    }
+
+    func testStepsBackToTheTurnsOwnPromptFirstThenToTheOneBefore() {
+        XCTAssertEqual(line("r3")?.before, "p2")
+        XCTAssertEqual(line("p2")?.before, "p1")
+        XCTAssertEqual(line("p2", passed: true)?.before, "p2")
+    }
+
+    func testStepsOnToTheNextPromptUntilTheLastOne() {
+        XCTAssertEqual(line("r1")?.after, "p2")
+        XCTAssertNil(line("r3")?.after)
+        XCTAssertEqual(line("r3")?.several, true)
+        XCTAssertEqual(ConversationPromptLine.of([prompt("p1"), reply("r1")], top: "r1")?.several, false)
     }
 
     func testSaysAPromptsOwnWordsOnOneLine() {

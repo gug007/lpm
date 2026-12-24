@@ -15,6 +15,8 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
+import cx.lpm.mobile.core.data.prefs.AppPreferences
+import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
 import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
@@ -36,6 +38,7 @@ import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.data.projects.setPinned
 import cx.lpm.mobile.core.data.projects.setProjectAbout
 import cx.lpm.mobile.core.data.projects.undoAgentArchive
+import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MachineVisit
 import cx.lpm.mobile.core.data.session.SessionAlerts
@@ -75,7 +78,8 @@ class ProjectsViewModel @Inject constructor(
     private val clock: Clock,
     private val device: ThisDevice,
     private val feeds: PairedMachineFeeds,
-    private val tips: TipsStore
+    private val tips: TipsStore,
+    private val prefs: AppPreferences
 ) : ViewModel() {
     private val projects: ProjectsStore = session.store()
     private val terminals: TerminalsStore = session.store()
@@ -103,13 +107,18 @@ class ProjectsViewModel @Inject constructor(
     private val listed: Flow<Pair<ProjectsState, AgentDialogState>> =
         combine(projects.state, dialogs.state, ::Pair)
 
+    private val askDockFolded: Flow<Boolean> = prefs.data
+        .map { prefs.bool(PreferenceKeys.PROJECT_ASK_DOCK_FOLDED) == true }
+        .distinctUntilChanged()
+
     private val extras: Flow<ListExtras> = combine(
         terminals.state,
         expanded,
         feeds.shownIds,
-        tips.closed
-    ) { t, open, shown, closed ->
-        ListExtras(t.terminalTitles, open, shown, closed)
+        tips.closed,
+        combine(askDockFolded, session.store<WaitingHeadsUp>().onScreen, ::Pair)
+    ) { t, open, shown, closed, (folded, onScreen) ->
+        ListExtras(t.terminalTitles, open, shown, closed, folded, onScreen)
     }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
@@ -149,7 +158,9 @@ class ProjectsViewModel @Inject constructor(
         val titles: Map<String, Map<String, String>>,
         val open: Map<String, Boolean>,
         val shownMachines: Set<String>,
-        val closedTips: Set<String>
+        val closedTips: Set<String>,
+        val askDockFolded: Boolean,
+        val terminalOnScreen: String?
     )
 
     private fun buildState(
@@ -219,7 +230,9 @@ class ProjectsViewModel @Inject constructor(
             duplicateProgress = p.duplicateProgress,
             workStatusMenu = p.workStatusMenu,
             pendingArchive = p.pendingAgentArchive,
-            dialogFeedback = asks.feedback
+            dialogFeedback = asks.feedback,
+            asks = rows.flatMap { it.waiting }.filter { it.terminal != extras.terminalOnScreen },
+            askDockFolded = extras.askDockFolded
         )
     }
 
@@ -283,6 +296,9 @@ class ProjectsViewModel @Inject constructor(
         text: String,
         approve: Boolean
     ) = dialogs.write(option, text, approve, read)
+
+    /** Keep the questions docked at the list's ends to one line, or show them whole. */
+    fun foldAskDock(folded: Boolean) = prefs.setBool(PreferenceKeys.PROJECT_ASK_DOCK_FOLDED, folded)
 
     /** Open one of the Mac's machines, or another saved here, in place of the live Mac. */
     fun switchToMachine(slug: String) {
