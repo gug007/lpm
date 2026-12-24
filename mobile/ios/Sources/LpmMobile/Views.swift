@@ -110,6 +110,9 @@ struct ContentView: View {
         .onAppear {
             AppLock.shared.sceneChanged(scenePhase)
             BuiltInTailscale.shared.foreground()
+            // An alert's button can start the app without showing it. The phase then
+            // starts as background and never changes to it.
+            if scenePhase == .background { model.setInForeground(false) }
             model.bootstrap()
             // Warm WebKit now so the first terminal opens without the ~2s cold start.
             TerminalWebPool.prewarm()
@@ -800,7 +803,7 @@ private struct FolderManagementModals: ViewModifier {
             ), presenting: newFolderForProject) { p in
                 TextField("Folder name", text: $folderNameText)
                 Button("Cancel", role: .cancel) {}
-                Button("Create & move") { model.moveProject(p, toFolder: folderNameText) }
+                Button("Create & move") { model.moveProject(p, toFolderNamed: folderNameText) }
             } message: { p in
                 Text("Move “\(p.label)” into a new folder.")
             }
@@ -902,7 +905,7 @@ private struct ProjectRowActions: ViewModifier {
         Menu {
             ForEach(model.groups) { folder in
                 if folder.id != currentFolderId {
-                    Button(folder.name) { model.moveProject(project, toFolder: folder.name) }
+                    Button(folder.name) { model.moveProject(project, to: folder) }
                 }
             }
             Button { newFolderForProject = project } label: {
@@ -910,7 +913,7 @@ private struct ProjectRowActions: ViewModifier {
             }
             if currentFolderId != nil {
                 Divider()
-                Button { model.moveProject(project, toFolder: nil) } label: {
+                Button { model.moveProject(project, to: nil) } label: {
                     Label("No folder", systemImage: "folder.badge.minus")
                 }
             }

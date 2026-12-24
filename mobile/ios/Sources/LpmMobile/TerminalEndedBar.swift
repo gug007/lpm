@@ -2,14 +2,15 @@ import SwiftUI
 
 /// In place of the composer once a terminal's process has ended: nothing typed
 /// here could reach it, so this says so and offers the two ways on, as the
-/// desktop's bar does. Restart shows only where the Mac can run it again.
+/// desktop's bar does. Restart shows only where the Mac can run it again, Close
+/// only for a tab the Mac would close.
 struct TerminalEndedBar: View {
     let label: String
     let ending: TerminalEnding
     let background: Color
     var scheme: ColorScheme = .dark
     var onRestart: (() -> Void)?
-    let onClose: () -> Void
+    var onClose: (() -> Void)?
 
     private var how: String {
         ending.gone ? "has ended" : "exited with code \(ending.code)"
@@ -37,11 +38,13 @@ struct TerminalEndedBar: View {
                     .buttonStyle(.bordered)
                     .disabled(ending.restarting)
                 }
-                Button(action: onClose) {
-                    Label("Close tab", systemImage: "xmark")
+                if let onClose {
+                    Button(action: onClose) {
+                        Label("Close tab", systemImage: "xmark")
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Color.primary.opacity(0.7))
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Color.primary.opacity(0.7))
                 Spacer(minLength: 0)
             }
             .font(.subheadline)

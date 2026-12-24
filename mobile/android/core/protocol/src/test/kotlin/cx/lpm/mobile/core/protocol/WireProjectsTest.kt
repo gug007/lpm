@@ -253,16 +253,21 @@ class WireProjectsTest {
             Wire.sidebarCreateFolder("Client Work")
         )
         assertFrame(
-            """{ "t": "sidebarRenameFolder", "name": "Client Work", "newName": "Clients" }""",
-            Wire.sidebarRenameFolder("Client Work", "Clients")
+            """{ "t": "sidebarRenameFolder", "id": "g1", "name": "Work", "newName": "Clients" }""",
+            Wire.sidebarRenameFolder("g1", "Work", "Clients")
         )
         assertFrame(
-            """{ "t": "sidebarDeleteFolder", "name": "Clients" }""",
-            Wire.sidebarDeleteFolder("Clients")
+            """{ "t": "sidebarDeleteFolder", "id": "g1", "name": "Clients" }""",
+            Wire.sidebarDeleteFolder("g1", "Clients")
         )
         assertFrame(
             """{ "t": "sidebarMoveProject", "project": "blog", "folder": "Clients" }""",
             Wire.sidebarMoveProject("blog", "Clients")
+        )
+        assertFrame(
+            """{ "t": "sidebarMoveProject", "project": "blog", "folder": "Clients",
+                "folderId": "g1" }""",
+            Wire.sidebarMoveProject("blog", "Clients", "g1")
         )
         assertFrame(
             """{ "t": "sidebarMoveProject", "project": "blog" }""",

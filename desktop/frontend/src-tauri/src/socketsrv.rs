@@ -1566,6 +1566,7 @@ fn cmd_clear_status(args: &[String], store: &StatusStore, app: &AppHandle) -> St
     }
     if crate::status::is_agent_key(&key) {
         store.note_report(project, &key);
+        crate::agent_checkpoint::gone(app, project, &key);
     }
     let cleared = if options.contains_key("live") {
         let unscheduled = store.end_schedule(&key);

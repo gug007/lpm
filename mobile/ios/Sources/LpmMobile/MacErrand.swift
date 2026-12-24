@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// A short-lived connection to one saved Mac that does a single thing and hangs
 /// up: registering for pushes, answering from a notification, registering a Live
@@ -60,6 +60,9 @@ final class MacErrand {
                           deviceName: deviceName,
                           pinProvider: { Keychain.loadPin(for: localId) })
         client = c
+        // The Mac sends this phone no alerts while its app is on screen, and takes every
+        // new connection for one: an answer from a notification would mute the next.
+        c.inForeground = UIApplication.shared.applicationState != .background
         c.onState = { [weak self, weak c] state in
             switch state {
             case .ready:

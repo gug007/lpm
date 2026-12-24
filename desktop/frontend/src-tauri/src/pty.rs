@@ -1355,6 +1355,7 @@ fn close_session(app: &AppHandle, state: &PtyState, id: &str) -> Option<i32> {
     // leave an orphaned sidebar badge behind.
     let store = app.state::<Arc<crate::status::StatusStore>>();
     let project = sess.project();
+    crate::agent_checkpoint::pane_gone(app, id);
     if store.clear_pane(&project, id) {
         let _ = app.emit("status-changed", &project);
     }

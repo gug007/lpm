@@ -226,7 +226,7 @@ internal fun TerminalScreen(
                         ending = endedHere,
                         background = around,
                         onRestart = onRestart.takeIf { state.canRestart },
-                        onClose = onCloseTab
+                        onClose = onCloseTab.takeIf { terminal.closable }
                     )
                 }
             }

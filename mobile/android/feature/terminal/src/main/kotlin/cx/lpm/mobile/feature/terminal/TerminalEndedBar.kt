@@ -24,7 +24,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * In place of the composer once a terminal's process has ended: nothing typed here
  * could reach it, so this says so and offers the two ways on, as the desktop's bar
- * does. Restart shows only where the Mac can run it again.
+ * does. Restart shows only where the Mac can run it again, Close only for a tab the
+ * Mac would close.
  */
 @Composable
 internal fun TerminalEndedBar(
@@ -32,7 +33,7 @@ internal fun TerminalEndedBar(
     ending: TerminalEnding,
     background: Color,
     onRestart: (() -> Unit)?,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val ink = LpmTheme.colors.label
@@ -74,13 +75,15 @@ internal fun TerminalEndedBar(
                         }
                     )
                 }
-                LinkButton(
-                    text = stringResource(R.string.terminal_close_tab),
-                    onClick = onClose,
-                    icon = painterResource(DesignR.drawable.ic_close),
-                    iconSize = 16.dp,
-                    color = muted
-                )
+                if (onClose != null) {
+                    LinkButton(
+                        text = stringResource(R.string.terminal_close_tab),
+                        onClick = onClose,
+                        icon = painterResource(DesignR.drawable.ic_close),
+                        iconSize = 16.dp,
+                        color = muted
+                    )
+                }
             }
         }
     }

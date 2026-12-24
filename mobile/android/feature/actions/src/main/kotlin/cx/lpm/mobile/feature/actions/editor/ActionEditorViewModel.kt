@@ -28,6 +28,8 @@ import kotlinx.serialization.json.JsonObject
 data class ActionEditorUiState(
     val editing: Boolean = false,
     val draft: ActionDraft = ActionDraft(),
+    /** Changed since it opened: closing it asks first. */
+    val unsaved: Boolean = false,
     val zones: List<Zone> = emptyList(),
     /** The file the action lives in: which zones it may go in. */
     val source: String = "project",
@@ -61,7 +63,9 @@ class ActionEditorViewModel @AssistedInject constructor(
     private val session: MacSession? = sessions[sessionKey]
     private val config: ProjectConfigStore? = session?.store()
     private val draft = MutableStateFlow(ActionDraft())
-    private val seeded = MutableStateFlow(editingKey == null)
+
+    /** The form as it opened; null while an edited action's body is on its way. */
+    private val base = MutableStateFlow(ActionDraft().takeIf { editingKey == null })
     private var seedBody: JsonObject? = null
     private var seedSection: String? = null
     private val seedSource = MutableStateFlow("project")
@@ -71,19 +75,20 @@ class ActionEditorViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<ActionEditorUiState> = combine(
         draft,
-        seeded,
+        base,
         seedSource,
         config?.state ?: flowOf(ProjectConfigState()),
         session?.store<ProjectsStore>()?.state ?: flowOf(null)
-    ) { d, isSeeded, source, c, p ->
+    ) { d, opened, source, c, p ->
         val live = p?.project(project)
         ActionEditorUiState(
             editing = editingKey != null,
             draft = d,
+            unsaved = opened != null && d != opened,
             zones = live?.zones.orEmpty(),
             source = source,
             otherKeys = live?.actions.orEmpty().map { it.name }.filter { it != editingKey },
-            loading = !isSeeded && c.actionBodyError == null,
+            loading = opened == null && c.actionBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             bodyError = c.actionBodyError,
@@ -98,7 +103,7 @@ class ActionEditorViewModel @AssistedInject constructor(
             store.state
                 .onEach { c ->
                     val body = c.actionBody
-                    if (!seeded.value && !c.actionBodyLoading && body != null) seed(body, c)
+                    if (base.value == null && !c.actionBodyLoading && body != null) seed(body, c)
                 }
                 .launchIn(viewModelScope)
         } else {
@@ -113,7 +118,7 @@ class ActionEditorViewModel @AssistedInject constructor(
         if (c.actionBodySource.isNotEmpty()) seedSource.value = c.actionBodySource
         val zones = session?.store<ProjectsStore>()?.state?.value?.project(project)?.zones.orEmpty()
         draft.value = ActionDraft.from(body, key, zones)
-        seeded.value = true
+        base.value = draft.value
     }
 
     fun edit(change: (ActionDraft) -> ActionDraft) = draft.update(change)

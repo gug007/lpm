@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
@@ -83,11 +84,13 @@ private fun AutomationEditorContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving
+        dismissible = !state.saving && !state.unsaved
     ) {
+        val close = { sheet.dismiss(onDismiss) }
+        val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = close)
         EditorTopBar(
             state = state,
-            onCancel = { sheet.dismiss(onDismiss) },
+            onCancel = { guard(close) },
             onSave = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.save()

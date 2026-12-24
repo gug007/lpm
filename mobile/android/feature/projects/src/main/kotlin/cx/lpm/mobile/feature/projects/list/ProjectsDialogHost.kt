@@ -27,7 +27,7 @@ import cx.lpm.mobile.feature.projects.menu.WorkStatusNotePrompt
 @Immutable
 class ProjectsDialogActions(
     val createFolder: (name: String) -> Unit = {},
-    val moveToFolder: (Project, folder: String?) -> Unit = { _, _ -> },
+    val moveToFolder: (Project, name: String) -> Unit = { _, _ -> },
     val renameFolder: (ProjectFolder, name: String) -> Unit = { _, _ -> },
     val deleteFolder: (ProjectFolder) -> Unit = {},
     val remove: (Project) -> Unit = {},

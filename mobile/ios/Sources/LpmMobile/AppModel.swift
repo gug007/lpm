@@ -1967,8 +1967,7 @@ final class AppModel {
     }
 
     // Sidebar folder management. Each op writes the Mac's groups.json + settings and
-    // replies the updated layout (applied in onSidebarMutation); folders are matched
-    // by name, so create/rename/delete/move all key off the folder's display name.
+    // replies the updated layout (applied in onSidebarMutation).
     func createFolder(name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1977,13 +1976,16 @@ final class AppModel {
     func renameFolder(_ folder: ProjectFolder, newName: String) {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != folder.name else { return }
-        client?.sidebarRenameFolder(name: folder.name, newName: trimmed)
+        client?.sidebarRenameFolder(id: folder.id, name: folder.name, newName: trimmed)
     }
-    func deleteFolder(_ folder: ProjectFolder) { client?.sidebarDeleteFolder(name: folder.name) }
-    /// Move a project into `folder` (created if it doesn't exist), or to the top
-    /// level when `folder` is nil.
-    func moveProject(_ project: Project, toFolder folder: String?) {
-        client?.sidebarMoveProject(project: project.name, folder: folder)
+    func deleteFolder(_ folder: ProjectFolder) { client?.sidebarDeleteFolder(id: folder.id, name: folder.name) }
+    /// Move a project into a folder, or to the top level when `folder` is nil.
+    func moveProject(_ project: Project, to folder: ProjectFolder?) {
+        client?.sidebarMoveProject(project: project.name, folder: folder?.name, folderId: folder?.id)
+    }
+    /// Move a project into the folder named `name`, created if there's none.
+    func moveProject(_ project: Project, toFolderNamed name: String) {
+        client?.sidebarMoveProject(project: project.name, folder: name, folderId: nil)
     }
 
     /// Start/stop one service. Mirrors markRunPending: the row spins until the

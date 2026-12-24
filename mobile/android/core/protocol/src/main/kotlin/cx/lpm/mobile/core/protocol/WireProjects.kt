@@ -207,23 +207,29 @@ sealed interface WireProjects {
         put("name", name)
     }
 
-    fun sidebarRenameFolder(name: String, newName: String): String = frame("sidebarRenameFolder") {
-        put("name", name)
-        put("newName", newName)
-    }
+    /** Two folders can share a name, so the id says which; an older Mac reads only the name. */
+    fun sidebarRenameFolder(id: String, name: String, newName: String): String =
+        frame("sidebarRenameFolder") {
+            put("id", id)
+            put("name", name)
+            put("newName", newName)
+        }
 
-    fun sidebarDeleteFolder(name: String): String = frame("sidebarDeleteFolder") {
+    fun sidebarDeleteFolder(id: String, name: String): String = frame("sidebarDeleteFolder") {
+        put("id", id)
         put("name", name)
     }
 
     /**
-     * Move a project into a folder (by name, created if absent), or out to the top
-     * level when `folder` is null.
+     * Move a project into a folder, or out to the top level when `folder` is null.
+     * Without an id the folder goes by name and is created if absent.
      */
-    fun sidebarMoveProject(project: String, folder: String?): String = frame("sidebarMoveProject") {
-        put("project", project)
-        putNonEmpty("folder", folder)
-    }
+    fun sidebarMoveProject(project: String, folder: String?, folderId: String? = null): String =
+        frame("sidebarMoveProject") {
+            put("project", project)
+            putNonEmpty("folder", folder)
+            putNonEmpty("folderId", folderId)
+        }
 
     /** The desktop's Pin to top (appended after the other pins) and Unpin. */
     fun sidebarPin(project: String, pinned: Boolean): String = frame("sidebarPin") {

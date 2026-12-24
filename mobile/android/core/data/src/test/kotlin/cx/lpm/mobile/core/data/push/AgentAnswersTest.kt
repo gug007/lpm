@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.push
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,6 +135,31 @@ class AgentAnswersTest {
         errand.receive("""{"t":"answerAgent","ok":true,"reqId":"$reqId"}""")
         settle()
         assertEquals(AnswerOutcome.Sent, second.await())
+    }
+
+    @Test
+    fun anAnswerFromTheShadeKeepsTheNextAlertsComing() = runTest {
+        val h = SessionHarness(this)
+        h.savedMac()
+        h.prober.reachable += "192.168.1.20"
+        for (onScreen in listOf(false, true)) {
+            h.onScreen = onScreen
+            val outcome = async { h.answers.send(answer()) }
+            settle()
+            val errand = h.transport.last
+            errand.open()
+            settle()
+            val signIn = errand.sentOf("auth").single().bool("active")
+            assertEquals(if (onScreen) null else false, signIn)
+            errand.receive("""{"t":"ready","serverId":"srv-1"}""")
+            settle()
+            val away = errand.sentOf("presence").map { it.bool("active") }
+            assertEquals(if (onScreen) emptyList() else listOf(false), away)
+            val reqId = errand.sentOf("answerAgent").single().string("reqId")
+            errand.receive("""{"t":"answerAgent","ok":true,"reqId":"$reqId"}""")
+            settle()
+            assertEquals(AnswerOutcome.Sent, outcome.await())
+        }
     }
 
     @Test

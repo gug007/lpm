@@ -1,7 +1,9 @@
 package cx.lpm.mobile.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnvSecretTest {
@@ -20,6 +22,13 @@ class EnvSecretTest {
             assertNull(plain, EnvSecret.of(plain))
         }
         assertEquals("keychain://shop/KEY", EnvSecret.keychainReference("shop", " KEY "))
+    }
+
+    @Test
+    fun `typing is told from a paste`() {
+        assertTrue(EnvSecret.isTyped("op://", "op:/"))
+        assertTrue(EnvSecret.isTyped("op:/", "op://"))
+        assertFalse(EnvSecret.isTyped("op://Dev/Stripe/key", ""))
     }
 
     @Test

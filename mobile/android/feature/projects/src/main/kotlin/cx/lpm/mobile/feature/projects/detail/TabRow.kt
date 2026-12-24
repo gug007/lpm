@@ -110,8 +110,9 @@ fun TabRow(
     SwipeActionsBox(
         modifier = modifier.listSeparator(),
         leading = listOf(SwipeAction(pinLabel, pinIcon, colors.orange, onPin)),
-        trailing = listOf(
-            SwipeAction(closeLabel, R.drawable.ic_close, colors.red, onClose),
+        trailing = listOfNotNull(
+            SwipeAction(closeLabel, R.drawable.ic_close, colors.red, onClose)
+                .takeIf { term.closable },
             SwipeAction(renameLabel, R.drawable.ic_edit, colors.gray, onRename)
         )
     ) {
@@ -242,12 +243,14 @@ fun TabRow(
                         icon = painterResource(R.drawable.ic_timer)
                     )
                 }
-                ContextMenuItem(
-                    title = closeLabel,
-                    onClick = onClose,
-                    icon = painterResource(R.drawable.ic_close),
-                    destructive = true
-                )
+                if (term.closable) {
+                    ContextMenuItem(
+                        title = closeLabel,
+                        onClick = onClose,
+                        icon = painterResource(R.drawable.ic_close),
+                        destructive = true
+                    )
+                }
                 extras.closeOthers?.let {
                     ContextMenuItem(
                         title = stringResource(ProjectsR.string.tab_close_others),

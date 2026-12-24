@@ -67,6 +67,10 @@ class WireSessionTest {
             Wire.auth("d-1", "tok", "p-1")
         )
         assertFrame(
+            """{ "t": "auth", "deviceId": "d-1", "token": "tok", "phoneId": "p-1", "active": false }""",
+            Wire.auth("d-1", "tok", "p-1", away = true)
+        )
+        assertFrame(
             """{ "t": "relay", "deviceId": "d-1", "token": "tok", "slug": "box", "phoneId": "p-1" }""",
             Wire.relay("d-1", "tok", "box", "p-1")
         )

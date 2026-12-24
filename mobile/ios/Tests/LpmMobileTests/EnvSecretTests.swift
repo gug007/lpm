@@ -13,6 +13,12 @@ final class EnvSecretTests: XCTestCase {
         XCTAssertEqual(EnvSecret.keychainReference(project: "shop", key: " KEY "), "keychain://shop/KEY")
     }
 
+    func testTypingIsToldFromAPaste() {
+        XCTAssertTrue(EnvSecret.isTyped("op://", over: "op:/"))
+        XCTAssertTrue(EnvSecret.isTyped("op:/", over: "op://"))
+        XCTAssertFalse(EnvSecret.isTyped("op://Dev/Stripe/key", over: ""))
+    }
+
     func testTheAnswersAreRead() {
         let look = EnvSecretReply(["reqId": "1", "ok": true, "stores": ["keychain": "linux", "onePassword": false],
                                    "states": ["keychain://a": ["state": "found", "message": ""]]])

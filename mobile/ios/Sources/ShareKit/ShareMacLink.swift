@@ -67,8 +67,9 @@ final class ShareMacLink: NSObject, URLSessionDelegate, @unchecked Sendable {
     /// The Mac's answer to this phone's `auth`; nil, and the link closed, when it
     /// gives none in time.
     private func signIn(_ credential: MacCredential, phoneId: String) async -> SignIn? {
+        // The app isn't on screen, so the Mac keeps sending it alerts.
         let auth: [String: Any] = ["t": "auth", "deviceId": credential.deviceId, "token": credential.token,
-                                   "phoneId": phoneId]
+                                   "phoneId": phoneId, "active": false]
         // A send waits for the socket to open, which an address that never
         // answers can hold up far longer than the sign-in timeout.
         Task { try? await send(auth) }

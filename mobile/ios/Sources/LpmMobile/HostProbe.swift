@@ -105,6 +105,9 @@ enum HostProbe {
         } onCancel: {
             gate.finish("cancelled")
         }
+        if detail == "refused", target.host == host, !(await PortCheck.refuses(host: host, port: port)) {
+            return Outcome(host: host, reachable: false, detail: "no answer")
+        }
         return Outcome(host: host, reachable: detail == "ok" || detail == "open", detail: detail)
     }
 }

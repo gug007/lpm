@@ -30,6 +30,9 @@ struct YamlConfigEditorSheet: View {
     @State private var originalText = ""
     @State private var loaded = false
     @State private var pendingToken: Int?
+    @State private var discarding = false
+    /// The file waiting for its turn while the edits to this one are asked about.
+    @State private var nextLayer: ConfigLayer?
 
     private var dirty: Bool { loaded && model.configAvailable && editedText != originalText }
 
@@ -40,7 +43,7 @@ struct YamlConfigEditorSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Configuration", selection: $layer) {
+                Picker("Configuration", selection: pickedLayer) {
                     ForEach(ConfigLayer.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -54,7 +57,7 @@ struct YamlConfigEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
@@ -67,7 +70,7 @@ struct YamlConfigEditorSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.configMutationInFlight)
+        .keepsUnsaved(dirty, busy: model.configMutationInFlight, asking: $discarding, onDiscard: discard)
         .onAppear {
             if projectName.isEmpty { projectName = project.name }
             load()
@@ -143,6 +146,26 @@ struct YamlConfigEditorSheet: View {
     private var mutationErrorPresented: Binding<Bool> {
         Binding(get: { model.configMutationError != nil },
                 set: { if !$0 { model.configMutationError = nil } })
+    }
+
+    private var pickedLayer: Binding<ConfigLayer> {
+        Binding { layer } set: { next in
+            guard next != layer else { return }
+            if dirty { ask(before: next) } else { layer = next }
+        }
+    }
+
+    private func cancel() {
+        if dirty, !model.configMutationInFlight { ask(before: nil) } else { dismiss() }
+    }
+
+    private func ask(before next: ConfigLayer?) {
+        nextLayer = next
+        discarding = true
+    }
+
+    private func discard() {
+        if let nextLayer { layer = nextLayer } else { dismiss() }
     }
 
     private func load() {

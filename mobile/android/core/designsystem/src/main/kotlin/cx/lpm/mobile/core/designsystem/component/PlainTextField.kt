@@ -38,9 +38,10 @@ fun PlainTextField(
 ) {
     val colors = LpmTheme.colors
     val style = textStyle.copy(color = textColor, textAlign = textAlign)
+    val typed = rememberTypedText(value)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = typed.shown,
+        onValueChange = { if (typed.type(it)) onValueChange(it.text) },
         modifier = modifier,
         textStyle = style,
         singleLine = maxLines == 1,
@@ -52,7 +53,7 @@ fun PlainTextField(
         visualTransformation = visualTransformation,
         decorationBox = { field ->
             Box {
-                if (value.isEmpty()) {
+                if (typed.shown.text.isEmpty()) {
                     // As wide as the field, so a trailing-aligned placeholder sits at its end.
                     Text(
                         text = placeholder,

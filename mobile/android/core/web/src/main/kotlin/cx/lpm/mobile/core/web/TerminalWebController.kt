@@ -233,6 +233,9 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
      */
     internal fun drivesSizeChanged(drives: Boolean) {
         val gained = drives && !wasDriving
+        // The page stays live under what covers it now: a keyboard left open would
+        // type into it unseen.
+        if (wasDriving && !drives) surface?.dropInput()
         wasDriving = drives
         if (gained && lastCols > 0 && lastRows > 0) callbacks.onResize(lastCols, lastRows)
     }

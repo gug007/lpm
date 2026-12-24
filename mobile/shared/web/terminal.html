@@ -24,6 +24,7 @@
 <script src="pathtap.js"></script>
 <script src="select.js"></script>
 <script src="snapshot.js"></script>
+<script src="signs.js"></script>
 <script>
   const post = (name, body) => window.webkit?.messageHandlers?.[name]?.postMessage(body);
 
@@ -46,9 +47,9 @@
   const term = new Terminal({
     fontSize: 12,
     // Match the desktop's effective font stack exactly (no color-emoji font):
-    // adding one pulls dual-presentation symbols like the ⏺ message bullet into
-    // emoji rendering (boxed/tinted) instead of the monospace text glyph. Real
-    // emoji still render via WebKit's automatic system fallback.
+    // adding one pulls dual-presentation symbols like ✔ and ▶ into emoji rendering
+    // (boxed/tinted) instead of the monospace text glyph; signs.js covers the ones
+    // these fonts lack. Real emoji still render via the automatic system fallback.
     fontFamily: "ui-monospace, 'SF Mono', Menlo, Monaco, 'Courier New', monospace",
     cursorBlink: true,
     scrollback: 10000,

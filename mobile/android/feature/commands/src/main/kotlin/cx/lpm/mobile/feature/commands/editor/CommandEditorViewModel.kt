@@ -49,11 +49,20 @@ class CommandEditorViewModel @AssistedInject constructor(
 
     private val draft =
         MutableStateFlow(CommandDraft.of(key, watch.store?.state?.value?.lists?.get(project)))
+
+    /** The form as it opened. */
+    private val base = MutableStateFlow(draft.value)
     private val work = MutableStateFlow(Work())
 
-    val uiState: StateFlow<CommandEditorUiState> = combine(draft, lists, work) { d, l, w ->
+    val uiState: StateFlow<CommandEditorUiState> = combine(draft, base, lists, work) {
+            d,
+            opened,
+            l,
+            w
+        ->
         CommandEditorUiState(
             draft = d,
+            unsaved = d != opened,
             places = placesFor(d, l),
             canKeepOutOfGit = canKeepOutOfGit(d, l),
             warnCommitted = warnsCommitted(d, l),
@@ -140,9 +149,11 @@ class CommandEditorViewModel @AssistedInject constructor(
 
     private fun leaveMissingProjectList(lists: LpmCommandLists?) {
         if (lists == null) return
-        draft.update { d ->
+        val listed = { d: CommandDraft ->
             if (d.scope in lists.scopes) d else d.copy(scope = CommandScope.Global, folder = null)
         }
+        draft.update(listed)
+        base.update(listed)
     }
 
     private data class Work(

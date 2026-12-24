@@ -31,6 +31,19 @@ class ActionEditorViewModelTest {
         store<ProjectsStore>().state.value.project("storefront")!!.actions.map { it.name }
 
     @Test
+    fun `a changed form asks before it closes, one put back as it was doesn't`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "lint")
+        assertFalse(vm.uiState.value.unsaved)
+        vm.edit { it.copy(label = "Lint all") }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.unsaved)
+        vm.edit { it.copy(label = "Lint") }
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
     fun `editing an action seeds the form from its body, and a save closes it`() = runTest {
         val t = demoSession()
         val vm = editor(t, "lint")

@@ -1215,10 +1215,14 @@ function PaneViewImpl(props: PaneViewProps) {
           targetLabel={terminalDisplayLabel(composerTab)}
           exitCode={composerEnded}
           onRestart={IS_MIRROR_WINDOW ? undefined : () => onRestartTerminal(composerTab.id)}
-          onClose={() => {
-            const idx = pane.tabs.findIndex((t) => t.id === composerTab.id);
-            if (idx >= 0) onCloseTerminal(pane.id, idx);
-          }}
+          onClose={
+            composerTab.pinned
+              ? undefined
+              : () => {
+                  const idx = pane.tabs.findIndex((t) => t.id === composerTab.id);
+                  if (idx >= 0) onCloseTerminal(pane.id, idx);
+                }
+          }
         />
       ) : composerTab &&
         composerOpen && (

@@ -36,6 +36,20 @@ class ServiceEditorViewModelTest {
     }
 
     @Test
+    fun `a changed form asks before it closes, one put back as it was doesn't`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "web")
+        val port = vm.uiState.value.draft.port
+        assertFalse(vm.uiState.value.unsaved)
+        vm.edit { it.copy(port = "3001") }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.unsaved)
+        vm.edit { it.copy(port = port) }
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
     fun `editing a service seeds the form from the Mac, and a save closes it`() = runTest {
         val t = demoSession()
         val vm = editor(t, "web")

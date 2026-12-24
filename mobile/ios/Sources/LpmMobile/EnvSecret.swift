@@ -24,6 +24,11 @@ struct EnvSecret: Equatable {
         place = path.split(separator: "/").map { String($0).trimmed }.filter { !$0.isEmpty }.joined(separator: " › ")
     }
 
+    /// Whether a field's new text came from the keyboard, not from a paste.
+    static func isTyped(_ new: String, over old: String) -> Bool {
+        new.count <= old.count + 1
+    }
+
     /// Named after the project as well, so two projects' DATABASE_URL stay two secrets.
     static func keychainReference(project: String, key: String) -> String {
         "keychain://\(project.isEmpty ? "" : project + "/")\(key.trimmed)"

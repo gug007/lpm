@@ -252,6 +252,16 @@ class TerminalWebControllerTest {
     }
 
     @Test
+    fun coveringTheTerminalTakesItsKeyboardAway() {
+        controller.drivesSizeChanged(drives = false)
+        controller.drivesSizeChanged(drives = true)
+        assertTrue(surface.lifecycle.isEmpty())
+        controller.drivesSizeChanged(drives = false)
+        controller.drivesSizeChanged(drives = false)
+        assertEquals(listOf("drop"), surface.lifecycle)
+    }
+
+    @Test
     fun aSeedAtAnotherSizeReassertsThePhonesSize() {
         controller.seed("x", reset = true, ptyCols = 80, ptyRows = 24)
         assertTrue(events.isEmpty())
@@ -361,6 +371,10 @@ class TerminalWebControllerTest {
 
         override fun blurInput() {
             lifecycle += "blur"
+        }
+
+        override fun dropInput() {
+            lifecycle += "drop"
         }
 
         override fun pause() {

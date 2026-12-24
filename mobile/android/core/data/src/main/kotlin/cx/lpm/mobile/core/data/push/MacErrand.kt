@@ -43,6 +43,9 @@ internal class MacErrand(
             deviceName,
             pinProvider = { credentials.loadPin(mac.localId) }
         )
+        // The Mac sends this phone no alerts while its app is on screen, and takes every
+        // new connection for one: an answer from a notification would mute the next.
+        c.inForeground = clients.onScreen
         var started = false
         c.onState = { state ->
             when (state) {

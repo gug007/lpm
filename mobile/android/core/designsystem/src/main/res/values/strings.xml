@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="unsaved_title">Discard changes?</string>
+    <string name="unsaved_confirm">Discard</string>
+    <string name="unsaved_keep">Keep Editing</string>
     <string name="markdown_code_copy">Copy</string>
     <string name="markdown_code_copied">Copied</string>
     <string name="markdown_code_run">Run in Terminal</string>

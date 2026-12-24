@@ -5,6 +5,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -124,6 +126,23 @@ class ProjectDetailScreenTest {
         compose.onNode(hasText("Terminal 1") and hasClickAction()).performClick()
         compose.onNodeWithText("New tab").performClick()
         assertEquals(listOf("open Terminal 1", "new"), events)
+    }
+
+    @Test
+    fun aPinnedTabOffersUnpinAndNoClose() {
+        show(state.copy(tabs = listOf(TabEntry(terminal.copy(pinned = true), null))))
+        compose.onNode(hasText("Terminal 1") and hasClickAction())
+            .performTouchInput { longClick() }
+        compose.onAllNodesWithText("Unpin").onFirst().assertExists()
+        compose.onNodeWithText("Close").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTabThatIsntPinnedOffersClose() {
+        show()
+        compose.onNode(hasText("Terminal 1") and hasClickAction())
+            .performTouchInput { longClick() }
+        compose.onAllNodesWithText("Close").onFirst().assertExists()
     }
 
     @Test

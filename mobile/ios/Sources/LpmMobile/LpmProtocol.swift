@@ -32,8 +32,11 @@ enum Wire {
         if let replaces, !replaces.isEmpty { obj["replaces"] = replaces }
         return json(obj)
     }
-    static func auth(deviceId: String, token: String, phoneId: String) -> String {
-        json(["t": "auth", "deviceId": deviceId, "token": token, "phoneId": phoneId])
+    /// `away` for an app that isn't on screen, so the Mac keeps sending it alerts.
+    static func auth(deviceId: String, token: String, phoneId: String, away: Bool = false) -> String {
+        var obj: [String: Any] = ["t": "auth", "deviceId": deviceId, "token": token, "phoneId": phoneId]
+        if away { obj["active"] = false }
+        return json(obj)
     }
     /// Sign in to the Mac and ask it to carry this connection to one of the
     /// machines it connects to; the machine then answers as itself.
@@ -458,17 +461,19 @@ enum Wire {
     static func sidebarCreateFolder(name: String) -> String {
         json(["t": "sidebarCreateFolder", "name": name])
     }
-    static func sidebarRenameFolder(name: String, newName: String) -> String {
-        json(["t": "sidebarRenameFolder", "name": name, "newName": newName])
+    /// Two folders can share a name, so the id says which; an older Mac reads only the name.
+    static func sidebarRenameFolder(id: String, name: String, newName: String) -> String {
+        json(["t": "sidebarRenameFolder", "id": id, "name": name, "newName": newName])
     }
-    static func sidebarDeleteFolder(name: String) -> String {
-        json(["t": "sidebarDeleteFolder", "name": name])
+    static func sidebarDeleteFolder(id: String, name: String) -> String {
+        json(["t": "sidebarDeleteFolder", "id": id, "name": name])
     }
-    /// Move a project into a folder (by name, created if absent), or out to the top
-    /// level when `folder` is nil.
-    static func sidebarMoveProject(project: String, folder: String?) -> String {
+    /// Move a project into a folder, or out to the top level when `folder` is nil.
+    /// Without an id the folder goes by name and is created if absent.
+    static func sidebarMoveProject(project: String, folder: String?, folderId: String? = nil) -> String {
         var obj: [String: Any] = ["t": "sidebarMoveProject", "project": project]
         if let folder, !folder.isEmpty { obj["folder"] = folder }
+        if let folderId { obj["folderId"] = folderId }
         return json(obj)
     }
     static func sidebarPin(project: String, pinned: Bool) -> String {
@@ -3060,6 +3065,9 @@ struct TerminalInfo: Identifiable, Hashable {
     let limitStop: LimitStop?
     // Where the tab's chat and its forks part; none from an older server.
     let forks: [ConversationForkMark]
+
+    /// The Mac keeps a pinned tab open until it is unpinned, whoever asks.
+    var closable: Bool { !pinned }
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
