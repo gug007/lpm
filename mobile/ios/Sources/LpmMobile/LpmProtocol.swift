@@ -886,8 +886,12 @@ enum Wire {
     // MARK: queued prompts (a Mac whose `features` has "queuedPrompts")
 
     static func queued() -> String { json(["t": "queued"]) }
-    static func queuePrompt(project: String, terminalId: String, text: String) -> String {
-        json(["t": "queuePrompt", "project": project, "terminalId": terminalId, "text": text])
+    static func queuePrompt(project: String, terminalId: String, text: String, todo: String? = nil,
+                            at: Double? = nil) -> String {
+        var o: [String: Any] = ["t": "queuePrompt", "project": project, "terminalId": terminalId, "text": text]
+        if let todo { o["todo"] = todo }
+        if let at { o["at"] = Int64(at) }
+        return json(o)
     }
     /// One kept while the Mac was away: `tabKey` finds its tab after a restart, and `id`
     /// has a prompt sent twice taken once.

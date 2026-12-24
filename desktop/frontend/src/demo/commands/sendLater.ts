@@ -1,5 +1,5 @@
 import type { CommandMap } from "../backend";
-import type { ScheduledPrompt, ScheduledPromptKind } from "../../store/sendLater";
+import type { NewScheduledPrompt, ScheduledPrompt, ScheduledPromptKind } from "../../store/sendLater";
 import { emitEvent } from "../ipc";
 
 // Send later in Demo Mode, kept in memory: a prompt queued while an agent
@@ -51,7 +51,7 @@ function take(id: unknown): ScheduledPrompt | null {
 export const sendLaterCommands: CommandMap = {
   send_later_list: () => snapshot(),
   send_later_add: (args) => {
-    const prompt = (args.prompt ?? {}) as Partial<ScheduledPrompt>;
+    const prompt = (args.prompt ?? {}) as Partial<NewScheduledPrompt>;
     if (!str(prompt.text).trim()) throw new Error("There's nothing to send.");
     const now = Date.now();
     const kind: ScheduledPromptKind = prompt.kind || "time";
@@ -65,12 +65,13 @@ export const sendLaterCommands: CommandMap = {
       text: str(prompt.text),
       images: prompt.images ?? {},
       dueAt,
-      createdAt: now,
+      createdAt: Math.min(num(prompt.createdAt) || now, now),
       state: dueAt > now ? "scheduled" : "due",
       kind,
       force: false,
       repeatMs: num(prompt.repeatMs),
       ...(kind === "done" && prompt.after ? { after: prompt.after } : {}),
+      ...(prompt.todoId ? { todoId: prompt.todoId } : {}),
     };
     items.push(item);
     arm(item);

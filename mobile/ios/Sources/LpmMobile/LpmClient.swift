@@ -1668,8 +1668,8 @@ final class LpmClient: NSObject {
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
     func requestQueued() { send(Wire.queued()) }
-    func queuePrompt(project: String, terminalId: String, text: String) {
-        send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text))
+    func queuePrompt(project: String, terminalId: String, text: String, todo: String?, at: Double?) {
+        send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text, todo: todo, at: at))
     }
     func queuePrompt(_ prompt: KeptPrompt, reqId: String) { send(Wire.queuePrompt(prompt, reqId: reqId)) }
     func queuedSendNow(id: String) { send(Wire.queuedSendNow(id: id)) }

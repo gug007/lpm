@@ -5,9 +5,10 @@ import { choiceAt, DEFAULT_CHOICE, loadLastChoice, saveLastChoice, type LastChoi
 import { whenDoneCopy } from "../sendLater/status";
 import { shortWhenLabel } from "../sendLater/time";
 import { withRepeat } from "../sendLater/repeat";
-import { reschedulePrompt, takeEditedTiming, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
+import type { PromptTies } from "../store/composerDrafts";
+import { requeueOf, reschedulePrompt, type EditedTiming, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
 
-export interface ComposerPrompt {
+export interface ComposerPrompt extends PromptTies {
   id: string;
   text: string;
   images: Record<string, string>;
@@ -19,6 +20,8 @@ interface Options {
   targetLabel: string;
   // The agent running in the terminal, empty for a plain shell.
   agent: string;
+  // How the prompt in the input was to go out before it was taken back to edit.
+  edited: EditedTiming | undefined;
   // The prompt in the input, or null when there's nothing to send.
   readPrompt: () => ComposerPrompt | null;
   // Guard against a second send, save or schedule of the same prompt at once.
@@ -27,7 +30,7 @@ interface Options {
   // Clear the prompt from the input the way a send does.
   retire: (id: string) => void;
   // Put a prompt back into the input.
-  restore: (text: string, images: Record<string, string>) => void;
+  restore: (text: string, images: Record<string, string>, ties?: PromptTies) => void;
   // Whether the input is on screen.
   shown: boolean;
 }
@@ -49,6 +52,7 @@ export function useComposerSendLater({
   historyKey,
   targetLabel,
   agent,
+  edited,
   readPrompt,
   claim,
   release,
@@ -66,13 +70,14 @@ export function useComposerSendLater({
   shownRef.current = shown;
 
   const openForPrompt = useCallback(() => {
-    if (!readPrompt()) return;
+    const prompt = readPrompt();
+    if (!prompt) return;
     const now = Date.now();
     const { lastUsedAt, suggestedAt } = rememberedTimes(now);
-    const edited = takeEditedTiming(historyKey);
-    const initialAt = edited && edited.dueAt > now ? edited.dueAt : suggestedAt;
-    setPicker({ mode: "new", initialAt, initialRepeatMs: edited?.repeatMs ?? 0, lastUsedAt });
-  }, [readPrompt, historyKey]);
+    const before = prompt.edited;
+    const initialAt = before && before.dueAt > now ? before.dueAt : suggestedAt;
+    setPicker({ mode: "new", initialAt, initialRepeatMs: before?.repeatMs ?? 0, lastUsedAt });
+  }, [readPrompt]);
 
   const openForItem = useCallback((item: ScheduledPrompt) => {
     const now = Date.now();
@@ -83,7 +88,7 @@ export function useComposerSendLater({
   useEffect(
     () =>
       registerComposerHost(historyKey, {
-        restore: (text, images) => restoreRef.current(text, images),
+        restore: (text, images, ties) => restoreRef.current(text, images, ties),
         openPicker: openForItem,
         openDrafts: () => {
           setDraftsOpen(true);
@@ -99,13 +104,15 @@ export function useComposerSendLater({
   // Hand the prompt in the input to `put`, which clears it from the input once
   // it's on the schedule. True once it's there.
   const takeInput = useCallback(
-    async (put: (prompt: InputPrompt, placed: () => void) => Promise<boolean>): Promise<boolean> => {
+    async (
+      put: (prompt: InputPrompt, placed: () => void, edited: EditedTiming | undefined) => Promise<boolean>,
+    ): Promise<boolean> => {
       const prompt = readPrompt();
       if (!prompt || !claim(prompt.id)) return false;
       try {
-        const { text, images } = prompt;
-        const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images };
-        return await put(input, () => retire(prompt.id));
+        const { text, images, todoId } = prompt;
+        const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images, todoId };
+        return await put(input, () => retire(prompt.id), prompt.edited);
       } finally {
         release(prompt.id);
       }
@@ -137,9 +144,10 @@ export function useComposerSendLater({
     [picker, takeInput],
   );
 
-  const copy = whenDoneCopy(agent, targetLabel);
+  const copy = whenDoneCopy(agent, targetLabel, requeueOf(edited).after);
   const sendWhenDone = useCallback(
-    () => takeInput((prompt, placed) => queueWhenDone(prompt, copy.queued, placed)),
+    () =>
+      takeInput((prompt, placed, before) => queueWhenDone({ ...prompt, ...requeueOf(before) }, copy.queued, placed)),
     [takeInput, copy.queued],
   );
 
