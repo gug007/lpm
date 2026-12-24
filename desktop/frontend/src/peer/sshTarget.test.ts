@@ -42,7 +42,6 @@ describe("parseSshTarget", () => {
     });
   });
 
-  // ssh reads brackets as part of the name, so they can't stay on the host.
   it("takes an IPv6 address in brackets, with or without a port", () => {
     expect(parseSshTarget("root@[fd7a:115c:a1e0::1]")).toMatchObject({ host: "fd7a:115c:a1e0::1", port: 0 });
     expect(parseSshTarget("root@[fd7a:115c:a1e0::1]:2222")).toMatchObject({
