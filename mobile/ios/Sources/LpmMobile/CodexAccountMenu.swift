@@ -29,6 +29,11 @@ struct CodexAccountMenu: View {
                                           on: own == id || (own == nil && !isCopy && id.isEmpty))
                     }
                 }
+                if accounts.isRemoved(own) {
+                    Button {} label: {
+                        ClaudeChoiceLabel(title: accounts.label(own ?? ""), subtitle: "Uses main login", on: true)
+                    }
+                }
             } label: {
                 Label {
                     Text("Codex Account")

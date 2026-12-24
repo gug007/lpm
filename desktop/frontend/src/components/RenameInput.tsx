@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { isImeComposing } from "../imeComposing";
 
 interface RenameInputProps {
   initialValue: string;
@@ -19,6 +20,7 @@ export function RenameInput({ initialValue, onCommit, onCancel }: RenameInputPro
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (isImeComposing(e)) return;
         if (e.key === "Enter") {
           e.preventDefault();
           onCommit(value);

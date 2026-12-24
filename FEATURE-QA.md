@@ -4051,3 +4051,141 @@ Nothing in this area needs a commit or a push.
 - Deleted: the sandbox and sample projects, the Rust build folders of the app and the CLI, the unfixed copy, the iPhone simulator made for this, and spare recording files.
 - Kept: the clips, the videos and this report.
 - Left alone: the emulator `fq_composer` (38 MB) from the round of 21 December, which this round neither made nor used.
+
+# Feature QA, round 3 (2026-12-24): Accounts, skills & memory
+
+Area `agent-setup`, on `main` at `d737c87f6`, macOS. Two test apps with their own data folder and a sandboxed home folder, sample projects, and stand-ins for `claude` and `codex` that print the folder and account they were started with. No real account, `~/.claude`, `~/.codex` or Keychain entry was used, except for one mistake, told under "One slip". The fixes are uncommitted in the duplicate.
+
+## Results per feature (6)
+
+| Feature | What was tested | Result |
+| --- | --- | --- |
+| Multiple Claude Code accounts | Add and sign in Claude and Codex accounts, name, email and plan shown, one account for three selected projects at once, an ordered list ("Choose accounts…") with the "Only mine" question, a session really starts in the picked account's folder, moving an open tab to another account keeps its session, an account per project for Codex, a copy following its original, renaming, removing an account in use, an automation whose account was removed (read in the code) | Works; issues 1, 2 and 6 |
+| Status line designer | Presets, a custom line, refused settings, the script it writes, going back to the line that was there before, the Codex footer applied and reset, folders beside home and on Windows | Works; issue 7 |
+| Agent setup inspector (⌘⇧K) | Skills, commands, subagents, plugins, MCP servers, hooks, clashes between copies, the "trust this folder" warning, the token estimate, every place instructions can be in, the filter with an input method | Works; issues 6 and 8 |
+| Write agent skills | Name rules, create, edit, delete to the Trash, a draft by AI (stand-in), accents in names | Works; issue 9 |
+| Shared session memory (⌘⇧M) | List with odd file names, create, edit, rename, delete, a file changed by an agent while you edit it, a copy sharing its original's sessions, typing with an input method, titles with accents or no Latin letters, an SSH project | Works; issues 6 and 9 |
+| Encrypted project notes (⌘⇧N) | Chats created, renamed and pinned to the top, notes and files, search, drafts kept while switching projects, a relaunch, a notes file that can't be read without its key, key backup and restore through the real file dialogs, a missing key, a wrong key, saving a file from a note, the same chat open in two panes, an SSH project whose server doesn't answer | Works; issues 3, 4, 5 and 6 |
+
+By design: Notes, Memory and Agent setup tabs don't come back after a relaunch.
+
+## Issues (9 found, 9 fixed)
+
+No video, at the user's request (passed on by the coordinating session). Recordings of issues 1 to 8 on the unfixed app were made before that request and are in `~/Movies/lpm-qa/fq3-agent-setup/` as `NN-<name>-before.mp4`. Each issue's steps were then repeated on the fixed app; what both runs showed is under "Before and after".
+
+### 1. Picking an account deletes the comments in a project's config (fixed)
+
+- **Symptom:** after picking a Claude or Codex account from a project's menu, the project's config file has lost its comments and blank lines, and one-line entries are spread out. The same happens for the label, status, About text, copy ports, scripts, worktree files, auto pull, moving the project's folder, automations, and edits from the phone.
+- **Repro:** put comments in `~/.lpm/projects/<name>.yml`. Right-click the project › More › Codex account › pick one. Open the config again.
+- **Cause:** `config::edit_project_yaml` and three others read the file into values and wrote the values back, so everything that isn't a value was lost. Removing a key also moved the last key into its place.
+- **Fix:** new `yamlsplice.rs` writes again only the keys that changed and keeps every other line. It reads the result back, and writes the whole file as before if it doesn't hold exactly the same values (a file with anchors, say). Used by `config.rs`, `config_edit.rs`, `projects_crud.rs` and `jobs.rs`. Keys are now removed without reordering (`codex_choice.rs`, `claude_account_pin.rs`, `gitautopull.rs`, `config_edit.rs`).
+- **Before and after:** before, the three comments were gone after picking an account. After, the file gains the one `codexAccount` line and every other line is as it was; picking Main login again gives back exactly the original file.
+- **Checks:** new tests in `yamlsplice_tests.rs`.
+
+### 2. The Codex menu marks nothing after the account is removed (fixed)
+
+- **Symptom:** remove a Codex account a project uses, and that project's Codex menu marks no account. It doesn't say which login the project uses now. The phone apps had the same gap in both account menus.
+- **Repro:** pick an account for a project, remove it in Settings › Accounts & usage, open the project's Codex account menu.
+- **Cause:** the menu drew only the accounts that exist, and the project still names the removed one.
+- **Fix:** a "Removed account · uses main login" row, as the Claude menu has (`CodexAccountMenuList.tsx`, `CodexAccountSubmenu.tsx`). On iPhone and Android a checked "Removed account" row in the Claude and Codex menus (`CodexAccountMenu`, `ClaudeAccountMenu` and their models).
+- **Before and after:** before, no row had a tick. After, the menu shows "Removed account · uses main login", and picking Main login clears the leftover from the config.
+- **Checks:** new tests in `CodexAccountSubmenu.test.tsx`, `CodexAccountsTest.kt`, `CodexAccountMenuTest.kt`, `ClaudeAccountMenuTest.kt`, `UsageRowFoldTests.swift`. The phone menus were checked by tests only, not on screen.
+
+### 3. Saving a file from a note replaces your file of the same name (fixed)
+
+- **Symptom:** saving a note's `first.txt` into a folder that has a `first.txt` replaces it, with no question and no hint.
+- **Repro:** attach a file to a note, click it, pick a folder that holds a file with that name.
+- **Cause:** the dialog asks for a folder only, so macOS has no reason to ask, and `notes_cmds.rs` wrote straight to that name.
+- **Fix:** it creates a new file and never replaces one: `first 2.txt`, then `first 3.txt` (`notes_cmds.rs`, `create_beside`). The message names the file it made.
+- **Before and after:** before, my own `first.txt` was replaced. After, it still says "my own file, written earlier" and the note's file is beside it as `first 2.txt`.
+- **Checks:** new test in `notes_cmds.rs`.
+
+### 4. A file added while a note is sending is lost (fixed)
+
+- **Symptom:** a big file takes seconds to send (24 MB took 4 to 5 s here). A file dropped, or words typed, in that time vanish when the note lands.
+- **Repro:** drop a 24 MB file into a note, Send, and drop another before the note shows up.
+- **Cause:** once the note was saved, `NotesView.tsx` and `NotesComposer.tsx` emptied the whole box.
+- **Fix:** they take out only what was sent. The iPhone app already did.
+- **Before and after:** before, the box was empty once the first file was sent. After, `logo.png`, dropped while a 24 MB file was sending, is still there.
+- **Checks:** new test in `NotesView.test.tsx`.
+
+### 5. Restoring the wrong key backup locks the right one out (fixed)
+
+- **Symptom:** on a computer whose notes key is missing, Restore accepts a backup from another computer and says "Vault key imported". The notes still don't open, and the right backup is then refused: "local keychain holds a different vault key".
+- **Repro:** two key backups with the same password, one from another computer. Remove the key, relaunch, restore the wrong one in Settings › Backup & transfer, then the right one.
+- **Cause:** `vault::import_key` never tried the key on the notes, and never replaces a stored key.
+- **Fix:** the key must open at least one of the notes here, if there are any; otherwise nothing is stored and lpm says the backup is for other notes (`vault.rs`, new `notes_store/keyfit.rs`). The Restore dialog also described its two steps in the wrong order (`BackupPane.tsx`).
+- **Before and after:** before, the wrong backup was accepted and the right one refused. After, the wrong one is refused with the reason and no key is written; the right one then gives "Vault key imported", the same key as at first, and the notes open. This is also the first time Restore was tested through the real file dialogs.
+- **Checks:** new test in `keyfit.rs`.
+
+### 6. Enter and Escape act while an input method has them (fixed)
+
+- **Symptom:** typing Japanese, Chinese or Korean, the Enter that picks a word sends the half-written note, renames an account to half a name, or opens a skill from the Agent setup filter. The Escape that closes the word list throws a Memory edit away or empties the filter.
+- **Repro:** with a Japanese input source, type a word in Notes and press Enter to pick it. In Memory › Edit, press Escape with the word list open.
+- **Cause:** these fields didn't check `isImeComposing`, as the message box does.
+- **Fix:** the check in `NotesComposer.tsx`, `NoteRow.tsx`, `NotesSearchBar.tsx`, `RenameInput.tsx`, `MemoryEditor.tsx`, `ComposerMemoryButton.tsx`, `StatusLineSegmentPopover.tsx`, `InlineNameEditor.tsx` (account and template names) and `toolkit/ToolkitView.tsx`.
+- **Before and after:** before, Enter sent the half-typed note, renamed the account or opened a skill, and Escape closed the Memory edit or emptied the filter. After, none of that happens in Notes (new note, edit, search, chat rename), Memory, account names and the Agent setup filter, and a plain Enter or Escape still works in each.
+- **Checks:** new `imeFields.test.tsx` and `toolkit/ToolkitView.test.tsx`, and a test in `NotesView.test.tsx`. The test runs send the same key events an input method causes; the Mac's input source was not changed.
+
+### 7. The status line shows a wrong folder (fixed)
+
+- **Symptom:** in `/Users/ada-work/shop`, with the home folder `/Users/ada`, the line says `~-work/shop`. On Windows, `C:\Users\new\team` is broken over two lines and loses letters.
+- **Repro:** a status line with the path item, in a folder whose name starts like the home folder's; the script's output for a Windows folder.
+- **Cause:** the script compared the first letters only, and its final `printf '%b'` read `\n` and `\t` in the folder as a new line and a tab.
+- **Fix:** only the home folder and what is inside it become `~`, and backslashes are doubled before printing (`claude_statusline/script.rs`). Lines already in use get the new script at the next start.
+- **Before and after:** before, `~-work/shop`, and the Windows folder on two lines. After, all five lines (four ready-made, one custom) were run for seven folders each, and every folder is right.
+- **Checks:** new test in `claude_statusline/tests.rs`. The Windows folder was run through the script on this Mac, not on Windows.
+
+### 8. Agent setup misses instruction files (fixed)
+
+- **Symptom:** Agent setup doesn't list `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/rules/`, the instruction files of folders above the project, or `AGENTS.override.md`, so its estimate of what is read each time is too low.
+- **Repro:** add those files to a project and press ⌘⇧K.
+- **Cause:** `agent_caps/scan.rs` looked for one file name in the project and one in the home folder.
+- **Fix:** new `agent_caps/instructions.rs` looks where Claude Code and Codex do. A rule that names `paths` is marked "read with matching files" and isn't counted up front; an `AGENTS.md` beside an override is shown as shadowed (`toolkit.ts`, `toolkitRowText.ts`). For an SSH project the project's own folder and the home folder are covered (`agent_caps/remote.rs`), the folders above it are not.
+- **Before and after:** before, two of the project's five instruction files were listed. After, all seven that count are there (five in the project, two in the home folder).
+- **Checks:** new tests in `instructions.rs`, `toolkit.test.ts`, `toolkitRowText.test.ts`. The SSH scan's script was run by hand on sample folders.
+
+### 9. Accents are cut out of names, and Create can be off without a reason (fixed)
+
+- **Symptom:** a Memory session titled "Über Café" gets the short name `ber-caf`. Skill names and suggested `/names` did the same. A title in Japanese, Chinese, Russian and so on left Create greyed out with no reason. Both were on round 2's list of smaller notes.
+- **Repro:** Memory › New session, type "Über Café", then a Japanese title.
+- **Cause:** every character outside a to z was dropped.
+- **Fix:** accented Latin letters become the plain ones, as the branch names lpm makes from issues do (new `plainLetters.ts` and `memorySlug.ts`, used by `MemoryView.tsx`, `MemoryRenameDialog.tsx`, `toolkitSkill.ts` and `commands/skillNames.ts`). With nothing usable in the title, the form says "The short name needs a letter from a to z or a number." The iPhone and Android apps do the same (`MemoryTypes.swift`, `MemoryCreateSheet.swift`, `WireMemory.kt`, `MemoryCreateSheet.kt`). Sessions that exist keep their names.
+- **Before and after:** before, shown by a test on the unfixed rule (`ber-caf`), not in the app. After, in the app, "Über Café — launch" makes `uber-cafe-launch.md`, "Smørrebrød Straße" shows `smorrebrod-strasse.md`, and a Japanese title shows the reason, in New session and in Rename.
+- **Checks:** new `plainLetters.test.ts`, `MemorySlugTests.swift`, and cases in `WireSessionTest.kt` and `MemoryCreateSheetTest.kt`. The phone screens were checked by tests only.
+
+## Checks
+
+- **Desktop frontend:** `npx vitest run`: 9,423 tests in 1,208 files, all passed. `npx tsc --noEmit`: clean.
+- **Desktop Rust:** `cargo test --lib`: 5,369 passed, 43 ignored, 2 failed, both in files this work doesn't touch. `runcancel` fails on the second Mac because its shell setup prints codes in front of the text the test waits for; with an empty shell setup it passes. `pageserver` frees a port and expects nobody to take it, which can go wrong with thousands of tests beside it; alone it passed 5 of 5.
+- **Android:** `./gradlew check assembleRelease -PwarningsAsErrors=true`: passed.
+- **iPhone:** the whole suite on an iPhone Duo simulator: 707 of 708 passed. The one that failed, `ConversationPinLandingTests` (scrolling in the chat, not touched here), passed 3 of 3 when repeated.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu`: passed, on this Mac. Its one warning, an unused method in `ci_watch.rs`, is not from this work.
+- **Headless Linux check:** skipped. Another area held the Linux VM the whole time. The Rust changes add no code for one platform only, and the headless build shares them.
+- The builds and suites ran on the second Mac, as this one was short of memory.
+
+## Open issues (your call)
+
+- Someone who already restored a wrong key with an older version still gets the "different vault key" message, and has to remove the key by hand first, as the dialog says. Replacing a stored key could break the notes of another Mac that shares it, so it was left alone.
+- Many other text fields in the app don't check for an input method either. Only this area's were changed.
+- The code marks Agent setup as going away in a later release. If that is soon, the fix for issue 8 (the new `instructions.rs` and the SSH scan) may not be worth merging.
+- Applying a status line sorts the keys of `~/.claude/settings.json` in a new order. Nothing is lost.
+- From round 2, unchanged: a Memory save that clashes with an agent's drops what you typed; a note's draft isn't kept when its tab closes; attachment names aren't searched; a memory file that isn't UTF-8 isn't listed.
+
+## Blocked by the no-commit rule
+
+Nothing in this area needed a commit.
+
+## Not testable here
+
+- A real sign-in to Claude or Codex, and real usage limits: the brief rules out the real accounts. The stand-ins cover the folder, the account and the session that lpm hands over.
+- The macOS Keychain: a test app keeps its key in a file in its own data folder. The restore logic is the same for both.
+- A real Windows computer, and a real input method (see issues 6 and 7).
+
+## One slip
+
+While testing "delete to the Trash", one sample skill folder, `sync-prices`, went to the real Trash of this Mac instead of the sandbox's. It holds only sample text and can be deleted if it is still there. After that the test apps used a stand-in Trash.
+
+## Cleanup
+
+Both test apps are quit and unregistered, the dev server is stopped, the sandbox, sample files, test simulators and the test app's caches are deleted, and every lock is released. The unfinished videos were deleted. The eight "before" recordings are kept.

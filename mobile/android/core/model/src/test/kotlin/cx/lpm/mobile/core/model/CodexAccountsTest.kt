@@ -68,6 +68,10 @@ class CodexAccountsTest {
     fun `a removed account is the main login, and an SSH project has none here`() {
         val gone = project("""{"name": "web", "codexAccount": "gone"}""")
         assertEquals("default", accounts.inUse(gone, null))
+        assertEquals(
+            listOf(true, false, false, false),
+            listOf("gone", "team", "", null).map(accounts::isRemoved)
+        )
         assertNull(accounts.inUse(project("""{"name": "far", "isRemote": true}"""), null))
     }
 

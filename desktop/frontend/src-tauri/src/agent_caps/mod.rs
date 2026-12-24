@@ -10,6 +10,7 @@
 
 mod edit;
 pub(crate) mod generate;
+mod instructions;
 mod mcp;
 mod plugins;
 mod remote;

@@ -1,8 +1,9 @@
 //! Local filesystem scan. Every path here was verified against a real install;
 //! nothing is inferred from documentation alone.
 
-use super::{mcp, plugins, skills, AgentCapabilities, AgentCapability, CapabilityRoot};
-use super::{KIND_COMMAND, KIND_INSTRUCTIONS, KIND_SKILL, KIND_SUBAGENT};
+use super::{instructions, mcp, plugins, skills};
+use super::{AgentCapabilities, AgentCapability, CapabilityRoot};
+use super::{KIND_COMMAND, KIND_SKILL, KIND_SUBAGENT};
 use std::path::{Path, PathBuf};
 
 /// Enough for a large install, low enough that a pathological tree cannot hang
@@ -34,7 +35,13 @@ pub fn scan(cwd: &str) -> AgentCapabilities {
     out
 }
 
-fn root_of(cli: &str, kind: &str, scope: &str, path: &Path, out: &mut AgentCapabilities) {
+pub(super) fn root_of(
+    cli: &str,
+    kind: &str,
+    scope: &str,
+    path: &Path,
+    out: &mut AgentCapabilities,
+) {
     out.roots.push(CapabilityRoot {
         cli: cli.to_string(),
         scope: scope.to_string(),
@@ -220,33 +227,6 @@ fn markdown_files(
     }
 }
 
-/// A single instructions file (CLAUDE.md / AGENTS.md). Absent files still
-/// register a root so the pane can offer to create one.
-fn instructions_at(cli: &str, scope: &str, path: &Path, out: &mut AgentCapabilities) {
-    root_of(cli, "", scope, path, out);
-    if !path.is_file() {
-        return;
-    }
-    let Some(name) = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .map(str::to_string)
-    else {
-        return;
-    };
-    let (description, manual, bytes) = describe(path);
-    let mut cap = AgentCapability::new(cli, KIND_INSTRUCTIONS, scope, &name);
-    cap.path = path.to_string_lossy().into_owned();
-    // The file's own first line, not its size: the row already prints the size
-    // in its own column, and `@AGENTS.md` says more about an 11-byte CLAUDE.md
-    // than "11 B" does.
-    cap.description = description;
-    cap.bytes = bytes;
-    cap.manual = manual;
-    cap.editable = true;
-    out.items.push(cap);
-}
-
 // ---- per-CLI layouts ---------------------------------------------------------
 
 pub(super) fn claude(
@@ -264,7 +244,7 @@ pub(super) fn claude(
     }
     markdown_in("claude", KIND_COMMAND, "user", &user.join("commands"), out);
     markdown_in("claude", KIND_SUBAGENT, "user", &user.join("agents"), out);
-    instructions_at("claude", "user", &user.join("CLAUDE.md"), out);
+    instructions::claude_user(&user, out);
 
     if let Some(root) = root {
         let project = root.join(".claude");
@@ -288,7 +268,7 @@ pub(super) fn claude(
             &project.join("agents"),
             out,
         );
-        instructions_at("claude", "project", &root.join("CLAUDE.md"), out);
+        instructions::claude_project(root, out);
     }
 
     // A plugin gates everything it ships, so a disabled one takes its skills,
@@ -340,10 +320,10 @@ pub(super) fn codex(
         &codex_home.join("prompts"),
         out,
     );
-    instructions_at("codex", "user", &codex_home.join("AGENTS.md"), out);
+    instructions::codex_user(codex_home, out);
 
     if let Some(root) = root {
-        instructions_at("codex", "project", &root.join("AGENTS.md"), out);
+        instructions::codex_project(root, out);
     }
 }
 

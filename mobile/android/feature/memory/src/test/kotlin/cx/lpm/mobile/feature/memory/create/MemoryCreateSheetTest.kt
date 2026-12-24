@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
@@ -52,6 +53,13 @@ class MemoryCreateSheetTest {
             "Agents pick a session up by its short name, so give it a few plain words."
         ).assertExists()
         compose.onNodeWithText("Create").assertIsNotEnabled()
+
+        compose.onNodeWithText("What is this session about?").performTextInput("計画")
+        compose.onNodeWithText(
+            "The short name needs a letter from a to z or a number."
+        ).assertExists()
+        compose.onNodeWithText("Create").assertIsNotEnabled()
+        compose.onNodeWithText("計画").performTextClearance()
 
         compose.onNodeWithText("What is this session about?").performTextInput("Checkout redesign")
         compose.onNodeWithText("checkout-redesign").assertExists()

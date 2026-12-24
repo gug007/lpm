@@ -12,6 +12,7 @@ import { useAppStore } from "../store/app";
 import { useNow } from "../hooks/useNow";
 import { useContentZoom } from "../hooks/useContentZoom";
 import { memoryOwner } from "../memoryOwner";
+import { memorySlug } from "../memorySlug";
 import { MemoryCreateForm } from "./MemoryCreateForm";
 import { MemoryEditor } from "./MemoryEditor";
 import { MemoryRenameDialog } from "./MemoryRenameDialog";
@@ -35,13 +36,6 @@ interface MemoryViewProps {
 const ZOOM_KEY = "lpm.memory-zoom";
 
 type View = { kind: "list" } | { kind: "detail"; name: string } | { kind: "create" };
-
-const slugify = (raw: string) =>
-  raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
 
 const SKELETON = (title: string) =>
   `# ${title}\n\n## Goal\n\n\n## Current state\n\n\n## Timeline\n`;
@@ -137,7 +131,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
   };
 
   const create = async () => {
-    const name = slugify(newTitle);
+    const name = memorySlug(newTitle);
     if (!name) return;
     if (sessions.some((s) => s.name === name)) {
       setView({ kind: "detail", name });
@@ -257,7 +251,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
       {view.kind === "create" && (
         <MemoryCreateForm
           title={newTitle}
-          slug={slugify(newTitle)}
+          slug={memorySlug(newTitle)}
           owner={owner || projectName}
           saving={saving}
           onChange={setNewTitle}

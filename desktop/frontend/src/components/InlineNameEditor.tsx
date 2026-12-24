@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckIcon } from "./icons";
 import { modalInputDefaults } from "../forms/styles";
+import { isImeComposing } from "../imeComposing";
 
 interface InlineNameEditorProps {
   initial: string;
@@ -36,6 +37,7 @@ export function InlineNameEditor({
         placeholder={placeholder}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
+          if (isImeComposing(e)) return;
           if (e.key === "Enter") {
             e.preventDefault();
             commit();

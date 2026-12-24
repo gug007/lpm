@@ -1,6 +1,7 @@
 import { memo, useRef, useState } from "react";
 import type { notes } from "../../../bridge/models";
 import { useAutoGrowTextarea } from "../../hooks/useAutoGrowTextarea";
+import { isImeComposing } from "../../imeComposing";
 import { enterHint } from "../../shortcutHints";
 import { PencilIcon, TrashIcon } from "../icons";
 import { MessageMarkdown } from "../MessageMarkdown";
@@ -57,6 +58,7 @@ export const NoteRow = memo(function NoteRow({
               value={draft ?? ""}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
                 if (e.key === "Escape") cancel();
               }}

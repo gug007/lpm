@@ -5018,8 +5018,8 @@ fn write_yaml_doc(path: &Path, doc: &serde_norway::Value) -> Result<(), String> 
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let out = serde_norway::to_string(doc).map_err(|e| e.to_string())?;
-    config::write_config_file(path, &out)
+    let current = std::fs::read_to_string(path).unwrap_or_default();
+    config::write_config_file(path, &crate::yamlsplice::render(&current, doc)?)
 }
 
 /// The raw YAML body of one job (label/emoji/schedule/check/duplicate/run/

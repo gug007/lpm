@@ -1495,16 +1495,15 @@ fn resolve_destination(old_expanded: &str, new_root: &str) -> Result<String, Str
 /// else (mirrors set_project_label's read-mutate-write at commands_real.rs).
 fn rewrite_project_root(name: &str, dest_expanded: &str) -> Result<(), String> {
     let path = config::project_path(name);
-    let mut doc: Yaml = serde_norway::from_slice(&std::fs::read(&path).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let mut doc: Yaml = serde_norway::from_str(&text).map_err(|e| e.to_string())?;
     if let Some(map) = doc.as_mapping_mut() {
         map.insert(
             Yaml::from("root"),
             Yaml::from(config::collapse_home(dest_expanded).as_str()),
         );
     }
-    let out = serde_norway::to_string(&doc).map_err(|e| e.to_string())?;
-    config::write_config_file(&path, &out)
+    config::write_config_file(&path, &crate::yamlsplice::render(&text, &doc)?)
 }
 
 /// Move/rename a local project's on-disk folder and repoint its config at the
