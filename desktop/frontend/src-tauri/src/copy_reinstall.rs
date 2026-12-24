@@ -64,9 +64,56 @@ pub(crate) fn is_pending(name: &str) -> bool {
     load().contains_key(name)
 }
 
-/// The folders to install in, shallowest first. Once the root has installed, a
-/// folder without a lockfile of its own is a workspace member the root's
-/// install already covered, so it's skipped rather than installed on its own.
+/// Duplicate's Reinstall, in a copy that came without its dependencies: installs
+/// them in its root and wherever `source` has some.
+pub(crate) fn install_as_in(source: &Path, copy: &Path) -> Result<(), String> {
+    let dirs: Vec<String> = installed_in(source)
+        .iter()
+        .map(|dir| key(dir))
+        .chain([String::new()])
+        .filter(|dir| copy.join(dir).join("package.json").is_file())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    for dir in install_order(copy, &dirs) {
+        if let Some(pm) = crate::detect::package_manager_of(&dir) {
+            crate::projects_crud::run_install(&dir, pm)?;
+        }
+    }
+    Ok(())
+}
+
+/// The folders of `root` with a node_modules of their own, relative to it.
+fn installed_in(root: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if dir != root && is_worktree(&dir) {
+            continue;
+        }
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            if name == crate::copy_space::DEPENDENCIES {
+                found.extend(dir.strip_prefix(root).map(Path::to_path_buf));
+            } else if entry.file_type().is_ok_and(|t| t.is_dir())
+                && !crate::copy_prune::copied_whole(&name)
+                && !crate::copy_prune::is_cache(&name)
+            {
+                stack.push(entry.path());
+            }
+        }
+    }
+    found
+}
+
+/// A worktree kept inside the project is other work, with an install of its own.
+fn is_worktree(dir: &Path) -> bool {
+    crate::copy_worktrees::repository(dir).is_some() || crate::copy_worktrees::is_orphan(dir)
+}
+
+/// The folders to install in, shallowest first. A folder without a lockfile of its
+/// own below another one is a workspace member that one's install already covered,
+/// so it's skipped rather than installed on its own.
 pub(crate) fn install_order(root: &Path, dirs: &[String]) -> Vec<PathBuf> {
     let mut sorted: Vec<&String> = dirs.iter().collect();
     sorted.sort_by_key(|d| {
@@ -75,18 +122,20 @@ pub(crate) fn install_order(root: &Path, dirs: &[String]) -> Vec<PathBuf> {
             d.as_str(),
         )
     });
-    let root_listed = sorted.first().is_some_and(|d| d.is_empty());
+    let covered = |dir: &str| {
+        let above =
+            |d: &str| d.is_empty() || dir.strip_prefix(d).is_some_and(|r| r.starts_with('/'));
+        dirs.iter().any(|d| d != dir && above(d))
+    };
     sorted
         .into_iter()
+        .filter(|d| !covered(d) || crate::detect::node::lockfile_manager(&root.join(d)).is_some())
         .map(|d| {
             if d.is_empty() {
                 root.to_path_buf()
             } else {
                 root.join(d)
             }
-        })
-        .filter(|dir| {
-            dir == root || !root_listed || crate::detect::node::lockfile_manager(dir).is_some()
         })
         .collect()
 }
@@ -145,6 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn finds_every_folder_that_has_dependencies() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for path in [
+            "web/node_modules/a/node_modules/b/x.js",
+            "desktop/app/node_modules/a/x.js",
+            "web/.next/standalone/node_modules/a/x.js",
+            "docs/readme.md",
+        ] {
+            touch(&root.join(path));
+        }
+        let mut found = installed_in(root);
+        found.sort();
+        assert_eq!(found, [Path::new("desktop/app"), Path::new("web")]);
+    }
+
+    #[test]
     fn installs_nested_folders_when_the_root_had_none() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -153,5 +219,40 @@ mod tests {
             install_order(root, &dirs),
             vec![root.join("b"), root.join("a/c")]
         );
+    }
+
+    #[test]
+    fn skips_the_members_of_a_workspace_below_the_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        touch(&root.join("web/pnpm-lock.yaml"));
+        touch(&root.join("web/docs/package-lock.json"));
+        let dirs = ["web/packages/ui", "web/docs", "website", "web"].map(String::from);
+        assert_eq!(
+            install_order(root, &dirs),
+            ["web", "website", "web/docs"].map(|d| root.join(d))
+        );
+    }
+
+    #[test]
+    fn leaves_worktrees_inside_the_project_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let link = |at: &str, git_dir: &Path| {
+            touch(&root.join(at).join("node_modules/a/x.js"));
+            std::fs::write(
+                root.join(at).join(".git"),
+                format!("gitdir: {}\n", git_dir.display()),
+            )
+            .unwrap();
+        };
+        let kept = root.join(".git/worktrees/fix");
+        touch(&kept.join("HEAD"));
+        std::fs::write(kept.join("commondir"), "../..\n").unwrap();
+        link(".claude/worktrees/fix", &kept);
+        link(".claude/worktrees/gone", &root.join(".git/worktrees/gone"));
+        touch(&root.join(".git/modules/lib/HEAD"));
+        link("lib", &root.join(".git/modules/lib"));
+        assert_eq!(installed_in(root), [Path::new("lib")]);
     }
 }
