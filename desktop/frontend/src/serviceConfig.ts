@@ -7,6 +7,7 @@ import {
   projectLayer,
   repoLayer,
 } from "./yamlQueue";
+import { renameEntry } from "./yamlSync";
 
 export interface ServicePatch {
   set: Record<string, unknown>;
@@ -148,10 +149,7 @@ export async function renameService(projectName: string, oldKey: string, newKey:
     let changed = false;
     if (!renamed) {
       const services = getServicesMap(doc);
-      if (services?.has(oldKey)) {
-        const entry = services.get(oldKey, true);
-        services.delete(oldKey);
-        services.set(newKey, entry);
+      if (services && renameEntry(doc, services, oldKey, newKey)) {
         renamed = true;
         changed = true;
       }
