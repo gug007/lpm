@@ -119,6 +119,8 @@ describe("built-in chords on macOS", () => {
       tabSwitchPrev: "cmd+alt+arrowleft",
       paneFocusNext: "cmd+alt+arrowdown",
       paneFocusPrev: "cmd+alt+arrowup",
+      promptPrev: "cmd+alt+shift+arrowup",
+      promptNext: "cmd+alt+shift+arrowdown",
       renameProject: "cmd+r",
       duplicateProject: "cmd+n",
       pinProject: "cmd+alt+p",

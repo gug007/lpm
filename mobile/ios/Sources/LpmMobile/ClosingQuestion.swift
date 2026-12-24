@@ -2,8 +2,8 @@ import Foundation
 
 /// A finished reply that ends on a question to the reader, and the answers it offers
 /// when they can be told from its words: yes or no, or the two ways it names
-/// ("Should I push it now, or wait for review?"). The desktop's
-/// src/conversation/closingQuestion.ts.
+/// ("Should I push it now, or wait for review?"), also when it offers with the bare verb
+/// ("Push it?"). The desktop's src/conversation/closingQuestion.ts.
 struct ClosingQuestion: Equatable {
     let question: String
     /// Two answers to send as they are, or none when the reader has to write one.
@@ -13,6 +13,9 @@ struct ClosingQuestion: Equatable {
     private static let offer = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we)\s+(?=\S{2})/#
     private static let yesNo = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:should|shall|do|does|did|can|could|would|will|is|are|was|were|want|may|have|has|ready|ok(?:ay)?)\b/#
     private static let wh = #/(?i)\b(?:which|what|how|where|when|who|whom|whose|why)\b/#
+    /// What an agent offers to do. Verbs that ask the reader for something (send, tell,
+    /// pick, name) are left out: yes or no wouldn't answer them.
+    private static let offersTo = #/(?i)(?:(?:so|ok(?:ay)?|now|then|also),?\s+)?(?=(?:re-?)?(?:add|apply|archive|build|bump|check|clean|close|commit|continue|convert|copy|create|delete|deploy|disable|draft|drop|enable|expand|extend|extract|finish|fit|fix|generate|go|implement|include|install|investigate|keep|leave|make|merge|migrate|move|open|patch|proceed|publish|push|rebase|refactor|remove|rename|replace|reset|restart|restore|retry|revert|rewrite|roll|run|save|score|ship|simplify|skip|split|squash|start|stash|stop|swap|switch|tackle|test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write)\b)/#
     private static let maxWords = 7
     private static let maxChars = 400
 
@@ -47,12 +50,14 @@ struct ClosingQuestion: Equatable {
         guard ors.count == 2 else { return ors.count == 1 ? yesOrNo(body) : [] }
         let (first, second) = (ors[0], ors[1])
         if second.lowercased() == "not" { return yesOrNo(first) }
-        let a = first.prefixMatch(of: lead).map { String(first[$0.range.upperBound...]) } ?? ""
+        let lead = first.prefixMatch(of: lead)?.range ?? first.prefixMatch(of: offersTo)?.range
+        let a = lead.map { String(first[$0.upperBound...]) } ?? ""
         return !a.isEmpty && fits(a) && fits(second) && a.firstMatch(of: wh) == nil ? [capital(a), capital(second)] : []
     }
 
     private static func yesOrNo(_ body: String) -> [String] {
-        body.prefixMatch(of: yesNo) != nil && body.firstMatch(of: wh) == nil ? ["Yes", "No"] : []
+        (body.prefixMatch(of: yesNo) != nil || body.prefixMatch(of: offersTo) != nil)
+            && body.firstMatch(of: wh) == nil ? ["Yes", "No"] : []
     }
 
     private static func fits(_ part: String) -> Bool {

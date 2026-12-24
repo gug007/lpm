@@ -129,7 +129,7 @@ static OPTION: LazyLock<Regex> =
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 static SOLID_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═▔]{20,}\s*$"));
 static ANY_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═╌┄┈┅╍-]{8,}\s*$"));
-static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶]\s"));
+static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶▸]\s"));
 static TYPED: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(?:type something\.?|chat about this)$"));
 static KEY_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\s\((?:[a-z]|esc|shift\+tab|tab)\)$"));
@@ -285,6 +285,7 @@ fn read_options<S: AsRef<str>>(
     let mut rule = false;
     let mut submit = None;
     let mut above = 0;
+    let mut room = cols;
     let below = lines[last + 1..].iter();
     let rest = below
         .take_while(|line| ask && !is_blank(line.as_ref()))
@@ -304,6 +305,7 @@ fn read_options<S: AsRef<str>>(
             });
             ruled.push(std::mem::take(&mut rule));
             above = width(line);
+            room = cols.saturating_sub(above - m[4].chars().count());
             continue;
         }
         rule |= ANY_RULE.is_match(line);
@@ -330,8 +332,7 @@ fn read_options<S: AsRef<str>>(
         }
         let text = line.trim();
         if option.description.is_empty() && unnumbered::carries_on(above, text, cols) {
-            // A row cut at the very edge broke a word; one cut short broke at a space.
-            if above + 1 < cols {
+            if above + 1 < cols || !unnumbered::cuts_word(&option.label, text, room) {
                 option.label.push(' ');
             }
             option.label.push_str(text);
@@ -685,3 +686,6 @@ mod approval_fixtures;
 #[cfg(test)]
 #[path = "agent_dialog_approval_tests.rs"]
 mod approval_tests;
+#[cfg(test)]
+#[path = "agent_dialog_codex_tests.rs"]
+mod codex_tests;

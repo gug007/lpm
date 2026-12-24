@@ -3629,3 +3629,277 @@ The app has its own clipboard command that the stand-in didn't catch at first.
 ## Cleanup
 Both test instances and the page server are stopped. `~/.lpm-qa/fq/projects`, `/Users/Shared/lpm-qa/fq-projects`,
 `desktop/frontend/src-tauri/target` and `cli/target` are deleted. No lock is held. The clips, the videos and this report stay.
+
+# Feature QA, round 3 (2026-12-24): Terminals & AI agents
+
+Duplicate: `~/Projects/lpm-lSRz33`, tested on `6dd89b834` (main, 24 December; it did not move during the run), on
+debug builds with sandbox data and sample projects, a home folder of their own, a local push relay stand-in, no daily
+ping and no crash report. Each issue was recorded on the unfixed build first, then fixed, then recorded again with the
+same steps.
+
+- **The agents were the real CLIs, the models were not.** Claude Code 2.1.357, Codex 0.180.0, Gemini CLI 0.74.0 and
+  OpenCode 2.0.27 ran in the sandbox home against a small local server that plays back scripted answers, so their
+  screens, hooks, forms and transcripts are real and nothing was spent.
+- Clicks and keys in the test app came from the page's own script. What that can't stand in for is listed under "Not
+  testable here".
+
+## Results per feature (22)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| H1 | One-click agent launchers | Claude and Codex on every project, the suggested Gemini and OpenCode launchers, a custom command, a button with inputs and one with a quoted value. The new first-run offer to start a recent folder's last agent: none, one and two folders picked | **Issue 5** fixed |
+| H2 | Live agent status | All four states for Claude; Working, Needs you and Done for Codex and Gemini; Done for OpenCode; the timers; a click on a row opens its tab; an agent typed by hand in a shell (#205); open agents per project, with close idle, pinned tabs spared and Undo; a message from one Claude tab to another | **Issues 7, 8 and 14** fixed |
+| H3 | Alerts when an agent needs you | Chime for each event, a system sound, your own file (accents and spaces in its name), none, Preview | **Issue 3** fixed. System banners: unit tests only (see below) |
+| 1 | Terminal tabs per project | ⌘T, ⌘W, project folder and login shell, next to service output | **Issue 1** fixed |
+| 2 | Split panes | ⌘D, ⌘⇧D, ⌘⌥ arrows, four panes with their sizes and order after a relaunch, one pane filling the window, a tab dropped on a pane's middle and edge | Pass. One drag not confirmed with a real mouse (see below) |
+| 3 | Resume past sessions | Sessions of Claude, Codex, Gemini and OpenCode started inside and outside lpm; search (accents, capitals, Japanese, no match), agent filters, hide and restore, "In a tab" | **Issue 4** fixed |
+| 4 | Session restore | Quit and reopen with splits, forks, a detached window, drafts with attachments, and Claude, Codex, OpenCode, Gemini and shell tabs | **Issues 5, 6 and 7** fixed. Button tabs still don't re-run their command: round 1's open issue |
+| 5 | Fork a conversation | Into a tab and into a copy, Claude and Codex, a second fork, the "Forked here" links, a quoted value kept from a button (#237) | **Issues 5 and 6** fixed |
+| 6 | Tabs that keep up | Titles from the conversation; rename with emoji, Japanese and HTML as text; an emoji; pin; Undo after closing | Pass |
+| 7 | Find and filter output | Find and filter in terminals and service logs, match case, regex, an invalid pattern, counts | **Issue 13** fixed |
+| 8 | Smart copy, clickable paths | Claude's margins stripped and a wrapped line joined; `path:line:col` opens at 3:5; a missing file says so. Windows copy and numpad Enter (#226) by code and tests | Pass |
+| 9 | Clipboard from terminal apps | Copy from a program (accents, Japanese), a broken request and a read request ignored, only shortly after input. Into a stand-in: your clipboard was never written | Pass |
+| 10 | Paste screenshots for agents | An image pasted and files with odd names dropped, on shells, Claude, Gemini and the message box | Pass. Uploads to SSH hosts not run live |
+| 11 | Images and speech from agents | The approval with cost, model and limit; allow, deny, cancel; no key saved; bad model, size and prompt. The request itself stops at a dead address | Pass up to the request (see below) |
+| 12 | Talk: one sentence to an agent | A typed sentence to a copy with Claude working in it, to a to-do, to starting services, an unclear project, a question, an unreadable plan and Try again | Pass. Typed, not spoken |
+| 13 | To-dos for later | Made by Talk; the run menu; sent to an open agent tab (new); "Needs your review" when the agent finished | Pass. Not run live: run with Claude or Codex, run in a duplicate, drag order, Save as to-do |
+| 14 | Chat view for agent tabs | Reads, edits, diffs, sub-agents, find, pin, undo a turn; questions with one, several and folded answers; MCP forms with each field type and limits (#219); plan approval; Codex approvals. CPU: 0.6 % app and 1.0 % page idle, 1.0 % and 1.8 % while an agent works | **Issues 8 and 9** fixed |
+| 15 | Standalone terminals | Empty state, new terminal, Claude in one, its status in the sidebar and in `lpm status`, a split | Pass |
+| 16 | Detached windows | Pop out, Take control both ways, a service log in both windows, back at its place after a relaunch | **Issue 12** fixed |
+| 17 | Browser tab | Addresses, a search, localhost, back, forward, reload, a slow page, no server | **Issues 10 and 11** fixed |
+| 18 | Keep awake | From the footer and `lpm awake`, screen on, the heads-up exactly 5 minutes before, one more hour, off; no power assertion left behind | Pass. The battery level by its 39 unit tests |
+| 19 | Themes and fonts | Every theme, sizes 8 to 24, line height, fonts, import from Ghostty and Kitty, a broken Alacritty file not offered | Pass. The app has 11 themes, the page says eight |
+
+Also done, as asked for this round: `lpm send` right after `lpm run`, and `lpm run` of an action added a moment
+earlier: 3 of 3 each. Project notes in a pane tab (Markdown, Japanese, HTML as text): pass.
+
+**Issue 2** (a message to Gemini was typed but never sent, fixed) has no row above: it's about the message box under
+every agent tab, which I used for almost every feature here.
+
+## Issues (14 found, 14 fixed)
+
+Paths are under `desktop/frontend` unless they start with `~`. The clips are in `~/Movies/lpm-qa/fq3-agents`, the
+videos in `~/Movies/explaincast`.
+
+### 1. Programs in lpm terminals believe they have only 256 colors (fixed)
+- **Symptom:** charts, diffs and agent screens draw with 256 colors. Gemini warns "True color support not detected".
+- **Repro:** in any lpm terminal, `echo $COLORTERM` is empty, and a program that asks before it draws picks 256 colors.
+- **Root cause:** lpm set `TERM` and `TERM_PROGRAM` but never `COLORTERM`, though its terminal draws 24-bit color.
+- **Fix:** one place for the three names, used for local, WSL and SSH terminals: `src-tauri/src/termenv.rs` (new),
+  `pty.rs`, `wslterm.rs`, `lib.rs`. Service logs are left as they were.
+- **Checks:** 2 new Rust tests; live, the same script reports 16 million colors.
+- **Clips:** `01-colors-before.mp4`, `01-colors-after.mp4`
+- **Video:** `fq3-agents-01-colors/fq3-agents-01-colors.mp4`
+
+### 2. A message sent to Gemini is typed but never sent (fixed)
+- **Symptom:** after Send, the text sits in Gemini's own input until you go there and press Enter.
+- **Repro:** start `gemini` in a tab, write in lpm's message box, press Send. 6 of 6.
+- **Root cause:** Gemini takes an Enter that comes within 40 ms of a paste as a new line of that paste. lpm pressed
+  Enter right behind it.
+- **Fix:** with a program that asks for focus events (Claude, Codex and Gemini do, a shell doesn't), lpm waits until the
+  end of the text is on the screen, then twice the time that took, between 60 and 500 ms, before Enter. It also never
+  presses Enter on a question that came up meanwhile. `src/components/terminal/deliverInput.ts`, `submitGate.ts`.
+- **Checks:** `deliverInput.test.ts` (13 tests, 4 new); live at a machine load of 28 to 54: Gemini 10 of 10, Claude 4 of
+  4, Codex 4 of 4, a shell as fast as before. My first version failed once under heavy load, which is why it now waits
+  for the text and not for a fixed time.
+- **Clips:** `02-gemini-send-before.mp4`, `02-gemini-send-after.mp4`
+- **Video:** `fq3-agents-02-gemini-send/fq3-agents-02-gemini-send.mp4`
+
+### 3. When your own alert sound is gone, alerts are silent (fixed)
+- **Symptom:** move or delete the audio file you picked, and agents finish without a sound. Preview is silent too.
+- **Repro:** choose a file for Finished, move it, let an agent finish. Every time.
+- **Root cause:** `sound.rs` skipped a file or system sound it couldn't find and played nothing.
+- **Fix:** a missing file, system sound or set plays the default chime. `src-tauri/src/sound.rs`.
+- **Checks:** 2 new Rust tests; live, the list of played sounds shows `done.wav` for the alert and for Preview.
+- **Clips:** `03-missing-sound-before.mp4`, `03-missing-sound-after.mp4`
+- **Video:** `fq3-agents-03-missing-sound/fq3-agents-03-missing-sound.mp4`
+
+### 4. Resume session misses Codex sessions started outside lpm (fixed)
+- **Symptom:** a conversation that `codex resume` lists first isn't in lpm's list, nor found by its search.
+- **Repro:** run `codex` in the project folder in any other terminal, then open Resume session. 2 of 2.
+- **Root cause:** Codex 0.180 runs through a shared background server and records such sessions as `vscode`. lpm kept
+  only `cli`.
+- **Fix:** both are listed; runs by scripts and sub-agents stay out. `src-tauri/src/agent_sessions_codex.rs`.
+- **Checks:** `agent_sessions_codex_tests.rs` extended; live, found by search and resumed with its text. The phone reads
+  the same list.
+- **Clips:** `04-codex-resume-before.mp4`, `04-codex-resume-after.mp4`
+- **Video:** `fq3-agents-04-codex-resume/fq3-agents-04-codex-resume.mp4`
+
+### 5. A forked or resumed Claude tab loses plan mode and other options (fixed)
+- **Symptom:** the button starts Claude in plan mode; its fork, or the tab after a restart, is in manual mode.
+- **Repro:** a button `RELEASE="Spring 2027" claude --permission-mode plan`, then Fork session. Also
+  `lpm run --command "claude --permission-mode plan"`, and buttons with inputs. Every time.
+- **Root cause:** lpm split the command at every space, so a quoted value with a space hid `claude` from it. For
+  `lpm run` and buttons with inputs it kept no command at all. The model survived, because Claude restores that itself.
+- **Fix:** the command is read with quotes the way a shell does, the launch command is kept for the tab, and Claude's
+  options go into the resume and fork commands. `src-tauri/src/restorecmd.rs` (new), `pty.rs`, `src/claudeOptions.ts`
+  (new), `src/agentSession.ts`, `src/paneTree.ts`, `src/hooks/terminals/agentSessionTab.ts`, `useTabCreation.ts`.
+- **Checks:** 3 new Rust tests, `claudeOptions.test.ts` and `agentSessionTab.test.ts` (new), `agentSession.test.ts`.
+- **Clips:** `05-plan-mode-before.mp4`, `05-plan-mode-after.mp4`
+- **Video:** `fq3-agents-05-plan-mode/fq3-agents-05-plan-mode.mp4`
+
+### 6. A fork you haven't written in yet comes back empty after a restart (fixed)
+- **Symptom:** the forked tab opens as a brand new conversation.
+- **Repro:** fork a Claude tab, type nothing, quit lpm, open it again. 3 of 3, in a tab and in a copy.
+- **Root cause:** Claude saves a fork only after its first message. lpm saw no saved session and started a new one,
+  though the tab still knew the original.
+- **Fix:** lpm makes the same fork again. `src/agentRelaunch.ts`, `src/agentAway.ts`,
+  `src/hooks/terminals/useSessionRestore.ts`, `useTerminalRestart.ts`, `src/components/PaneView.tsx`.
+- **Checks:** `agentRelaunch.test.ts` extended; live over a real restart.
+- **Clips:** `06-fork-restart-before.mp4`, `06-fork-restart-after.mp4`
+- **Video:** `fq3-agents-06-fork-restart/fq3-agents-06-fork-restart.mp4`
+
+### 7. After a restart, a Gemini tab is a plain shell but still counts as an open agent (fixed)
+- **Symptom:** the sidebar's open agents include it, and "Close 6 idle agents" would close your shell.
+- **Repro:** let Gemini answer in a tab, quit lpm, open it again, click the robot under the project. Every time.
+- **Root cause:** the finished status is kept over a restart on purpose, and it was taken as proof of a running agent.
+- **Fix:** a tab that comes back without its agent is marked as left, until an agent works there again.
+  `src/hooks/terminals/persistedTree.ts`, `useAgentReports.ts`, `src/openAgents.ts`, `src/peer/projectTabs.ts`.
+- **Checks:** tests in five files; live, 6 before the restart, 5 after, 6 again once Gemini runs. See open issue 1.
+- **Clips:** `07-gemini-restart-before.mp4`, `07-gemini-restart-after.mp4`
+- **Video:** `fq3-agents-07-gemini-restart/fq3-agents-07-gemini-restart.mp4`
+
+### 8. After Cancel on Claude's questions, lpm keeps saying "Claude needs you" (fixed)
+- **Symptom:** the sidebar, the chat and `lpm status` keep waiting, and the time keeps counting, until your next prompt.
+- **Repro:** answer a form with several questions, choose Cancel on the last page. Also "No" on "Exit plan mode?"
+  when there is no plan file. 2 of 2 each.
+- **Root cause:** Claude runs no hook when a form is cancelled, and lpm left forms out of its own check.
+- **Fix:** when the form is gone from the screen, lpm looks in Claude's transcript, and clears the wait if the turn was
+  stopped. `src-tauri/src/agentturn.rs`, `claude_turn.rs`, a comment in `status.rs`. It needs the transcript on this
+  computer, so a Claude on an SSH host still waits until the next prompt.
+- **Checks:** `agentturn` (18) and `claude_turn` (15) tests; live, the wait ends about 2 seconds after Cancel.
+- **Clips:** `08-cancel-form-before.mp4`, `08-cancel-form-after.mp4`
+- **Video:** `fq3-agents-08-cancel-form/fq3-agents-08-cancel-form.mp4`
+
+### 9. The card for a Codex approval shows words that aren't in the question (fixed)
+- **Symptom:** the card begins with "▸ Running npm publish…", as if it had started, and its second choice says
+  `--accesspublic`.
+- **Repro:** Codex with `-a on-request -s read-only` in a pane 80 columns wide, a command that needs approval. 3 of 3.
+- **Root cause:** the card is read from Codex's screen. Codex 0.180 marks activity with ▸, which lpm didn't know, and
+  two halves of a line that fills the row were joined without a space.
+- **Fix:** both readers know the mark, and join without a space only when the word can't have fit in the row.
+  `src/agentDialogBody.ts`, `src/agentDialog.ts`, and for phones and banners `src-tauri/src/agent_dialog.rs`,
+  `agent_dialog_unnumbered.rs`.
+- **Checks:** `agentDialogCodex.test.ts` and `agent_dialog_codex_tests.rs` (new) on Codex's real screens; live.
+- **Clips:** `09-codex-card-before.mp4`, `09-codex-card-after.mp4`
+- **Video:** `fq3-agents-09-codex-card/fq3-agents-09-codex-card.mp4`
+
+### 10. A loading page overwrites the address you are typing (fixed)
+- **Symptom:** the previous page's address lands in the middle of yours, and Enter opens a page that doesn't exist.
+- **Repro:** open an address that takes seconds to answer, and type the next one while it loads. Every time.
+- **Root cause:** every address a page reports was written into the field, also while you were typing in it.
+- **Fix:** the field is yours from the first key until Enter or until you leave it. `src/components/BrowserPane.tsx`.
+- **Checks:** `BrowserPane.address.test.tsx` (new); live.
+- **Clips:** `10-browser-address-before.mp4`, `10-browser-address-after.mp4`
+- **Video:** `fq3-agents-10-browser-address/fq3-agents-10-browser-address.mp4`
+
+### 11. A Browser tab says nothing when no server is running (fixed)
+- **Symptom:** the old page stays under the new address, or a new tab stays blank white. No message.
+- **Repro:** open `localhost:<a free port>` in a Browser tab. Every time.
+- **Root cause:** the web view reports no failed load to lpm.
+- **Fix:** before a local address opens, lpm checks that something answers there. If not, it says "Nothing is running at
+  localhost:20240. Start its server, then open the address again." and leaves the page alone.
+  `src-tauri/src/pageserver.rs` (new command `local_server_down`), `lib.rs`, `generated_commands.rs`, `bridge/commands.*`,
+  `src/demo/defaults.ts`, `src/components/BrowserPane.tsx`. An unreachable address on the internet is still blank.
+- **Checks:** 3 new Rust tests, `BrowserPane.address.test.tsx`; live.
+- **Clips:** `11-browser-no-server-before.mp4`, `11-browser-no-server-after.mp4`
+- **Video:** `fq3-agents-11-no-server/fq3-agents-11-no-server.mp4`
+
+### 12. Settings changed in one window never reach a project's own window (fixed)
+- **Symptom:** pick Light, and the project's window stays dark until it is closed and opened. Same for fonts, terminal
+  themes and shortcuts.
+- **Repro:** a project in its own window, change the theme in the main one. 2 of 2.
+- **Root cause:** every window has its own copy of the settings, and a save told nobody.
+- **Fix:** a window that saves tells the others which settings changed, and they load them again. Window sizes and the
+  like stay each window's own. `src/settingsWindows.ts` (new), `src/store/settings.ts`, `src/main.tsx`.
+- **Checks:** `settingsWindows.test.ts` (new, 3 tests); live, dark to light and back.
+- **Clips:** `12-own-window-before.mp4`, `12-own-window-after.mp4`
+- **Video:** `fq3-agents-12-own-window/fq3-agents-12-own-window.mp4`
+
+### 13. The newest line of a service log loses its end when the pane gets narrower (fixed)
+- **Symptom:** "docs site listening on http://localhost:20220" becomes "docs site list", also after widening again.
+- **Repro:** open a service's log and split the pane until the last line no longer fits. 4 of 4.
+- **Root cause:** when a terminal narrows, xterm wraps every line but the one with the cursor, and in a log that is
+  always the newest one.
+- **Fix:** `reflowCursorLine: true` for service logs. `src/components/Pane.tsx`.
+- **Checks:** live, wrapped when narrow and whole again when wide.
+- **Clips:** `13-log-line-before.mp4`, `13-log-line-after.mp4`
+- **Video:** `fq3-agents-13-log-line/fq3-agents-13-log-line.mp4`
+
+### 14. A message from another Claude makes a paused tab say Done while its build still runs (fixed)
+- **Symptom:** Claude leaves a command running in the background and its tab says "1 shell" (paused). A Claude in another
+  tab sends it a message, it answers, and the tab says Done. Claude's own screen still says "1 shell still running", and
+  the command wakes it later. Seen in daily use on 24 December and passed on as a lead.
+- **Repro:** ask Claude for something that runs in the background, then ask a second Claude in the same project to tell
+  the first one something. 2 of 2.
+- **Root cause:** a prompt you type yourself ends the wait for commands that were already running; one that Claude Code
+  writes itself doesn't. lpm tells them apart by how they start. In the transcript such a message starts with "Another
+  Claude session sent a message:", which lpm knew, but the hook gets it without that line, starting with
+  `<cross-session-message`. So it counted as yours.
+- **Fix:** the hook knows that start, and also "[Cross-session delivery notice]", which Claude gets when a message it
+  sent was held back. `src-tauri/src/hooks/claude.rs`.
+- **Checks:** both starts, and the notice's name in the middle of your own words, are new cases in `claude_tests.rs`.
+  Live with the fix, 4 of 4: the tab stays paused after the message, and in the three runs filmed to the end it says
+  Done once the build has woken Claude. The held-back notice was seen at the hook and is covered by the test, not
+  filmed. The change is only in the hook's text, so both clips use the same app build: the first with the hooks as they
+  were, the second with the fixed ones, both written out by lpm's own code.
+- **Clips:** `14-message-wake-before.mp4`, `14-message-wake-after.mp4`
+- **Video:** `fq3-agents-14-message-wake/fq3-agents-14-message-wake.mp4`
+
+## Checks run
+- **Rust, with all fixes:** every test of the parts touched passes: `termenv` 2, `sound` 12, `agent_sessions` 40,
+  `restorecmd` 3, `pageserver` 3, `agentturn` 18, `claude_turn` 15, `agent_dialog` 126, `status` 242, `pty` 8, `hooks` 96,
+  `notif` 25, `detached` 8, `sessionpane` 3, `remote` 308. For fix 14, which came last, `hooks` 96, `bgtasks` 12,
+  `donehold` 12, `socketsrv` 28 and `status::` 63 ran with it in place. The rest of the Rust suite was not run.
+- **Desktop frontend:** `tsc --noEmit` is clean and the full `vitest` suite passes, run in two halves. In an earlier run
+  on a very busy Mac one test out of 9,376 failed (`ConversationRows.test.tsx`, "keeps the next row…"); it isn't about
+  anything changed here and passes on its own, 3 of 3.
+- **Windows:** `cargo check --target x86_64-pc-windows-gnu` passes, with one warning that was there before.
+- **Headless Linux:** `cargo-zigbuild check --all-targets --no-default-features --features headless --target
+  aarch64-unknown-linux-gnu` passes on this Mac, with no warning in a file changed here. A stand-in answered for the
+  system libraries, and no test was run on Linux.
+- `rustfmt --check` on the new Rust files and `git diff --check` are clean. Clippy was not run.
+- **Videos:** all 14 pass explaincast's own checks with no FAIL and no WARN, 46 to 62 seconds each, and none has a
+  stretch where the picture stands still.
+- Nothing in `cli/` or `mobile/` changed, so there is no CLI version bump and no phone build. Phones get
+  fixes 4, 8 and 9 from the desktop app they are paired with.
+- Nothing was committed or pushed. HEAD is still `6dd89b834`.
+
+## Open issues (not fixed; your call)
+1. **A Gemini you quit yourself still counts as an open agent until lpm restarts.** What is left of issue 7. Gemini
+   gives lpm no conversation to bring back, so lpm doesn't follow its process and never learns that it ended. Following
+   it means changing what "this tab brings an agent back" decides elsewhere (updates, command tracking), so I left it.
+2. **Button tabs don't run their command again after a restart**, though the features page says so (round 1's open issue).
+3. The features page says "Eight terminal color themes"; the app has 11 (`website/app/features/_components/data-agents.ts`
+   and `data-devices.ts`).
+4. An agent started by hand in a subfolder comes back in the project's top folder after a restart.
+5. Smaller things seen, not changed:
+   - Settings doesn't say that the sound file you chose is missing (it now plays the chime).
+   - Closing a pinned tab shows a red error that never goes away by itself.
+   - A tab where Codex ran keeps its name when Gemini is started there afterwards (seen once).
+   - In a pane about 240 px wide, the counter of hidden tabs on the right covers the one on the left. Its menu lists all.
+   - Two images pasted one after the other in a plain shell have no space between their paths.
+   - In the API key dialog, "Save and continue" with an empty key does nothing you can see.
+   - Accents in the file name of a generated image become "-"; `lpm generate --json` prints its errors as plain text.
+   - Talk's answer to "which agents are running" stops at 8 lines and doesn't say that there are more.
+   - Searching "reservation" in Resume session doesn't find "réservation". Its screen reader text says "1 sessions".
+   - `lpm stop` once printed "Resource temporarily unavailable (os error 35)" on a very busy Mac, though it worked.
+
+## Blocked by the no-commit rule
+Nothing in this area needs a commit or a push, and none was made anywhere.
+
+## Not testable here
+- **System banners:** macOS would ask you to allow notifications for the test app. Covered by the 25 `notif` tests.
+- **A finished image or spoken audio:** needs a real key and costs money. Tested up to the request leaving lpm.
+- **Speaking to Talk:** VoiceToText is your own app. The sentence was typed.
+- **Battery level for keep awake:** the Mac stayed on power. Covered by unit tests.
+- **Uploads to an SSH host or another computer**, and anything on a phone: not run live; no phone file changed.
+- **One tab drag with a real mouse:** from a very narrow pane (268 px) onto the next pane's tab bar, a scripted drag did
+  nothing. Other drags worked, so I can't say whether it's the script or lpm.
+- **Windows and Linux:** compiled, not run.
+
+## Cleanup
+Both test apps, their terminals and agents, the servers and the local model stand-in are stopped, by process id. The
+sandbox, the sample projects, the build output (`src-tauri/target` and `cli/target` of this duplicate, and what the Linux
+check left in lpm's cache), the pasted test images and the recorder's logs are deleted. No simulator, emulator or Linux
+VM was used, and no lock is held. The clipboard was never written. The clips, the videos and this report stay.

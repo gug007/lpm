@@ -9,8 +9,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,8 +33,9 @@ private const val SHARE = 0.8f
  * What the agent asks, pinned over the composer and out of the list, so its answers are
  * at hand wherever the reader has scrolled to: the question on its terminal, or the one
  * its reply ends on when there are answers to pick from. A long one keeps to part of the
- * screen and scrolls, with the chat still above. iOS `ConversationAskDock`, the desktop's
- * ConversationAskDock.
+ * screen and scrolls, with the chat still above. A reply's question stays folded once the
+ * agent goes from finished to waiting on it, and the next one comes unfolded. iOS
+ * `ConversationAskDock`, the desktop's ConversationAskDock.
  */
 @Composable
 internal fun ConversationAskDock(
@@ -41,6 +46,7 @@ internal fun ConversationAskDock(
     val question = remember(state.items, state.ahead, state.working, state.sending) {
         closingQuestion(state)
     }
+    var foldedOn by rememberSaveable { mutableStateOf<String?>(null) }
     val waiting = state.agent?.takeIf { state.needsYou }
     val start = state.start?.takeIf { state.items.isNotEmpty() }
     val ask = state.ask?.takeIf { waiting != null }
@@ -87,6 +93,8 @@ internal fun ConversationAskDock(
                         since = waiting?.since,
                         question = question,
                         screen = state.screen.takeIf { waiting != null },
+                        folded = foldedOn == question.question,
+                        onFold = { foldedOn = if (it) question.question else null },
                         onSend = actions.onSend,
                         onAnswer = actions.onFocusComposer,
                         onShowTerminal = actions.onShowTerminal,

@@ -11,6 +11,8 @@ export interface AgentTarget {
   agent: string;
   /** The tab's resume command, else the one it opened with. */
   launchCmd: string | undefined;
+  /** The one it opened with, which makes an unwritten fork again. */
+  startCmd?: string;
 }
 
 // The tab's own shell is back at its prompt: its agent quit, crashed or never
@@ -32,7 +34,7 @@ export function heldFromShell(target: AgentTarget): boolean {
   return true;
 }
 
-async function startAgent({ projectName, terminalId, launchCmd }: AgentTarget) {
-  const cmd = await agentRelaunchCmd(projectName, launchCmd);
+async function startAgent({ projectName, terminalId, launchCmd, startCmd }: AgentTarget) {
+  const cmd = await agentRelaunchCmd(projectName, launchCmd, startCmd);
   if (cmd && shellHasTab(terminalId)) await sendTerminalInput(terminalId, `${cmd}\n`).catch(() => {});
 }

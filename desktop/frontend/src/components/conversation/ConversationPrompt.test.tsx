@@ -119,6 +119,14 @@ describe("a sent prompt", () => {
     expect(container.textContent).not.toContain("src/app/main.ts");
   });
 
+  it("shows its time beside it, and keeps no row under it for its actions", () => {
+    show(<ConversationPrompt item={asked("Ship it", { at: new Date(2026, 0, 5, 14, 5).getTime() })} />);
+    const row = container.querySelector(".group\\/entry")!;
+    expect(row.children).toHaveLength(1);
+    expect(row.firstElementChild!.firstElementChild!.textContent).toMatch(/^(2:05 PM|14:05)$/);
+    expect(button("Copy")!.closest(".absolute")).not.toBeNull();
+  });
+
   it("says where it came from and keeps its actions under it", () => {
     show(<ConversationPrompt item={asked("Run the nightly check", { origin: { via: "automation", name: "nightly" } })} />);
     expect(container.textContent).toContain("Automation · nightly");

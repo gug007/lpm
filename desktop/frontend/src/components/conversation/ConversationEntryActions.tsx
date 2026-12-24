@@ -34,10 +34,13 @@ export function ConversationEntryActions({
   actions,
   className,
   inline,
+  tips = inline ? "bottom" : "top",
 }: {
   actions: EntryAction[];
   className: string;
   inline?: boolean;
+  /** The side its tooltips open on. */
+  tips?: "top" | "bottom";
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
   const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin, card }, i) => {
@@ -53,7 +56,7 @@ export function ConversationEntryActions({
       <Tooltip
         key={i}
         content={answer?.said ?? card ?? label}
-        side={inline ? "bottom" : "top"}
+        side={tips}
         {...(card && !answer ? { interactive: true, wide: true, flush: true, flip: true, delay: CARD_DELAY_MS } : {})}
       >
         <button

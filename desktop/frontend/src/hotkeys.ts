@@ -7,6 +7,8 @@ export type HotkeyId =
   | "tabSwitchPrev"
   | "paneFocusNext"
   | "paneFocusPrev"
+  | "promptPrev"
+  | "promptNext"
   | "renameProject"
   | "duplicateProject"
   | "pinProject"
@@ -45,6 +47,18 @@ const MAC_HOTKEYS: HotkeyDef[] = [
     label: "Previous pane",
     description: "Move the focus to the previous pane",
     default: "cmd+alt+arrowup",
+  },
+  {
+    id: "promptPrev",
+    label: "Previous prompt",
+    description: "In a chat, go back to the prompt you're reading the answer to, then to the ones before it",
+    default: "cmd+alt+shift+arrowup",
+  },
+  {
+    id: "promptNext",
+    label: "Next prompt",
+    description: "In a chat, go to the next prompt",
+    default: "cmd+alt+shift+arrowdown",
   },
   {
     id: "renameProject",
@@ -88,13 +102,16 @@ const MAC_HOTKEYS: HotkeyDef[] = [
 const MAC_ONLY = new Set<HotkeyId>(["dictate"]);
 
 // Ctrl+Alt+arrows switch workspaces on Linux desktops (and rotate the screen on
-// some Windows drivers), so tabs step with Ctrl+PageDown / PageUp there, and
-// panes with Ctrl+Shift+PageDown / PageUp.
+// some Windows drivers), so tabs step with Ctrl+PageDown / PageUp there, panes
+// with Ctrl+Shift+PageDown / PageUp, and a chat's prompts with Alt+PageDown /
+// PageUp.
 const PC_DEFAULTS: Partial<Record<HotkeyId, string>> = {
   tabSwitchNext: "cmd+pagedown",
   tabSwitchPrev: "cmd+pageup",
   paneFocusNext: "cmd+shift+pagedown",
   paneFocusPrev: "cmd+shift+pageup",
+  promptPrev: "alt+pageup",
+  promptNext: "alt+pagedown",
 };
 
 export function hotkeyDefs(mac: boolean = isMac): HotkeyDef[] {

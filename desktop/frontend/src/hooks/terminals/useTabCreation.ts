@@ -293,6 +293,7 @@ export function useTabCreation({
         terminalStartFailed(err, label);
         return undefined;
       }
+      const cli = detectAICLI(cmd) ?? undefined;
       addTerminal(
         makeTerminal(id, label, {
           shell: opts?.shell,
@@ -301,7 +302,8 @@ export function useTabCreation({
           color: opts?.color,
           startCmd: opts?.startCmd,
           resumeCmd: opts?.resumeCmd,
-          launchedCli: detectAICLI(cmd) ?? undefined,
+          launchedCli: cli,
+          launchedCmd: cli && cmd,
           memory: opts?.memory,
         }),
         opts?.paneId,

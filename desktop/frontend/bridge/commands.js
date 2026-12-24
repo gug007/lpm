@@ -1896,6 +1896,9 @@ export function BrowserReload(id) {
 export function InspectBrowser(id) {
   return invoke("inspect_browser", { id });
 }
+export function LocalServerDown(url, tunnelled) {
+  return invoke("local_server_down", { url, tunnelled });
+}
 export function PickInBrowser(id) {
   return invoke("pick_in_browser", { id });
 }

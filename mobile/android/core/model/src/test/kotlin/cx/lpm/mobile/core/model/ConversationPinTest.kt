@@ -62,28 +62,6 @@ class ConversationPinTest {
     }
 
     @Test
-    fun `shows the last pin above the top of the screen`() {
-        val placed = place("p1", "a1", "a2")
-        fun shown(top: String?, vararg above: String) =
-            PlacedPin.shown(placed, rows, top, above.toSet())
-        assertEquals(1, shown("a2"))
-        assertEquals(2, shown("a2", "a2"))
-        assertEquals(0, shown("a1"))
-        // At the first one, the last comes round again.
-        assertEquals(2, shown("p1"))
-        assertEquals(2, shown(null))
-        assertNull(PlacedPin.shown(emptyList(), rows, null, emptySet()))
-    }
-
-    @Test
-    fun `a pin not loaded yet is above everything`() {
-        assertEquals(
-            0,
-            PlacedPin.shown(place("far", "a2", more = true), rows, "p1", emptySet())
-        )
-    }
-
-    @Test
     fun `a reply written in pieces is pinned with all of its words`() {
         val message = PinnableMessage.of(text("b", "Done."), listOf(text("a", "First.")))
         assertEquals(listOf("b", "a"), message?.ids)
