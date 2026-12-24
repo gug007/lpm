@@ -3472,6 +3472,164 @@ duplicate's `src-tauri/target` and `cli/target` too), the sample projects, their
 source copy in the Lima VM is deleted and the VM is stopped again. All locks are released. The clips, the videos
 and this report stay.
 
+# Feature QA, round 3 (2026-12-24): Projects & services
+
+Tested on commit `6dd89b834` (main), on a debug build of this duplicate with a production build of the page
+(the dev page runs React's StrictMode, which shows problems users don't get). Instance A held the sample
+projects, instance B a first run. Both ran on sandbox data (`~/.lpm-qa/fq/projects`, project folders under
+`/Users/Shared/lpm-qa/fq-projects`) with no daily ping and no crash report. Every issue was recorded on the
+unfixed build first, then fixed, then recorded again with the same steps.
+
+- **Stand-ins, not the real thing:** a small script named `gemini` for AI drafts, one named `op` for
+  1Password. No agent plan was used and no vault was touched.
+- **No desktop mouse or keyboard control:** the permission request got no answer. Clicks, keys and drags came
+  from a script in the page. What that can't stand in for is under "Not testable here".
+
+## Results per feature (25)
+
+| # | Feature | What was tested this round | Result |
+| --- | --- | --- | --- |
+| H1 | Automatic service detection | 54 sample folders (Node, Procfile, Python, Go, Rust, .NET, Compose, monorepos and more) compared with the docs | Pass for 49. Four small gaps under open issue 5; the fifth is a documented limit |
+| H2 | One-click start and stop | Start, Stop, the dot in the sidebar, several services, a crashing one, a service made of two commands | **Issue 5** fixed |
+| H3 | Action buttons | Every way to run, test results and "rerun failed" (#238) with 7 test runners, actions written as a plain command (#236) | Pass. Moving a button: **issue 4** fixed |
+| 1 | Four ways to add a project | Local folder; clone over HTTPS with one branch, a missing branch, an address that isn't supported; the first-run screen with a recent folder's last agent (cf86071f9) | Pass. SSH not repeated this round, see open issue 1 |
+| 2 | Project templates | Settings › Templates: made a template, a project took it in with `extends`, its action ran | That part passes. What the website describes, starting a new project from a template, still has no button: open issue 4 |
+| 3 | Services keep running after you quit | Quit and reopened: services and their output were still there | Pass. The real app's daemon was never touched |
+| 4 | Profiles | Start by profile, the menu, the last-used profile after a relaunch | Pass: round 2's open issue 5 is fixed on main. Renaming a service in a profile: **issue 3** fixed |
+| 5 | Toggle single services | One on and off while others run; what it depends on starts first | Pass |
+| 6 | Live output with real ports | Tabs per service, the All tab, a service on another port than its config says (shown in amber) | Pass |
+| 7 | Port conflicts, explained | A real listener on the port; Stop & start; cancel | Pass |
+| 8 | Open in the browser | Open in lpm and Copy URL list both ports | Pass. See "One slip" |
+| 9 | Four ways to run an action | Pop-up, background card, reused terminal, typed into the current terminal | Pass |
+| 10 | Suggested actions | package.json, Cargo, Go, pytest, Makefile, justfile | Pass. `make _hidden` and `just default` are suggested too |
+| 11 | Inputs and confirmations | Text and choice inputs, quotes and backticks typed into them (passed on as plain text), the confirm step, a locked 1Password ("Unlock 1Password and try again") | Pass |
+| 12 | Shortcuts, menus, and colors | Own shortcut, emoji, color, reorder, nest into a split button | **Issue 4** fixed |
+| 13 | Mini apps | Hover card with live data, the same page in a tab, `lpm.run("check")` from inside the page | Pass. No real mouse click in the page |
+| 14 | AI-drafted config and actions | With the stand-in: progress, review of the changes, the warning about replaced services, nothing saved before the review | Pass |
+| 15 | Form or source editor | Form and source on one file, comments, lists, unquoted values, renames, deletes, autocomplete, "Go to line", ⌘S, changes from outside | **Issues 1, 2 and 3** fixed |
+| 16 | Personal, team, and global setups | Project, `.lpm.yml` and global actions together; editing each layer | Pass. **Issue 4** also changed the team's file: fixed |
+| 17 | Open in your editor | Only installed apps are listed | Pass. None was opened: that would drive your own apps |
+| 18 | Customizable project rows | The row dialog; dragging "commit" to line 3 changes every row; open agents per project (c3b59138c) | Pass |
+| 19 | An About for each copy | Edited in the app and with the CLI; a Linear link gets its icon | Pass |
+| 20 | Folders and work statuses | Status menu, a status from the CLI, a new folder, drag to reorder | Pass |
+| 21 | Archive a project | Archive, the archive page, unarchive | Pass |
+| 22 | Fast switching | ⌘1/3/5, ⌃Tab between the last two, ⌘B, resizing the sidebar | Pass |
+
+Environment secrets (`op://` references) were tested with the stand-in: a value in a service and in an action, the
+picker, a locked vault, an item whose name has parentheses. Pass. Storing a secret in the Keychain was not tried:
+a test build writes to the same Keychain entries as your real app.
+
+## Issues (5 found, 5 fixed)
+
+### 1. Opening a service in the config form takes the whole window down (fixed)
+- **Symptom:** a variable written without quotes (`WORKERS: 4`) replaces the app with "lpm hit a problem" as soon as its
+  service is opened in the form.
+- **Repro:** put `WORKERS: 4` under a service's `env`, open Config › Form, click the service. Every time.
+- **Root cause:** `parseYaml` passed env values on as they came. The form's field calls `value.trim()`, which a number
+  doesn't have.
+- **Fix:** env values are read as text, the way the file writes them (`1.10` stays `1.10`, an empty one is an empty
+  field). After a save the value is quoted and the project loads. Files: `desktop/frontend/src/visualConfigYaml.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/01-form-crash-before.mp4`, `~/Movies/lpm-qa/fq3-projects/01-form-crash-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-01-form-crash/fq3-projects-01-form-crash.mp4`
+
+### 2. One edit in the config form deletes every comment in the file (fixed)
+- **Symptom:** change one port in the form and the file loses all its comments and blank lines, short lists are spread
+  over more lines, and actions without a command get `cmd: ""`.
+- **Repro:** a config with comments; Config › Form, change a port, look at YAML. Every time.
+- **Root cause:** the form turned the file into plain values and wrote a new file from them.
+- **Fix:** the form's changes are applied to the file as it is. Lines you didn't edit keep their text, order and comments.
+  If the result wouldn't mean the same (an anchor lost to an edit), the file is written plainly as before. Files:
+  `desktop/frontend/src/yamlSync.ts` (new), `yamlText.ts` (new), `visualConfigYaml.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/02-form-comments-before.mp4`, `~/Movies/lpm-qa/fq3-projects/02-form-comments-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-02-form-comments/fq3-projects-02-form-comments.mp4`
+
+### 3. Renaming a service in the config form stops the project from starting (fixed)
+- **Symptom:** after renaming `api` to `backend-api`, Start fails: `service "web" depends on unknown service "api"`.
+  Profiles list the old name too.
+- **Repro:** two services, `web` with `dependsOn: [api]`, a profile with both; rename `api` in the form, Save, Start.
+  Every time.
+- **Root cause:** the form changed the service's own name only. The service dialog and the phone already did the rest.
+- **Fix:** profiles and `dependsOn` follow a rename, and a deleted service is taken out of them. Files:
+  `desktop/frontend/src/visualConfigYaml.ts`, `src/components/VisualConfigEditor.tsx`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/03-rename-refs-before.mp4`, `~/Movies/lpm-qa/fq3-projects/03-rename-refs-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-03-rename-refs/fq3-projects-03-rename-refs.mp4`
+
+### 4. Moving an action button rewrites other lines of the config (fixed)
+- **Symptom:** dragging a button cuts long commands over two lines and turns `[api]` into `[ api ]`, also in the team's
+  `.lpm.yml`, where it shows up as changes nobody made.
+- **Repro:** an action with a command over 80 characters; drag any button to another place; look at the file. Every time.
+- **Root cause:** every edit that goes through `yamlQueue.ts` wrote the file with the YAML library's defaults: break lines at
+  80 columns, put spaces inside brackets.
+- **Fix:** the file is written in the layout it already has. The same goes for "Keep my actions too" after an AI draft. The
+  first thing added to an empty config no longer lands inside `{ }`. Files: `desktop/frontend/src/yamlText.ts` (new),
+  `yamlQueue.ts`, `configReview.ts`.
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/04-button-rewraps-before.mp4`, `~/Movies/lpm-qa/fq3-projects/04-button-rewraps-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-04-button-rewraps/fq3-projects-04-button-rewraps.mp4`
+
+### 5. In a service of two commands, the second one doesn't get the variables (fixed)
+- **Symptom:** with `cmd: node api.js & node web.js` and an `env`, only the first command gets the variables when the
+  shell is bash (Linux, Windows, every SSH project). On an SSH project the second one also starts in the home folder
+  instead of the project's.
+- **Repro:** the service above with `MODE: production`, each script printing `MODE`, lpm started with `SHELL=/bin/bash`.
+  Every time. Zsh, the Mac's default, isn't affected. The SSH half was checked on the same line in bash, sh and dash, not
+  on a server.
+- **Root cause:** lpm types `cd … && export … && a & b`. Bash, sh and dash read everything before the `&` as one background
+  job, so `cd` and `export` happen in that job only.
+- **Fix:** a command that sends something to the background is typed as one group, `{ a & b; }`. Every other command is typed
+  as before. It covers services and actions, local, SSH and WSL. Files: `desktop/frontend/src-tauri/src/shellgroup.rs`
+  (new), `config.rs`, `lib.rs`, `sessions.rs` (test).
+- **Clips:** `~/Movies/lpm-qa/fq3-projects/05-second-command-env-before.mp4`, `~/Movies/lpm-qa/fq3-projects/05-second-command-env-after.mp4`
+- **Video:** `~/Movies/explaincast/fq3-projects-05-second-command-env/fq3-projects-05-second-command-env.mp4`
+
+## Checks
+- `npx tsc --noEmit`: clean.
+- Vitest, all 1,198 files: 9,373 tests pass. `src/monacoRuby.test.ts` ran out of time once while the Mac was busy (loading the
+  editor took 25 seconds) and passes alone. New or extended: `visualConfigYamlEdits`, `yamlText`, `yamlQueue`, `configReview`,
+  `VisualConfigEditor`.
+- `cargo test` for the parts touched (`shellgroup`, `config`, `sessions`, `actions`, env secrets): 41 pass. The typed line was
+  also run in bash, sh, zsh and dash.
+- `cargo check --target x86_64-pc-windows-gnu`: passes, with one warning about code this round didn't touch (`ci_watch.rs`).
+- On the fixed app, Stop ends both commands of the service in issue 5, and Start brings both back.
+- **Skipped:** the headless Linux check. It needs the `lpm-linux` VM, and this Mac had no memory left for it. The new Rust code is
+  plain text handling with nothing specific to a platform.
+- The five videos pass their own checks (0 FAIL, 0 WARN), and their frames were looked at one by one.
+
+## Open issues (not fixed; your call)
+1. **An SSH project's first Start still stops at ssh's host-key question** (round 2's open issue 1). From the code only:
+   `sshhostkey::scan` is still used by Add a project alone, and nothing asks before a service starts. It needs a new
+   step in the start check.
+2. **Unsaved text still wins over a change from outside, without a word** (round 2's open issue 2). Seen again. What to show
+   is a design decision.
+3. **lpm Link still says nothing when a start is refused** (round 2's open issue 3). From the code: neither phone app reads
+   the answer to `start` (iOS `LpmProtocol.swift`, Android `InboundServices.kt`). Adding `start` beside `restartService`
+   looks small; it wasn't done here because it needs both phone builds and the simulators were in use.
+4. **Project templates:** the website says you can start a new project from a template, with a Next.js one built in. The data
+   for it is in `desktop/frontend/src/generators.ts`, but no screen opens it. Either add the entry or change the text.
+5. Smaller things seen, not changed:
+   - Detection misses `deno.jsonc`, a `package.json` that starts with a byte-order mark, a Cargo project with only
+     `src/bin`, and the port of a .NET project whose settings file starts with a byte-order mark.
+   - `lpm project` prints the parser's raw message for an unquoted variable. The app's message is clear.
+   - `lpm list` and `lpm project` call a service stopped when it runs on another port than its config says.
+   - Editing an action written as a plain command drops a comment at the end of its line.
+   - Editing a config on the phone still reflows comments, as `config_edit.rs` says it does.
+
+## Blocked by the no-commit rule
+Nothing. No commit or push was made anywhere.
+
+## Not testable here
+- A real mouse click inside a mini app's page, and real drags: computer use was not allowed (the request ran out unanswered).
+- Storing a secret in the Keychain, see above.
+- SSH projects on a real host: the `lpm-linux` VM stayed off, for lack of memory.
+- Starting your real editors, and opening pages in your real browser.
+
+## One slip
+While testing Copy URL, the test app wrote `http://localhost:20105` to the Mac's real clipboard, twice, over what was there.
+The app has its own clipboard command that the stand-in didn't catch at first.
+
+## Cleanup
+Both test instances and the page server are stopped. `~/.lpm-qa/fq/projects`, `/Users/Shared/lpm-qa/fq-projects`,
+`desktop/frontend/src-tauri/target` and `cli/target` are deleted. No lock is held. The clips, the videos and this report stay.
+
 # Feature QA, round 3 (2026-12-24): Terminals & AI agents
 
 Duplicate: `~/Projects/lpm-lSRz33`, tested on `6dd89b834` (main, 24 December; it did not move during the run), on

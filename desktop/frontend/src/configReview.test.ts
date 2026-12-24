@@ -107,6 +107,12 @@ describe("lineDiffStats", () => {
 });
 
 describe("withKeptActions", () => {
+  it("keeps a long command on its line", () => {
+    const report = `  report: node report.js --from 2026-01-01 --columns date,customer,amount,status --sort amount --limit 50\n`;
+    const generated = "name: shop\nprofiles:\n  full: [api, web]\nactions:\n  lint: eslint .\n";
+    expect(withKeptActions(generated, `actions:\n${report}`)).toBe(generated + report);
+  });
+
   it("puts back the actions the generated config dropped, comments and all", () => {
     const merged = withKeptActions(GENERATED, CURRENT);
     const parsed = YAML.parse(merged);

@@ -1,4 +1,5 @@
 import YAML, { type Document, type Node } from "yaml";
+import { yamlText } from "./yamlText";
 
 // The parts of a config someone writes by hand, compared before a generated
 // config replaces it.
@@ -163,5 +164,5 @@ export function withKeptActions(generated: string, current: string): string {
       if (YAML.isMap(target)) target.set(carried(pair.key, mine, doc), carried(pair.value, mine, doc));
     }
   }
-  return doc.toString();
+  return yamlText(doc, generated);
 }

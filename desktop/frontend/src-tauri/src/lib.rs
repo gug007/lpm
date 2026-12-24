@@ -556,6 +556,7 @@ mod sharelink;
 mod sharenoise;
 mod sharerelay;
 mod sharerelaydial;
+mod shellgroup;
 mod shellpath;
 #[cfg(any(windows, test))]
 mod shellprompt;

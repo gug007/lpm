@@ -83,6 +83,59 @@ describe("VisualConfigEditor", () => {
     expect(row("test")?.getAttribute("aria-expanded")).toBe("false");
   });
 
+  describe("a service", () => {
+    const type = async (input: HTMLInputElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const inputWith = (value: string) =>
+      [...container.querySelectorAll<HTMLInputElement>("input")].find((input) => input.value === value);
+
+    // Keeps the edited text, as the editor around the form does.
+    const open = async (content: string, ...rows: string[]) => {
+      let yaml = content;
+      const draw = () =>
+        root.render(<VisualConfigEditor projectName="web" content={yaml} onChange={change} onEditYaml={vi.fn()} />);
+      const change = (next: string) => {
+        yaml = next;
+        draw();
+      };
+      await act(async () => draw());
+      for (const row of rows) {
+        const button = [...container.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((b) =>
+          b.textContent?.startsWith(row),
+        );
+        await act(async () => button!.click());
+      }
+      return () => yaml;
+    };
+
+    it("opens with variables written without quotes", async () => {
+      await open("services:\n  api:\n    cmd: serve\n    env:\n      WORKERS: 4\n      DEBUG: true\n", "api");
+      expect(inputWith("4")).toBeDefined();
+      expect(inputWith("true")).toBeDefined();
+    });
+
+    it("keeps its place in a profile while it's renamed, and leaves it when deleted", async () => {
+      const yaml = await open("services:\n  api: serve\n  web: dev\nprofiles:\n  full: [api, web]\n", "api", "full");
+      const ticked = () =>
+        [...container.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked")].map(
+          (box) => box.parentElement!.textContent,
+        );
+      const name = inputWith("api")!;
+      await type(name, "");
+      await type(name, "backend");
+      expect(yaml()).toBe("services:\n  backend: serve\n  web: dev\nprofiles:\n  full: [backend, web]\n");
+      expect(ticked()).toEqual(["backend", "web"]);
+
+      await act(async () => container.querySelector<HTMLButtonElement>("button[aria-label='Remove backend']")!.click());
+      expect(yaml()).toBe("services:\n  web: dev\nprofiles:\n  full: [web]\n");
+      expect(ticked()).toEqual(["web"]);
+    });
+  });
+
   describe("Display", () => {
     const render = async (content: string, onChange = vi.fn()) => {
       await act(async () => {

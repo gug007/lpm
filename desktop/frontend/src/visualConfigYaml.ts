@@ -1,7 +1,11 @@
 import YAML from "yaml";
 import { inputsMap } from "./inputsMap";
+import { isPlainObject, syncYaml, type RowNames } from "./yamlSync";
 
 export interface ServiceEntry {
+  // What profiles call the service while the form is open, whatever its name
+  // is being changed to.
+  id: string;
   key: string;
   originalKey?: string;
   cmd: string;
@@ -46,6 +50,8 @@ export interface TerminalEntry {
 
 export interface ProfileEntry {
   key: string;
+  originalKey?: string;
+  // Service ids, or the name of a service that isn't in this file.
   services: string[];
 }
 
@@ -85,23 +91,40 @@ function str(v: unknown): string {
   return v === undefined || v === null ? "" : String(v);
 }
 
+type Doc = ReturnType<typeof YAML.parseDocument>;
+
+// A variable is text to the program that reads it, so an unquoted value is
+// taken as it's written: 1.10 is not 1.1.
+function envText(doc: Doc, path: string[], v: unknown): string {
+  if (typeof v === "string") return v;
+  if (typeof v === "object" && v !== null) return JSON.stringify(v);
+  const node = doc.getIn(path, true);
+  return (v !== null && YAML.isScalar(node) && node.source) || str(v);
+}
+
 function parseEntry(
+  doc: Doc,
+  section: string,
   key: string,
   v: unknown,
 ): { key: string; originalKey: string; cmd: string; cwd: string; env: [string, string][] } {
-  const isStr = typeof v === "string";
-  const obj = isStr ? {} : (v as Record<string, unknown>);
+  const obj = isPlainObject(v) ? v : {};
   return {
     key,
     originalKey: key,
-    cmd: isStr ? (v as string) : str(obj.cmd),
+    cmd: typeof v === "string" ? v : str(obj.cmd),
     cwd: str(obj.cwd),
-    env: Object.entries((obj.env as Record<string, string>) || {}),
+    env: Object.entries(obj.env || {}).map(([name, value]) => [
+      name,
+      envText(doc, [section, key, "env", name], value),
+    ]),
   };
 }
 
 export function parseYaml(yaml: string): ConfigForm {
-  const raw = YAML.parse(yaml) || {};
+  const doc = YAML.parseDocument(yaml);
+  if (doc.errors.length > 0) throw doc.errors[0];
+  const raw = doc.toJS() || {};
   return {
     name: raw.name || "",
     root: raw.root || "",
@@ -115,13 +138,12 @@ export function parseYaml(yaml: string): ConfigForm {
     codexAccount: typeof raw.codexAccount === "string" ? raw.codexAccount : null,
     hasSsh: isPlainObject(raw.ssh),
     services: Object.entries((raw.services as Record<string, unknown>) || {}).map(([key, v]) => {
-      const base = parseEntry(key, v);
-      const obj = typeof v === "string" ? {} : (v as Record<string, unknown>);
-      return { ...base, port: obj.port ? String(obj.port) : "" };
+      const obj = isPlainObject(v) ? v : {};
+      return { ...parseEntry(doc, "services", key, v), id: key, port: obj.port ? String(obj.port) : "" };
     }),
     actions: Object.entries((raw.actions as Record<string, unknown>) || {}).map(([key, v]) => {
-      const base = parseEntry(key, v);
-      const obj = typeof v === "string" ? {} : (v as Record<string, unknown>);
+      const base = parseEntry(doc, "actions", key, v);
+      const obj = isPlainObject(v) ? v : {};
       const rawInputs = inputsMap(obj.inputs);
       return {
         ...base,
@@ -145,13 +167,13 @@ export function parseYaml(yaml: string): ConfigForm {
       };
     }),
     terminals: Object.entries((raw.terminals as Record<string, unknown>) || {}).map(([key, v]) => {
-      const base = parseEntry(key, v);
-      const obj = typeof v === "string" ? {} : (v as Record<string, unknown>);
-      return { ...base, label: str(obj.label), display: str(obj.display) };
+      const obj = isPlainObject(v) ? v : {};
+      return { ...parseEntry(doc, "terminals", key, v), label: str(obj.label), display: str(obj.display) };
     }),
     profiles: Object.entries((raw.profiles as Record<string, string[]>) || {}).map(([key, v]) => ({
       key,
-      services: Array.isArray(v) ? v : [],
+      originalKey: key,
+      services: Array.isArray(v) ? v.map(str) : [],
     })),
   };
 }
@@ -163,32 +185,55 @@ function portValue(port: string): number | string {
   return /^\d+$/.test(text) ? Number(text) : text;
 }
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+// One the form leaves empty goes; one the file already has empty stays as it is.
+function put(obj: Record<string, unknown>, field: string, value: unknown) {
+  if (value) obj[field] = value;
+  else if (obj[field]) delete obj[field];
 }
 
 function mergeEntry(
   original: unknown,
-  entry: { cmd: string; cwd: string; env: [string, string][] },
+  entry: { originalKey?: string; cmd: string; cwd: string; env: [string, string][] },
   extras: Record<string, unknown>,
-): string | Record<string, unknown> {
+): unknown {
   const obj: Record<string, unknown> = isPlainObject(original) ? { ...original } : {};
 
-  obj.cmd = entry.cmd;
-  if (entry.cwd) obj.cwd = entry.cwd;
-  else delete obj.cwd;
+  // An entry can do without a command: a menu of actions, or the place given
+  // to a button another layer defines.
+  if (entry.cmd || !entry.originalKey || "cmd" in obj || typeof original === "string") obj.cmd = entry.cmd;
+  put(obj, "cwd", entry.cwd);
   const env = written(entry.env, ([k]) => k);
   if (env.length > 0) obj.env = Object.fromEntries(env);
   else delete obj.env;
 
-  for (const [k, v] of Object.entries(extras)) {
-    if (v) obj[k] = v;
-    else delete obj[k];
-  }
+  for (const [k, v] of Object.entries(extras)) put(obj, k, v);
 
   const keys = Object.keys(obj);
-  if (keys.length === 1 && keys[0] === "cmd") return obj.cmd as string;
+  if (keys.length === 0) return original;
+  const longhand = isPlainObject(original) && Object.keys(original).length === 1;
+  if (keys.length === 1 && keys[0] === "cmd" && !longhand) return obj.cmd;
   return obj;
+}
+
+function rowNames(path: string[], rows: { key: string; originalKey?: string }[]): RowNames {
+  const kept = rows.flatMap(({ key, originalKey }) => (originalKey === undefined ? [] : [[originalKey, key] as const]));
+  return { path, names: new Map(kept) };
+}
+
+// What the file holds for a row, or nothing for one the form added.
+function rowIn(rows: Record<string, unknown>, { originalKey }: { originalKey?: string }): unknown {
+  return originalKey === undefined ? undefined : rows[originalKey];
+}
+
+// Profiles and dependencies follow a service to its new name, and drop one
+// that's gone. A name this file doesn't define is another layer's: it stays.
+function followServices(refs: unknown[], services: ServiceEntry[], original: Record<string, unknown>): string[] {
+  const names = new Map(services.map((s) => [s.id, s.key]));
+  const followed = refs.flatMap((ref) => {
+    const id = str(ref);
+    return names.get(id) ?? (Object.hasOwn(original, id) ? [] : id);
+  });
+  return [...new Set(followed)].filter(Boolean);
 }
 
 export function serializeToYaml(form: ConfigForm, originalContent: string): string {
@@ -215,60 +260,72 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
   if (form.codexAccount === null) delete doc.codexAccount;
   else doc.codexAccount = form.codexAccount;
 
+  const renames: RowNames[] = [];
+
   const origSvcs = isPlainObject(doc.services) ? doc.services : {};
+  const services = written(form.services, byKey);
   const svcs: Record<string, unknown> = {};
-  for (const s of written(form.services, byKey)) {
-    svcs[s.key] = mergeEntry(origSvcs[s.originalKey ?? s.key], s, { port: portValue(s.port) });
+  for (const s of services) {
+    const svc = mergeEntry(rowIn(origSvcs, s), s, { port: portValue(s.port) });
+    if (isPlainObject(svc)) {
+      for (const field of ["dependsOn", "depends_on"]) {
+        const refs = svc[field];
+        if (Array.isArray(refs)) svc[field] = followServices(refs, services, origSvcs);
+      }
+    }
+    svcs[s.key] = svc;
   }
+  renames.push(rowNames(["services"], services));
   if (Object.keys(svcs).length > 0) doc.services = svcs;
   else delete doc.services;
 
   const origActs = isPlainObject(doc.actions) ? doc.actions : {};
+  const actions = written(form.actions, byKey);
   const acts: Record<string, unknown> = {};
-  for (const a of written(form.actions, byKey)) {
-    const origAct = origActs[a.originalKey ?? a.key];
+  for (const a of actions) {
+    const origAct = rowIn(origActs, a);
     const origInputs = isPlainObject(origAct) ? inputsMap(origAct.inputs) : {};
     let inputsObj: Record<string, unknown> | undefined;
     const inputs = written(a.inputs, byKey);
+    if (a.originalKey !== undefined) renames.push(rowNames(["actions", a.originalKey, "inputs"], inputs));
     if (inputs.length > 0) {
       inputsObj = {};
       for (const inp of inputs) {
-        const origInp = origInputs[inp.originalKey ?? inp.key];
+        const origInp = rowIn(origInputs, inp);
         const o: Record<string, unknown> = isPlainObject(origInp) ? { ...origInp } : {};
-        if (inp.label) o.label = inp.label;
-        else delete o.label;
-        if (inp.type && inp.type !== "text") o.type = inp.type;
-        else delete o.type;
-        if (inp.required) o.required = true;
-        else delete o.required;
-        if (inp.placeholder) o.placeholder = inp.placeholder;
-        else delete o.placeholder;
-        if (inp.default) o.default = inp.default;
-        else delete o.default;
-        if (inp.persist) o.persist = true;
-        else delete o.persist;
+        put(o, "label", inp.label);
+        if (inp.type !== (o.type ?? "text")) put(o, "type", inp.type !== "text" && inp.type);
+        put(o, "required", inp.required);
+        put(o, "placeholder", inp.placeholder);
+        put(o, "default", inp.default);
+        put(o, "persist", inp.persist);
         inputsObj[inp.key] = o;
       }
     }
     acts[a.key] = mergeEntry(origAct, a, { label: a.label, confirm: a.confirm || undefined, display: a.display, type: a.type, inputs: inputsObj });
   }
+  renames.push(rowNames(["actions"], actions));
   if (Object.keys(acts).length > 0) doc.actions = acts;
   else delete doc.actions;
 
   const origTerms = isPlainObject(doc.terminals) ? doc.terminals : {};
+  const terminals = written(form.terminals, byKey);
   const terms: Record<string, unknown> = {};
-  for (const t of written(form.terminals, byKey)) {
-    terms[t.key] = mergeEntry(origTerms[t.originalKey ?? t.key], t, { label: t.label, display: t.display });
+  for (const t of terminals) {
+    terms[t.key] = mergeEntry(rowIn(origTerms, t), t, { label: t.label, display: t.display });
   }
+  renames.push(rowNames(["terminals"], terminals));
   if (Object.keys(terms).length > 0) doc.terminals = terms;
   else delete doc.terminals;
 
+  const profiles = written(form.profiles, byKey);
   const profs: Record<string, string[]> = {};
-  for (const p of written(form.profiles, byKey)) {
-    profs[p.key] = p.services.filter(Boolean);
+  for (const p of profiles) {
+    profs[p.key] = followServices(p.services, services, origSvcs);
   }
+  renames.push(rowNames(["profiles"], profiles));
   if (Object.keys(profs).length > 0) doc.profiles = profs;
   else delete doc.profiles;
 
-  return YAML.stringify(doc, { lineWidth: 0 });
+  return syncYaml(originalContent, doc, renames);
 }
