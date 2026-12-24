@@ -18,6 +18,7 @@ import {
 // A seeded pull request as the footer has seen it: its checks pass a while
 // after the first lookup, and a wait to merge merges it then.
 interface Live {
+  branch: string;
   since: number;
   merged: boolean;
   threads: ReviewThread[];
@@ -32,9 +33,10 @@ function find(cwd: unknown): { pr: SeedPullRequest; branch: string; state: Live 
   if (!p?.git.pr) return null;
   let state = live.get(p.root);
   if (!state) {
-    state = { since: Date.now(), merged: false, watch: null, threads: structuredClone(p.git.pr.threads ?? []) };
+    state = { branch: p.git.branch, since: Date.now(), merged: false, watch: null, threads: structuredClone(p.git.pr.threads ?? []) };
     live.set(p.root, state);
   }
+  if (state.branch !== p.git.branch) return null;
   return { pr: p.git.pr, branch: p.git.branch, state };
 }
 

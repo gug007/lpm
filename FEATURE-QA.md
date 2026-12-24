@@ -4395,3 +4395,209 @@ No video, at the user's request. Each issue was reproduced on the unfixed code f
 ## Cleanup
 
 Both test apps and the stand-in servers are stopped. The test folders, sample projects and build output are deleted, and the Linux VM is cleaned and stopped.
+
+---
+
+# Feature QA, round 3 (2026-12-24): Review, Git & files
+
+Tested in a separate duplicate on top of `6dd89b834`, with the duplicate's own test build, sample repositories
+(small public ones cloned into a sandbox, each with a local bare copy as `origin`) and stand-ins for `gh`, `glab` and
+the agent CLIs. The user asked for fixes only, so this round has no videos. "Before" is the unfixed build or the
+unfixed interface, "after" is the same steps on the fixed one. Paths under `src-tauri/` and `src/` are in
+`desktop/frontend/`. All fixes are uncommitted.
+
+A second test copy, paired with the first over the loopback address, stood in for another computer. On its projects the
+footer, Commit with its secret check and Split, Review with a picture, discard and undo, a real conflict, video preview
+and a synced copy were tried too.
+
+## Features tested (20)
+
+| # | Feature | What was tried | Result |
+|---|---|---|---|
+| 1 | Review every change | Uncommitted, Last turn and Branch; split and unified; renames, deletes, untracked, binary, images (changed, renamed, new, deleted), non-English names, a symlink, a 200,000-line file, permission-only changes, "Viewed" | Issues 2, 10, 13, 21 |
+| 2 | AI commit messages | Generate for ticked files only, the repository's own rules, a bad and an empty reply, the AI menu, Split into Commits up to the last click | Issues 22, 23 |
+| 3 | Auto Create PR | The dialog, what it says on the default branch, a run stopped by an empty AI answer: no branch and no commit made | Issues 18, 22 |
+| 4 | Commit dialog | Whole files, folders, single changes in a file (no newline at the end, CRLF, renames, non-English names), secret check, drafts, hook output, short windows | Issues 1, 3, 5 |
+| 5 | Pull request dialog | Commit list, base picker, AI title, reviewers' states, missing `gh`; up to Create PR | Issues 16, 24, 25 |
+| 6 | PR status in the footer | Open, draft, failing, review required, conflicts, no PR, GitLab | Passed |
+| 7 | CI checks in the footer | Running, failing, passed, menu, failed log | Issue 7 |
+| 8 | CI alerts | A planted "pushed" line and a failing answer: the alert came after about a minute with Fix and Open | Passed |
+| 9 | Keep fixing until green | Turned on with a failing check and a stand-in agent: its tab opened with the failure and "round 1 of 3", the menu showed the round, Stop ended it. Later rounds need a push | Passed as far as tested |
+| 10 | GitHub and GitLab | The same card for a GitLab merge request: pipeline jobs, a manual job, approvals, discussions | Issue 15 |
+| 11 | Merge pull requests | Card, blocked states, merge when checks pass, stacks, submitting a review and a refused one; up to Merge | Issue 14 |
+| 12 | Branch switcher | Search, switch (the PR and its checks followed), create, uncommitted files, PR labels | Passed (issue 26 in the website demo) |
+| 13 | Merge with AI conflict help | A real conflict: open at its line, use ours or theirs, resolve with AI, up to Continue merge | Issues 17, 20 |
+| 14 | Sync, publish, pull, push | Pull and fetch against the local copies; push and publish up to the click | Issue 4 |
+| 15 | Your rules for AI git text | Repository rules, project and app instructions in what is sent to the AI | Passed |
+| 16 | Git from the sidebar | Every item of the menu, discard all with Undo | Issues 8, 9 |
+| 17 | Files tab | ⌘⇧E, ⌘P, tree, filter, opening files | Issues 27, 29 |
+| 18 | Markdown, image, and video preview | Headings, links between files, front matter, images, video | Issues 11, 12 |
+| 19 | Open at the exact line | Conflicts and paths with a line in lpm's viewer; editors only in code and tests | Passed as far as tested |
+| 20 | Always current | Edits, a resolved and a returning conflict, new files and a branch switch made outside lpm, in the open project, in one you left and on a paired computer | Issues 19, 27, 28 |
+
+## Issues fixed
+
+### 1. The Commit button is cut off in a window of the default size
+- **Repro:** open Commit with about ten changed files in a 960 × 640 window.
+- **Cause:** the file list and the panels under it could not shrink, so they pushed the buttons out of the dialog.
+- **Fix:** `src/components/CommitModal.tsx`: one scrolling part, with the buttons always below it.
+- **Before / after:** the button ended at 632 px in a dialog ending at 576 px; now at 563 px, and it also fits a 500 px high window.
+
+### 2. Opening a big file's diff freezes the window
+- **Repro:** in Commit, open the diff of a new file with 10,000 lines.
+- **Cause:** every line became an element and was colored at once.
+- **Fix:** `DiffViewer.tsx`, `CommitPartsDiff.tsx`, new `DiffRowList.tsx`, `DiffLongRowList.tsx`, `DiffHunkLine.tsx`, `diffRows.ts`, `syntaxTokens.ts`: long diffs draw only the lines in view.
+- **Before / after:** 9.2 s frozen; now 0.3 s. A 60,000-line file goes from 160,744 elements to about 910.
+
+### 3. The secret check misses files with non-English names
+- **Repro:** put a GitHub token in `ключ.ts` and commit it.
+- **Cause:** Git quotes such names in a diff, and the check used the quoted text as the file name.
+- **Fix:** `src-tauri/src/secretscan.rs`, `git.rs`; new test.
+- **Before / after:** no warning; now "GitHub token ключ.ts:1", with Leave file out and Ignore line.
+
+### 4. Sync offers only Retry when local edits stop the pull
+- **Repro:** edit a file that the incoming commits also change, press Sync in the footer.
+- **Cause:** Sync treated every failure alike and didn't refresh, unlike Pull.
+- **Fix:** `src/components/BranchSwitcher.tsx`; new `BranchSwitcher.sync.test.tsx`. Sync now offers the same way out as Pull, and refreshes.
+
+### 5. A symlink is counted with its target's lines
+- **Repro:** add a symlink to a long file and look at its line count in Commit.
+- **Fix:** `src-tauri/src/gitlines.rs`, new test. It now counts as one line, as in Git.
+
+### 6. The website says you can't commit part of a file
+- **Fix:** five texts in `website/` (features, git-terminal-for-mac, review-changes-in-terminal).
+
+### 7. The CI menu shows its title in capitals
+- **Fix:** `src/components/ChecksButton.tsx`. "CHECKS ON #42" is now "Checks on #42"; commit IDs and branch names keep their case.
+
+### 8. Discard in a repository without commits shows a raw Git error
+- **Fix:** `src-tauri/src/gitdiscards.rs`, new test. It now says: "There's no commit to go back to yet. Commit first, or delete the files you don't want."
+
+### 9. Discarding new files leaves their empty folders
+- **Fix:** `src-tauri/src/gitdiscards.rs`, `git.rs`, new test. Undo brings the folder back.
+
+### 10. A permission-only change shows an empty diff
+- **Repro:** `chmod +x` a file, open Review or its diff in Commit.
+- **Fix:** `diffRows.ts` ("Permissions changed from 644 to 755"), and in `src/components/review/` a "No lines changed" note. New test.
+
+### 11. A link to a heading in another Markdown file opens at the top
+- **Cause:** the heading was looked for before the other file had been drawn.
+- **Fix:** `src/components/files/markdownAnchor.ts`, `FilesMarkdownPreview.tsx`, new tests.
+
+### 12. Front matter shows as a heading in the Markdown preview
+- **Fix:** new `src/components/files/frontMatter.ts`: it is shown as a YAML block. New test.
+
+### 13. "Viewed" ticks drop and come back while an agent works
+- **Repro:** in Last turn, tick a file while the turn is still changing other files.
+- **Cause:** the marks were kept per saved copy of the turn, and every edit makes a new copy.
+- **Fix:** `src/components/files/useViewedFiles.ts`, new test.
+
+### 14. Merging can delete the wrong branch on GitHub
+- **Repro:** merge a pull request from a branch named `fix#12` with "Delete the branch" ticked.
+- **Cause:** the branch name went into the address unescaped, so everything after `#` was dropped: GitHub was asked to delete `fix`. Confirmed with the real `gh` against a local server.
+- **Fix:** `src-tauri/src/pull_request_merge.rs`, new test.
+
+### 15. Long pull request discussions show only the oldest 100 line comments
+- **Fix:** `src-tauri/src/pull_request_review.rs`, `gitlab_review.rs`: the newest 100 are read, for GitHub and GitLab.
+
+### 16. The pull request dialog lists other people's commits
+- **Repro:** let the local `master` fall behind `origin/master`, branch from the newer one, open Create PR.
+- **Cause:** the commit list and the AI title and description compared with the local copy of the base branch.
+- **Fix:** `src-tauri/src/git_branch_base.rs` (`pull_base`), `git.rs`, new test.
+- **Before / after:** 4 commits listed; now the 1 that GitHub would show. The AI title gets that one commit's diff only.
+
+### 17. Merge says "Merged" when there was nothing to merge
+- **Fix:** `src/components/MergeBranchDialog.tsx`: "feat/x already has everything in main".
+
+### 18. Auto Create PR says there are no changes when `main` has commits to push
+- **Fix:** `src/autoPR.ts`, new test: "Your 2 commits are on main itself. Create a branch for them first, then try again."
+
+### 19. A synced copy of a worktree learns about commits late
+- **Repro:** sync a worktree project from another computer, then commit in it there.
+- **Cause:** the other computer watched only the project's folder. A worktree keeps its commits in the main checkout's Git folder, so only the check every 60 s found them. A project reached through a symlinked folder never matched at all.
+- **Fix:** `src-tauri/src/gitwatchhost.rs`, using the helper that local projects already use. Two new tests.
+- **Before / after:** up to 60 s (from the code; not timed); now 2.3, 2.7 and 2.8 s in three tries, moving the commit with `git reset --soft`.
+
+### 20. Merge conflicts: broken buttons and a wrong label
+- **Symptom:** "Abort merge" and "Continue merge" break onto two lines when no agent CLI is installed. A file still says "used theirs" after its conflict came back and was solved another way.
+- **Fix:** `src/components/MergeConflictsPanel.tsx`, `src/hooks/useMergeConflicts.ts`, new test.
+
+### 21. The Last turn tooltip reads wrong
+- "What Claude Code’s turn, 13:41 changed" is now "What changed in Claude Code’s turn, 13:41". `src/components/files/ReviewScopeSwitch.tsx`
+
+### 22. Nothing happens when the AI sends back an empty answer
+- **Repro:** Generate with AI in Commit or Create PR, with an agent CLI that ends without an answer.
+- **Fix:** `CommitModal.tsx`, `PRModal.tsx`: "AI sent back no message. Try again." Auto Create PR and Auto Commit said "empty branch name" and "empty commit message"; they now use the same words (`src/autoPR.ts`, `src/autoCommit.ts`).
+
+### 23. Split into Commits offers "Commit anyway"
+- **Repro:** choose Split with a secret in one of the files. The button did the split, but its name said it would commit.
+- **Fix:** `src/hooks/useSecretCheck.ts`, `SecretFindingsPanel.tsx`: it says "Split anyway".
+
+### 24. The AI buttons in the pull request dialog are hidden at the default window size
+- **Cause:** the description box is 12 rows high in any window.
+- **Fix:** `src/components/PRModal.tsx`: the box shrinks in short windows. The buttons moved from 514–538 px, behind the footer, to 392–416 px, and the commit list fits too.
+
+### 25. The AI menu in the pull request dialog is cut off
+- **Symptom:** the menu opens upwards past the dialog's edge, and the Claude choices at its top can't be reached.
+- **Cause:** its height was limited by the window, not by the scrolling dialog around it.
+- **Fix:** `src/hooks/useMenuMaxHeight.ts`, new test. The menu stays inside and scrolls.
+
+### 26. Website demo: the sample pull request shows on every branch
+- **Fix:** `src/demo/commands/pullRequest.ts`.
+
+### 27. The Files tab is out of date when you come back to a project
+- **Repro:** open the Files tab in one project, switch to another, let something add or change files in the first, go back.
+- **Symptom:** the new files are missing from the tree, though the list of changes beside it has them.
+- **Cause:** only the project in front is watched. What changed meanwhile raised no event, and the Files tab didn't look again. The open file's text, its diff, search, the file index and History depend on the same events.
+- **Fix:** new `src/watchGaps.ts`, `src/hooks/useProjectWatcher.ts`, `useGitChanged.ts`: these views read again once the project is watched again. The pull request and CI lookups are left out, so switching projects makes no extra GitHub calls. New `useProjectWatcher.test.tsx`.
+- **Before / after:** a file added while away stayed missing; now the tree and the open file's text are current within 3 s of coming back.
+
+### 28. A paired project stops updating after its connection drops
+- **Repro:** open a project of a paired computer, let the connection drop and come back, edit a file there.
+- **Cause:** the other computer ends its watches with the connection, and nothing asked for them again.
+- **Fix:** `src/hooks/useProjectWatcher.ts`: it asks again once connected, and the views catch up. Same test file.
+- **Before / after:** the footer's count was unchanged 13 s after the edit; now it changes within 4 s.
+
+### 29. A worktree's `.git` file shows in the Files tree
+- **Cause:** the rule that hides Git's internals covered only a `.git` folder. In a worktree it is a file.
+- **Fix:** `src-tauri/src/file_browser.rs`, new test. Checked by that test only: the test app wasn't rebuilt for it.
+
+## Open issues (not fixed)
+
+- The Commit dialog doesn't say which project it is for, and stays on the first one when you pick another in the sidebar.
+- Undoing the discard of a staged rename brings all contents back, but as a new and a deleted file.
+- Review shows the text of a symlink's target instead of the link.
+- The line count of a new file over 4 MB is an estimate (200,000 lines showed as 134,545).
+- Auto Commit and Auto Create PR don't run the secret check that the Commit dialog runs. This may be on purpose.
+- A GitLab merge request shows its first 100 discussions only.
+- With Git's `diff.suppressBlankEmpty` or `diff.relative` turned on, the secret check can give a wrong line or path.
+- Paths without an extension (`src/Dockerfile:3`) are not links in a terminal.
+- "Pull with autostash" doesn't say that it rebases.
+- Your decision, unchanged since earlier rounds: renames in the phone's diff, zoom keys in the docked viewer, what cancelling Keep fixing does.
+
+## Blocked by the no-commit rule
+
+Tested up to the last click, then only by the existing unit tests: Commit, Commit and Push, Amend, Split's commits, undo
+of a commit, Continue merge, Push, Publish, the push half of Sync, Create PR, Auto Create PR from its first commit on,
+Merge, Merge when checks pass, and a full Keep fixing until green run.
+
+## Not tested, and why
+
+- Real GitHub and GitLab accounts: nothing may be sent out. Stand-ins answered instead.
+- Real agent runs: they cost the user's plan. Stand-ins wrote the texts and solved the conflict.
+- Opening a file in a real editor: that would open the user's own apps.
+
+## Checks
+
+- Frontend: `npx tsc --noEmit` is clean. The full `vitest` run passed 9,373 of 9,374 tests. The other one, `reviewSource.test.ts`, hit its 5 s limit while the Mac was short of memory; it uses none of the changed files and passed 3 times out of 3 on its own.
+- Rust: the full `cargo test --lib` run passed 5,349 of 5,350 tests. The other one, `a_real_service_comes_back_after_a_crash`, starts a real shell and depends on timing; it is in a module this round didn't change, and passed 5 times out of 5 on its own.
+- Windows: `cargo check` for `x86_64-pc-windows-gnu` passed.
+- Website: `tsc` clean, and `eslint` clean on the changed files.
+- Skipped: the headless Linux check. It needs the Linux VM, which another session was using throughout, and the headless build does compile the changed Rust files. Run it before a release.
+- `mobile/` and `cli/` weren't changed.
+
+## Cleanup
+
+The test copies and servers are stopped. Their data, the sample repositories, the frozen unfixed copy and the duplicate's
+`src-tauri/target` are deleted, and no lock is held. Two unusable black clips from before the videos were dropped are
+still in `~/Movies/lpm-qa/fq3-git`.

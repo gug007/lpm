@@ -127,6 +127,10 @@ pub(crate) fn numstat_entries_z(raw: &str) -> Vec<(Option<u64>, Option<u64>, &st
 }
 
 fn untracked_lines(path: &Path) -> u64 {
+    // Git keeps a link as one line, the path it points to.
+    if path.symlink_metadata().is_ok_and(|m| m.is_symlink()) {
+        return 1;
+    }
     let Ok(file) = std::fs::File::open(path) else {
         return 0;
     };
@@ -184,6 +188,19 @@ mod tests {
         assert_eq!(count_lines(b""), 0);
         assert_eq!(count_lines(b"one\ntwo\n"), 2);
         assert_eq!(count_lines(b"one\ntwo"), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_counts_as_one_line_wherever_it_points() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("notes.md"), "one\ntwo\nthree\n").unwrap();
+        assert_eq!(untracked_lines(&dir.path().join("notes.md")), 3);
+        for (link, target) in [("link", "notes.md"), ("dangling", "gone.md")] {
+            let link = dir.path().join(link);
+            std::os::unix::fs::symlink(target, &link).unwrap();
+            assert_eq!(untracked_lines(&link), 1, "{target}");
+        }
     }
 
     #[test]

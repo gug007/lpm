@@ -281,8 +281,15 @@ fn delete_remote_branch(root: &str, number: &str) -> bool {
     if branch.is_empty() || head["isCrossRepository"].as_bool().unwrap_or(true) {
         return false;
     }
-    let path = format!("repos/{{owner}}/{{repo}}/git/refs/heads/{branch}");
-    gh_out(root, &["api", "-X", "DELETE", &path]).is_ok()
+    gh_out(root, &["api", "-X", "DELETE", &branch_path(branch)]).is_ok()
+}
+
+/// Escaped, since an address ends at a `#`: left as it is, deleting "fix#12"
+/// would delete "fix".
+fn branch_path(branch: &str) -> String {
+    let parts: Vec<_> = branch.split('/').map(urlencoding::encode).collect();
+    let branch = parts.join("/");
+    format!("repos/{{owner}}/{{repo}}/git/refs/heads/{branch}")
 }
 
 #[cfg(test)]
@@ -307,6 +314,14 @@ mod tests {
             vec!["pr", "merge", "42", "--rebase", "--admin"]
         );
         assert!(merge_args("42", "octopus", "", false).is_err());
+    }
+
+    #[test]
+    fn a_merged_branch_is_deleted_by_its_whole_name() {
+        let heads = "repos/{owner}/{repo}/git/refs/heads";
+        assert_eq!(branch_path("feat/cart"), format!("{heads}/feat/cart"));
+        assert_eq!(branch_path("feat/fix#12"), format!("{heads}/feat/fix%2312"));
+        assert_eq!(branch_path("50%off"), format!("{heads}/50%25off"));
     }
 
     #[test]

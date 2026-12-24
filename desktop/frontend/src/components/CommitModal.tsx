@@ -258,6 +258,7 @@ export function CommitModal({
     try {
       const msg = await p;
       if (msg) editMessage(msg);
+      else toast.error("AI sent back no message. Try again.");
       limit.done();
     } catch (err) {
       if (isCanceledError(err) || limit.fail(err, (r) => void generateMessage(r))) return;
@@ -304,7 +305,7 @@ export function CommitModal({
   const splitIntoCommits = async (checked = false) => {
     setCommitMenuOpen(false);
     const contents = changes.contents();
-    if (!checked && !(await secrets.guard(contents, () => latest.current.splitIntoCommits(true)))) return;
+    if (!checked && !(await secrets.guard(contents, () => latest.current.splitIntoCommits(true), "Split anyway"))) return;
     void split.plan(contents.files, taskDescription.trim(), setMessage, contents.parts);
   };
 
@@ -419,6 +420,22 @@ export function CommitModal({
   const latest = useRef({ submit, submitAuto, splitIntoCommits });
   latest.current = { submit, submitAuto, splitIntoCommits };
 
+  // What stopped the commit can open below the fold of a short window.
+  const stoppedRef = useRef<HTMLDivElement>(null);
+  const stopped = secrets.findings.length > 0 || hook.stopped !== null;
+  useEffect(() => {
+    if (stopped) stoppedRef.current?.scrollIntoView({ block: "start" });
+  }, [stopped]);
+
+  // In a short window the list gives way first, down to a few rows; past that,
+  // it and the notes under it scroll, and the buttons stay in view.
+  const changesFloor =
+    files.length <= 3 && !expanded.path
+      ? "shrink-0"
+      : files.some((f) => f.status === "conflicted")
+        ? "min-h-48"
+        : "min-h-28";
+
   return (
     <>
       <Modal
@@ -430,7 +447,7 @@ export function CommitModal({
         zIndexClassName="z-[60]"
         contentClassName="w-[640px] max-h-[80vh] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
       >
-        <div className={`flex flex-col gap-4 p-5 ${split.groups ? "hidden" : ""}`}>
+        <div className={`flex min-h-0 flex-col gap-4 p-5 ${split.groups ? "hidden" : ""}`}>
           <div
             data-modal-drag-handle
             className="-mx-5 -mt-5 flex items-center justify-between px-5 pb-1 pt-5"
@@ -584,115 +601,120 @@ export function CommitModal({
             <CommitDraftNote savedAt={draftSavedAt} disabled={!!busy} onClear={clearDraft} />
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2">
+          <div className="-mx-5 flex min-h-0 flex-col gap-4 overflow-y-auto px-5">
+            <div className={`flex flex-col gap-1.5 ${changesFloor}`}>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  {files.length > 0 && (
+                    <TriStateCheckbox
+                      state={allState}
+                      onToggle={() =>
+                        selectFiles(
+                          files.map((f) => f.path),
+                          allState !== "all",
+                        )
+                      }
+                      disabled={!!busy}
+                      ariaLabel="Select all changes"
+                    />
+                  )}
+                  <span className="text-xs font-medium text-[var(--text-muted)]">
+                    Changes
+                    <span className="ml-1 text-[var(--text-muted)]">
+                      {selected.size}/{files.length}
+                    </span>
+                  </span>
+                  {selectedLines && (
+                    <span className="flex items-center gap-1 text-xs font-medium tabular-nums">
+                      <LineCounts added={selectedLines.added} removed={selectedLines.removed} />
+                    </span>
+                  )}
+                </span>
                 {files.length > 0 && (
-                  <TriStateCheckbox
-                    state={allState}
-                    onToggle={() =>
-                      selectFiles(
-                        files.map((f) => f.path),
-                        allState !== "all",
-                      )
-                    }
-                    disabled={!!busy}
-                    ariaLabel="Select all changes"
+                  <button
+                    onClick={() => setReviewOpen(true)}
+                    disabled={!!busy || selected.size === 0}
+                    className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-all hover:border-[var(--text-muted)]/40 hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:h-3 [&>svg]:w-3"
+                  >
+                    <LayersIcon />
+                    Review Changes
+                  </button>
+                )}
+              </div>
+
+              <ConflictNotice files={files} projectPath={projectPath} />
+
+              <div
+                ref={filesListRef}
+                className="max-h-[300px] min-h-0 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]"
+              >
+                {loading && (
+                  <div className="py-5 text-center text-xs text-[var(--text-muted)]">
+                    Loading...
+                  </div>
+                )}
+                {!loading && files.length === 0 && (
+                  <div className="py-5 text-center text-xs text-[var(--text-muted)]">
+                    No changes
+                  </div>
+                )}
+                {!loading && files.length > 0 && (
+                  <ChangedFilesTree
+                    scrollRef={filesListRef}
+                    files={files}
+                    selected={selected}
+                    partial={partial}
+                    collapsed={collapsed}
+                    expandedFile={expanded.path}
+                    diffContent={expanded.diff}
+                    diffLoading={expanded.loading}
+                    changes={expanded.changes}
+                    ticked={changes.ticked}
+                    onToggleChange={changes.toggleChange}
+                    busy={!!busy}
+                    onToggleFile={changes.toggleFile}
+                    onSetSelection={selectFiles}
+                    onToggleCollapse={toggleCollapse}
+                    onClickFile={changes.toggleDiff}
+                    onDiscardFile={setConfirmDiscardPath}
+                    onDiscardFolder={setConfirmDiscardFolder}
+                    lineCounts={lineCounts.byPath}
                   />
                 )}
-                <span className="text-xs font-medium text-[var(--text-muted)]">
-                  Changes
-                  <span className="ml-1 text-[var(--text-muted)]">
-                    {selected.size}/{files.length}
-                  </span>
-                </span>
-                {selectedLines && (
-                  <span className="flex items-center gap-1 text-xs font-medium tabular-nums">
-                    <LineCounts added={selectedLines.added} removed={selectedLines.removed} />
-                  </span>
-                )}
-              </span>
-              {files.length > 0 && (
-                <button
-                  onClick={() => setReviewOpen(true)}
-                  disabled={!!busy || selected.size === 0}
-                  className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-all hover:border-[var(--text-muted)]/40 hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 [&>svg]:h-3 [&>svg]:w-3"
-                >
-                  <LayersIcon />
-                  Review Changes
-                </button>
-              )}
+              </div>
             </div>
 
-            <ConflictNotice files={files} projectPath={projectPath} />
-
-            <div
-              ref={filesListRef}
-              className="max-h-[300px] min-h-0 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]"
-            >
-              {loading && (
-                <div className="py-5 text-center text-xs text-[var(--text-muted)]">
-                  Loading...
-                </div>
-              )}
-              {!loading && files.length === 0 && (
-                <div className="py-5 text-center text-xs text-[var(--text-muted)]">
-                  No changes
-                </div>
-              )}
-              {!loading && files.length > 0 && (
-                <ChangedFilesTree
-                  scrollRef={filesListRef}
-                  files={files}
-                  selected={selected}
-                  partial={partial}
-                  collapsed={collapsed}
-                  expandedFile={expanded.path}
-                  diffContent={expanded.diff}
-                  diffLoading={expanded.loading}
-                  changes={expanded.changes}
-                  ticked={changes.ticked}
-                  onToggleChange={changes.toggleChange}
+            <div ref={stoppedRef} className="flex flex-col gap-4 empty:hidden">
+              <SecretFindingsPanel
+                findings={secrets.findings}
+                busy={!!busy}
+                anyway={secrets.anyway}
+                onLeaveOut={(path) => selectFiles([path], false)}
+                onIgnore={secrets.ignore}
+                onCommitAnyway={secrets.commitAnyway}
+                onDismiss={secrets.dismiss}
+              />
+              {hook.stopped && (
+                <CommitHookPanel
+                  failure={hook.stopped.failure}
                   busy={!!busy}
-                  onToggleFile={changes.toggleFile}
-                  onSetSelection={selectFiles}
-                  onToggleCollapse={toggleCollapse}
-                  onClickFile={changes.toggleDiff}
-                  onDiscardFile={setConfirmDiscardPath}
-                  onDiscardFolder={setConfirmDiscardFolder}
-                  lineCounts={lineCounts.byPath}
+                  fix={hook.fix}
+                  onFix={() => {
+                    if (!hook.stopped?.amend) clearCommitDraft(projectPath);
+                    hook.startFixing();
+                    closeModal();
+                  }}
+                  onRetry={() => void submit(hook.stopped?.andPush, true)}
+                  onSkipHooks={() => void submit(hook.stopped?.andPush, true, true)}
+                  onDismiss={hook.clear}
                 />
               )}
             </div>
           </div>
-
-          <SecretFindingsPanel
-            findings={secrets.findings}
-            busy={!!busy}
-            onLeaveOut={(path) => selectFiles([path], false)}
-            onIgnore={secrets.ignore}
-            onCommitAnyway={secrets.commitAnyway}
-            onDismiss={secrets.dismiss}
-          />
-          {hook.stopped && (
-            <CommitHookPanel
-              failure={hook.stopped.failure}
-              busy={!!busy}
-              fix={hook.fix}
-              onFix={() => {
-                if (!hook.stopped?.amend) clearCommitDraft(projectPath);
-                hook.startFixing();
-                closeModal();
-              }}
-              onRetry={() => void submit(hook.stopped?.andPush, true)}
-              onSkipHooks={() => void submit(hook.stopped?.andPush, true, true)}
-              onDismiss={hook.clear}
-            />
-          )}
         </div>
 
         <div
-          className={`flex items-center justify-between border-t border-[var(--border)] px-5 py-3 ${split.groups ? "hidden" : ""}`}
+          className={`flex shrink-0 items-center justify-between border-t border-[var(--border)] px-5 py-3 ${split.groups ? "hidden" : ""}`}
         >
           <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
             {canCommit && (

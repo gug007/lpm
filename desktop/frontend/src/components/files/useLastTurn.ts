@@ -94,7 +94,7 @@ export function useLastTurn(root: string, active: boolean, shown: boolean): Turn
     },
     [refresh],
   );
-  useGitChanged(root, onChanged, active, TURN_EVENTS);
+  useGitChanged(root, onChanged, active, { events: TURN_EVENTS });
 
   return changes;
 }

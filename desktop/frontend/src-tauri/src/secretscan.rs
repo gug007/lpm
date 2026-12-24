@@ -166,11 +166,14 @@ fn diff_path(header: &str) -> Option<String> {
     if raw == "/dev/null" {
         return None;
     }
-    let unquoted = raw
-        .strip_prefix('"')
-        .and_then(|s| s.strip_suffix('"'))
-        .unwrap_or(raw);
-    Some(unquoted.strip_prefix("b/").unwrap_or(unquoted).to_string())
+    // Git escapes a name with letters outside ASCII, and the commit window only
+    // shows a finding whose path is the file's own.
+    let path = if raw.starts_with('"') {
+        crate::git::c_unquote(raw)
+    } else {
+        raw.to_string()
+    };
+    Some(path.strip_prefix("b/").map(str::to_string).unwrap_or(path))
 }
 
 fn hunk_new_start(header: &str) -> u32 {
@@ -428,5 +431,16 @@ mod tests {
             "diff --git \"a/my dir/x.js\" \"b/my dir/x.js\"\n--- \"a/my dir/x.js\"\n+++ \"b/my dir/x.js\"\n@@ -0,0 +1 @@\n+k=\"{key}\"\n"
         );
         assert_eq!(scan_diff(&diff)[0].path, "my dir/x.js");
+    }
+
+    #[test]
+    fn names_a_file_with_letters_git_escapes() {
+        let key = fake("ghp_", 36);
+        let diff = format!(
+            "diff --git \"a/\\321\\201\\321\\207\\320\\265\\321\\202/.env\" \"b/\\321\\201\\321\\207\\320\\265\\321\\202/.env\"\n--- /dev/null\n+++ \"b/\\321\\201\\321\\207\\320\\265\\321\\202/.env\"\n@@ -0,0 +1 @@\n+KEY={key}\n"
+        );
+        let found = scan_diff(&diff);
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|f| f.path == "счет/.env"), "{found:?}");
     }
 }

@@ -83,3 +83,11 @@ describe("hunk bar and gutter", () => {
     expect(gutterDigits(parseDiffRows("@@ -1 +1 @@\n-a\n+b"))).toBe(2);
   });
 });
+
+describe("a change to a file's permissions", () => {
+  it("says what they were and are now", () => {
+    expect(parseDiffRows("diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n")).toEqual([
+      { kind: "note", text: "Permissions changed from 644 to 755" },
+    ]);
+  });
+});

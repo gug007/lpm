@@ -8,7 +8,7 @@ import {
   GitStopConflictAI,
   GitTakeConflictSide,
 } from "../../bridge/commands";
-import { stateFromPaths, type ConflictSide, type MergeState } from "../mergeConflicts";
+import { remainingFiles, stateFromPaths, type ConflictSide, type MergeState } from "../mergeConflicts";
 import { useFileViewerStore } from "../store/fileViewer";
 import { useEventListener } from "./useEventListener";
 import { useGitChanged } from "./useGitChanged";
@@ -36,6 +36,9 @@ export function useMergeConflicts(projectPath: string, watching: boolean) {
   const reload = useCallback(async () => {
     const next = await loadMergeState(projectPath);
     setState(next);
+    // A file in conflict again is no longer on the side taken for it.
+    const open = new Set(remainingFiles(next).map((f) => f.path));
+    setSides((prev) => ([...prev.keys()].some((p) => open.has(p)) ? new Map([...prev].filter(([p]) => !open.has(p))) : prev));
     return next;
   }, [projectPath]);
 

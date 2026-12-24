@@ -86,6 +86,12 @@ describe("nothingToSubmitReason", () => {
     );
   });
 
+  it("says that commits on the default branch need a branch of their own", () => {
+    expect(nothingToSubmitReason({ ...onMain, uncommitted: 0, ahead: 2 })).toBe(
+      "Your 2 commits are on main itself. Create a branch for them first, then try again.",
+    );
+  });
+
   it("allows a dirty default branch and any feature branch", () => {
     expect(nothingToSubmitReason(onMain)).toBeNull();
     expect(nothingToSubmitReason(onFeature)).toBeNull();
@@ -165,9 +171,9 @@ describe("runAutoPR", () => {
   it("rejects an empty AI branch name before touching git", async () => {
     const ops = fakeOps({ generateBranchName: vi.fn(async () => "!!!") });
     const { events, report } = recorder();
-    await expect(runAutoPR(onMain, ops, report)).rejects.toThrow("empty branch name");
+    await expect(runAutoPR(onMain, ops, report)).rejects.toThrow("AI sent back no branch name. Try again.");
     expect(ops.createBranch).not.toHaveBeenCalled();
-    expect(events).toContainEqual(["branch", "failed", "empty branch name"]);
+    expect(events).toContainEqual(["branch", "failed", "AI sent back no branch name. Try again."]);
   });
 
   it("keeps the current branch name when no branch step runs", async () => {
