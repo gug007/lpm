@@ -2,9 +2,7 @@
 // Homebrew or user-local bins, so subprocess lookups (ssh, git, gh, the AI CLIs,
 // …) fail unless we prepend the usual locations. Run once at startup.
 use std::path::Path;
-use std::process::Stdio;
 use std::sync::OnceLock;
-use std::time::Duration;
 
 /// `s` as a NUL-terminated UTF-16 string, for a Win32 call.
 #[cfg(windows)]
@@ -12,11 +10,6 @@ pub(crate) fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
     s.as_ref().encode_wide().chain(Some(0)).collect()
 }
-
-/// Raw login-shell PATH captured once at startup, in the user's shell-resolution
-/// order. Stashed so shadow detection can reason about the same PATH the user's
-/// shell would use, not the (reordered, augmented) process PATH.
-static LOGIN_PATH: OnceLock<String> = OnceLock::new();
 
 /// The shell to run terminals, actions and jobs through.
 ///
@@ -266,7 +259,7 @@ const HOME_BIN_DIRS: [&str; 5] = [
 pub fn ensure_path() {
     ensure_path_hardcoded();
     #[cfg(unix)]
-    merge_login_shell_path();
+    crate::login_env::use_login_path();
 }
 
 fn ensure_path_hardcoded() {
@@ -305,98 +298,6 @@ fn ensure_path_hardcoded() {
     }
 }
 
-/// Put the login-shell PATH first, in the shell's own order, so the app resolves
-/// `codex`/`node`/… to the same binaries the user's terminal does; the hardcoded
-/// dirs only fill in behind it. Otherwise /opt/homebrew/bin outranks ~/.local/bin
-/// and nvm, and a stale Homebrew copy of a CLI wins. Best-effort; no-op on failure.
-#[cfg(unix)]
-fn merge_login_shell_path() {
-    let Some(captured) = capture_login_path() else {
-        return;
-    };
-    let _ = LOGIN_PATH.set(captured.clone());
-    let current = std::env::var("PATH").unwrap_or_default();
-    let merged = login_path_first(&captured, &current, |dir| Path::new(dir).is_dir());
-    std::env::set_var("PATH", merged);
-}
-
-#[cfg(unix)]
-fn login_path_first(login: &str, current: &str, is_dir: impl Fn(&str) -> bool) -> String {
-    let mut seen = std::collections::HashSet::new();
-    let login_dirs = login
-        .split(':')
-        .filter(|dir| Path::new(dir).is_absolute() && is_dir(dir));
-    let current_dirs = current.split(':').filter(|dir| !dir.is_empty());
-    login_dirs
-        .chain(current_dirs)
-        .filter(|dir| seen.insert(*dir))
-        .collect::<Vec<_>>()
-        .join(":")
-}
-
-/// `-i` is required: volta/nvm/fnm edit ~/.zshrc, sourced only when interactive.
-/// Sentinels survive rc-file banner output; reading to the closing sentinel rather
-/// than EOF avoids hanging when an rc leaves a daemon holding stdout (gitstatusd,
-/// atuin). 2s timeout + kill bounds a pathological rc.
-#[cfg(unix)]
-fn capture_login_path() -> Option<String> {
-    capture_login_env("PATH")
-}
-
-pub(crate) fn capture_login_env(name: &str) -> Option<String> {
-    if name.is_empty()
-        || !name.bytes().enumerate().all(|(index, byte)| {
-            byte.is_ascii_uppercase() || byte == b'_' || (index > 0 && byte.is_ascii_digit())
-        })
-    {
-        return None;
-    }
-    const START: &str = "__LPM_ENV_START__";
-    const END: &str = "__LPM_ENV_END__";
-    let shell = login_shell();
-    let mut child = crate::osproc::command(&shell)
-        .arg("-ilc")
-        .arg(format!("printf '{START}%s{END}' \"${{{name}:-}}\""))
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let mut stdout = child.stdout.take()?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        use std::io::Read;
-        let mut buf = Vec::new();
-        let mut chunk = [0u8; 4096];
-        loop {
-            match stdout.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(n) => {
-                    buf.extend_from_slice(&chunk[..n]);
-                    if buf.windows(END.len()).any(|w| w == END.as_bytes()) || buf.len() > 1 << 16 {
-                        break;
-                    }
-                }
-                Err(_) => break,
-            }
-        }
-        let _ = tx.send(buf);
-    });
-    let buf = rx.recv_timeout(Duration::from_secs(2)).ok();
-    let _ = child.kill();
-    let _ = child.wait();
-    let buf = buf?;
-    let text = String::from_utf8_lossy(&buf);
-    let start = text.find(START)? + START.len();
-    let end = text[start..].find(END)? + start;
-    let value = &text[start..end];
-    if value.is_empty() {
-        None
-    } else {
-        Some(value.to_string())
-    }
-}
-
 // nvm installs global CLIs (e.g. codex) under ~/.nvm/versions/node/<ver>/bin; the
 // version segment is dynamic, so enumerate every installed version.
 fn nvm_node_bins(home: &Path) -> Vec<String> {
@@ -414,15 +315,14 @@ fn nvm_node_bins(home: &Path) -> Vec<String> {
 /// Whether the user's shell has said what its PATH is, so a program missing
 /// from it is missing for them too. Windows has the one PATH.
 pub fn login_path_known() -> bool {
-    cfg!(windows) || LOGIN_PATH.get().is_some()
+    cfg!(windows) || crate::login_env::path().is_some()
 }
 
 /// PATH in the user's shell-resolution order: the login-shell capture when we
 /// got one, else the process PATH. Split on ':', empties skipped.
 pub fn shell_path_dirs() -> Vec<String> {
-    let raw = LOGIN_PATH
-        .get()
-        .cloned()
+    let raw = crate::login_env::path()
+        .map(String::from)
         .or_else(|| std::env::var("PATH").ok())
         .unwrap_or_default();
     raw.split(PATH_SEP)
@@ -651,18 +551,6 @@ mod tests {
         assert_eq!(
             nvm_node_bins(home),
             vec![with_bin.to_string_lossy().into_owned()]
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn login_shell_order_outranks_hardcoded_dirs() {
-        let login = "/home/u/.local/bin:/home/u/.nvm/bin:relative:/gone:/opt/homebrew/bin:/usr/bin";
-        let current = "/opt/homebrew/bin:/usr/local/bin:/home/u/.local/bin:/usr/bin:/bin";
-        let merged = login_path_first(login, current, |dir| dir != "/gone");
-        assert_eq!(
-            merged,
-            "/home/u/.local/bin:/home/u/.nvm/bin:/opt/homebrew/bin:/usr/bin:/usr/local/bin:/bin"
         );
     }
 

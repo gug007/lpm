@@ -7,12 +7,12 @@
 // folder, PI_CODING_AGENT_DIR over ~/.omp/agent. lpm's terminals are login
 // shells, so the value that counts is the one the login profile exports; the
 // app's own environment stands in when the profile exports none. Resolved once
-// per run: reading the profile starts a login shell.
+// per run: the first to ask can wait for the login shell (login_env.rs).
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 fn exported(name: &str) -> Option<PathBuf> {
-    or_own_env(crate::sys::capture_login_env(name).as_deref(), name)
+    or_own_env(crate::login_env::exported(name).as_deref(), name)
 }
 
 fn or_own_env(profile: Option<&str>, name: &str) -> Option<PathBuf> {
@@ -27,7 +27,7 @@ fn or_own_env(profile: Option<&str>, name: &str) -> Option<PathBuf> {
 pub(crate) fn profile_claude_config_dir() -> Option<&'static str> {
     static VALUE: OnceLock<Option<String>> = OnceLock::new();
     VALUE
-        .get_or_init(|| crate::sys::capture_login_env(crate::config::CLAUDE_CONFIG_DIR_ENV))
+        .get_or_init(|| crate::login_env::exported(crate::config::CLAUDE_CONFIG_DIR_ENV))
         .as_deref()
 }
 
@@ -35,7 +35,7 @@ pub(crate) fn profile_claude_config_dir() -> Option<&'static str> {
 pub(crate) fn profile_codex_home() -> Option<&'static str> {
     static VALUE: OnceLock<Option<String>> = OnceLock::new();
     VALUE
-        .get_or_init(|| crate::sys::capture_login_env(crate::codex_accounts::CODEX_HOME_ENV))
+        .get_or_init(|| crate::login_env::exported(crate::codex_accounts::CODEX_HOME_ENV))
         .as_deref()
 }
 

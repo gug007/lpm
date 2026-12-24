@@ -20,12 +20,12 @@ import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
 import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
 import { onFocusMainTerminal } from "../windowFocus";
 import { revealTerminal } from "../revealTerminal";
+import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
 import { useAccountsStore } from "../store/accounts";
 import { useClaudePoolStore } from "../store/claudePool";
 import { useCodexAccountsStore } from "../store/codexAccounts";
 import { getSettings, useSettingsStore } from "../store/settings";
 import { applySettingsOutsideStore } from "../settingsEffects";
-import type { SpawnTask } from "../types";
 import { useTalkStore } from "../store/talk";
 import { fullTalkPlan, type TalkPlan } from "../talk/plan";
 import { runTalkPlan } from "../talk/run";
@@ -240,22 +240,9 @@ export function useAppEvents(): void {
     // to run a task in it. Running a task is frontend-owned — the copy's mounted
     // ProjectDetail types the command + seeds the AI prompt — so queue it into
     // spawnTasks and mount the copy, exactly like bulkDuplicate does.
-    const cancelRemoteRunTask = EventsOn(
-      "remote-run-task",
-      (payload: { project: string; task?: SpawnTask | null; select?: boolean; request?: number }) => {
-        if (payload?.project && payload?.task) {
-          const store = useAppStore.getState();
-          // A freshly-duplicated copy is flagged for selection so its detail
-          // mounts and the queued task fires without a manual click.
-          if (payload.select) store.selectProject(payload.project);
-          const { task, request } = payload;
-          store.queueSpawnTask(
-            payload.project,
-            request !== undefined && task.kind !== "fork" ? { ...task, request } : task,
-          );
-        }
-      },
-    );
+    const cancelRemoteRunTask = EventsOn("remote-run-task", (payload: RemoteRunTask) => {
+      if (payload) void runRemoteTask(payload);
+    });
     // A phone or a paired Mac asks to close / rename / pin / reorder a tab, or
     // to give it back its conversation title; the project's ProjectDetail
     // resolves it against its live tab tree and runs it. reorder carries the

@@ -183,6 +183,7 @@ mod copy_reinstall;
 mod copy_script_run;
 mod copy_scripts;
 mod copy_space;
+mod copy_tasks;
 mod copy_worktrees;
 mod copyports;
 mod copyports_app;
@@ -194,6 +195,8 @@ mod detached;
 mod detect;
 #[cfg(any(windows, test))]
 mod dib_png;
+#[cfg(target_os = "macos")]
+mod dirclone;
 #[cfg(any(windows, test))]
 mod dirdelete;
 mod diskspace;
@@ -343,6 +346,7 @@ mod linkhelper_agent;
 mod linkwatch;
 mod localday;
 mod log_streaming;
+mod login_env;
 mod loginitem;
 mod logins;
 mod loopbackhttp;
