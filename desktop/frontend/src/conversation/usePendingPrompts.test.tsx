@@ -2,11 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { noteAgentStarting, noteAgentTyped, notePastesMarked } from "../agentStarting";
+import { noteDelivering } from "../components/terminal/deliveries";
 import type { ConversationList } from "./list";
 import { notePromptSent, type PendingPrompt } from "./pending";
 import type { ConversationItem } from "./types";
 import { usePendingPrompts } from "./usePendingPrompts";
 
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("./useCommandPanel", () => ({ useCommandPanel: () => {} }));
 
 const reply: ConversationItem = { id: "t", kind: "text", text: "The video is done" };
@@ -19,10 +22,11 @@ let root: Root;
 
 let chats = 0;
 let sessionId = "";
+let provider = "claude";
 
 function Probe({ items, live }: { items: ConversationItem[]; live: boolean }) {
   const list: ConversationList = { items, more: false, loaded: true };
-  pending = usePendingPrompts("t1", list, { live, active: true, panels: null, provider: "claude", sessionId }).pending;
+  pending = usePendingPrompts("t1", list, { live, active: true, panels: null, provider, sessionId }).pending;
   return null;
 }
 
@@ -38,6 +42,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   sessionId = `s${chats++}`;
+  provider = "claude";
   root = createRoot(document.createElement("div"));
 });
 
@@ -47,6 +52,47 @@ afterEach(() => {
 });
 
 describe("usePendingPrompts", () => {
+  it("gives a prompt its time from when Claude took its Enter", () => {
+    show([], false);
+    act(() => {
+      noteDelivering("t1", true);
+      notePromptSent("t1", "Fix the cart");
+    });
+    act(() => vi.advanceTimersByTime(25_000));
+    expect(pending[0].failed).toBeUndefined();
+
+    act(() => noteDelivering("t1", false));
+    act(() => vi.advanceTimersByTime(11_000));
+    expect(pending[0].failed).toBeUndefined();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(pending[0].failed).toBe(true);
+  });
+
+  it("gives a prompt sent while the agent starts its time from when the agent is up", () => {
+    act(() => noteAgentStarting("t1", "claude --session-id a"));
+    show([], false);
+    act(() => notePromptSent("t1", "Fix the cart"));
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(pending[0].failed).toBeUndefined();
+
+    act(() => {
+      noteAgentTyped("t1");
+      notePastesMarked("t1");
+    });
+    act(() => vi.advanceTimersByTime(11_000));
+    expect(pending[0].failed).toBeUndefined();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(pending[0].failed).toBe(true);
+  });
+
+  it("doesn't call a command Codex runs at once queued, as it does a prompt", () => {
+    provider = "codex";
+    show([asked], true);
+    act(() => notePromptSent("t1", "/status"));
+    act(() => notePromptSent("t1", "Fix the cart"));
+    expect(pending.map((p) => p.queued)).toEqual([false, true]);
+  });
+
   it("finds a prompt the parser put ahead of the compaction it sent after", () => {
     show([reply, compacted], false);
     act(() => notePromptSent("t1", "/lesson-publish"));

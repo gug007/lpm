@@ -4,7 +4,7 @@ import { boardCards, boardProjects, endedAgentTabs, type BoardCard, type BoardSc
 import { originalProjectName } from "../projectOriginal";
 import { useAppStore } from "../store/app";
 import { useBoard } from "../store/board";
-import { listedProjects } from "../store/openedArchive";
+import { useShownProjects } from "../store/shownProjects";
 import { useTerminalTargets } from "../store/terminalTargets";
 import type { ProjectInfo } from "../types";
 import { useAgentsByProject } from "./useAgentsByProject";
@@ -25,12 +25,11 @@ const NO_PROJECTS: ProjectInfo[] = [];
 /** The board's cards, in its scope and order, read from the same agent rows the
  *  sidebar lists. */
 export function useBoardCards(): BoardCards {
-  const projects = useAppStore((s) => s.projects);
   const selected = useAppStore((s) => s.selected);
   const home = useBoard((s) => s.home);
   const chosen = useBoard((s) => s.scope);
   const sort = useBoard((s) => s.sort);
-  const listed = useMemo(() => listedProjects(projects), [projects]);
+  const listed = useShownProjects();
   const family = useMemo(() => {
     if (!home) return null;
     // Renamed or removed while the board is open: go by the selection instead.

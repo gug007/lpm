@@ -1,7 +1,9 @@
 package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.makeAnswerVideo
 import cx.lpm.mobile.core.data.client.pinConversation
+import cx.lpm.mobile.core.data.client.removeAnswerVideo
 import cx.lpm.mobile.core.data.client.requestConversationDetail
 import cx.lpm.mobile.core.data.client.requestConversationImage
 import cx.lpm.mobile.core.data.client.requestConversationPage
@@ -18,12 +20,14 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AnswerVideoDepth
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.splitConversationKey
+import cx.lpm.mobile.core.protocol.AnswerVideosReply
 import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
@@ -70,6 +74,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private val watched = mutableMapOf<String, Watch>()
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
     private val pins = MacRequests<ConversationPinsReply>(REQUEST_TIMEOUT_MS)
+    private val videos = MacRequests<AnswerVideosReply>(REQUEST_TIMEOUT_MS)
     private val modes = MacRequests<Inbound.AgentMode>(REQUEST_TIMEOUT_MS)
     private val parts = MacRequests<ConversationDetailReply>(REQUEST_TIMEOUT_MS)
     private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
@@ -114,6 +119,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
         client.onConversationPage = { pages.deliver(it.reqId, it) }
         client.onConversationPins = { pins.deliver(it.reqId, it) }
+        client.onAnswerVideos = { videos.deliver(it.reqId, it) }
         client.onAgentMode = { modes.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
@@ -155,6 +161,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private fun failRequests() {
         pages.failAll()
         pins.failAll()
+        videos.failAll()
         modes.failAll()
         parts.failAll()
         pictures.failAll()
@@ -312,6 +319,35 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** Has the Mac make a video of an answer, in place of its last; what went wrong, or null. */
+    suspend fun makeVideo(
+        terminal: String,
+        project: String,
+        item: String,
+        depth: AnswerVideoDepth
+    ): String? = changeVideos(terminal) { client, reqId ->
+        client.makeAnswerVideo(terminal, project, item, depth, reqId)
+    }
+
+    /** Takes a video away, or stops one on its way; what went wrong, or null. */
+    suspend fun removeVideo(terminal: String, video: String): String? =
+        changeVideos(terminal) { client, reqId -> client.removeAnswerVideo(terminal, video, reqId) }
+
+    private suspend fun changeVideos(
+        terminal: String,
+        send: (client: LpmClient, reqId: String) -> Unit
+    ): String? {
+        val client = client ?: return DISCONNECTED
+        return when (val answer = videos.ask { send(client, it) }) {
+            is MacAnswer.Reply -> {
+                answer.value.videos?.let { made -> edit(terminal) { it.copy(videos = made) } }
+                answer.value.error
+            }
+
+            is MacAnswer.None -> answer.why.message
+        }
+    }
+
     /** Switches the agent to [mode]; what went wrong, or null. */
     suspend fun setMode(terminal: String, project: String, mode: String): String? {
         val client = client ?: return DISCONNECTED
@@ -355,6 +391,25 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                 )
             }
         }
+    }
+
+    /** All the prompt [item] says, to copy or send again; null when it couldn't be read. */
+    suspend fun readWholePrompt(
+        terminal: String,
+        project: String,
+        item: ConversationItem
+    ): String? {
+        wholePrompt(state.value.held, terminal, item)?.let { return it }
+        val client = client ?: return null
+        val reply = parts.request {
+            val (id, agent) = splitConversationKey(terminal)
+            client.requestConversationDetail(id, project, item.id, it, agent)
+        }
+        val loaded = reply?.parts?.takeIf { !it.firstOrNull()?.text.isNullOrEmpty() } ?: return null
+        mutable.update {
+            it.copy(held = it.held + (heldKey(terminal, item) to ConversationDetail.Parts(loaded)))
+        }
+        return loaded.first().text
     }
 
     /** Image [index] of the prompt [item], fetched once as it shows (again after a failure). */
@@ -408,11 +463,19 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
         val busy = isWorking(project, terminal) &&
             state.value.lists[terminal]?.items?.isNotEmpty() == true
-        val pending =
-            PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy, stay = stay)
+        val sent = PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy, stay = stay)
+        // Codex runs a command at once, even while it's at work.
+        val pending = if (sent.command &&
+            runsCodex(project, terminal)
+        ) {
+            sent.copy(queued = false)
+        } else {
+            sent
+        }
         edit(terminal) { it.copy(sending = it.sending + pending) }
         if (pending.shell) return
         session.scope.launch {
+            while (session.store<TerminalsStore>().isSubmitting(terminal)) delay(SUBMITTING_LOOK_MS)
             do {
                 delay(SENDING_LAPSE_MS)
             } while (isWorking(project, terminal))
@@ -421,10 +484,27 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             edit(terminal) { list ->
                 list.copy(
                     sending = list.sending.map {
-                        if (it.id == pending.id) it.copy(failed = true) else it
+                        when {
+                            it.id != pending.id || !it.onItsWay -> it
+                            it.command -> it.copy(inTerminal = true)
+                            else -> it.copy(failed = true)
+                        }
                     }
                 )
             }
+        }
+    }
+
+    /** A prompt sent from here was held: a panel would have taken it as keys, a shell run it. */
+    fun noteHeld(terminal: String, text: String, hold: PromptHold) {
+        val held = state.value.lists[terminal]?.sending
+            ?.firstOrNull { it.onItsWay && it.text == text.trim() } ?: return
+        edit(terminal) { list ->
+            list.copy(
+                sending = list.sending.map {
+                    if (it.id == held.id) it.copy(failed = true, heldBy = hold) else it
+                }
+            )
         }
     }
 
@@ -444,6 +524,10 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         val shown = session.store<ProjectsStore>().state.value.project(project) ?: return false
         return agentRow(shown, terminal, now = 0)?.state == AgentState.Working
     }
+
+    private fun runsCodex(project: String, terminal: String): Boolean =
+        session.store<TerminalsStore>().state.value.terminals[project].orEmpty()
+            .any { it.id == terminal && it.cli == "codex" }
 
     private fun edit(terminal: String, change: (ConversationList) -> ConversationList) =
         mutable.update { s ->
@@ -471,6 +555,9 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
         // How long a prompt sent to an agent that isn't working may take to show up.
         private const val SENDING_LAPSE_MS = 12_000L
+
+        // How often a send is looked at until it's in the terminal.
+        private const val SUBMITTING_LOOK_MS = 500L
         private const val TIMED_OUT = "The Mac didn't answer in time."
         private const val DISCONNECTED = "Lost the connection to the Mac."
 
@@ -491,6 +578,17 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         ): ConversationDetail? = when (val found = details[detailKey(terminal, item)]) {
             ConversationDetail.Loading, null -> held[heldKey(terminal, item)] ?: found
             is ConversationDetail.Parts, is ConversationDetail.Failed -> found
+        }
+
+        /** All [item] says, once read: the list has only the start of a long prompt. */
+        fun wholePrompt(
+            held: Map<String, ConversationDetail.Parts>,
+            terminal: String,
+            item: ConversationItem
+        ): String? = if (item.cut) {
+            held[heldKey(terminal, item)]?.parts?.firstOrNull()?.text
+        } else {
+            item.prompt
         }
 
         private fun heldKey(terminal: String, item: ConversationItem) = "$terminal/${item.id}"

@@ -5,7 +5,7 @@ import type { TerminalTargetInfo } from "../../store/terminalTargets";
 const held = vi.hoisted(() => ({ value: false }));
 const sent = vi.hoisted(() => ({ ok: true, calls: [] as [string, string, string][] }));
 
-vi.mock("../../conversation/heldFromAgent", () => ({ heldFromAgent: () => held.value }));
+vi.mock("../../conversation/heldFromAgent", () => ({ heldFromTab: () => held.value }));
 vi.mock("../../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("../../store/terminalTargets", () => ({
   sendToTerminal: (project: string, id: string, text: string) => {

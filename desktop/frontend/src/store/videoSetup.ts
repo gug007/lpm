@@ -9,18 +9,23 @@ import {
   type VideoSetupPartId,
   type VideoSetupRun,
 } from "../videoSetup";
-import { useAnswerMode } from "./answerMode";
 
-// The one-time setup the Video button asks for on its first click. It lives
-// outside the window so an install keeps going, and still turns Video on, after
-// the window is closed.
+export interface AfterVideoSetup {
+  run: () => void;
+  /** What comes next, said once everything is in. */
+  says: string;
+}
+
+// The one-time setup a Video button asks for on its first click. It lives
+// outside the window so an install keeps going, and still does what was asked,
+// after the window is closed.
 interface VideoSetupStore {
   // What the last check found.
   parts: VideoSetupPart[] | null;
   open: boolean;
-  // The terminal whose Video click asked for the setup: it gets Video turned on
-  // when the install finishes.
-  turnOnFor: string | null;
+  // What the click that asked for the setup was for, done when the install
+  // finishes.
+  then: AfterVideoSetup | null;
   running: boolean;
   runs: Partial<Record<VideoSetupPartId, VideoSetupRun>>;
   errors: Partial<Record<VideoSetupPartId, string>>;
@@ -29,7 +34,7 @@ interface VideoSetupStore {
 export const useVideoSetup = create<VideoSetupStore>(() => ({
   parts: null,
   open: false,
-  turnOnFor: null,
+  then: null,
   running: false,
   runs: {},
   errors: {},
@@ -44,9 +49,9 @@ async function checkVideoSetup(): Promise<VideoSetupPart[] | null> {
   }
 }
 
-/** True when video can be made now; otherwise opens the setup window for
- *  `terminalId` and resolves false. */
-export async function ensureVideoReady(terminalId: string): Promise<boolean> {
+/** True when video can be made now; otherwise opens the setup window, which
+ *  goes on to `then`, and resolves false. */
+export async function ensureVideoReady(then: AfterVideoSetup): Promise<boolean> {
   const { parts: known, running } = useVideoSetup.getState();
   // Everything was there at the last check: later clicks skip checking.
   if (known && isVideoSetUp(known)) return true;
@@ -57,7 +62,7 @@ export async function ensureVideoReady(terminalId: string): Promise<boolean> {
     useVideoSetup.setState({ parts });
     if (isVideoSetUp(parts)) return true;
   }
-  openVideoSetup(terminalId);
+  openVideoSetup(then);
   return false;
 }
 
@@ -69,14 +74,14 @@ export async function refreshVideoSetup(): Promise<void> {
   if (parts) useVideoSetup.setState({ parts });
 }
 
-// The setup window, for `turnOnFor` to get Video once it's done, or for the Mac
-// as a whole. A running install keeps its rows.
-export function openVideoSetup(turnOnFor: string | null = null): void {
+// The setup window, going on to `then` once it's done, or for the Mac as a
+// whole. A running install keeps its rows.
+export function openVideoSetup(then: AfterVideoSetup | null = null): void {
   if (useVideoSetup.getState().running) {
-    useVideoSetup.setState(turnOnFor ? { open: true, turnOnFor } : { open: true });
+    useVideoSetup.setState(then ? { open: true, then } : { open: true });
     return;
   }
-  useVideoSetup.setState({ open: true, turnOnFor, runs: {}, errors: {} });
+  useVideoSetup.setState({ open: true, then, runs: {}, errors: {} });
 }
 
 export function closeVideoSetup(): void {
@@ -105,12 +110,12 @@ export async function installVideoSetup(): Promise<void> {
   }
   // Where it can't be checked, the rows stay as they ran.
   const fresh = (await checkVideoSetup()) ?? parts;
-  const { open, turnOnFor, errors } = useVideoSetup.getState();
+  const { open, then, errors } = useVideoSetup.getState();
   useVideoSetup.setState({ parts: fresh, running: false });
   if (isVideoSetUp(fresh)) {
-    if (turnOnFor) useAnswerMode.getState().setMode(turnOnFor, "video");
-    useVideoSetup.setState({ open: false, turnOnFor: null, runs: {}, errors: {} });
-    toast.success("Video is ready", { description: "Your next prompt comes back as a narrated video." });
+    useVideoSetup.setState({ open: false, then: null, runs: {}, errors: {} });
+    then?.run();
+    toast.success("Video is ready", { description: then?.says ?? "Any prompt can now come back as a narrated video." });
     return;
   }
   if (open) return;

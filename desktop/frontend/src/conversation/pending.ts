@@ -1,6 +1,6 @@
 import { isImagePath, unquotePastedPath } from "../composerValue";
 import { isRootedPath } from "../path";
-import type { ConversationItem } from "./types";
+import type { ConversationItem, PromptItem } from "./types";
 
 // A prompt sent to a tab that its conversation doesn't hold yet, as lpm Link
 // shows one it sent.
@@ -24,7 +24,7 @@ export interface PendingPrompt {
 }
 
 // A path that starts a message has more slashes to come.
-export const isCommand = (prompt: PendingPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
+export const isCommand = (prompt: SentPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
 
 export type SentPrompt = Pick<PendingPrompt, "text" | "parts">;
 
@@ -101,6 +101,13 @@ export function onPromptSent(terminalId: string, listener: Listener): () => void
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
+// Whether `item` is the prompt that said `sent`: the list has only the start of a
+// long one, ending in "…".
+function says(item: PromptItem, sent: string): boolean {
+  const shown = words(item.text);
+  return item.cut ? words(sent).startsWith(shown.slice(0, -1).trimEnd()) : words(sent) === shown;
+}
+
 // The newest entry that stays where it is: a compaction at the end of the list
 // moves after the next prompt once that comes (agent_conversation_claude.rs).
 export function newestSettled(items: ConversationItem[]): string | null {
@@ -123,7 +130,7 @@ export function settlePending(
   const left = [...pending];
   for (const item of inOrder ? items.slice(anchor + 1) : items) {
     if (item.kind !== "prompt" || left.length === 0) continue;
-    let match = left.findIndex((prompt) => words(prompt.text) === words(item.text));
+    let match = left.findIndex((prompt) => says(item, prompt.text));
     if (match === -1 && inOrder) match = Math.max(0, left.findIndex((prompt) => !prompt.failed));
     if (match !== -1) left.splice(match, 1);
   }

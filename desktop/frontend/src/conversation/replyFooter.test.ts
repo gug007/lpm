@@ -13,7 +13,9 @@ describe("replyFooterOf", () => {
     expect(shown).toEqual({
       copy: true,
       read: true,
+      video: true,
       quote: true,
+      fork: true,
       pin: false,
       worked: true,
       files: true,

@@ -14,6 +14,7 @@ const screen = vi.hoisted(() => ({
   write: vi.fn(async () => "sent" as const),
 }));
 vi.mock("../../agentDialogScreen", () => ({
+  settledAgentDialog: async (_terminalId: string, shown: AgentDialog) => shown,
   useAgentDialog: () => screen.dialog,
   answerAgentDialog: screen.answer,
   writeAgentDialog: screen.write,

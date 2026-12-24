@@ -25,6 +25,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -124,7 +125,7 @@ private fun Words(run: List<PromptPiece>, links: ConversationPromptLinks) {
     }
     Text(
         text = text,
-        style = LpmTheme.typography.callout,
+        style = LpmTheme.typography.callout.copy(textDirection = TextDirection.ContentOrLtr),
         color = colors.label,
         inlineContent = icons
     )

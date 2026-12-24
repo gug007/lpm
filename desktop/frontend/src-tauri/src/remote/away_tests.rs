@@ -209,3 +209,15 @@ fn a_reader_stopped_while_it_waits_reads_no_more() {
     come_back(&hub, &p.away, &p.subs, &p.out);
     assert!(!done.recv_timeout(Duration::from_secs(2)).unwrap());
 }
+
+#[test]
+fn only_phones_showing_a_terminal_hear_its_new_size() {
+    let hub = RemoteHub::default();
+    let (showing, other) = (phone(&hub, "t1"), phone(&hub, "t2"));
+    hub.tell_size("t1", 140, 45);
+    assert_eq!(
+        frames(&showing.rx),
+        [json!({ "t": "size", "id": "t1", "cols": 140, "rows": 45 })]
+    );
+    assert!(frames(&other.rx).is_empty());
+}

@@ -179,6 +179,33 @@ describe("parseAgentDialog", () => {
     expect(parseAgentDialog(sent, COLS)).toBeNull();
   });
 
+  it("ignores a numbered list typed in Claude's own box", () => {
+    const typed = (rule: string) => [
+      "✻ Worked for 0s · done 2:43 AM",
+      "",
+      rule,
+      "❯ 1. Fix the rounding",
+      "  2. Add a test for it",
+      "─".repeat(100),
+      "  ⏵⏵ accept edits on (shift+tab to cycle)                                    ctrl+g to edit in Vim",
+    ];
+    expect(parseAgentDialog(typed("─".repeat(100)), COLS)).toBeNull();
+    expect(parseAgentDialog(typed(`${"─".repeat(80)} Cart rounding ──`), COLS)).toBeNull();
+  });
+
+  it("ignores a numbered list typed in Codex's own box", () => {
+    const typed = [
+      "• The cart and the server agree.",
+      "",
+      "",
+      "› 1. Fix the rounding",
+      "  2. Add a test for it",
+      "",
+      "  GPT-6.3 Astra medium · ~/storefront · say hi",
+    ];
+    expect(parseAgentDialog(typed, COLS)).toBeNull();
+  });
+
   it("reads Codex's question form with its notes open", () => {
     const dialog = parseAgentDialog(CODEX_NOTES, COLS)!;
     expect(dialog.question).toBe("Which color do you prefer?");

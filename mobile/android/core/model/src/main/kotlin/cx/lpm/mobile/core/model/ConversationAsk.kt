@@ -45,27 +45,47 @@ object ConversationAsk {
     }
 
     /**
-     * The step the question card shows whole: the call [dialog] names — of several at
-     * once, the first it asks about — or the only one running. Not the agent's own
-     * question, which the card already reads off the screen, nor for a notice, which asks
-     * about none.
+     * The step the question card shows whole: the call [dialog] names, the closest of
+     * several at once. A tool it doesn't name is the only one running, but a command or a
+     * file would be named: what's approved is never guessed. Not the agent's own question,
+     * which the card already reads off the screen, nor for a notice, which asks about none,
+     * nor a helper's, which asks about its own calls.
      */
     fun stepAsked(steps: List<ConversationItem>, dialog: AgentDialog): ConversationItem? {
-        if (dialog.notice) return null
-        val said =
-            squeeze((listOf(dialog.question) + dialog.details + dialog.more).joinToString(""))
+        if (dialog.notice || dialog.details.any(fromHelper::containsMatchIn)) return null
+        val aboutFile = asksAboutFile.containsMatchIn(dialog.question)
+        val shown = listOf(dialog.question) + dialog.details + dialog.more
+        val said = squeeze(if (aboutFile) dialog.question else shown.joinToString(""))
         val asking = steps.filter { it.tool?.verb != QUESTION_VERB }
-        val named = asking.firstOrNull { step ->
-            val tool = step.tool ?: return@firstOrNull false
-            listOf(tool.command, tool.subject, tool.path.substringAfterLast('/')).any { name ->
-                val key = squeeze(name).take(NAMED_CHARS)
-                key.length > 2 && key in said
-            }
+        val named = asking.maxByOrNull { namedIn(said, it) }?.takeIf { namedIn(said, it) > 0 }
+        val only = asking.firstOrNull()?.takeIf {
+            steps.size == 1 && it.tool?.what != "run" && !aboutFile && dialog.folded == 0
         }
-        return named ?: asking.firstOrNull().takeIf { steps.size == 1 }
+        return named ?: only
     }
 
-    /** How much of a long command the screen is sure to show. */
+    /** Claude Code's title over what a helper agent asks for: "Fetch · from the web-fetch agent". */
+    private val fromHelper = Regex(" · from the .+ agent\\b")
+    private val asksAboutFile =
+        Regex("^Do you want to (make this edit to|create|overwrite) ", RegexOption.IGNORE_CASE)
+
+    /** How much of what [step] is called is in [said]: 0 when none of it is. */
+    private fun namedIn(said: String, step: ConversationItem): Int {
+        val tool = step.tool ?: return 0
+        val names = listOf(tool.command, tool.subject, tool.path.substringAfterLast('/'))
+        return names.maxOf { name ->
+            val key = squeeze(name)
+            when {
+                key.length <= 2 -> 0
+                key in said -> key.length
+                key.length <= NAMED_CHARS -> 0
+                key.take(NAMED_CHARS) in said || key.takeLast(NAMED_CHARS) in said -> NAMED_CHARS
+                else -> 0
+            }
+        }
+    }
+
+    /** How much of a long command the screen is sure to show, from its start or its end. */
     private const val NAMED_CHARS = 60
 
     private fun squeeze(text: String): String = text.filterNot(Char::isWhitespace)

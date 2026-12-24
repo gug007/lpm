@@ -16,6 +16,7 @@ import { useConversationMenu } from "./useConversationMenu";
 import { editKey } from "./keptFolds";
 import { useKept } from "./useKept";
 import { useMessagePin } from "./useMessagePin";
+import { useWholePrompt } from "./useWholePrompt";
 
 const SHOWN_ON_HOVER =
   "-my-1 opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
@@ -30,11 +31,12 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const rewind = useConversationState((state) => state.rewind);
   const { onContextMenu, menu } = useConversationMenu();
   const pin = useMessagePin(item);
+  const whole = useWholePrompt(item);
   const said = item.text.trim() !== "";
-  const edit = () => setEditing(true);
+  const edit = () => whole.use(() => setEditing(true));
   const rewindHere = rewind && rewindsTo(item.text) ? () => rewind(item) : undefined;
   const forkHere = fork && (() => fork(item.id));
-  const saveAsSkill = () => useCommandsOpen.getState().request(projectName, item.text);
+  const saveAsSkill = () => whole.use((text) => useCommandsOpen.getState().request(projectName, text));
   const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);
   const pictures = images.length > 0 && (
     <div className="-mx-1.5 mb-1.5 mt-0.5 flex flex-wrap justify-end gap-1.5">
@@ -44,17 +46,17 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
     </div>
   );
 
-  if (editing && said) {
+  if (editing && said && whole.text !== null) {
     return (
       <div className="flex flex-col items-end gap-1 pl-[18%]">
-        <ConversationPromptEdit item={item} pictures={pictures} onClose={() => setEditing(false)} />
+        <ConversationPromptEdit item={item} text={whole.text} pictures={pictures} onClose={() => setEditing(false)} />
       </div>
     );
   }
 
   const actions: EntryAction[] = said
     ? [
-        copyAction(() => item.text),
+        copyAction(() => whole.text ?? whole.load()),
         { label: "Edit and resend", icon: Pencil, onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", icon: History, onClick: rewindHere }] : []),
         ...(forkHere ? [{ label: "Fork session", icon: GitFork, onClick: forkHere }] : []),
@@ -75,6 +77,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
           <ConversationPromptBubble
             id={item.id}
             text={item.text}
+            whole={item.cut ? whole : undefined}
             prompt={item.id}
             images={pictures}
             onContextMenu={said ? onContextMenu : undefined}
@@ -92,7 +95,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
       )}
       {menu([
         ...(pin.item ? [pin.item] : []),
-        { label: "Copy", onClick: () => void copyToClipboard(item.text) },
+        { label: "Copy", onClick: () => whole.use((text) => void copyToClipboard(text)) },
         { label: "Edit and resend", onClick: edit },
         ...(rewindHere ? [{ label: "Rewind to here", onClick: rewindHere }] : []),
         { label: "Save as skill", onClick: saveAsSkill, group: true },

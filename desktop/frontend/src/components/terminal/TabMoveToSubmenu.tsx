@@ -1,5 +1,5 @@
 import { FolderInput } from "lucide-react";
-import { useAppStore } from "../../store/app";
+import { useShownProjects } from "../../store/shownProjects";
 import { moveDestinations, moveTab } from "../../tabMove";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSubmenu } from "../ui/ContextMenuSubmenu";
@@ -13,7 +13,7 @@ interface TabMoveToSubmenuProps {
 /** "Move to ▸" the other projects on the tab's computer. Absent where there is
  *  nowhere to move it. */
 export function TabMoveToSubmenu({ projectName, terminalId, onClose }: TabMoveToSubmenuProps) {
-  const projects = useAppStore((s) => s.projects);
+  const projects = useShownProjects();
   const destinations = moveDestinations(projectName, projects);
   if (destinations.length === 0) return null;
   return (

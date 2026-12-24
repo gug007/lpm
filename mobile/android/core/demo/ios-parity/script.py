@@ -207,6 +207,16 @@ at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', 
 at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask',
    text='Implement the checkout redesign', reqId='c-2')
 at(47450, 'conversationUnpin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', reqId='c-3')
+# videos of two of its answers: one made while the chat is followed, one stopped, then
+# the sample's own bytes
+at(48000, 'conversationWatch', id='demo-storefront-claude', project='storefront')
+at(48100, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', depth='steps', reqId='v-1')
+at(49000, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask', depth='idea', reqId='v-2')
+at(53000, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-2', reqId='v-3')
+at(61500, 'conversationUnwatch', id='demo-storefront-claude')
+SAMPLE = '/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/'
+at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'why-checkout-checks-your-coupon-twice.mp4', offset=0, length=64, reqId='v-4')
+at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'frames/04-again.jpg', offset=0, length=64, reqId='v-5')
 # the mode its Claude is in, switched: to one it has, to one it can't offer, and in a tab without Claude
 at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='plan', reqId='m1')
 at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='auto', reqId='m2')

@@ -82,6 +82,7 @@ internal fun ConversationRowView(
                 origin = row.item.origin,
                 attached = PromptImages(row.item.id, actions),
                 links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
+                cut = actions.cut(row.item),
                 onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
                 onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
                 onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },

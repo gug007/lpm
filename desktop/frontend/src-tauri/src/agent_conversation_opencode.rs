@@ -68,9 +68,8 @@ impl OpenCodeParser {
         let data = &row.data;
         match row.kind.as_str() {
             "user" => {
-                let images: Vec<&Value> = list(data, "files").filter(|f| is_image(f)).collect();
-                let text = without_image_marks(str_of(data, "text"), &images);
-                self.prompt(row, &text, images.len());
+                let (text, images) = asked(data);
+                self.prompt(row, &text, images);
             }
             "skill" => {
                 let name = format!("/{}", str_of(data, "name").trim_start_matches('/'));
@@ -110,13 +109,7 @@ impl OpenCodeParser {
         if text.is_empty() && images == 0 {
             return;
         }
-        let body = Body::Prompt {
-            text: capped(text, PROMPT_CHARS),
-            images,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        };
+        let body = Body::asked(text, images);
         self.push(row.id.clone(), ms(&row.data, "created"), body);
         self.turn.started(self.items.len() - 1);
     }
@@ -257,6 +250,14 @@ pub(crate) fn cut_short(value: &Value) -> bool {
 
 /// Without the "[Image 1]" put where a picture was pasted: they're counted beside
 /// the words. One mentioned by its path keeps it.
+/// What the person asked in a "user" message, however long, and how many pictures
+/// came with it.
+pub(crate) fn asked(data: &Value) -> (String, usize) {
+    let images: Vec<&Value> = list(data, "files").filter(|f| is_image(f)).collect();
+    let text = without_image_marks(str_of(data, "text"), &images);
+    (text.trim().to_string(), images.len())
+}
+
 fn without_image_marks(text: &str, images: &[&Value]) -> String {
     images
         .iter()

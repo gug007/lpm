@@ -23,8 +23,6 @@ import {
 } from "./agentDialogForm";
 import {
   ANY_RULE,
-  carriesOn,
-  cutsWord,
   isBlank,
   KEY_HINT,
   readBody,
@@ -34,10 +32,12 @@ import {
   splitBody,
   TRANSCRIPT_LINE,
 } from "./agentDialogBody";
+import { askedOverDraft } from "./agentDialogDraft";
 import { cutFold } from "./agentDialogFold";
 import { arrowAnswer, cutChatRow, SUBMIT_KEY, withChatRow, withInputs } from "./agentDialogInput";
 import { readMcpForm, sameMcpForm, type McpForm } from "./agentDialogMcpForm";
 import { readUnnumbered, unnumberedKeys } from "./agentDialogUnnumbered";
+import { carriesOn, joinWrapped } from "./agentDialogWrap";
 
 export { refuses } from "./agentDialogBody";
 export { SUBMIT_KEY } from "./agentDialogInput";
@@ -130,6 +130,8 @@ const SUBMIT_ANSWERS = /^submit answers$/i;
 const CANCEL = /^cancel$/i;
 
 const INDENTED = /^\s{2,}\S/;
+// The keys a panel of Codex's says it takes, on its last rows.
+const PANEL_KEYS = /\b(?:enter|esc)\b.* to\b/i;
 
 // The column an option's number starts in, past its indent and the highlight.
 const numberColumn = (m: RegExpExecArray) => m[1].length + (m[2]?.length ?? 0);
@@ -203,43 +205,36 @@ function readOptions(
   const ruled: boolean[] = [];
   let rule = false;
   let submit: AgentDialogOption | undefined;
-  let above = 0;
-  let room = cols;
+  let above = "";
   let end = last;
   while (ask && end + 1 < lines.length && !isBlank(lines[end + 1])) end++;
   const column = numberColumn(OPTION.exec(lines[first])!);
   for (let i = first; i <= end; i++) {
     const line = lines[i];
-    const width = line.trimEnd().length;
     const m = optionAt(line, column);
     if (m) {
       options.push({ key: m[3], label: m[4], description: "", selected: !!m[2], typed: false });
       ruled.push(rule);
       rule = false;
-      above = width;
-      room = cols - (width - m[4].length);
+      above = line;
       continue;
     }
     if (ANY_RULE.test(line)) rule = true;
     const option = options[options.length - 1];
     if (!option || isBlank(line) || ANY_RULE.test(line)) {
-      above = 0;
+      above = "";
       continue;
     }
     const row = SUBMIT_ROW.exec(line);
     if (row && CHECKBOX.test(option.label)) {
       submit = { key: SUBMIT_KEY, label: row[2], description: "", selected: !!row[1], typed: false };
-      above = 0;
+      above = "";
       continue;
     }
-    const text = line.trim();
-    if (!option.description && carriesOn(above, text, cols)) {
-      const cut = above >= cols - 1 && cutsWord(option.label, text, room);
-      option.label += cut ? text : ` ${text}`;
-    } else {
-      option.description = option.description ? `${option.description} ${text}` : text;
-    }
-    above = width;
+    if (option.description) option.description = joinWrapped(option.description, above, line, cols);
+    else if (carriesOn(above, line, cols, ask)) option.label = joinWrapped(option.label, above, line, cols);
+    else option.description = line.trim();
+    above = line;
   }
   // The agent's own words can end like a key hint or a tick, or start like a box:
   // those are Claude's only where it draws them.
@@ -288,11 +283,22 @@ function askHinted(lines: string[]): boolean {
   return !!hint && ASK_HINT.test(hint);
 }
 
+/** Whether the numbered rows are a list typed in the agent's own message box,
+ *  which marks its first row as a dialog does its highlighted option: Claude's
+ *  sits right under the box's rule, where a dialog says something first, and
+ *  Codex's has none of a panel's keys under it. */
+function typedInBox(lines: string[], first: number, last: number): boolean {
+  if (!PROMPT_ROW.test(lines[first])) return false;
+  if (lines[first].startsWith("›")) return !lines.slice(last + 1).some((line) => PANEL_KEYS.test(line));
+  const above = lines[first - 1] ?? "";
+  return SOLID_RULE.test(above) || NAMED_RULE.test(above);
+}
+
 function readDialog(lines: string[], cols: number, folded: boolean): AgentDialog | null {
   const last = lastOptionRow(lines);
   if (last < 0) return null;
   const first = firstOptionRow(lines, last);
-  if (first < 0) return null;
+  if (first < 0 || typedInBox(lines, first, last)) return null;
   const row = tabsRow(lines, first);
   const ask = row === undefined ? folded && askHinted(lines) : ASK_TABS.test(row);
   const tabs = row === undefined ? undefined : readTabs(row);
@@ -320,7 +326,8 @@ function readDialog(lines: string[], cols: number, folded: boolean): AgentDialog
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
  *  when the screen ends in anything else. `cols` is the screen's width; `wrong`
  *  says whether a row is drawn red. */
-export function parseAgentDialog(lines: string[], cols: number, wrong?: (line: string) => boolean): AgentDialog | null {
+export function parseAgentDialog(drawn: string[], cols: number, wrong?: (line: string) => boolean): AgentDialog | null {
+  const lines = askedOverDraft(drawn) ?? drawn;
   const last = lines.findLastIndex((line) => !isBlank(line));
   const { rows, folded } = cutFold(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines);
   const dialog = parseRows(rows, cols, folded > 0, wrong);

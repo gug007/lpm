@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +35,26 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.feature.terminal.R
+import kotlinx.coroutines.launch
 
 /** Where a prompt's images are, to show them: the entry, and what fetches them. */
 internal class PromptImages(val item: String, val actions: ConversationActions)
 
 /**
+ * A prompt too long for the list, which has only its start: all it says once read, what to
+ * draw until then when it was cut inside a block, and what reads it, null when it couldn't.
+ * `quiet`: nobody asked, so a failure isn't said.
+ */
+internal class CutPrompt(
+    val whole: String?,
+    val closed: String?,
+    val read: suspend (quiet: Boolean) -> String?
+)
+
+/**
  * What the person asked and what they attached, with when they asked it beside it and
- * where from under it. A long one fades out past a screenful and says how much more there is. [failed]: it
- * never reached the agent.
+ * where from under it. A long one fades out past a screenful and says how much more there
+ * is; [cut]: [text] is only its start. [failed]: it never reached the agent.
  */
 @Composable
 internal fun ConversationPrompt(
@@ -52,6 +65,7 @@ internal fun ConversationPrompt(
     origin: PromptOrigin? = null,
     attached: PromptImages? = null,
     links: ConversationPromptLinks = ConversationPromptLinks(),
+    cut: CutPrompt? = null,
     failed: Boolean = false,
     onCompose: ((String) -> Unit)? = null,
     onRewind: (() -> Unit)? = null,
@@ -61,6 +75,11 @@ internal fun ConversationPrompt(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val copy = rememberCopy()
+    val scope = rememberCoroutineScope()
+    val whole = { go: (String) -> Unit ->
+        if (cut == null) go(text) else scope.launch { cut.read(false)?.let(go) }
+        Unit
+    }
     val secondary = LpmTheme.colors.secondaryLabel
     val style = LpmTheme.typography.caption2
     val time = rememberClockTime(at)
@@ -82,6 +101,7 @@ internal fun ConversationPrompt(
                 images = images,
                 attached = attached,
                 links = links,
+                cut = cut,
                 failed = failed,
                 modifier = Modifier
                     .pointerInput(Unit) { detectHold { menuOpen = true } }
@@ -96,13 +116,13 @@ internal fun ConversationPrompt(
                 ConversationPinMenuItem(pin)
                 ContextMenuItem(
                     title = stringResource(R.string.conversation_copy),
-                    onClick = { copy(text) },
+                    onClick = { whole(copy) },
                     icon = painterResource(DesignR.drawable.ic_content_copy)
                 )
                 if (onCompose != null && text.isNotEmpty()) {
                     ContextMenuItem(
                         title = stringResource(R.string.conversation_edit_resend),
-                        onClick = { onCompose(text) },
+                        onClick = { whole(onCompose) },
                         icon = painterResource(DesignR.drawable.ic_edit)
                     )
                 }

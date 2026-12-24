@@ -229,6 +229,7 @@ sealed interface WireSession {
         frame("agentDialog") {
             put("project", project)
             put("terminalId", terminalId)
+            put("aside", true)
             if (start) put("start", true)
         }
 

@@ -19,6 +19,7 @@ const base: ReadinessInput = {
   agent: undefined,
   quietMs: 60_000,
   switchingModel: false,
+  panelOpen: false,
   lastSentAt: null,
   stoppedOnProblem: false,
 };
@@ -34,6 +35,13 @@ describe("readiness", () => {
   it("never types an agent's prompt into a bare shell, not even for Send now", () => {
     expect(readiness({ ...base, foreground: "shell" })).toMatchObject({ ready: false, hold: "starting" });
     expect(readiness({ ...base, foreground: "shell", force: true })).toMatchObject({ ready: false, hold: "starting" });
+  });
+
+  it("never types into a panel the agent has open, not even for Send now", () => {
+    const panelOpen = { ...base, agent: "done" as const, panelOpen: true };
+    expect(readiness(panelOpen)).toMatchObject({ ready: false, hold: "panel" });
+    expect(readiness({ ...panelOpen, agent: "working", force: true })).toMatchObject({ ready: false, hold: "panel" });
+    expect(readiness({ ...panelOpen, agent: "working", quietMs: 0 })).toMatchObject({ ready: false, hold: "busy" });
   });
 
   it("waits for a starting agent to settle before typing", () => {

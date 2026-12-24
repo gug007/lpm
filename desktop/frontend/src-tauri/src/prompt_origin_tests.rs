@@ -5,13 +5,7 @@ fn prompt(id: &str, text: &str, at: i64) -> Item {
     Item {
         id: id.into(),
         at: Some(at),
-        body: Body::Prompt {
-            text: text.into(),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        body: Body::asked(text, 0),
     }
 }
 

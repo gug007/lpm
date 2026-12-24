@@ -185,6 +185,16 @@ fn reply_text_is_trimmed_and_bounded() {
 }
 
 #[test]
+fn a_space_goes_after_what_would_take_the_enter() {
+    let path = "It is in C:\\work\\";
+    assert!(takes_enter(Some("claude"), path));
+    assert!(!takes_enter(Some("codex"), path));
+    assert!(!takes_enter(Some("claude"), "It is in C:\\work"));
+    assert!(takes_enter(Some("opencode"), "Look at @src/cart.ts"));
+    assert!(!takes_enter(Some("claude"), "Look at @src/cart.ts"));
+}
+
+#[test]
 fn a_prompt_that_ends_in_a_file_would_open_opencodes_list() {
     for body in ["Fix @src/a.ts", "@a", "First\r@b"] {
         assert!(ends_in_mention(body), "{body}");

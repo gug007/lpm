@@ -13,7 +13,8 @@ class InboundCoverageTest {
         "uploadBegin", "uploadChunk", "uploadDone", "status", "jobs", "jobHistory", "jobLiveOutput",
         "runJob", "stopJob", "takeOverJob", "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
         "dismissJobQuestion", "jobConfig", "saveJob",
-        "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "o", "exit",
+        "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "size", "o",
+        "exit",
         "duplicateProgress", "duplicate", "duplicateDefaults", "remove", "renameProject",
         "setProjectAbout", "setCopyPorts", "copyScripts", "setCopyScripts",
         "allowCopyScripts", "linkIcon", "setWorkStatus", "setAutoPull", "file",
@@ -64,7 +65,7 @@ class InboundCoverageTest {
         "answerGenerate",
         "signinRequests", "answerSignin", "stopSignins",
         "conversation", "conversationPage", "conversationDetail", "conversationImage",
-        "conversationPin", "conversationUnpin",
+        "conversationPin", "conversationUnpin", "answerVideo", "answerVideoRemove",
         "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
@@ -82,7 +83,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(274, iosTypes.size)
+        assertEquals(277, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

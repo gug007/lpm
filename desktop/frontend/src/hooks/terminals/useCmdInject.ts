@@ -1,6 +1,7 @@
 import { useRef, useCallback, type RefObject } from "react";
 import { TerminalSignIn } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
+import { noteAgentStarting, noteAgentTyped } from "../../agentStarting";
 import { interactivePaneOutputAt, pasteIntoTerminal } from "../../components/InteractivePane";
 import { sendTerminalInput } from "../../terminal-io";
 
@@ -134,7 +135,11 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   // optional follow-up prompt once the launched program is ready.
   const scheduleCmdInject = useCallback(
     (id: string, cmd: string, prompt?: string | string[]) => {
-      scheduleInputInject(id, cmd, () => scheduleSeedInject(id, prompt));
+      noteAgentStarting(id, cmd);
+      scheduleInputInject(id, cmd, () => {
+        noteAgentTyped(id);
+        scheduleSeedInject(id, prompt);
+      });
     },
     [scheduleInputInject, scheduleSeedInject],
   );

@@ -1,4 +1,5 @@
 import { Check, CornerDownLeft, MessageSquare, PenLine, Square, SquareCheck } from "lucide-react";
+import type { MouseEvent } from "react";
 import { keyLabel, SUBMIT_KEY, toggles, type AgentDialogOption } from "../../agentDialog";
 import { optionText } from "../../conversation/ask";
 
@@ -38,7 +39,7 @@ export function ConversationAskOption({
 }: {
   option: AgentDialogOption;
   listed: boolean;
-  onPick: (option: AgentDialogOption) => void;
+  onPick: (e: MouseEvent) => void;
 }) {
   const { label, recommended } = optionText(option);
   const ticks = toggles(option);
@@ -67,7 +68,7 @@ export function ConversationAskOption({
     return (
       <button
         type="button"
-        onClick={() => onPick(option)}
+        onClick={onPick}
         aria-keyshortcuts={shortcut}
         aria-pressed={boxed ? option.checked : undefined}
         data-highlighted={option.selected || undefined}
@@ -93,7 +94,7 @@ export function ConversationAskOption({
   return (
     <button
       type="button"
-      onClick={() => onPick(option)}
+      onClick={onPick}
       aria-keyshortcuts={shortcut}
       aria-pressed={boxed ? option.checked : undefined}
       className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-[9px] px-2.5 py-1 text-left text-[13px] font-medium text-[var(--text-primary)] ${tone} ${HOVER} ${label.length > LONG_LABEL ? SHARES_ROW : ""}`}

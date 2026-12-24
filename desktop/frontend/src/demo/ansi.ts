@@ -1,3 +1,4 @@
+import { charWidth, textWidth } from "../charWidth";
 import type { LineColor, SeedLine } from "./seed/types";
 
 export const RESET = "\x1b[0m";
@@ -47,31 +48,7 @@ export function mix(a: string, b: string, t: number): string {
 
 export const strip = (s: string) => s.replace(SGR, "");
 
-export function charWidth(cp: number): number {
-  if (cp < 0x20 || (cp >= 0x300 && cp <= 0x36f) || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0xfe00 && cp <= 0xfe0f)) return 0;
-  if (cp < 0x1100) return 1;
-  if (
-    cp <= 0x115f ||
-    (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) ||
-    (cp >= 0xac00 && cp <= 0xd7a3) ||
-    (cp >= 0xf900 && cp <= 0xfaff) ||
-    (cp >= 0xfe30 && cp <= 0xfe4f) ||
-    (cp >= 0xff00 && cp <= 0xff60) ||
-    (cp >= 0xffe0 && cp <= 0xffe6) ||
-    (cp >= 0x1f300 && cp <= 0x1f64f) ||
-    (cp >= 0x1f900 && cp <= 0x1f9ff) ||
-    (cp >= 0x20000 && cp <= 0x3fffd)
-  ) {
-    return 2;
-  }
-  return 1;
-}
-
-export function width(s: string): number {
-  let w = 0;
-  for (const ch of strip(s)) w += charWidth(ch.codePointAt(0)!);
-  return w;
-}
+export const width = (s: string) => textWidth(strip(s));
 
 export function truncate(s: string, max: number): string {
   if (width(s) <= max) return s;

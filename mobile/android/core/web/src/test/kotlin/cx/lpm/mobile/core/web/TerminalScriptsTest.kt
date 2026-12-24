@@ -23,7 +23,11 @@ class TerminalScriptsTest {
         assertEquals(output, base64Argument(seed.replace("', 120)", "')"), "lpmSeed"))
         assert(seed.endsWith("', 120)")) { seed }
         val composed = "fix the build\nplease"
-        assertEquals(composed, base64Argument(TerminalScripts.submit(composed), "lpmSubmit"))
+        val submit = TerminalScripts.submit(composed, "claude")
+        assertEquals(
+            composed,
+            base64Argument(submit.replace("', \"claude\", false, false)", "')"), "lpmSubmit")
+        )
     }
 
     @Test

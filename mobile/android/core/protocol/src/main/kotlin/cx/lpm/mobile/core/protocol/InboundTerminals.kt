@@ -46,6 +46,9 @@ internal val terminalParsers = parsers {
     put("control") { o ->
         Inbound.Control(id = o.str("id"), owner = ControlOwner.parse(o["owner"]))
     }
+    put("size") { o ->
+        Inbound.Size(id = o.str("id"), cols = o.int("cols") ?: 0, rows = o.int("rows") ?: 0)
+    }
     put("o") { o -> Inbound.Output(id = o.str("id"), data = o.str("d"), off = o.long("off")) }
     put("exit") { o ->
         Inbound.Exit(id = o.str("id"), code = o.int("code") ?: 0, gone = o.bool("gone") ?: false)

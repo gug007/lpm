@@ -71,8 +71,13 @@ export function agentInput(rows: string[]): string | null {
   return INPUT.exec(inputRow(rows) ?? "")?.[1] ?? null;
 }
 
-/** Whether the agent's input box is up: a panel a command opens takes its place. */
-export const showsInput = (rows: string[]): boolean => INPUT_BOX.test(inputRow(rows) ?? "");
+/** The input box's first row as drawn, null while the box isn't up: a panel a command opens takes its place. */
+export function inputBoxRow(rows: string[]): string | null {
+  const row = inputRow(rows);
+  return row !== null && INPUT_BOX.test(row) ? row.trimEnd() : null;
+}
+
+export const showsInput = (rows: string[]): boolean => inputBoxRow(rows) !== null;
 
 // How Claude shows a long paste or an image, numbered across the session,
 // where lpm's prompt has its own numbering or the text itself.

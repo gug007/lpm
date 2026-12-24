@@ -7,7 +7,6 @@
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import {
-  carriesOn,
   GUTTER,
   isBlank,
   KEY_HINT,
@@ -20,6 +19,7 @@ import {
 } from "./agentDialogBody";
 import { ESC } from "./agentDialogForm";
 import { AMEND_HINT, AMENDED, arrowsTo, SHIFT_TAB, SUBMIT_KEY, withInputs } from "./agentDialogInput";
+import { carriesOn, joinWrapped } from "./agentDialogWrap";
 import { capitalized } from "./speech";
 
 // The highlighted row.
@@ -42,7 +42,7 @@ const MAX_HINT_LINES = 3;
 export function readUnnumbered(lines: string[], cols: number): AgentDialog | null {
   const hint = lines.findLastIndex((line) => !isBlank(line));
   if (hint < 0) return null;
-  return readTicks(lines, hint) ?? readNotice(lines, hint) ?? readMarked(lines, hint, cols);
+  return readTicks(lines, hint, cols) ?? readNotice(lines, hint, cols) ?? readMarked(lines, hint, cols);
 }
 
 /** The options over the hint: the block of rows above it, one of them marked,
@@ -74,7 +74,7 @@ function readMarked(lines: string[], last: number, cols: number): AgentDialog | 
   const askedAbove = !confirms && !asked;
   if (askedAbove && !((amends || hint < last) && body.some((row) => row.endsWith("?")))) return null;
   const options: AgentDialogOption[] = [];
-  let above = 0;
+  let above = "";
   for (const line of lines.slice(start, end + 1)) {
     const mark = MARKED.exec(line);
     const indent = line.search(/\S/);
@@ -83,21 +83,21 @@ function readMarked(lines: string[], last: number, cols: number): AgentDialog | 
     if (mark ? mark[1].length !== column : indent < column) return null;
     if (!mark && indent > column) {
       if (!option) return null;
-      option.description = option.description ? `${option.description} ${text}` : text;
-    } else if (!mark && option && !option.description && carriesOn(above, text, cols)) {
-      option.label += ` ${text}`;
+      option.description = option.description ? joinWrapped(option.description, above, line, cols) : text;
+    } else if (!mark && option && !option.description && carriesOn(above, line, cols)) {
+      option.label = joinWrapped(option.label, above, line, cols);
     } else {
       const label = mark ? line.slice(column).trim() : text;
       options.push({ key: String(options.length + 1), label, description: "", selected: !!mark, typed: false });
     }
-    above = line.trimEnd().length;
+    above = line;
   }
   if (options.length < 2) return null;
   const read = options.map((option) => {
     const label = option.label.replace(KEY_HINT, "");
     return { ...option, label, typed: TYPED.test(label) };
   });
-  if (confirms && !asked) return { ...splitTitled(body), options: read, unnumbered: true };
+  if (confirms && !asked) return { ...splitTitled(body, cols), options: read, unnumbered: true };
   const remarks = readRemarks(lines, start, cols);
   return {
     // There a gutter holds why it needs approval, not the question.
@@ -109,7 +109,7 @@ function readMarked(lines: string[], last: number, cols: number): AgentDialog | 
 }
 
 /** A list of boxes over the row that goes on with the ones ticked. */
-function readTicks(lines: string[], hint: number): AgentDialog | null {
+function readTicks(lines: string[], hint: number, cols: number): AgentDialog | null {
   if (!TICK_HINT.test(lines[hint])) return null;
   const end = lines.findLastIndex((line, i) => i < hint && !isBlank(line));
   const go = end > 0 && !BOX.test(lines[end]) ? GO_ROW.exec(lines[end]) : null;
@@ -123,12 +123,12 @@ function readTicks(lines: string[], hint: number): AgentDialog | null {
   });
   const submit = { key: SUBMIT_KEY, label: go[2], description: "", selected: !!go[1], typed: false };
   if (!options.length || [...options, submit].filter((option) => option.selected).length !== 1) return null;
-  return { ...splitTitled(readBody(lines, first)), options, submit, unnumbered: true };
+  return { ...splitTitled(readBody(lines, first), cols), options, submit, unnumbered: true };
 }
 
 /** A notice right under its rule, answered with the keys its hint names: "enter
  *  to stay in auto mode · shift+tab to leave for accept edits mode". */
-function readNotice(lines: string[], hint: number): AgentDialog | null {
+function readNotice(lines: string[], hint: number, cols: number): AgentDialog | null {
   let start = hint;
   while (start > 0 && hint - start < MAX_HINT_LINES && !isBlank(lines[start - 1])) start--;
   const says = lines.slice(start, hint + 1).map((line) => line.trim()).join(" ");
@@ -144,7 +144,7 @@ function readNotice(lines: string[], hint: number): AgentDialog | null {
   const rule = lines.findLastIndex((line, i) => i < start && SOLID_RULE.test(line));
   const body = readBody(lines, start);
   if (rule < 0 || isBlank(lines[rule + 1]) || lines[rule + 1].trimEnd() !== body.find(Boolean)) return null;
-  return { ...splitTitled(body), options, notice: true };
+  return { ...splitTitled(body, cols), options, notice: true };
 }
 
 /** What picks `option`: the arrow keys from the highlighted one, then Space to

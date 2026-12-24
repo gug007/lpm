@@ -102,6 +102,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             screens.current(id)?.seed?.invoke(cols, rows, data, reset)
             seeded.tryEmit(id)
         }
+        c.onSize = { id, cols, rows -> screens.current(id)?.size?.invoke(cols, rows) }
         c.onOutput = { id, data -> screens.current(id)?.output?.invoke(data) }
         c.onControl = { id, owner ->
             mutable.update {
@@ -266,6 +267,12 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         }
         return true
     }
+
+    /**
+     * Whether a message submitted from here is still on its way into the terminal: an
+     * agent that is starting takes it once it's up.
+     */
+    fun isSubmitting(id: String): Boolean = screens.current(id)?.submitting?.invoke() == true
 
     /**
      * A send that failed only because the link is down or still being checked: the

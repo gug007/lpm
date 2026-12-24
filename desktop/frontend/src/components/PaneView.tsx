@@ -550,7 +550,6 @@ function PaneViewImpl(props: PaneViewProps) {
   // name sends each read to the machine both are on.
   const composerSession = conversationSessionOf(composerTab, projectName, agentSessionsReadable);
   const showsConversation = useAgentTabView() === "conversation" && composerSession !== null;
-  const chattingWithClaude = showsConversation && composerSession.provider === "claude";
   const pullsToReview = usePulls((s) => reviewsWaiting(s.projects[projectName]?.list));
   const paneActions = usePaneToolbar({
     pulls: !!onAddPulls,
@@ -1253,7 +1252,7 @@ function PaneViewImpl(props: PaneViewProps) {
             }
             onSubmit={(input) =>
               !(composerAgentTarget && heldFromShell(composerAgentTarget)) &&
-              !(chattingWithClaude && heldFromPanel(composerTab.id)) &&
+              !(showsConversation && heldFromPanel(composerTab.id, composerSession.provider)) &&
               onSubmitInput(composerTab.id, input)
             }
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}

@@ -1,5 +1,6 @@
 import { LoadTerminals, SaveTerminals } from "../bridge/commands";
 import { main } from "../bridge/models";
+import type { AgentSessionRef } from "./agentSession";
 import type { SessionTitleSource, TabFork, TerminalInstance } from "./paneTree";
 import { disambiguateLabelAgainst } from "./terminalLabels";
 import type { TerminalMemoryRef } from "./terminalMemory";
@@ -38,6 +39,9 @@ export interface PersistedTab {
   // The tab's own terminal, which the terminal host may have kept running while
   // lpm was closed; restore takes it back when it has (keptTerminals.ts).
   keptId?: string;
+  // The conversation its agent reported, which stays true for as long as its
+  // terminal runs. OpenCode's is known no other way (agentSession.ts).
+  agentSession?: AgentSessionRef;
   // A peer terminal the host opened, not this Mac (see TerminalInstance).
   fromHost?: boolean;
   // A peer opened it here and leaves bringing it back to us (see TerminalInstance).

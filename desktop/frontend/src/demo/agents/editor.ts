@@ -1,4 +1,4 @@
-import { charWidth } from "../ansi";
+import { charWidth } from "../../charWidth";
 
 // The prompt line a CLI edits in place: the text, the cursor inside it, and the
 // prompts sent before, for ↑ to bring back.

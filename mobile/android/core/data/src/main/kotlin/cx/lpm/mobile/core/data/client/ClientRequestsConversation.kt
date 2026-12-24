@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.client
 
+import cx.lpm.mobile.core.model.AnswerVideoDepth
 import cx.lpm.mobile.core.protocol.Wire
 
 // An agent tab's conversation. Live like a subscription: a frame is worth nothing on a
@@ -34,6 +35,17 @@ fun LpmClient.pinConversation(
 
 fun LpmClient.unpinConversation(id: String, project: String, item: String, reqId: String) =
     sendLive(Wire.conversationUnpin(id, project, item, reqId))
+
+fun LpmClient.makeAnswerVideo(
+    id: String,
+    project: String,
+    item: String,
+    depth: AnswerVideoDepth,
+    reqId: String
+) = sendLive(Wire.answerVideo(id, project, item, depth.id, reqId))
+
+fun LpmClient.removeAnswerVideo(id: String, video: String, reqId: String) =
+    sendLive(Wire.answerVideoRemove(id, video, reqId))
 
 fun LpmClient.requestConversationDetail(
     id: String,

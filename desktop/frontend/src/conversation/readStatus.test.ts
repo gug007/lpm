@@ -13,15 +13,18 @@ const claude = vi.hoisted(() => ({
   fits: 40,
   top: 0,
   opens: true,
+  diagnosesIn: 0,
   sent: [] as string[],
 }));
 
-const panel = () => [...STATUS_ROWS, "", STATUS_CLOSE];
+const DIAGNOSTICS = STATUS_ROWS.findIndex((row) => row.includes("System diagnostics"));
+const panel = () => [...STATUS_ROWS.slice(0, claude.diagnosesIn > 0 ? DIAGNOSTICS : undefined), "", STATUS_CLOSE];
 
 function screen(): string[] {
   const { view, input, fits, top } = claude;
   if (view === "input") return ["⏺ ok", RULE, `❯ ${input}`, RULE];
   const all = panel();
+  claude.diagnosesIn--;
   const shown = all.slice(top, top + fits).map((row, i, rows) => {
     const mark = i === 0 && top > 0 ? "↑" : i === rows.length - 1 && top + fits < all.length ? "↓" : "";
     return mark ? `${row.padEnd(STATUS_COLS - 1)}${mark}` : row;
@@ -49,14 +52,14 @@ vi.mock("./agentScreen", async () => {
     heldInput: () => agentInput(screen()),
     screenCols: () => STATUS_COLS,
     sleep: async () => {},
-    until: async <T,>(read: () => T) => read() || null,
+    until: async <T,>(read: () => T) => read() || read() || read() || null,
   };
 });
 
 const { readStatus } = await import("./readStatus");
 
 beforeEach(() => {
-  Object.assign(claude, { view: "input", input: "", fits: 40, top: 0, opens: true, sent: [] });
+  Object.assign(claude, { view: "input", input: "", fits: 40, top: 0, opens: true, diagnosesIn: 0, sent: [] });
 });
 
 describe("readStatus", () => {
@@ -64,6 +67,11 @@ describe("readStatus", () => {
     expect(await readStatus("term")).toEqual(STATUS_READ);
     expect(claude.view).toBe("input");
     expect(claude.sent.filter((key) => key === ESC)).toHaveLength(1);
+  });
+
+  it("waits for what's wrong with Claude's setup, added after the rest", async () => {
+    claude.diagnosesIn = 2;
+    expect(await readStatus("term")).toEqual(STATUS_READ);
   });
 
   it("scrolls through a panel taller than the terminal", async () => {

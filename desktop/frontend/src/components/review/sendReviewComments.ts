@@ -1,5 +1,5 @@
 import { providerMeta } from "../../agentStatus";
-import { heldFromAgent } from "../../conversation/heldFromAgent";
+import { heldFromTab } from "../../conversation/heldFromAgent";
 import { copyToClipboard } from "../../copyToClipboard";
 import { count } from "../../count";
 import { toast } from "../../notifications/toast";
@@ -16,9 +16,8 @@ export function targetName(target: TerminalTargetInfo): string {
 // whose agent has quit, where it would run as a command; and the comments stay
 // until the prompt is on its way.
 export function sendReviewComments(project: string, target: TerminalTargetInfo): boolean {
-  const provider = target.agent ?? "unknown";
   const sent = sendSaved(project, (prompt) => {
-    if (heldFromAgent({ projectName: project, terminalId: target.id, provider, launchCmd: undefined })) return false;
+    if (heldFromTab(project, target.id)) return false;
     if (sendToTerminal(project, target.id, prompt)) return true;
     toast.error("Couldn't send the comments", { description: "They're still here. Try again, or copy them." });
     return false;

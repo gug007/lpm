@@ -32,6 +32,7 @@ extension DemoServer {
             self?.pushAfter(0.25, reply)
         }
         registerPinHandlers()
+        registerAnswerVideoHandlers()
         register("rewindAgent") { [weak self] o in
             guard let self else { return }
             var reply: [String: Any] = ["t": "rewindAgent", "reqId": o["reqId"] ?? ""]
@@ -173,6 +174,7 @@ extension DemoServer {
         if reset {
             frame["more"] = false
             frame["pins"] = world.conversationPins[id] ?? []
+            frame["videos"] = world.answerVideos[id] ?? []
         }
         if let usage = demoUsage(id) { frame["usage"] = usage }
         if let mode = demoMode(id) { frame["mode"] = mode }

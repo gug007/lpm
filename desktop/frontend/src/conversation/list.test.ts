@@ -57,6 +57,20 @@ describe("applyFrame's pins", () => {
   });
 });
 
+describe("applyFrame's videos", () => {
+  const videos = [{ id: "v", item: "a", depth: "idea", stage: "making", step: 0, startedAt: 1 } as const];
+
+  it("takes them as they change, and why there are none", () => {
+    const list = applyFrame(EMPTY_LIST, { ok: true, reset: true, items: [text("a")], videos: [] });
+    const made = applyFrame(list, { ok: true, reset: false, items: [], videos: [...videos] });
+    expect(made.videos).toEqual(videos);
+    expect(applyFrame(made, { ok: true, reset: false, items: [text("b")] }).videos).toBe(made.videos);
+    expect(applyFrame(made, { ok: true, reset: false, items: [] })).toBe(made);
+    const off = applyFrame(made, { ok: true, reset: true, items: [text("z")], videosOff: "Videos record on a Mac" });
+    expect(off).toMatchObject({ videos: undefined, videosOff: "Videos record on a Mac" });
+  });
+});
+
 describe("prependPage", () => {
   it("puts earlier entries in front while the list still starts there", () => {
     const list = { items: [text("b")], more: true, loaded: true };

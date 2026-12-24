@@ -4,6 +4,8 @@ extension EnvironmentValues {
     /// The most height a question pinned over the composer may take; nil where it
     /// scrolls with what's around it.
     @Entry var askRoom: CGFloat?
+    /// The most height the list of agents may take, with a question under it; nil without one.
+    @Entry var trayRoom: CGFloat?
 }
 
 /// A question's card, its parts one under the other. Over `room`, the part that
@@ -14,6 +16,15 @@ struct AskCardLayout: Layout {
     var room: CGFloat?
 
     private static let least: CGFloat = 96
+    private static let share: CGFloat = 0.8
+    /// How much of the chat the list of agents over a question takes at most.
+    static let trayShare: CGFloat = 0.35
+
+    /// The most height a question may take of a chat `height` tall with the agents'
+    /// `tray` over it: past that, the composer slides under the keyboard.
+    static func most(of height: CGFloat, tray: CGFloat) -> CGFloat {
+        max(0, min(height * share, height - tray))
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let heights = heights(width: proposal.width, subviews)
@@ -41,7 +52,11 @@ struct AskCardLayout: Layout {
     static func fitted(_ natural: [CGFloat], yielding at: Int, room: CGFloat) -> [CGFloat] {
         var heights = natural
         let over = natural.reduce(0, +) - room
-        if over > 0 { heights[at] = max(min(natural[at], least), natural[at] - over) }
+        guard over > 0 else { return heights }
+        // The whole card scrolls then: a part that scrolls by a line or so inside it
+        // would take the swipe meant for the card.
+        let short = natural[at] <= least * 2
+        heights[at] = natural[at] - over >= least ? natural[at] - over : short ? natural[at] : least
         return heights
     }
 }

@@ -1,5 +1,6 @@
 import { Square, SquareCheck } from "lucide-react";
 import { keyLabel, toggles, type AgentDialog, type AgentDialogOption } from "../agentDialog";
+import { useAnswerClick } from "../hooks/useAnswerClick";
 
 interface AgentAskOptionsProps {
   dialog: AgentDialog;
@@ -12,6 +13,7 @@ interface AgentAskOptionsProps {
 /** A question's choices as buttons, and for a pick-many one the Submit that
  *  moves on. */
 export function AgentAskOptions({ dialog, disabled, onPick, className }: AgentAskOptionsProps) {
+  const counts = useAnswerClick(dialog);
   const choices = dialog.submit ? [...dialog.options, dialog.submit] : dialog.options;
   const primary = dialog.submit ?? dialog.options[0];
   return choices.map((option) => (
@@ -20,7 +22,7 @@ export function AgentAskOptions({ dialog, disabled, onPick, className }: AgentAs
       type="button"
       disabled={disabled}
       title={option.description ? `${option.label}\n${option.description}` : option.label}
-      onClick={() => onPick(option)}
+      onClick={(e) => counts(e, option) && onPick(option)}
       aria-pressed={toggles(option) ? option.checked : undefined}
       className={className(option === primary)}
     >

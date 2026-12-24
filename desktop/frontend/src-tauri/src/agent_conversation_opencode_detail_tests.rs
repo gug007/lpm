@@ -103,3 +103,12 @@ fn a_picture_comes_by_its_place_among_the_pictures() {
     );
     assert_eq!(image::read(&db.transcript(), "msg_1", 1).unwrap(), None);
 }
+
+#[test]
+fn a_long_prompt_is_read_whole() {
+    let mut db = Db::new();
+    let long = format!("Count the log:\n{}the end", "10:00 saved\n".repeat(900));
+    db.put(SESSION, "msg_1", "user", 1, &json!({ "text": long }));
+    let whole = crate::agent_conversation_detail::read(&db.transcript(), "msg_1");
+    assert_eq!(whole.unwrap().unwrap()[0].text, long);
+}

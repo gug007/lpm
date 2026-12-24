@@ -7,6 +7,7 @@ import { MessageCallout } from "./MessageCallout";
 import { MessageCalloutLabel } from "./MessageCalloutLabel";
 import { MessageCodeBlock } from "./MessageCodeBlock";
 import { openLink, renderWithLinks } from "./messageLinks";
+import { OWN_DIRECTION } from "./ownDirection";
 import { rehypeBreaks } from "./rehypeBreaks";
 import { remarkCallouts } from "./remarkCallouts";
 
@@ -71,7 +72,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({
 export const INLINE_CODE_CLASS =
   "select-text rounded bg-[var(--bg-hover)] px-1 py-0.5 font-mono text-[12px] text-[var(--text-primary)]";
 
-const SMALL_HEADING = "mb-1 mt-2.5 text-sm font-semibold text-[var(--text-secondary)]";
+const SMALL_HEADING = `${OWN_DIRECTION} mb-1 mt-2.5 text-sm font-semibold text-[var(--text-secondary)]`;
 
 export const isInlineCode = (raw: string, className: string | undefined) =>
   !/\n/.test(raw) && !(className ?? "").startsWith("language-");
@@ -93,10 +94,13 @@ export const markdownComponents: Components = {
     return <>{children}</>;
   },
   a({ children, href, node: _node, ...rest }) {
+    // An address that isn't safe to open comes here empty, and an empty link
+    // reloads the app.
+    if (!href) return <>{children}</>;
     return (
       <a
         href={href}
-        onClick={(e) => href && openLink(e, href)}
+        onClick={(e) => openLink(e, href)}
         className="text-[var(--accent-blue,#3b82f6)] underline hover:opacity-80"
         {...rest}
       >
@@ -106,15 +110,19 @@ export const markdownComponents: Components = {
   },
   p({ children, node }) {
     return (
-      <p className={`my-1 whitespace-pre-wrap break-words${speakingClass(node)}`}>{children}</p>
+      <p className={`${OWN_DIRECTION} my-1 whitespace-pre-wrap break-words${speakingClass(node)}`}>{children}</p>
     );
   },
   ul({ children }) {
-    return <ul className="my-1 list-disc pl-5">{children}</ul>;
+    return (
+      <ul dir="auto" className="my-1 list-disc ps-5">
+        {children}
+      </ul>
+    );
   },
   ol({ children, start }) {
     return (
-      <ol start={start} className="my-1 list-decimal pl-5">
+      <ol dir="auto" start={start} className="my-1 list-decimal ps-5">
         {children}
       </ol>
     );
@@ -131,16 +139,16 @@ export const markdownComponents: Components = {
   },
   input({ node: _node, ...props }) {
     if (props.type !== "checkbox") return <input {...props} />;
-    return <input {...props} className="-ml-[18px] mr-[5px] align-[-1px] accent-[var(--accent-blue)]" />;
+    return <input {...props} className="-ms-[18px] me-[5px] align-[-1px] accent-[var(--accent-blue)]" />;
   },
   h1({ children, node }) {
-    return <h1 className={`my-2 text-base font-semibold${speakingClass(node)}`}>{children}</h1>;
+    return <h1 className={`${OWN_DIRECTION} my-2 text-base font-semibold${speakingClass(node)}`}>{children}</h1>;
   },
   h2({ children, node }) {
-    return <h2 className={`my-2 text-[15px] font-semibold${speakingClass(node)}`}>{children}</h2>;
+    return <h2 className={`${OWN_DIRECTION} my-2 text-[15px] font-semibold${speakingClass(node)}`}>{children}</h2>;
   },
   h3({ children, node }) {
-    return <h3 className={`my-1 text-sm font-semibold${speakingClass(node)}`}>{children}</h3>;
+    return <h3 className={`${OWN_DIRECTION} my-1 text-sm font-semibold${speakingClass(node)}`}>{children}</h3>;
   },
   h4({ children, node }) {
     return <h4 className={`${SMALL_HEADING}${speakingClass(node)}`}>{children}</h4>;
@@ -163,7 +171,7 @@ export const markdownComponents: Components = {
   },
   blockquote({ children }) {
     return (
-      <blockquote className="my-1 border-l-2 border-[var(--border)] pl-3 text-[var(--text-secondary)]">
+      <blockquote dir="auto" className="my-1 border-s-2 border-[var(--border)] ps-3 text-[var(--text-secondary)]">
         {children}
       </blockquote>
     );
@@ -177,14 +185,14 @@ export const markdownComponents: Components = {
   },
   th({ children, style }) {
     return (
-      <th style={style} className="border border-[var(--border)] px-2 py-1 text-left font-semibold">
+      <th dir="auto" style={style} className="border border-[var(--border)] px-2 py-1 text-start font-semibold">
         {children}
       </th>
     );
   },
   td({ children, style }) {
     return (
-      <td style={style} className="border border-[var(--border)] px-2 py-1">
+      <td dir="auto" style={style} className="border border-[var(--border)] px-2 py-1">
         {children}
       </td>
     );

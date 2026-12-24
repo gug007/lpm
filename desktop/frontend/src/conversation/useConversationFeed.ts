@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentConversationClose, AgentConversationPage, AgentConversationPoll } from "../../bridge/commands";
 import type { AgentSessionRef } from "../agentSession";
 import { toast } from "../notifications/toast";
+import type { AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
+import type { ConversationItem } from "./types";
 import { applyFrame, EMPTY_LIST, prependPage, type ConversationList } from "./list";
-import { loadBackTo } from "./loadBack";
+import { loadBackTo, saysWords } from "./loadBack";
 
 // The cadence lpm Link's watch keeps while the agent works: it appends all the
 // time, and only what it appended is read. A finished agent writes nothing until
@@ -12,6 +14,14 @@ import { loadBackTo } from "./loadBack";
 const POLL_MS = 500;
 const IDLE_MS = 2000;
 const RETRY_MS = 2000;
+
+export interface LookedBack {
+  /** The entry looked for; absent when the conversation doesn't hold it. */
+  id: string | undefined;
+  /** How many entries the list has once it's shown. */
+  entries: number;
+  show: () => void;
+}
 
 export interface ConversationFeed {
   list: ConversationList;
@@ -25,8 +35,12 @@ export interface ConversationFeed {
   loadEarlier: () => void;
   /** Loads back as far as entry `id`; false when it isn't there any more. */
   loadBack: (id: string) => Promise<boolean>;
+  /** Looks back for the nearest entry that says `words`, which `show` then loads back to. */
+  lookBack: (words: string) => Promise<LookedBack | null>;
   /** The pins as the computer running the chat just said they are. */
   setPins: (pins: ChatPin[]) => void;
+  /** The videos of its answers, said the same way. */
+  setVideos: (videos: AnswerVideo[]) => void;
 }
 
 interface FeedPace {
@@ -127,24 +141,35 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       .finally(() => setLoadingEarlier(false));
   };
 
-  const loadBack = async (id: string) => {
+  const readBack = async (sought: (item: ConversationItem) => boolean, id?: string): Promise<LookedBack | null> => {
     const first = list.items[0]?.id;
-    if (!list.more || !first) return false;
+    if (!list.more || !first) return null;
     setLoadingEarlier(true);
     try {
-      const page = await loadBackTo(id, first, (before) =>
+      const page = await loadBackTo(sought, first, (before) =>
         AgentConversationPage(projectName, provider, sessionId, before, agent, id),
       );
-      setList((now) => prependPage(now, first, page));
-      return page.items.some((item) => item.id === id);
+      return {
+        id: page.items.findLast(sought)?.id,
+        entries: page.items.length + list.items.length,
+        show: () => setList((now) => prependPage(now, first, page)),
+      };
     } catch (err) {
       toast.error(String(err));
-      return false;
+      return null;
     } finally {
       setLoadingEarlier(false);
     }
   };
+  const loadBack = async (id: string) => {
+    const back = await readBack((item) => item.id === id, id);
+    back?.show();
+    return back?.id !== undefined;
+  };
+  const lookBack = (words: string) => readBack(saysWords(words));
   const setPins = useCallback((pins: ChatPin[]) => setList((now) => ({ ...now, pins })), []);
 
-  return { list, live: readLive, loadingEarlier, loadEarlier, loadBack, setPins };
+  const setVideos = useCallback((videos: AnswerVideo[]) => setList((now) => ({ ...now, videos })), []);
+
+  return { list, live: readLive, loadingEarlier, loadEarlier, loadBack, lookBack, setPins, setVideos };
 }

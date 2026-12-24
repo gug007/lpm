@@ -28,6 +28,17 @@ extension AppModel {
         return agentRowsByTerminal(rows)[id]
     }
 
+    /// All a prompt says, to copy or send again. Says so when it couldn't be read, rather
+    /// than hand over only its start.
+    func wholePrompt(_ source: AnswerSource, _ item: ConversationItem) async -> String? {
+        let text = await conversations.readWholePrompt(source, item)
+        if text == nil {
+            Haptics.warning()
+            undoTurns.show(TurnToast(terminal: source.terminal, text: "Couldn't read the whole prompt. Try again in a moment."))
+        }
+        return text
+    }
+
     func wireConversations(_ c: LpmClient) {
         c.onConversation = { [weak self] update in self?.conversations.apply(update) }
         c.onConversationPage = { [weak self] reqId, page, error in
@@ -35,6 +46,9 @@ extension AppModel {
         }
         c.onConversationPins = { [weak self] reqId, pins, error in
             self?.conversations.deliverPins(reqId: reqId, pins, error: error)
+        }
+        c.onAnswerVideos = { [weak self] reqId, videos, error in
+            self?.conversations.deliverVideos(reqId: reqId, videos, error: error)
         }
         c.onConversationDetail = { [weak self] reqId, parts, error in
             self?.conversations.deliverDetail(reqId: reqId, parts, error: error)
