@@ -62,6 +62,14 @@ pub fn enable_by_default() {
     });
 }
 
+// Remove app: the OS keeps the entry, so it would outlive lpm.
+pub(crate) fn remove_for_uninstall() -> Result<(), String> {
+    if !available() {
+        return Ok(());
+    }
+    os_set(false)
+}
+
 // A headless host is started by its own service, never by a desktop login.
 fn available() -> bool {
     cfg!(any(target_os = "macos", windows, target_os = "linux")) && !crate::sys::headless()

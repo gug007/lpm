@@ -8,7 +8,7 @@ type Connection = { what: string; body: ReactNode };
 const CONNECTIONS: Connection[] = [
   {
     what: "Update checks",
-    body: "The desktop app asks GitHub's releases API for the latest version at launch and every 24 hours. Updates download from GitHub Releases.",
+    body: "The desktop app asks GitHub's releases API for the latest version at launch and every 24 hours. Updates, and the lpm build a Linux server installs when you add it as a host, download from GitHub Releases.",
   },
   {
     what: "Skill updates",
@@ -20,7 +20,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Your Git hosts",
-    body: "Your own git and the GitHub or GitLab CLI, under your accounts. Check for new commits, under Settings › Git, fetches each project's remote at most every 10 minutes until you turn it off. Automations that start on pull requests, CI or issues ask GitHub or GitLab every two minutes while one is on.",
+    body: "Your own git and the GitHub or GitLab CLI, under your accounts. Check for new commits, under Settings › Git, fetches each project's remote at most every 10 minutes until you turn it off. While a project is on screen, the desktop app asks GitHub or GitLab for its branch's pull request and checks, about once a minute and every 20 seconds while checks run, and it follows the checks of each push you make until they finish. Automations that start on pull requests, CI or issues ask every two minutes while one is on. Once per launch, until it finds a star, it asks GitHub whether you've starred lpm.",
   },
   {
     what: "Lesson thumbnails",
@@ -31,12 +31,20 @@ const CONNECTIONS: Connection[] = [
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
   },
   {
+    what: "1Password",
+    body: "Only when you pick a 1Password item for a project's env, or start something whose env points at one. The desktop app reads it with 1Password's own command line tool, under your account.",
+  },
+  {
     what: "Support chat",
     body: "Only when you start one. The desktop app first searches lpm's public issues and pull requests on GitHub for up to three words from your report, leaving out paths, addresses and your project names, without your account, and when one is already fixed, reads lpm's public releases to tell whether your version has the fix. It then downloads lpm's public source for your version from GitHub, again without your account, into a copy on your computer, and your own agent CLI works in it under your account, with anything you attach. A pull request goes to GitHub only once you agree, through your own GitHub sign-in, and once it's pushed the app asks GitHub, through that sign-in, for the pull request to link it.",
   },
   {
     what: "Cloud voices and images",
     body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro downloads its model once, from PyPI and Hugging Face; it and the video voice on your Mac send your text nowhere.",
+  },
+  {
+    what: "Video answers",
+    body: "Only when you set them up on a Mac. The setup downloads the explaincast skill from GitHub, its recording tools through Homebrew and npm, Playwright's Chromium, and a voice model.",
   },
   {
     what: "Your other devices",

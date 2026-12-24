@@ -13,9 +13,13 @@ export interface Hearing {
  * blank, and a new one may have drawn its prompt, or ssh its question, before the
  * tab was there. lpm sends that once told the pane hears the terminal. What arrives
  * until then is the end of it, so it waits, and is written only when nothing is
- * coming.
+ * coming. `replay` writes what an earlier screen has already shown.
  */
-export function hearTerminal(terminalId: string, write: (data: string) => void): Hearing {
+export function hearTerminal(
+  terminalId: string,
+  write: (data: string) => void,
+  replay: (data: string) => void = write,
+): Hearing {
   let waiting: string | null = "";
   let stopped = false;
   let offs: Array<() => void> = [];
@@ -36,7 +40,7 @@ export function hearTerminal(terminalId: string, write: (data: string) => void):
     EventsOnReady("pty-output-" + terminalId, receive),
     EventsOnReady("pty-replay-" + terminalId, (data: string) => {
       release();
-      write(data);
+      replay(data);
     }),
     EventsOnReady("pty-opening-" + terminalId, settle),
   ])

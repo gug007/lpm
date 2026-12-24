@@ -27,6 +27,7 @@ import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { hearTerminal } from "./terminal/keptReplay";
+import { silentReplay } from "./terminal/silentReplay";
 import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
 import { selectionCopyKey } from "./terminal/selectionCopyKey";
 import { numpadEnterAsEnter } from "./terminal/numpadEnter";
@@ -667,8 +668,10 @@ function createInteractiveSession(
   let dragHasMotion = false;
   let multiClickPending = false;
   let copyChordForwarded = false;
+  const past = silentReplay(term);
 
   term.onData((data) => {
+    if (past.replaying()) return;
     lastUserInputAt = Date.now();
     // Any typed/pasted input clears Claude Code's selection (any printable
     // key does, without being consumed), so it disarms the marker too —
@@ -978,6 +981,7 @@ function createInteractiveSession(
   session.handleWriteError = handleWriteError;
 
   term.onData((data) => {
+    if (past.replaying()) return;
     sendTerminalInput(terminalId, data).catch(handleWriteError);
   });
 
@@ -1109,7 +1113,7 @@ function createInteractiveSession(
     writeData(placed.after);
   };
   // A mirror starts from its owner's screen instead.
-  const hearing = IS_MIRROR_WINDOW ? null : hearTerminal(terminalId, writeOutput);
+  const hearing = IS_MIRROR_WINDOW ? null : hearTerminal(terminalId, writeOutput, (data) => past.write(() => writeOutput(data)));
   const cleanupOutput = IS_MIRROR_WINDOW ? EventsOn("pty-output-" + terminalId, writeOutput) : null;
 
   // Sent just ahead of the exit for a peer terminal the host no longer has, so the

@@ -80,6 +80,16 @@ describe("hearTerminal", () => {
     expect(written).toEqual(["$ npm start", "\r\nready"]);
   });
 
+  it("keeps a replay apart from what the terminal writes now", async () => {
+    const written: string[] = [];
+    hearTerminal("web-1", (data) => written.push(data), (data) => written.push(`again: ${data}`));
+    send("pty-output", "$ ");
+    await attach();
+    send("pty-replay", "$ npm start");
+    send("pty-output", "\r\nready");
+    expect(written).toEqual(["$ ", "again: $ npm start", "\r\nready"]);
+  });
+
   it("waits for nothing when lpm has nothing to send", async () => {
     mocks.showTerminal.mockResolvedValueOnce(false);
     const { written } = pane();

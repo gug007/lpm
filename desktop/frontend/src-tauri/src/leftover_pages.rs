@@ -33,8 +33,8 @@ pub fn clear_on_reload(webview: &Webview, payload: &PageLoadPayload<'_>) {
     if webview.label() != "main" || payload.event() != PageLoadEvent::Started {
         return;
     }
-    crate::windowready::down();
     let app = webview.app_handle().clone();
+    crate::windowready::down(&app);
     let elsewhere = shown_elsewhere(&app);
     crate::pty::hide_main_terminals(&app.state::<crate::pty::PtyState>(), |project| {
         elsewhere.contains(project)

@@ -5171,3 +5171,140 @@ Small things, or choices for you to make:
 - Nearby pairing: a test build announces itself only on its own Mac, and no phone may run there. The matching code was read
   in the source and its tests pass.
 - The real push relay, Tailscale's sign-in, the QR scanner and dictation: they need your accounts, a camera or a microphone.
+
+# Feature QA, round 3 (2026-12-24): Privacy, platform & updates
+
+Tested on main at 8128e2c0d, on a Mac, with two test copies of lpm on their own data folders. One of them had pings, crash
+reports and update checks pointed at a small server on this Mac, so nothing went to the real ones. The Linux parts ran in
+the `lpm-linux` machine. No commits, no recordings.
+
+## Features (14)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| Free and open source | MIT license, public repo; the latest release has files for every platform, each with its SHA-256 | Passed |
+| No tracking in the apps | What a ping, a first step and a crash report hold; both off switches, before and after a relaunch; every connection the app makes against the security page's list | Switches passed. Issue 1 |
+| Signed and notarized | The installed 0.8.1, read only: Developer ID, hardened runtime, notarized, ticket attached | Passed |
+| Built-in updates | Offer, progress, Cancel, damaged download, server down, server error, an unsigned app in a real disk image, Beta | Passed. Beta offered 0.9.1, Stable 0.9.0 |
+| WSL projects on Windows | By review and unit tests, with the Windows installer (`hooks.nsh`) and its usage data choice | Passed, not run on Windows |
+| The shell your terminals open in | Shell in Settings, per project, a missing one, in a copy, for services; each checked by the process that really ran | Passed. Issue 3 showed up here |
+| Clean uninstall | Review of every step; the Linux step run before and after the fix | Issue 2 |
+| Backup and transfer | Export; import keeping yours, overwriting, and cancelled; cut-off, wrong and foreign files; missing folder and tool named; settings change at once; key backup and restore with a short, mismatched and wrong password, and over a different key | Passed |
+| Searchable settings | Of 112 rows, 102 found and opened; the other 10 are hidden in a test build (nine speech rows, Open at login). Odd input, keyboard only, Light, Dark and System, default folder | Passed |
+| Rebindable shortcuts | 18 key presses, taken and reserved keys, all 12 shortcuts changed, saved, used and reset (the round 2 fix) | Passed |
+| Zoom any viewer | Review, Memory, Automations and the code editor with ⌘+, ⌘− and ⌘0: each keeps its own size. File preview, images and PDFs by unit tests | Passed |
+| Close without quitting | The window hidden and shown again: app, service and terminals stay | Passed |
+| Crash recovery | The app killed: the service kept answering and every terminal came back. The page inside the window ended more than 20 times | Issues 3 and 4 |
+| Support and feedback | The window, its model list and field, and the rules its agent gets. Nothing sent. Unit tests | Passed |
+
+## Issues (4 found, 4 fixed)
+
+### 1. The privacy and security pages left out connections the app makes (fixed)
+
+- **Seen:** with stand-ins for `gh`, `op` and `claude` that only write down how they were called, a plain start of lpm asks GitHub
+  about the pull request of the project on screen, and once per start whether you starred lpm. Starting a service whose
+  settings point at 1Password runs `op read`. None of it was on the security page's list, which says it is complete, nor on
+  the privacy page. The features page said the apps go online only for updates and things you turn on or start.
+- **Repro:** put a `gh` that logs its arguments first on PATH, start lpm with a project that has a GitHub remote, wait two minutes,
+  read the log. The pull request lookup and the star check came again after restarts.
+- **Cause:** the pages weren't updated when these features came in. From the code, three more were missing: following a push's
+  checks, the downloads for questions about a video, and the download of lpm for a Linux server.
+- **Fix:** `website/app/security/_components/network-list.tsx`, `website/app/privacy/page.tsx` and
+  `website/app/features/_components/data-cli-platform.ts` now name them. The app itself didn't change.
+- **Before and after:** before, the lists had no pull request lookup, star check, 1Password or video download; now they do.
+- **Your call:** whether the star check should run without asking.
+
+### 2. Remove app left "Open at login" on (fixed)
+
+- **Symptom:** after Remove app on Linux, `~/.config/autostart/lpm.desktop` stays and tries to start a program that is gone at every
+  login. On a Mac, by reading the code, the entry stays in Login Items.
+- **Repro:** Linux: turn on Open at login, then Remove app. The file is still there. Same result twice.
+- **Cause:** nothing in the removal turned the entry off.
+- **Fix:** `loginitem.rs` (`remove_for_uninstall`), `loginitem_linux.rs`, `uninstall.rs`.
+- **Before and after:** lpm's own files for this step, run in a small program on Linux with a throwaway settings folder. Before, twice:
+  entry there, still on. After, twice: entry gone, off.
+- **Not run:** the Mac and Windows side, because a test may not touch this Mac's login items and there is no Windows PC.
+
+### 3. After lpm restarts, stray characters are typed into your terminals (fixed)
+
+- **Symptom:** after a crash or a relaunch, a PowerShell prompt showed `2;1R2;50R`. Any program waiting for input gets such text as if you had typed it.
+- **Repro:** run a program that asks the terminal where its cursor is and then logs what it receives; end lpm and start it again.
+  Both times the program got answers it hadn't asked for (`ESC[3;8R` and `ESC[?1;2c`).
+- **Cause:** lpm shows a terminal's earlier output again when it takes it back, and the old questions in it were answered a second time.
+- **Fix:** answers to replayed output are dropped: `terminal/silentReplay.ts` (new), `terminal/keptReplay.ts`, `InteractivePane.tsx`.
+- **Before and after:** two restarts each. After the fix the same program received nothing, its screen came back, new
+  questions were still answered, and typing worked.
+
+### 4. When macOS replaces the page in a hidden window, lpm can stay "not ready" (fixed)
+
+- **Symptom:** this is the state seen in the installed 0.8.1, where `lpm status --json` kept saying `"windowReady": false`. `lpm run`
+  then refuses: "lpm's window isn't running … try again in a minute", but nothing brings it back while the window stays hidden.
+- **Repro:** keep the lpm window behind others, end its page process and let the new one start slowly, as on a Mac short of memory.
+  - Old app, on a busy Mac (load about 40): stuck both times. One page used 1.45 seconds of CPU and then stood still for minutes.
+  - Old app against fixed app, side by side, both with the new page slowed to 4% for 40 seconds: the old app was still not ready 25
+    seconds after full speed came back, three times out of three, and `lpm run` was refused. The fixed app was ready after 21 to 24
+    seconds, three out of three, and `lpm run` opened its tab.
+  - An old build with its interface built in, as a release has: stuck in one of five slowed restarts, so it is rarer there.
+- **Cause:** macOS freezes a page nobody sees, even one that is still loading. The page tells lpm once that it is listening, and a
+  frozen page never gets that far. Nothing in lpm woke it.
+- **Fix:** while the page hasn't reported in, lpm asks it every two seconds (every 30 after five minutes). Asking wakes the page, and one that
+  already listens answers again. Once it has answered, the asking stops, so it costs nothing in normal use. `windowready.rs`,
+  `leftover_pages.rs`, `webprocess.rs`, `src/windowReady.ts` (new), `useAppEvents.ts`.
+- **What isn't proven:** in the installed app the state lasted even after the window was used again. I couldn't bring that part back.
+  The new asking should cover it too, since it repeats until lpm has heard the page.
+
+## Open issues (not fixed)
+
+- **The same stray text (issue 3) in two other places, from reading the code, not reproduced:** a terminal of a connected
+  computer, and a guest who may type in a shared tab. Being silent there could leave a new program waiting for its first answer, so the
+  other side would have to say what was already answered. That is a bigger change.
+- **On a Mac, lpm still counts the window as ready between the moment its page ends and the moment the new one starts loading.** That was
+  up to 16 seconds on a busy Mac. By reading the code, a tab opened by `lpm run` in that gap would be lost.
+
+## Open issues (your call)
+
+- After Remove app with "Also delete settings", keys kept in the macOS Keychain stay (API keys, the Telegram token, mail passwords,
+  project secrets). From reading the code.
+- The AppImage's `lpm://` link handler in `~/.local/share/applications` stays after Remove app. From reading the code.
+- Export leaves out folders in the sidebar, project statuses, generators and composer actions. The code does so on purpose.
+- Text typed into Support is gone when its window is closed.
+- A missing shell falls back to your login shell without a word (open since round 2).
+- Small wording: a failed update shows macOS's own `hdiutil` text, and stays on screen until Update is pressed again; the key backup
+  says "Vault key" in its messages and "encryption key" everywhere else.
+
+## Blocked by the no-commit rule
+
+- Nothing in this area needed a commit. Support's last step, the pull request, was not tried, as it would post to GitHub.
+
+## Not testable here, and why
+
+- Windows: the installer, the uninstaller, WSL and the usage data question. No Windows PC; the code was reviewed, checked for Windows
+  and its unit tests pass.
+- Remove app on this Mac from start to end, and its login items: that would touch the real ones.
+- A real update to a signed build: only the refusals and the download were tried, against the small server.
+- Real keys and clicks: another app was full screen and the Mac was in use, so tests used the page's own events. Not pressed for real: the window's
+  close button, the Dock menu and the quick terminal's global keys.
+- The recovery screen by unit tests only. The machine picker in Settings needs a paired computer and was covered by unit tests.
+- A project button on the same keys as a shortcut wasn't tried again.
+- A page replaced around sleep and wake: putting this Mac to sleep would have stopped the other work on it.
+
+## Checks
+
+| Check | Result |
+| --- | --- |
+| `cargo build` | Passed |
+| `cargo test --lib` for login item, uninstall, window, updates, pings, crash reports, WSL, shells, transfer, hooks and more | 262 passed |
+| `cargo check` for Windows | Passed |
+| `cargo check` on Linux, headless with all targets, and the desktop build | Passed |
+| `npx tsc --noEmit` | Clean |
+| Vitest: terminals and window; settings, hooks and the demo; support; recovery | 573, 877, 42 and 26 passed |
+| Website `tsc` and `eslint` on the changed pages | Clean |
+
+New tests: `silentReplay.test.ts`, `windowReady.test.ts`, one in `keptReplay.test.ts`, one in `loginitem_linux.rs`, two in `windowready.rs`.
+
+## Cleanup
+
+Both test apps, the page server and the stand-in server are stopped. Deleted: `~/.lpm-qa/fq/platform`,
+`/Users/Shared/lpm-qa/fq-platform`, both logs, this copy's build output, the throwaway app's folders in `~/Library`, and the folder in the
+`lpm-linux` machine (its disk trimmed), which is stopped again. No lock
+is held here. Nothing was committed.

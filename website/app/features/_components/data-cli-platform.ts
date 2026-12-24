@@ -111,7 +111,7 @@ export const PLATFORM_AREA: FeatureArea = {
     {
       icon: ShieldCheck,
       title: "No tracking in the apps",
-      body: "The CLI and lpm Link include no analytics. The desktop app sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It also checks GitHub for updates; otherwise the apps go online only for features you turn on and things you start.",
+      body: "The CLI and lpm Link include no analytics. The desktop app sends crash reports and a daily usage ping with no ID on it, and both can be turned off in Settings. It also checks GitHub for updates, and your projects' Git hosts for new commits, pull requests and checks; otherwise the apps go online only for features you turn on and things you start.",
       note: "Pushes to a paired phone pass through lpm's relay, encrypted.",
     },
     {
