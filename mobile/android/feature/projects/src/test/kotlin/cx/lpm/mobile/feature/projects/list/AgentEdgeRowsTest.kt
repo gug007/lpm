@@ -98,4 +98,13 @@ class AgentEdgeRowsTest {
             rows.outOfView(scroll = 100, viewport = 400).above
         )
     }
+
+    @Test
+    fun `where a question is docked the line leaves out those waiting`() {
+        val both = listOf(AgentState.NeedsYou, AgentState.Working)
+        assertEquals(
+            AgentsOutOfView(above = working, below = both),
+            AgentsOutOfView(both, both).leavingOut(AsksOutOfView(above = setOf("a")))
+        )
+    }
 }

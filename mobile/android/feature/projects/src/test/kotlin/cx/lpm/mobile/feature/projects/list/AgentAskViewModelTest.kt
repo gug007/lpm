@@ -1,5 +1,7 @@
 package cx.lpm.mobile.feature.projects.list
 
+import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -23,7 +25,7 @@ class AgentAskViewModelTest {
     val main = MainDispatcherRule()
 
     private fun TestScope.subscribed(t: TestSession): ProjectsViewModel {
-        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips)
+        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips, t.prefs)
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         return vm
@@ -113,6 +115,42 @@ class AgentAskViewModelTest {
         backgroundScope.launch { vm.followDialog("api", "t1", "claude_code_t1") }
         t.settle()
         assertTrue(socket.sentOf("agentDialog").isEmpty())
+    }
+
+    @Test
+    fun `a waiting agent asks from the list, but not while its tab is on screen`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        assertEquals(emptyList<ProjectAsk>(), vm.uiState.value.asks)
+        t.claudeWaits()
+        val row = vm.storefront().agents.single { it.terminalId == TERMINAL }
+        backgroundScope.launch { vm.followDialog("storefront", TERMINAL, row.id) }
+        t.settle()
+        val ask = vm.uiState.value.asks.single()
+        assertEquals("p:storefront/${row.id}", ask.row)
+        assertEquals(
+            "Update the cart badge to match the new checkout flow?",
+            ask.ask?.read?.dialog?.question
+        )
+
+        val headsUp = t.session.store<WaitingHeadsUp>()
+        headsUp.showTerminal(TERMINAL)
+        t.settle(0)
+        assertEquals(emptyList<ProjectAsk>(), vm.uiState.value.asks)
+        headsUp.hideTerminal(TERMINAL)
+        t.settle(0)
+        assertEquals(TERMINAL, vm.uiState.value.asks.single().terminal)
+    }
+
+    @Test
+    fun `folding the dock is remembered`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        assertFalse(vm.uiState.value.askDockFolded)
+        vm.foldAskDock(true)
+        t.settle(0)
+        assertTrue(vm.uiState.value.askDockFolded)
+        assertEquals(true, t.prefs.bool(PreferenceKeys.PROJECT_ASK_DOCK_FOLDED))
     }
 
     private companion object {

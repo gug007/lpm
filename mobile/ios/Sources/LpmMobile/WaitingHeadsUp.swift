@@ -1,3 +1,4 @@
+import Observation
 import UserNotifications
 
 /// An agent you aren't looking at starting to wait while lpm Link is on screen.
@@ -6,9 +7,9 @@ import UserNotifications
 /// foreground (the desktop's in-app toast). One per Waiting report, never for the
 /// tab on screen, several at once collapsed into one, with the same levels,
 /// Waiting switch and quiet hours a push would get. Reached as `model.headsUp`.
-@MainActor
+@Observable @MainActor
 final class WaitingHeadsUp {
-    weak var model: AppModel?
+    @ObservationIgnored weak var model: AppModel?
 
     /// Marks the notifications this posts, which the foreground presenter shows.
     nonisolated static let marker = "lpm.inApp"
@@ -33,12 +34,12 @@ final class WaitingHeadsUp {
     }
 
     /// The waits the banner stands for, oldest first.
-    private var waits: [Wait] = []
+    @ObservationIgnored private var waits: [Wait] = []
     /// Waiting reports already told, so a refresh never tells one twice.
-    private var told: Set<String> = []
+    @ObservationIgnored private var told: Set<String> = []
     /// Projects whose status has loaded since the link came up: their first load
     /// only records what already waits, which the list shows anyway.
-    private var known: Set<String> = []
+    @ObservationIgnored private var known: Set<String> = []
 
     /// A project's status, as it was before this update.
     func statusChanged(_ project: Project, before: [StatusEntry]) {

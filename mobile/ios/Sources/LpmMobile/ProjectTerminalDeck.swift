@@ -26,14 +26,27 @@ struct ProjectTerminalDeck: View {
     let open: (ProjectAgentRow) -> Void
 
     var body: some View {
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-            agentRow(row)
-                .deckPiece(first: index == 0, last: index == rows.count - 1 && folded == 0, indent: indent)
-                .tracksListRow(ListEdgeRow.agentID(row.id, project: project, machine: machine))
+        ForEach(pieces) { piece in
+            agentRow(piece.row)
+                .deckPiece(first: piece.index == 0, last: piece.index == rows.count - 1 && folded == 0, indent: indent)
+                .tracksListRow(piece.id)
         }
         if folded > 0 {
             SeenAgentsFoldLine(folded: folded, expanded: expanded, toggle: toggleFold)
                 .deckPiece(first: rows.isEmpty, last: true, indent: indent)
+        }
+    }
+
+    /// A row, by an id no other project's agents share, to scroll the list to it.
+    private struct Piece: Identifiable {
+        let id: String
+        let index: Int
+        let row: ProjectAgentRow
+    }
+
+    private var pieces: [Piece] {
+        rows.enumerated().map { index, row in
+            Piece(id: ListEdgeRow.agentID(row.id, project: project, machine: machine), index: index, row: row)
         }
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -44,7 +45,13 @@ import kotlin.math.roundToInt
 internal data class AgentsOutOfView(
     val above: List<AgentState> = emptyList(),
     val below: List<AgentState> = emptyList()
-)
+) {
+    /** Without those waiting past an end where a question is docked. */
+    fun leavingOut(docked: AsksOutOfView) = AgentsOutOfView(
+        if (docked.above.isEmpty()) above else above.filter { it != AgentState.NeedsYou },
+        if (docked.below.isEmpty()) below else below.filter { it != AgentState.NeedsYou }
+    )
+}
 
 /** What the ends of the list speak up about, most urgent first. */
 private val EdgeTones = listOf(AgentState.NeedsYou, AgentState.Error, AgentState.Working)
@@ -84,11 +91,17 @@ internal fun edgeLinePieces(count: Int, width: Float, gap: Float): List<EdgePiec
     return pieces
 }
 
+/** Where a row sits in the list's scrolled column, in pixels. */
+private data class RowSpan(val middle: Float, val height: Float) {
+    val top get() = middle - height / 2
+    val bottom get() = middle + height / 2
+}
+
 /** Where the list's agents sit in its scrolled column, and what each is doing. */
 @Stable
 class AgentEdgeRows {
     private val states = mutableStateMapOf<String, List<AgentState>>()
-    private val middles = mutableStateMapOf<String, Float>()
+    private val spans = mutableStateMapOf<String, RowSpan>()
 
     /** The column that scrolls, which every row is measured against. */
     internal var content: LayoutCoordinates? = null
@@ -99,16 +112,20 @@ class AgentEdgeRows {
 
     internal fun place(key: String, row: LayoutCoordinates) {
         val column = content?.takeIf { it.isAttached } ?: return
-        placeAt(key, column.localBoundingBoxOf(row, clipBounds = false).center.y)
+        val box = column.localBoundingBoxOf(row, clipBounds = false)
+        placeAt(key, box.center.y, box.height)
     }
 
-    internal fun placeAt(key: String, middle: Float) {
-        if (middles[key] != middle) middles[key] = middle
+    internal fun placeAt(key: String, middle: Float, height: Float = 0f) {
+        val span = RowSpan(middle, height)
+        if (spans[key] != span) spans[key] = span
     }
+
+    internal fun middle(key: String): Float? = spans[key]?.middle
 
     internal fun remove(key: String) {
         states.remove(key)
-        middles.remove(key)
+        spans.remove(key)
     }
 
     /** A row counts as gone once less than half of it shows. */
@@ -116,7 +133,7 @@ class AgentEdgeRows {
         val above = mutableListOf<AgentState>()
         val below = mutableListOf<AgentState>()
         for ((key, agents) in states) {
-            val middle = middles[key] ?: continue
+            val middle = spans[key]?.middle ?: continue
             when {
                 middle < scroll -> above += agents
                 middle > scroll + viewport -> below += agents
@@ -126,7 +143,31 @@ class AgentEdgeRows {
         below.sortBy { it.rank }
         return AgentsOutOfView(above, below)
     }
+
+    /**
+     * Which end each ask's row is past. One counts as gone once any of it is cut off,
+     * since the answers sit at its bottom; one too tall to ever show whole, once its
+     * middle has left.
+     */
+    internal fun asksOutOfView(asks: List<ProjectAsk>, scroll: Int, viewport: Int): AsksOutOfView {
+        val above = mutableSetOf<String>()
+        val below = mutableSetOf<String>()
+        for (ask in asks) {
+            val span = spans[ask.row] ?: continue
+            val tall = span.height > viewport
+            when {
+                (if (tall) span.middle else span.top + CUT_SLACK) < scroll -> above += ask.id
+
+                (if (tall) span.middle else span.bottom - CUT_SLACK) > scroll + viewport ->
+                    below += ask.id
+            }
+        }
+        return AsksOutOfView(above, below)
+    }
 }
+
+/** Rows land on fractions of a pixel. */
+private const val CUT_SLACK = 1f
 
 /** Reports [content]'s place in the list, standing for the agents in [states]. */
 @Composable
@@ -145,18 +186,25 @@ internal fun AgentEdgeRow(
 }
 
 /**
- * A line along whichever end of the list has agents past it, a piece for each. The
- * last [covered] pixels of the list are under the bottom bar, where no row can be read.
+ * A line along whichever end of the list has agents past it, a piece for each but those
+ * waiting where one of the [asks] is docked, which speaks for them. The last [covered]
+ * pixels of the list are under the bottom bar, where no row can be read.
  */
 @Composable
 internal fun AgentEdgeLines(
     rows: AgentEdgeRows,
     scroll: ScrollState,
     modifier: Modifier = Modifier,
-    covered: Int = 0
+    covered: Int = 0,
+    asks: List<ProjectAsk> = emptyList()
 ) {
+    val listed by rememberUpdatedState(asks)
     val edges by remember(rows, scroll, covered) {
-        derivedStateOf { rows.outOfView(scroll.value, scroll.viewportSize - covered) }
+        derivedStateOf {
+            val viewport = scroll.viewportSize - covered
+            val docked = rows.asksOutOfView(listed, scroll.value, viewport)
+            rows.outOfView(scroll.value, viewport).leavingOut(docked)
+        }
     }
     Box(modifier.fillMaxSize()) {
         AgentEdgeLine(edges.above, Modifier.align(Alignment.TopCenter))

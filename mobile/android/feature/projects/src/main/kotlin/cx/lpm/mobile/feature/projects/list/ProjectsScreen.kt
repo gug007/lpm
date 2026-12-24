@@ -80,6 +80,7 @@ fun ProjectsScreen(
     rowActions: ProjectRowActions = ProjectRowActions(),
     folderActions: FolderActions = FolderActions(),
     machineActions: MachineActions = MachineActions(),
+    onFoldAskDock: (Boolean) -> Unit = {},
     onUndoArchive: () -> Unit = {},
     onCloseTip: (AppTip) -> Unit = {},
     mergedCopies: (@Composable () -> Unit)? = null,
@@ -107,7 +108,8 @@ fun ProjectsScreen(
                     rowActions,
                     folderActions,
                     machineActions,
-                    onCloseTip
+                    onCloseTip,
+                    askDockActions(rowActions, machineActions, onFoldAskDock)
                 ),
                 slots = slots,
                 mergedCopies = mergedCopies
@@ -198,7 +200,8 @@ private class ListActions(
     val rows: ProjectRowActions,
     val folders: FolderActions,
     val machines: MachineActions,
-    val closeTip: (AppTip) -> Unit
+    val closeTip: (AppTip) -> Unit,
+    val docks: AskDockActions
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,12 +279,15 @@ private fun ProjectsList(
                     slots.usage()
                 }
             }
-            AgentEdgeLines(
-                edgeRows,
-                scroll,
-                covered = with(LocalDensity.current) {
-                    room.roundToPx()
-                }
+            val covered = with(LocalDensity.current) { room.roundToPx() }
+            AgentEdgeLines(edgeRows, scroll, covered = covered, asks = state.asks)
+            ProjectAskDocks(
+                asks = state.asks,
+                folded = state.askDockFolded,
+                rows = edgeRows,
+                scroll = scroll,
+                actions = actions.docks,
+                covered = covered
             )
         }
     }

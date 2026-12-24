@@ -21,7 +21,7 @@ class PinsAndTipsViewModelTest {
     val main = MainDispatcherRule()
 
     private fun TestScope.subscribed(t: TestSession): ProjectsViewModel {
-        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips)
+        val vm = ProjectsViewModel(t.session, t.clock, t.device, t.feeds, t.tips, t.prefs)
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         return vm

@@ -24,6 +24,7 @@ import { initScrollbarFade } from "./scrollbarFade";
 import { installBackTab } from "./backTab";
 import { applyPlatformClass } from "./platform";
 import { AppRecovery } from "./components/AppRecovery";
+import { LinkContextMenu } from "./components/LinkContextMenu";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import {
   initializeDiagnostics,
@@ -86,6 +87,7 @@ function renderApplication() {
           ) : (
             <App />
           )}
+          <LinkContextMenu />
         </QueryClientProvider>
       </ErrorBoundary>
     </StrictMode>,
