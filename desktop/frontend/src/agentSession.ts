@@ -1,3 +1,4 @@
+import { claudeOptionsToKeep } from "./claudeOptions";
 import { commandWords } from "./commandWords";
 import type { TerminalInstance } from "./paneTree";
 import { commandName } from "./path";
@@ -200,5 +201,10 @@ export function buildClaudeResumeCmd(
     return updated.join(" ");
   }
 
-  return [...tokens.slice(0, programIdx + 1), "--resume", sessionId].join(" ");
+  return [
+    ...tokens.slice(0, programIdx + 1),
+    "--resume",
+    sessionId,
+    ...claudeOptionsToKeep(tokens.slice(programIdx + 1)),
+  ].join(" ");
 }

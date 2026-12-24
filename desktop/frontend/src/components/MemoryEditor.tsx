@@ -1,3 +1,4 @@
+import { isImeComposing } from "../imeComposing";
 import { enterHint } from "../shortcutHints";
 
 interface MemoryEditorProps {
@@ -32,6 +33,7 @@ export function MemoryEditor({
         value={draft}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          if (isImeComposing(e)) return;
           if ((e.metaKey || e.ctrlKey) && (e.key === "Enter" || e.key.toLowerCase() === "s")) {
             e.preventDefault();
             if (!saving && dirty) onSave();

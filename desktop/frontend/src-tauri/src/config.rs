@@ -166,21 +166,21 @@ pub fn write_config_file(path: &std::path::Path, content: &str) -> Result<(), St
 }
 
 /// Read-modify-write a project's own YAML file. `edit` reports whether it changed
-/// anything; only then is the doc serialized back. Returns whether it wrote, so
-/// callers can skip the reload they would otherwise announce.
+/// anything; only then are the keys it changed written back, with the rest of the
+/// file as it was. Returns whether it wrote, so callers can skip the reload they
+/// would otherwise announce.
 pub fn edit_project_yaml(
     name: &str,
     edit: impl FnOnce(&mut serde_norway::Value) -> Result<bool, String>,
 ) -> Result<bool, String> {
     let path = project_path(name);
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let mut doc: serde_norway::Value =
-        serde_norway::from_slice(&std::fs::read(&path).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
+        serde_norway::from_str(&text).map_err(|e| e.to_string())?;
     if !edit(&mut doc)? {
         return Ok(false);
     }
-    let out = serde_norway::to_string(&doc).map_err(|e| e.to_string())?;
-    write_config_file(&path, &out)?;
+    write_config_file(&path, &crate::yamlsplice::render(&text, &doc)?)?;
     Ok(true)
 }
 
@@ -1811,9 +1811,9 @@ pub fn build_local_script(env: &BTreeMap<String, String>, cmd: &str) -> String {
     for (k, v) in env {
         parts.push(format!("export {k}={}", shell_quote(v)));
     }
-    let cmd = cmd.trim();
+    let cmd = crate::shellgroup::grouped(cmd);
     if !cmd.is_empty() {
-        parts.push(cmd.to_string());
+        parts.push(cmd);
     }
     parts.join(" && ")
 }

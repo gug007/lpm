@@ -11,7 +11,7 @@ import { followsAgentTitle, type TerminalInstance } from "../../paneTree";
 function resumeCmdFor(tab: TerminalInstance, { provider, sessionId }: AgentSessionRef): string {
   switch (provider) {
     case "claude":
-      return buildClaudeResumeCmd(tab.resumeCmd ?? tab.startCmd, sessionId);
+      return buildClaudeResumeCmd(tab.resumeCmd ?? tab.startCmd ?? tab.launchedCmd, sessionId);
     case "codex":
       return buildCodexResumeCmd(
         agentProviderOfCommand(tab.startCmd) === "codex" ? tab.startCmd : undefined,

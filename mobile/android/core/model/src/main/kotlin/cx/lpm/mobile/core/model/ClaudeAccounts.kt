@@ -113,6 +113,12 @@ data class ClaudeAccounts(
         return account(id)?.label ?: "Removed account"
     }
 
+    /**
+     * Whether a project's pinned account is gone from the Mac, so its sessions start on the
+     * main login.
+     */
+    fun isRemoved(id: String?): Boolean = !id.isNullOrEmpty() && account(id) == null
+
     /** Which login the main accounts give new sessions right now. */
     val mainNow: String
         get() {

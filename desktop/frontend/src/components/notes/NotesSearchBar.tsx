@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { isImeComposing } from "../../imeComposing";
 import { SearchIcon, XIcon } from "../icons";
 
 interface NotesSearchBarProps {
@@ -21,7 +22,7 @@ export function NotesSearchBar({ inputRef, value, onChange, onClose }: NotesSear
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
+          if (e.key === "Escape" && !isImeComposing(e)) onClose();
         }}
         className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] pl-9 pr-9 text-[13px] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]"
       />

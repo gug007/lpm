@@ -17,12 +17,13 @@ import { editKey } from "./keptFolds";
 import { useKept } from "./useKept";
 import { useMessagePin } from "./useMessagePin";
 
-const ON_HOVER = "opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
-const SHOWN_ON_HOVER = `-my-1 ${ON_HOVER}`;
+const SHOWN_ON_HOVER =
+  "-my-1 opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100";
 
-// What the person asked, on the right, with where it came from, and when they
-// asked it once the pointer is over it. Its actions sit under it beside the
-// time; Edit opens it in the composer, in its place.
+// What the person asked, on the right, with when they asked it beside it and
+// where it came from under it. Its actions show over the gap below while the
+// pointer or the focus is on it, so they keep no row of their own, or in the row
+// that says where it came from; Edit opens it in the composer, in its place.
 export function ConversationPrompt({ item }: { item: PromptItem }) {
   const { projectName, fork } = useConversationScope();
   const [editing, setEditing] = useKept(editKey(item.id));
@@ -62,27 +63,33 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
       ]
     : [];
   return (
-    <div className="group/entry flex flex-col items-end gap-1 pl-[18%]">
-      <div data-entry={item.id} className="relative min-w-0 max-w-full">
-        <ConversationPinMark pin={pin} className="-left-6 top-3" />
-        <ConversationPromptBubble
-          id={item.id}
-          text={item.text}
-          prompt={item.id}
-          images={pictures}
-          onContextMenu={said ? onContextMenu : undefined}
-        />
-      </div>
-      <div className="flex min-h-5 max-w-full items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-        {actions.length > 0 && <ConversationEntryActions inline className={SHOWN_ON_HOVER} actions={actions} />}
-        {item.origin && <ConversationPromptOrigin origin={item.origin} />}
+    <div className="group/entry flex flex-col items-end gap-1">
+      <div className="flex w-full items-end justify-end gap-2">
         {item.at !== undefined && (
-          <span className={`flex shrink-0 items-center gap-1.5 ${ON_HOVER}`}>
-            {item.origin && <span aria-hidden="true">·</span>}
+          <span className={`shrink-0 pb-2.5 text-[11px] leading-4 tabular-nums text-[var(--text-muted)] ${pin.pinned ? "mr-5" : ""}`}>
             {clockLabel(item.at)}
           </span>
         )}
+        <div data-entry={item.id} className="relative min-w-0 max-w-[82%]">
+          <ConversationPinMark pin={pin} className="-left-6 top-3" />
+          <ConversationPromptBubble
+            id={item.id}
+            text={item.text}
+            prompt={item.id}
+            images={pictures}
+            onContextMenu={said ? onContextMenu : undefined}
+          />
+          {!item.origin && actions.length > 0 && (
+            <ConversationEntryActions className="right-0 top-full -mt-1" tips="bottom" actions={actions} />
+          )}
+        </div>
       </div>
+      {item.origin && (
+        <div className="flex min-h-5 max-w-[82%] items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+          {actions.length > 0 && <ConversationEntryActions inline className={SHOWN_ON_HOVER} actions={actions} />}
+          <ConversationPromptOrigin origin={item.origin} />
+        </div>
+      )}
       {menu([
         ...(pin.item ? [pin.item] : []),
         { label: "Copy", onClick: () => void copyToClipboard(item.text) },

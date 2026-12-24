@@ -114,14 +114,14 @@ fn classify(input: &[u8]) -> Option<Key> {
 
 const FOCUS_IN: &[u8] = b"\x1b[I";
 
-/// Whether `key` can end or answer what `entry` reports. A dialog of several
-/// steps takes several answers, and an MCP dialog only its own hooks end; an
-/// interrupt closes either — and is the way out of one whose agent died.
+/// Whether `key` can end or answer what `entry` reports. An MCP dialog only its
+/// own hooks end; an interrupt closes it too — and is the way out of one whose
+/// agent died.
 fn concerns(key: Key, entry: &StatusEntry) -> bool {
     match key {
         Key::Interrupt | Key::CtrlC => true,
         _ if entry.held => false,
-        Key::Answer | Key::Click => entry.value == STATUS_WAITING && !entry.form,
+        Key::Answer | Key::Click => entry.value == STATUS_WAITING,
         Key::CodexAnswer => {
             entry.value == STATUS_WAITING && AgentKind::of_key(&entry.key) == Some(AgentKind::Codex)
         }
@@ -143,6 +143,7 @@ struct Watch {
     seen: Vec<StatusEntry>,
     click: bool,
     ctrl_c: bool,
+    interrupt: bool,
 }
 
 impl Watch {
@@ -209,6 +210,7 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         seen,
         click: key == Key::Click,
         ctrl_c: key == Key::CtrlC,
+        interrupt: matches!(key, Key::Interrupt | Key::CtrlC),
     };
     let fresh = watches()
         .lock()
@@ -347,6 +349,14 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
     let project = &watch.project;
     let mut changed = false;
     for seen in &watch.seen {
+        // An answer to one step of a form is not the end of it: its hooks say
+        // when it is done, or its transcript when the answer called it off.
+        if seen.form && !watch.interrupt {
+            let asks = || crate::remote::asks_on_screen(app, &seen.pane_id);
+            changed |= form_over(&outcome, asks, || called_off(app, project, seen))
+                && store.clear_if_unchanged(project, &seen.key, seen);
+            continue;
+        }
         // Questions shown one at a time: the key answered the first of several.
         if seen.value == STATUS_WAITING && seen.askers.len() > 1 {
             if !matches!(outcome, Outcome::Unsure) {
@@ -392,6 +402,22 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
     if changed {
         let _ = app.emit("status-changed", project);
     }
+}
+
+fn form_over(
+    outcome: &Outcome,
+    asks: impl FnOnce() -> bool,
+    called_off: impl FnOnce() -> bool,
+) -> bool {
+    matches!(outcome, Outcome::Ended) && !asks() && called_off()
+}
+
+/// Whether the turn a form was part of is over: Cancel, or No to leaving plan
+/// mode, stops it without a hook.
+fn called_off(app: &AppHandle, project: &str, seen: &StatusEntry) -> bool {
+    let account = crate::pty::session(&app.state::<PtyState>(), &seen.pane_id)
+        .and_then(|sess| sess.claude_account.clone());
+    crate::claude_turn::over(project, &seen.key, account.as_deref())
 }
 
 /// The turn a queued prompt started, as its own hook would have reported it.
@@ -786,9 +812,19 @@ mod tests {
             form: true,
             ..waiting("claude_code_s1")
         };
-        assert!(!concerns(Key::Answer, &form));
-        assert!(!concerns(Key::Click, &form));
-        assert!(concerns(Key::Interrupt, &form), "Esc still closes it");
+        for key in [Key::Answer, Key::Click, Key::Interrupt] {
+            assert!(concerns(key, &form));
+        }
+        assert!(
+            !form_over(&Outcome::Ended, || true, || false),
+            "the next question is up"
+        );
+        assert!(
+            !form_over(&Outcome::Ended, || false, || false),
+            "its answers are on their way"
+        );
+        assert!(!form_over(&Outcome::Resumed, || false, || true));
+        assert!(form_over(&Outcome::Ended, || false, || true), "Cancel");
     }
 
     // An MCP dialog whose agent died can't end by its hooks: Esc is the way out.

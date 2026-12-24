@@ -14,7 +14,7 @@ import cx.lpm.mobile.core.model.ConversationViewRow
 private val HUG_GAP = 2.dp
 
 /** What a prompt that starts a new turn keeps above it. */
-private val NEXT_TURN_GAP = 28.dp
+private val NEXT_TURN_GAP = 32.dp
 
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boolean =

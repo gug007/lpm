@@ -34,7 +34,9 @@ struct MemoryCreateSheet: View {
                 } header: {
                     Text("Title")
                 } footer: {
-                    if slug.isEmpty {
+                    if slug.isEmpty, !title.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text("The short name needs a letter from a to z or a number.")
+                    } else if slug.isEmpty {
                         Text("Agents pick a session up by its short name, so give it a few plain words.")
                     } else {
                         preview

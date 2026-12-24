@@ -158,8 +158,8 @@ fn action_layers(project: &str, key: &str) -> Result<Vec<Layer>, String> {
 fn flush_layers(layers: &[Layer]) -> Result<(), String> {
     let mut writes = Vec::new();
     for l in layers.iter().filter(|l| l.changed) {
-        let out = serde_norway::to_string(&l.doc).map_err(|e| e.to_string())?;
         let current = std::fs::read_to_string(&l.path).unwrap_or_default();
+        let out = crate::yamlsplice::render(&current, &l.doc)?;
         config::check::refuse_new_problems(&current, &out)?;
         writes.push((&l.path, out));
     }
@@ -327,7 +327,7 @@ fn apply_service_patch(entry: &mut Mapping, payload: &Json) {
     for &rk in SERVICE_REMOVE_KEYS {
         let present = obj.map(|o| o.contains_key(rk)).unwrap_or(false);
         if !present {
-            entry.remove(rk);
+            entry.shift_remove(rk);
         }
     }
 }
@@ -352,7 +352,7 @@ fn save_service_in(
         for l in layers.iter_mut() {
             if !renamed {
                 if let Some(services) = l.doc.get_mut("services").and_then(Yaml::as_mapping_mut) {
-                    if let Some(entry) = services.remove(prev) {
+                    if let Some(entry) = services.shift_remove(prev) {
                         services.insert(Yaml::from(key), entry);
                         renamed = true;
                         l.changed = true;
@@ -399,7 +399,7 @@ fn delete_service_in(layers: &mut [Layer], key: &str) -> Result<(), String> {
             let mut did = false;
             let mut now_empty = false;
             if let Some(services) = l.doc.get_mut("services").and_then(Yaml::as_mapping_mut) {
-                if services.remove(key).is_some() {
+                if services.shift_remove(key).is_some() {
                     did = true;
                     now_empty = services.is_empty();
                 }
@@ -407,7 +407,7 @@ fn delete_service_in(layers: &mut [Layer], key: &str) -> Result<(), String> {
             if did {
                 if now_empty {
                     if let Some(m) = l.doc.as_mapping_mut() {
-                        m.remove("services");
+                        m.shift_remove("services");
                     }
                 }
                 removed = true;
@@ -479,7 +479,7 @@ fn save_profile_in(
         for l in layers.iter_mut() {
             let mut did = false;
             if let Some(profiles) = l.doc.get_mut("profiles").and_then(Yaml::as_mapping_mut) {
-                if let Some(entry) = profiles.remove(prev) {
+                if let Some(entry) = profiles.shift_remove(prev) {
                     profiles.insert(Yaml::from(name), entry);
                     did = true;
                 }
@@ -505,7 +505,7 @@ fn delete_profile_in(layers: &mut [Layer], name: &str) -> Result<(), String> {
         let mut did = false;
         let mut now_empty = false;
         if let Some(profiles) = l.doc.get_mut("profiles").and_then(Yaml::as_mapping_mut) {
-            if profiles.remove(name).is_some() {
+            if profiles.shift_remove(name).is_some() {
                 did = true;
                 now_empty = profiles.is_empty();
             }
@@ -513,7 +513,7 @@ fn delete_profile_in(layers: &mut [Layer], name: &str) -> Result<(), String> {
         if did {
             if now_empty {
                 if let Some(m) = l.doc.as_mapping_mut() {
-                    m.remove("profiles");
+                    m.shift_remove("profiles");
                 }
             }
             l.changed = true;
@@ -686,7 +686,7 @@ fn save_action_in(
     // On rename, drop the old key from the same section it was found in.
     if prev.is_some() {
         if let Some(sec_map) = l.doc.get_mut(section).and_then(Yaml::as_mapping_mut) {
-            sec_map.remove(lookup);
+            sec_map.shift_remove(lookup);
         }
     }
     let sec_map = ensure_section(&mut l.doc, section);
@@ -702,12 +702,12 @@ fn delete_action_in(layers: &mut [Layer], key: &str) -> Result<(), String> {
         };
         let mut now_empty = false;
         if let Some(sec_map) = l.doc.get_mut(section).and_then(Yaml::as_mapping_mut) {
-            sec_map.remove(key);
+            sec_map.shift_remove(key);
             now_empty = sec_map.is_empty();
         }
         if now_empty {
             if let Some(m) = l.doc.as_mapping_mut() {
-                m.remove(section);
+                m.shift_remove(section);
             }
         }
         l.changed = true;

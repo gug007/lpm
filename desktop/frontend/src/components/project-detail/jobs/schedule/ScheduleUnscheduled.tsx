@@ -15,6 +15,7 @@ interface ScheduleUnscheduledProps {
   jobs: BoardJob[];
   dense: BoardJob[];
   scopeLabelFor: (job: BoardJob) => string;
+  keyOf: (job: BoardJob) => string;
   onOpen: (job: BoardJob) => void;
   onRunNow: (job: BoardJob) => void;
 }
@@ -37,6 +38,7 @@ export function ScheduleUnscheduled({
   jobs,
   dense,
   scopeLabelFor,
+  keyOf,
   onOpen,
   onRunNow,
 }: ScheduleUnscheduledProps) {
@@ -54,7 +56,7 @@ export function ScheduleUnscheduled({
 
       {jobs.map((job) =>
         job.valid ? (
-          <div key={`job/${job.id}`} className={ROW}>
+          <div key={`job/${keyOf(job)}`} className={ROW}>
             <button
               type="button"
               onClick={() => onOpen(job)}
@@ -99,7 +101,7 @@ export function ScheduleUnscheduled({
           </div>
         ) : (
           <button
-            key={`job/${job.id}`}
+            key={`job/${keyOf(job)}`}
             type="button"
             onClick={() => onOpen(job)}
             title={job.error || "This job can't run — open it to fix its settings."}
@@ -125,7 +127,7 @@ export function ScheduleUnscheduled({
 
       {dense.map((job) => (
         <button
-          key={`dense/${job.id}`}
+          key={`dense/${keyOf(job)}`}
           type="button"
           onClick={() => onOpen(job)}
           title={`${jobName(job)} — runs too often to place on a week board`}

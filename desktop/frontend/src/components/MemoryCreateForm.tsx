@@ -1,3 +1,5 @@
+import { NEEDS_LATIN } from "../memorySlug";
+
 interface MemoryCreateFormProps {
   title: string;
   // The slug `title` becomes — the id agents continue the session by, and the
@@ -49,10 +51,14 @@ export function MemoryCreateForm({
             Create
           </button>
         </form>
-        {slug && (
+        {slug ? (
           <div className="mt-2 font-mono text-[11px] text-[var(--text-muted)]">
             ~/.lpm/memory/{owner}/{slug}.md
           </div>
+        ) : (
+          title.trim() !== "" && (
+            <div className="mt-2 text-[11px] text-[var(--text-muted)]">{NEEDS_LATIN}</div>
+          )
         )}
       </div>
     </div>

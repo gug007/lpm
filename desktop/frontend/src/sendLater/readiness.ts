@@ -1,7 +1,7 @@
 import type { AgentState } from "../agentStatus";
 import type { PaneAgentStatus } from "../hooks/usePaneStatus";
 import { isShellAtPrompt } from "../shellCommand";
-import { isWhenDone, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import type { SendLaterHold } from "../store/sendLater";
 
 // How long a terminal that just took a prompt is left alone: its agent reports
 // that it started only once its own hook runs, and until then it looks ready.
@@ -79,6 +79,8 @@ export interface AfterInput {
   agent: PaneAgentStatus | null;
   // Its agent was seen working or asking since the prompt was queued.
   sawBusy: boolean;
+  // The turn it waited for ended in a problem.
+  stoppedOnProblem: boolean;
 }
 
 export type AfterReadiness = { ready: true } | { ready: false; hold: SendLaterHold; retryAt: number | null };
@@ -90,17 +92,11 @@ export function afterReadiness(input: AfterInput): AfterReadiness {
   if (!input.open) return { ready: false, hold: "gone", retryAt: null };
   const state = input.agent?.state;
   if (state === "working" || state === "needs-you") return { ready: false, hold: "after", retryAt: null };
+  if (input.stoppedOnProblem) return { ready: false, hold: "problem", retryAt: null };
   const ended = input.agent?.until ?? input.agent?.since ?? 0;
-  if (state === "error" && ended > input.createdAt) return { ready: false, hold: "problem", retryAt: null };
   if (input.sawBusy || ended > input.createdAt) return { ready: true };
   const startBy = input.createdAt + AFTER_START_MS;
   return input.now >= startBy ? { ready: true } : { ready: false, hold: "after", retryAt: startBy };
-}
-
-// A problem from before the prompt was queued doesn't count: the turn it waits
-// for is one still to come.
-export function stoppedOnProblem(item: Pick<ScheduledPrompt, "kind" | "createdAt">, agent: PaneAgentStatus | null): boolean {
-  return isWhenDone(item) && agent?.state === "error" && (agent.since ?? 0) > item.createdAt;
 }
 
 export function foregroundKind(command: string | null | undefined): Foreground {

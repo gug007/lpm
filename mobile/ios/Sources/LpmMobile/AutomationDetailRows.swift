@@ -38,7 +38,7 @@ struct AutomationStatusPill: View {
         if job.ask != nil { return automationWaitingLabel }
         if job.running { return "Running" }
         if !job.enabled { return "Off" }
-        if let next = job.nextFireAt { return "Next run \(automationDateText(next))" }
+        if let next = job.nextFireAt { return "Next run \(automationNextRunText(next))" }
         if job.scheduleMode == "event" { return automationScheduleText(job) }
         return "No run scheduled"
     }

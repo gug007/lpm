@@ -91,6 +91,7 @@ export const SHADOW_RULE: Partial<Record<CapabilityKind, string>> = {
   subagent: "For subagents, the project copy beats your personal one.",
   command: "For commands, the project copy beats your personal one.",
   mcp: "For MCP servers, local scope beats project, and project beats user.",
+  instructions: "Codex reads AGENTS.override.md instead of the AGENTS.md beside it.",
 };
 
 export const CLI_LABELS: Record<string, string> = {
@@ -199,7 +200,8 @@ export function totalBytes(items: AgentCapability[]): number {
 
 // What a capability actually puts into the context window before the user types
 // anything — which is not its file size:
-//   - instructions files are read in full, every turn;
+//   - instructions files are read in full, every turn, but for a rule that names
+//     the files it is for, which waits until one of them is opened;
 //   - skills and subagents are progressive, so only the name and description are
 //     loaded up front and the body arrives only if the agent opens it;
 //   - commands load on invocation, not up front;
@@ -207,7 +209,7 @@ export function totalBytes(items: AgentCapability[]): number {
 //     to the server, so they are reported as uncounted rather than guessed at.
 export function upfrontBytes(cap: AgentCapability): number {
   if (!costsContext(cap)) return 0;
-  if (cap.kind === "instructions") return cap.bytes;
+  if (cap.kind === "instructions") return cap.manual ? 0 : cap.bytes;
   if (cap.kind === "skill" || cap.kind === "subagent") {
     // A manual-only skill never reaches the model's context: the CLI drops even
     // its description, and only the user can invoke it.

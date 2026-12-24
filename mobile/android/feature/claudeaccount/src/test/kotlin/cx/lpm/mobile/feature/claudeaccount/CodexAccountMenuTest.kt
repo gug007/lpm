@@ -106,6 +106,15 @@ class CodexAccountMenuTest {
     }
 
     @Test
+    fun anAccountRemovedOnTheMacIsStillTheOneChecked() {
+        show(project = project("""{"name": "storefront", "codexAccount": "gone"}"""))
+        open()
+        compose.onNode(checked("Main login")).assertDoesNotExist()
+        compose.onNode(checked("Removed account")).performClick()
+        assertEquals(emptyList<String?>(), picks)
+    }
+
+    @Test
     fun aCopyFollowsItsParentUntilItHasAChoiceOfItsOwn() {
         show(
             project = project("""{"name": "storefront-2", "parentName": "storefront"}"""),

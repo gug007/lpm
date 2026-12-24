@@ -81,10 +81,11 @@ extension ComposerStore {
     }
 
     /// Words back in the field, in a tab of their own when it holds a draft.
-    func takeBack(_ words: String, todo: String? = nil) {
+    func takeBack(_ words: String, todo: String? = nil, queuedAt: Double? = nil) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { newTab() }
         text = words
         tabs[activeIndex].todo = todo
+        tabs[activeIndex].queuedAt = queuedAt
     }
 
     func retryWaiting(_ id: UUID) {

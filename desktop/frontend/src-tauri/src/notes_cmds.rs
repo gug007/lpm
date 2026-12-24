@@ -12,8 +12,8 @@ use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::Read;
-use std::path::Path;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
@@ -317,7 +317,7 @@ pub async fn notes_save_attachment_data(
 }
 
 /// Folder picker (native save dialog is flaky on newer macOS). None = cancel.
-async fn pick_attachment_folder(app: AppHandle) -> Result<Option<std::path::PathBuf>, String> {
+async fn pick_attachment_folder(app: AppHandle) -> Result<Option<PathBuf>, String> {
     crate::files::pick_path(app, |app| {
         app.dialog()
             .file()
@@ -334,9 +334,35 @@ fn write_attachment(dir: &Path, name: &str, data: &[u8]) -> Result<String, Strin
         .file_name()
         .map(|s| crate::fsname::portable(&s.to_string_lossy()))
         .unwrap_or_else(|| name.to_string());
-    let path = dir.join(base);
-    std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    let (path, mut file) = create_beside(dir, &base).map_err(|e| e.to_string())?;
+    file.write_all(data).map_err(|e| e.to_string())?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// A new file in `dir` called `name`, or `notes 2.txt` and onwards when that is
+/// taken: whatever is already there isn't ours to replace.
+fn create_beside(dir: &Path, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
+    let named = Path::new(name);
+    let stem = named.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = named
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    let mut path = dir.join(name);
+    let mut n = 2;
+    loop {
+        let made = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path);
+        match made {
+            Ok(file) => return Ok((path, file)),
+            Err(_) if path.symlink_metadata().is_ok() => {}
+            Err(e) => return Err(e),
+        }
+        path = dir.join(format!("{stem} {n}{ext}"));
+        n += 1;
+    }
 }
 
 /// A file on a paired machine is read from here (peerread.rs), so its size
@@ -490,5 +516,23 @@ mod tests {
         let path = write_attachment(dir.path(), "../../etc/notes.txt", b"hi").unwrap();
         assert_eq!(Path::new(&path), dir.path().join("notes.txt"));
         assert_eq!(std::fs::read(&path).unwrap(), b"hi");
+    }
+
+    #[test]
+    fn saving_an_attachment_never_replaces_a_file_already_there() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("plan.txt"), "mine").unwrap();
+        std::fs::create_dir(dir.path().join("plan 2.txt")).unwrap();
+        for (name, saved) in [
+            ("plan.txt", "plan 3.txt"),
+            ("plan.txt", "plan 4.txt"),
+            (".env", ".env"),
+            (".env", ".env 2"),
+        ] {
+            let path = write_attachment(dir.path(), name, b"note").unwrap();
+            assert_eq!(Path::new(&path), dir.path().join(saved));
+            assert_eq!(std::fs::read(&path).unwrap(), b"note");
+        }
+        assert_eq!(std::fs::read(dir.path().join("plan.txt")).unwrap(), b"mine");
     }
 }

@@ -80,9 +80,11 @@ pub(crate) fn summaries(
         // `exec` threads are one-shot `codex exec` runs (lpm's own commit-message
         // and summary generators among them) and `{"subagent":…}` threads belong
         // to a parent conversation; neither is something to resume into. Older
-        // schemas without the column keep everything.
+        // schemas without the column keep everything. A plain `codex` that goes
+        // through Codex's shared background server is saved as `vscode`, and
+        // `codex resume` lists those along with the editor's own.
         if has("source") {
-            filters.push("COALESCE(source,'cli') IN ('cli','')".into());
+            filters.push("COALESCE(source,'cli') IN ('cli','vscode','')".into());
         }
         let base = filters.join(" AND ");
 

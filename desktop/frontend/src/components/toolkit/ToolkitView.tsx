@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToolkitCapabilities } from "../../hooks/useToolkitCapabilities";
+import { isImeComposing } from "../../imeComposing";
 import type { AgentCapability, CapabilityKind } from "../../toolkit";
 import { KIND_LABELS, needsAttention, shortPath } from "../../toolkit";
 import { buildList, visibleItems as itemsOf } from "../../toolkitList";
@@ -215,7 +216,7 @@ export function ToolkitView({ project, cwd, visible, focused }: ToolkitViewProps
         Boolean(target?.isContentEditable);
       const ownSearch = target === searchRef.current;
       if (inField && !ownSearch) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || isImeComposing(e)) return;
 
       // Enter belongs to whatever control has focus — a heading, the re-scan
       // button, a group toggle, or a row, all of which activate themselves on

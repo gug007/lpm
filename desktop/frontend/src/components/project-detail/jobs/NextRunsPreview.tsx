@@ -1,27 +1,20 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import type { JobDraft } from "../../../jobsFormat";
+import { slotsAhead } from "../../../jobsFirstRun";
+import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import { draftToSchedule } from "../../../jobsScheduleDraft";
-import { expandSchedule } from "../../../jobsOccurrences";
 import { formatClock } from "../../../scheduleBoard";
 
 const SHOWN = 4;
-const LOOKAHEAD_SECS = 400 * 86400;
 
 // The next few runs the draft would make, so a schedule can be checked against
 // a calendar before it's saved. Folded behind its label until asked for.
-export function NextRunsPreview({ draft }: { draft: JobDraft }) {
+export function NextRunsPreview({ draft, saved }: { draft: JobDraft; saved?: JobInfo }) {
   const [open, setOpen] = useState(false);
   const runs = useMemo(() => {
     const schedule = draftToSchedule(draft);
-    const now = Math.floor(Date.now() / 1000);
-    const { slots } = expandSchedule(
-      schedule ?? undefined,
-      { from: now, to: now + LOOKAHEAD_SECS },
-      { lastRunAt: now },
-    );
-    return slots.filter((s) => s.at > now).slice(0, SHOWN);
-  }, [draft]);
+    return schedule ? slotsAhead(schedule, new Date(), saved).slice(0, SHOWN) : [];
+  }, [draft, saved]);
 
   if (runs.length === 0) return null;
 

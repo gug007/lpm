@@ -1,12 +1,13 @@
 import { useMemo } from "react";
-import type { JobDraft } from "../../../jobsFormat";
+import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import { draftToSchedule } from "../../../jobsScheduleDraft";
 import { describeFirstRun } from "../../../jobsFirstRun";
 import { enterHint } from "../../../shortcutHints";
 
 interface JobEditorFooterProps {
   draft: JobDraft;
-  isEditing: boolean;
+  /** The job being edited, as saved; absent for a new one. */
+  saved?: JobInfo;
   // What still blocks saving, once the user has started editing.
   hint: string | null;
   saving: boolean;
@@ -18,7 +19,7 @@ interface JobEditorFooterProps {
 
 export function JobEditorFooter({
   draft,
-  isEditing,
+  saved,
   hint,
   saving,
   imagesPending,
@@ -26,9 +27,11 @@ export function JobEditorFooter({
   onSave,
   onDelete,
 }: JobEditorFooterProps) {
+  const isEditing = saved !== undefined;
   const run = useMemo(
-    () => describeFirstRun(draftToSchedule(draft), isEditing ? "Next run" : "First run"),
-    [draft, isEditing],
+    () =>
+      describeFirstRun(draftToSchedule(draft), saved ? "Next run" : "First run", new Date(), saved),
+    [draft, saved],
   );
   const busy = imagesPending || saving;
 

@@ -51,6 +51,14 @@ pub(super) fn carries_on(above: usize, text: &str, cols: usize) -> bool {
     above + 1 + word + EDGE_SLACK > cols && !text.chars().next().is_some_and(char::is_uppercase)
 }
 
+/// Whether the CLI cut a word in two where `text` carries `label` on: whole, it
+/// wouldn't have fit in the `room` a row of the label has.
+pub(super) fn cuts_word(label: &str, text: &str, room: usize) -> bool {
+    let last = label.rsplit(' ').next().unwrap_or_default();
+    let next = text.split_whitespace().next().unwrap_or_default();
+    last.chars().count() + next.chars().count() + EDGE_SLACK > room
+}
+
 /// A dialog without numbers says what it is in its top row ("Claude wants to
 /// use Calculator"), and about it in the paragraphs under that, where a label
 /// and its value make a line of their own.

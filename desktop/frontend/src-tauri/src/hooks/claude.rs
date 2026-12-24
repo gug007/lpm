@@ -493,11 +493,12 @@ fn claude_child_cmd(phase: &str) -> String {
 
 /// UserPromptSubmit, marked as a prompt: one submitted while a turn is still
 /// going queues behind it (socketsrv.rs), and its own turn starts without a
-/// hook. A prompt the harness writes itself — a background task reporting in,
-/// a teammate's message — wakes the session rather than coming from the user.
+/// hook. A prompt the harness writes itself — a background task reporting in, a
+/// message from a teammate or another session, word that one of its own was
+/// held — wakes the session rather than coming from the user.
 fn claude_prompt_cmd() -> String {
     let prep = format!(
-        "p=$(cat); case \"${{p%%hook_event_name*}}\" in *\\\"agent_id\\\"*) exit 0;; esac; sid=$(printf '%s' \"$p\" | {SID_SED}); w=; printf '%s' \"$p\" | grep -Eq '\"prompt\"[[:space:]]*:[[:space:]]*\"(<(task-notification|agent-message|teammate-message)|{OPENING})' && w=' --wake';"
+        "p=$(cat); case \"${{p%%hook_event_name*}}\" in *\\\"agent_id\\\"*) exit 0;; esac; sid=$(printf '%s' \"$p\" | {SID_SED}); w=; printf '%s' \"$p\" | grep -Eq '\"prompt\"[[:space:]]*:[[:space:]]*\"(<(task-notification|agent-message|teammate-message|cross-session-message)|{OPENING}|[[]Cross-session delivery notice)' && w=' --wake';"
     );
     Hook {
         read: NOT_UNDER_CURSOR,

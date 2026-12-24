@@ -65,6 +65,7 @@ export function rowMeta(cap: AgentCapability, showCli = false): string {
   // its forty rows says nothing. Only the other CLI's rows earn the word.
   if (showCli && cap.cli !== "claude") parts.push(cap.cli);
   const upfront = upfrontBytes(cap);
+  if (cap.kind === "instructions" && cap.manual) parts.push("read with matching files");
   if (cap.kind === "instructions" && upfront > 0) parts.push(`~${formatTokens(upfront)} est`);
   return parts.join(" · ");
 }

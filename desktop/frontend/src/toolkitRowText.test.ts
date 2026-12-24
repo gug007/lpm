@@ -108,6 +108,7 @@ describe("rowMeta", () => {
   it("prints a figure only where the numbers actually differ", () => {
     const file = own({ kind: "instructions", name: "CLAUDE.md", bytes: 12800 });
     expect(rowMeta(file)).toBe("~3.2k est");
+    expect(rowMeta({ ...file, manual: true })).toBe("read with matching files");
     expect(rowMeta(own({ description: "x".repeat(400) }))).toBe("");
   });
 });

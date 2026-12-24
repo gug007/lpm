@@ -4,13 +4,12 @@ import { forkWhen } from "../../conversation/rowLabels";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 
-// Every pin in the chat, in its order, under the bar's list button: one to go
-// to, or to unpin.
+// Every pin in the chat, in its order, under their count on the prompt line: one
+// to go to, or to unpin.
 export function ConversationPinsMenu({
   anchor,
   bounds,
   placed,
-  shown,
   onGo,
   onUnpin,
   onClose,
@@ -18,8 +17,6 @@ export function ConversationPinsMenu({
   anchor: HTMLElement;
   bounds: HTMLElement | null;
   placed: PlacedPin[];
-  /** The one the bar shows. */
-  shown: string;
   onGo: (id: string) => void;
   onUnpin: (id: string) => void;
   onClose: () => void;
@@ -30,7 +27,7 @@ export function ConversationPinsMenu({
         {placed.map(({ pin }) => (
           <ContextMenuItem
             key={pin.id}
-            label={<span className={pin.id === shown ? "text-[var(--accent-blue)]" : undefined}>{pin.label}</span>}
+            label={pin.label}
             trailing={pin.at !== undefined && <span className="text-[10px]">{forkWhen(pin.at)}</span>}
             trailingAction={{ label: "Unpin", icon: <X size={12} aria-hidden="true" />, onClick: () => onUnpin(pin.id) }}
             onClick={() => onGo(pin.id)}

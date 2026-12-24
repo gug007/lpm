@@ -620,6 +620,7 @@ export function BrowserBack(...args: any[]): Promise<any>;
 export function BrowserForward(...args: any[]): Promise<any>;
 export function BrowserReload(...args: any[]): Promise<any>;
 export function InspectBrowser(...args: any[]): Promise<any>;
+export function LocalServerDown(url: string, tunnelled: boolean): Promise<boolean>;
 export function PickInBrowser(...args: any[]): Promise<any>;
 export function CancelBrowserPick(...args: any[]): Promise<any>;
 export function PageErrors(id: string): Promise<import("../src/components/browser/pageErrors").PageErrorList>;

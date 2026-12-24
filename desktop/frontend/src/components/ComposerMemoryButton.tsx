@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } fro
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
+import { isImeComposing } from "../imeComposing";
 import { useOverlay } from "../store/overlay";
 import type { MemorySessionInfo } from "../hooks/useMemorySessions";
 import type { MentionItem } from "../mentions";
@@ -103,7 +104,7 @@ export function ComposerMemoryButton({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || isImeComposing(e)) return;
       e.stopPropagation();
       if (pendingDelete) setPendingDelete(null);
       else if (pendingRename) setPendingRename(null);
@@ -144,6 +145,7 @@ export function ComposerMemoryButton({
   // filtered rows and Enter takes the highlighted one, so a session can be
   // reached without going back to the mouse.
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(e)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!visible.length) return;

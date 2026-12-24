@@ -121,6 +121,13 @@ export function filterSlashCommands(all: SlashCommand[], frag: string): SlashCom
     .map(({ c }) => c);
 }
 
+// The rows of a menu that is open when its list is read again, on the row that
+// was highlighted.
+export function refreshedCommands(fresh: SlashCommand[], picked: SlashCommand | undefined): { items: SlashCommand[]; index: number } {
+  const index = picked ? fresh.findIndex((c) => c.name === picked.name && c.source === picked.source) : 0;
+  return { items: fresh, index: Math.max(0, index) };
+}
+
 function listName(c: SlashCommand): string | null {
   if (c.source === "builtin") return null;
   const global = c.source === "lpm" ? c.scope === "global" : c.source === "user";

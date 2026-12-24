@@ -122,6 +122,15 @@ class ConversationAskDockTest {
     }
 
     @Test
+    fun `a reply's question folds to its line and opens again`() {
+        show(state("Tests pass. Should I push it?"))
+        compose.onNodeWithContentDescription("Fold the Question").performClick()
+        compose.onNodeWithText("Yes").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Show Claude's question: Push it?").performClick()
+        compose.onNodeWithText("Yes").assertIsDisplayed()
+    }
+
+    @Test
     fun `a finished reply's question with nothing to pick stays in the reply`() {
         show(state("Which port should the server use?"))
         compose.onNodeWithTag("dock").assertDoesNotExist()

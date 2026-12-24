@@ -112,6 +112,10 @@ class AutomationFormatTest {
             automationScheduleText(job(""""schedule":{"mode":"interval","everySecs":3600}"""))
         )
         assertEquals(
+            "Every 90 minutes",
+            automationScheduleText(job(""""schedule":{"mode":"interval","everySecs":5400}"""))
+        )
+        assertEquals(
             "Every 4–8 hours between 09:00 and 17:00 on Mon, Tue",
             automationScheduleText(
                 job(
@@ -198,6 +202,13 @@ class AutomationFormatTest {
         )
         assertEquals(AutomationTone.Secondary, automationStatusTone(job(""""enabled":false""")))
         assertEquals(AutomationTone.Blue, automationStatusTone(job(""""running":true""")))
+    }
+
+    @Test
+    fun `a next run whose time has come runs in a moment`() {
+        assertEquals("in a moment", clock.nextRun(t - 91))
+        assertEquals("in a moment", clock.nextRun(t))
+        assertEquals("in 20 seconds", clock.nextRun(t + 20))
     }
 
     @Test

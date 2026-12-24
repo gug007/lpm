@@ -1,12 +1,13 @@
 import { toast } from "./notifications/toast";
 import type { SendTargetRow } from "./sendTargets";
 import { composerHoldsTodo, deliverPromptDraft } from "./store/composerDrafts";
+import { useSendLater } from "./store/sendLater";
 import { sendToTerminal, terminalTarget, useTerminalTargets } from "./store/terminalTargets";
 import { useTerminalTitles } from "./store/terminalTitles";
 import { findTodo, updateTodo } from "./store/todos";
 import { todoEditable } from "./todoImages";
 import { errorText, lastTodoAgent, markTodoRunning, runTodoInTab } from "./todoRun";
-import { todoTabClosed, todoTabRef, waitingTab, type Todo } from "./todos";
+import { readTodoTabRef, todoTabClosed, todoTabRef, waitingTab, type Todo } from "./todos";
 
 // A to-do sent to an agent tab that's already open. It either goes to the agent
 // at once, or waits in that tab's prompt box to be read, changed and sent by
@@ -26,7 +27,7 @@ export async function parkTodo(todo: Todo, tab: TodoTab): Promise<boolean> {
   }
   const { text, images } = todoEditable(todo.text);
   const paths = Object.fromEntries(images.map((im) => [im.token, im.path]));
-  deliverPromptDraft(tab.terminalId, tab.historyKey, text, paths, todo.id);
+  deliverPromptDraft(tab.terminalId, tab.historyKey, text, paths, { todoId: todo.id });
   return true;
 }
 
@@ -42,6 +43,14 @@ export function sendTodoNow(todo: Todo, tab: TodoTab): Promise<boolean> {
 // off elsewhere is no longer the prompt's to start.
 export function todoStillWaits(id: string | undefined): id is string {
   return !!id && findTodo(id)?.status === "todo";
+}
+
+// Whether a to-do whose prompt comes back to a tab's box can be that prompt
+// again: it still waits, and not in another open tab.
+export function todoFreeFor(id: string | undefined, terminalId: string): id is string {
+  if (!todoStillWaits(id)) return false;
+  const at = findTodo(id)?.tab ?? "";
+  return !at || readTodoTabRef(at)?.tab === terminalId || todoTabClosed(at, useTerminalTitles.getState().byProject);
 }
 
 // The prompt holding a to-do was sent from its tab's prompt box.
@@ -63,11 +72,12 @@ export function todoWentTo(id: string, row: SendTargetRow, mode: "send" | "move"
   else void markTodoRunning(id, row.projectName, row.terminalId, agentIn(row.terminalId));
 }
 
-// The open tab whose prompt box holds a to-do, "" for none: a tab gets a new id
-// when the app is restarted, and its prompts come back with it.
+// The open tab whose prompt box or queue holds a to-do, "" for none: a tab gets
+// a new id when the app is restarted, and its prompts come back with it.
 export function tabHoldingTodo(id: string): string {
+  const queued = useSendLater.getState().items.find((item) => item.todoId === id)?.historyKey;
   for (const [project, tabs] of Object.entries(useTerminalTargets.getState().byProject)) {
-    const tab = tabs.find((t) => composerHoldsTodo(t.id, t.historyKey, id));
+    const tab = tabs.find((t) => t.historyKey === queued || composerHoldsTodo(t.id, t.historyKey, id));
     if (tab) return todoTabRef(project, tab.id);
   }
   return "";

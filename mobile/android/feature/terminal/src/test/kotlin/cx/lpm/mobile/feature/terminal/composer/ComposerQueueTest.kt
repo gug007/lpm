@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.numberLong
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -110,6 +111,25 @@ class ComposerQueueTest {
         assertFalse(vm.uiState.value.queue.agentGone)
 
         socket.receive(
+            """{"t":"queued","rev":2,"ok":true,"items":[{"id":"q1","project":"storefront",""" +
+                """"tabKey":"k1","text":"Also bump the version","agent":"claude","at":7,""" +
+                """"todo":"d1"}]}"""
+        )
+        testScheduler.runCurrent()
+        vm.editQueued(vm.uiState.value.queue.prompts.single())
+        testScheduler.runCurrent()
+        assertEquals("Also bump the version", vm.uiState.value.composer.text)
+        assertTrue(vm.sendWhenDone())
+        testScheduler.runCurrent()
+        val again = socket.sentOf("queuePrompt").last()
+        assertEquals("d1" to 7L, again.string("todo") to again.numberLong("at"))
+
+        socket.receive(
+            """{"t":"queued","rev":3,"ok":true,"items":[{"id":"q2","project":"storefront",""" +
+                """"tabKey":"k1","text":"Also bump the version","agent":"claude","at":7,""" +
+                """"todo":"d1"}]}"""
+        )
+        socket.receive(
             """{"t":"terminals","project":"storefront","terminals":[""" +
                 """{"id":"t1","tabKey":"k1","label":"Claude","project":"storefront",""" +
                 """"cli":"claude","agentEnded":true}]}"""
@@ -118,7 +138,7 @@ class ComposerQueueTest {
         assertTrue(vm.uiState.value.queue.agentGone)
 
         socket.receive(
-            """{"t":"queued","rev":2,"ok":false,"error":"Gone.","terminalId":"t1",""" +
+            """{"t":"queued","rev":4,"ok":false,"error":"Gone.","terminalId":"t1",""" +
                 """"text":"Then open a PR","items":[]}"""
         )
         testScheduler.runCurrent()

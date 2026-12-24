@@ -43,6 +43,12 @@ pub fn goes_on(project: &str, key: &str, pane: &str, account: Option<&str>, hear
         && transcript_says(project, key, account) == Some(true)
 }
 
+/// Whether the transcript of the Claude session reporting under `key` shows its
+/// turn ended or stopped.
+pub fn over(project: &str, key: &str, account: Option<&str>) -> bool {
+    transcript_says(project, key, account) == Some(false)
+}
+
 /// A key that can stop a turn (Esc, Ctrl+C) reached `pane` at `at`.
 pub fn stop_key(pane: &str, at: i64) {
     let mut keys = stop_keys().lock().unwrap();

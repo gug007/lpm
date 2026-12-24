@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { holdsAnswer } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
-import { ABOVE_ROW, PIN_HEIGHT, pinnedPrompt } from "../../conversation/pinnedPrompt";
+import { ABOVE_ROW } from "../../conversation/pinnedPrompt";
 import type { ConversationRow } from "../../conversation/rows";
 import { spaceAbove } from "../../conversation/stepLines";
 import { standIn } from "../../conversation/viewRows";
@@ -15,9 +15,11 @@ import { CalloutRoomContext } from "./calloutRoom";
 import { COLUMN, RAIL } from "./conversationScope";
 import { guessHeight } from "./guessHeight";
 import { useAnchorRow } from "./useAnchorRow";
+import type { ChatPins } from "./useChatPins";
 import { useFoldedRows } from "./useFoldedRows";
 import { useHeldPlace, type HeldPlace } from "./useHeldPlace";
 import { useHeldRows, type HeldEnd } from "./useHeldRows";
+import { usePromptLine, usePromptLineReads, usePromptLineRoom } from "./usePromptLine";
 
 /**
  * Moves the reader through the rows, drawn or not. Through the list rather than
@@ -39,6 +41,8 @@ export interface ConversationRowsPlace {
   startOfEntry(id: string): number | undefined;
   /** Entry `id` at the top, as `toRow` does a row. False when it isn't drawn. */
   toEntry(id: string): boolean;
+  /** The next prompt at the top, or the one before (`promptLine`). False when there's none. */
+  toPrompt(by: 1 | -1): boolean;
   /** The row `y` down the screen stays there while what's drawn reshapes (`useHeldPlace`). */
   hold: HeldPlace["hold"];
   /** Lets that row go, and a move still on its way, for one made on purpose. */
@@ -64,8 +68,10 @@ interface ConversationRowsProps {
   place: RefObject<ConversationRowsPlace | null>;
   /** The rows got taller or shorter. */
   onResize: () => void;
-  /** The prompt of the turn being read stays at the top once it scrolls off. */
-  pin?: boolean;
+  /** The chat's pins, on the prompt line while there are any. */
+  pins?: ChatPins;
+  /** The reader was brought to a prompt. */
+  onMoved?: () => void;
 }
 
 // Rows drawn past each edge of the screen, so a scroll lands on drawn ones.
@@ -88,7 +94,8 @@ export function ConversationRows({
   earlier,
   place,
   onResize,
-  pin = true,
+  pins,
+  onMoved,
 }: ConversationRowsProps) {
   const top = useRef<HTMLDivElement>(null);
   const before = useRef<HTMLDivElement>(null);
@@ -98,10 +105,12 @@ export function ConversationRows({
   const remembered = useRef(new Map<string, number>());
   const [topHeight, setTopHeight] = useState(0);
   const [earlierHeight, setEarlierHeight] = useState(0);
+  const pinned = pins && pins.placed.length > 0 ? pins : undefined;
+  const line = usePromptLine(scroller, rows, zoom, pinned !== undefined);
   // Taken from what's drawn now rather than when it was measured: the last
   // earlier entries arrive together with "Show earlier" going, and the list
   // keeps the reader's row in place only if it knows of both in that one go.
-  const margin = topHeight + (earlier ? earlierHeight : 0);
+  const margin = line.room + topHeight + (earlier ? earlierHeight : 0);
   const [initialRect] = useState(() =>
     scroller.current ? { width: scroller.current.clientWidth, height: scroller.current.clientHeight } : undefined,
   );
@@ -145,22 +154,6 @@ export function ConversationRows({
   });
   const total = useRef(0);
   const putBack = useRef(() => {});
-  const prompts = useMemo(
-    () => rows.flatMap((row, i) => (row.kind === "item" && row.item.kind === "prompt" ? [i] : [])),
-    [rows],
-  );
-  const [pinned, setPinned] = useState<string | null>(null);
-  // Against where the screen is, not where the list last meant to move it: a
-  // fold opening near the end moves it nowhere when there's no room to.
-  const repin = useRef((_: { measurementsCache: { start: number; end: number }[]; scrollOffset: number | null }) => {});
-  // While prompts pin, a row brought to the top lands below where the bar goes,
-  // so the bar never covers the row it was brought to.
-  const bar = pin ? PIN_HEIGHT * zoom : 0;
-  repin.current = (v) => {
-    const offset = scroller.current?.scrollTop ?? v.scrollOffset ?? 0;
-    const at = pin ? pinnedPrompt(prompts, v.measurementsCache, offset + bar, offset + bar + ABOVE_ROW) : null;
-    setPinned(at === null ? null : rows[at].id);
-  };
   const anchorRow = useAnchorRow(rows, full);
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
@@ -169,7 +162,8 @@ export function ConversationRows({
     getItemKey,
     rangeExtractor,
     overscan: OVERSCAN,
-    scrollPaddingStart: ABOVE_ROW + bar,
+    // A row brought to the top lands under the prompt line, not behind it.
+    scrollPaddingStart: ABOVE_ROW + line.bar,
     scrollMargin: margin,
     // Earlier entries going in above leave the row on screen where it was, and
     // a row that grows while the end is in view keeps the end there.
@@ -182,7 +176,7 @@ export function ConversationRows({
     directDomUpdatesMode: "position",
     onChange: (v) => {
       putBack.current();
-      repin.current(v);
+      line.read.current(v);
       const size = v.getTotalSize();
       if (size === total.current) return;
       total.current = size;
@@ -202,16 +196,7 @@ export function ConversationRows({
   };
   anchorRow(virtualizer);
   const heldPlace = useHeldPlace(scroller, list, virtualizer);
-  useLayoutEffect(() => repin.current(virtualizer), [pin, prompts, virtualizer, bar]);
-  // The list tells of a scroll only when it draws other rows, which through a
-  // long answer it doesn't.
-  useEffect(() => {
-    const el = scroller.current;
-    if (!pin || !el) return;
-    const onScroll = () => repin.current(virtualizer);
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, [pin, scroller, virtualizer]);
+  usePromptLineReads(line, rows, scroller, virtualizer);
   putBack.current = heldPlace.keep;
   // The rows sit under the column's top; how far is read from the page.
   useLayoutEffect(() => {
@@ -296,18 +281,25 @@ export function ConversationRows({
       }
       const start = moves.startOfEntry(id);
       if (start === undefined) return false;
-      moves.toOffset(start - ABOVE_ROW);
+      moves.toOffset(start - ABOVE_ROW - line.bar);
       return true;
     },
+    toPrompt: (by) => showPrompt(line.step(virtualizer, by)),
     hold: heldPlace.hold,
     letGo: () => {
       heldPlace.letGo();
       virtualizer.cancelScroll();
     },
   };
+  const showPrompt = (id: string | undefined) => {
+    if (id === undefined || !moves.toRow(id)) return false;
+    onMoved?.();
+    return true;
+  };
   useLayoutEffect(() => {
     place.current = moves;
   });
+  usePromptLineRoom(line.room, scroller, place);
   // Another view draws other rows: the one the reader was on stays where it was,
   // or the row it's in now, or the next one down, comes to the top.
   const shown = useRef({ view, rows });
@@ -351,17 +343,25 @@ export function ConversationRows({
     [virtualizer],
   );
 
-  const pinnedRow = pinned === null ? undefined : rows[indexOf.get(pinned) ?? -1];
+  const said = line.shown.row === null ? undefined : rows[indexOf.get(line.shown.row) ?? -1];
+  const prompt = said?.kind === "item" && said.item.kind === "prompt" ? said.item : undefined;
   return (
     <>
-      <div className="sticky top-0 z-10 h-0">
-        {pinnedRow?.kind === "item" && pinnedRow.item.kind === "prompt" && (
-          <ConversationPinnedPrompt item={pinnedRow.item} zoom={zoom} onShow={() => moves.toRow(pinnedRow.id)} />
+      <div className="sticky top-0 z-10" style={{ height: line.room }}>
+        {(prompt || pinned) && (
+          <ConversationPinnedPrompt
+            item={prompt}
+            pins={pinned}
+            steps={line.several ? line.shown : undefined}
+            zoom={zoom}
+            onShow={() => showPrompt(said?.id)}
+            onStep={moves.toPrompt}
+          />
         )}
       </div>
       <div ref={top}>{header}</div>
       <div ref={before}>{earlier}</div>
-      <div ref={container} data-rows className="relative">
+      <div ref={container} data-rows className="relative isolate">
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
           const space = spaceAbove(rows[item.index - 1], row, compact && row.id !== newRow);

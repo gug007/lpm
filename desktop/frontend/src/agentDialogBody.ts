@@ -7,7 +7,7 @@ import { ASK_TABS, FORM_TABS, wrappedTabs } from "./agentDialogForm";
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
-export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
+export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶▸]\s/;
 export const TYPED = /^(?:type something\.?|chat about this)$/i;
 export const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 const REFUSAL = /^(?:no|deny)\b/i;
@@ -44,6 +44,12 @@ function wrapped(above: string, row: string, cols: number): boolean {
  *  label, each of which starts with a capital. */
 export function carriesOn(above: number, text: string, cols: number): boolean {
   return above + 1 + text.split(/\s/, 1)[0].length > cols - EDGE_SLACK && !/^\p{Lu}/u.test(text);
+}
+
+/** Whether the CLI cut a word in two where `text` carries `label` on: whole, it
+ *  wouldn't have fit in the `room` a row of the label has. */
+export function cutsWord(label: string, text: string, room: number): boolean {
+  return label.length - (label.lastIndexOf(" ") + 1) + text.split(/\s/, 1)[0].length > room - EDGE_SLACK;
 }
 
 /** The row over the dialog whose options start at `first`: the full-width rule

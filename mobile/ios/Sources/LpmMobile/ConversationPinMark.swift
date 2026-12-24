@@ -25,9 +25,6 @@ struct ConversationPinMark: View {
                         .accessibilityLabel("Pinned")
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .overlay(alignment: .top) { ConversationPinTop(id: held) }
-                        // Where it starts tells which pin the bar shows (PlacedPin.shown).
-                        .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < ConversationPinsBar.room - 2 }
-                            action: { pinning.place(held, above: $0) }
                 }
             }
             .allowsHitTesting(false)

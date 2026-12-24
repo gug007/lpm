@@ -11,9 +11,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./notifications/toast", () => ({ toast: { error: mocks.toastError } }));
-vi.mock("./store/composerDrafts", () => ({ deliverPromptDraft: mocks.deliver }));
+vi.mock("./store/composerDrafts", () => ({ deliverPromptDraft: mocks.deliver, composerHoldsTodo: () => false }));
 vi.mock("./store/terminalTargets", () => ({
   sendToTerminal: mocks.send,
+  useTerminalTargets: { getState: () => ({ byProject: { shop: Object.values(mocks.targets) } }) },
   terminalTarget: (id: string) => mocks.targets[id],
 }));
 vi.mock("./store/todos", () => ({
@@ -22,10 +23,13 @@ vi.mock("./store/todos", () => ({
 }));
 
 import { useTerminalTitles } from "./store/terminalTitles";
+import { useSendLater, type ScheduledPrompt } from "./store/sendLater";
 import {
   parkTodo,
   runTodoTabRequest,
   sendTodoNow,
+  tabHoldingTodo,
+  todoFreeFor,
   todoLeftTab,
   todoSentIn,
   todoStillWaits,
@@ -75,7 +79,7 @@ describe("a to-do put in an open tab's prompt box", () => {
   it("stays in To do, noted on that tab, with the prompt remembering it", async () => {
     expect(await parkTodo(todo(), TAB)).toBe(true);
     expect(mocks.update).toHaveBeenCalledWith("a", { tab: "shop|shop-2" });
-    expect(mocks.deliver).toHaveBeenCalledWith("shop-2", "hk-2", "Fix the cart\nIt drops the last item.", {}, "a");
+    expect(mocks.deliver).toHaveBeenCalledWith("shop-2", "hk-2", "Fix the cart\nIt drops the last item.", {}, { todoId: "a" });
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
@@ -156,7 +160,7 @@ describe("a to-do sent to an open tab's agent now", () => {
 describe("a to-do a phone or the CLI sends to an open tab", () => {
   it("waits in the tab's prompt box unless asked to send", async () => {
     await runTodoTabRequest({ id: "a", project: "shop", tab: "shop-2" });
-    expect(mocks.deliver).toHaveBeenCalledWith("shop-2", "hk-2", expect.any(String), {}, "a");
+    expect(mocks.deliver).toHaveBeenCalledWith("shop-2", "hk-2", expect.any(String), {}, { todoId: "a" });
     expect(mocks.send).not.toHaveBeenCalled();
 
     await runTodoTabRequest({ id: "a", project: "shop", tab: "shop-2", send: true });
@@ -167,5 +171,36 @@ describe("a to-do a phone or the CLI sends to an open tab", () => {
     await runTodoTabRequest({ id: "a", project: "shop", tab: "shop-9" });
     expect(mocks.deliver).not.toHaveBeenCalled();
     expect(mocks.toastError).toHaveBeenCalled();
+  });
+});
+
+describe("a to-do whose prompt comes back to a box", () => {
+  beforeEach(() => useTerminalTitles.setState({ byProject: { shop: { "shop-2": "Codex", "shop-7": "Claude" } } }));
+
+  it("is that prompt again while it waits in no other open tab", () => {
+    expect(todoFreeFor("a", "shop-2")).toBe(true);
+    mocks.items = [todo({ tab: "shop|shop-2" })];
+    expect(todoFreeFor("a", "shop-2")).toBe(true);
+    mocks.items = [todo({ tab: "shop|shop-closed" })];
+    expect(todoFreeFor("a", "shop-2")).toBe(true);
+  });
+
+  it("isn't once it has moved on", () => {
+    mocks.items = [todo({ tab: "shop|shop-7" })];
+    expect(todoFreeFor("a", "shop-2")).toBe(false);
+    mocks.items = [todo({ status: "running" })];
+    expect(todoFreeFor("a", "shop-2")).toBe(false);
+    expect(todoFreeFor("gone", "shop-2")).toBe(false);
+    expect(todoFreeFor(undefined, "shop-2")).toBe(false);
+  });
+});
+
+describe("tabHoldingTodo", () => {
+  it("finds a to-do waiting in a tab's queue", () => {
+    expect(tabHoldingTodo("a")).toBe("");
+    useSendLater.setState({ items: [{ id: "p", historyKey: "hk-2", todoId: "a" } as ScheduledPrompt] });
+    expect(tabHoldingTodo("a")).toBe("shop|shop-2");
+    expect(tabHoldingTodo("b")).toBe("");
+    useSendLater.setState({ items: [] });
   });
 });

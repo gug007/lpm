@@ -266,7 +266,7 @@ fn apply_auto_pull(doc: &mut Yaml, value: Option<bool>) -> Result<bool, String> 
             map.insert(KEY.into(), v);
         }
         None => {
-            map.remove(KEY);
+            map.shift_remove(KEY);
         }
     }
     Ok(true)

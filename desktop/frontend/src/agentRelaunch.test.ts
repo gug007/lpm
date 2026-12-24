@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const unsaved = vi.hoisted(() => ({ answer: false as boolean | Error, asked: [] as string[][] }));
+const source = vi.hoisted(() => ({ gone: false, copied: [] as string[][] }));
 
 vi.mock("../bridge/commands", () => ({
   ClaudeConversationUnsaved: async (project: string, session: string) => {
     unsaved.asked.push([project, session]);
     if (unsaved.answer instanceof Error) throw unsaved.answer;
     return unsaved.answer;
+  },
+  CopyClaudeSessionForFork: async (...args: string[]) => {
+    if (source.gone) throw new Error("no saved conversation yet");
+    source.copied.push(args);
+    return false;
   },
 }));
 
@@ -17,6 +23,8 @@ const ID = "46c3a957-0164-496f-b560-73f080780ca7";
 beforeEach(() => {
   unsaved.answer = false;
   unsaved.asked = [];
+  source.gone = false;
+  source.copied = [];
 });
 
 describe("withoutClaudeResume", () => {
@@ -59,5 +67,34 @@ describe("agentRelaunchCmd", () => {
     );
     expect(await agentRelaunchCmd("app", undefined)).toBeUndefined();
     expect(unsaved.asked).toEqual([]);
+  });
+
+  describe("for a fork", () => {
+    const resume = `claude --resume ${ID} --permission-mode plan`;
+    const fork = `claude --resume from-id --permission-mode plan --fork-session --session-id ${ID}`;
+
+    it("makes one nobody has written in again", async () => {
+      unsaved.answer = true;
+      expect(await agentRelaunchCmd("app", resume, fork)).toBe(fork);
+      expect(source.copied).toEqual([["app", "app", "from-id"]]);
+    });
+
+    it("resumes one Claude has saved", async () => {
+      expect(await agentRelaunchCmd("app", resume, fork)).toBe(resume);
+      expect(source.copied).toEqual([]);
+    });
+
+    it("starts anew when the conversation it came from is gone", async () => {
+      unsaved.answer = true;
+      source.gone = true;
+      expect(await agentRelaunchCmd("app", resume, fork)).toBe("claude --permission-mode plan");
+    });
+
+    it("starts anew in a tab that has moved on from the fork", async () => {
+      unsaved.answer = true;
+      const next = "claude --resume next-id";
+      expect(await agentRelaunchCmd("app", next, fork)).toBe("claude");
+      expect(source.copied).toEqual([]);
+    });
   });
 });

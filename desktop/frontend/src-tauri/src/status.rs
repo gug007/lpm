@@ -83,7 +83,8 @@ pub struct StatusEntry {
     #[serde(skip)]
     pub askers: Vec<String>,
     /// A Waiting for a dialog of several steps (questions, plan feedback): an
-    /// answer to one step is not the end of it, so only the hooks end it.
+    /// answer to one step is not the end of it: the hooks say when it is, or the
+    /// transcript when one called it off (agentturn.rs).
     #[serde(skip)]
     pub form: bool,
     /// A Running a manual /compact started, which its PostCompact takes back.

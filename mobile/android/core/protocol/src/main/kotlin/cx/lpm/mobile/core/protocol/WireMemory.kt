@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import java.text.Normalizer
 import kotlinx.serialization.json.put
 
 /** Session memory: the per-project work-session logs. */
@@ -37,7 +38,7 @@ sealed interface WireMemory {
     fun slugify(raw: String): String {
         val slug = StringBuilder()
         var pendingSeparator = false
-        for (ch in raw.lowercase()) {
+        for (ch in plainLetters(raw)) {
             if (ch in 'a'..'z' || ch in '0'..'9') {
                 if (pendingSeparator && slug.isNotEmpty()) slug.append('-')
                 pendingSeparator = false
@@ -48,4 +49,20 @@ sealed interface WireMemory {
         }
         return slug.take(64).toString()
     }
+
+    /**
+     * Lower case, with Latin letters freed of their accents ("Über Café" is "uber cafe"),
+     * as the desktop's `plainLetters`.
+     */
+    private fun plainLetters(raw: String): String {
+        val whole = raw.lowercase().map { WHOLE_LETTERS[it] ?: it.toString() }.joinToString("")
+        return Normalizer.normalize(whole, Normalizer.Form.NFD)
+            .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+    }
 }
+
+/** Letters Unicode doesn't take apart into a plain one and its mark. */
+private val WHOLE_LETTERS = mapOf(
+    'æ' to "ae", 'đ' to "d", 'ð' to "d", 'ħ' to "h", 'ı' to "i", 'ł' to "l",
+    'ø' to "o", 'œ' to "oe", 'ß' to "ss", 'ŧ' to "t", 'þ' to "th"
+)

@@ -10,6 +10,8 @@ struct QueuedPrompt: Identifiable, Equatable {
     // The agent it was written for; empty for a shell's, or from an older Mac.
     let agent: String
     let at: Double
+    // The to-do it is, if it is one.
+    let todo: String?
 
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
@@ -19,6 +21,7 @@ struct QueuedPrompt: Identifiable, Equatable {
         text = o["text"] as? String ?? ""
         agent = o["agent"] as? String ?? ""
         at = (o["at"] as? NSNumber)?.doubleValue ?? 0
+        todo = o["todo"] as? String
     }
 }
 
@@ -67,8 +70,9 @@ final class QueuedPromptsStore {
         items.filter { $0.project == project && $0.tabKey == tabKey }
     }
 
-    func queue(project: String, terminal: String, text: String) {
-        client?.queuePrompt(project: project, terminalId: terminal, text: text)
+    /// `at` is since when one taken off to edit was queued, which is its place.
+    func queue(project: String, terminal: String, text: String, todo: String? = nil, at: Double? = nil) {
+        client?.queuePrompt(project: project, terminalId: terminal, text: text, todo: todo, at: at)
     }
 
     /// Into the turn at work now, as a prompt typed in the terminal goes.

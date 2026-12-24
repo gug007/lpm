@@ -46,19 +46,22 @@ export function thoughtTime(verb: string): string | undefined {
 export const hugsWords = (above: ConversationRow | undefined, row: ConversationRow) =>
   row.kind === "steps" && above?.kind === "item" && above.item.kind === "text";
 
+const isPrompt = (row: ConversationRow | undefined) => row?.kind === "item" && row.item.kind === "prompt";
+
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 export const opensNextTurn = (above: ConversationRow | undefined, row: ConversationRow) =>
-  row.kind === "item" &&
-  row.item.kind === "prompt" &&
+  isPrompt(row) &&
   above !== undefined &&
   above.kind !== "day" &&
   above.kind !== "gap" &&
   above.kind !== "fork";
 
-/** The room above a row in the conversation's list. */
+/** The room above a row in the conversation's list: a prompt sits with its own
+ *  work, well clear of the turn before. */
 export function spaceAbove(above: ConversationRow | undefined, row: ConversationRow, compact: boolean): string {
   if (!above || (row.kind === "steps" && row.joins?.above)) return "";
   if (above.kind === "work" && above.open) return compact ? "pt-0.5" : "pt-2.5";
-  if (opensNextTurn(above, row) || row.kind === "fork") return "pt-6";
+  if (opensNextTurn(above, row) || row.kind === "fork") return "pt-8";
+  if (isPrompt(above)) return "pt-3";
   return compact && hugsWords(above, row) ? "pt-0.5" : "pt-2.5";
 }
