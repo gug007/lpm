@@ -87,7 +87,8 @@ describe("a project's open agents", () => {
       { terminalId: "p-1", title: "Fix login", pinned: true, reports: true, scheduled: false },
       { terminalId: "p-4", title: "Typed", pinned: false, reports: false, scheduled: false },
     ]);
-    expect(ids(openAgentsOf(project({ seenEntries: [reports("p-2")] }), undefined, kept, {}))).toEqual(["p-1", "p-2", "p-4"]);
+    const seen = project({ seenEntries: [reports("p-2"), reports("p-3")] });
+    expect(ids(openAgentsOf(seen, undefined, kept, {}))).toEqual(["p-1", "p-2", "p-4"]);
   });
 
   it("takes the tabs' own word for a project open in another window", () => {

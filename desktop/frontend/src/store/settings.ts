@@ -480,6 +480,15 @@ function normalize(s: main.Settings): Settings {
   };
 }
 
+const saveListeners = new Set<(changed: string[]) => void>();
+
+export function onSettingsSaved(cb: (changed: string[]) => void): () => void {
+  saveListeners.add(cb);
+  return () => {
+    saveListeners.delete(cb);
+  };
+}
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...defaults,
 
@@ -498,10 +507,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   // full-file rewrite — normalize() only carries keys this type knows about.
   update: async (partial) => {
     const cur = get();
-    const dirty = (Object.keys(partial) as (keyof Settings)[]).some(
+    const changed = (Object.keys(partial) as (keyof Settings)[]).filter(
       (k) => cur[k] !== partial[k],
     );
-    if (!dirty) return;
+    if (changed.length === 0) return;
     const fresh = await LoadSettings();
     const merged: Settings = {
       ...fresh,
@@ -511,6 +520,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     };
     await SaveSettings(merged);
     set(merged);
+    saveListeners.forEach((told) => told(changed));
   },
 }));
 

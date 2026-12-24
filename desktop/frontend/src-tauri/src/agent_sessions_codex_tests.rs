@@ -209,6 +209,14 @@ fn codex_rows_skip_exec_and_subagent_threads() {
                 "exec",
             ),
             (
+                "019fac59-0da4-7160-b104-5b8429ba1057",
+                "Through the background server",
+                "/work/lpm",
+                1_700_000_050,
+                0,
+                "vscode",
+            ),
+            (
                 "019fac59-0da4-7160-b104-5b8429ba1056",
                 "Spawned",
                 "/work/lpm",
@@ -219,9 +227,11 @@ fn codex_rows_skip_exec_and_subagent_threads() {
         ],
     );
 
-    let sessions = summaries(home.path(), "/work/lpm", "", 10);
-    assert_eq!(sessions.len(), 1);
-    assert_eq!(sessions[0].session_id, SESSION_A);
+    let titles: Vec<_> = summaries(home.path(), "/work/lpm", "", 10)
+        .into_iter()
+        .filter_map(|s| s.title)
+        .collect();
+    assert_eq!(titles, ["Through the background server", "Interactive"]);
 }
 
 #[test]
