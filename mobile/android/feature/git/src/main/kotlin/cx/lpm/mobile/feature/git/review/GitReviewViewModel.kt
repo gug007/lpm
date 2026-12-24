@@ -496,6 +496,10 @@ class GitReviewViewModel @AssistedInject constructor(
         git?.restoreDiscarded(project, id)
     }
 
+    fun dismissNotice() {
+        git?.dismissNotice(project)
+    }
+
     /** "Ask agent…" about one file: its diff without the file-header noise. */
     fun askContext(path: String): AskContext {
         val result = git?.state?.value?.diffs?.get(GitDiffKey(scopeKey, path))

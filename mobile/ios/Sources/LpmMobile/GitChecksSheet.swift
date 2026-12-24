@@ -77,18 +77,9 @@ struct GitChecksSheet: View {
                             openURL(url)
                         }
                     } label: {
-                        HStack(spacing: 10) {
-                            CiStateIcon(state: check.state).frame(width: 18)
-                            Text(check.name).lineLimit(1).foregroundStyle(.primary)
-                            Spacer(minLength: 8)
-                            Text(check.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            if check.hasLog && model.gitExtras.canReadCheckLogs {
-                                Image(systemName: "chevron.down")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .rotationEffect(.degrees(openLogs.contains(check.id) ? 0 : -90))
-                            }
-                        }
+                        CiCheckRow(check: check, showsWorkflow: checks.manyWorkflows,
+                                   logOpen: check.hasLog && model.gitExtras.canReadCheckLogs
+                                       ? openLogs.contains(check.id) : nil)
                     }
                     .tint(.primary)
                     .disabled(check.url.isEmpty)
@@ -99,7 +90,11 @@ struct GitChecksSheet: View {
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(checks.heading)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(checks.heading)
+                        Spacer(minLength: 8)
+                        Text(checks.passedLabel).textCase(nil)
+                    }
                     if let sub = checks.subheading, !sub.isEmpty {
                         Text(sub).textCase(nil).lineLimit(1)
                     }

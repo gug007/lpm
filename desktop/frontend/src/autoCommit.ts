@@ -8,6 +8,7 @@ import { getSettings } from "./store/settings";
 import { useAppStore } from "./store/app";
 import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "./gitOptions";
+import { announcePush } from "./pushNextSteps";
 import { aiLimitStop, type AIRetry } from "./aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "./aiLimitToast";
 import type { ToastId } from "./notifications/types";
@@ -77,10 +78,11 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
     toast.loading(title, { id, description: "Pushing", progress: { step: 2, steps } });
     const cfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
     const rebased = (await GitPushRebasing(projectPath, pushFlags(cfg))) as boolean;
-    toast.success(
+    void announcePush(
       rebased
         ? `${shown}: committed, rebased onto new remote commits, and pushed`
         : `${shown}: committed and pushed`,
+      projectPath,
       { id, description: firstLine(msg) },
     );
   } catch (err) {

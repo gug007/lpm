@@ -35,6 +35,7 @@ fn a_failing_check_outweighs_the_rest() {
         state,
         url: String::new(),
         commit: None,
+        ..Default::default()
     };
     assert_eq!(
         checks_summary(&[check("pass"), check("fail"), check("pending")]),

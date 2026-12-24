@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import AreaFold from "./area-fold";
 import type { AreaMeta } from "./areas";
 import type { AreaVisualSpec } from "./area-visuals";
 import AreaVisual from "./area-visual";
@@ -10,11 +11,19 @@ type Props = {
   area: FeatureArea;
   meta: AreaMeta;
   tinted: boolean;
+  defaultOpen: boolean;
   visual?: AreaVisualSpec;
   children?: ReactNode;
 };
 
-export default function AreaSection({ area, meta, tinted, visual, children }: Props) {
+export default function AreaSection({
+  area,
+  meta,
+  tinted,
+  defaultOpen,
+  visual,
+  children,
+}: Props) {
   const Icon = meta.icon;
   const split = visual?.layout === "split";
   const lastIndex = area.highlights.length - 1;
@@ -32,16 +41,18 @@ export default function AreaSection({ area, meta, tinted, visual, children }: Pr
   ));
 
   return (
-    <section
+    <AreaFold
       id={area.id}
-      aria-labelledby={`${area.id}-title`}
-      className={`scroll-mt-28 border-t border-gray-200 py-16 sm:py-24 dark:border-gray-800 ${
-        tinted ? "bg-gray-50/70 dark:bg-white/[0.015]" : ""
-      }`}
+      name={meta.eyebrow}
+      title={area.title}
+      highlights={area.highlights.map((feature) => feature.title)}
+      count={area.highlights.length + area.features.length}
+      defaultOpen={defaultOpen}
+      tinted={tinted}
     >
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-6xl sm:px-6">
         <header className="grid gap-x-16 gap-y-4 lg:grid-cols-2 lg:items-end">
-          <div>
+          <div className="hidden sm:block">
             <p className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400">
               <Icon className="h-4 w-4" aria-hidden />
               {meta.eyebrow}
@@ -59,7 +70,7 @@ export default function AreaSection({ area, meta, tinted, visual, children }: Pr
         </header>
 
         {split && visual ? (
-          <div className="mt-12 grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
+          <div className="mt-6 grid items-start gap-6 sm:mt-12 sm:gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
             <AreaVisual caption={visual.caption} className="lg:sticky lg:top-36 lg:order-last">
               {visual.node}
             </AreaVisual>
@@ -68,16 +79,16 @@ export default function AreaSection({ area, meta, tinted, visual, children }: Pr
         ) : (
           <>
             {visual && (
-              <AreaVisual caption={visual.caption} className="mt-12">
+              <AreaVisual caption={visual.caption} className="mt-6 sm:mt-12">
                 {visual.node}
               </AreaVisual>
             )}
             {children}
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{highlights}</ul>
+            <ul className="mt-6 grid gap-3 sm:mt-12 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">{highlights}</ul>
           </>
         )}
 
-        <div className="mt-16 flex items-center gap-4">
+        <div className="mt-10 flex items-center gap-4 sm:mt-16">
           <h3 className="shrink-0 text-sm font-semibold text-gray-900 dark:text-gray-100">
             More in {meta.label}
           </h3>
@@ -88,6 +99,6 @@ export default function AreaSection({ area, meta, tinted, visual, children }: Pr
         </div>
         <FeatureList id={area.id} label={meta.label} features={area.features} />
       </div>
-    </section>
+    </AreaFold>
   );
 }

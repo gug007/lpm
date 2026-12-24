@@ -119,7 +119,8 @@ export interface SeedPullRequest {
   title: string;
   url: string;
   base: string;
-  checks: (Omit<PrCheck, "url"> & { state: "pass" | "pending" })[];
+  // `secs`: how long a passed check took, or how long a running one has been at it.
+  checks: (Pick<PrCheck, "name" | "workflow"> & { state: "pass" | "pending"; secs?: number })[];
   passAfterMs: number;
   review?: PrReview;
   // Review comments still open on it.

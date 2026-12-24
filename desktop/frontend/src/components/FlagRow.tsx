@@ -22,7 +22,7 @@ export function FlagRow({
       <span
         className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
           checked
-            ? "border-[var(--accent-green)] bg-[var(--accent-green)] text-white"
+            ? "border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white"
             : "border-[var(--border)]"
         }`}
       >

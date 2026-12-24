@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.CiFixLoop
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
+import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.MergedPullRequest
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.update
 data class GitChecksState(
     /** A project with no entry is unknown or has nothing to show. */
     val results: Map<String, GitChecks> = emptyMap(),
+    /** The projects the Mac has answered for, with checks or without. */
+    val answered: Set<String> = emptySet(),
     val rerunning: Set<String> = emptySet(),
     val rerunErrors: Map<String, String> = emptyMap(),
     val merging: Set<String> = emptySet(),
@@ -82,6 +85,13 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
         mutable.update {
             it.copy(rerunning = emptySet(), merging = emptySet(), arming = emptySet())
         }
+    }
+
+    /** What the notice of a push that just went through offers, given [snapshot]. */
+    fun stepAfterPush(project: String, snapshot: GitSnapshot?): GitNextStep? {
+        if (!available) return null
+        val s = state.value
+        return GitNextStep.afterPush(s.results[project], project in s.answered, snapshot)
     }
 
     fun load(project: String) {
@@ -177,6 +187,7 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
         if (error != null) return
         mutable.update {
             it.copy(
+                answered = it.answered + project,
                 results = if (checks ==
                     null
                 ) {

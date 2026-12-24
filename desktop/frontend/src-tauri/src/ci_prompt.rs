@@ -183,6 +183,7 @@ mod tests {
             state,
             url: url.into(),
             commit: commit.map(str::to_string),
+            ..Default::default()
         }
     }
 

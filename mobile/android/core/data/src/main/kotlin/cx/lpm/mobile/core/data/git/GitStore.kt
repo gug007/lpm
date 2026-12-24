@@ -383,7 +383,9 @@ class GitStore(private val session: MacSession) : SessionStore {
             if (copy == GitOpCopy.Pull) load(project)
             return
         }
-        copy.done?.let { announce(project, it) }
+        copy.done?.let {
+            if (copy == GitOpCopy.Push) announcePush(project, it) else announce(project, it)
+        }
         if (copy == GitOpCopy.Commit || copy == GitOpCopy.Push) session.noteWin()
         if (copy == GitOpCopy.Commit) {
             mutable.update {
@@ -417,7 +419,7 @@ class GitStore(private val session: MacSession) : SessionStore {
         }
         if (error == null) {
             session.noteWin()
-            announce(project, "Committed and pushed")
+            announcePush(project, "Committed and pushed")
             load(project)
         }
     }
@@ -498,6 +500,15 @@ class GitStore(private val session: MacSession) : SessionStore {
 
     /** A short confirmation on the project's screen ("Pulled", "Branch updated"). */
     fun announce(project: String, text: String) = notices.show(project, GitNotice(text))
+
+    private fun announcePush(project: String, text: String) {
+        val next = session.store<GitChecksStore>()
+            .stepAfterPush(project, state.value.snapshots[project])
+        notices.show(project, GitNotice(text, next = next))
+    }
+
+    /** The button of [project]'s notice was used. */
+    fun dismissNotice(project: String) = notices.dismiss(project)
 
     private fun arm(op: String, project: String, millis: Long, fire: () -> Unit) =
         timeout.arm(gitTimeoutKey(op, project), millis, fire)

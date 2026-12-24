@@ -1,7 +1,9 @@
 import { useAgentDialog } from "../../agentDialogScreen";
+import { openToReply } from "../../store/composerDrafts";
 import { hasInteractivePaneSession } from "../InteractivePane";
 import { MiniViewReply } from "../miniview/MiniViewReply";
 import { BoardCardAsk } from "./BoardCardAsk";
+import { BoardCardWaiting } from "./BoardCardWaiting";
 
 interface BoardCardReplyProps {
   terminalId: string;
@@ -10,11 +12,17 @@ interface BoardCardReplyProps {
 }
 
 /** How a waiting card answers its agent: the question on its screen with its
- *  choices, else a line to reply in. Only a tab open in this window can be
- *  answered from here. */
+ *  choices, else a line to reply in. A tab this window hasn't opened can't be
+ *  answered from here, so Reply opens its chat ready to type in. */
 export function BoardCardReply({ terminalId, agentName, onOpen }: BoardCardReplyProps) {
   const dialog = useAgentDialog(terminalId);
-  if (!hasInteractivePaneSession(terminalId)) return null;
+  if (!hasInteractivePaneSession(terminalId)) {
+    const reply = () => {
+      openToReply(terminalId);
+      onOpen();
+    };
+    return <BoardCardWaiting waiting={null} onReply={reply} onOpen={onOpen} />;
+  }
   if (dialog) return <BoardCardAsk terminalId={terminalId} dialog={dialog} onOpen={onOpen} />;
   return <MiniViewReply terminalId={terminalId} agentName={agentName} dialog={null} waiting />;
 }

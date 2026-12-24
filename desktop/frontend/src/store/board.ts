@@ -52,14 +52,14 @@ interface BoardStore extends BoardPrefs {
 }
 
 const KEY = "lpm-board";
-// Saves carry it from when the sidebar's order became the default; one
-// without it is from before.
-const VERSION = 2;
-const savedVersion = (v: unknown) => (typeof v === "number" ? v : 1);
+// Saves carry it from when all projects, waiting agents first, became the
+// default. A save from before holds the old scope and order, picked or not.
+const VERSION = 3;
+const isCurrent = (v: unknown) => typeof v === "number" && v >= VERSION;
 const DEFAULTS: BoardPrefs = {
-  scope: "project",
+  scope: "all",
   layout: "grid",
-  sort: "manual",
+  sort: "status",
   hidden: [],
   rows: 8,
   kind: "chat",
@@ -80,11 +80,11 @@ function readPrefs(): BoardPrefs {
     (value) => {
       const v = value as (Partial<BoardPrefs> & { size?: unknown; version?: unknown }) | null;
       if (!v || typeof v !== "object") return undefined;
+      const current = isCurrent(v.version);
       return {
-        scope: v.scope === "all" ? "all" : "project",
+        scope: current && v.scope === "project" ? "project" : "all",
         layout: v.layout === "lanes" ? "lanes" : "grid",
-        // An older save carries By status, the old default, picked or not.
-        sort: savedVersion(v.version) >= 2 && v.sort === "status" ? "status" : "manual",
+        sort: current && v.sort === "manual" ? "manual" : "status",
         hidden: Array.isArray(v.hidden) ? BOARD_GROUPS.filter((g) => v.hidden?.includes(g)) : [],
         rows: readRows(v.rows, v.size),
         kind: v.kind === "terminal" ? "terminal" : "chat",

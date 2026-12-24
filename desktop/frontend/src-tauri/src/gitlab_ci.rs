@@ -3,6 +3,7 @@
 // branch without a merge request shows its last pushed commit's pipeline, a
 // failed job runs again, and the phone reads the end of its log.
 use crate::ci_checks::CommitChecksInfo;
+use crate::ci_durations::Timed;
 use crate::githost::{glab_api, GitLabRepo};
 use crate::pull_request::PrCheck;
 use crate::remote::check_log::{noise, FailedLog, TAIL};
@@ -17,6 +18,9 @@ struct Job {
     status: String,
     web_url: String,
     allow_failure: bool,
+    started_at: Option<String>,
+    finished_at: Option<String>,
+    duration: Option<f64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -49,6 +53,8 @@ fn checks_from_jobs(json: &str) -> Vec<PrCheck> {
             workflow: job.stage,
             url: job.web_url,
             commit: None,
+            started_at: job.started_at,
+            completed_at: job.finished_at,
         })
         .collect()
 }
@@ -58,6 +64,37 @@ pub(crate) fn pipeline_checks(cwd: &str, repo: &GitLabRepo, id: u64) -> Vec<PrCh
     glab_api(cwd, repo, &format!("pipelines/{id}/jobs?per_page=100"), &[])
         .map(|json| checks_from_jobs(&json))
         .unwrap_or_default()
+}
+
+/// How many green pipelines a job's usual time is read from.
+const TIMED_PIPELINES: usize = 4;
+
+/// How long the jobs of the last green pipelines took.
+pub(crate) fn passed_jobs(cwd: &str, repo: &GitLabRepo) -> Result<Vec<Timed>, String> {
+    let endpoint = format!("pipelines?status=success&per_page={TIMED_PIPELINES}");
+    let json = glab_api(cwd, repo, &endpoint, &[])?;
+    let pipelines: Vec<Pipeline> = serde_json::from_str(&json).unwrap_or_default();
+    Ok(pipelines
+        .iter()
+        .filter_map(|p| {
+            let endpoint = format!("pipelines/{}/jobs?scope=success&per_page=100", p.id);
+            glab_api(cwd, repo, &endpoint, &[]).ok()
+        })
+        .flat_map(|json| timed_jobs(&json))
+        .collect())
+}
+
+fn timed_jobs(json: &str) -> Vec<Timed> {
+    let jobs: Vec<Job> = serde_json::from_str(json).unwrap_or_default();
+    jobs.into_iter()
+        .filter_map(|job| {
+            Some(Timed {
+                seconds: job.duration?.round() as u64,
+                workflow: job.stage,
+                name: job.name,
+            })
+        })
+        .collect()
 }
 
 /// The pipeline GitLab ran on `sha` for `branch`, as the one pushed commit
@@ -189,6 +226,29 @@ mod tests {
         );
         assert_eq!(checks[0].url, "https://gitlab.com/t/a/-/jobs/21");
         assert!(checks_from_jobs("not json").is_empty());
+    }
+
+    #[test]
+    fn a_job_carries_when_it_ran_and_how_long_it_took() {
+        let json = r#"[
+            {"id":21,"name":"rspec","stage":"test","status":"success","started_at":"2026-12-24T15:06:00.120Z","finished_at":"2026-12-24T15:08:05.400Z","duration":125.28},
+            {"id":22,"name":"lint","stage":"test","status":"running","started_at":null,"finished_at":null,"duration":null}
+        ]"#;
+        let checks = checks_from_jobs(json);
+        assert_eq!(
+            checks[0].started_at.as_deref(),
+            Some("2026-12-24T15:06:00.120Z")
+        );
+        assert_eq!(
+            checks[0].completed_at.as_deref(),
+            Some("2026-12-24T15:08:05.400Z")
+        );
+        assert_eq!(checks[1].started_at, None);
+        let timed: Vec<_> = timed_jobs(json)
+            .into_iter()
+            .map(|t| (t.name, t.seconds))
+            .collect();
+        assert_eq!(timed, vec![("rspec".to_string(), 125)]);
     }
 
     #[test]

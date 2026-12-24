@@ -5,8 +5,25 @@ const BADGE =
 
 // YouTube's thumbnails are title cards: the title down the left or across the
 // top, the app window on the right. There the button sits over the window, so
-// it never covers the title. Over a plain frame it keeps to the corner.
-export function PlayBadge({ overTitleCard }: { overTitleCard: boolean }) {
+// it never covers the title. Over a plain frame it keeps to the corner, and so
+// does the small badge with the length, for a list where the pictures matter.
+export function PlayBadge({
+  overTitleCard,
+  length,
+}: {
+  overTitleCard: boolean;
+  length?: string;
+}) {
+  if (length) {
+    return (
+      <span className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5 rounded-lg bg-gray-900/90 py-1.5 pr-2.5 pl-2 text-[13px] leading-none font-semibold text-white tabular-nums ring-1 ring-white/15 transition-colors duration-150 group-hover:bg-black">
+        <PlayGlyph className="h-3.5 w-3.5" />
+        <span className="sr-only">Play </span>
+        {length}
+      </span>
+    );
+  }
+
   if (overTitleCard) {
     return (
       <span

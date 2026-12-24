@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
@@ -67,6 +68,8 @@ class ReviewActions(
     val openCommit: () -> Unit = {},
     val createPullRequest: () -> Unit = {},
     val undoDiscard: (id: String) -> Unit = {},
+    /** The push notice's button: the branch's checks, or a pull request for it. */
+    val nextStep: (GitNextStep) -> Unit = {},
     /** A file's "Discard Changes", confirmed: [path] goes back to the last commit. */
     val discardFile: (path: String) -> Unit = {},
     /** × on the kept draft over Commit. */
@@ -168,7 +171,8 @@ fun GitReviewScreen(
             GitNoticeBanner(
                 notice = state.notice,
                 modifier = Modifier.align(Alignment.TopCenter),
-                onUndo = actions.undoDiscard
+                onUndo = actions.undoDiscard,
+                onNext = actions.nextStep
             )
         }
         state.comments?.let {

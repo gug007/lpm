@@ -572,6 +572,7 @@ mod tests {
             state,
             url: String::new(),
             commit: commit.map(str::to_string),
+            ..Default::default()
         }
     }
 

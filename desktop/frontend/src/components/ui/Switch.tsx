@@ -5,7 +5,7 @@ export function Switch({ checked }: { checked: boolean }) {
     <span
       aria-hidden
       className={`inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors duration-200 ease-out ${
-        checked ? "bg-[var(--accent-green)]" : "bg-[var(--bg-active)]"
+        checked ? "bg-[var(--accent-blue)]" : "bg-[var(--bg-active)]"
       }`}
     >
       <span

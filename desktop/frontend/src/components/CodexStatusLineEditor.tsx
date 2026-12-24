@@ -124,7 +124,7 @@ export function CodexStatusLineEditor({
             </StatusLineOrder>
             <DragOverlay>
               {dragIndex != null && items[dragIndex] ? (
-                <div className="inline-flex h-8 items-center rounded-lg border border-[var(--accent-green)] bg-[var(--bg-primary)] px-3 text-[11px] font-medium text-[var(--text-primary)] shadow-xl">
+                <div className="inline-flex h-8 items-center rounded-lg border border-[var(--accent-blue)] bg-[var(--bg-primary)] px-3 text-[11px] font-medium text-[var(--text-primary)] shadow-xl">
                   {codexStatusLineOption(items[dragIndex]).label}
                 </div>
               ) : null}

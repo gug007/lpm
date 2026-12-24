@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { LoaderCircle } from "lucide-react";
 import { copyToClipboard } from "../copyToClipboard";
 import { toast } from "../notifications/toast";
 import {
@@ -9,7 +10,6 @@ import {
   DeleteRemoteTrackingRef,
   GenerateCommitMessage,
   GitChangedFiles,
-  GitDiscardAll,
   GitFetchAll,
   GitPruneRemotes,
   GitPush,
@@ -40,6 +40,8 @@ import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { useEventListener } from "../hooks/useEventListener";
 import type { useGitStatus } from "../hooks/useGitStatus";
 import { CreateBranchModal } from "./CreateBranchModal";
+import { DiscardAllDialog } from "./DiscardAllDialog";
+import { SyncButton } from "./SyncButton";
 import { CommitModal } from "./CommitModal";
 import { LineCounts } from "./LineCounts";
 import { AutoPRModal, type AutoPRAIParams } from "./AutoPRModal";
@@ -57,10 +59,11 @@ import { isUnpublished } from "./branchUtils";
 import { shouldFetch, recordFetch } from "../gitFetchThrottle";
 import { toastPullError } from "../gitPullErrors";
 import { toastPushError } from "../gitPushErrors";
-import { DISCARD_KEPT_TEXT, announceDiscard } from "../gitDiscardUndo";
 import { canAmendCommit, canUndoCommit } from "../commitRewrite";
 import { undoCommit } from "../commitUndo";
 import { pulledText, pushedText, syncedText } from "../gitToastText";
+import { announcePush } from "../pushNextSteps";
+import { syncAction, type SyncKind } from "../syncAction";
 
 const BRANCH_MENU_WIDTH = 520;
 const COMMIT_MENU_WIDTH = 320;
@@ -93,7 +96,6 @@ export function BranchSwitcher({
   const [historyFrom, setHistoryFrom] = useState<string | null>(null);
   const [commitMenuOpen, setCommitMenuOpen] = useState(false);
   const [confirmDiscardAllOpen, setConfirmDiscardAllOpen] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
   const [deletingBranch, setDeletingBranch] = useState<main.Branch | null>(
     null,
   );
@@ -227,7 +229,7 @@ export function BranchSwitcher({
     try {
       await GitPush(projectPath, pushFlags(cfg));
       await refresh();
-      toast.success(pushedText(ahead, branch));
+      void announcePush(pushedText(ahead, branch), projectPath);
     } catch (err) {
       toastPushError(err, `Couldn't push: ${err}`, {
         retry: () => void runPush(cfg),
@@ -319,7 +321,7 @@ export function BranchSwitcher({
       pulled = true;
       await GitPush(projectPath, pushFlags(push));
       await refresh();
-      toast.success(syncedText(behind, ahead, branch));
+      void announcePush(syncedText(behind, ahead, branch), projectPath);
     } catch (err) {
       const retry = () => void runSync(autostash);
       if (pulled) {
@@ -333,25 +335,8 @@ export function BranchSwitcher({
     }
   };
 
-  const syncToolbarAction = () => {
-    if (status.behind > 0 && status.ahead > 0) return runSync();
-    if (status.behind > 0) return runPullDefault();
-    return runPushDefault();
-  };
-
-  const handleDiscardAll = async () => {
-    setDiscarding(true);
-    try {
-      const kept = await GitDiscardAll(projectPath);
-      announceDiscard(projectPath, kept, "Discarded all changes", refresh);
-      refresh();
-    } catch (err) {
-      toast.error(`Discard failed: ${err}`);
-    } finally {
-      setDiscarding(false);
-      setConfirmDiscardAllOpen(false);
-    }
-  };
+  const runSyncAction = (kind: SyncKind) =>
+    kind === "sync" ? runSync() : kind === "pull" ? runPullDefault() : runPushDefault();
 
   const renameBranch = async (b: main.Branch, newName: string) => {
     setBusy(true);
@@ -397,8 +382,7 @@ export function BranchSwitcher({
     }
   };
 
-  const needsSync =
-    status.hasUpstream && (status.ahead > 0 || status.behind > 0);
+  const sync = status.hasUpstream ? syncAction(status.ahead, status.behind) : null;
   // A merged pull request's branch is usually deleted on the remote for good.
   const unpublished = isUnpublished(status) && pullRequest?.state !== "MERGED";
 
@@ -411,28 +395,11 @@ export function BranchSwitcher({
           title={busy ? "Pushing…" : "Push this branch to the remote for the first time"}
           className="flex items-center gap-1 rounded-md border border-[var(--composer-border)] bg-[var(--composer-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--composer-fg-secondary)] transition-all duration-100 hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] active:scale-[0.97] disabled:opacity-40"
         >
-          {busy ? <SyncIcon spinning /> : <UploadIcon size={12} />}
+          {busy ? <LoaderCircle size={12} className="animate-spin" /> : <UploadIcon size={12} />}
           Publish
         </button>
       )}
-      {needsSync && (
-        <button
-          onClick={syncToolbarAction}
-          disabled={busy}
-          title={
-            busy ? "Syncing…" : `Pull ${status.behind}, push ${status.ahead}`
-          }
-          className="flex items-center gap-1 rounded-md border border-[var(--composer-border)] bg-[var(--composer-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--composer-fg-secondary)] transition-all duration-100 hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] active:scale-[0.97] disabled:opacity-40"
-        >
-          <SyncIcon spinning={busy} />
-          {status.behind > 0 && (
-            <span className="tabular-nums">{status.behind}↓</span>
-          )}
-          {status.ahead > 0 && (
-            <span className="tabular-nums">{status.ahead}↑</span>
-          )}
-        </button>
-      )}
+      {sync && <SyncButton action={sync} busy={busy} onClick={() => void runSyncAction(sync.kind)} />}
       <div ref={branchMenu.triggerRef}>
         <BranchButton
           branch={status.branch}
@@ -613,20 +580,11 @@ export function BranchSwitcher({
         onClose={() => setMerging(false)}
         onMerged={refresh}
       />
-      <ConfirmDialog
+      <DiscardAllDialog
         open={confirmDiscardAllOpen}
-        title="Discard all changes"
-        variant="destructive"
-        confirmLabel="Discard all"
-        disabled={discarding}
-        body={
-          <>
-            Reset the working tree to HEAD, discarding every uncommitted change
-            (staged, unstaged, and untracked). {DISCARD_KEPT_TEXT}
-          </>
-        }
-        onCancel={() => setConfirmDiscardAllOpen(false)}
-        onConfirm={handleDiscardAll}
+        projectPath={projectPath}
+        onClose={() => setConfirmDiscardAllOpen(false)}
+        onChanged={refresh}
       />
       <ConfirmDialog
         open={deletingBranch !== null}
@@ -666,26 +624,6 @@ export function BranchSwitcher({
         onConfirm={handleRemoveRemote}
       />
     </div>
-  );
-}
-
-function SyncIcon({ spinning }: { spinning: boolean }) {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={spinning ? "animate-spin" : undefined}
-    >
-      <polyline points="23 4 23 10 17 10" />
-      <polyline points="1 20 1 14 7 14" />
-      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-    </svg>
   );
 }
 

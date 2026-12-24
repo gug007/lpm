@@ -105,6 +105,7 @@ export default function FeaturesPage() {
               area={area}
               meta={meta}
               tinted={index % 2 === 1}
+              defaultOpen={index === 0}
               visual={AREA_VISUALS[area.id]}
             >
               {area.id === "iphone" && <IphoneCallout />}

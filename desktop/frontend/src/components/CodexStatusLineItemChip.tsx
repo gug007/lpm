@@ -31,7 +31,7 @@ export function CodexStatusLineItemChip({
       title={option.description}
       className={`inline-flex h-8 max-w-full items-center rounded-lg border bg-[var(--bg-secondary)] text-[12px] text-[var(--text-primary)] shadow-sm transition-[border-color,box-shadow,opacity] ${
         isDragging
-          ? "z-10 border-[var(--accent-green)] opacity-25"
+          ? "z-10 border-[var(--accent-blue)] opacity-25"
           : "border-[var(--border)] hover:border-[var(--text-muted)]/60"
       }`}
     >

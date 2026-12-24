@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.data.projects.canMarkAgentUnread
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
@@ -235,7 +236,14 @@ fun ProjectMenuToolbar(
         GitNoticeBanner(
             notice = state.notice,
             modifier = Modifier.align(Alignment.BottomCenter),
-            onUndo = viewModel::restoreDiscarded
+            onUndo = viewModel::restoreDiscarded,
+            onNext = { step ->
+                viewModel.dismissGitNotice()
+                when (step) {
+                    GitNextStep.Checks -> checksOpen = true
+                    GitNextStep.CreatePr -> onNavigate(GitPullRequestKey(project, session))
+                }
+            }
         )
     }
     ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {

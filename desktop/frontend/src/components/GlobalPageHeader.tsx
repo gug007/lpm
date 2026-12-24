@@ -17,8 +17,8 @@ export const GLOBAL_SCROLL =
 // beyond the room the centered column leaves (see collapsedTitleInset).
 function collapsedColumnInset(isFullscreen: boolean): string {
   return isFullscreen
-    ? "pl-[clamp(0px,44px-(100%-848px)/2,44px)]"
-    : "pl-[clamp(0px,112px-(100%-848px)/2,112px)] native-chrome:pl-[clamp(0px,44px-(100%-848px)/2,44px)]";
+    ? "pl-[clamp(0px,54px-(100%-848px)/2,54px)]"
+    : "pl-[clamp(0px,122px-(100%-848px)/2,122px)] native-chrome:pl-[clamp(0px,54px-(100%-848px)/2,54px)]";
 }
 
 // The header of an app-wide page (Stats, Ports, Automations), in the window's

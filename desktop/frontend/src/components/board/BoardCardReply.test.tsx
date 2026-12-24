@@ -6,11 +6,12 @@ import type { AgentDialog, AgentDialogOption } from "../../agentDialog";
 
 const screen = vi.hoisted(() => ({
   dialog: null as AgentDialog | null,
+  open: true,
   answer: vi.fn<(id: string, shown: AgentDialog, option: { key: string }) => Promise<"sent" | "changed">>(),
 }));
 vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => screen.dialog, answerAgentDialog: screen.answer }));
 vi.mock("../../notifications/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
-vi.mock("../InteractivePane", () => ({ hasInteractivePaneSession: () => true }));
+vi.mock("../InteractivePane", () => ({ hasInteractivePaneSession: () => screen.open }));
 vi.mock("../miniview/MiniViewReply", () => ({ MiniViewReply: () => <input aria-label="Reply" /> }));
 
 import { BoardCardReply } from "./BoardCardReply";
@@ -58,6 +59,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
+  screen.open = true;
   screen.answer.mockReset().mockResolvedValue("sent");
   onOpen.mockReset();
   onCard.mockReset();
@@ -120,6 +122,15 @@ describe("a waiting card", () => {
     expect(host.querySelector("input")).toBeNull();
     act(() => buttons()[0].click());
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Reply for a tab this window hasn't opened, and opens its chat", () => {
+    screen.open = false;
+    render(null);
+    const reply = buttons().find((b) => b.textContent === "Reply")!;
+    act(() => reply.click());
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
   });
 
   it("takes a reply when nothing is asked on screen", () => {

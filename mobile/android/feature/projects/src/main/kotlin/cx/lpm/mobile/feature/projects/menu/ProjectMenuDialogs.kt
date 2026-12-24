@@ -84,11 +84,11 @@ fun ProjectMenuDialogs(
         )
 
         MenuDialog.Discard -> LpmConfirmationDialog(
-            title = stringResource(R.string.discard_title),
-            message = stringResource(R.string.discard_message),
+            title = state.discard.title,
+            message = state.discard.message,
             buttons = listOf(
                 AlertButton(
-                    stringResource(R.string.discard_confirm),
+                    state.discard.confirm,
                     AlertRole.Destructive,
                     onClick = onDiscard
                 )

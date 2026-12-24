@@ -36,7 +36,7 @@ export function McpAgentChips({ draft, invalid, onChange }: McpAgentChipsProps) 
                   : "border-dashed border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
               }`}
             >
-              {picked && <Check size={12} className="text-[var(--accent-green)]" />}
+              {picked && <Check size={12} className="text-[var(--accent-blue)]" />}
               {AGENT_LABEL[agent]}
             </button>
           );

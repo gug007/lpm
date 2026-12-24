@@ -17,6 +17,7 @@ fn check(name: &str, state: &'static str, commit: Option<&str>) -> PrCheck {
         state,
         url: String::new(),
         commit: commit.map(str::to_string),
+        ..Default::default()
     }
 }
 

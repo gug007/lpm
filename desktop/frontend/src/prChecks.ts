@@ -39,6 +39,12 @@ export function checksLabel(summary: ChecksSummary): string {
   return "Checks passed";
 }
 
+/** "1 of 3 passed", for a list that shows each. */
+export function passedLabel({ failed, pending, passed }: ChecksSummary): string {
+  const total = failed + pending + passed;
+  return passed === total ? "All passed" : `${passed} of ${total} passed`;
+}
+
 /** Failing first, then running, passed and skipped; by name within each. */
 export function sortedChecks(checks: PrCheck[]): PrCheck[] {
   return [...checks].sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name));
@@ -59,6 +65,8 @@ export function failingRunIds(checks: PrCheck[]): string[] {
 /** The checks with the failed ones of `runIds` running again. */
 export function markRerunning(checks: PrCheck[], runIds: string[]): PrCheck[] {
   return checks.map((check) =>
-    check.state === "fail" && runIds.includes(actionsRunId(check.url) ?? "") ? { ...check, state: "pending" } : check,
+    check.state === "fail" && runIds.includes(actionsRunId(check.url) ?? "")
+      ? { ...check, state: "pending", startedAt: undefined, completedAt: undefined }
+      : check,
   );
 }

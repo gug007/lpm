@@ -16,13 +16,17 @@ data class GitOpError(val title: String, val message: String)
 /**
  * A finished Git op's short confirmation ("Pulled", "Pushed", "Fetched"). Every
  * notice is distinct, so the same op finishing twice in a row shows again. A discard
- * the Mac kept a copy of carries that copy's id in [undo], and the notice offers Undo.
+ * the Mac kept a copy of carries that copy's id in [undo], and the notice offers Undo; a
+ * push's offers what usually comes [next].
  */
 data class GitNotice(
     val text: String,
     val undo: String? = null,
+    val next: GitNextStep? = null,
     val id: String = UUID.randomUUID().toString()
-)
+) {
+    val hasButton: Boolean get() = undo != null || next != null
+}
 
 /** A pull request title and body the Mac drafted. */
 data class GitPrDraft(val title: String, val body: String)

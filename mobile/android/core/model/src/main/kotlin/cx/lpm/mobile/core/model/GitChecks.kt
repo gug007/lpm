@@ -9,7 +9,8 @@ data class CiCheck(
     val state: State,
     val url: String,
     /** The earlier push this result is from, when the branch's newest didn't run it. */
-    val commit: String? = null
+    val commit: String? = null,
+    val time: CiCheckTime = CiCheckTime()
 ) {
     enum class State(val wire: String, val order: Int) {
         FAIL("fail", 0),
@@ -27,9 +28,9 @@ data class CiCheck(
     /** A failed GitHub Actions or GitLab CI job, whose log the Mac can read. */
     val hasLog: Boolean get() = state == State.FAIL && runId != null
 
-    /** "Linux host · on fcb454f": what the menu shows after the name. */
-    val detail: String
-        get() = listOf(workflow, commit?.let { "on $it" }.orEmpty())
+    /** "Passed in 22s · on fcb454f": what the menu shows after the name. */
+    fun detail(now: Long): String =
+        listOf(time.text(state, now), commit?.let { "on $it" }.orEmpty())
             .filter { it.isNotEmpty() }
             .joinToString(" · ")
 
@@ -60,7 +61,8 @@ data class CiCheck(
                 workflow = o.string("workflow").orEmpty(),
                 state = State.of(o.string("state")),
                 url = o.string("url").orEmpty(),
-                commit = o.string("commit")?.takeIf { it.isNotEmpty() }
+                commit = o.string("commit")?.takeIf { it.isNotEmpty() },
+                time = CiCheckTime.parse(o)
             )
         }
     }
@@ -103,6 +105,15 @@ data class GitChecks(
     private val counted: List<CiCheck> get() = checks.filter { it.state != CiCheck.State.SKIPPED }
     val failed: Int get() = counted.count { it.state == CiCheck.State.FAIL }
     val pending: Int get() = counted.count { it.state == CiCheck.State.PENDING }
+    private val passed: Int get() = counted.count { it.state == CiCheck.State.PASS }
+
+    /** "1 of 3 passed", beside the heading. */
+    val passedLabel: String
+        get() = if (passed == counted.size) "All passed" else "$passed of ${counted.size} passed"
+
+    /** The checks come from more than one workflow, so each names its own. */
+    val manyWorkflows: Boolean
+        get() = checks.map { it.workflow }.filter { it.isNotEmpty() }.distinct().size > 1
 
     /**
      * How they stand together: failing, running or passed; null when there's nothing to
@@ -146,7 +157,10 @@ data class GitChecks(
     fun rerunning(runIds: List<String>): GitChecks = copy(
         checks = checks.map { check ->
             if (check.state == CiCheck.State.FAIL && check.runId in runIds) {
-                check.copy(state = CiCheck.State.PENDING)
+                check.copy(
+                    state = CiCheck.State.PENDING,
+                    time = CiCheckTime(usual = check.time.usual)
+                )
             } else {
                 check
             }

@@ -14,11 +14,11 @@ internal class GitNotices(
 ) {
     private val expiry = mutableMapOf<String, Job>()
 
-    fun show(project: String, notice: GitNotice, millis: Long = NOTICE_MS) {
+    fun show(project: String, notice: GitNotice) {
         state.update { it.copy(notice = it.notice + (project to notice)) }
         expiry.remove(project)?.cancel()
         expiry[project] = scope.launch {
-            delay(millis)
+            delay(if (notice.hasButton) BUTTON_NOTICE_MS else NOTICE_MS)
             expiry.remove(project)
             state.update { it.copy(notice = it.notice - project) }
         }
@@ -34,10 +34,10 @@ internal class GitNotices(
         expiry.clear()
     }
 
-    companion object {
+    private companion object {
         const val NOTICE_MS = 2_000L
 
-        /** A notice with Undo stays as long as the desktop's undo toast. */
-        const val UNDO_NOTICE_MS = 10_000L
+        /** A notice with a button stays as long as the desktop's undo toast. */
+        const val BUTTON_NOTICE_MS = 10_000L
     }
 }

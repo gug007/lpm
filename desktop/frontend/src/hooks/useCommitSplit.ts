@@ -7,6 +7,7 @@ import { count } from "../count";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { pullAndPush, toastPushError } from "../gitPushErrors";
 import { toast } from "../notifications/toast";
+import { announcePush } from "../pushNextSteps";
 import { getSettings } from "../store/settings";
 import { aiLimitStop, type AIRetry } from "../aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "../aiLimitToast";
@@ -104,7 +105,7 @@ export function useCommitSplit(
       setBusy("push");
       try {
         await GitPush(projectPath, pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG));
-        toast.success(`Committed ${count(total, "commit", "commits")} and pushed`);
+        void announcePush(`Committed ${count(total, "commit", "commits")} and pushed`, projectPath);
       } catch (err) {
         toastPushError(err, `Committed ${count(total, "commit", "commits")}, but the push failed: ${String(err)}`, {
           pullAndPush: () => void pullAndPush(projectPath),

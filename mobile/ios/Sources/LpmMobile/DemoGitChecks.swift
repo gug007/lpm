@@ -7,7 +7,8 @@ import Foundation
 /// they run, merges it 4 seconds after they pass. Keep fixing until green plays two
 /// rounds over 28 seconds and ends with the checks passing. Mirrored in the
 /// Android demo. A pull request opened from the phone starts its checks over: they
-/// run for 15 seconds, then pass.
+/// run for 15 seconds, then pass. Each check says when it ran and how long it
+/// usually takes.
 extension DemoServer {
     private static let rerunSeconds: TimeInterval = 6
     private static let createdSeconds: TimeInterval = 15
@@ -116,6 +117,28 @@ extension DemoServer {
         return loop
     }
 
+    private static let ranAgo: TimeInterval = 360
+
+    /// A check's times: `took` seconds from `start`, with no end while it runs.
+    private func ran(from start: Date? = nil, took: Double, usual: Int, running: Bool = false) -> [String: Any] {
+        let format = ISO8601DateFormatter()
+        let start = start ?? Date().addingTimeInterval(-Self.ranAgo)
+        var times: [String: Any] = ["startedAt": format.string(from: start), "usualSeconds": usual]
+        if !running { times["completedAt"] = format.string(from: start.addingTimeInterval(took)) }
+        return times
+    }
+
+    /// storefront's test: failed a while ago, or run again since by hand or by the
+    /// Keep fixing loop.
+    private func demoTestTimes(_ project: String, state: String) -> [String: Any] {
+        let running = state == "pending"
+        if let run = world.ciFixLoops[project], case let step = run.step(at: Date()), step.state == "watching" || step.state == "passed" {
+            let start = run.startedAt.addingTimeInterval(running ? step.at : DemoFixLoop.lastPush)
+            return ran(from: start, took: DemoFixLoop.passesAt - DemoFixLoop.lastPush, usual: 10, running: running)
+        }
+        return ran(from: world.ciRerunAt[project], took: state == "fail" ? 9 : Self.rerunSeconds, usual: 10, running: running)
+    }
+
     func demoChecksReply(_ project: String) -> [String: Any] {
         var reply: [String: Any] = ["t": "gitChecks", "project": project, "ok": true,
                                     "branch": world.git[project]?.branch ?? "", "pr": NSNull(), "commit": NSNull()]
@@ -127,12 +150,16 @@ extension DemoServer {
                 : rerun.map { $0 < Self.rerunSeconds ? "pending" : "pass" } ?? "fail"
             let checks: [[String: Any]] = [
                 ["name": "test (ubuntu-latest)", "workflow": "CI", "state": testState,
-                 "url": "https://github.com/example/storefront/actions/runs/7001/job/1"],
+                 "url": "https://github.com/example/storefront/actions/runs/7001/job/1"]
+                    .merging(demoTestTimes(project, state: testState)) { $1 },
                 ["name": "lint", "workflow": "CI", "state": "pass",
-                 "url": "https://github.com/example/storefront/actions/runs/7001/job/2"],
+                 "url": "https://github.com/example/storefront/actions/runs/7001/job/2"]
+                    .merging(ran(took: 22, usual: 25)) { $1 },
                 ["name": "build", "workflow": "CI", "state": "pass",
-                 "url": "https://github.com/example/storefront/actions/runs/7001/job/3"],
-                ["name": "Vercel", "workflow": "", "state": "pass", "url": "https://vercel.com/example/storefront"],
+                 "url": "https://github.com/example/storefront/actions/runs/7001/job/3"]
+                    .merging(ran(took: 108, usual: 110)) { $1 },
+                ["name": "Vercel", "workflow": "", "state": "pass", "url": "https://vercel.com/example/storefront"]
+                    .merging(ran(took: 41, usual: 45)) { $1 },
             ]
             reply["pr"] = ["number": 42, "url": "https://github.com/example/storefront/pull/42",
                            "title": "Two-step checkout flow", "isDraft": false, "checks": checks,
@@ -154,9 +181,11 @@ extension DemoServer {
                 "url": "https://github.com/example/api-gateway/commit/9e7d031b4c2a8f6e1d0c3b5a7f9e2d4c6b8a0f13",
                 "checks": [
                     ["name": "test", "workflow": "CI", "state": "pass",
-                     "url": "https://github.com/example/api-gateway/actions/runs/8120/job/1"],
+                     "url": "https://github.com/example/api-gateway/actions/runs/8120/job/1"]
+                        .merging(ran(took: 64, usual: 60)) { $1 },
                     ["name": "deploy-preview", "workflow": "Deploy", "state": "pass",
-                     "url": "https://github.com/example/api-gateway/actions/runs/8121/job/1", "commit": "4f1c2ab"],
+                     "url": "https://github.com/example/api-gateway/actions/runs/8121/job/1", "commit": "4f1c2ab"]
+                        .merging(ran(took: 95, usual: 90)) { $1 },
                 ],
             ]
         default:
@@ -165,9 +194,11 @@ extension DemoServer {
         if project != "storefront", let pr = world.ciCreated[project], !world.ciMerged.contains(project),
            pr.branch == world.git[project]?.branch {
             let running = world.ciRerunAt[project].map { Date().timeIntervalSince($0) < Self.rerunSeconds } ?? false
-            let checks = ["test", "lint"].enumerated().map { index, name in
+            let opened = world.ciRerunAt[project]?.addingTimeInterval(Self.rerunSeconds - Self.createdSeconds)
+            let checks: [[String: Any]] = ["test", "lint"].enumerated().map { index, name in
                 ["name": name, "workflow": "CI", "state": running ? "pending" : "pass",
                  "url": "https://github.com/demo/\(project)/actions/runs/7101/job/\(index + 1)"]
+                    .merging(ran(from: opened, took: Self.createdSeconds, usual: 15, running: running)) { $1 }
             }
             reply["commit"] = NSNull()
             reply["pr"] = ["number": 42, "url": pr.url, "title": pr.title, "isDraft": false, "checks": checks,
@@ -206,6 +237,10 @@ struct DemoFixLoop {
         Step(at: 22, state: "watching", round: 2, sha: "9a3d0be", progress: 5.0 / 9),
         Step(at: 28, state: "passed", round: 2, sha: "9a3d0be", progress: 1),
     ]
+
+    /// When the last fix is pushed, and when its checks pass.
+    static let lastPush: TimeInterval = 22
+    static let passesAt: TimeInterval = 28
 
     let id: Int
     let agent: String

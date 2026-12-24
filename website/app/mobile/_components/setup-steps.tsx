@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { Laptop, Smartphone } from "lucide-react";
-import { AppStoreButton } from "@/components/app-store-button";
-import { GooglePlayButton } from "@/components/google-play-button";
-import { StoreScan } from "@/components/store-scan";
 import ComputerDownloadStep from "./computer-download-step";
+import SetupStoreLinks from "./setup-store-links";
 
 type Step = {
   where: string;
@@ -41,13 +39,7 @@ const STEPS: Step[] = [
     where: "On your phone or tablet",
     title: "Get lpm Link",
     body: "Free on the App Store and Google Play.",
-    action: (
-      <div className="flex flex-col items-start gap-3">
-        <AppStoreButton source="mobile-hero" />
-        <GooglePlayButton source="mobile-hero" />
-        <StoreScan />
-      </div>
-    ),
+    action: <SetupStoreLinks />,
   },
   {
     where: "Once",

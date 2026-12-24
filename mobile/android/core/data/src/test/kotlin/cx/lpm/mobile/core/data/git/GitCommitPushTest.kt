@@ -76,6 +76,51 @@ class GitCommitPushTest {
         assertEquals(1, git.state.value.commitTick["storefront"])
     }
 
+    private fun FakeSocket.snapshot(branch: String) = reply(
+        "git",
+        """"ok":true,"isRepo":true,"branch":"$branch","defaultBranch":"main","ghCli":true,"files":[]"""
+    )
+
+    private fun FakeSocket.checks(fields: String) =
+        reply("gitChecks", """"ok":true,"branch":"feat/x",$fields""")
+
+    private val check = """{"name":"test","workflow":"CI","state":"pending","url":""}"""
+    private val pr = """"pr":{"number":7,"url":"u","title":"T","checks":[$check]},"commit":null"""
+
+    @Test
+    fun `a push offers the checks of its pull request`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("gitChecks"))
+        val git = h.session.store<GitStore>()
+        socket.snapshot("feat/x")
+        socket.checks(pr)
+        git.push("storefront")
+        socket.reply("gitPush", """"ok":true""")
+        settle()
+        assertEquals(GitNextStep.Checks, git.state.value.notice["storefront"]?.next)
+        git.dismissNotice("storefront")
+        assertNull(git.state.value.notice["storefront"])
+    }
+
+    @Test
+    fun `a push of a branch with no pull request offers one, off the default branch`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("gitChecks"))
+        val git = h.session.store<GitStore>()
+        fun next(branch: String): GitNextStep? {
+            socket.snapshot(branch)
+            settle()
+            git.push("storefront")
+            socket.reply("gitPush", """"ok":true""")
+            settle()
+            return git.state.value.notice.getValue("storefront").next
+        }
+        assertNull("nothing is known of the branch yet", next("feat/x"))
+        socket.checks(""""pr":null,"commit":null""")
+        assertEquals(GitNextStep.CreatePr, next("feat/x"))
+        assertNull(next("main"))
+    }
+
     @Test
     fun `a failed commit never pushes`() = runTest {
         val h = SessionHarness(this)

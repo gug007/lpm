@@ -532,94 +532,72 @@ html {
   }
 }
 
-/* Home: the highway under the demo. Each trail rests on its last frame, which
-   reduced motion shows. */
-@keyframes hw-trail-1 {
+/* Home: the highway under the demo. One clock, --hw-clock, runs from 0 to 1
+   while the tasks are done one at a time, and every trail reads its own part of
+   it, so any number of lanes shares one animation. It rests on the last frame,
+   which reduced motion shows. */
+@property --hw-clock {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@property --hw-shown {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@keyframes hw-drive {
   0% {
-    width: 0;
-  }
-  20%,
-  92% {
-    width: 100%;
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes hw-trail-2 {
-  0%,
-  20% {
-    width: 0;
-    opacity: 0;
-  }
-  21% {
-    opacity: 1;
-  }
-  40%,
-  92% {
-    width: 100%;
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes hw-trail-3 {
-  0%,
-  40% {
-    width: 0;
-    opacity: 0;
-  }
-  41% {
-    opacity: 1;
+    --hw-clock: 0;
   }
   60%,
+  100% {
+    --hw-clock: 1;
+  }
+  0%,
   92% {
-    width: 100%;
-    opacity: 1;
+    --hw-shown: 1;
   }
   100% {
-    opacity: 0;
+    --hw-shown: 0;
   }
 }
-@keyframes hw-saved {
-  0%,
-  22% {
-    opacity: 0;
-  }
-  30%,
-  92% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+.hw-road {
+  --hw-clock: 1;
+  --hw-shown: 1;
+  container-type: inline-size;
+  animation: hw-drive 8s linear infinite;
 }
 .hw-trail {
-  width: 100%;
-  animation-duration: 8s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
+  --hw-part: clamp(0, var(--hw-clock) * var(--hw-tasks) - var(--hw-step), 1);
+  --hw-eased: calc(var(--hw-part) * var(--hw-part) * (3 - 2 * var(--hw-part)));
+  --hw-car: min(46px, (100cqw - var(--hw-label)) / var(--hw-tasks) * 0.5);
+  --hw-inset: min(4px, var(--hw-lane) * 0.12);
+  inset-block: var(--hw-inset);
+  min-width: var(--hw-car);
+  width: calc(var(--hw-eased) * 100%);
+  opacity: calc(clamp(0, var(--hw-part) * 1000, 1) * var(--hw-shown));
 }
-.hw-trail-1 {
-  animation-name: hw-trail-1;
+.hw-car {
+  inset-block: calc(var(--hw-inset) / 2);
+  width: var(--hw-car);
 }
-.hw-trail-2 {
-  animation-name: hw-trail-2;
-}
-.hw-trail-3 {
-  animation-name: hw-trail-3;
+.hw-window {
+  inset-block: 16%;
+  right: calc(var(--hw-car) * 0.13);
+  width: calc(var(--hw-car) * 0.22);
 }
 .hw-saved {
-  animation: hw-saved 8s infinite;
+  opacity: calc(clamp(0, (var(--hw-clock) * var(--hw-tasks) - 1.1) * 2.5, 1) * var(--hw-shown));
 }
-[data-hw-still] :is(.hw-trail, .hw-saved) {
+[data-hw-still] .hw-road {
   animation-play-state: paused;
 }
+[data-hw-done] .hw-road {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .hw-trail,
-  .hw-saved {
+  .hw-road {
     animation: none !important;
   }
 }

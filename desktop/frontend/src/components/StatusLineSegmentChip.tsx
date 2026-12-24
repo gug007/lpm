@@ -63,7 +63,7 @@ export function StatusLineSegmentChip({
         invalid
           ? "border-[var(--accent-red)] bg-[var(--accent-red)]/8"
           : editing
-            ? "border-[var(--accent-green)]/80 bg-[var(--accent-green)]/8"
+            ? "border-[var(--accent-blue)]/80 bg-[var(--accent-blue)]/8"
             : "border-[var(--border)] bg-[var(--bg-primary)]/70 hover:border-[var(--text-muted)]/55 hover:bg-[var(--bg-hover)]"
       }`}
     >

@@ -78,7 +78,7 @@ export function StatusLineAppearanceSettings({
               className={`h-8 w-10 rounded-md border bg-[var(--bg-primary)] px-1.5 text-center font-mono text-[11px] text-[var(--text-primary)] outline-none focus:ring-1 ${
                 separatorError
                   ? "border-[var(--accent-red)] focus:ring-[var(--accent-red)]/30"
-                  : "border-[var(--border)] focus:border-[var(--accent-green)] focus:ring-[var(--accent-green)]/20"
+                  : "border-[var(--border)] focus:border-[var(--accent-blue)] focus:ring-[var(--accent-blue)]/20"
               }`}
             />
             {STATUS_LINE_SEPARATORS.map((separator) => (
@@ -91,7 +91,7 @@ export function StatusLineAppearanceSettings({
                 aria-label={`Use ${separator} as separator`}
                 className={`flex h-8 w-8 items-center justify-center rounded-md border font-mono text-[11px] outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] ${
                   spec.separator === separator
-                    ? "border-[var(--accent-green)] bg-[var(--accent-green)]/10 text-[var(--text-primary)]"
+                    ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]/10 text-[var(--text-primary)]"
                     : "border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
                 }`}
               >
@@ -144,7 +144,7 @@ export function StatusLineAppearanceSettings({
                   aria-pressed={spec.meterStyle === style.id}
                   className={`flex h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 text-left outline-none transition-colors focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] ${
                     spec.meterStyle === style.id
-                      ? "border-[var(--accent-green)] bg-[var(--accent-green)]/10 text-[var(--text-primary)]"
+                      ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]/10 text-[var(--text-primary)]"
                       : "border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
                   }`}
                 >
