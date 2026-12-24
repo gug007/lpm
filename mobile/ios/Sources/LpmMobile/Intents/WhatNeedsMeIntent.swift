@@ -10,7 +10,7 @@ struct WhatNeedsMeIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         // With the app lock on, a locked phone says no more than its notifications would.
-        if UserDefaults.standard.bool(forKey: AppLock.enabledKey), !UIApplication.shared.isProtectedDataAvailable {
+        if AppLock.on, !UIApplication.shared.isProtectedDataAvailable {
             let text = "Unlock your \(ThisDevice.noun) to hear your agents."
             return .result(value: text, dialog: IntentDialog(stringLiteral: text))
         }

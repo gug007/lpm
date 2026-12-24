@@ -125,6 +125,7 @@ final class AppModel {
     // Mac" and drives the root gate to the pairing screen.
     var macs: [MacRecord] = []
     var activeMacId: UUID?
+    var savedMacs = SavedMacs.unread
     // Drives the "Add a Mac" pairing sheet over the projects list. Cleared once a
     // pairing succeeds (the new Mac becomes active) or the user cancels.
     var addingMac = false
@@ -619,9 +620,7 @@ final class AppModel {
 
     func bootstrap() {
         link.network.start()
-        MacStore.migrateLegacyIfNeeded()
-        macs = MacStore.loadRecords()
-        activeMacId = MacStore.loadActiveId() ?? macs.first?.localId
+        guard readMacs() else { return }
         pruneWidgets()
         restoreSnapshot()
         MacUnpair.retryPending()
@@ -654,8 +653,8 @@ final class AppModel {
 
     func persistMacs() {
         guard !demoMode, !isVisit else { return } // demo state is in-memory only
-        MacStore.saveRecords(macs)
-        MacStore.saveActiveId(activeMacId)
+        guard savedMacs == .read else { return } // never over a list not read yet
+        MacStore.save(.init(macs: macs, active: activeMacId))
         syncMachineFeeds()
     }
 
@@ -1059,8 +1058,7 @@ final class AppModel {
         if case .ready = connection { noteLeavingActiveMac() }
         resetSessionState()
         activeMacId = record.localId
-        MacStore.saveActiveId(activeMacId)
-        syncMachineFeeds()
+        persistMacs()
         restoreSnapshot()
         link.reach[record.localId] = nil
         link.refreshReach(force: true)
@@ -1137,8 +1135,8 @@ final class AppModel {
         // the active Mac, and only `demoMode` keeps the demo Mac off disk.
         resetSessionState()
         demoMode = false
-        macs = MacStore.loadRecords()
-        activeMacId = MacStore.loadActiveId() ?? macs.first?.localId
+        (macs, activeMacId, savedMacs) = ([], nil, .unread)
+        guard readMacs() else { return }
         pruneWidgets()
         restoreSnapshot()
         if let cred = activeCredential() { connectBest(credential: cred) }
