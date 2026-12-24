@@ -396,6 +396,13 @@ describe("codexCurrentPick", () => {
     });
   });
 
+  // Typed before the shell drew its prompt, so the echo has no prompt before it.
+  it("does not take the command that started Codex for a model", () => {
+    const started = "codex\nstorefront % codex\n\n› say hi\n";
+    expect(codexCurrentPick(`${started}  >_ Session status\n  ←/→ tabs · esc close`)).toBeNull();
+    expect(codexCurrentPick("codex-auto-fast low · ~/Projects/x")?.model).toBe("codex-auto-fast");
+  });
+
   it("does not take a git branch or run state for a model", () => {
     expect(codexCurrentPick("  gpt-6.3-astra persistent · ~/Projects/x")).toEqual({
       model: "gpt-6.3-astra",

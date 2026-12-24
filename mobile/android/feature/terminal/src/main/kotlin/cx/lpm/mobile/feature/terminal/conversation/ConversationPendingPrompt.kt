@@ -20,6 +20,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
+import cx.lpm.mobile.core.data.conversation.PromptHold
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
@@ -30,7 +31,8 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * A prompt sent from here that the transcript doesn't have yet: on its way, typed into
  * the turn under way for the agent to take at its next step, or, when it never showed
- * up, a failure that can go again. A shell command runs in the terminal until then.
+ * up, a failure that can go again. A shell command runs in the terminal until then, and
+ * what a "/" command did may show only there.
  * [agent] names the agent on that line.
  */
 @Composable
@@ -40,7 +42,9 @@ internal fun ConversationPendingPrompt(
     agent: String? = null,
     links: ConversationPromptLinks = ConversationPromptLinks(),
     onRetry: () -> Unit = {},
+    onCloseAndSend: () -> Unit = {},
     onEdit: () -> Unit = {},
+    onShowTerminal: () -> Unit = {},
     onDismiss: () -> Unit = {}
 ) {
     val colors = LpmTheme.colors
@@ -72,19 +76,70 @@ internal fun ConversationPendingPrompt(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        stringResource(R.string.conversation_not_reached),
+                        whatHappened(prompt.heldBy, agent),
                         style = caption,
                         color = colors.red
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Choice(R.string.conversation_retry, DesignR.drawable.ic_refresh, onRetry)
+                    if (prompt.heldBy == PromptHold.Stays || prompt.heldBy == PromptHold.Quit) {
+                        Choice(
+                            R.string.conversation_show_terminal,
+                            DesignR.drawable.ic_terminal,
+                            onShowTerminal
+                        )
+                    }
+                    if (prompt.heldBy == PromptHold.Closes) {
+                        Choice(
+                            R.string.conversation_close_and_send,
+                            DesignR.drawable.ic_refresh,
+                            onCloseAndSend
+                        )
+                    } else {
+                        Choice(R.string.conversation_retry, DesignR.drawable.ic_refresh, onRetry)
+                    }
                     Choice(R.string.conversation_edit, DesignR.drawable.ic_edit, onEdit)
                     Choice(
                         R.string.conversation_dismiss,
                         DesignR.drawable.ic_close,
                         onDismiss,
                         colors.secondaryLabel
+                    )
+                }
+            }
+        } else if (prompt.inTerminal) {
+            FlowRow(
+                Modifier.padding(end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(DesignR.drawable.ic_terminal),
+                        contentDescription = null,
+                        tint = colors.secondaryLabel,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        stringResource(R.string.conversation_in_terminal),
+                        style = caption,
+                        color = colors.secondaryLabel
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LinkButton(
+                        text = stringResource(R.string.conversation_show_terminal),
+                        onClick = onShowTerminal,
+                        textStyle = caption
+                    )
+                    LinkButton(
+                        text = stringResource(R.string.conversation_dismiss),
+                        onClick = onDismiss,
+                        textStyle = caption
                     )
                 }
             }
@@ -146,4 +201,20 @@ private fun Choice(
         color = color,
         textStyle = LpmTheme.typography.caption1
     )
+}
+
+@Composable
+private fun whatHappened(heldBy: PromptHold?, agent: String?): String {
+    val name =
+        agent ?: stringResource(R.string.conversation_the_agent).replaceFirstChar(Char::uppercase)
+    return when (heldBy) {
+        null -> stringResource(R.string.conversation_not_reached)
+
+        PromptHold.Quit -> stringResource(R.string.conversation_agent_quit, name)
+
+        PromptHold.Closes, PromptHold.Stays -> stringResource(
+            R.string.conversation_panel_open,
+            name
+        )
+    }
 }

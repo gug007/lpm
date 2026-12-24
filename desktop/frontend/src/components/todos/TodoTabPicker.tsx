@@ -3,7 +3,8 @@ import { toast } from "../../notifications/toast";
 import type { SendTargetRow } from "../../sendTargets";
 import { openSentTarget, sentToastText } from "../../sendToNewTab";
 import { todoEditable } from "../../todoImages";
-import { parkTodo, sendTodoNow } from "../../todoTab";
+import { parkTodo } from "../../todoTab";
+import { sendTodoNow } from "../../todoTabSend";
 import type { Todo } from "../../todos";
 import { SendToTerminalModal, type SendTargetMode } from "../SendToTerminalModal";
 

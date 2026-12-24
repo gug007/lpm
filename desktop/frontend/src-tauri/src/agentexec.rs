@@ -12,6 +12,7 @@ use crate::agentbatch::Part;
 use crate::agentcode::Code;
 use crate::agentrace::DENIED;
 use crate::peerclient::{take_computer, Computer, PeerClientHub};
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use crate::runfolder::Sent;
 use crate::runsetup::Setup;
@@ -150,28 +151,32 @@ fn split_on(on: &str) -> (&str, &str) {
     }
 }
 
-fn target(on: &str, computers: Vec<Computer>) -> Result<(Computer, String), String> {
+fn target(on: &str, computers: Vec<Computer>) -> Result<(Computer, String), Refusal> {
     let (name, path) = split_on(on);
     if name.is_empty() {
-        return Err("say which computer to run it on: --on NAME".into());
+        return Err(Refusal::usage(
+            "say which computer to run it on: --on NAME",
+        ));
     }
     let mut computers = computers;
-    let computer = take_computer(name, &mut computers)?;
+    let computer = take_computer(name, &mut computers).map_err(Refusal::usage)?;
     if !computer.connected {
-        return Err(format!("{} isn't connected right now", computer.name));
+        return Err(format!("{} isn't connected right now", computer.name).into());
     }
     if !computer.runs {
         return Err(format!(
             "{} needs a newer lpm for agents to run commands there",
             computer.name
-        ));
+        )
+        .into());
     }
     if !computer.policy.run {
         return Err(format!(
             "agents here can't run commands on {} yet. In lpm, open Settings → Connections → {} \
              and turn on agents working on both",
             computer.name, computer.name
-        ));
+        )
+        .into());
     }
     let cwd = if path.is_empty() { "~" } else { path }.to_string();
     Ok((computer, cwd))
@@ -179,20 +184,20 @@ fn target(on: &str, computers: Vec<Computer>) -> Result<(Computer, String), Stri
 
 /// [`target`] for a command that takes its code along, which starts in that
 /// code's folder there rather than in one the person names.
-fn code_target(on: &str, computers: Vec<Computer>) -> Result<Computer, String> {
+fn code_target(on: &str, computers: Vec<Computer>) -> Result<Computer, Refusal> {
     let (computer, _) = target(on, computers)?;
     if !split_on(on).1.is_empty() {
-        return Err(
+        return Err(Refusal::usage(
             "with --with-changes the command starts in the same folder of the code that is sent; \
-             leave the path off --on and run it from that folder here"
-                .into(),
-        );
+             leave the path off --on and run it from that folder here",
+        ));
     }
     if !computer.takes_code {
         return Err(format!(
             "{} needs a newer lpm to take your code along (--with-changes)",
             computer.name
-        ));
+        )
+        .into());
     }
     Ok(computer)
 }
@@ -330,8 +335,7 @@ pub fn cmd_agent_exec(
     with_code: bool,
     w: &mut impl Write,
 ) -> std::io::Result<()> {
-    let reply =
-        run(args, app, peer, with_code, w).unwrap_or_else(|e| json!({ "ok": false, "error": e }));
+    let reply = run(args, app, peer, with_code, w).unwrap_or_else(|e| e.reply());
     writeln!(w, "{reply}")
 }
 
@@ -341,13 +345,13 @@ fn run(
     peer: Option<u32>,
     with_code: bool,
     w: &mut impl Write,
-) -> Result<Value, String> {
+) -> Result<Value, Refusal> {
     let mut ask = parse(args)?;
     let hub = app.state::<PeerClientHub>();
     let computers = crate::peerclient::computers(hub.inner());
     let (computer, cwd, code) = if with_code {
         let computer = code_target(&ask.on, computers)?;
-        let code = Code::at(&ask.cwd, &ask.bring)?;
+        let code = Code::at(&ask.cwd, &ask.bring).map_err(Refusal::usage)?;
         let sent = code.freeze()?;
         (computer, code.place(), Some((code, sent)))
     } else {

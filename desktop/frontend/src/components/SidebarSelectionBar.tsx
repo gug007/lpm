@@ -12,7 +12,6 @@ import { Kbd } from "./ui/Kbd";
 
 interface SidebarSelectionBarProps {
   count: number;
-  busy: boolean;
   width: number;
   // Absent unless the selection fits side by side.
   onSideBySide?: () => void;
@@ -36,7 +35,6 @@ const BUTTON =
 // Select mode's actions, under the list instead of only in a right-click menu.
 export function SidebarSelectionBar({
   count,
-  busy,
   width,
   onSideBySide,
   folders,
@@ -52,7 +50,7 @@ export function SidebarSelectionBar({
   };
   const toggleMenu = (kind: "folder" | "claude", button: HTMLElement) =>
     showMenu(menu?.kind === kind ? null : { kind, button });
-  const none = count === 0 || busy;
+  const none = count === 0;
 
   return (
     <div className="px-2 pb-2" style={{ minWidth: width }}>
@@ -92,7 +90,6 @@ export function SidebarSelectionBar({
         </div>
         <SelectionClaudeButton
           claude={claude}
-          busy={busy}
           className={`${BUTTON} text-[var(--text-primary)]`}
           onOpen={(button) => toggleMenu("claude", button)}
         />

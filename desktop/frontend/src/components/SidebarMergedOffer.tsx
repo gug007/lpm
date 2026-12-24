@@ -9,7 +9,6 @@ import { projectDisplayName } from "./ProjectNameDisplay";
 interface SidebarMergedOfferProps {
   projects: ProjectInfo[];
   projectByName: Map<string, ProjectInfo>;
-  removingNames: Set<string>;
   onRemove: (names: string[]) => void;
 }
 
@@ -20,17 +19,13 @@ const SECONDARY =
 
 // Above the sidebar's footer once copies have landed: remove them together, or
 // stop being asked about them.
-export function SidebarMergedOffer({ projects, projectByName, removingNames, onRemove }: SidebarMergedOfferProps) {
+export function SidebarMergedOffer({ projects, projectByName, onRemove }: SidebarMergedOfferProps) {
   const entries = useMergedCopies((s) => s.entries);
   const dismissed = useMergedCopies((s) => s.dismissed);
   const dismiss = useMergedCopies((s) => s.dismiss);
   const [confirming, setConfirming] = useState<ProjectInfo[]>([]);
 
-  const offered = offeredCopies(projects, {
-    entries,
-    dismissed,
-    skip: (p) => removingNames.has(p.name) || agentBusy(p),
-  });
+  const offered = offeredCopies(projects, { entries, dismissed, skip: agentBusy });
 
   const parents = new Set(offered.map((p) => p.parentName));
   const [only] = parents;

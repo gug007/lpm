@@ -1116,10 +1116,10 @@ struct TerminalComposer: View {
     /// An answer written for the agent's question goes into the question, and is
     /// remembered as a sent prompt is.
     private func deliverAnswer(_ target: AskAnswerTarget, _ body: String, approve: Bool) {
-        let tab = store.activeTab.id
+        let sent = SentDraft(store.activeTab)
         model.agentDialogs.answer(target, text: body, approve: approve) {
             store.noteSent(body, label: label)
-            if store.activeTab.id == tab { store.afterSend() }
+            store.afterSend(sent)
             dictation.noteSent()
             withAnimation(.easeOut(duration: 0.2)) { isFull = false }
         } failed: { toast = ComposerToast(text: $0) }

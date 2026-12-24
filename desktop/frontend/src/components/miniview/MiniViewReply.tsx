@@ -2,6 +2,7 @@ import { useState } from "react";
 import { answerAgentDialog } from "../../agentDialogScreen";
 import { toggles, type AgentDialog } from "../../agentDialog";
 import { deliverInput } from "../terminal/deliverInput";
+import { useAnswerClick } from "../../hooks/useAnswerClick";
 import { isImeComposing } from "../../imeComposing";
 import { toast } from "../../notifications/toast";
 import { interactiveSessions } from "../InteractivePane";
@@ -23,6 +24,7 @@ export function MiniViewReply({
   waiting: boolean;
 }) {
   const [text, setText] = useState("");
+  const counts = useAnswerClick(dialog);
 
   if (dialog && dialog.options.length > 0) {
     return (
@@ -34,6 +36,7 @@ export function MiniViewReply({
             title={option.label}
             onClick={(e) => {
               e.stopPropagation();
+              if (!counts(e, option)) return;
               answerAgentDialog(terminalId, dialog, option).catch((err) =>
                 toast.error(`Couldn't answer: ${String(err)}`),
               );

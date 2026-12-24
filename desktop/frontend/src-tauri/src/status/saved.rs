@@ -51,7 +51,8 @@ pub fn start(app: &AppHandle) {
     }
     let store = app.state::<Arc<StatusStore>>().inner().clone();
     if keeps_finished(&config::load_settings()) {
-        restore(&store, read());
+        let layout = std::fs::read_to_string(config::lpm_dir().join("terminals.json"));
+        restore(&store, on_tabs_of(&layout.unwrap_or_default(), read()));
     }
     super::schedules::restore(&store);
     std::thread::spawn(move || {
@@ -76,6 +77,15 @@ fn read() -> SavedAgents {
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
+}
+
+/// The agents whose tab is in `layout`, the saved tabs. One closed just before lpm
+/// quit is still in the other file, and its row would open nothing.
+fn on_tabs_of(layout: &str, mut saved: SavedAgents) -> SavedAgents {
+    for agents in saved.values_mut() {
+        agents.retain(|agent| layout.contains(&agent.tab));
+    }
+    saved
 }
 
 fn restore(store: &StatusStore, saved: SavedAgents) {
@@ -261,6 +271,13 @@ mod tests {
         );
 
         let json = serde_json::to_vec(&saved).unwrap();
+        let closed = on_tabs_of(
+            r#"{"tabs":[{"historyKey":"hk-b"}]}"#,
+            serde_json::from_slice(&json).unwrap(),
+        );
+        let left: Vec<&str> = closed["p"].iter().map(|s| s.tab.as_str()).collect();
+        assert_eq!(left, ["hk-b"], "a closed tab's agent doesn't come back");
+
         let after = StatusStore::new();
         TABS.lock().unwrap().clear();
         restore(&after, serde_json::from_slice(&json).unwrap());

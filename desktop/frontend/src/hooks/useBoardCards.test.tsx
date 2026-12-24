@@ -13,7 +13,7 @@ vi.mock("./useAgentsByProject", () => ({
 }));
 vi.mock("../store/app", async () => {
   const { create } = await import("zustand");
-  return { useAppStore: create(() => ({ projects: [] as ProjectInfo[], selected: null as string | null })) };
+  return { useAppStore: create(() => ({ projects: [] as ProjectInfo[], removingNames: new Set<string>(), selected: null as string | null })) };
 });
 vi.mock("../store/openedArchive", () => ({ listedProjects: (projects: ProjectInfo[]) => projects }));
 
@@ -58,6 +58,12 @@ afterEach(() => {
 });
 
 describe("useBoardCards", () => {
+  it("leaves out the agents of a project being deleted", () => {
+    useAppStore.setState({ removingNames: new Set(["docs"]) });
+    expect(shown().keys).toEqual(["w1"]);
+    useAppStore.setState({ removingNames: new Set() });
+  });
+
   it("shows the other projects' agents while the project has none, the waiting one first", () => {
     expect(shown()).toEqual({ keys: ["d1", "w1"], elsewhere: true });
   });

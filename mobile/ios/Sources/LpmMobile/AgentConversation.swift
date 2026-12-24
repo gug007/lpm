@@ -29,6 +29,10 @@ struct ConversationItem: Identifiable, Equatable {
     let checkpoint: String?
     /// On a failed request a plan's limit stopped: the agent went on by itself once it reset.
     let resumed: Bool
+    /// On a prompt too long for the list: its text is only the start, ending in "…".
+    let cut: Bool
+    /// What a cut one that ended inside a block draws as until the rest is read.
+    let closed: String?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -55,6 +59,12 @@ struct ConversationItem: Identifiable, Equatable {
         return nil
     }
 
+    /// Whether it's the prompt that said `sent`.
+    func says(_ sent: String) -> Bool {
+        guard let shown = prompt?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        return cut ? sent.hasPrefix(shown.dropLast()) : sent == shown
+    }
+
     /// The same failed call, marked `retried` or `gotPast`.
     func marked(_ mark: WritableKeyPath<ConversationTool, Bool>) -> ConversationItem {
         guard case .tool(var tool) = kind else { return self }
@@ -73,7 +83,9 @@ struct ConversationItem: Identifiable, Equatable {
         origin = PromptOrigin(o["origin"] as? [String: Any])
         checkpoint = (o["checkpoint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         resumed = o["resumed"] as? Bool ?? false
+        cut = o["cut"] as? Bool ?? false
         let text = o["text"] as? String ?? ""
+        closed = cut ? PromptPieces.closeCut(text) : nil
         switch o["kind"] as? String {
         case "prompt": kind = .prompt(text: text, images: o["images"] as? Int ?? 0)
         case "text": kind = .text(text)
@@ -323,6 +335,10 @@ struct ConversationUpdate {
     /// The messages pinned, on a whole list and whenever they change; nil otherwise, and
     /// always from a Mac that can't keep them.
     let pins: [ConversationPin]?
+    /// The videos made of its answers, said as `pins` is.
+    let videos: [AnswerVideo]?
+    /// Why none can be made, on a whole list from a Mac that can't make any.
+    let videosOff: String?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -335,6 +351,8 @@ struct ConversationUpdate {
         held = ConversationHeld(o["held"] as? [String: Any])
         mode = ConversationMode(o["mode"] as? [String: Any])
         pins = ConversationPin.list(o["pins"])
+        videos = AnswerVideo.list(o["videos"])
+        videosOff = o["videosOff"] as? String
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }

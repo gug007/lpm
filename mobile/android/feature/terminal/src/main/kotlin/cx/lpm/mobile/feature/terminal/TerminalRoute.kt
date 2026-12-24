@@ -112,7 +112,7 @@ internal fun TerminalRoute(
             navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
         }
         DisposableEffect(controller) {
-            viewModel.openScreen(controller, controller.hooks(scope))
+            viewModel.openScreen(controller, controller.hooks(scope, viewModel))
             onDispose { viewModel.closeScreen(controller) }
         }
         DisposableEffect(terminal.id) {
@@ -280,6 +280,7 @@ internal fun TerminalRoute(
                             onEditPrompt = viewModel::editPrompt,
                             onFocusComposer = viewModel::focusComposer,
                             onSend = viewModel::submit,
+                            onCloseAndSend = viewModel::closePanelAndSubmit,
                             rewindable = terminal.cli == "claude",
                             slots = slots,
                             onReview = { path ->
@@ -367,12 +368,22 @@ internal fun TerminalRoute(
 }
 
 /** What the store streams the terminal through: this screen's web view. */
-private fun TerminalWebController.hooks(scope: CoroutineScope) = TerminalHooks(
-    seed = { cols, rows, data, reset -> seed(data, reset, cols, rows) },
-    output = ::feed,
-    submit = ::submit,
-    capture = { lines, done -> scope.launch { done(capture(lines)) } }
-)
+private fun TerminalWebController.hooks(scope: CoroutineScope, viewModel: TerminalViewModel) =
+    TerminalHooks(
+        seed = { cols, rows, data, reset -> seed(data, reset, cols, rows) },
+        output = ::feed,
+        submit = { text ->
+            submit(
+                text,
+                viewModel.agentCli(),
+                covered = viewModel.showsConversation(),
+                ended = viewModel.agentEnded()
+            ) { held -> viewModel.promptHeld(text, held) }
+        },
+        capture = { lines, done -> scope.launch { done(capture(lines)) } },
+        submitting = { submitting },
+        size = ::sized
+    )
 
 /**
  * Every terminal theme is dark, so the status and navigation bars get light icons while

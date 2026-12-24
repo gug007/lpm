@@ -1,6 +1,7 @@
 import { TerminalForegroundCommand } from "../../bridge/commands";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
 import { buildTerminalPayload } from "../composerPayload";
+import { openPanelEsc } from "../conversation/heldFromPanel";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
@@ -155,6 +156,7 @@ export function startSendLaterRunner(): () => void {
         agent: agent?.state,
         quietMs: outputAt > 0 ? performance.now() - outputAt : Infinity,
         switchingModel: isSwitchingModel(target.id),
+        panelOpen: openPanelEsc(target.id, due.agent) !== null,
         lastSentAt: sentLog.sentAt(due.historyKey),
         stoppedOnProblem: isWhenDone(due) && stoppedLog.stoppedSince(due.historyKey, due.createdAt),
       });

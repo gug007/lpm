@@ -69,7 +69,7 @@ impl StatusEntry {
 /// Timeout for a control round-trip. Longer than `ping`/`list_status`'s 2s
 /// fast-fail because a verb like `start_project` waits for the panes to spawn
 /// before the app replies.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Quote a token for a socket command line so the server's shell_split returns
 /// it verbatim: wrap in single quotes and emit an embedded single quote as
@@ -197,24 +197,44 @@ pub fn window_ready(socket_path: &Path) -> Option<bool> {
     reply.get("ready")?.as_bool()
 }
 
+/// How the app's status server answers a `ping`.
+#[derive(Debug, PartialEq)]
+pub enum Reach {
+    Up,
+    /// Nothing serves the socket: the app isn't running.
+    Down,
+    /// It took the connection but said nothing in time: running, and too busy
+    /// (or the whole machine is) to answer.
+    Silent,
+}
+
 /// Whether the app's status server is reachable: send `ping`, expect a `PONG`
-/// line. Distinguishes "app not running" from "app running, no statuses" — a
-/// distinction `list_status`'s `None` cannot make on its own.
-pub fn ping(socket_path: &Path) -> bool {
-    let Ok(mut stream) = UnixStream::connect(socket_path) else {
-        return false;
+/// line within `wait`. Distinguishes "app not running" from "app running, no
+/// statuses" — a distinction `list_status`'s `None` cannot make on its own.
+pub fn reach(socket_path: &Path, wait: Duration) -> Reach {
+    let timed_out = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => Reach::Silent,
+        _ => Reach::Down,
     };
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-    if writeln!(stream, "ping").is_err() || stream.flush().is_err() {
-        return false;
+    let Ok(mut stream) = UnixStream::connect(socket_path) else {
+        return Reach::Down;
+    };
+    let _ = stream.set_read_timeout(Some(wait));
+    let _ = stream.set_write_timeout(Some(wait));
+    if let Err(e) = writeln!(stream, "ping").and_then(|_| stream.flush()) {
+        return timed_out(e);
     }
-    let mut reader = BufReader::new(stream);
     let mut line = String::new();
-    if reader.read_line(&mut line).is_err() {
-        return false;
+    match BufReader::new(stream).read_line(&mut line) {
+        Ok(_) if line.trim() == "PONG" => Reach::Up,
+        Ok(_) => Reach::Down,
+        Err(e) => timed_out(e),
     }
-    line.trim() == "PONG"
+}
+
+/// [`reach`] for a caller that asks again soon.
+pub fn ping(socket_path: &Path) -> bool {
+    reach(socket_path, Duration::from_secs(2)) == Reach::Up
 }
 
 /// Query `list_status <project>`. `Ok(None)` when the app isn't reachable (no
@@ -330,6 +350,18 @@ mod tests {
     fn hex_encode_matches_the_message_hex_precedent() {
         assert_eq!(hex_encode("don't"), "646f6e2774");
         assert_eq!(hex_decode(&hex_encode("")).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn an_app_too_busy_to_answer_is_not_taken_for_one_that_is_closed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.sock");
+        let wait = Duration::from_millis(50);
+        assert_eq!(reach(&path, wait), Reach::Down);
+        let listener = UnixListener::bind(&path).unwrap();
+        assert_eq!(reach(&path, wait), Reach::Silent);
+        drop(listener);
+        assert_eq!(reach(&path, wait), Reach::Down);
     }
 
     #[test]

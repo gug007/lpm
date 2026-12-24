@@ -318,6 +318,9 @@ pub(crate) fn reply(
     as_json: bool,
 ) -> Result<(), RunError> {
     crate::job_answer::outside_run(std::env::var("LPM_RUN_ID").ok())?;
+    if message.trim().is_empty() {
+        return Err(RunError::NotFound("type a message to send".into()));
+    }
     let projects = projects(ctx, target)?;
     let (project, at) = conversation(ctx, &target.job_id, &projects, at)?;
     let mut rest = format!("{at} --message-hex={}", hex_encode(message));

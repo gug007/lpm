@@ -101,6 +101,17 @@ fn a_call_stopped_as_it_ran_shows_only_what_it_was_given() {
 }
 
 #[test]
+fn output_reads_as_a_terminal_leaves_it() {
+    let parts = claude_call(
+        "Bash",
+        json!({ "command": "npm test" }),
+        json!({ "content": "" }),
+        json!({ "stdout": "\u{1b}[32m✓\u{1b}[0m cart\tok\n\r10%\r50%\r100%\r\ndone\n", "stderr": "" }),
+    );
+    assert_eq!(parts[1].text, "✓ cart\tok\n100%\ndone");
+}
+
+#[test]
 fn long_output_keeps_its_end() {
     let long = format!("{}END", "x".repeat(PART_CHARS * 2));
     let parts = claude_call(

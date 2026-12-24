@@ -11,6 +11,7 @@
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { ANY_RULE, isBlank, refuses } from "./agentDialogBody";
 import { DOWN, UP } from "./agentDialogForm";
+import { shutLineBreak } from "./lineBreakKey";
 
 const PLACEHOLDER = /^(?:type something(?: else)?\.?|tell \S+ what to change|yes, and tell \S+ what to do next)$/i;
 const SOMETHING_ELSE = /^type something else\.?$/i;
@@ -110,7 +111,7 @@ export function withChatRow(dialog: AgentDialog, selected: boolean): AgentDialog
 
 /** The rows the arrow keys move through, top down: a pick-many question's
  *  Submit row sits under its boxes. */
-function rows(dialog: AgentDialog): AgentDialogOption[] {
+export function arrowRows(dialog: AgentDialog): AgentDialogOption[] {
   if (!dialog.submit) return dialog.options;
   const boxes = dialog.options.findIndex((option) => option.checked === undefined);
   const end = boxes < 0 ? dialog.options.length : boxes;
@@ -120,7 +121,7 @@ function rows(dialog: AgentDialog): AgentDialogOption[] {
 /** The arrow keys from the highlighted row to `option`'s, or null when the
  *  screen shows none highlighted. */
 export function arrowsTo(dialog: AgentDialog, option: AgentDialogOption): string | null {
-  const list = rows(dialog);
+  const list = arrowRows(dialog);
   const from = list.findIndex((o) => o.selected);
   const to = list.findIndex((o) => o.key === option.key);
   if (from < 0 || to < 0) return null;
@@ -163,7 +164,8 @@ function typedIn(text: string): string {
     .split(/\r\n?|\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return lines.length > 1 ? `\x1b[200~${lines.join("\r")}\x1b[201~` : (lines[0] ?? "");
+  const kept = shutLineBreak(lines.join("\r"));
+  return lines.length > 1 ? `\x1b[200~${kept}\x1b[201~` : kept;
 }
 
 /** The writes that leave `text` as the answer in `option`'s box: move there,

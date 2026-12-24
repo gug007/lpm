@@ -32,12 +32,12 @@ fn command_line(words: &[String]) -> Result<String, RunError> {
             .join(" "),
     };
     if line.trim().is_empty() {
-        return Err(RunError::Internal(
+        return Err(RunError::NotFound(
             "say what to run after --, e.g. lpm exec --on mini -- npm test".into(),
         ));
     }
     if line.contains('\0') {
-        return Err(RunError::Internal(
+        return Err(RunError::NotFound(
             "the command can't hold a NUL byte".into(),
         ));
     }
@@ -76,7 +76,7 @@ pub struct Along<'a> {
 }
 
 fn refuse(why: impl Into<String>) -> RunError {
-    RunError::Internal(why.into())
+    RunError::NotFound(why.into())
 }
 
 /// What can't go together. `spot` is [`ANY`] or [`HERE`] when it's one of them,

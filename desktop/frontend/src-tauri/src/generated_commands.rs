@@ -49,6 +49,8 @@ macro_rules! all_command_handlers {
             agent_conversation_rewound,
             agent_conversation_page,
             agent_conversation_pin,
+            answer_video_remove,
+            answer_video_start,
             agent_conversation_unpin,
             agent_conversation_detail,
             agent_conversation_image,

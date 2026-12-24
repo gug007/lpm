@@ -27,6 +27,9 @@ import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+private const val PROMPT_UNREAD =
+    "The whole prompt couldn't be read, so nothing was rewound. Try again in a moment."
+
 /**
  * A rewind from the conversation: the prompt asked about, the Mac at work on it,
  * and what went wrong. Once it goes back, the prompt goes to the composer.
@@ -37,14 +40,18 @@ internal class ConversationRewindState(
     private val run: suspend (ConversationRewind.Plan, Boolean) -> String?,
     /** The plan with its checkpoint kept only when lpm can put back every file it names. */
     private val lpmFiles: suspend (ConversationRewind.Plan) -> ConversationRewind.Plan,
+    /** All a prompt says, read before Claude forgets it; null when it couldn't be. */
+    private val whole: suspend (ConversationItem) -> String?,
     private val onRewound: (String) -> Unit
 ) {
+    private var item: ConversationItem? = null
     var asking by mutableStateOf<ConversationRewind.Plan?>(null)
     var busy by mutableStateOf(false)
     var failure by mutableStateOf<String?>(null)
 
     fun ask(items: List<ConversationItem>, item: ConversationItem) {
         val plan = ConversationRewind.plan(items, item.id) ?: return
+        this.item = item
         scope.launch { asking = lpmFiles(plan) }
     }
 
@@ -52,9 +59,10 @@ internal class ConversationRewindState(
         asking = null
         busy = true
         scope.launch {
-            val error = run(plan, code)
+            val prompt = item?.let { whole(it) }
+            val error = if (prompt == null) PROMPT_UNREAD else run(plan, code)
             busy = false
-            if (error == null) onRewound(plan.prompt) else failure = error
+            if (error == null) onRewound(prompt.orEmpty()) else failure = error
         }
     }
 
@@ -96,6 +104,11 @@ internal fun rememberConversationRewind(
     val scope = rememberCoroutineScope()
     val compose by rememberUpdatedState(onCompose)
     return remember(viewModel) {
-        ConversationRewindState(scope, viewModel::rewind, lpmFiles) { compose(it) }
+        ConversationRewindState(
+            scope,
+            viewModel::rewind,
+            lpmFiles,
+            viewModel::readWholePrompt
+        ) { compose(it) }
     }
 }

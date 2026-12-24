@@ -316,8 +316,9 @@ const CODEX_EFFORTS = "[a-z]+";
 // 0.178 its display name, "GPT-6.2-Sol" or "GPT-6.1 Terra" — whose later words
 // are told from the level after them by their capital. Pinned to the families
 // Codex serves rather than any word, because the status line's other segments
-// are words too — a git branch called "main" must not be read as a model.
-const MODEL = String.raw`(?:gpt-\d|GPT-\d|o\d|[Cc]odex)[A-Za-z0-9._-]*(?: [A-Z][A-Za-z0-9._-]*)*`;
+// are words too — a git branch called "main" must not be read as a model, nor
+// the "codex" typed to start it, whose echo stays a line of its own.
+const MODEL = String.raw`(?:gpt-\d|GPT-\d|o\d|[Cc]odex(?=-| [A-Z]))[A-Za-z0-9._-]*(?: [A-Z][A-Za-z0-9._-]*)*`;
 // The speed Codex prints after the level when the session has one set.
 const CODEX_SPEED = "(?:fast|flex|standard|priority)";
 

@@ -4,6 +4,7 @@
 //! the terminal only while that report still stands — a late tap must never land
 //! in whatever the agent shows by then.
 use super::RemoteHub;
+use crate::agent_box::BoxAgent;
 use crate::agentkind::AgentKind;
 use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_WAITING};
@@ -196,6 +197,7 @@ pub(super) fn pick(
     };
     let entries = app.state::<Arc<StatusStore>>().list(project);
     let keys = prompt_still_open(&entries, &request)
+        .and_then(|()| super::agent_screen::put_draft_away(hub, app, terminal))
         .and_then(|()| super::dialog::still_shown(hub, terminal, dialog, option));
     match keys {
         Ok(keys) => crate::pty::remote_write(app, terminal, &keys)
@@ -210,6 +212,9 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         return Err("This notification doesn't name a terminal.".into());
     }
     let entries = app.state::<Arc<StatusStore>>().list(&r.project);
+    if r.action != REPLY {
+        super::agent_screen::put_draft_away(hub, app, &r.terminal)?;
+    }
     match r.action.as_str() {
         ALLOW | DENY => {
             prompt_still_open(&entries, r)?;
@@ -410,16 +415,25 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
         .replace('\x1b', "␛")
         .replace("\r\n", "\r")
         .replace('\n', "\r");
-    // OpenCode lists files for an "@" word its prompt ends in, and the list takes
-    // the Enter meant to send. A space after the word shuts it.
-    let opencode = hub
-        .agent_session(terminal)
-        .is_some_and(|s| s.provider == "opencode");
-    let shut = if opencode && ends_in_mention(&body) {
+    let provider = hub.agent_session(terminal).map(|s| s.provider);
+    let shut = if takes_enter(provider.as_deref(), &body) {
         " "
     } else {
         ""
     };
+    if let Some(agent) = provider.as_deref().and_then(BoxAgent::of) {
+        super::agent_screen::clear_box(hub, terminal, agent, write)?;
+        // The view just left may have covered a question.
+        if super::dialog::asks_on_screen(app, terminal) {
+            return Err("The agent is asking something. Open the tab to answer.".into());
+        }
+        if super::agent_screen::behind_panel(hub, terminal, agent) {
+            let agent = agent.name();
+            return Err(format!(
+                "{agent} has something open in the terminal. Open the tab to reply."
+            ));
+        }
+    }
     write(&format!("\x1b[200~{body}{shut}\x1b[201~"))?;
     let session = crate::pty::session(&app.state::<crate::pty::PtyState>(), terminal);
     if let Some(s) = &session {
@@ -434,6 +448,17 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
         }
     }
     Ok(())
+}
+
+/// Whether what `body` ends in would take the Enter meant to send it, which a
+/// space after it avoids: OpenCode lists files for an "@" word, and Claude makes
+/// a line break of a "\".
+fn takes_enter(provider: Option<&str>, body: &str) -> bool {
+    match provider {
+        Some("opencode") => ends_in_mention(body),
+        Some("claude") => body.ends_with('\\'),
+        _ => false,
+    }
 }
 
 fn ends_in_mention(body: &str) -> bool {

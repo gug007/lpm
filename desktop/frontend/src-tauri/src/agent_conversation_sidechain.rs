@@ -6,7 +6,7 @@
 //! one mid-turn as "The user sent a new message while you were working:" or
 //! "The coordinator sent a message while you were working:", with a note to the
 //! model after it that the chat leaves out.
-use crate::agent_conversation::{capped, first_text, Body, PROMPT_CHARS};
+use crate::agent_conversation::{first_text, Body};
 use crate::agent_conversation_teammate as teammate;
 use crate::prompt_origin::{PromptOrigin, Via};
 use serde_json::Value;
@@ -37,12 +37,12 @@ pub(crate) fn by_claude() -> PromptOrigin {
 /// What a user record passes on to the agent, as prompts of its own, when it's
 /// one of those.
 pub(crate) fn prompts(content: &Value) -> Option<Vec<Body>> {
-    let prompts = passed(content)?.into_iter().map(|said| Body::Prompt {
-        text: capped(&said.text, PROMPT_CHARS),
-        images: 0,
-        turn: None,
-        origin: said.by_claude.then(by_claude),
-        checkpoint: None,
+    let prompts = passed(content)?.into_iter().map(|said| {
+        let mut body = Body::asked(&said.text, 0);
+        if let Body::Prompt { origin, .. } = &mut body {
+            *origin = said.by_claude.then(by_claude);
+        }
+        body
     });
     Some(prompts.collect())
 }

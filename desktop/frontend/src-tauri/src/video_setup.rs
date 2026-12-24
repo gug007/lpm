@@ -14,8 +14,15 @@ pub struct VideoSetupPart {
     pub share_with: Option<&'static str>,
 }
 
-#[cfg(not(target_os = "macos"))]
 pub(crate) const NOT_MAC: &str = "Videos record on a Mac";
+
+/// Whether a video can be made here now.
+pub(crate) fn is_set_up() -> bool {
+    #[cfg(target_os = "macos")]
+    return mac::check().iter().all(|part| part.ready);
+    #[cfg(not(target_os = "macos"))]
+    return false;
+}
 
 #[tauri::command]
 pub async fn video_setup_check() -> Result<Vec<VideoSetupPart>, String> {

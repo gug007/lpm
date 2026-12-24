@@ -62,6 +62,41 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertNil(ConversationAsk.stepAsked([mcp], asks("Auto mode is off", notice: true)))
     }
 
+    func testTheCardsStepIsNoneForWhatAHelperAsksWhateverTheAgentItselfIsRunning() {
+        let create = asks("Do you want to create prices.js?", "Create file · from the general-purpose agent", "src/prices.js")
+        XCTAssertNil(ConversationAsk.stepAsked([run("a", "sleep 45")], create))
+        let build = asks("Do you want to proceed?", "Bash command · from the code-reviewer agent", "npm run build -- --all")
+        XCTAssertNil(ConversationAsk.stepAsked([run("b", "npm run build")], build))
+    }
+
+    func testTheCardsStepIsNeverACommandOrAFileTheQuestionDoesntName() {
+        XCTAssertNil(ConversationAsk.stepAsked([run("a", "sleep 45")], asks("Do you want to create prices.js?")))
+        XCTAssertNil(ConversationAsk.stepAsked([run("a", "sleep 45")], asks("Do you want to proceed?", "Tool use", "save_note")))
+        let search = tool("s", what: "read", verb: "Searching", subject: "total")
+        let edit = tool("e", subject: "cart.js", with: ["path": "/repo/src/cart.js"])
+        let change = asks("Do you want to make this edit to cart.js?", "Edit file", "src/cart.js", "1 +  return total;")
+        XCTAssertEqual(ConversationAsk.stepAsked([search, edit], change)?.id, "e")
+        XCTAssertNil(ConversationAsk.stepAsked([search], change))
+    }
+
+    func testTheCardsStepIsTheClosestOfSeveralAlikeNotTheFirst() {
+        let pages = [tool("a", what: "read", verb: "Fetching", subject: "https://example.com/docs"),
+                     tool("b", what: "read", verb: "Fetching", subject: "https://example.com/docs/private")]
+        let asked = { ConversationAsk.stepAsked(pages, self.asks("Do you want to allow Claude to fetch this content?", $0))?.id }
+        XCTAssertEqual(asked("url: https://example.com/docs/private"), "b")
+        XCTAssertEqual(asked("url: https://example.com/docs"), "a")
+        let start = "cd /repo/packages/" + String(repeating: "storefront-", count: 6) + " && npm run "
+        XCTAssertEqual(ConversationAsk.stepAsked([run("a", start + "lint"), run("b", start + "publish")],
+                                                 asks("Do you want to proceed?", start + "publish"))?.id, "b")
+    }
+
+    func testKnowsALongCommandByItsEndOnceItsStartIsFoldedAway() {
+        let long = "node -e \"" + String(repeating: "console.log(1);", count: 20) + "\" && npm run publish -- --tag=" + String(repeating: "x", count: 50)
+        var folded = asks("Do you want to proceed?", String(long.suffix(90)))
+        folded.folded = 12
+        XCTAssertEqual(ConversationAsk.stepAsked([run("a", long)], folded)?.id, "a")
+    }
+
     func testTheCardsStepIsNoneForTheAgentsOwnQuestionOrASubagent() {
         let asking = tool("q", what: "other", verb: "Asking", subject: "Which date format?")
         XCTAssertNil(ConversationAsk.stepAsked(ConversationAsk.askedSteps([prompt("p"), asking]),

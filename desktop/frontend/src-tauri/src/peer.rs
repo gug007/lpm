@@ -205,6 +205,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     crate::keepawake_headsup::HEADS_UP_EVENT,
     // CI on a commit pushed here, shown on the Mac as this computer's.
     crate::ci_watch::RESULT_EVENT,
+    // A video of an answer in a chat here is ready, for the Mac showing the chat.
+    crate::answervideo::DONE_EVENT,
     // A pull request a Mac asked this computer to merge once its checks pass:
     // armed, merged or stopped.
     crate::pr_merge_watch::EVENT,

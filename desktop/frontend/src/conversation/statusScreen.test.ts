@@ -11,6 +11,11 @@ describe("statusWindow", () => {
     expect(showsStatus(shown!)).toBe(true);
   });
 
+  it("ends at the closing line however Claude capitalizes it", () => {
+    const shown = statusWindow([STATUS_TABS, "", ...STATUS_ROWS, "", "  ←/→ to switch · esc to close"]);
+    expect(shown).toEqual({ body: [...STATUS_ROWS, ""], end: true });
+  });
+
   it("takes the scroll marks off a window cut short", () => {
     const rows = [STATUS_TABS, "", edge(STATUS_ROWS[1], "↑"), ...STATUS_ROWS.slice(2, 5), edge(STATUS_ROWS[5], "↓")];
     expect(statusWindow(rows)).toEqual({ body: STATUS_ROWS.slice(1, 6), end: false });

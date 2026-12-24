@@ -30,6 +30,7 @@ import { useProjectWatcher } from "./hooks/useProjectWatcher";
 import { useKeyboardShortcut } from "./hooks/useKeyboardShortcut";
 import { useIsFullscreen } from "./hooks/useIsFullscreen";
 import { useAppStore } from "./store/app";
+import { useShownProjects } from "./store/shownProjects";
 import { useStartCheck } from "./store/startCheck";
 import { useTerminalTitles } from "./store/terminalTitles";
 import { useReportTerminalInUse } from "./hooks/useReportTerminalInUse";
@@ -52,7 +53,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const duplicatingNames = useAppStore((s) => s.duplicatingNames);
   const pendingDuplicates = useAppStore((s) => s.pendingDuplicates);
-  const removingNames = useAppStore((s) => s.removingNames);
+  const shown = useShownProjects();
   const theme = useResolvedTheme();
   useSystemThemeSync();
 
@@ -137,7 +138,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
       {DICTATION_AVAILABLE && <DictationShortcut />}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
-          projects={projects}
+          projects={shown}
           groups={groups}
           sidebarOrder={sidebarOrder}
           selected={projectName}
@@ -183,7 +184,6 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
           showSettings={false}
           duplicatingNames={duplicatingNames}
           pendingDuplicates={pendingDuplicates}
-          removingNames={removingNames}
         />
         <main className="flex flex-1 flex-col overflow-hidden bg-[var(--bg-primary)] px-6 pb-6">
           <MainTopBar

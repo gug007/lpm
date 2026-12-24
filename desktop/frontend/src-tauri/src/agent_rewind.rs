@@ -15,7 +15,7 @@ static SELECTED: LazyLock<Regex> =
 static OPTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
-static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯›!#]").unwrap());
+pub(crate) static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯›!#]").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
 /// How Claude shows an image or a long paste, which the conversation's prompt
 /// leaves out or holds whole.
@@ -80,7 +80,7 @@ pub(crate) fn shows_rewind(rows: &[String]) -> bool {
     under_title(rows).is_some()
 }
 
-fn input_row(rows: &[String]) -> Option<&String> {
+pub(crate) fn input_row(rows: &[String]) -> Option<&String> {
     let rules: Vec<usize> = (0..rows.len())
         .filter(|&i| RULE.is_match(&rows[i]) || NAMED_RULE.is_match(&rows[i]))
         .collect();

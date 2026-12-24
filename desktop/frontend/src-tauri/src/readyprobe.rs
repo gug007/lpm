@@ -97,6 +97,21 @@ fn remote_passes(on_host: impl FnOnce(&str) -> Command, script: &str) -> bool {
         .is_some_and(|out| String::from_utf8_lossy(&out).contains(PASSED))
 }
 
+/// Waits until nothing listens on a port a test just let go of: a child process
+/// another test is starting holds a copy of the listener until it execs.
+#[cfg(test)]
+pub(crate) fn wait_closed(port: u16) {
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_ok() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "port {port} is still listened on"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

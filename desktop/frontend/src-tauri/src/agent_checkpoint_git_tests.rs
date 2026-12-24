@@ -37,7 +37,7 @@ fn files_in(root: &str, commit: &str) -> Vec<String> {
 }
 
 fn undo(root: &str, repo: &Repo, from: &Snap, to: &Snap, check: bool) -> Result<(), String> {
-    let patch = patch(root, &from.commit, &to.commit).unwrap();
+    let patch = patch(root, &from.commit, &to.commit, &[]).unwrap();
     apply(root, repo, &patch, check)
 }
 

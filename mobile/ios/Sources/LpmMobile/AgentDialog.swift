@@ -93,6 +93,9 @@ struct AgentDialog: Equatable {
     var note: String? = nil
     /// How many rows of its start the terminal has no room to draw; 0 for none.
     var folded = 0
+    /// Asked beside the agent's message box, which still takes messages: Claude's
+    /// sandbox, whether to let a command reach a site or a folder.
+    var aside = false
 
     /// The boxes Tab opens on its answers that `amends`, in their order.
     func amendBoxes(agent: String) -> [AgentDialogOption] {
@@ -147,6 +150,7 @@ extension AgentDialog {
         preview = o["preview"] as? [String]
         note = o["note"] as? String
         folded = o["folded"] as? Int ?? 0
+        aside = o["aside"] as? Bool ?? false
     }
 }
 

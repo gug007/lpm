@@ -55,4 +55,6 @@ export const CODEX_LONG_WORD = [
   "  2. Yes, always run /work/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "     aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "  3. No, and tell Codex what to do differently (esc)",
+  "",
+  "  Press enter to confirm or esc to cancel",
 ];

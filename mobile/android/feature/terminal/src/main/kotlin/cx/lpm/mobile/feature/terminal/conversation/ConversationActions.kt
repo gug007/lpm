@@ -47,10 +47,14 @@ internal class ConversationActions(
     val onDontContinue: () -> Unit = {},
     /** Sends a prompt to the tab's agent; false when it couldn't go. */
     val onSend: (String) -> Boolean = { false },
+    /** Closes what the agent has open in its terminal first. */
+    val onCloseAndSend: (String) -> Boolean = { false },
     /** The agent, as a notice names it; null before it's known. */
     val agent: String? = null,
     /** Asks to go back to before a prompt; null unless Claude Code is between turns. */
     val onRewind: ((ConversationItem) -> Unit)? = null,
+    /** The rest of a prompt too long for the list, as read so far; null for any other. */
+    val cut: (ConversationItem) -> CutPrompt? = { null },
     /**
      * Undoes a finished turn from the files lpm saved before it, or while `held`, the agent
      * at work, says to wait; null where the Mac can't.

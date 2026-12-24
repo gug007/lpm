@@ -27,9 +27,13 @@ export function useChatFind(
     () => ({
       hold: (y?: number) => place.current?.hold(y),
       letGo: () => place.current?.letGo(),
-      moved: leaveEnd,
+      // Told where it is, the list doesn't go back as it measures rows just drawn.
+      moved: () => {
+        if (scroller.current) place.current?.toOffset(scroller.current.scrollTop);
+        leaveEnd();
+      },
     }),
-    [place, leaveEnd],
+    [scroller, place, leaveEnd],
   );
   const find = useConversationFind(scroller, rows, findPlace);
   const [focusKey, setFocusKey] = useState(0);

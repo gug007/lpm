@@ -239,6 +239,7 @@ sealed interface Inbound {
     ) : Inbound
 
     data class Control(val id: String, val owner: ControlOwner?) : Inbound
+    data class Size(val id: String, val cols: Int, val rows: Int) : Inbound
 
     // `off` is the byte-stream position after this chunk, so the phone can tell a
     // chunk a seed already covered from one that follows a dropped frame.

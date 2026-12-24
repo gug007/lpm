@@ -83,21 +83,20 @@ mod tests {
         (listener, format!("http://localhost:{port}/orders"))
     }
 
+    // Port 1 where nothing is to answer, as in `readyprobe`: a port a listener just
+    // let go of can keep accepting for a moment.
     #[test]
     fn a_server_is_down_only_while_nothing_listens() {
-        let (listener, url) = listener();
-        assert!(!local_server_down(url.clone(), false));
-        drop(listener);
-        assert!(local_server_down(url, false));
+        let (_listener, url) = listener();
+        assert!(!local_server_down(url, false));
+        assert!(local_server_down("http://localhost:1/orders".into(), false));
     }
 
     #[test]
     fn a_server_on_one_address_is_enough() {
         let (server, _) = listener();
         let up = server.local_addr().unwrap();
-        let (gone, _) = listener();
-        let down = gone.local_addr().unwrap();
-        drop(gone);
+        let down = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
         assert!(!all_refuse(vec![down, up], false));
         assert!(!all_refuse(vec![up, down], false));
         assert!(all_refuse(vec![down], false));

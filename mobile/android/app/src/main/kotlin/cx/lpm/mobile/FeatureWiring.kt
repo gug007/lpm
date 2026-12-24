@@ -21,6 +21,7 @@ import cx.lpm.mobile.feature.connection.ConnectionStatusBarRoute
 import cx.lpm.mobile.feature.connection.IssueCardRoute
 import cx.lpm.mobile.feature.connection.TailnetSettingsPage
 import cx.lpm.mobile.feature.connection.TerminalConnectionBannerRoute
+import cx.lpm.mobile.feature.files.preview.MacVideo
 import cx.lpm.mobile.feature.git.GitSlots
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeIndicatorRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeMenuRoute
@@ -159,6 +160,9 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
     },
     messageReading = { sourceId, title, subtitle, markdown, session ->
         rememberMessageReading(sourceId, title, subtitle, markdown, session)
+    },
+    videoPlayer = { session, project, path, playback, modifier, still ->
+        MacVideo(session, project, path, playback, modifier, still = still)
     },
     speechBar = { background -> SpeechBarRoute(background = background) },
     readingFollow = { rememberReadingFollow() }

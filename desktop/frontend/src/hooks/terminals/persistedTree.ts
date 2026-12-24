@@ -232,6 +232,7 @@ async function reifyTree(
           resumeCmd: t.resumeCmd,
           agentEnded: t.agentEnded || (!adopted && leftToItsShell(t)),
           agentReports: adopted && t.agentReports,
+          agentSession: adopted ? t.agentSession : undefined,
           actionName: t.actionName,
           shell: t.shell,
           cwd: t.cwd,
@@ -320,6 +321,7 @@ export function treeToPersisted(node: PaneNode): PersistedPaneNode {
         .map((t) => ({
           label: t.label,
           ...(isPeerMarked(t.id) || t.peerAdopted ? { id: t.id } : { keptId: t.id }),
+          ...(t.agentSession ? { agentSession: t.agentSession } : {}),
           ...(t.fromHost ? { fromHost: true } : {}),
           ...(t.peerAdopted && t.restoreHere ? { restoreHere: true } : {}),
           ...(t.sessionTitle ? { sessionTitle: t.sessionTitle } : {}),

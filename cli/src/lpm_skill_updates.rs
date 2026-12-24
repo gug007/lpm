@@ -6,7 +6,7 @@
 use crate::config::Ctx;
 use crate::error::RunError;
 use crate::lpm_commands::bare;
-use crate::lpm_commands_lists::{render_columns, request_within};
+use crate::lpm_commands_lists::{render_columns, request, request_within};
 use crate::util::print_json;
 use clap::Args;
 use serde::Deserialize;
@@ -119,6 +119,13 @@ fn ask(ctx: &Ctx, force: bool) -> Result<(Value, Updates), RunError> {
 
 pub fn share(ctx: &Ctx, args: ShareArgs) -> Result<(), RunError> {
     let name = bare(&args.name).to_string();
+    let lists = request(ctx, "list", "", Value::Null)?;
+    let others = lists["global"]["others"].as_array();
+    if !others.is_some_and(|o| o.iter().any(|o| o["name"] == name.as_str())) {
+        return Err(RunError::NotFound(format!(
+            "no global skill made outside lpm is called /{name}; `lpm skills list --global --json` has them under \"others\""
+        )));
+    }
     let reply = request_within(ctx, "share", "", json!({ "name": name, "shared": !args.off }), CHECK_REPLY)?;
     let others = reply["global"]["others"].as_array().cloned().unwrap_or_default();
     let now = others.iter().find(|o| o["name"] == name.as_str()).and_then(|o| o["shared"].as_bool());

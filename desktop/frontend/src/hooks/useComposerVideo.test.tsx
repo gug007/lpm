@@ -6,10 +6,10 @@ import { useAnswerMode } from "../store/answerMode";
 import { useComposerVideo } from "./useComposerVideo";
 
 const host = vi.hoisted(() => ({ isMac: true }));
-const setup = vi.hoisted(() => ({ ready: true, asked: [] as string[] }));
+const setup = vi.hoisted(() => ({ ready: true, asked: 0 }));
 vi.mock("../store/videoSetup", () => ({
-  ensureVideoReady: async (terminalId: string) => {
-    setup.asked.push(terminalId);
+  ensureVideoReady: async () => {
+    setup.asked += 1;
     return setup.ready;
   },
 }));
@@ -45,7 +45,7 @@ function render(props: Partial<Input> = {}) {
 beforeEach(() => {
   host.isMac = true;
   setup.ready = true;
-  setup.asked = [];
+  setup.asked = 0;
   cwd = `/work/${++folders}`;
   useAnswerMode.setState({ modes: {} });
   container = document.createElement("div");
@@ -76,11 +76,11 @@ describe("useComposerVideo", () => {
   it("checks the setup before turning on on this Mac, and turns on once it's ready", async () => {
     render({ listed: false, local: true });
     await act(async () => video.toggle());
-    expect(setup.asked).toEqual(["t1"]);
+    expect(setup.asked).toBe(1);
     expect(mode()).toBe("video");
     act(() => video.toggle());
     expect(mode()).toBeUndefined();
-    expect(setup.asked).toEqual(["t1"]);
+    expect(setup.asked).toBe(1);
   });
 
   it("stays off while the setup window is up", async () => {

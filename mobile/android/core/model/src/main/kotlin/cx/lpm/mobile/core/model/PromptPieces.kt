@@ -108,6 +108,24 @@ object PromptPieces {
         return match.value.takeIf { end == text.length || text[end].isWhitespace() }
     }
 
+    /**
+     * The start of a prompt too long for the list, with the fence it was cut inside closed,
+     * so it's drawn as that block until the rest is read; null when it was cut in the words.
+     */
+    fun closeCut(text: String): String? {
+        val start = text.dropLast(1)
+        var open: String? = null
+        for (line in start.split("\n")) {
+            val mark = open
+            open = when {
+                mark == null -> CODE_FENCE.matchEntire(line)?.groupValues?.get(1)
+                closes(line, mark) -> null
+                else -> mark
+            }
+        }
+        return open?.let { "$start\n$it" }
+    }
+
     private class Captured(val prefix: String, val chip: PromptChip, val end: Int)
 
     /**
@@ -176,15 +194,16 @@ object PromptPieces {
     private fun fenced(lines: List<String>, i: Int): Pair<PromptPiece, Int>? {
         val open = CODE_FENCE.matchEntire(lines[i]) ?: return null
         val mark = open.groupValues[1]
-        fun closes(line: String): Boolean {
-            val rest = line.trimStart(' ')
-            if (line.length - rest.length > 3) return false
-            val run = rest.takeWhile { it == mark.first() }
-            return run.length >= mark.length && rest.drop(run.length).all(Char::isWhitespace)
-        }
-        val close = (i + 1 until lines.size).firstOrNull { closes(lines[it]) } ?: return null
+        val close = (i + 1 until lines.size).firstOrNull { closes(lines[it], mark) } ?: return null
         val language = open.groupValues[2].trim().split(" ").first()
         return PromptPiece.Code(language, lines.subList(i + 1, close).joinToString("\n")) to close
+    }
+
+    private fun closes(line: String, mark: String): Boolean {
+        val rest = line.trimStart(' ')
+        if (line.length - rest.length > 3) return false
+        val run = rest.takeWhile { it == mark.first() }
+        return run.length >= mark.length && rest.drop(run.length).all(Char::isWhitespace)
     }
 
     /** Words between the other pieces: runs of quoted lines come apart from the rest. */

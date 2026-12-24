@@ -3,8 +3,9 @@
 //! no active agents", which `list_status` alone cannot.
 
 use crate::config::{self, Ctx};
+use crate::control;
 use crate::error::{resolve_status_target, RunError};
-use crate::statussock::{self, StatusEntry};
+use crate::statussock::{self, Reach, StatusEntry};
 use crate::style::{status_value, Style};
 use crate::util::{now_millis, print_json, relative};
 use serde_json::{json, Value};
@@ -15,13 +16,17 @@ use std::io::IsTerminal;
 const PAUSED: &str = "Paused";
 
 pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunError> {
-    if !statussock::ping(&ctx.socket_path()) {
-        if as_json {
-            print_json(&json!({ "appReachable": false, "projects": [] }));
-        } else {
-            println!("lpm app is not running — no live status.");
+    match statussock::reach(&ctx.socket_path(), statussock::REQUEST_TIMEOUT) {
+        Reach::Up => {}
+        Reach::Silent => return Err(control::app_silent()),
+        Reach::Down => {
+            if as_json {
+                print_json(&json!({ "appReachable": false, "projects": [] }));
+            } else {
+                println!("lpm app is not running — no live status.");
+            }
+            return Ok(());
         }
-        return Ok(());
     }
 
     let window = statussock::window_ready(&ctx.socket_path());
@@ -37,7 +42,8 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
 
     let mut groups: Vec<(String, Vec<StatusEntry>)> = Vec::new();
     for name in &requested {
-        let entries = statussock::list_status(&ctx.socket_path(), name).unwrap_or_default();
+        let entries = statussock::list_status(&ctx.socket_path(), name)
+            .ok_or_else(control::app_silent)?;
         if entries.is_empty() && !single {
             continue;
         }

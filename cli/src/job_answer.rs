@@ -99,7 +99,23 @@ pub(crate) fn answers_from_flags(
             "this question has several parts — answer them with --answers '{\"<id>\": ...}'".into(),
         ));
     };
+    check_fits(only, &given)?;
     Ok(Some(json!({ value_text(only, "id"): given })))
+}
+
+/// Whether the question takes the kind of answer given: a yes to one that asks
+/// for text would reach the run as the word "true".
+fn check_fits(question: &Value, given: &Value) -> Result<(), RunError> {
+    let wrong = |how: &str| {
+        let text = value_text(question, "text");
+        Err(RunError::NotFound(format!("answer {text:?} with {how}")))
+    };
+    match (value_text(question, "type"), given) {
+        ("confirm", Value::Array(_)) => wrong("--yes or --no"),
+        ("choice", Value::Bool(_)) => wrong("--pick"),
+        ("text", Value::Bool(_) | Value::Array(_)) => wrong("--text"),
+        _ => Ok(()),
+    }
 }
 
 pub(crate) fn describe(ask: &Value) -> String {
@@ -217,6 +233,21 @@ mod tests {
             answers_from_flags(&one("text"), &parse(&["nightly"])).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn an_answer_of_the_wrong_kind_is_refused_before_it_is_sent() {
+        for (kind, given, how) in [
+            ("text", vec!["nightly", "--yes"], "--text"),
+            ("text", vec!["nightly", "--pick", "a"], "--text"),
+            ("choice", vec!["nightly", "--no"], "--pick"),
+            ("confirm", vec!["nightly", "--pick", "a"], "--yes or --no"),
+        ] {
+            let error = answers_from_flags(&one(kind), &parse(&given)).unwrap_err();
+            assert_eq!(error.code(), 2);
+            assert!(error.message().ends_with(how), "{}", error.message());
+        }
+        assert!(answers_from_flags(&one("choice"), &parse(&["nightly", "--text", "a"])).is_ok());
     }
 
     #[test]

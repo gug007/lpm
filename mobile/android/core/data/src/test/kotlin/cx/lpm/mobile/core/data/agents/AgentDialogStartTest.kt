@@ -74,6 +74,28 @@ class AgentDialogStartTest {
     }
 
     @Test
+    fun `a question asked beside the message box holds no message`() = runTest {
+        val (socket, store) = ready()
+        val follow = launch { store.followStart("api", "t-1") }
+        settle()
+        assertEquals(true, socket.sentOf("agentDialog").single().bool("aside"))
+        socket.shows(trust)
+        settle()
+        assertEquals("d-1", store.asksBeforeStart("t-1")?.dialog?.id)
+
+        socket.shows(
+            """{"id":"d-2","question":"Allow example.org in the sandbox?","details":[],""" +
+                """"aside":true,"options":[""" +
+                """{"key":"1","label":"This session","description":"","typed":false},""" +
+                """{"key":"2","label":"Deny","description":"","typed":false}]}"""
+        )
+        settle()
+        assertEquals("d-2", store.state.value.read("t-1", "")?.dialog?.id)
+        assertNull(store.asksBeforeStart("t-1"))
+        follow.cancel()
+    }
+
+    @Test
     fun `the question is picked with start in place of a report`() = runTest {
         val (socket, store) = ready()
         socket.shows(trust)

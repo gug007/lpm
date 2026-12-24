@@ -115,6 +115,12 @@ export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whol
 export function AgentConversationPage(projectName, provider, sessionId, before, agent, until) {
   return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent, until });
 }
+export function AnswerVideoRemove(projectName, provider, sessionId, id) {
+  return invoke("answer_video_remove", { projectName, provider, sessionId, id });
+}
+export function AnswerVideoStart(projectName, provider, sessionId, item, depth) {
+  return invoke("answer_video_start", { projectName, provider, sessionId, item, depth });
+}
 export function AgentConversationPin(projectName, provider, sessionId, item, at, text) {
   return invoke("agent_conversation_pin", { projectName, provider, sessionId, item, at, text });
 }

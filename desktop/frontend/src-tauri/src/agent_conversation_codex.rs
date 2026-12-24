@@ -4,7 +4,7 @@
 //! from the traffic itself.
 use crate::agent_conversation::{
     capped, list, str_of, AgentRun, Body, Item, NoticeKind, ToolCall, ToolState, What,
-    PROMPT_CHARS, TEXT_CHARS,
+    TEXT_CHARS,
 };
 use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_claude::without_image_marks;
@@ -99,14 +99,9 @@ impl CodexParser {
         let id = item_id(payload, item);
         match str_of(item, "type") {
             "UserMessage" => {
-                let text = texts(item).join("\n\n");
-                let images = list(item, "content").filter(|b| is_image(b)).count();
-                let text = match images {
-                    0 => text,
-                    _ => without_image_marks(&text),
-                };
+                let (text, images) = asked(item);
                 if !text.is_empty() || images > 0 {
-                    self.push(id, at, prompt(&text, images));
+                    self.push(id, at, Body::asked(&text, images));
                     self.turn.started(self.items.len() - 1);
                 }
             }
@@ -172,7 +167,7 @@ impl CodexParser {
         let run = Body::Tool(command_run(item));
         if str_of(item, "source") == "user_shell" {
             let to = at.map_or(self.items.len(), |at| place_by_time(&self.items, at));
-            let typed = prompt(&format!("! {}", script(item)), 0);
+            let typed = Body::asked(&format!("! {}", script(item)), 0);
             self.insert(to, format!("{id}#typed"), at, typed);
             return self.insert(to + 1, id, at, run);
         }
@@ -204,7 +199,7 @@ impl CodexParser {
         }
         if let Some(to) = compacted_by_hand(&self.items, turn) {
             let began = self.items[to].at;
-            self.insert(to, format!("{turn}:compact"), began, prompt("/compact", 0));
+            self.insert(to, format!("{turn}:compact"), began, Body::asked("/compact", 0));
         }
     }
 
@@ -215,7 +210,7 @@ impl CodexParser {
         let text = texts(payload).join("\n\n");
         let id = self.untyped_id(str_of(record, "timestamp"));
         let body = match str_of(payload, "role") {
-            "user" if !injected(&text) => prompt(&text, 0),
+            "user" if !injected(&text) => Body::asked(&text, 0),
             "assistant" if !text.trim().is_empty() => Body::Text {
                 text: capped(text.trim(), TEXT_CHARS),
                 media: Vec::new(),
@@ -274,13 +269,13 @@ impl CodexParser {
     }
 }
 
-fn prompt(text: &str, images: usize) -> Body {
-    Body::Prompt {
-        text: capped(text, PROMPT_CHARS),
-        images,
-        turn: None,
-        origin: None,
-        checkpoint: None,
+/// What the person asked in a "UserMessage", however long, and how many pictures
+/// came with it.
+pub(crate) fn asked(item: &Value) -> (String, usize) {
+    let text = texts(item).join("\n\n");
+    match list(item, "content").filter(|b| is_image(b)).count() {
+        0 => (text, 0),
+        images => (without_image_marks(&text), images),
     }
 }
 

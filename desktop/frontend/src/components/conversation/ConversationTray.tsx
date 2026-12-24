@@ -28,7 +28,8 @@ interface ConversationTrayProps {
 // The agents Claude sent off, on a card over the composer while any is out:
 // main's line on top, as the terminal lists it, with how many work and are
 // back at its end, then a line each, like the agents' card. A line opens that
-// agent's own chat, main's goes back, and the card folds down to one line.
+// agent's own chat, main's goes back, and the card folds down to one line. In a
+// short pane it scrolls, down to main's line, before a question under it does.
 export function ConversationTray({ agents, open, folded, mainStep, zoom, onOpen, onMain, onFold, onLeave }: ConversationTrayProps) {
   const [all, setAll] = useState(false);
   const since = traySince(agents);
@@ -63,8 +64,8 @@ export function ConversationTray({ agents, open, folded, mainStep, zoom, onOpen,
   };
 
   return (
-    <div role="group" aria-label="Agents" onKeyDown={onKeyDown} className={`${COLUMN} shrink-0 pb-1.5 pt-1`} style={{ zoom }}>
-      <div className={`@container overflow-hidden rounded-xl py-[3px] ${SURFACE}`}>
+    <div role="group" aria-label="Agents" onKeyDown={onKeyDown} className={`${COLUMN} flex min-h-10 shrink-[9999] flex-col pb-1.5 pt-1`} style={{ zoom }}>
+      <div className={`@container min-h-0 overflow-y-auto rounded-xl py-[3px] ${SURFACE}`}>
         {folded ? (
           <ConversationTrayFold
             agents={agents}

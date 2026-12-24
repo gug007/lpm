@@ -6,7 +6,8 @@ import Foundation
 /// it answers the question's text box instead, or with none, stays in the message
 /// box. The desktop's TerminalComposer send().
 enum AskReply: Equatable {
-    /// It goes out as a prompt: no question is known, or the Mac writes no answers.
+    /// It goes out as a prompt: no question is known, the one asked leaves the agent
+    /// taking messages, or the Mac writes no answers.
     case prompt
     /// It is the answer of the question's text box.
     case answer(AskAnswerTarget)
@@ -20,7 +21,7 @@ enum AskReply: Equatable {
     /// `read` is the question the agent waits on, as last read off its screen;
     /// `writes`, whether the Mac writes answers in a question's text box.
     init(_ read: AgentDialogRead?, agent: String, writes: Bool) {
-        guard writes, let read, let dialog = read.dialog else {
+        guard writes, let read, let dialog = read.dialog, !dialog.aside else {
             self = .prompt
             return
         }

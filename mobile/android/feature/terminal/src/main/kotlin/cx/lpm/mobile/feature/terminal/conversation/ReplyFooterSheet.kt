@@ -37,18 +37,16 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * Which buttons and details sit under a turn's reply, opened from its More menu as the
  * desktop's footer panel is. Every switch reaches every conversation's replies.
- * [canRead]: reading aloud is on, so replies have the button to show; [canPin]: the Mac
- * keeps pins, so they have that one; [samples] are this reply's own details, said beside
+ * [offers] are the buttons this reply can have; [samples] are its own details, said beside
  * their switches.
  */
 @Composable
 internal fun ReplyFooterSheet(
     footer: ReplyFooter,
     onChange: (ReplyFooter) -> Unit,
-    canRead: Boolean,
+    offers: Set<ReplyFooterItem>,
     samples: Map<ReplyFooterItem, String>,
-    onDismiss: () -> Unit,
-    canPin: Boolean = false
+    onDismiss: () -> Unit
 ) {
     val sheet = rememberModalSheetState(medium = true)
     ModalSheet(onDismissRequest = onDismiss, state = sheet) {
@@ -68,10 +66,7 @@ internal fun ReplyFooterSheet(
                     headerStyle = ListHeaderStyle.Title
                 ) {
                     ReplyFooterItem.buttons
-                        .filter {
-                            (it != ReplyFooterItem.READ || canRead) &&
-                                (it != ReplyFooterItem.PIN || canPin)
-                        }
+                        .filter { it in offers }
                         .forEach { FooterSwitch(it, footer, onChange) }
                     AlwaysShownRow()
                 }

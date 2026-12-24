@@ -309,6 +309,38 @@ fn ignores_a_numbered_message_the_user_just_sent() {
 }
 
 #[test]
+fn ignores_a_numbered_list_typed_in_claudes_own_box() {
+    let rule = "─".repeat(100);
+    let named = format!("{} Cart rounding ──", "─".repeat(80));
+    for over in [&rule, &named] {
+        let typed = [
+            "✻ Worked for 0s · done 2:43 AM",
+            "",
+            over,
+            "❯ 1. Fix the rounding",
+            "  2. Add a test for it",
+            &rule,
+            "  ⏵⏵ accept edits on (shift+tab to cycle)",
+        ];
+        assert!(parse(&typed, COLS).is_none());
+    }
+}
+
+#[test]
+fn ignores_a_numbered_list_typed_in_codexs_own_box() {
+    let typed = [
+        "• The cart and the server agree.",
+        "",
+        "",
+        "› 1. Fix the rounding",
+        "  2. Add a test for it",
+        "",
+        "  GPT-6.3 Astra medium · ~/storefront · say hi",
+    ];
+    assert!(parse(&typed, COLS).is_none());
+}
+
+#[test]
 fn reads_codexs_question_form_with_its_notes_open() {
     let dialog = parse(CODEX_NOTES, COLS).unwrap();
     assert_eq!(dialog.question, "Which color do you prefer?");

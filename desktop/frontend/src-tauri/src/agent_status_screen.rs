@@ -32,7 +32,7 @@ pub(crate) struct StatusWindow {
 
 static TABS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:Settings\s+)?Status\s{2,}Config\s{2,}Usage\b").unwrap());
-static CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Esc to close\s*$").unwrap());
+static CLOSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)Esc to close\s*$").unwrap());
 static SCROLLS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+[↑↓]\s*$").unwrap());
 static LABELED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^ {2}(\S[^:]*?):( {2,})(\S.*)$").unwrap());
@@ -54,6 +54,14 @@ pub(crate) fn window(rows: &[String]) -> Option<StatusWindow> {
 /// Whether the window shows the Status tab's rows yet.
 pub(crate) fn shows_status(window: &StatusWindow) -> bool {
     window.body.iter().any(|row| LABELED.is_match(row))
+}
+
+/// Whether it shows what Claude found wrong with its own setup.
+pub(crate) fn shows_diagnostics(window: &StatusWindow) -> bool {
+    window
+        .body
+        .iter()
+        .any(|row| row.trim_start().starts_with("System diagnostics"))
 }
 
 /// What `next` shows below `last`, the window before it scrolled.

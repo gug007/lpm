@@ -79,7 +79,7 @@ The command validates the entry before saving it and exits 2 if anything is wron
 
 - `--days` holds weekday names, dates of the month, or calendar dates; don't mix them.
 - `--until`, `--times`, and `--pick-days` go with `--at`. With `--every`, `--at` and `--until` form a daily window, and `--days` can only be weekdays.
-- `--cron` and `--manual` stand alone. A cron line's runs must be at least 5 minutes apart.
+- `--cron` and `--manual` stand alone. A cron line's runs must be at least 5 minutes apart; one that isn't valid or can never run is refused, and nothing is saved.
 
 ### When something happens
 

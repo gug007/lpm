@@ -11,7 +11,7 @@ vi.mock("./components/InteractivePane", () => ({
   interactivePaneOutputAt: () => pane.at,
 }));
 vi.mock("./components/terminal/screenDialog", () => ({ screenDialog: () => parseAgentDialog(pane.rows, 80) }));
-vi.mock("./conversation/agentScreen", () => ({ screenRows: () => pane.rows }));
+vi.mock("./conversation/agentScreen", () => ({ screenRows: () => pane.rows, screenCols: () => 80 }));
 vi.mock("./components/terminal/unfoldDialog", () => ({ unfoldDialog: pane.unfold }));
 vi.mock("./terminal-io", () => ({ sendTerminalInput: vi.fn() }));
 

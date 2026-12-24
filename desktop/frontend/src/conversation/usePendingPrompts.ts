@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAgentStarting } from "../agentStarting";
+import { useDelivering } from "../components/terminal/deliveries";
 import { runsAsShell } from "../composerShell";
 import { Kept } from "./kept";
 import type { ConversationList } from "./list";
@@ -45,11 +47,18 @@ export function usePendingPrompts(
   liveRef.current = live;
   const known = useRef<string | null | undefined>(left.get(chat)?.known);
   const idleSince = useRef(Date.now());
+  // What's sent while the agent starts goes out once it's up, and Claude takes its
+  // Enter once it has loaded.
+  const starting = useAgentStarting(terminalId);
+  const delivering = useDelivering(terminalId);
+  const underWay = starting || delivering;
 
   useEffect(
     () =>
       onPromptSent(terminalId, (sent, stay) => {
-        const queued = liveRef.current && listRef.current.items.length > 0;
+        // Codex runs a command at once, even while it's at work.
+        const runsNow = provider === "codex" && isCommand(sent);
+        const queued = liveRef.current && listRef.current.items.length > 0 && !runsNow;
         const shell = runsAsShell(provider, sent.text);
         setPending((was) => [
           ...was,
@@ -78,13 +87,13 @@ export function usePendingPrompts(
 
   useEffect(() => {
     if (!live) idleSince.current = Date.now();
-  }, [live, active]);
+  }, [live, active, underWay]);
 
   useEffect(() => {
     // Only the screen tells what became of some commands, and it's read while the chat shows.
     const judged = (prompt: PendingPrompt) => !prompt.failed && !prompt.panel && !prompt.shell && (active || !panels || !isCommand(prompt));
     const waiting = pending.filter(judged);
-    if (live || waiting.length === 0) return;
+    if (live || underWay || waiting.length === 0) return;
     const due = (prompt: PendingPrompt) => Math.max(prompt.at, idleSince.current) + LAPSE_MS;
     const wait = Math.max(0, Math.min(...waiting.map(due)) - Date.now());
     const timer = setTimeout(
@@ -97,7 +106,7 @@ export function usePendingPrompts(
       wait,
     );
     return () => clearTimeout(timer);
-  }, [live, active, panels, pending]);
+  }, [live, underWay, active, panels, pending]);
 
   useCommandPanel(terminalId, pending, setPending, active ? panels : null);
 

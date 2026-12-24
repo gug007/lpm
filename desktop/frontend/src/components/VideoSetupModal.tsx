@@ -44,7 +44,8 @@ export function VideoSetupModal() {
         <div className="min-w-0 pt-0.5">
           <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">Set up video answers</h3>
           <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
-            A one-time setup on this Mac. After it, any prompt can come back as a narrated video.
+            A one-time setup on this Mac. After it, any prompt can come back as a narrated video, and any answer can be
+            explained in one.
           </p>
         </div>
       </div>

@@ -18,11 +18,13 @@ vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn(), EventsOn: (
 vi.mock("../../../bridge/commands", async (original) => ({
   ...(await original<object>()),
   AgentConversationImage: () => new Promise(() => {}),
+  AgentConversationDetail: (...args: unknown[]) => readDetail(...args),
 }));
 vi.mock("../MessageCodeBlock", () => ({
   MessageCodeBlock: ({ code, lang }: { code: string; lang: string }) => <pre data-lang={lang}>{code}</pre>,
 }));
 
+const readDetail = vi.hoisted(() => vi.fn());
 let container: HTMLDivElement;
 let root: Root;
 let scope: ConversationScope;
@@ -90,6 +92,25 @@ describe("a sent prompt", () => {
     expect(container.textContent).not.toContain("GET /api 500");
     act(() => chip?.click());
     expect(document.body.querySelector("[role='dialog']")).not.toBeNull();
+  });
+
+  it("draws a block it was cut inside as its chip, once with all of it", async () => {
+    const whole = `Why?\n${fencedBlock("api service logs", "GET /api 500\nGET /api 200")}`;
+    readDetail.mockResolvedValue({ ok: true, item: "p1", parts: [{ style: "markdown", text: whole }] });
+    show(<ConversationPrompt item={asked(`${whole.slice(0, whole.indexOf("200"))}…`, { cut: true, id: "logs" })} />);
+    const chip = () => container.querySelector<HTMLElement>("button[aria-haspopup='dialog']");
+    expect(chip()?.textContent).toContain("api");
+    expect(container.textContent).not.toContain("GET /api 500");
+    await act(async () => {});
+    expect(readDetail).toHaveBeenCalledWith("app", "claude", "s", "logs", undefined);
+    act(() => chip()?.click());
+    expect(document.body.querySelector("[role='dialog']")?.textContent).toContain("GET /api 200");
+  });
+
+  it("leaves one cut in its words until it's opened", () => {
+    readDetail.mockClear();
+    show(<ConversationPrompt item={asked("A long story about the shop…", { cut: true, id: "story" })} />);
+    expect(readDetail).not.toHaveBeenCalled();
   });
 
   it("reads a leading slash command in blue", () => {

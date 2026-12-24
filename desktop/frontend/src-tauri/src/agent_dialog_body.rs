@@ -2,8 +2,9 @@
 // options: the question, and the lines about it. The twin of
 // src/agentDialogBody.ts.
 use super::{
-    form, is_blank, re, unnumbered::EDGE_SLACK, ANY_RULE, GUTTER, MAX_DETAILS, SOLID_RULE,
-    TIP, TRANSCRIPT_LINE, WRAP_MARGIN,
+    form, is_blank, re,
+    wrap::{join_wrapped, row_width, wrapped, WRAP_MARGIN},
+    ANY_RULE, GUTTER, MAX_DETAILS, SOLID_RULE, TIP, TRANSCRIPT_LINE,
 };
 use regex::Regex;
 use std::sync::LazyLock;
@@ -17,15 +18,6 @@ static COUNT_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}\d+ of \d+\s*$"
 // How far up a dialog goes that has nothing drawn over it.
 const MAX_BODY_LINES: usize = 24;
 static LISTED: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[-*•]|\d{1,2}[.)])\s"));
-
-/// Whether the CLI broke `row` off `above`: its first word wouldn't have fit.
-fn wrapped(above: &str, row: &str, cols: usize) -> bool {
-    let word = row
-        .split_whitespace()
-        .next()
-        .map_or(0, |w| w.chars().count());
-    above.chars().count() + 1 + word + EDGE_SLACK > cols
-}
 
 /// The row over the dialog whose options start at `first`: the full-width rule or
 /// the "Ask" tabs Claude draws over one, over which it only says where its plan
@@ -112,36 +104,33 @@ pub(super) fn read_remarks<S: AsRef<str>>(lines: &[S], first: usize, cols: usize
             above = None;
             continue;
         }
-        let text = GUTTER.replace(row, "").trim().to_string();
         match (above, remarks.last_mut()) {
-            (Some(above), Some(last)) if wrapped(above, &text, cols) => {
-                last.push(' ');
-                last.push_str(&text);
+            (Some(above), Some(last)) if wrapped(above, row, cols) => {
+                join_wrapped(last, above, row, cols);
             }
-            _ => remarks.push(text),
+            _ => remarks.push(GUTTER.replace(row, "").trim().to_string()),
         }
         above = Some(row);
     }
     remarks
 }
 
-/// Rows of one question back into its text: a paragraph's rows joined by
-/// spaces, its paragraphs by newlines.
-pub(super) fn join_rows(rows: &[String]) -> String {
-    let mut paragraphs: Vec<Vec<&str>> = vec![Vec::new()];
+/// Rows back into the paragraphs the CLI wrapped them from.
+pub(super) fn join_rows(rows: &[String], cols: usize) -> Vec<String> {
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut above: Option<&str> = None;
     for row in rows {
-        if !row.is_empty() {
-            paragraphs.last_mut().unwrap().push(row);
-        } else if !paragraphs.last().unwrap().is_empty() {
-            paragraphs.push(Vec::new());
+        if is_blank(row) {
+            above = None;
+            continue;
         }
+        match (above, paragraphs.last_mut()) {
+            (Some(above), Some(last)) => join_wrapped(last, above, row, cols),
+            _ => paragraphs.push(GUTTER.replace(row, "").trim().to_string()),
+        }
+        above = Some(row);
     }
     paragraphs
-        .iter()
-        .filter(|p| !p.is_empty())
-        .map(|p| p.join(" "))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 /// Rows of what the agent wrote back into its lines: only a row the CLI wrapped
@@ -157,9 +146,8 @@ fn join_lines(rows: &[String], cols: usize) -> String {
             continue;
         }
         match (above, lines.last_mut()) {
-            (Some(above), Some(last)) if !LISTED.is_match(said) && wrapped(above, said, cols) => {
-                last.push(' ');
-                last.push_str(said);
+            (Some(above), Some(last)) if !LISTED.is_match(said) && wrapped(above, row, cols) => {
+                join_wrapped(last, above, row, cols);
             }
             _ if GUTTER.is_match(row) => lines.push(text.trim_end().to_string()),
             _ => lines.push(said.to_string()),
@@ -204,7 +192,7 @@ fn question_rows(body: &[String], cols: usize) -> Option<(usize, usize)> {
     }
     let end = body.iter().position(|row| row.ends_with('?'))?;
     let mut start = end;
-    while start > 0 && body[start - 1].chars().count() + WRAP_MARGIN >= cols {
+    while start > 0 && row_width(&body[start - 1]) + WRAP_MARGIN >= cols {
         start -= 1;
     }
     Some((start, end))

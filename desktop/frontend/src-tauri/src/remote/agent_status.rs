@@ -22,6 +22,9 @@ const BACKSPACE: &str = "\x7f";
 const SHOWS: Duration = Duration::from_secs(4);
 /// The panel is drawn a moment before it takes keys.
 const TAKES_KEYS: Duration = Duration::from_millis(150);
+/// What's wrong with Claude's setup is added a moment after the rest, and nothing
+/// is when all is well.
+const DIAGNOSES: Duration = Duration::from_secs(1);
 const SCROLLS: Duration = Duration::from_millis(700);
 const CLOSES: Duration = Duration::from_secs(1);
 const MAX_PAGES: usize = 40;
@@ -88,6 +91,11 @@ fn read_to_end(
 ) -> Result<Vec<String>, String> {
     let mut shown = window(SHOWS, &screen::shows_status).ok_or("Claude didn't show its status.")?;
     std::thread::sleep(TAKES_KEYS);
+    if let Some(now) = window(DIAGNOSES, &screen::shows_diagnostics)
+        .or_else(|| window(Duration::ZERO, &|_| true))
+    {
+        shown = now;
+    }
     let mut read = shown.body.clone();
     for _ in 0..MAX_PAGES {
         if shown.end {

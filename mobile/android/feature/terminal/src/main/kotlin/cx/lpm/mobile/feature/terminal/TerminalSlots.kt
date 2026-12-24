@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
@@ -11,6 +12,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
+import cx.lpm.mobile.core.ui.media.VideoPlayback
 import java.time.Instant
 
 /**
@@ -80,6 +82,20 @@ class TerminalSlots(
             markdown: String,
             session: SessionKey
         ) -> MessageReading
+    )? = null,
+    /**
+     * A video on the Mac by its path, fetched and played; `playback` follows it, and
+     * `still` shows until it's here.
+     */
+    val videoPlayer: (
+        @Composable (
+            session: SessionKey,
+            project: String,
+            path: String,
+            playback: VideoPlayback,
+            modifier: Modifier,
+            still: @Composable () -> Unit
+        ) -> Unit
     )? = null,
     /** The reader's mini player at the conversation's foot while it speaks, its band on `background`. */
     val speechBar: @Composable (background: Color) -> Unit = {},

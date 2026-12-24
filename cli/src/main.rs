@@ -34,6 +34,9 @@ mod duplicate;
 mod error;
 mod hook;
 mod job;
+#[path = "../../desktop/frontend/src-tauri/src/jobcronline.rs"]
+#[allow(dead_code)]
+mod jobcronline;
 mod job_answer;
 mod job_edit;
 mod job_event_fields;
@@ -192,7 +195,7 @@ automation reports to, and the first answer from any of them wins."
         #[arg(long, short = 'p')]
         project: Option<String>,
         /// Number of trailing lines to capture (1..=10000).
-        #[arg(long, short = 'n', default_value_t = 200)]
+        #[arg(long, short = 'n', default_value_t = 200, value_parser = clap::value_parser!(i64).range(1..=10_000))]
         lines: i64,
         /// Capture pane by index instead of by service (0-based).
         #[arg(long, conflicts_with = "service")]

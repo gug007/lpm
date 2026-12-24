@@ -76,13 +76,12 @@ const NONE: string[] = [];
 export function useSideBySideColumns(selected: string | null): string[] {
   const names = useSideBySide((s) => s.names);
   const projects = useAppStore((s) => s.projects);
-  return useMemo(
-    () =>
-      names.length < 2
-        ? NONE
-        : sideBySideColumns(names, selected, new Set(projects.map((p) => p.name))),
-    [names, selected, projects],
-  );
+  const removing = useAppStore((s) => s.removingNames);
+  return useMemo(() => {
+    if (names.length < 2) return NONE;
+    const here = projects.flatMap((p) => (removing.has(p.name) ? [] : [p.name]));
+    return sideBySideColumns(names, selected, new Set(here));
+  }, [names, selected, projects, removing]);
 }
 
 // Run in duplicates' copies. With "Open side by side", run #1's project opens

@@ -23,48 +23,53 @@ const all = (ready: boolean): VideoSetupPart[] =>
     needsHomebrew: false,
   }));
 
+const then = {
+  run: () => useAnswerMode.getState().setMode("t1", "video"),
+  says: "Next.",
+};
+
 beforeEach(() => {
   bridge.check.mockReset();
   bridge.install.mockReset();
-  useVideoSetup.setState({ parts: null, open: false, turnOnFor: null, running: false, runs: {}, errors: {} });
+  useVideoSetup.setState({ parts: null, open: false, then: null, running: false, runs: {}, errors: {} });
   useAnswerMode.setState({ modes: {} });
 });
 
 describe("ensureVideoReady", () => {
   it("lets the click through when everything is there, and stops checking", async () => {
     bridge.check.mockResolvedValue(all(true));
-    expect(await ensureVideoReady("t1")).toBe(true);
-    expect(await ensureVideoReady("t1")).toBe(true);
+    expect(await ensureVideoReady(then)).toBe(true);
+    expect(await ensureVideoReady(then)).toBe(true);
     expect(bridge.check).toHaveBeenCalledTimes(1);
     expect(useVideoSetup.getState().open).toBe(false);
   });
 
   it("opens the window for the terminal that asked when something's missing", async () => {
     bridge.check.mockResolvedValue(all(false));
-    expect(await ensureVideoReady("t1")).toBe(false);
-    expect(useVideoSetup.getState()).toMatchObject({ open: true, turnOnFor: "t1" });
+    expect(await ensureVideoReady(then)).toBe(false);
+    expect(useVideoSetup.getState()).toMatchObject({ open: true, then });
   });
 
   it("doesn't stand in the way when the Mac can't be checked", async () => {
     bridge.check.mockRejectedValue("nope");
-    expect(await ensureVideoReady("t1")).toBe(true);
+    expect(await ensureVideoReady(then)).toBe(true);
   });
 });
 
 describe("installVideoSetup", () => {
   it("installs the missing parts in order, then turns Video on where it was asked", async () => {
     bridge.check.mockResolvedValueOnce(all(false)).mockResolvedValueOnce(all(true));
-    await ensureVideoReady("t1");
+    await ensureVideoReady(then);
     bridge.install.mockResolvedValue(undefined);
     await installVideoSetup();
     expect(bridge.install.mock.calls.map(([p]) => p)).toEqual(["skill", "chromium", "voice", "xcodeTools"]);
     expect(useAnswerMode.getState().modes).toEqual({ t1: "video" });
-    expect(useVideoSetup.getState()).toMatchObject({ running: false, open: false, turnOnFor: null });
+    expect(useVideoSetup.getState()).toMatchObject({ running: false, open: false, then: null });
   });
 
   it("keeps going past a part that fails and leaves the window saying which", async () => {
     bridge.check.mockResolvedValueOnce(all(false)).mockResolvedValueOnce(all(false));
-    await ensureVideoReady("t1");
+    await ensureVideoReady(then);
     bridge.install.mockImplementation(async (p) => {
       if (p === "chromium") throw "no network";
     });

@@ -2,8 +2,10 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.UnansweredPrompt
+import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.TerminalInfo
+import kotlinx.coroutines.launch
 
 /**
  * A sent prompt the composer's text replaces, by its conversation entry, and when it was
@@ -39,8 +41,19 @@ internal fun MacSession.editPrompt(term: TerminalInfo, text: String, item: Strin
 /** A prompt Claude handed back as it stopped goes to [term]'s composer, with its pictures. */
 internal fun MacSession.takeBack(term: TerminalInfo, prompt: UnansweredPrompt) {
     val composer = store<ComposerSessions>().store(term.id, term.project, term.label)
-    composer.appendParagraph(prompt.text)
     val conversations = store<ConversationStore>()
+    val entry = conversations.state.value.lists[term.id]?.items?.firstOrNull {
+        it.id == prompt.item
+    }
+    if (entry?.cut == true) {
+        scope.launch {
+            val whole = conversations.readWholePrompt(term.id, term.project, entry)
+            if (whole == null) store<UndoTurnStore>().promptUnread(term.id)
+            composer.appendParagraph(whole ?: prompt.text)
+        }
+    } else {
+        composer.appendParagraph(prompt.text)
+    }
     val item = prompt.item ?: return
     if (!conversations.showsImages) return
     composer.addPictures(prompt.images) { conversations.imageData(term.id, term.project, item, it) }

@@ -8,6 +8,7 @@ pub(crate) mod models;
 mod plan;
 pub(crate) mod providers;
 
+use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -58,7 +59,7 @@ pub fn cmd_agent_generate(
     peer: Option<u32>,
     w: &mut impl Write,
 ) -> std::io::Result<()> {
-    let reply = run(args, app, peer, w).unwrap_or_else(|e| json!({ "ok": false, "error": e }));
+    let reply = run(args, app, peer, w).unwrap_or_else(|e| e.reply());
     writeln!(w, "{reply}")
 }
 
@@ -67,14 +68,14 @@ fn run(
     app: &AppHandle,
     peer: Option<u32>,
     w: &mut impl Write,
-) -> Result<Value, String> {
+) -> Result<Value, Refusal> {
     let (_, options) = crate::socketsrv::parse_options(args);
     let ask: Ask = options
         .get("request")
         .and_then(|r| serde_json::from_str(r).ok())
         .ok_or("usage: agent_generate --request-hex=<JSON>")?;
     let prefs = prefs(&crate::config::load_settings());
-    let mut plan = plan(&ask, &prefs)?;
+    let mut plan = plan(&ask, &prefs).map_err(Refusal::usage)?;
     let provider = plan.model.provider;
     let who = crate::agentapprove::caller(app, peer, &ask.pane);
     let project = ask.project.trim().to_string();
@@ -87,7 +88,7 @@ fn run(
     let allowed = ledger::is_allowed(&project);
     if must_ask(&prefs.approval, allowed, missing_key, over) {
         if crate::sys::headless() {
-            return Err(unattended_error(missing_key, provider));
+            return Err(unattended_error(missing_key, provider).into());
         }
         let req = Request {
             id: uuid::Uuid::new_v4().to_string(),
@@ -123,7 +124,8 @@ fn run(
                 return Err(format!(
                     "no {} key was added in lpm, so nothing was made",
                     provider.key_label()
-                ))
+                )
+                .into())
             }
             Decision::Deny => return Err("it was denied in lpm, so nothing was made".into()),
             Decision::Project => ledger::allow(&project),

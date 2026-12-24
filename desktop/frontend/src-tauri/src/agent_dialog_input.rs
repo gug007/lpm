@@ -284,9 +284,10 @@ fn clears(held: &str) -> Vec<String> {
 
 /// `text` as a box takes it: its lines in one paste, where a line break typed
 /// would send the first. Empty lines go, as the box's rows end at one for the
-/// parser.
+/// parser. A "\" right before Enter is a line break to Claude, so a space goes
+/// after it.
 fn typed_in(text: &str) -> String {
-    let kept: String = text
+    let mut kept: String = text
         .replace('\x1b', "")
         .replace("\r\n", "\n")
         .replace('\r', "\n")
@@ -298,6 +299,9 @@ fn typed_in(text: &str) -> String {
         .chars()
         .take(MAX_TEXT_CHARS)
         .collect();
+    if kept.ends_with('\\') {
+        kept.push(' ');
+    }
     if kept.contains('\r') {
         format!("\x1b[200~{kept}\x1b[201~")
     } else {

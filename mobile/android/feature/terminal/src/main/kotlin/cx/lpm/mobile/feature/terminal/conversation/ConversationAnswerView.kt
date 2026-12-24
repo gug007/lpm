@@ -122,11 +122,13 @@ internal fun ConversationAnswer(
                     reading = reading?.mode,
                     onRead = reading?.toggle,
                     readMenu = reading?.menu,
+                    item = at,
                     onFork = at?.let { id -> actions.onFork?.let { fork -> { fork(id) } } },
                     onForkCopy = at?.let { id -> actions.onForkCopy?.let { fork -> { fork(id) } } },
                     pin = pin
                 )
             }
+            at?.let { AnswerVideoStrip(it, actions.media, Modifier.padding(top = 4.dp)) }
             val changes = meta?.changes
             if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {
                 ConversationChangesCard(changes, actions, Modifier.padding(top = 2.dp))

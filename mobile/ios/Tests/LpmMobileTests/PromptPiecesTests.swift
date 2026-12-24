@@ -25,6 +25,14 @@ final class PromptPiecesTests: XCTestCase {
         XCTAssertEqual(shape("see\n```ts\nconst a"), ["text:see\n```ts\nconst a"])
     }
 
+    func testAPromptCutInsideABlockClosesIt() {
+        let logs = "Fix it\napi service logs:\n````\n> next build\n```\nType err"
+        XCTAssertEqual(PromptPieces.closeCut(logs + "…"), logs + "\n````")
+        XCTAssertEqual(shape(PromptPieces.closeCut(logs + "…") ?? ""), ["text:Fix it", "block(service):api logs · 3 lines"])
+        XCTAssertNil(PromptPieces.closeCut("```\na\n```\nand then the wor…"))
+        XCTAssertNil(PromptPieces.closeCut("Only words…"))
+    }
+
     func testCapturedBlocksFoldBackIntoChips() {
         let logs = "api service logs:\n````\n> next build\n```\nType error\n````\n"
         XCTAssertEqual(shape("Fix the failing build\n" + logs), ["text:Fix the failing build", "block(service):api logs · 3 lines"])

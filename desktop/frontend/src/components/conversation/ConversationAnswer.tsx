@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Ellipsis, Quote } from "lucide-react";
+import { Ellipsis, GitFork, Quote } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { footerWaits } from "../../conversation/replyFooter";
@@ -25,6 +25,7 @@ import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
 import { useKept } from "./useKept";
 import { useMessagePin } from "./useMessagePin";
+import { useAnswerVideo } from "./video/useAnswerVideo";
 import { ReadAloudCard } from "./ReadAloudCard";
 import { useReadAloud } from "./useReadAloud";
 import { useReplyFooter } from "./useReplyFooter";
@@ -38,6 +39,7 @@ import { useReplyFooter } from "./useReplyFooter";
 // choice (replyFooter.ts), made from that ⋯ menu.
 // A reply's line says what its turn came to; the files it changed open under it.
 // What lpm made for it shows large under its words, other pictures it names small after that.
+// A video explaining it, while it's made and once it's ready, comes after its row.
 // The newest reply ends with the next steps it offers, as buttons.
 // Words selected in it offer a bar of their own (ConversationSelectionBar).
 // In the compact chat, words in the middle of a turn keep one ⋯ in the column's
@@ -78,10 +80,11 @@ export function ConversationAnswer({
   const copy: ConversationMenuItem = { label: "Copy", onClick: () => void copyToClipboard(shownText()) };
   const quoteIt: ConversationMenuItem = { label: "Quote in reply", onClick: () => quote(whole) };
   const copyMarkdown: ConversationMenuItem = { label: "Copy as Markdown", onClick: () => void copyToClipboard(whole) };
-  const forks: ConversationMenuItem[] = [
-    ...(fork && id ? [{ label: "Fork session", onClick: () => fork(id) }] : []),
-    ...(forkCopy && id ? [{ label: "Fork into copy", onClick: () => forkCopy(id) }] : []),
-  ].map((item, i) => (i === 0 ? { ...item, group: true } : item));
+  const forkIt = fork && id ? { label: "Fork session", onClick: () => fork(id) } : null;
+  const copyIt = forkCopy && id ? { label: "Fork into copy", onClick: () => forkCopy(id) } : null;
+  const forks = (...items: (ConversationMenuItem | null)[]) =>
+    items.filter((item) => item !== null).map((item, i) => (i === 0 ? { ...item, group: true } : item));
+  const video = useAnswerVideo(id, reply);
   const footer = useReplyFooter();
   const [filesOpen, setFilesOpen] = useKept(id && `files:${id}`);
   const files = reply && footer.shown.files ? meta?.files : undefined;
@@ -96,11 +99,13 @@ export function ConversationAnswer({
   const compact = useCompactChat();
   const gutter = compact && !reply;
   const inRow = gutter
-    ? { copy: false, read: false, quote: false, pin: false }
+    ? { copy: false, read: false, video: false, quote: false, fork: false, pin: false }
     : {
         copy: !reply || footer.shown.copy,
         read: !reply || footer.shown.read,
+        video: footer.shown.video,
         quote: !reply || footer.shown.quote,
+        fork: !!reply && footer.shown.fork,
         pin: footer.shown.pin,
       };
   const pinIt = pin.item ? [pin.item] : [];
@@ -108,6 +113,7 @@ export function ConversationAnswer({
     ...(inRow.pin ? [] : pinIt),
     ...(inRow.copy ? [] : [copy]),
     ...(readAloud && !inRow.read ? [readAloud] : []),
+    ...(video.item && !inRow.video ? [video.item] : []),
     ...(inRow.quote ? [] : [quoteIt]),
   ];
   const waits =
@@ -141,7 +147,9 @@ export function ConversationAnswer({
             ...(readAloud && inRow.read
               ? [{ ...readAloud, card: <ReadAloudCard reading={!!readAloud.active} onRead={readAloud.onClick} /> }]
               : []),
+            ...(video.action && inRow.video ? [video.action] : []),
             ...(inRow.quote ? [{ ...quoteIt, icon: Quote }] : []),
+            ...(forkIt && inRow.fork ? [{ ...forkIt, icon: GitFork }] : []),
             ...(pin.action && inRow.pin ? [pin.action] : []),
             { label: "More", icon: Ellipsis, onClick: openMore, expanded: fromMore || customizing },
           ]}
@@ -160,11 +168,20 @@ export function ConversationAnswer({
           <ConversationChangedFiles id={`allFiles:${id}`} files={files} />
         </div>
       )}
+      {video.strip}
       {latest && id && <ConversationNextSteps reply={id} found={nextSteps} />}
       {menu(
         fromMore
-          ? [...tucked, copyMarkdown, ...forks, ...(reply ? [customize] : [])]
-          : [...pinIt, copy, copyMarkdown, ...(readAloud ? [readAloud] : []), quoteIt, ...forks],
+          ? [...tucked, copyMarkdown, ...forks(inRow.fork ? null : forkIt, copyIt), ...(reply ? [customize] : [])]
+          : [
+              ...pinIt,
+              copy,
+              copyMarkdown,
+              ...(readAloud ? [readAloud] : []),
+              ...(video.item ? [video.item] : []),
+              quoteIt,
+              ...forks(forkIt, copyIt),
+            ],
       )}
       {panel}
     </div>
