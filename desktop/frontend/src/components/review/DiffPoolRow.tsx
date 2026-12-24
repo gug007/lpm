@@ -56,7 +56,7 @@ function DiffPoolRowInner({
   onToggleViewed,
 }: DiffPoolRowProps) {
   const row = useStore(store, (s) => s.rows[path]) ?? EMPTY_ROW;
-  const { dirty, binary, tooLarge, theirs, height } = row;
+  const { dirty, binary, tooLarge, sameText, theirs, height } = row;
   const editable = isPathEditable(mode, status, binary || tooLarge);
   const { dot } = STATUS_DISPLAY[status] ?? DEFAULT_STATUS;
   const svg = isSourceImage(path) && !binary && !tooLarge;
@@ -83,6 +83,11 @@ function DiffPoolRowInner({
         {excluded && (
           <span className="shrink-0 text-[10px] font-normal text-[var(--text-muted)]">
             (excluded)
+          </span>
+        )}
+        {sameText && !dirty && (status === "renamed" || status === "modified") && (
+          <span className="shrink-0 text-[10px] font-normal text-[var(--text-muted)]">
+            No lines changed
           </span>
         )}
         {dirty && <DirtyDot />}

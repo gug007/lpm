@@ -4,6 +4,8 @@ import { AlertCircleIcon, XIcon } from "./icons";
 interface SecretFindingsPanelProps {
   findings: SecretFinding[];
   busy: boolean;
+  /** What going ahead does, such as "Commit anyway". */
+  anyway: string;
   onLeaveOut: (path: string) => void;
   onIgnore: (finding: SecretFinding) => void;
   onCommitAnyway: () => void;
@@ -17,6 +19,7 @@ const ACTION_CLASS =
 export function SecretFindingsPanel({
   findings,
   busy,
+  anyway,
   onLeaveOut,
   onIgnore,
   onCommitAnyway,
@@ -71,7 +74,7 @@ export function SecretFindingsPanel({
           onClick={onCommitAnyway}
           className="rounded-md px-2.5 py-1 text-[12px] font-medium text-[var(--accent-amber-text)] transition-colors hover:bg-[var(--accent-amber)]/15 disabled:opacity-40"
         >
-          Commit anyway
+          {anyway}
         </button>
       </div>
     </div>

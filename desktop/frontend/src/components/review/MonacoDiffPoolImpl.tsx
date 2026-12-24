@@ -377,7 +377,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           stale: false,
         };
         entriesRef.current.set(path, entry);
-        patchRow(path, { binary, tooLarge });
+        patchRow(path, { binary, tooLarge, sameText: !noEditor && original === modified });
         restore(path, entry);
         return entry;
       },
@@ -1078,6 +1078,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           });
         }
         if (original !== entry.original || disk !== entry.diskBaseline) holdLineOnScreen(path);
+        patchRow(path, { sameText: original === disk });
         if (original !== entry.original) {
           entry.original = original;
           suppressRef.current = true;

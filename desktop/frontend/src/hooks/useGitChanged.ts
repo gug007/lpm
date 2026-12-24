@@ -1,8 +1,16 @@
 import { useEffect, useRef } from "react";
 import { EventsOn } from "../../bridge/runtime";
 import { GIT_CHANGED_EVENT } from "../types";
+import { onWatchResumed } from "../watchGaps";
 
 type GitChangedPayload = { path: string; files?: string[] | null };
+
+interface GitChangedOptions {
+  /** Others that carry the project's path; pass a constant list. */
+  events?: string[];
+  /** Off for a view that already looks again when its project is shown. */
+  catchUp?: boolean;
+}
 
 const EVENTS = [GIT_CHANGED_EVENT];
 
@@ -10,13 +18,13 @@ const EVENTS = [GIT_CHANGED_EVENT];
 // project path plus the repo-relative files that moved (null = "unknown", refetch
 // everything); consumers that only track a subset filter on `changedFiles`.
 // While `active` is false (a hidden tab) events are held back, and the next
-// showing replays them as one unknown change. `events` adds others that carry the
-// project's path; pass a constant list.
+// showing replays them as one unknown change. So does coming back to a project
+// that nothing watched meanwhile.
 export function useGitChanged(
   projectPath: string,
   onChanged: (changedFiles: string[] | null) => void,
   active = true,
-  events = EVENTS,
+  { events = EVENTS, catchUp = true }: GitChangedOptions = {},
 ) {
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -39,10 +47,16 @@ export function useGitChanged(
       if (payload?.path === projectPath) deliver(payload.files ?? null);
     };
     const cancels = events.map((event) => EventsOn(event, onEvent));
+    const offResumed = catchUp
+      ? onWatchResumed((root) => {
+          if (root === projectPath) deliver(null);
+        })
+      : () => {};
     return () => {
+      offResumed();
       for (const cancel of cancels) if (typeof cancel === "function") cancel();
     };
-  }, [projectPath, onChanged, events]);
+  }, [projectPath, onChanged, events, catchUp]);
 
   useEffect(() => {
     if (!active || !missedRef.current) return;

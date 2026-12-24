@@ -119,9 +119,11 @@ pub fn pull_request_discussion(cwd: String) -> Result<Option<PullRequestDiscussi
     Ok(Some(discussion(view, lines)))
 }
 
-/// The comments left on lines of pull request `number`.
+/// The latest 100 comments left on lines of pull request `number`.
 pub(crate) fn line_comments(cwd: &str, number: u64) -> Vec<GhLineComment> {
-    let endpoint = format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments?per_page=100");
+    let endpoint = format!(
+        "repos/{{owner}}/{{repo}}/pulls/{number}/comments?sort=created&direction=desc&per_page=100"
+    );
     gh_out(cwd, &["api", &endpoint])
         .ok()
         .and_then(|json| serde_json::from_str(&json).ok())

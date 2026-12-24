@@ -123,6 +123,17 @@ it("has a file viewed as a whole once its last turn is read too", async () => {
   expect([...ticks.viewed]).toEqual(["a.ts"]);
 });
 
+it("keeps a file viewed while the rest of a turn still going is read again", async () => {
+  git.marks.one = { "a.ts": { from: "a0", to: "a1" } };
+  git.marks.two = { "a.ts": { from: "a0", to: "a1" } };
+  await show({ mode: "base", base: "start", head: "one" });
+  await run(() => ticks.toggle("a.ts"));
+  act(() => root.render(<Harness mode="base" base="start" head="two" />));
+  expect([...ticks.viewed]).toEqual(["a.ts"]);
+  await run(() => {});
+  expect([...ticks.viewed]).toEqual(["a.ts"]);
+});
+
 it("keeps ticks over a restart, and says why one didn't go through", async () => {
   await run(() => ticks.toggle("b.ts"));
   expect(JSON.parse(localStorage.getItem("lpm-files-viewed") ?? "{}")["/p"].files).toEqual({ "b.ts": [["head", "b1"]] });

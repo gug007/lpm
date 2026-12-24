@@ -1,3 +1,4 @@
+import { count } from "./count";
 import { slugify } from "./slugify";
 
 export type AutoPRStepId = "branch" | "commit" | "push" | "pr";
@@ -64,6 +65,10 @@ export function planAutoPR(state: AutoPRRepoState): AutoPRStepId[] {
 
 export function nothingToSubmitReason(state: AutoPRRepoState): string | null {
   if (needsBranch(state) && state.uncommitted === 0) {
+    if (!state.detached && state.ahead > 0) {
+      const them = state.ahead === 1 ? "it" : "them";
+      return `Your ${count(state.ahead, "commit is", "commits are")} on ${state.defaultBranch} itself. Create a branch for ${them} first, then try again.`;
+    }
     const where = state.detached ? "this commit" : state.defaultBranch;
     return `Nothing to open a pull request for: no changes on ${where}.`;
   }
@@ -103,7 +108,7 @@ export async function runAutoPR(
   if (plan.has("branch")) {
     branch = await step("branch", "Naming the branch…", async () => {
       const name = slugify(await ops.generateBranchName(), { allowSlash: true });
-      if (!name) throw new Error("empty branch name");
+      if (!name) throw new Error("AI sent back no branch name. Try again.");
       report("branch", "running", `Creating ${name}…`);
       await ops.createBranch(name);
       report("branch", "done", name);
@@ -119,7 +124,7 @@ export async function runAutoPR(
         return;
       }
       const message = (await ops.generateCommitMessage(paths)).trim();
-      if (!message) throw new Error("empty commit message");
+      if (!message) throw new Error("AI sent back no commit message. Try again.");
       report("commit", "running", "Committing…");
       await ops.commit(message, paths);
       report("commit", "done", firstLine(message));
@@ -139,7 +144,7 @@ export async function runAutoPR(
       ops.generatePRDescription(base),
     ]);
     const cleanTitle = firstLine(title);
-    if (!cleanTitle) throw new Error("empty pull request title");
+    if (!cleanTitle) throw new Error("AI sent back no title. Try again.");
     report("pr", "running", "Opening the pull request…");
     const url = (await ops.createPullRequest(cleanTitle, body.trim(), base)).trim();
     report("pr", "done", cleanTitle);

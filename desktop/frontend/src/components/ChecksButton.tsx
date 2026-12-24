@@ -126,7 +126,7 @@ export function ChecksButton({
       {open && buttonRef.current && (
         <ContextMenuShell anchor={buttonRef.current} align="end" minWidth={260} onClose={() => setOpen(false)}>
           <div className="max-w-[400px]">
-            <div className="px-3 pb-1 pt-1.5 text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+            <div className="px-3 pb-1 pt-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
               {heading}
             </div>
             {subheading && (

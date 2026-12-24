@@ -306,19 +306,28 @@ export function BranchSwitcher({
     refresh();
   };
 
-  const runSync = async () => {
+  const runSync = async (autostash = false) => {
     if (busy) return;
     setBusy(true);
+    const configured = getSettings().gitPull ?? DEFAULT_PULL_CONFIG;
+    const pull = autostash ? { ...configured, autostash } : configured;
+    const push = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
+    const { behind, ahead, branch } = status;
+    let pulled = false;
     try {
-      const pull = getSettings().gitPull ?? DEFAULT_PULL_CONFIG;
-      const push = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
-      const { behind, ahead, branch } = status;
       await PullBranch(projectPath, pull.strategy, pullFlags(pull));
+      pulled = true;
       await GitPush(projectPath, pushFlags(push));
       await refresh();
       toast.success(syncedText(behind, ahead, branch));
     } catch (err) {
-      toast.error(`Couldn't sync: ${err}`, { retry: () => void runSync() });
+      const retry = () => void runSync(autostash);
+      if (pulled) {
+        toastPushError(err, `Pulled, but couldn't push: ${err}`, { retry, pullAndPush: retry });
+      } else {
+        toastPullError(err, { label: "Couldn't sync", retry, retryWithAutostash: () => void runSync(true) });
+      }
+      await refresh();
     } finally {
       setBusy(false);
     }
