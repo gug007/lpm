@@ -11,29 +11,48 @@ interface CodexAccountMenuListProps {
   // The account picked: "" for the main login, undefined for none of them.
   picked?: string;
   onPick: (account: string) => void;
+  onClose: () => void;
 }
 
 /** The rows of "Codex account ▸": the main login, then each added account, with
  *  its usage beside it. */
-export function CodexAccountMenuList({ host, machine, picked, onPick }: CodexAccountMenuListProps) {
+export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }: CodexAccountMenuListProps) {
   const { accounts, statuses } = machine;
   const usageOf = useAccountUsage(host, "codex");
 
-  return ["", ...accounts.map((a) => a.id)].map((account) => {
-    const id = account || MAIN_LOGIN;
-    const sameAs = statuses[id]?.sameAs;
-    return (
-      <AccountMenuRow
-        key={id}
-        tool="codex"
-        label={codexAccountLabel(id, accounts)}
-        signedIn={statuses[id]?.signedIn !== false}
-        usage={usageOf(id)}
-        current={picked === account}
-        currentTag="in use"
-        sameAsName={sameAs && codexAccountLabel(sameAs, accounts)}
-        onClick={() => onPick(account)}
-      />
-    );
-  });
+  // Sessions of a project whose account is gone start on the main login.
+  const pickedRemoved = !!picked && !accounts.some((a) => a.id === picked);
+
+  return (
+    <>
+      {["", ...accounts.map((a) => a.id)].map((account) => {
+        const id = account || MAIN_LOGIN;
+        const sameAs = statuses[id]?.sameAs;
+        return (
+          <AccountMenuRow
+            key={id}
+            tool="codex"
+            label={codexAccountLabel(id, accounts)}
+            signedIn={statuses[id]?.signedIn !== false}
+            usage={usageOf(id)}
+            current={picked === account}
+            currentTag="in use"
+            sameAsName={sameAs && codexAccountLabel(sameAs, accounts)}
+            onClick={() => onPick(account)}
+          />
+        );
+      })}
+      {pickedRemoved && (
+        <AccountMenuRow
+          tool="codex"
+          label={codexAccountLabel(picked, accounts)}
+          signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
+          usage={usageOf(MAIN_LOGIN)}
+          current
+          currentTag="uses main login"
+          onClick={onClose}
+        />
+      )}
+    </>
+  );
 }

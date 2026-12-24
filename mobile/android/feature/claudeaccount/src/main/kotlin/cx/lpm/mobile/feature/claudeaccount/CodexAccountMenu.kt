@@ -73,5 +73,13 @@ fun ColumnScope.CodexAccountMenu(state: CodexAccountMenuUiState, onPick: (String
                 onClick = { onPick(id) }
             )
         }
+        if (accounts.isRemoved(own)) {
+            Choice(
+                title = accounts.label(own.orEmpty()),
+                subtitle = null,
+                on = true,
+                onClick = {}
+            )
+        }
     }
 }

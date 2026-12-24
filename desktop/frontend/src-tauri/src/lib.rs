@@ -716,6 +716,7 @@ mod wslprompt;
 mod wslstatus;
 #[cfg(windows)]
 mod wslterm;
+mod yamlsplice;
 mod zone_layers;
 mod zones;
 

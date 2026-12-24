@@ -6,6 +6,7 @@
 // owns the portable half — get-or-create, AES-256-GCM construction, and the
 // passphrase-protected export/import wire format every backend shares.
 
+use crate::notes_store;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
@@ -81,6 +82,8 @@ pub enum VaultError {
     NotFound,
     /// Notes are here, but the key they were locked with isn't.
     NotesLocked,
+    /// A backup whose key opens none of the notes here.
+    OtherNotesKey,
     Other(String),
 }
 
@@ -127,6 +130,10 @@ impl std::fmt::Display for VaultError {
                 f,
                 "Your notes are locked and their key is missing. Restore the key in Settings › Backup & transfer. If you have no backup of it, move the ~/.lpm/notes folder away to start new notes."
             ),
+            VaultError::OtherNotesKey => write!(
+                f,
+                "That backup is for other notes, so nothing was restored. Pick the one made with this computer's key."
+            ),
             VaultError::Other(s) => write!(f, "{s}"),
         }
     }
@@ -145,7 +152,7 @@ impl From<VaultError> for String {
 /// then refuse the backup that can.
 pub fn key() -> Result<[u8; KEY_LEN], VaultError> {
     match fetch_stored_key(&NOTES) {
-        Err(VaultError::NotFound) if has_notes(&crate::config::lpm_dir().join("notes")) => {
+        Err(VaultError::NotFound) if !notes_store::databases(&notes_root()).is_empty() => {
             Err(VaultError::NotesLocked)
         }
         Err(VaultError::NotFound) => create_key(&NOTES),
@@ -153,13 +160,8 @@ pub fn key() -> Result<[u8; KEY_LEN], VaultError> {
     }
 }
 
-/// Whether any project's encrypted notes are under `dir`.
-fn has_notes(dir: &std::path::Path) -> bool {
-    std::fs::read_dir(dir).is_ok_and(|projects| {
-        projects
-            .flatten()
-            .any(|p| std::fs::metadata(p.path().join("notes.db")).is_ok_and(|m| m.len() > 0))
-    })
+fn notes_root() -> std::path::PathBuf {
+    crate::config::lpm_dir().join("notes")
 }
 
 /// `item`'s key, created on first use.
@@ -356,7 +358,9 @@ pub fn export_key(passphrase: &str) -> Result<String, VaultError> {
 }
 
 /// Import a wrapped key. No-op when the keychain already holds the same key;
-/// ErrKeyConflict (KeyConflict) when it holds a different one.
+/// ErrKeyConflict (KeyConflict) when it holds a different one, and OtherNotesKey
+/// when the notes here were locked with another: once stored, a key that opens
+/// none of them would keep the right backup out.
 pub fn import_key(passphrase: &str, data: &[u8]) -> Result<(), VaultError> {
     if passphrase.is_empty() {
         return Err(VaultError::EmptyPassphrase);
@@ -365,6 +369,7 @@ pub fn import_key(passphrase: &str, data: &[u8]) -> Result<(), VaultError> {
     match fetch_stored_key(&NOTES) {
         Ok(existing) if existing == key => Ok(()),
         Ok(_) => Err(VaultError::KeyConflict),
+        Err(_) if !notes_store::key_fits(&notes_root(), &key) => Err(VaultError::OtherNotesKey),
         Err(_) => store_key(&NOTES, &key),
     }
 }
@@ -386,20 +391,6 @@ mod tests {
             unwrap_key("wrong pass", json.as_bytes()).unwrap_err(),
             VaultError::WrongPassphrase
         ));
-    }
-
-    #[test]
-    fn only_notes_with_something_in_them_hold_back_a_new_key() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().join("notes");
-        assert!(!has_notes(&dir));
-        std::fs::create_dir_all(dir.join("web")).unwrap();
-        std::fs::write(dir.join(".DS_Store"), "x").unwrap();
-        assert!(!has_notes(&dir));
-        std::fs::write(dir.join("web/notes.db"), "").unwrap();
-        assert!(!has_notes(&dir));
-        std::fs::write(dir.join("web/notes.db"), "locked").unwrap();
-        assert!(has_notes(&dir));
     }
 
     // Argon2id KEK must equal Go's golang.org/x/crypto/argon2.IDKey for the same

@@ -510,7 +510,7 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
         {
           onSuccess: () => {
             sent();
-            setPending([]);
+            setPending((now) => now.filter((p) => !pending.includes(p)));
             // Lets go of the attachments' bytes, which the mutation would hold
             // for as long as the tab stays open.
             addMutation.reset();

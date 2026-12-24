@@ -259,6 +259,7 @@ describe("shortPath", () => {
 describe("upfrontBytes", () => {
   it("counts an instructions file in full, because it is read every turn", () => {
     expect(upfrontBytes(cap({ kind: "instructions", bytes: 4096 }))).toBe(4096);
+    expect(upfrontBytes(cap({ kind: "instructions", bytes: 4096, manual: true }))).toBe(0);
   });
 
   it("counts only name and description for a progressive skill", () => {
