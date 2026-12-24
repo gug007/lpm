@@ -100,6 +100,7 @@ macro_rules! all_command_handlers {
             browser_forward,
             browser_reload,
             inspect_browser,
+            local_server_down,
             pick_in_browser,
             cancel_browser_pick,
             page_errors,

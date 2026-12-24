@@ -3,6 +3,7 @@ import { CODEX_NOTES } from "../../agentDialog.fixtures";
 import type { DeliveryTarget } from "./deliverInput";
 
 const writes: string[] = [];
+const writtenAt: number[] = [];
 let receiver: DeliveryTarget | null = null;
 
 // Every write draws on the receiver once the write has returned, the way a live
@@ -11,6 +12,7 @@ let receiver: DeliveryTarget | null = null;
 vi.mock("../../terminal-io", () => ({
   sendTerminalInput: vi.fn(async (_id: string, data: string) => {
     writes.push(data);
+    writtenAt.push(performance.now());
     const r = receiver;
     if (r) setTimeout(() => { r.lastOutputAt = performance.now(); }, 0);
   }),
@@ -25,18 +27,26 @@ const { useTerminalTargets } = await import("../../store/terminalTargets");
 // A receiver whose screen shows `rows`, the way an agent's dialog is drawn.
 function showing(rows: string[]): DeliveryTarget {
   const t = target(true);
-  Object.assign(t.term, {
-    rows: rows.length,
+  t.term = screen(rows, true);
+  return t;
+}
+
+// The rows, then what was pasted, as the prompt it went into shows it.
+function screen(rows: string[], bracketedPasteMode: boolean): DeliveryTarget["term"] {
+  const prompt = () => (receiver ? writes.filter((w) => w !== "\r").join(" ").replace(/\x1b\[20[01]~/g, "") : "");
+  const term = {
+    modes: { bracketedPasteMode, sendFocusMode: bracketedPasteMode },
+    rows: rows.length + 1,
     cols: 100,
     buffer: {
       active: {
         baseY: 0,
-        length: rows.length,
-        getLine: (i: number) => ({ translateToString: () => rows[i] ?? "" }),
+        length: rows.length + 1,
+        getLine: (i: number) => ({ translateToString: () => rows[i] ?? prompt() }),
       },
     },
-  });
-  return t;
+  };
+  return term as unknown as DeliveryTarget["term"];
 }
 
 const PERMISSION = [
@@ -73,16 +83,13 @@ const SENT_LIST = [
 ];
 
 function target(bracketedPasteMode: boolean): DeliveryTarget {
-  const term = {
-    modes: { bracketedPasteMode },
-    buffer: { active: { baseY: 0, length: 0, getLine: () => undefined } },
-  };
-  receiver = { term: term as unknown as DeliveryTarget["term"], sessionDead: false, lastOutputAt: 0, delivering: false };
+  receiver = { term: screen([], bracketedPasteMode), sessionDead: false, lastOutputAt: 0, delivering: false };
   return receiver;
 }
 
 afterEach(() => {
   writes.length = 0;
+  writtenAt.length = 0;
   receiver = null;
 });
 
@@ -97,6 +104,32 @@ describe("deliverInput", () => {
     expect(deliverInput(t, "peer-ab12cd34-t1", "Where would a discount code fit in?")).toBe(true);
     await vi.waitFor(() => expect(t.delivering).toBe(false));
     expect(writes).toEqual(["\x1b[200~Where would a discount code fit in?\x1b[201~", "\r"]);
+  });
+
+  it("leaves a pause before the Enter, which Gemini would take as part of the paste", async () => {
+    const t = target(true);
+    deliverInput(t, "t1", "Which file starts the docs site?");
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writtenAt[1] - writtenAt[0]).toBeGreaterThan(50);
+  });
+
+  it("gives a shell that takes pastes its Enter right away", async () => {
+    const t = target(true);
+    Object.assign(t.term.modes, { sendFocusMode: false });
+    deliverInput(t, "t1", "npm test");
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    expect(writtenAt[1] - writtenAt[0]).toBeLessThan(50);
+  });
+
+  it("waits for the text itself, not any redraw, and longer for an agent that draws slowly", async () => {
+    const t = target(true);
+    const rows = ["> Type your message", ""];
+    t.term = screen(rows, true);
+    Object.assign(t.term, { rows: rows.length });
+    setTimeout(() => rows.splice(0, 2, "> Fix the login page and", "  its test"), 120);
+    deliverInput(t, "t1", "Fix the login page and its test");
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writtenAt[1] - writtenAt[0]).toBeGreaterThan(330);
   });
 
   it("holds a message back while a permission prompt would take its Enter as Yes", () => {
@@ -123,7 +156,7 @@ describe("deliverInput", () => {
     expect(writes).toEqual(["\x1b[200~and the signup test\x1b[201~", "\r"]);
   });
 
-  it("presses Enter again when nothing was drawn, but never on a question that came up", async () => {
+  it("presses Enter again when nothing was drawn, but never on a question that came up", { timeout: 12_000 }, async () => {
     const still = target(true);
     receiver = null;
     deliverInput(still, "t1", "run the tests");
@@ -137,7 +170,7 @@ describe("deliverInput", () => {
     asked.term = showing(PERMISSION).term;
     receiver = null;
     await vi.waitFor(() => expect(asked.delivering).toBe(false), 5000);
-    expect(writes.filter((w) => w === "\r")).toHaveLength(1);
+    expect(writes).not.toContain("\r");
   });
 
   describe("into OpenCode", () => {

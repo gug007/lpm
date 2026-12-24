@@ -1,7 +1,8 @@
 // A finished reply that ends on a question to the reader, and the answers it
 // offers when they can be told from its words: yes or no, or the two ways it
-// names ("Should I push it now, or wait for review?"). Shared with lpm Link's
-// ClosingQuestion so the phone offers the same answers.
+// names ("Should I push it now, or wait for review?"), also when it offers with
+// the bare verb ("Push it?"). Shared with lpm Link's ClosingQuestion so the
+// phone offers the same answers.
 import { capitalized } from "../speech";
 
 export interface ClosingQuestion {
@@ -14,6 +15,11 @@ const LEAD = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you
 const YES_NO = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:should|shall|do|does|did|can|could|would|will|is|are|was|were|want|may|have|has|ready|ok(?:ay)?)\b/i;
 const WH = /\b(?:which|what|how|where|when|who|whom|whose|why)\b/i;
 const OFFER = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would you like me to|want me to|should i|shall i|should we|shall we)\s+(?=\S{2})/i;
+// What an agent offers to do. Verbs that ask the reader for something (send,
+// tell, pick, name) are left out: yes or no wouldn't answer them.
+const VERBS =
+  "add|apply|archive|build|bump|check|clean|close|commit|continue|convert|copy|create|delete|deploy|disable|draft|drop|enable|expand|extend|extract|finish|fit|fix|generate|go|implement|include|install|investigate|keep|leave|make|merge|migrate|move|open|patch|proceed|publish|push|rebase|refactor|remove|rename|replace|reset|restart|restore|retry|revert|rewrite|roll|run|save|score|ship|simplify|skip|split|squash|start|stash|stop|swap|switch|tackle|test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write";
+const OFFERS_TO = new RegExp(`^(?:(?:so|ok(?:ay)?|now|then|also),?\\s+)?(?=(?:re-?)?(?:${VERBS})\\b)`, "i");
 const MAX_WORDS = 7;
 const MAX_CHARS = 400;
 
@@ -40,14 +46,14 @@ function optionsOf(question: string): string[] {
   if (ors.length === 2) {
     const [first, second] = ors.map((part) => part.trim());
     if (/^not$/i.test(second)) return yesNo(first);
-    const lead = first.match(LEAD);
+    const lead = first.match(LEAD) ?? first.match(OFFERS_TO);
     const a = lead ? first.slice(lead[0].length) : "";
     return a && fits(a) && fits(second) && !WH.test(a) ? [capital(a), capital(second)] : [];
   }
   return ors.length === 1 ? yesNo(body) : [];
 }
 
-const yesNo = (body: string) => (YES_NO.test(body) && !WH.test(body) ? ["Yes", "No"] : []);
+const yesNo = (body: string) => ((YES_NO.test(body) || OFFERS_TO.test(body)) && !WH.test(body) ? ["Yes", "No"] : []);
 
 const fits = (part: string) => part.length > 0 && !part.includes(",") && part.split(/\s+/).length <= MAX_WORDS;
 

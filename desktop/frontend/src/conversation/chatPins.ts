@@ -52,11 +52,3 @@ export function placePins(
   const unloaded = more ? [...left.values()].filter((pin) => (pin.at ?? 0) <= since) : [];
   return [...unloaded.map((pin) => ({ pin })), ...placed];
 }
-
-// Which pin the bar shows: the last one that starts above the top of the
-// screen, so going to it shows the one before next. With none above, the last of
-// all, which brings the reader round again.
-export function pinAbove(starts: readonly number[], top: number): number {
-  const above = starts.findLastIndex((start) => start < top);
-  return above === -1 ? starts.length - 1 : above;
-}

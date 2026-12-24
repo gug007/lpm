@@ -99,7 +99,7 @@ export interface ConversationScope extends ConversationActions {
   quoteSource?: (quote: string, prompt: string) => QuoteSource | null;
   /** Brings entry `id` into view. */
   showItem?: (id: string) => void;
-  /** Pins a message to the bar over the chat, or unpins it; absent where pins can't be kept. */
+  /** Pins a message to the chat, or unpins it; absent where pins can't be kept. */
   pin?: (message: PinnableMessage) => void;
   /** Shows the own chat of the agent call `id` sent off, over this one's. */
   openAgent?: (id: string) => void;
@@ -133,7 +133,7 @@ export interface ConversationState {
   compaction?: string;
   /** The agents on the list over the composer, by call. */
   listed?: ReadonlySet<string>;
-  /** The messages pinned to the bar over the chat. */
+  /** The messages pinned to the chat. */
   pinned?: ReadonlySet<string>;
   /** The message a pin just led to, tinted for a moment. */
   arrived?: { id: string; n: number };

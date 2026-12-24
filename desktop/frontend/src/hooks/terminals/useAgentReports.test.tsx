@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const status = vi.hoisted(() => ({
-  entries: [] as { paneID?: string }[] | null,
+  entries: [] as { paneID?: string; value: string }[] | null,
   changed: null as null | (() => void),
 }));
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
@@ -33,6 +33,7 @@ function Harness({ tree }: { tree: PaneNode | null }) {
 
 let root: Root;
 const render = () => root.render(<Harness tree={treeRef.current} />);
+const done = (paneID: string) => ({ paneID, value: "Done" });
 const reporting = () => collectTerminals(treeRef.current!).filter((t) => t.agentReports).map((t) => t.id);
 
 beforeEach(() => {
@@ -52,7 +53,7 @@ beforeEach(() => {
 afterEach(() => act(() => root.unmount()));
 
 it("remembers the tabs whose agents reported after their status is gone", () => {
-  status.entries = [{ paneID: "t2" }, { paneID: "t3" }, { paneID: "elsewhere" }, {}];
+  status.entries = [done("t2"), done("t3"), done("elsewhere"), { value: "Done" }];
   act(() => status.changed!());
   expect(reporting()).toEqual(["t2", "t3"]);
 
@@ -67,8 +68,26 @@ it("changes nothing while the status isn't known, and stops listening once every
   act(() => status.changed!());
   expect(applyTree).not.toHaveBeenCalled();
 
-  status.entries = [{ paneID: "t1" }, { paneID: "t2" }, { paneID: "t3" }];
+  status.entries = ["t1", "t2", "t3"].map(done);
   act(() => status.changed!());
   expect(reporting()).toEqual(["t1", "t2", "t3"]);
   expect(status.changed).toBeNull();
+});
+
+it("knows an agent left to its shell by a restart is back once it is at work there", () => {
+  const sid = "claude --resume a";
+  treeRef.current = makePaneLeaf("p1", [
+    makeTerminal("t1", "Gemini", { agentEnded: true }),
+    makeTerminal("t2", "Claude", { agentEnded: true, resumeCmd: sid }),
+  ]);
+  act(render);
+  const ended = () => collectTerminals(treeRef.current!).filter((t) => t.agentEnded).map((t) => t.id);
+
+  status.entries = [done("t1"), done("t2")];
+  act(() => status.changed!());
+  expect(ended()).toEqual(["t1", "t2"]);
+
+  status.entries = [{ paneID: "t1", value: "Running" }, { paneID: "t2", value: "Running" }];
+  act(() => status.changed!());
+  expect(ended()).toEqual(["t2"]);
 });

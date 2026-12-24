@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -32,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** A chat's pinned messages: the bar over it, the way back to each, and pinning one. */
+/** A chat's pinned messages: their count on the prompt line, the way back to each, and pinning one. */
 @RunWith(RobolectricTestRunner::class)
 class ConversationPinsUiTest {
     @get:Rule
@@ -105,19 +106,51 @@ class ConversationPinsUiTest {
         }
     }
 
-    private fun bar(words: String) = compose.onNodeWithContentDescription("Go to pin $words")
+    private fun go(count: String, pin: String) {
+        compose.onNodeWithText(count).performClick()
+        compose.onNodeWithText("Pin $pin").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun line(prompt: String) =
+        compose.onNodeWithContentDescription("Back to the prompt: $prompt")
 
     @Test
-    fun `the bar goes back a pin at a time and round again`() {
+    fun `the count on the prompt line goes to any pin`() {
         state = chat(turns, pins("a3", "a20", "a30"))
         show()
-        bar("3 of 3: Pin a30").performClick()
+        go("3 pins", "a30")
         compose.onNodeWithText("Question 31", substring = true).assertIsDisplayed()
-        bar("2 of 3: Pin a20").performClick()
-        compose.onNodeWithText("Answer 20", substring = true).assertIsDisplayed()
-        bar("1 of 3: Pin a3").performClick()
+        go("3 pins", "a3")
         compose.onNodeWithText("Answer 3", substring = true).assertIsDisplayed()
-        bar("3 of 3: Pin a30").assertExists()
+        line("Question 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the prompt line steps from one prompt to the next, with pins or without`() {
+        for (pinned in listOf(emptyList(), pins("a3"))) {
+            state = chat(turns, pinned)
+            if (pinned.isEmpty()) show()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Next Prompt").assertIsNotEnabled()
+            repeat(6) {
+                compose.onNodeWithContentDescription("Previous Prompt").performClick()
+                compose.waitForIdle()
+            }
+            val at = (30..38).first { turn ->
+                compose.onAllNodesWithContentDescription("Back to the prompt: Question $turn")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Question $at").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Previous Prompt").performClick()
+            compose.waitForIdle()
+            line("Question ${at - 1}").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Next Prompt").performClick()
+            compose.waitForIdle()
+            line("Question $at").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Scroll to Latest").performClick()
+            compose.waitForIdle()
+        }
     }
 
     @Test
@@ -125,8 +158,7 @@ class ConversationPinsUiTest {
         state = chat(turns, pins("e10"))
         show()
         compose.onNodeWithText("Looking at 10").assertDoesNotExist()
-        bar("1 of 1: Pin e10").performClick()
-        compose.waitForIdle()
+        go("1 pin", "e10")
         compose.onNodeWithText("Looking at 10").assertIsDisplayed()
     }
 
@@ -134,8 +166,7 @@ class ConversationPinsUiTest {
     fun `a message further back than what's loaded is loaded back to`() {
         state = chat(turns.drop(100), pins("a2"))
         show()
-        bar("1 of 1: Pin a2").performClick()
-        compose.waitForIdle()
+        go("1 pin", "a2")
         assertEquals(listOf("back to a2"), events)
         compose.onNodeWithText("Answer 2", substring = true).assertIsDisplayed()
     }
@@ -144,7 +175,7 @@ class ConversationPinsUiTest {
     fun `the list has every pin, to unpin`() {
         state = chat(turns, pins("a3", "a20"))
         show()
-        compose.onNodeWithContentDescription("All pins").performClick()
+        compose.onNodeWithText("2 pins").performClick()
         compose.onNodeWithText("Pin a3").assertExists()
         compose.onAllNodesWithContentDescription("Unpin").onFirst().performClick()
         assertEquals(listOf("unpin a3"), events)

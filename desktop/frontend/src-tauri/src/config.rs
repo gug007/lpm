@@ -1811,9 +1811,9 @@ pub fn build_local_script(env: &BTreeMap<String, String>, cmd: &str) -> String {
     for (k, v) in env {
         parts.push(format!("export {k}={}", shell_quote(v)));
     }
-    let cmd = cmd.trim();
+    let cmd = crate::shellgroup::grouped(cmd);
     if !cmd.is_empty() {
-        parts.push(cmd.to_string());
+        parts.push(cmd);
     }
     parts.join(" && ")
 }

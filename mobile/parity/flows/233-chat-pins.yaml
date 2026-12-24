@@ -1,6 +1,6 @@
-# A message pinned in the chat, from a prompt's menu or a reply's More, shows across its
-# top: a tap goes back to it, again to the one before, and the list button shows them
-# all, to unpin.
+# Messages pinned in the chat, from a prompt's menu or a reply's More, are counted on the
+# prompt line across its top: a tap on the count lists them, to go to or unpin. The line's
+# arrows go from one prompt to the next.
 appId: cx.lpm.mobile
 name: 233-chat-pins
 tags: [demo, terminal, conversation]
@@ -21,9 +21,37 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Noted.*"
     timeout: 15000
-- assertNotVisible: "All pins"
+- assertNotVisible: "1 pin"
+# The prompt it all started from, from its menu. The chat is dragged to its start, where
+# nothing is pinned over the top yet, whose words iOS reports as text too.
+- repeat:
+    times: 20
+    while:
+      notVisible: "I'll look at the current checkout implementation first."
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- repeat:
+    times: 5
+    commands:
+      - swipe:
+          start: "50%,22%"
+          end: "50%,38%"
+          duration: 400
+- waitForAnimationToEnd
+- longPressOn: "Implement the checkout redesign.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-menu
+- tapOn: "Pin"
+- extendedWaitUntil:
+    visible: "1 pin"
+    timeout: 5000
+- takeScreenshot: 2-prompt-pinned
 # As in 102-read-aloud-reply: the next prompt ends the turn, whose last words keep their
-# actions under them.
+# actions under them. Sending takes the chat to its end.
 - tapOn: "Send"
 - extendedWaitUntil:
     visible: "Good call.*"
@@ -42,56 +70,46 @@ tags: [demo, terminal, conversation]
     timeout: 3000
 - tapOn: "Pin"
 - extendedWaitUntil:
-    visible: "Go to pin 1 of 1: .*"
+    visible: "2 pins"
     timeout: 5000
-- takeScreenshot: 1-reply-pinned
-# The prompt it all started from, from its menu.
-- repeat:
-    times: 20
-    while:
-      notVisible: "Implement the checkout redesign.*"
-    commands:
-      - swipe:
-          start: "50%,25%"
-          end: "50%,60%"
-          duration: 400
-- repeat:
-    times: 2
-    commands:
-      - swipe:
-          start: "50%,25%"
-          end: "50%,60%"
-          duration: 400
-- waitForAnimationToEnd
-- longPressOn: "Implement the checkout redesign.*"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 2-menu
-- tapOn: "Pin"
-- extendedWaitUntil:
-    visible: "Go to pin 2 of 2: .*"
-    timeout: 5000
-# Up here nothing pinned is above, so the bar leads to the last one, and from there back.
-- tapOn: "Go to pin 2 of 2: .*"
-- extendedWaitUntil:
-    visible: "Go to pin 1 of 2: Implement the checkout redesign.*"
-    timeout: 5000
-- assertVisible: "Noted.*"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 3-at-reply
-- tapOn: "Go to pin 1 of 2: .*"
-- extendedWaitUntil:
-    visible: "Go to pin 2 of 2: .*"
-    timeout: 5000
-- assertVisible: "Implement the checkout redesign.*"
-- tapOn: "All pins"
+- takeScreenshot: 3-reply-pinned
+# Down here the prompt's row is off the screen, so past the line its words are only in the
+# list, which goes to it.
+- tapOn: "2 pins"
 - extendedWaitUntil:
     visible: "Unpin"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 4-list
+- tapOn: "Implement the checkout redesign.*"
+- extendedWaitUntil:
+    visible: ".*edited 4.*ran 1.*"
+    timeout: 5000
+- assertNotVisible: "Unpin"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-at-prompt
+# On to the next prompt, and back to the first.
+- tapOn: "Next Prompt"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Previous Prompt"
+- extendedWaitUntil:
+    visible: ".*edited 4.*ran 1.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-first-prompt
+- tapOn: "2 pins"
+- extendedWaitUntil:
+    visible: "Unpin"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     text: "Unpin"
     index: 0
@@ -101,5 +119,5 @@ tags: [demo, terminal, conversation]
     text: "Unpin"
     index: 0
 - extendedWaitUntil:
-    notVisible: "All pins"
+    notVisible: "1 pin"
     timeout: 5000

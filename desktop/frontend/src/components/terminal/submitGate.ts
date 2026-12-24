@@ -30,6 +30,15 @@ export const PASTE_IMAGE_CEILING_MS = 4000;
 // still goes as its own verified write); above it (bracketed paste on) we gate the
 // body on the receiver settling before sending the verified CR.
 export const PASTE_INLINE_MAX_CHARS = 200;
+// The Enter after a paste written without that gate waits until the text is on
+// screen (PASTE_CEILING_MS at most) and then this long: Gemini CLI takes one that
+// follows within 40 ms as a line break of the paste itself. It drops that guard
+// with its next redraw, so a slow one gets twice what drawing the text took.
+export const PASTE_ENTER_GAP_MS = 60;
+export const PASTE_ENTER_GAP_MAX_MS = 500;
+export function enterGap(drawnMs: number): number {
+  return Math.min(PASTE_ENTER_GAP_MAX_MS, Math.max(PASTE_ENTER_GAP_MS, drawnMs * 2));
+}
 // A real submit redraws immediately (input clears, the message enters the
 // transcript); if nothing at all arrives within this window after the CR, it was
 // swallowed mid-redraw and must be re-sent.
