@@ -231,6 +231,7 @@ impl PtySession {
         );
         if was != (cols, rows) {
             crate::peer::ptysize::resized(app, &self.id, cols, rows);
+            crate::remote::push_size(app, &self.id, cols, rows);
         }
         Ok(())
     }

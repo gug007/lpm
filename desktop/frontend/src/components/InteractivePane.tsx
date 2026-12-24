@@ -27,6 +27,8 @@ import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { replayKeptTerminal } from "./terminal/keptReplay";
+import { learnShellPrompt } from "./terminal/learnShellPrompt";
+import { isFullReplay, replayAnswers } from "./terminal/replayAnswers";
 import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
 import { selectionCopyKey } from "./terminal/selectionCopyKey";
 import { numpadEnterAsEnter } from "./terminal/numpadEnter";
@@ -49,6 +51,7 @@ import {
   type FindOutcome,
   type FindResults,
 } from "./terminal/terminalFind";
+import { notePastesMarked } from "../agentStarting";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
 import { screenText } from "./terminal/screenText";
 import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
@@ -178,6 +181,8 @@ const APP_SELECTION_WINDOW_MS = 60000;
 // its terminal (a copy is always an answer to a keystroke or click there).
 // Anything later — or from a session the user isn't touching — is dropped.
 const APP_CLIPBOARD_INPUT_WINDOW_MS = 15000;
+// The terminal mode a program turns on to have pastes marked.
+const MARKED_PASTES = 2004;
 
 // Serialized so two copies arriving close together can't land out of order
 // and leave the clipboard holding the older payload.
@@ -849,6 +854,11 @@ function createInteractiveSession(
   installLinkHoverRefresh(term, host);
   session.mouseModesDisposable = holdMouseModesWhileDragging(term, host);
 
+  term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
+    if (params.includes(MARKED_PASTES)) notePastesMarked(terminalId);
+    return false;
+  });
+
   // OSC 52: programs that own their selection (Claude Code under mouse
   // reporting) copy by emitting the selected text; land it in the system
   // clipboard. Write-only — "?" queries are never answered, since responding
@@ -921,7 +931,8 @@ function createInteractiveSession(
   // long-running processes (AI agents, scripts) never block on a full PTY
   // buffer. A mirror never acks (owner-only) and applies the seeding/memory
   // gates above before rendering.
-  const writeData = (data: string) => {
+  const writeData = (data: string, replayed = isFullReplay(data)) => {
+    const screen = replayed ? replay : term;
     if (IS_MIRROR_WINDOW) {
       // Ack on receipt while we're the acker (a focused, visible mirror isn't
       // throttled, so receipt ≈ render). No-op otherwise.
@@ -934,7 +945,7 @@ function createInteractiveSession(
         preSeed.push(data);
         return;
       }
-      term.write(data);
+      screen.write(data);
       return;
     }
     // Owner. A focused mirror acks the terminals it owns, so for those nothing
@@ -956,7 +967,7 @@ function createInteractiveSession(
     // layout on every one.
     if (!session.fitted) session.blindOutput = true;
     unparsed += data.length;
-    term.write(data, () => {
+    screen.write(data, () => {
       unparsed -= data.length;
       ackData(data.length);
     });
@@ -977,8 +988,10 @@ function createInteractiveSession(
   };
   session.handleWriteError = handleWriteError;
 
+  const send = (data: string) => void sendTerminalInput(terminalId, data).catch(handleWriteError);
+  const replay = replayAnswers(term, send);
   term.onData((data) => {
-    sendTerminalInput(terminalId, data).catch(handleWriteError);
+    if (!replay.drops(data)) send(data);
   });
 
   term.onBinary((data) => {
@@ -1109,7 +1122,7 @@ function createInteractiveSession(
     writeData(placed.after);
   });
   // After the output listener: it tells lpm this pane hears the terminal.
-  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, writeData);
+  const stopReplay = IS_MIRROR_WINDOW ? null : replayKeptTerminal(terminalId, (data) => writeData(data, true));
 
   // Sent just ahead of the exit for a peer terminal the host no longer has, so the
   // pane says why instead of reporting an exit code nothing actually returned.
@@ -1352,6 +1365,7 @@ function getOrCreateInteractiveSession(
   if (existing) disposeInteractivePaneSession(terminalId);
   const session = createInteractiveSession(terminalId, cwd, notice);
   interactiveSessions.set(terminalId, session);
+  learnShellPrompt(terminalId, session.term);
   return { session, reused: false };
 }
 

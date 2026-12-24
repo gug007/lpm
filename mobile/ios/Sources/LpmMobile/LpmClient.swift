@@ -27,6 +27,7 @@ final class LpmClient: NSObject {
     var onOutput: ((_ id: String, _ data: String) -> Void)?
     var onSeed: ((_ id: String, _ cols: Int, _ rows: Int, _ data: String, _ reset: Bool) -> Void)?
     var onControl: ((_ id: String, _ owner: ControlOwner?) -> Void)?
+    var onSize: ((_ id: String, _ cols: Int, _ rows: Int) -> Void)?
     var onExit: ((_ id: String, _ code: Int, _ gone: Bool) -> Void)?
     var onProjects: (([Project]) -> Void)?
     // The Mac's work-status palette, delivered with every projects reply: the
@@ -59,6 +60,7 @@ final class LpmClient: NSObject {
     var onAnswers: ((_ reqId: String, _ answers: [RecentAnswer]?, _ error: String?) -> Void)?
     var onConversation: ((_ update: ConversationUpdate) -> Void)?
     var onConversationPage: ((_ reqId: String, _ page: ConversationPage?, _ error: String?) -> Void)?
+    var onAnswerVideos: ((_ reqId: String, _ videos: [AnswerVideo]?, _ error: String?) -> Void)?
     var onConversationPins: ((_ reqId: String, _ pins: [ConversationPin]?, _ error: String?) -> Void)?
     var onConversationDetail: ((_ reqId: String, _ parts: [ConversationPart]?, _ error: String?) -> Void)?
     var onConversationImage: ((_ reqId: String, _ data: Data?, _ error: String?) -> Void)?
@@ -1197,6 +1199,12 @@ final class LpmClient: NSObject {
     func pinConversation(id: String, project: String, item: String, at: Date?, text: String, reqId: String) {
         sendLive(Wire.conversationPin(id: id, project: project, item: item, at: at, text: text, reqId: reqId))
     }
+    func makeAnswerVideo(id: String, project: String, item: String, depth: AnswerVideoDepth, reqId: String) {
+        sendLive(Wire.answerVideo(id: id, project: project, item: item, depth: depth.rawValue, reqId: reqId))
+    }
+    func removeAnswerVideo(id: String, video: String, reqId: String) {
+        sendLive(Wire.answerVideoRemove(id: id, video: video, reqId: reqId))
+    }
     func unpinConversation(id: String, project: String, item: String, reqId: String) {
         sendLive(Wire.conversationUnpin(id: id, project: project, item: item, reqId: reqId))
     }
@@ -2074,6 +2082,7 @@ final class LpmClient: NSObject {
             case .conversationPage(let reqId, let page, let error): self.onConversationPage?(reqId, page, error)
             case .conversationDetail(let reqId, let parts, let error): self.onConversationDetail?(reqId, parts, error)
             case .conversationImage(let reqId, let data, let error): self.onConversationImage?(reqId, data, error)
+            case .answerVideos(let reqId, let videos, let error): self.onAnswerVideos?(reqId, videos, error)
             case .conversationPins(let reqId, let pins, let error): self.onConversationPins?(reqId, pins, error)
             case .upload(let id, let reqId, let path): self.onUpload?(id, reqId, path)
             case .uploadStep(let step): self.onUploadStep?(step)
@@ -2106,6 +2115,7 @@ final class LpmClient: NSObject {
                     self.onComposerDraft?(id, draftText, draftRev, "mac", true, draftTodo)
                 }
             case .control(let id, let owner): self.onControl?(id, owner)
+            case .size(let id, let cols, let rows): self.onSize?(id, cols, rows)
             case .output(let id, let d, let off): self.deliverOutput(id, d, off)
             case .exit(let id, let code, let gone):
                 self.streamOffset[id] = nil

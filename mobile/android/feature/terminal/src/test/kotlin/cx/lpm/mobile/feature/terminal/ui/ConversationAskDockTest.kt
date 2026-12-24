@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +41,7 @@ import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
 import cx.lpm.mobile.feature.terminal.conversation.ConversationAskDock
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
 import cx.lpm.mobile.feature.terminal.conversation.ConversationUiState
+import cx.lpm.mobile.feature.terminal.conversation.trayRoom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,6 +113,40 @@ class ConversationAskDockTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `a long list of agents over a question scrolls to leave it its room`() {
+        var asking by mutableStateOf(true)
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                Column(
+                    Modifier
+                        .width(390.dp)
+                        .height(300.dp)
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    Spacer(
+                        Modifier
+                            .testTag("tray")
+                            .trayRoom(asking)
+                            .verticalScroll(rememberScrollState())
+                            .height(190.dp)
+                    )
+                    if (asking) {
+                        ConversationAskDock(
+                            state("", waiting).copy(ask = asks(2)),
+                            ConversationActions(),
+                            Modifier.testTag("dock")
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("tray").assertHeightIsEqualTo(105.dp)
+        assertTrue(compose.onNodeWithTag("dock").getUnclippedBoundsInRoot().height > 150.dp)
+        asking = false
+        compose.onNodeWithTag("tray").assertHeightIsEqualTo(190.dp)
     }
 
     @Test

@@ -6,6 +6,7 @@
 //! that already has saves waiting, is skipped.
 use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
 use crate::agent_checkpoint_store::{self as store, Record};
+use crate::agent_checkpoint_whose::not_its;
 use crate::agentkind::AgentKind;
 use crate::rt::AppHandle;
 use crate::status::{is_live, now_millis, StatusEntry, STATUS_DONE, STATUS_ERROR};
@@ -162,7 +163,7 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
         snap
     };
     let session = session_of(app, &job.key, &job.pane);
-    if end_open_turn(job, dir, &snap) {
+    if end_open_turn(job, dir, &session, &snap) {
         crate::gitmoved::announce_turn(&job.project);
     }
     if let Phase::Start { queued } = job.phase {
@@ -178,7 +179,9 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
             taken: now_millis(),
             start: snap,
             end: None,
+            ended: None,
             files: None,
+            theirs: Vec::new(),
             stopped: false,
             queued,
             undone: false,
@@ -209,22 +212,29 @@ pub(crate) fn keep(record: Record) {
 
 /// The newest turn of `job`'s agent still open ends at `snap`: one nothing said
 /// the end of is over by the time the next starts. Whether there was one.
-fn end_open_turn(job: &Job, dir: &str, snap: &Snap) -> bool {
+fn end_open_turn(job: &Job, dir: &str, session: &str, snap: &Snap) -> bool {
     let open = store::read(|records| {
         let agents_word = job.phase == Phase::End;
         store::open_turn(records, &job.key, &job.project, job.at, agents_word)
-            .map(|r| (r.id.clone(), r.start.commit.clone()))
+            .cloned()
     });
-    let Some((id, start)) = open else {
+    let Some(turn) = open else {
         return false;
     };
-    let files = cgit::changed_files(dir, &start, &snap.commit)
-        .ok()
-        .map(|f| u32::try_from(f.len()).unwrap_or(u32::MAX));
+    let ended = now_millis();
+    let changed = cgit::changed_files(dir, &turn.start.commit, &snap.commit).ok();
+    let session = match turn.session.as_str() {
+        "" => session,
+        known => known,
+    };
+    let theirs = not_its(&turn, session, changed.as_deref().unwrap_or_default(), ended);
+    let files = changed.map(|all| u32::try_from(all.len() - theirs.len()).unwrap_or(u32::MAX));
     store::change(|records| {
-        if let Some(r) = records.iter_mut().find(|r| r.id == id) {
+        if let Some(r) = records.iter_mut().find(|r| r.id == turn.id) {
             r.end = Some(snap.clone());
+            r.ended = Some(ended);
             r.files = files;
+            r.theirs.clone_from(&theirs);
             r.stopped = job.phase == Phase::Stop;
         }
     });

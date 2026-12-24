@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
   deliver: vi.fn(),
   send: vi.fn(),
   toastError: vi.fn(),
+  held: false,
   targets: {} as Record<string, { id: string; label: string; historyKey: string; agent?: string }>,
 }));
 
+vi.mock("./conversation/heldFromAgent", () => ({ heldFromTab: () => mocks.held }));
 vi.mock("./notifications/toast", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("./store/composerDrafts", () => ({ deliverPromptDraft: mocks.deliver }));
 vi.mock("./store/terminalTargets", () => ({
@@ -24,14 +26,13 @@ vi.mock("./store/todos", () => ({
 import { useTerminalTitles } from "./store/terminalTitles";
 import {
   parkTodo,
-  runTodoTabRequest,
-  sendTodoNow,
   todoLeftTab,
   todoSentIn,
   todoStillWaits,
   todoWaitsHere,
   todoWentTo,
 } from "./todoTab";
+import { runTodoTabRequest, sendTodoNow } from "./todoTabSend";
 
 const todo = (over: Partial<Todo> = {}): Todo => ({
   id: "a",
@@ -63,6 +64,7 @@ const row = (over: object = {}) => ({
 });
 
 beforeEach(() => {
+  mocks.held = false;
   mocks.items = [todo()];
   mocks.update.mockReset().mockResolvedValue(undefined);
   mocks.deliver.mockReset();
@@ -143,6 +145,13 @@ describe("a to-do sent to an open tab's agent now", () => {
     expect(await sendTodoNow(todo(), TAB)).toBe(true);
     expect(mocks.send).toHaveBeenCalledWith("shop", "shop-2", "Fix the cart\nIt drops the last item.");
     expect(mocks.update).toHaveBeenCalledWith("a", { status: "running", agent: "codex", tab: "shop|shop-2" });
+  });
+
+  it("stays in To do when the tab's agent has quit, where it would run as a command", async () => {
+    mocks.held = true;
+    expect(await sendTodoNow(todo(), TAB)).toBe(false);
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("stays in To do when the tab takes no input", async () => {

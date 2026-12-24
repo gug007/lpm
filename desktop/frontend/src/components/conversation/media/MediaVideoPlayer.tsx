@@ -14,10 +14,13 @@ export function MediaVideoPlayer({
   media,
   poster,
   onOpen,
+  onTime,
 }: {
   media: ReplyMedia;
   poster: string | null;
   onOpen: (at: number) => void;
+  /** Where it has got to, for what's shown beside it. */
+  onTime?: (el: HTMLVideoElement) => void;
 }) {
   const preview = useMediaPreview(media.path, "video");
   const video = useRef<HTMLVideoElement>(null);
@@ -61,7 +64,10 @@ export function MediaVideoPlayer({
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          setTime(e.currentTarget.currentTime);
+          onTime?.(e.currentTarget);
+        }}
         onLoadedMetadata={(e) => {
           preview.onLoadedMetadata(e);
           if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration);

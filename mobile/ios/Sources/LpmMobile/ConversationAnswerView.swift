@@ -18,6 +18,8 @@ struct ConversationAnswer: View, Equatable {
     @Environment(AppModel.self) private var model
     @AppStorage(ReplyFooter.storageKey) private var footerRaw = ""
     let text: String
+    /// Its entry; a reply in pieces goes by the last.
+    let item: String
     let links: ConversationFileLinks
     var reply = false
     var project = ""
@@ -47,7 +49,7 @@ struct ConversationAnswer: View, Equatable {
     var onRunCommand: ((String) -> Void)?
 
     static func == (a: Self, b: Self) -> Bool {
-        a.text == b.text && a.links == b.links && a.reply == b.reply && a.reading == b.reading
+        a.text == b.text && a.item == b.item && a.links == b.links && a.reply == b.reply && a.reading == b.reading
             && a.meta == b.meta && a.undoHeld == b.undoHeld && a.provider == b.provider && a.filesOpen == b.filesOpen
             && a.last == b.last && a.pin == b.pin
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
@@ -88,6 +90,7 @@ struct ConversationAnswer: View, Equatable {
                 } meta: {
                     metaLine(shown)
                 }
+                AnswerVideoStrip(project: project, item: item)
                 if filesOpen, footer.shows(.files), let changes = meta?.changes, let source {
                     ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath,
                                             onReview: onReview)
@@ -114,7 +117,7 @@ struct ConversationAnswer: View, Equatable {
     }
 
     private func actions(_ read: Bool, _ samples: [ReplyFooterItem: String]) -> some View {
-        ConversationAnswerActions(text: text, reading: read, onRead: reading.map { reading in
+        ConversationAnswerActions(text: text, item: item, reading: read, onRead: reading.map { reading in
             { model.speech.toggle(id: reading.id, title: reading.title, subtitle: reading.subtitle, markdown: text) }
         }, onCompose: onCompose, pin: pin, onFork: onFork, onForkCopy: onForkCopy, samples: samples)
     }

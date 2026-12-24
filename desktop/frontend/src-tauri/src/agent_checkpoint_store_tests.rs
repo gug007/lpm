@@ -23,7 +23,9 @@ pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
         taken: at + 300,
         start: snap(&format!("{id}s")),
         end: None,
+        ended: None,
         files: Some(2),
+        theirs: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
@@ -36,13 +38,7 @@ fn prompt(id: &str, at: i64) -> Item {
     Item {
         id: id.into(),
         at: Some(at),
-        body: Body::Prompt {
-            text: format!("prompt {id}"),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        body: Body::asked(&format!("prompt {id}"), 0),
     }
 }
 
@@ -146,7 +142,11 @@ fn a_turn_that_changed_nothing_or_was_undone_is_not_offered() {
     assert!(matched_ids(&[undone], &items).is_empty());
     let mut running = turn("t1", "claude/s", 10_000);
     running.files = None;
-    assert_eq!(matched_ids(&[running], &items), vec![(0, "t1")]);
+    assert!(matched_ids(&[running.clone()], &items).is_empty());
+    let read = vec![prompt("p1", 10_000), tool("r1", What::Read, 11_000)];
+    assert!(matched_ids(&[running.clone()], &read).is_empty());
+    let edited = vec![prompt("p1", 10_000), tool("e1", What::Edit, 11_000)];
+    assert_eq!(matched_ids(&[running], &edited), vec![(0, "t1")]);
 }
 
 #[test]

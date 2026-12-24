@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary, SessionRow } from "../../agentSessions";
 import type { ComposerValue } from "../../composerValue";
+import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVideo";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
 import type { ReadingOrigin } from "../../store/tts";
@@ -87,6 +88,12 @@ export interface PinnableMessage {
   text: string;
 }
 
+// Making a video of an answer, and stopping it or taking it away.
+export interface AnswerVideoActions {
+  start: (item: string, depth: AnswerVideoDepth) => void;
+  remove: (id: string) => void;
+}
+
 // What every row of one tab's conversation needs to read more and act. It
 // stays the same while the conversation goes on, so an answer isn't drawn again
 // each time a turn starts or ends.
@@ -101,6 +108,8 @@ export interface ConversationScope extends ConversationActions {
   showItem?: (id: string) => void;
   /** Pins a message to the bar over the chat, or unpins it; absent where pins can't be kept. */
   pin?: (message: PinnableMessage) => void;
+  /** Videos of the answers; absent where the chat has none. */
+  video?: AnswerVideoActions;
   /** Shows the own chat of the agent call `id` sent off, over this one's. */
   openAgent?: (id: string) => void;
   /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
@@ -135,6 +144,10 @@ export interface ConversationState {
   listed?: ReadonlySet<string>;
   /** The messages pinned to the bar over the chat. */
   pinned?: ReadonlySet<string>;
+  /** The videos made of answers, by answer. */
+  videos?: ReadonlyMap<string, AnswerVideo>;
+  /** Why no more can be made here. */
+  videosOff?: string;
   /** The message a pin just led to, tinted for a moment. */
   arrived?: { id: string; n: number };
 }

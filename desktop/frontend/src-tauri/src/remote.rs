@@ -60,6 +60,7 @@ mod agent_mode;
 mod agent_screen;
 mod agent_status;
 pub(crate) mod answer;
+pub(crate) mod answer_video;
 mod ask_alert;
 pub(crate) mod away;
 mod chat_size;
@@ -120,7 +121,7 @@ mod withdraw;
 mod undo_turn;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
-pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sees_screens};
+pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sandbox_asks, sees_screens};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
@@ -222,6 +223,7 @@ const PHONE_FEATURES: &[&str] = &[
     conversation::IMAGES_FEATURE,
     conversation::AGENTS_FEATURE,
     crate::agent_conversation_pins::FEATURE,
+    crate::answervideo::FEATURE,
     RESTART_TERMINAL_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
@@ -838,7 +840,8 @@ impl RemoteHub {
 
     /// Recent scrollback to replay onto a fresh screen, with the stream offset it
     /// ends at. A partial leading line is dropped when the text starts mid-stream,
-    /// so the replay begins on a clean row.
+    /// so the replay begins on a clean row, and the modes the program turned on
+    /// before it are put back ahead of it.
     fn ring_seed(&self, id: &str) -> (String, u64) {
         let rings = self.inner.rings.lock().unwrap();
         let Some(r) = rings.get(id) else {
@@ -849,10 +852,10 @@ impl RemoteHub {
         let s = String::from_utf8_lossy(&bytes).into_owned();
         let partial = skip > 0 || r.base > 0;
         let text = match (partial, s.find('\n')) {
-            (true, Some(i)) => s[i + 1..].to_string(),
-            _ => s,
+            (true, Some(i)) => &s[i + 1..],
+            _ => &s,
         };
-        (text, r.total())
+        (format!("{}{text}", r.modes.prelude()), r.total())
     }
 
     /// Append a chunk of a terminal's output, drawn on a screen of `size`,
@@ -917,6 +920,15 @@ impl RemoteHub {
             .unwrap()
             .get(id)
             .is_some_and(|r| r.modes.bracketed_paste())
+    }
+
+    fn focus_reports(&self, id: &str) -> bool {
+        self.inner
+            .rings
+            .lock()
+            .unwrap()
+            .get(id)
+            .is_some_and(|r| r.modes.focus_reports())
     }
 
     /// A paired device's friendly name (for the "Active on <name>" placeholder),
@@ -989,6 +1001,19 @@ impl RemoteHub {
                         let _ = c.tx.try_send(frame);
                     }
                 }
+            }
+        }
+    }
+
+    /// A phone that shows the terminal as a chat reads the agent's input box off its
+    /// own copy of the screen, which only holds what was drawn while it has the
+    /// terminal's size.
+    fn tell_size(&self, id: &str, cols: u16, rows: u16) {
+        let payload = json!({ "t": "size", "id": id, "cols": cols, "rows": rows }).to_string();
+        let clients = self.inner.clients.lock().unwrap();
+        for c in clients.values() {
+            if c.subs.lock().unwrap().contains(id) {
+                let _ = c.tx.try_send(payload.clone());
             }
         }
     }
@@ -1097,6 +1122,13 @@ pub fn push_control(app: &AppHandle, id: &str, owner: &Option<crate::control::Ow
         hub.inner(),
         json!({ "t": "control", "id": id, "owner": owner }),
     );
+}
+
+/// Tell the phones showing a terminal the size it now has.
+pub fn push_size(app: &AppHandle, id: &str, cols: u16, rows: u16) {
+    if let Some(hub) = app.try_state::<RemoteHub>() {
+        hub.tell_size(id, cols, rows);
+    }
 }
 
 /// The control surface for a paired phone.
@@ -5179,6 +5211,9 @@ fn handle_msg(
         }
         "conversationPage" | "conversationDetail" | "conversationImage" | "conversationPin"
         | "conversationUnpin" => conversation::handle(hub, out, t, &v),
+        "answerVideo" | "answerVideoRemove" => {
+            answer_video::handle(hub, app, out, device_id, t, &v);
+        }
         "answerAgent" => answer::handle(hub, app, out, &v),
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
@@ -5273,7 +5308,8 @@ fn variant_instruction(instruction: &str, index: usize, total: usize) -> String 
 fn list_projects_json(app: &AppHandle) -> Value {
     let svc = app.state::<services::ServiceState>();
     let status = app.state::<Arc<StatusStore>>();
-    let mut projects = config::list_projects(&svc.snapshot()).unwrap_or_default();
+    let mut projects =
+        remove_copy::without_going(config::list_projects(&svc.snapshot()).unwrap_or_default());
     for p in &mut projects {
         crate::commands_real::inject_status(p, &status);
         tabs::name_agent_tabs(p, |pane| terminal_label(app, pane));
@@ -8533,6 +8569,15 @@ mod tests {
         let (data, off) = hub.ring_seed("t1");
         assert_eq!(data, "tail");
         assert_eq!(off, 18 + SEED_CAP as u64 + 5);
+    }
+
+    #[test]
+    fn a_seed_keeps_the_modes_an_agent_turned_on_long_ago() {
+        let hub = RemoteHub::default();
+        hub.ring_push("t1", "\x1b[?2004h\x1b[?1004h", (80, 24));
+        hub.ring_push("t1", &"y".repeat(SEED_CAP), (80, 24));
+        hub.ring_push("t1", "\ntail", (80, 24));
+        assert_eq!(hub.ring_seed("t1").0, "\x1b[?2004h\x1b[?1004htail");
     }
 
     #[test]

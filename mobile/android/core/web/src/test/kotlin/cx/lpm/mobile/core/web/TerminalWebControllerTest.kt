@@ -252,6 +252,36 @@ class TerminalWebControllerTest {
     }
 
     @Test
+    fun thePageKeepsTheTerminalsSizeUnlessThisPhoneSetsIt() {
+        val follows = { surface.scripts.filter { it.startsWith("window.lpmFollow") } }
+        controller.seed("x", reset = true, ptyCols = 140, ptyRows = 45)
+        send("ready", "{}")
+        assertEquals(listOf("window.lpmFollow(140, 45)"), follows())
+
+        controller.sized(120, 45)
+        controller.sized(120, 45)
+        assertEquals("window.lpmFollow(120, 45)", follows().last())
+        assertEquals(2, follows().size)
+
+        controller.drivesSizeChanged(drives = true)
+        assertEquals("window.lpmFollow(0, 0)", follows().last())
+        controller.sized(54, 38)
+        assertEquals(3, follows().size)
+
+        controller.drivesSizeChanged(drives = false)
+        assertEquals("window.lpmFollow(54, 38)", follows().last())
+    }
+
+    @Test
+    fun aRestartedPageIsToldTheSizeAgain() {
+        send("ready", "{}")
+        controller.sized(140, 45)
+        surface.scripts.clear()
+        send("ready", "{}")
+        assertTrue(surface.scripts.contains("window.lpmFollow(140, 45)"))
+    }
+
+    @Test
     fun aSeedAtAnotherSizeReassertsThePhonesSize() {
         controller.seed("x", reset = true, ptyCols = 80, ptyRows = 24)
         assertTrue(events.isEmpty())
@@ -268,9 +298,10 @@ class TerminalWebControllerTest {
         send("ready", "{}")
         controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
         surface.scripts.clear()
-        controller.submit("fix the \"build\"\nnow")
+        controller.submit("fix the \"build\"\nnow", "claude")
         assertEquals("fix the \"build\"\nnow", decoded(surface.scripts.single()))
         assertTrue(surface.scripts.single().startsWith("window.lpmSubmit('"))
+        assertTrue(surface.scripts.single().endsWith("', \"claude\", false, false)"))
     }
 
     @Test
@@ -283,6 +314,43 @@ class TerminalWebControllerTest {
         controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
         val sent = surface.scripts.dropWhile { !it.startsWith("window.lpmSeed") }
         assertEquals(listOf("live", "first", "second"), sent.map(::decoded))
+    }
+
+    @Test
+    fun aMessageIsBeingSubmittedUntilThePageHasDeliveredIt() {
+        controller.submit("first")
+        assertTrue(controller.submitting)
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("second")
+        send("submitted", "{}")
+        assertTrue(controller.submitting)
+        send("submitted", "{}")
+        assertFalse(controller.submitting)
+    }
+
+    @Test
+    fun aMessageHeldInThePageIsHandedBack() {
+        val held = mutableListOf<String>()
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("first", "codex", covered = true) { held += "first $it" }
+        controller.submit("second", "codex", covered = true) { held += "second $it" }
+        controller.submit("third", "codex", covered = true, ended = true) { held += "third $it" }
+        assertTrue(surface.scripts.last().endsWith("', \"codex\", true, true)"))
+        send("submitted", """{"held":"close"}""")
+        send("submitted", "{}")
+        send("submitted", """{"held":"quit"}""")
+        assertEquals(listOf("first close", "third quit"), held)
+    }
+
+    @Test
+    fun aLostPageDeliversNothingMore() {
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("first")
+        controller.pageLost()
+        assertFalse(controller.submitting)
     }
 
     @Test

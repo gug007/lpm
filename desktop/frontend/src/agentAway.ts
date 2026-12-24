@@ -1,4 +1,5 @@
 import { agentRelaunchCmd } from "./agentRelaunch";
+import { agentStarting, noteAgentStarting, noteAgentTyped } from "./agentStarting";
 import { toast } from "./notifications/toast";
 import { useTerminalCommands } from "./store/terminalCommands";
 import { sendTerminalInput } from "./terminal-io";
@@ -11,6 +12,8 @@ export interface AgentTarget {
   agent: string;
   /** The tab's resume command, else the one it opened with. */
   launchCmd: string | undefined;
+  /** The prompt was written elsewhere, not in this tab. */
+  elsewhere?: boolean;
 }
 
 // The tab's own shell is back at its prompt: its agent quit, crashed or never
@@ -23,9 +26,9 @@ function shellHasTab(terminalId: string): boolean {
 // Keeps a prompt meant for the agent out of the shell, and offers to start the
 // agent again. True when the prompt was held back.
 export function heldFromShell(target: AgentTarget): boolean {
-  if (!shellHasTab(target.terminalId)) return false;
-  const { agent, launchCmd } = target;
-  toast.error(`${agent} isn't running in this tab`, {
+  if (agentStarting(target.terminalId) || !shellHasTab(target.terminalId)) return false;
+  const { agent, launchCmd, elsewhere } = target;
+  toast.error(`${agent} isn't running in ${elsewhere ? "that" : "this"} tab`, {
     description: "Nothing was sent. Start it, then send again.",
     action: launchCmd ? { label: `Start ${agent}`, onClick: () => void startAgent(target) } : undefined,
   });
@@ -34,5 +37,8 @@ export function heldFromShell(target: AgentTarget): boolean {
 
 async function startAgent({ projectName, terminalId, launchCmd }: AgentTarget) {
   const cmd = await agentRelaunchCmd(projectName, launchCmd);
-  if (cmd && shellHasTab(terminalId)) await sendTerminalInput(terminalId, `${cmd}\n`).catch(() => {});
+  if (!cmd || !shellHasTab(terminalId)) return;
+  noteAgentStarting(terminalId, cmd);
+  noteAgentTyped(terminalId);
+  await sendTerminalInput(terminalId, `${cmd}\n`).catch(() => {});
 }

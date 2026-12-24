@@ -53,7 +53,7 @@ pub struct AgentDialogOption {
     pub unnumbered: bool,
     /// The key that answers with it, of a notice that only names its keys.
     #[serde(skip)]
-    pub press: Option<&'static str>,
+    pub press: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -95,6 +95,10 @@ pub struct AgentDialog {
     /// a call it waits on.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub notice: bool,
+    /// Asked beside the agent's input box, which still takes messages
+    /// (agent_dialog_sandbox.rs).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub aside: bool,
     /// An MCP server's form, in place of options: `question` is its message.
     #[serde(rename = "mcpForm", skip_serializing_if = "Option::is_none")]
     pub mcp_form: Option<McpForm>,
@@ -110,11 +114,13 @@ fn is_zero(n: &u16) -> bool {
 
 #[cfg(test)]
 pub use form::read_screen;
+pub use draft::{above_draft, PUT_AWAY};
 pub use fold::folded_rows;
 pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 pub use mcp::{McpForm, McpFormAction, McpFormField};
 pub use mcp_keys::{plain_text, writes as mcp_form_writes};
+pub use sandbox::read_sandbox_ask;
 pub use ticks::still_answers;
 
 /// The key a pick-many question's `submit` types.
@@ -147,6 +153,8 @@ static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 // The row an agent takes messages on, in the first column: the text box of a
 // dialog (Codex's notes) has the marker too, indented like the options.
 static PROMPT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^[❯›](?:\s|$)"));
+// The keys a panel of Codex's says it takes, on its last rows.
+static PANEL_KEYS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\b(?:enter|esc)\b.* to\b"));
 static INDENTED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{2,}\S"));
 // The rule a named session's name is drawn in, under the dialog's hint.
 pub(crate) static NAMED_RULE: LazyLock<Regex> =
@@ -167,16 +175,9 @@ static CANCEL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^cancel$"));
 const MAX_FOOTER_LINES: usize = 3;
 const MAX_BOX_LINES: usize = 20;
 const MAX_DETAILS: usize = 3;
-// A row this close to the screen's width was wrapped by the CLI itself, so the
-// indented row under it carries on the same label rather than describing it.
-const WRAP_MARGIN: usize = 25;
 
 fn is_blank(line: &str) -> bool {
     line.trim().is_empty()
-}
-
-fn width(line: &str) -> usize {
-    line.trim_end().chars().count()
 }
 
 fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
@@ -284,7 +285,7 @@ fn read_options<S: AsRef<str>>(
     let mut ruled = Vec::new();
     let mut rule = false;
     let mut submit = None;
-    let mut above = 0;
+    let mut above = "";
     let below = lines[last + 1..].iter();
     let rest = below
         .take_while(|line| ask && !is_blank(line.as_ref()))
@@ -303,16 +304,16 @@ fn read_options<S: AsRef<str>>(
                 ..Default::default()
             });
             ruled.push(std::mem::take(&mut rule));
-            above = width(line);
+            above = line;
             continue;
         }
         rule |= ANY_RULE.is_match(line);
         let Some(option) = options.last_mut() else {
-            above = 0;
+            above = "";
             continue;
         };
         if is_blank(line) || ANY_RULE.is_match(line) {
-            above = 0;
+            above = "";
             continue;
         }
         if let Some(row) = SUBMIT_ROW.captures(line) {
@@ -324,23 +325,18 @@ fn read_options<S: AsRef<str>>(
                     selected: row.get(1).is_some(),
                     ..Default::default()
                 });
-                above = 0;
+                above = "";
                 continue;
             }
         }
-        let text = line.trim();
-        if option.description.is_empty() && unnumbered::carries_on(above, text, cols) {
-            // A row cut at the very edge broke a word; one cut short broke at a space.
-            if above + 1 < cols {
-                option.label.push(' ');
-            }
-            option.label.push_str(text);
-        } else if option.description.is_empty() {
-            option.description = text.to_string();
+        if !option.description.is_empty() {
+            wrap::join_wrapped(&mut option.description, above, line, cols);
+        } else if wrap::carries_on(above, line, cols, ask) {
+            wrap::join_wrapped(&mut option.label, above, line, cols);
         } else {
-            option.description = format!("{} {text}", option.description);
+            option.description = line.trim().to_string();
         }
-        above = width(line);
+        above = line;
     }
     // The agent's own words can end like a key hint or a tick, or start like a box:
     // those are Claude's only where it draws them.
@@ -375,9 +371,29 @@ fn ask_hinted<S: AsRef<str>>(lines: &[S]) -> bool {
         .is_some_and(|hint| ASK_HINT.is_match(hint))
 }
 
+/// Whether the numbered rows are a list typed in the agent's own message box,
+/// which marks its first row as a dialog does its highlighted option: Claude's
+/// sits right under the box's rule, where a dialog says something first, and
+/// Codex's has none of a panel's keys under it.
+fn typed_in_box<S: AsRef<str>>(lines: &[S], first: usize, last: usize) -> bool {
+    let row = lines[first].as_ref();
+    if !PROMPT_ROW.is_match(row) {
+        return false;
+    }
+    if row.starts_with('›') {
+        let mut under = lines[last + 1..].iter();
+        return !under.any(|line| PANEL_KEYS.is_match(line.as_ref()));
+    }
+    let above = first.checked_sub(1).map_or("", |at| lines[at].as_ref());
+    SOLID_RULE.is_match(above) || NAMED_RULE.is_match(above)
+}
+
 fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
     let first = first_option_row(lines, last)?;
+    if typed_in_box(lines, first, last) {
+        return None;
+    }
     let row = form::tabs_row(lines, first);
     let ask = row
         .as_deref()
@@ -448,6 +464,13 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<
 /// The dialog at the bottom of `lines` (the screen's rows, top first), or None
 /// when the screen ends in anything else. `cols` is the screen's width.
 pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+    match draft::asked_over_draft(lines) {
+        Some(rows) => parse_drawn(&rows, cols),
+        None => parse_drawn(lines, cols),
+    }
+}
+
+fn parse_drawn<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let end = lines
         .iter()
         .rposition(|line| !is_blank(line.as_ref()))
@@ -519,8 +542,8 @@ pub fn always_label(option: &AgentDialogOption) -> String {
 /// the highlight to Submit, which Enter then presses; on a form of several it
 /// goes straight on to the next question, where Enter would answer that one.
 pub fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
-    if let Some(press) = option.press {
-        press.into()
+    if let Some(press) = &option.press {
+        press.clone()
     } else if dialog.unnumbered {
         unnumbered::answer_keys(dialog, option)
     } else if let Some(keys) = input::arrow_answer(dialog, option) {
@@ -603,11 +626,20 @@ mod body;
 mod input;
 use body::{join_rows, read_body, read_remarks, split_asked, split_body};
 
+#[path = "agent_dialog_draft.rs"]
+mod draft;
+
 #[path = "agent_dialog_fold.rs"]
 mod fold;
 
 #[path = "agent_dialog_ticks.rs"]
 mod ticks;
+
+#[path = "agent_dialog_wrap.rs"]
+mod wrap;
+
+#[path = "agent_dialog_sandbox.rs"]
+mod sandbox;
 
 #[path = "agent_dialog_form.rs"]
 mod form;
@@ -685,3 +717,15 @@ mod approval_fixtures;
 #[cfg(test)]
 #[path = "agent_dialog_approval_tests.rs"]
 mod approval_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_wrap_tests.rs"]
+mod wrap_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_sandbox_tests.rs"]
+mod sandbox_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_draft_tests.rs"]
+mod draft_tests;

@@ -70,6 +70,7 @@ struct WebTerminalView: UIViewRepresentable {
         controller.add(context.coordinator, name: "input")
         controller.add(context.coordinator, name: "resize")
         controller.add(context.coordinator, name: "ready")
+        controller.add(context.coordinator, name: "submitted")
         controller.add(context.coordinator, name: "openPath")
         controller.add(context.coordinator, name: "openURL")
         controller.add(context.coordinator, name: "extent")
@@ -125,7 +126,9 @@ struct WebTerminalView: UIViewRepresentable {
             },
             output: { [coordinator] data in coordinator.feed(data) },
             submit: { [coordinator] text in coordinator.submit(text) },
-            capture: { [coordinator] lines, done in coordinator.capture(lines, done) }
+            capture: { [coordinator] lines, done in coordinator.capture(lines, done) },
+            submitting: { [coordinator] in coordinator.submitting },
+            size: { [coordinator] cols, rows in coordinator.sized(cols: cols, rows: rows) }
         ), chat: chat)
         return web
     }
@@ -148,7 +151,7 @@ struct WebTerminalView: UIViewRepresentable {
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         coordinator.keeper.save()
         let c = web.configuration.userContentController
-        ["input", "resize", "ready", "openPath", "openURL", "extent", "find", "selection"].forEach {
+        ["input", "resize", "ready", "submitted", "openPath", "openURL", "extent", "find", "selection"].forEach {
             c.removeScriptMessageHandler(forName: $0)
         }
         coordinator.model?.closeTerminalScreen(coordinator.termId, key: coordinator)
@@ -174,6 +177,9 @@ struct WebTerminalView: UIViewRepresentable {
         // bracketed-paste mode, which the seed turns on.
         private var drawn = false
         private var unsent: [String] = []
+        /// The messages the page, or this view before it, still has to deliver.
+        private var delivering: [String] = []
+        var submitting: Bool { !delivering.isEmpty }
         // Live output is coalesced: instead of one evaluateJavaScript per server
         // message (each a cross-process hop to WebContent), we accumulate bytes and
         // flush a single write per runloop tick. Big win under bursty output.
@@ -187,6 +193,9 @@ struct WebTerminalView: UIViewRepresentable {
         private var lastCols = 0
         private var lastRows = 0
         private var drove = false
+        // The size the PTY has, and the one the page was told to keep to.
+        private var ptySize = (cols: 0, rows: 0)
+        private var followed = (cols: 0, rows: 0)
         // The insets last pushed to the page, so unchanged insets (the common
         // updateUIView case) skip a redundant cross-process evaluateJavaScript.
         private var lastAppliedInsets: (top: Int, bottom: Int)?
@@ -251,22 +260,44 @@ struct WebTerminalView: UIViewRepresentable {
         func viewChanged(chat: Bool, controlled: Bool) {
             model?.showChat(termId, chat)
             let drives = controlled && !chat
-            defer { drove = drives }
-            guard drives, !drove, lastCols > 0, lastRows > 0 else { return }
+            let gained = drives && !drove
+            drove = drives
+            follow()
+            guard gained, lastCols > 0, lastRows > 0 else { return }
+            ptySize = (lastCols, lastRows)
             model?.resize(termId, cols: lastCols, rows: lastRows)
+        }
+
+        func sized(cols: Int, rows: Int) {
+            ptySize = (cols, rows)
+            follow()
+        }
+
+        /// Has the page keep the PTY's size while this view doesn't drive it.
+        private func follow() {
+            let size = drove ? (cols: 0, rows: 0) : ptySize
+            guard ready, size != followed else { return }
+            followed = size
+            web?.evaluateJavaScript("window.lpmFollow(\(size.cols), \(size.rows))")
         }
 
         /// Submit a composed message via the page's bracketed-paste-aware helper.
         func submit(_ text: String) {
             unsent.append(text)
+            delivering.append(text)
             sendUnsent()
         }
 
         private func sendUnsent() {
             guard !unsent.isEmpty, ready, drawn else { return }
+            let agent = model?.agentCli(termId) ?? ""
+            // A chat hides the terminal, so the message is held from a panel open in there,
+            // and from the shell once the agent quit.
+            let covered = model?.showsChat(termId) == true
+            let ended = model?.agentEnded(termId) == true
             for text in unsent {
                 let b64 = Data(text.utf8).base64EncodedString()
-                web?.evaluateJavaScript("window.lpmSubmit('\(b64)')")
+                web?.evaluateJavaScript("window.lpmSubmit('\(b64)', '\(agent)', \(covered), \(ended))")
             }
             unsent.removeAll()
         }
@@ -286,6 +317,7 @@ struct WebTerminalView: UIViewRepresentable {
         /// already buffered, so it goes through the normal feed path.
         func seed(_ data: String, reset: Bool, ptyCols: Int, ptyRows: Int) {
             matchPtySize(cols: ptyCols, rows: ptyRows)
+            sized(cols: ptyCols, rows: ptyRows)
             guard reset else { feed(data); return }
             feedBuffer.removeAll(keepingCapacity: true)
             guard ready else { pendingSeed = (data, ptyCols); return }
@@ -422,6 +454,7 @@ struct WebTerminalView: UIViewRepresentable {
                    let cols = d["cols"] as? Int, let rows = d["rows"] as? Int {
                     lastCols = cols
                     lastRows = rows
+                    if drove { ptySize = (cols, rows) }
                     model?.resize(termId, cols: cols, rows: rows)
                 }
             case "openPath":
@@ -445,12 +478,21 @@ struct WebTerminalView: UIViewRepresentable {
                    let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
                     UIApplication.shared.open(url)
                 }
+            case "submitted":
+                guard delivering.count > unsent.count else { break }
+                let text = delivering.removeFirst()
+                if let held = (msg.body as? [String: Any])?["held"] as? String {
+                    model?.conversations.noteHeld(termId, text, PromptHold(page: held))
+                }
             case "ready":
                 ready = true
+                delivering = unsent
                 applyHiddenInsets(hiddenInsets)
                 // Apply font/theme before the seed so the first paint uses them.
                 applyFontSize(fontSize)
                 applyTheme(theme)
+                followed = (0, 0)
+                follow()
                 // Seed first (full snapshot), then any output that arrived after it.
                 // No auto-focus: opening a terminal shouldn't raise the keyboard —
                 // the user taps the terminal when they want to type.

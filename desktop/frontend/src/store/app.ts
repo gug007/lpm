@@ -38,7 +38,6 @@ import {
   PeerState,
   RemoveProject,
   RemoveProjectCascade,
-  RemoveProjects,
   ResolvePortConflict,
   SetProjectAbout,
   SetProjectLabel,
@@ -78,23 +77,21 @@ import {
   projectAnchorIndex,
   dupInsertIndex,
   reconcile,
-  forgetProjects,
   layoutsEqual,
   groupByName,
 } from "../components/sidebarLayout";
 import { mergeWithDisk } from "../components/sidebarMerge";
 import {
   GLOBAL_TERMINALS_KEY,
-  forgetProjectTerminals,
   appendPersistedTab,
   removePersistedTabById,
 } from "../terminals";
-import { closeProjectPages } from "../keptPages";
 import { peerLacks } from "../peer/lacks";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
 import { rememberProjectTabs } from "../peer/projectTabs";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
 import { listedProjects } from "./openedArchive";
+import { removeProject, removeProjects } from "./projectRemoval";
 import {
   adoptedProject,
   adoptionNotice,
@@ -103,7 +100,6 @@ import {
   serviceNames,
   type AdoptedProject,
 } from "./adoptProject";
-import { activeChatStorageKey } from "../components/NotesView";
 import { buildActionsModel, sortByPosition } from "../actionsLayoutModel";
 import {
   type LayoutUpdates,
@@ -123,7 +119,6 @@ import { holdStart, missingBeforeStart } from "../startCheck";
 import { useStartCheck } from "./startCheck";
 import type { RemoteTabRequest } from "../remoteAgentTabs";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
-import { onProjectsRemoved } from "../sendLater/closeout";
 import { deferRefresh, holdRefresh, refreshHeld } from "./refreshHold";
 import { MACHINE } from "../machineWords";
 import { runsOnClick } from "../popup/appTab";
@@ -254,7 +249,10 @@ interface AppState {
   // One entry per copy still to be created, in creation order; each leaves as
   // its copy enters the project list.
   pendingDuplicates: PendingDuplicate[];
+  // Being deleted: off every list (see projectRemoval).
   removingNames: Set<string>;
+  // Folders going with everything inside them.
+  removingGroups: Set<string>;
   // Per-project queue of tasks (actions or ad-hoc commands) to auto-run once
   // the project's detail mounts. Seeded by "Bulk Duplicate" (fan work across
   // every new copy) and by the CLI / mobile `run` relay. `nonce` is monotonic
@@ -532,8 +530,8 @@ function projectsEqual(a: ProjectInfo[], b: ProjectInfo[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-type AppSet = StoreApi<AppState>["setState"];
-type AppGet = StoreApi<AppState>["getState"];
+export type AppSet = StoreApi<AppState>["setState"];
+export type AppGet = StoreApi<AppState>["getState"];
 
 // A label or About shows at once; if the app can't keep it, the list goes back
 // to what's stored.
@@ -645,57 +643,6 @@ function templatesEqual(a: main.TemplateInfo[], b: main.TemplateInfo[]): boolean
     if (a[i].name !== b[i].name || a[i].path !== b[i].path) return false;
   }
   return true;
-}
-
-// Drop client-side state tied to projects that no longer exist: their cached
-// terminal panes, persisted chat selection, and their slot in the sidebar.
-// The backend already pruned groups.json/settings for each removed name, so the
-// layout is only dropped from memory here — writing it back would just replay
-// the same result.
-function forgetRemovedProjects(set: AppSet, get: AppGet, names: string[]) {
-  onProjectsRemoved(names);
-  for (const name of names) {
-    forgetProjectTerminals(name);
-    closeProjectPages(name);
-    window.localStorage.removeItem(activeChatStorageKey(name));
-  }
-  const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };
-  const pruned = forgetProjects(current, names);
-  if (!layoutsEqual(current, pruned)) {
-    set({ sidebarOrder: pruned.order, groups: pruned.groups });
-  }
-}
-
-// Removals run concurrently, so `removingNames` is tracked additively: each
-// flow unions its own names in while it runs and removes only those when done.
-const withAdded = (prev: Set<string>, names: string[]) =>
-  new Set([...prev, ...names]);
-const withRemoved = (prev: Set<string>, names: string[]) => {
-  const next = new Set(prev);
-  names.forEach((n) => next.delete(n));
-  return next;
-};
-
-async function runProjectRemoval(
-  set: AppSet,
-  get: AppGet,
-  name: string,
-  removedNames: string[],
-  call: () => Promise<unknown>,
-) {
-  if (removedNames.some((n) => get().removingNames.has(n))) return;
-  set((s) => ({ removingNames: withAdded(s.removingNames, removedNames) }));
-  try {
-    await call();
-    forgetRemovedProjects(set, get, removedNames);
-    const sel = get().selected;
-    if (sel && removedNames.includes(sel)) set({ selected: null });
-    await get().refreshProjects();
-  } catch (err) {
-    toast.error(`Failed to remove ${displayNameForProjectName(name, get().projects)}: ${err}`);
-  } finally {
-    set((s) => ({ removingNames: withRemoved(s.removingNames, removedNames) }));
-  }
 }
 
 // Monotonic id for phone-relayed requests (run-action / terminal-op). Never
@@ -957,6 +904,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pendingDuplicates: [],
   spawnTasks: {},
   removingNames: new Set<string>(),
+  removingGroups: new Set<string>(),
   addProjectPickerOpen: false,
   addProjectTarget: null,
   addProjectStart: null,
@@ -1923,58 +1871,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().markVisited(name);
   },
 
-  removeProject: (name) =>
-    runProjectRemoval(set, get, name, [name], () => RemoveProject(name)),
+  removeProject: (name) => removeProject(set, get, name, () => RemoveProject(name)),
 
   removeProjectCascade: (name) =>
-    runProjectRemoval(
-      set,
-      get,
-      name,
-      [name, ...get().projects.filter((p) => p.parentName === name).map((p) => p.name)],
-      () => RemoveProjectCascade(name),
-    ),
+    removeProject(set, get, name, () => RemoveProjectCascade(name), { copies: true }),
 
   removeProjectFromDisk: (name) =>
-    runProjectRemoval(
-      set,
-      get,
-      name,
-      [name, ...get().projects.filter((p) => p.parentName === name).map((p) => p.name)],
-      () => TrashProject(name),
-    ),
+    removeProject(set, get, name, () => TrashProject(name), { copies: true }),
 
   // Returns the names actually removed, so callers (e.g. deleteGroup) can tell a
   // partial/no-op run from a complete one.
-  removeProjectsBatch: async (names) => {
-    if (names.length === 0 || names.some((n) => get().removingNames.has(n)))
-      return [];
-    set((s) => ({ removingNames: withAdded(s.removingNames, names) }));
-    try {
-      const failed: string[] = (await RemoveProjects(names)) || [];
-      const failedSet = new Set(failed);
-      const removed = names.filter((n) => !failedSet.has(n));
-      forgetRemovedProjects(set, get, removed);
-      set((s) =>
-        s.selected && removed.includes(s.selected) ? { selected: null } : s,
-      );
-      await get().refreshProjects();
-      if (failed.length > 0) {
-        const plural = (n: number) => (n === 1 ? "project" : "projects");
-        toast.error(
-          removed.length > 0
-            ? `Removed ${removed.length}, ${failed.length} failed`
-            : `Failed to remove ${failed.length} ${plural(failed.length)}`,
-        );
-      }
-      return removed;
-    } catch (err) {
-      toast.error(`Failed to remove projects: ${err}`);
-      return [];
-    } finally {
-      set((s) => ({ removingNames: withRemoved(s.removingNames, names) }));
-    }
-  },
+  removeProjectsBatch: (names) => removeProjects(set, get, names),
 
   renameProject: (name, label) =>
     setProjectText(
@@ -2102,22 +2009,29 @@ export const useAppStore = create<AppState>((set, get) => ({
   // an original only loses its lpm entry). The now-empty folder is then dropped.
   // keepProjects drops only the folder; its members take its place in the list.
   deleteGroup: async (id, keepProjects = false) => {
-    const group = get().groups.find((g) => g.id === id);
-    if (!group) return;
-    const projects = get().projects;
+    const { groups, projects, removingNames, removingGroups } = get();
+    const group = groups.find((g) => g.id === id);
+    if (!group || removingGroups.has(id)) return;
     const byName = projectsByName(projects);
     const names = keepProjects
       ? []
-      : expandRemovalSet(projects, byName, group.members).map((p) => p.name);
-    if (names.length > 0) {
-      const removed = await get().removeProjectsBatch(names);
-      // A partial/no-op removal (e.g. a member was mid-delete) would leave
-      // survivors behind; keep the folder so its contents stay visible rather
-      // than silently spilling un-deleted projects to the top level.
-      if (removed.length < names.length) return;
+      : expandRemovalSet(projects, byName, group.members)
+          .map((p) => p.name)
+          .filter((n) => !removingNames.has(n));
+    set((s) => ({ removingGroups: new Set([...s.removingGroups, id]) }));
+    try {
+      if (names.length > 0) {
+        const removed = await get().removeProjectsBatch(names);
+        // A partial removal leaves survivors behind; keep the folder so its
+        // contents stay visible rather than silently spilling un-deleted
+        // projects to the top level.
+        if (removed.length < names.length) return;
+      }
+      const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };
+      await get().applySidebarLayout(removeGroupFromLayout(current, id));
+    } finally {
+      set((s) => ({ removingGroups: new Set([...s.removingGroups].filter((g) => g !== id)) }));
     }
-    const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };
-    await get().applySidebarLayout(removeGroupFromLayout(current, id));
   },
 
   toggleGroupCollapsed: async (id) => {

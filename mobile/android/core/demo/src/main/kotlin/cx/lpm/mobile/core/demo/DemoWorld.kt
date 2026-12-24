@@ -368,6 +368,10 @@ internal class DemoWorld(val clock: Clock) {
     /** The messages pinned in each tab's conversation, in its order. */
     val conversationPins = mutableMapOf<String, List<Dict>>()
 
+    /** The videos made of each tab's answers, and how many there have been. */
+    val answerVideos = mutableMapOf<String, List<Dict>>()
+    var answerVideosMade = 0
+
     /** The subagents' own conversations watched, as "terminal/call". */
     val agentConversationWatches = mutableSetOf<String>()
 

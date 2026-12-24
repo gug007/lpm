@@ -65,6 +65,7 @@ import { useEarlierNearTop } from "./useEarlierNearTop";
 import { KeptFolds } from "./keptFolds";
 import { useChatFolds } from "./useChatFolds";
 import { ConversationKeptContext } from "./useKept";
+import { useAnswerVideos } from "./video/useAnswerVideos";
 import { usePromptQuotes } from "./usePromptQuotes";
 import { NO_TURNS, useSentPrompts } from "./useSentPrompts";
 
@@ -225,11 +226,12 @@ export function ConversationView({
   const revealed = find.searching;
   const { view, shown } = useChatRows(rows, kept, revealed);
   const newRow = useMemo(() => (firstNewId ? rowAt(firstNewId, rows, shown) : undefined), [rows, shown, firstNewId]);
-  useFindIntent(find, sessionId, active, focusField);
   const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, leaveEnd, providerMeta(provider).short);
+  useFindIntent(find, sessionId, active, focusField, feed, quotes.showItem);
   const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
   const pinsShown = pins.placed.length > 0 && !agentOpen;
   const { toggle: pin, pinned, arrived } = pins;
+  const videos = useAnswerVideos(feed, projectName, session, active && list.loaded, quotes.showItem);
   const { openAgent, listed } = tray;
   const scope = useMemo<ConversationScope>(
     () => ({
@@ -241,9 +243,10 @@ export function ConversationView({
       scroller,
       drafts,
       pin,
+      video: videos.actions,
       openAgent: provider === "codex" ? undefined : openAgent,
     }),
-    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, openAgent],
+    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, videos.actions, openAgent],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newestShown = focus ? list.items.findLast(isSaid) : last;
@@ -267,8 +270,8 @@ export function ConversationView({
     [list.items],
   );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived }),
-    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived],
+    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos: videos.byItem, videosOff: videos.off }),
+    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos.byItem, videos.off],
   );
   const lateAsk = useLateAsk(needsYou, busy);
   // Codex reports nothing as a turn dies, so its tab reads as working a few

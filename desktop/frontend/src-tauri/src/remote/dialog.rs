@@ -41,7 +41,7 @@ fn waiting(app: &AppHandle, project: &str, terminal: &str) -> Option<StatusEntry
 }
 
 /// The dialog `terminal` shows now, at the bottom of its screen.
-fn on_screen(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
+pub(super) fn on_screen(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
     let mut dialog = hub.on_screen(terminal, agent_dialog::read_grid).flatten()?;
     if let Some(form) = &mut dialog.mcp_form {
         super::mcp_text::complete(terminal, form);
@@ -50,14 +50,24 @@ fn on_screen(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
 }
 
 /// The dialog `terminal` shows while nothing says its agent waits. A question
-/// takes the place of the agent's input box: what reads like one while the box is
-/// up is a numbered message being written in it, or the answer above it.
+/// takes the place of the agent's input box, unless the box holds text: what else
+/// reads like one while it is up is a numbered message being written in it, or the
+/// answer above it.
 fn unreported(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
     let rows = super::agent_screen::on_screen(hub, terminal);
-    if crate::agent_rewind::shows_input(&rows) {
+    if crate::agent_rewind::shows_input(&rows) && agent_dialog::above_draft(&rows).is_none() {
         return None;
     }
     on_screen(hub, terminal)
+}
+
+/// What Claude's sandbox asks beside the input box, which still takes messages
+/// (agent_dialog_sandbox.rs).
+fn sandbox_ask(hub: &RemoteHub, terminal: &str) -> Option<AgentDialog> {
+    hub.on_screen(terminal, |grid| {
+        agent_dialog::read_sandbox_ask(&grid.drawn_rows(), grid.own_cols())
+    })
+    .flatten()
 }
 
 /// Long enough for a window that is drawing to read a screen.
@@ -70,6 +80,14 @@ pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
     match kept(app) {
         Some(hub) => unreported(&hub, terminal).is_some(),
         None => window_says(app, json!({ "terminalId": terminal })),
+    }
+}
+
+/// Whether Claude's sandbox still asks something on `terminal`'s screen.
+pub(crate) fn sandbox_asks(app: &AppHandle, terminal: &str) -> bool {
+    match kept(app) {
+        Some(hub) => sandbox_ask(&hub, terminal).is_some(),
+        None => window_says(app, json!({ "terminalId": terminal, "aside": true })),
     }
 }
 
@@ -145,16 +163,20 @@ fn dialog_json(dialog: &AgentDialog) -> Value {
 /// `dialog: null` when it waits on nothing the screen shows as a choice, with
 /// how the screen ends in `screen`. With `start` and nothing waiting, the
 /// dialog the screen shows all the same: what the agent asks before it starts.
+/// With `aside`, also what its sandbox asks.
 pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("project"), field("terminalId"));
     let mut out =
         json!({ "t": "agentDialog", "project": project, "terminalId": terminal, "dialog": null });
+    // A phone that doesn't ask for `aside` would hold its messages back for one.
+    let takes_aside = v.get("aside").and_then(Value::as_bool) == Some(true);
+    let aside = || sandbox_ask(hub, terminal).filter(|_| takes_aside);
     if let Some(entry) = waiting(app, project, terminal) {
         out["key"] = json!(entry.key);
         out["ts"] = json!(entry.timestamp);
         unfold(hub, app, terminal);
-        if let Some(dialog) = on_screen(hub, terminal) {
+        if let Some(dialog) = on_screen(hub, terminal).or_else(aside) {
             out["dialog"] = dialog_json(&dialog);
             // A phone that predates MCP forms reads none of it: it shows the screen.
             if dialog.mcp_form.is_some() {
@@ -167,7 +189,8 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
             }
         }
     } else if v.get("start").and_then(Value::as_bool) == Some(true) {
-        if let Some(dialog) = unreported(hub, terminal).filter(|d| d.mcp_form.is_none()) {
+        let dialog = unreported(hub, terminal).filter(|d| d.mcp_form.is_none());
+        if let Some(dialog) = dialog.or_else(aside) {
             out["dialog"] = dialog_json(&dialog);
         }
     }
@@ -186,6 +209,7 @@ pub(super) fn still_shown(
     option: &str,
 ) -> Result<String, String> {
     let dialog = on_screen(hub, terminal)
+        .or_else(|| sandbox_ask(hub, terminal))
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
     check(&dialog, shown, option)
 }

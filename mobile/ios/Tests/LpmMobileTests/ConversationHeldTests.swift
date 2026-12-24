@@ -36,6 +36,18 @@ final class ConversationHeldTests: XCTestCase {
         XCTAssertNil(store.list("t").held)
     }
 
+    @MainActor
+    func testALongPromptSentFromHereIsKnownByItsStart() throws {
+        let item: ([String: Any]) throws -> ConversationItem = { extra in
+            try XCTUnwrap(ConversationItem(["id": "a", "kind": "prompt"].merging(extra) { $1 }))
+        }
+        let long = try item(["text": "Count the log: 10:00 sav…", "cut": true])
+        XCTAssertTrue(long.says("Count the log: 10:00 saved, 10:01 the end"))
+        XCTAssertFalse(long.says("Count the shops"))
+        XCTAssertFalse(try item(["text": "Count the log"]).says("Count the log lines"))
+        XCTAssertTrue(try item(["text": "Count the log\n"]).says("Count the log"))
+    }
+
     func testAnErrorSaysTheAgentWentOnByItself() {
         let item: ([String: Any]) -> ConversationItem = { extra in
             ConversationItem(["id": "n", "kind": "notice", "notice": "error", "text": "You've hit your 5-hour limit"]

@@ -241,6 +241,9 @@ struct DemoWorld {
     var conversationWatches: Set<String> = []
     /// The messages pinned in each tab's conversation, in its order.
     var conversationPins: [String: [[String: Any]]] = [:]
+    /// The videos made of each tab's answers, and how many there have been.
+    var answerVideos: [String: [[String: Any]]] = [:]
+    var answerVideosMade = 0
     /// The subagents' own conversations watched, as "terminal/call".
     var agentConversationWatches: Set<String> = []
 

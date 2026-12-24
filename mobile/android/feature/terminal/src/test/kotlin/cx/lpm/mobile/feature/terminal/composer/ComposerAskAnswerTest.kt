@@ -205,6 +205,48 @@ class ComposerAskAnswerTest {
         assertNull(s.vm.uiState.value.ask)
     }
 
+    private fun FakeSocket.sandbox(aside: Boolean) = receive(
+        """{"t":"agentDialog","project":"storefront","terminalId":"t1","key":"$KEY",""" +
+            """"ts":1792089000123,"dialog":{"id":"s-1","aside":$aside,""" +
+            """"question":"Allow example.org in the sandbox?","details":[],"options":[""" +
+            """{"key":"1","label":"This session","description":"","typed":false},""" +
+            """{"key":"2","label":"Deny","description":"","typed":false}]}}"""
+    )
+
+    @Test
+    fun `what's typed while the answer is on its way stays`() = runTest {
+        val s = setup()
+        s.vm.composerShown(true)
+        s.socket.plan()
+        testScheduler.runCurrent()
+        answerIn(s, "3")
+        type(s.vm, "Use the green one")
+        assertTrue(s.vm.send())
+        testScheduler.runCurrent()
+        type(s.vm, "Use the green one Then round the corners")
+        macSays(s)
+        assertEquals("Then round the corners", s.vm.input.text.toString())
+        assertNull(s.vm.uiState.value.ask)
+    }
+
+    @Test
+    fun `a question asked beside the message box holds no message back`() = runTest {
+        val s = setup()
+        s.vm.composerShown(true)
+        s.socket.sandbox(aside = false)
+        testScheduler.runCurrent()
+        type(s.vm, "Try the other site")
+        assertFalse(s.vm.send())
+        assertEquals(emptyList<String>(), submitted)
+
+        s.socket.sandbox(aside = true)
+        testScheduler.runCurrent()
+        assertTrue(s.vm.send())
+        testScheduler.runCurrent()
+        assertEquals(listOf("Try the other site"), submitted)
+        assertTrue(s.socket.sentOf("answerAgent").isEmpty())
+    }
+
     @Test
     fun `an ask for an image waits while the box answers the question`() = runTest {
         val s = setup()
@@ -353,6 +395,7 @@ class ComposerAskAnswerTest {
             backgroundScope,
             prefill = {},
             warn = {},
+            settle = {},
             onSent = {}
         )
         helper.composerShown(true)
@@ -363,7 +406,7 @@ class ComposerAskAnswerTest {
 
         val read = s.read()
         s.dialogs.apply(read.copy(dialog = read.dialog!!.copy(id = "d-2")))
-        assertFalse(helper.send(SendState.Ready("Green"), store.current.activeTab.id, false))
+        assertFalse(helper.send(SendState.Ready("Green"), store.current.activeTab, false))
         assertEquals(AskAnswerProblem.Changed, helper.problem.value)
         assertTrue(s.socket.sentOf("answerAgent").isEmpty())
         testScheduler.runCurrent()

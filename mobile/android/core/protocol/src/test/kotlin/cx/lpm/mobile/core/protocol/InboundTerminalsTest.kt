@@ -64,6 +64,10 @@ class InboundTerminalsTest {
             Inbound.parse("""{ "t": "control", "id": "t-1", "owner": null }""")
         )
         assertEquals(
+            Inbound.Size("t-1", 140, 45),
+            Inbound.parse("""{ "t": "size", "id": "t-1", "cols": 140, "rows": 45 }""")
+        )
+        assertEquals(
             Inbound.Output("t-1", "hi", 42),
             Inbound.parse("""{ "t": "o", "id": "t-1", "d": "hi", "off": 42 }""")
         )

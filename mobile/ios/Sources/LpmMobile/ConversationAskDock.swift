@@ -22,8 +22,7 @@ struct ConversationAskDock: ViewModifier {
     let onShowTerminal: () -> Void
     let onFocusComposer: () -> Void
     @State private var height: CGFloat = 0
-
-    private static let share: CGFloat = 0.8
+    @State private var tray: CGFloat = 0
 
     private enum Ask {
         case dialog(ProjectAgentRow, AgentDialogRead, AgentDialog)
@@ -49,8 +48,9 @@ struct ConversationAskDock: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let most = height > 0 ? height * Self.share : .infinity
+        let most = height > 0 ? AskCardLayout.most(of: height, tray: tray) : .infinity
         content
+            .environment(\.trayRoom, ask != nil && height > 0 ? height * AskCardLayout.trayShare : nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let ask {
                     AskDockLayout(most: most) {
@@ -67,7 +67,11 @@ struct ConversationAskDock: ViewModifier {
                     .background(surface)
                 }
             }
+            // The space on offer, not what's in it: a card still as tall as before the
+            // keyboard came up would keep reading as the room it has.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .onPreferenceChange(ConversationTrayHeight.self) { tray = $0 }
     }
 
     @ViewBuilder
@@ -115,7 +119,7 @@ struct AskCardFrame: ViewModifier {
 }
 
 /// As tall as what it holds, up to `most`.
-private struct AskDockLayout: Layout {
+struct AskDockLayout: Layout {
     let most: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

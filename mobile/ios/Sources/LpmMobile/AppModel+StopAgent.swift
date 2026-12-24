@@ -9,7 +9,7 @@ struct UnansweredPrompt: Equatable {
     var images = 0
 
     static func of(_ list: ConversationList) -> UnansweredPrompt? {
-        if let sent = list.sending.last(where: { !$0.failed }) {
+        if let sent = list.sending.last(where: \.onItsWay) {
             return sent.queued ? nil : UnansweredPrompt(text: sent.text)
         }
         // A thought isn't an answer yet.
@@ -43,7 +43,7 @@ extension AppModel {
             let back = try? await stops.request { [weak self] reqId in
                 self?.client?.stopAgent(project: source.project, terminalId: terminal, prompt: prompt.text, reqId: reqId)
             }
-            if back == true { takeBack(prompt, source) }
+            if back == true { await takeBack(prompt, source) }
         }
     }
 
@@ -58,11 +58,14 @@ extension AppModel {
         }
     }
 
-    private func takeBack(_ prompt: UnansweredPrompt, _ source: AnswerSource) {
+    private func takeBack(_ prompt: UnansweredPrompt, _ source: AnswerSource) async {
+        let entry = conversations.list(source.terminal).items.first { $0.id == prompt.item }
         conversations.dropSending(source.terminal, prompt.text)
         guard let term = terminals[source.project]?.first(where: { $0.id == source.terminal }) else { return }
+        var text = prompt.text
+        if let entry, let whole = await wholePrompt(source, entry) { text = whole }
         let composer = composerStore(for: term.id, project: term.project, label: term.label)
-        composer.appendParagraph(prompt.text)
+        composer.appendParagraph(text)
         guard let item = prompt.item, conversations.showsImages else { return }
         composer.addPictures(prompt.images) { [weak self] in
             await self?.conversations.imageData(source, item: item, index: $0)

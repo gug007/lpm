@@ -73,6 +73,13 @@ describe("settlePending", () => {
     expect(settlePending([sent("start")], [prompt("a", "start, with images")], null)).toEqual([]);
   });
 
+  it("knows a long one by its start, all the list has of it", () => {
+    const long = sent("Count the log: 10:00 saved, 10:01 the end");
+    const item = { ...prompt("a", "Count the log: 10:00 …"), cut: true } as ConversationItem;
+    expect(settlePending([long], [item], undefined)).toEqual([]);
+    expect(settlePending([sent("Count the shops")], [item], undefined)).toHaveLength(1);
+  });
+
   it("goes by words alone when the list was never read", () => {
     const pending = [sent("start")];
     expect(settlePending(pending, [prompt("old", "earlier")], undefined)).toBe(pending);

@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -21,10 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.MarkdownBlock.Kind
@@ -124,20 +128,25 @@ fun MarkdownText(
                 }
                 val words = spoken?.takeIf { it.block == block.id }
                 val follows = followSpoken?.takeIf { spoken == null && block.id == speakingBlock }
+                val direction = remember(block) {
+                    if (block.isCode) LayoutDirection.Ltr else readingDirection(block.text)
+                }
                 val view = @Composable {
-                    MarkdownBlockView(
-                        block,
-                        code,
-                        link,
-                        named,
-                        run,
-                        words,
-                        block.isCode && (block.id == speakingBlock || words != null),
-                        followSpoken,
-                        onSpokenTap,
-                        spanLink,
-                        open
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        MarkdownBlockView(
+                            block,
+                            code,
+                            link,
+                            named,
+                            run,
+                            words,
+                            block.isCode && (block.id == speakingBlock || words != null),
+                            followSpoken,
+                            onSpokenTap,
+                            spanLink,
+                            open
+                        )
+                    }
                 }
                 val step = followUps[block.id]
                 FollowedBlock(follows, Modifier.background(highlight, RoundedCornerShape(6.dp))) {
@@ -271,9 +280,18 @@ private fun MarkdownBlockView(
                 Modifier
                     .fillMaxWidth()
                     .drawBehind {
+                        val width = 3.dp.toPx()
+                        val left = if (layoutDirection ==
+                            LayoutDirection.Rtl
+                        ) {
+                            size.width - width
+                        } else {
+                            0f
+                        }
                         drawRoundRect(
                             bar,
-                            size = Size(3.dp.toPx(), size.height),
+                            topLeft = Offset(left, 0f),
+                            size = Size(width, size.height),
                             cornerRadius = CornerRadius(1.5.dp.toPx())
                         )
                     }

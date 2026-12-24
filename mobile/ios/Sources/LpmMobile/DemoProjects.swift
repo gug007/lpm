@@ -154,7 +154,7 @@ extension DemoServer {
                            "error": "There's no such version of this picture."])
                 return
             }
-            let bytes = version ?? (path == Self.summaryCardPath ? demoSummaryCardPNG()
+            let bytes = version ?? Self.answerVideoFile(path) ?? (path == Self.summaryCardPath ? demoSummaryCardPNG()
                 : Data(self.demoFileContent(project: project, path: path).utf8))
             let offset = min((o["offset"] as? NSNumber)?.intValue ?? 0, bytes.count)
             let length = (o["length"] as? NSNumber)?.intValue ?? bytes.count

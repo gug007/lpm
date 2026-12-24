@@ -33,8 +33,8 @@ export function RemoveSyncedCopyDialog({
       // Stop first: a record left pointing at a folder that is going away would
       // have the scheduler sync into nothing.
       await followStop(project);
-      await removeFromDisk(project);
       onClose();
+      void removeFromDisk(project);
     } catch (err) {
       toast.error(String(err));
     } finally {

@@ -35,11 +35,13 @@ export function watchAttentionBadge(): () => void {
 
   const send = () => {
     timer = undefined;
-    const { projects } = useAppStore.getState();
+    const { projects, removingNames } = useAppStore.getState();
     const { entries } = useGlobalAgentStatus.getState();
     const { appIconBadge, projectNotify } = useSettingsStore.getState();
     const now = Date.now();
-    const heard = projects.filter((p) => effectiveLevel(projectPolicy(projectNotify, p.name, p.parentName), now) !== "off");
+    const heard = projects.filter(
+      (p) => !removingNames.has(p.name) && effectiveLevel(projectPolicy(projectNotify, p.name, p.parentName), now) !== "off",
+    );
     const count = appIconBadge !== false ? waitingAgentCount([...heard.map((p) => p.statusEntries), entries]) : 0;
     const lifts = nextMuteEnd(projectNotify, now);
     if (lifts !== liftsAt) {
@@ -63,6 +65,7 @@ export function watchAttentionBadge(): () => void {
   const schedule = () => {
     const next = [
       useAppStore.getState().projects,
+      useAppStore.getState().removingNames,
       useGlobalAgentStatus.getState().entries,
       useSettingsStore.getState().appIconBadge,
       useSettingsStore.getState().projectNotify,

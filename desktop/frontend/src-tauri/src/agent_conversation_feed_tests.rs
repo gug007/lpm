@@ -29,6 +29,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         held: None,
         mode: None,
         pins: None,
+        videos: None,
     }
 }
 

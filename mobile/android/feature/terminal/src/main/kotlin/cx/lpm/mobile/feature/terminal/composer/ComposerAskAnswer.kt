@@ -73,6 +73,8 @@ internal class ComposerAskAnswer(
     scope: CoroutineScope,
     private val prefill: (String) -> Unit,
     private val warn: (Int) -> Unit,
+    /** The answer went in: it leaves the message box. */
+    private val settle: (SentDraft) -> Unit,
     /** The answer went in: it's remembered as a sent prompt is. */
     private val onSent: (String) -> Unit
 ) {
@@ -155,7 +157,7 @@ internal class ComposerAskAnswer(
      * took it, and stays when it didn't, with why: a refusal means the question changed, and
      * puts the answer away. Nothing happens while another answer is on its way.
      */
-    fun send(state: SendState, tab: String, approve: Boolean): Boolean {
+    fun send(state: SendState, tab: ComposerTab, approve: Boolean): Boolean {
         val target = shown.value?.target ?: return false
         return write(target, state, tab, approve)
     }
@@ -182,7 +184,7 @@ internal class ComposerAskAnswer(
     } ?: flowOf(false)
 
     private fun answering(read: AgentDialogRead, writes: Boolean): AskReply {
-        val dialog = read.dialog ?: return AskReply.Prompt
+        val dialog = read.dialog?.takeUnless { it.aside } ?: return AskReply.Prompt
         val box = dialog.answerBox()?.takeIf { writes } ?: return AskReply.Wait
         return AskReply.Answer(AskAnswerTarget(read, dialog, box))
     }
@@ -191,7 +193,7 @@ internal class ComposerAskAnswer(
      * Sends a message into [target]'s box as one picked in the card would be, the box marked
      * as the one answered. True once it's on its way.
      */
-    fun sendToQuestion(target: AskAnswerTarget, state: SendState, tab: String): Boolean {
+    fun sendToQuestion(target: AskAnswerTarget, state: SendState, tab: ComposerTab): Boolean {
         answers?.answerInComposer(target.read, target.option)
         return write(target, state, tab, approve = false)
     }
@@ -211,7 +213,7 @@ internal class ComposerAskAnswer(
     private fun write(
         target: AskAnswerTarget,
         state: SendState,
-        tab: String,
+        tab: ComposerTab,
         approve: Boolean
     ): Boolean {
         val body = when (state) {
@@ -236,12 +238,13 @@ internal class ComposerAskAnswer(
             it.key == target.read.key && it.dialog?.id == target.dialog.id
         }
         failure.value = null
+        val sent = SentDraft(tab)
         val went = read != null &&
             dialogs.write(target.option, body, approve, read) { outcome ->
                 when (outcome) {
                     WriteOutcome.Taken -> {
                         answers?.clear(termId)
-                        store?.takeIf { it.current.activeTab.id == tab }?.afterSend()
+                        settle(sent)
                         onSent(body)
                     }
 

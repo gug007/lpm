@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChipSpec } from "../components/composerChips";
 import { formatQuote } from "../components/composerQuote";
 import { fencedBlock } from "../mentionGitCapture";
-import { promptPieces } from "./promptPieces";
+import { closeCut, promptPieces } from "./promptPieces";
 
 const none = () => ({ projects: new Map<string, ChipSpec>(), saved: new Map<string, ChipSpec>() });
 
@@ -21,6 +21,23 @@ const shape = (text: string, ctx = none()) =>
         return `chip(${piece.spec.kind}):${piece.spec.label}`;
     }
   });
+
+describe("closeCut", () => {
+  const cut = (text: string, at: number) => `${text.slice(0, at)}…`;
+
+  it("closes the fence it was cut inside", () => {
+    const text = "Why?\napi service logs:\n```\nGET /api 500\nGET /api 200\n```\nFix it";
+    expect(closeCut(cut(text, 40), [])).toBe(`${text.slice(0, 40)}\n\`\`\``);
+    expect(closeCut(cut(text, text.length - 2), [])).toBeNull();
+    expect(closeCut("Only words…", [])).toBeNull();
+  });
+
+  it("puts back the paste it was cut inside", () => {
+    const paste = Array.from({ length: 60 }, (_, i) => `10:${i} order saved`).join("\n");
+    expect(closeCut(cut(`Count:\n${paste}`, 500), ["other", paste])).toBe(`Count:\n${paste}`);
+    expect(closeCut(cut(`Count:\n${paste} and more words`, paste.length + 12), [paste])).toBeNull();
+  });
+});
 
 describe("promptPieces", () => {
   it("leaves plain words alone", () => {

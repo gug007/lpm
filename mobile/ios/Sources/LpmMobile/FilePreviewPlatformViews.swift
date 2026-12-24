@@ -6,13 +6,16 @@ import UIKit
 /// Video and audio in the system player: scrubbing, full screen, AirPlay, PiP.
 struct MediaPlayerView: UIViewControllerRepresentable {
     let url: URL
+    var playback: AnswerVideoPlayback? = nil
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         // Sound even with the ring switch on silent, like any video player.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         let vc = AVPlayerViewController()
-        vc.player = AVPlayer(url: url)
-        vc.player?.play()
+        let player = AVPlayer(url: url)
+        vc.player = player
+        playback?.follow(player)
+        player.play()
         return vc
     }
 

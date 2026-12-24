@@ -1,15 +1,10 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,12 +12,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
@@ -41,8 +33,9 @@ import cx.lpm.mobile.feature.terminal.R
  * What a turn's reply offers under it, as the desktop's row does: Copy, which answers
  * with a check, Read aloud, which while it reads ([reading]) says how the reading
  * stands and stops it, and held opens [readMenu] (the engine and speed), Quote in
- * Reply, and More with the rest. A button the [footer] leaves out of the row moves
- * into More, where Pin, for a message that can be ([pin]), is until it's switched on.
+ * Reply, a video of the answer where the Mac can make one, Fork Session, and More with the
+ * rest. A button the [footer] leaves out of the row moves into More, where Pin, for a
+ * message that can be ([pin]), is until it's switched on. [item] is the answer's entry.
  * More ends with Customize Footer: [onFooter] saves what it picks, and [samples] are
  * this reply's own details, said beside their switches.
  */
@@ -57,11 +50,13 @@ internal fun ConversationAnswerActions(
     reading: ReadingMode? = null,
     onRead: (() -> Unit)? = null,
     readMenu: (@Composable ColumnScope.() -> Unit)? = null,
+    item: String? = null,
     onFork: (() -> Unit)? = null,
     onForkCopy: (() -> Unit)? = null,
     pin: PinnableMessage? = null
 ) {
     val pinning = LocalPinning.current?.takeIf { it.pinned != null && pin != null }
+    val videos = LocalVideos.current?.takeIf { it.offered && item != null }
     val copy = rememberCopy()
     val flash = rememberCopyFlash()
     val context = LocalContext.current
@@ -74,13 +69,13 @@ internal fun ConversationAnswerActions(
     // The first icon lines up with the words above it.
     Row(modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
         if (footer.shows(ReplyFooterItem.COPY)) {
-            ActionIcon(
+            ConversationActionIcon(
                 icon = flash.icon,
                 label = stringResource(
                     if (flash.copied) R.string.conversation_copied else R.string.conversation_copy
                 ),
-                tint = if (flash.copied) colors.green else colors.secondaryLabel,
-                onClick = copyPlain
+                onClick = copyPlain,
+                tint = if (flash.copied) colors.green else colors.secondaryLabel
             )
         }
         if (onRead != null && (reading != null || footer.shows(ReplyFooterItem.READ))) {
@@ -94,11 +89,11 @@ internal fun ConversationAnswerActions(
                         onLongClick = hold
                     )
                 } else {
-                    ActionIcon(
+                    ConversationActionIcon(
                         DesignR.drawable.ic_volume_up,
                         stringResource(R.string.conversation_read_aloud),
-                        onLongClick = hold,
-                        onClick = onRead
+                        onClick = onRead,
+                        onLongClick = hold
                     )
                 }
                 readMenu?.let {
@@ -110,29 +105,40 @@ internal fun ConversationAnswerActions(
                 }
             }
         }
+        if (footer.shows(ReplyFooterItem.VIDEO) && videos != null && item != null) {
+            AnswerVideoButton(videos, item)
+        }
         if (footer.shows(ReplyFooterItem.QUOTE)) {
-            ActionIcon(
+            ConversationActionIcon(
                 DesignR.drawable.ic_format_quote,
                 stringResource(R.string.conversation_quote),
                 onClick = quote
             )
         }
+        if (footer.shows(ReplyFooterItem.FORK) && onFork != null) {
+            ConversationActionIcon(
+                DesignR.drawable.ic_fork_right,
+                stringResource(R.string.conversation_fork),
+                onClick = onFork
+            )
+        }
         if (footer.shows(ReplyFooterItem.PIN) && pinning != null && pin != null) {
             val pinned = pinning.held(pin) != null
-            ActionIcon(
+            ConversationActionIcon(
                 if (pinned) DesignR.drawable.ic_keep_fill else DesignR.drawable.ic_keep,
                 stringResource(
                     if (pinned) R.string.conversation_unpin else R.string.conversation_pin
                 ),
+                onClick = { pinning.toggle(pin) },
                 tint = if (pinned) colors.tint else colors.secondaryLabel
-            ) {
-                pinning.toggle(pin)
-            }
+            )
         }
         Box {
-            ActionIcon(DesignR.drawable.ic_more_horiz, stringResource(R.string.conversation_more)) {
-                menuOpen = true
-            }
+            ConversationActionIcon(
+                DesignR.drawable.ic_more_horiz,
+                stringResource(R.string.conversation_more),
+                onClick = { menuOpen = true }
+            )
             ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (!footer.shows(ReplyFooterItem.COPY)) {
                     ContextMenuItem(
@@ -147,6 +153,9 @@ internal fun ConversationAnswerActions(
                         onClick = onRead,
                         icon = painterResource(DesignR.drawable.ic_volume_up)
                     )
+                }
+                if (!footer.shows(ReplyFooterItem.VIDEO) && videos != null && item != null) {
+                    AnswerVideoMenuItem(videos, item)
                 }
                 if (!footer.shows(ReplyFooterItem.QUOTE)) {
                     ContextMenuItem(
@@ -166,8 +175,9 @@ internal fun ConversationAnswerActions(
                     onClick = { context.shareText(markdownPlainText(text)) },
                     icon = painterResource(DesignR.drawable.ic_ios_share)
                 )
-                if (onFork != null || onForkCopy != null) ContextMenuDivider()
-                onFork?.let {
+                val forkInMenu = onFork?.takeIf { !footer.shows(ReplyFooterItem.FORK) }
+                if (forkInMenu != null || onForkCopy != null) ContextMenuDivider()
+                forkInMenu?.let {
                     ContextMenuItem(
                         title = stringResource(R.string.conversation_fork),
                         onClick = it,
@@ -194,34 +204,18 @@ internal fun ConversationAnswerActions(
         ReplyFooterSheet(
             footer = footer,
             onChange = onFooter,
-            canRead = onRead != null,
+            offers = remember(onRead != null, videos != null, onFork != null, pinning != null) {
+                buildSet {
+                    add(ReplyFooterItem.COPY)
+                    add(ReplyFooterItem.QUOTE)
+                    if (onRead != null) add(ReplyFooterItem.READ)
+                    if (videos != null) add(ReplyFooterItem.VIDEO)
+                    if (onFork != null) add(ReplyFooterItem.FORK)
+                    if (pinning != null) add(ReplyFooterItem.PIN)
+                }
+            },
             samples = samples,
-            onDismiss = { customizing = false },
-            canPin = pinning != null
-        )
-    }
-}
-
-@Composable
-private fun ActionIcon(
-    @DrawableRes icon: Int,
-    label: String,
-    tint: Color = LpmTheme.colors.secondaryLabel,
-    onLongClick: (() -> Unit)? = null,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(width = 34.dp, height = 30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
+            onDismiss = { customizing = false }
         )
     }
 }

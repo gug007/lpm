@@ -161,6 +161,7 @@ describe("answering from a text box", () => {
     ]);
     const there = parseAgentDialog(CITY("Type something.", 3), COLS)!;
     expect(inputWrites(there, there.options[2], " Lisbon\n")).toEqual(["\x15", "Lisbon", "\r"]);
+    expect(inputWrites(there, there.options[2], "C:\\work\\")).toEqual(["\x15", "C:\\work\\ ", "\r"]);
   });
 
   it("empties a box of many rows a few keys at a time, as a longer run would be pasted", () => {

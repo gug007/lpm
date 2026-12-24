@@ -539,7 +539,7 @@ enum Wire {
     /// question an agent asks before it starts. Only for a Mac whose `features` has
     /// "agentDialogStart".
     static func agentDialog(project: String, terminalId: String, start: Bool = false) -> String {
-        var o: [String: Any] = ["t": "agentDialog", "project": project, "terminalId": terminalId]
+        var o: [String: Any] = ["t": "agentDialog", "project": project, "terminalId": terminalId, "aside": true]
         if start { o["start"] = true }
         return json(o)
     }
@@ -1154,6 +1154,8 @@ enum Wire {
         case conversationImage(reqId: String, data: Data?, error: String?)
         /// The chat's pins once one was added or taken off.
         case conversationPins(reqId: String, [ConversationPin]?, error: String?)
+        /// The chat's videos once one was asked for or taken away.
+        case answerVideos(reqId: String, [AnswerVideo]?, error: String?)
         case mentions(project: String, [MentionEntry], computers: [MentionComputer])
         case history(project: String, [HistoryRow])
         case upload(id: String, reqId: String, path: String)
@@ -1177,6 +1179,7 @@ enum Wire {
         case seed(id: String, cols: Int, rows: Int, data: String, owner: ControlOwner?,
                   draftText: String?, draftRev: Int, draftTodo: String?, off: Int?, reset: Bool)
         case control(id: String, owner: ControlOwner?)
+        case size(id: String, cols: Int, rows: Int)
         // `off` is the byte-stream position after this chunk, so the phone can tell
         // a chunk a seed already covered from one that follows a dropped frame.
         case output(id: String, data: String, off: Int?)
@@ -1585,6 +1588,11 @@ enum Wire {
                 return .conversationPins(reqId: Wire.reqIdString(obj["reqId"]),
                                          ok ? ConversationPin.list(obj["pins"]) ?? [] : nil,
                                          error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the pins."))
+            case "answerVideo", "answerVideoRemove":
+                let ok = obj["ok"] as? Bool ?? false
+                return .answerVideos(reqId: Wire.reqIdString(obj["reqId"]),
+                                     ok ? AnswerVideo.list(obj["videos"]) ?? [] : nil,
+                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't make the video."))
             case "mentions":
                 return .mentions(project: obj["project"] as? String ?? "",
                                  (obj["entries"] as? [[String: Any]] ?? []).map(MentionEntry.init),
@@ -1668,6 +1676,10 @@ enum Wire {
             case "control":
                 return .control(id: obj["id"] as? String ?? "",
                                 owner: ControlOwner(obj["owner"]))
+            case "size":
+                return .size(id: obj["id"] as? String ?? "",
+                             cols: obj["cols"] as? Int ?? 0,
+                             rows: obj["rows"] as? Int ?? 0)
             case "o":
                 return .output(id: obj["id"] as? String ?? "",
                                data: obj["d"] as? String ?? "",

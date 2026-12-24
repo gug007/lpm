@@ -29,6 +29,7 @@ export function waitSubject(item: Pick<ScheduledPrompt, "agent" | "terminalLabel
 
 const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string) => string>> = {
   asking: (label) => `Waiting for your answer in ${label}`,
+  panel: (label) => `${label} has something open in the terminal`,
   away: (label) => `Waiting for ${label} to open`,
   starting: (label) => `Waiting for ${label} to start`,
   settling: (label) => `Waiting for ${label} to start`,
@@ -40,7 +41,7 @@ const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string
 
 // The holds that say more than that a tab's agent is still at its turn.
 // "Settling" isn't one: every turn's end passes it.
-const QUEUE_HOLDS: ReadonlySet<SendLaterHold> = new Set(["problem", "asking", "starting", "away", "upload"]);
+const QUEUE_HOLDS: ReadonlySet<SendLaterHold> = new Set(["problem", "asking", "panel", "starting", "away", "upload"]);
 
 const SEND_ANYWAY = "Send now sends it anyway";
 

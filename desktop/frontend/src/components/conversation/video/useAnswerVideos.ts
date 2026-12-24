@@ -1,0 +1,72 @@
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { AnswerVideoRemove, AnswerVideoStart } from "../../../../bridge/commands";
+import type { AgentSessionRef } from "../../../agentSession";
+import type { AnswerVideo, AnswerVideoDepth } from "../../../conversation/answerVideo";
+import type { ConversationFeed } from "../../../conversation/useConversationFeed";
+import { toast } from "../../../notifications/toast";
+import { isPeerName } from "../../../peer/markers";
+import { foundAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
+import { ensureVideoReady } from "../../../store/videoSetup";
+import type { AnswerVideoActions } from "../conversationScope";
+
+export interface AnswerVideos {
+  /** Each answer's video, by its entry. */
+  byItem: ReadonlyMap<string, AnswerVideo> | undefined;
+  /** Why none can be made here. */
+  off: string | undefined;
+  /** Absent where the computer running the chat is from before these videos. */
+  actions: AnswerVideoActions | undefined;
+}
+
+// The videos made of a chat's answers: starting one, with this Mac set up for
+// it first, and taking one away. The computer running the chat makes them.
+export function useAnswerVideos(
+  feed: ConversationFeed,
+  projectName: string,
+  { provider, sessionId }: AgentSessionRef,
+  active: boolean,
+  showItem: (id: string) => void,
+): AnswerVideos {
+  const { videos, videosOff: off } = feed.list;
+  const { setVideos } = feed;
+  const byItem = useMemo(() => videos && new Map(videos.map((video) => [video.item, video])), [videos]);
+  const starting = useRef(new Set<string>());
+
+  const start = useCallback(
+    (item: string, depth: AnswerVideoDepth) => {
+      const run = () => {
+        if (starting.current.has(item)) return;
+        starting.current.add(item);
+        AnswerVideoStart(projectName, provider, sessionId, item, depth)
+          .then(setVideos)
+          .catch((err: unknown) => toast.error(String(err)))
+          .finally(() => starting.current.delete(item));
+      };
+      if (isPeerName(projectName)) return run();
+      void ensureVideoReady({ run, says: "Your answer's video is on its way." }).then((ready) => {
+        if (ready) run();
+      });
+    },
+    [projectName, provider, sessionId, setVideos],
+  );
+  const remove = useCallback(
+    (id: string) => {
+      AnswerVideoRemove(projectName, provider, sessionId, id)
+        .then(setVideos)
+        .catch((err: unknown) => toast.error(String(err)));
+    },
+    [projectName, provider, sessionId, setVideos],
+  );
+  const offered = videos !== undefined || off !== undefined;
+  const actions = useMemo(() => (offered ? { start, remove } : undefined), [offered, start, remove]);
+
+  const wanted = useAnswerVideoStore((s) => (active ? s.find : null));
+  useEffect(() => {
+    const video = wanted && videos?.find((v) => v.id === wanted);
+    if (!video) return;
+    foundAnswerVideo();
+    showItem(video.item);
+  }, [wanted, videos, showItem]);
+
+  return { byItem, off, actions };
+}

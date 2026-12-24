@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { interactivePaneOutputAt, interactiveSessions } from "./components/InteractivePane";
-import { answerKeys, sameDialog, type AgentDialog, type AgentDialogOption } from "./agentDialog";
+import { answerKeys, sameDialog, toggles, type AgentDialog, type AgentDialogOption } from "./agentDialog";
+import { putDraftAway, puttingAway } from "./agentDialogDraft";
 import { cutFold } from "./agentDialogFold";
 import { formWrites, type FormAction } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
+import { isMoving, movesLand, noteMove } from "./agentDialogMoves";
 import { readSandboxAsk } from "./agentDialogSandbox";
 import { stillAnswers } from "./agentDialogTicks";
-import { screenRows } from "./conversation/agentScreen";
-import { noteAnswered } from "./conversation/answeredAsk";
+import { screenCols, screenRows } from "./conversation/agentScreen";
+import { movingOn, noteAnswered } from "./conversation/answeredAsk";
 import { mcpFormWrites, type McpFormAction } from "./agentDialogMcpForm";
 import { keepMcpText, withMcpText } from "./agentDialogMcpText";
 import { screenDialog } from "./components/terminal/screenDialog";
@@ -54,7 +56,28 @@ export function readAgentDialog(terminalId: string): AgentDialog | null {
 /** What a card answers: the dialog on screen, else a question asked beside the
  *  message box, which still takes messages (agentDialogSandbox). */
 const readCardDialog = (terminalId: string): AgentDialog | null =>
-  readAgentDialog(terminalId) ?? readSandboxAsk(screenRows(terminalId));
+  readAgentDialog(terminalId) ?? readSandboxAsk(screenRows(terminalId), screenCols(terminalId));
+
+const takesAnswers = (terminalId: string) =>
+  putDraftAway(
+    terminalId,
+    () => screenRows(terminalId),
+    () => readAgentDialog(terminalId) !== null,
+    (key) => sendTerminalInput(terminalId, key),
+  );
+
+const sameForm = (a: AgentDialog, b: AgentDialog) =>
+  !!a.tabs && a.tabs.map((tab) => tab.label).join("\0") === b.tabs?.map((tab) => tab.label).join("\0");
+
+/** What a card answers once the screen shows the highlight where the keys pressed
+ *  before put it, in another of a form's questions too: `shown` when none did, and
+ *  null if it never does. */
+export async function settledAgentDialog(terminalId: string, shown: AgentDialog): Promise<AgentDialog | null> {
+  if (!isMoving(terminalId)) return shown;
+  if (!(await movesLand(terminalId, () => readCardDialog(terminalId)))) return null;
+  const now = readCardDialog(terminalId);
+  return now && (stillAnswers(now, shown) || sameForm(now, shown)) ? now : null;
+}
 
 /** Picks `option` with the keys the terminal takes for it — unless the screen no
  *  longer shows the dialog it was picked from. The keys are worked out from the
@@ -64,9 +87,11 @@ export async function answerAgentDialog(
   shown: AgentDialog,
   option: AgentDialogOption,
 ): Promise<"sent" | "changed"> {
+  if (!(await takesAnswers(terminalId)) || !(await settledAgentDialog(terminalId, shown))) return "changed";
   const now = readCardDialog(terminalId);
   if (!now || !stillAnswers(now, shown, option)) return "changed";
-  noteAnswered(terminalId, now);
+  if (movingOn(terminalId, now)) return "sent";
+  noteAnswered(terminalId, now, !toggles(option));
   await sendTerminalInput(terminalId, answerKeys(now, option));
   return "sent";
 }
@@ -79,8 +104,11 @@ export async function actOnAgentDialog(
   shown: AgentDialog,
   action: FormAction,
 ): Promise<"sent" | "changed"> {
+  if (!(await takesAnswers(terminalId))) return "changed";
   const now = readAgentDialog(terminalId);
   if (!now || !stillAnswers(now, shown)) return "changed";
+  if (action.kind === "move") noteMove(terminalId, now, action.by);
+  else if (action.kind === "step" || action.kind === "tab") noteMove(terminalId, now, 0, true);
   await sendWrites(terminalId, formWrites(now, action));
   return "sent";
 }
@@ -92,6 +120,7 @@ export async function actOnMcpForm(
   shown: AgentDialog,
   action: McpFormAction,
 ): Promise<"sent" | "changed"> {
+  if (!(await takesAnswers(terminalId))) return "changed";
   const now = readAgentDialog(terminalId);
   if (!now?.mcpForm || !sameDialog(now, shown)) return "changed";
   if (action.kind === "accept" || action.kind === "decline") noteAnswered(terminalId, now);
@@ -110,9 +139,10 @@ export async function writeAgentDialog(
   text: string,
   approve = false,
 ): Promise<"sent" | "changed"> {
+  if (!(await takesAnswers(terminalId)) || !(await settledAgentDialog(terminalId, shown))) return "changed";
   const now = readAgentDialog(terminalId);
   if (!now || !stillAnswers(now, shown, option)) return "changed";
-  noteAnswered(terminalId, now);
+  noteAnswered(terminalId, now, option.checked === undefined);
   await sendWrites(terminalId, inputWrites(now, option, text, approve));
   return "sent";
 }
@@ -148,7 +178,7 @@ export function useAgentDialog(terminalId: string | null): AgentDialog | null {
     const show = (next: AgentDialog | null) => setDialog((prev) => (sameScreen(prev, next) ? prev : next));
     const read = () => {
       const outputAt = interactivePaneOutputAt(terminalId);
-      if (outputAt === seenOutputAt) return;
+      if (outputAt === seenOutputAt || puttingAway(terminalId)) return;
       seenOutputAt = outputAt;
       drop();
       const next = readCardDialog(terminalId);

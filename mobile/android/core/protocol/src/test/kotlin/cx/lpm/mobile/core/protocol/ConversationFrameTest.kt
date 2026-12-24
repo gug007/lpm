@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.ConversationTurnStats
 import cx.lpm.mobile.core.model.ConversationUsage
 import cx.lpm.mobile.core.model.RecentAnswer
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -226,6 +227,34 @@ class ConversationFrameTest {
             """{"t":"conversationImage","reqId":"r-5","ok":true,"data":"not base64!"}"""
         )
         assertEquals("Couldn't load the image.", unreadable.error)
+    }
+
+    @Test
+    fun aVideoOfAnAnswerIsAskedForByItsEntry() {
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"t":"answerVideo","id":"t","project":"web","item":"a","depth":"idea","reqId":"1"}"""
+            ),
+            Json.parseToJsonElement(Wire.answerVideo("t", "web", "a", "idea", "1"))
+        )
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"t":"answerVideoRemove","id":"t","video":"v","reqId":"2"}"""
+            ),
+            Json.parseToJsonElement(Wire.answerVideoRemove("t", "v", "2"))
+        )
+        val made = decode<AnswerVideosReply>(
+            """{"t":"answerVideo","ok":true,"reqId":"1","videos":[
+                {"id":"v","item":"a","depth":"idea","stage":"making","step":0}]}"""
+        )
+        assertEquals("1", made.reqId)
+        assertEquals(listOf("a"), made.videos?.map { it.item })
+        assertNull(made.error)
+        val refused = decode<AnswerVideosReply>(
+            """{"t":"answerVideoRemove","ok":false,"reqId":"2"}"""
+        )
+        assertNull(refused.videos)
+        assertEquals("Couldn't make the video.", refused.error)
     }
 
     @Test

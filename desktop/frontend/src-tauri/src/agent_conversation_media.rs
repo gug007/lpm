@@ -250,7 +250,7 @@ fn image(path: &Path, shown: String, made: &mut dyn FnMut(&str) -> bool) -> Medi
     }
 }
 
-fn video(path: &Path, shown: String) -> Media {
+pub(crate) fn video(path: &Path, shown: String) -> Media {
     let extras = crate::gallery::videos::extras(path);
     Media {
         path: shown,

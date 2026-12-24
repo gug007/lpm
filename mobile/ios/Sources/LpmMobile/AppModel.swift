@@ -1887,6 +1887,10 @@ final class AppModel {
         return true
     }
 
+    /// Whether a message submitted from here is still on its way into the terminal:
+    /// an agent that is starting takes it once it's up.
+    func isSubmitting(_ id: String) -> Bool { terminalScreens.current(id)?.submitting() == true }
+
     /// Waits, in a sheet, while something its services need is missing.
     func startProject(_ p: Project, profile: String = "") {
         Haptics.tap()
@@ -3419,6 +3423,7 @@ final class AppModel {
             self?.composerStores[id]?.screenCameBack()
             self?.agentDialogs.output(id)
         }
+        c.onSize = { [weak self] id, cols, rows in self?.terminalScreens.current(id)?.size(cols, rows) }
         c.onOutput = { [weak self] id, data in
             self?.terminalScreens.current(id)?.output(data)
             self?.agentDialogs.output(id)

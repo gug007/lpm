@@ -14,6 +14,7 @@ use crate::agent_conversation_whole::with_whole;
 use crate::agent_screen_held::Held;
 use crate::agent_screen_mode::ShownMode;
 use crate::agent_session_titles::AgentProvider;
+use crate::answervideo::AnswerVideo;
 use crate::remote_answers::AgentSession;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -40,6 +41,7 @@ pub(crate) struct Sent {
     held: Option<Held>,
     mode: Option<ShownMode>,
     pins: Option<Vec<Pin>>,
+    videos: Option<Vec<AnswerVideo>>,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -74,6 +76,8 @@ pub(crate) struct Feed {
     held: Option<Held>,
     /// The permission mode its screen names.
     mode: Option<ShownMode>,
+    /// Why no video can be made of its answers, once looked up.
+    videos_off: Option<Option<&'static str>>,
 }
 
 impl Feed {
@@ -98,6 +102,7 @@ impl Feed {
             subagents: Subagents::default(),
             held: None,
             mode: None,
+            videos_off: None,
         }
     }
 
@@ -110,6 +115,7 @@ impl Feed {
     pub(crate) fn read(&mut self, session: Option<AgentSession>) {
         if session != self.session {
             self.session = session;
+            self.videos_off = None;
             self.close();
         }
         let rewinds = rewound::rewinds();
@@ -268,8 +274,19 @@ impl Feed {
         Some(pins::of(session))
     }
 
-    /// The meter, what the screen says and the pins, when only they changed.
-    fn aside_frame(&self, usage: Option<Usage>) -> Option<(Value, Sent)> {
+    /// The videos made of the session's answers; none where none can be made.
+    fn videos(&mut self) -> Option<Vec<AnswerVideo>> {
+        let session = self.session.as_ref().filter(|_| self.agent.is_none())?;
+        let project = &self.project;
+        let off = self
+            .videos_off
+            .get_or_insert_with(|| crate::answervideo::off(project, session));
+        off.is_none().then(|| crate::answervideo::of(session))
+    }
+
+    /// The meter, what the screen says, the pins and the videos, when only they changed.
+    fn aside_frame(&mut self, usage: Option<Usage>) -> Option<(Value, Sent)> {
+        let videos = self.videos();
         let sent = self.sent.as_ref()?;
         let usage = usage.or_else(|| sent.usage.clone());
         let pins = self.pins();
@@ -277,7 +294,8 @@ impl Feed {
             || (sent.usage == usage
                 && sent.held == self.held
                 && sent.mode == self.mode
-                && sent.pins == pins)
+                && sent.pins == pins
+                && sent.videos == videos)
         {
             return None;
         }
@@ -289,6 +307,9 @@ impl Feed {
         if sent.pins != pins {
             frame["pins"] = json!(pins);
         }
+        if sent.videos != videos {
+            frame["videos"] = json!(videos);
+        }
         let now = Sent {
             session: sent.session.clone(),
             items: sent.items.clone(),
@@ -297,6 +318,7 @@ impl Feed {
             held: self.held.clone(),
             mode: self.mode,
             pins,
+            videos,
         };
         Some((frame, now))
     }
@@ -321,6 +343,7 @@ impl Feed {
             return self.aside_frame(usage);
         }
         let (items, _) = self.entries();
+        let videos = self.videos();
         let mut now = Sent {
             session: self.session.clone(),
             items: Arc::new(items),
@@ -329,6 +352,7 @@ impl Feed {
             held: self.held.clone(),
             mode: self.mode,
             pins: self.pins(),
+            videos,
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(agent) = &self.agent {
@@ -350,11 +374,13 @@ impl Feed {
         frame["ok"] = json!(true);
         self.say_aside(&mut frame, &usage);
         let repinned = self.sent.as_ref().is_none_or(|s| s.pins != now.pins);
+        let refilmed = self.sent.as_ref().is_none_or(|s| s.videos != now.videos);
         match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
             // Agents end a turn on records that show nothing.
             Some(items)
                 if items.is_empty()
                     && !repinned
+                    && !refilmed
                     && self.sent.as_ref().is_some_and(|s| {
                         (usage.is_none() || s.usage == usage)
                             && s.held == self.held
@@ -370,6 +396,9 @@ impl Feed {
                 if repinned {
                     frame["pins"] = json!(now.pins);
                 }
+                if refilmed {
+                    frame["videos"] = json!(now.videos);
+                }
             }
             None => {
                 // A list sent again holds the newest entries, like the first one.
@@ -381,6 +410,12 @@ impl Feed {
                 // Even none: a reader pins only where the host keeps pins.
                 if now.pins.is_some() {
                     frame["pins"] = json!(now.pins);
+                }
+                // The same: a reader offers a video only where one can be made.
+                if now.videos.is_some() {
+                    frame["videos"] = json!(now.videos);
+                } else if let Some(reason) = self.videos_off.flatten() {
+                    frame["videosOff"] = json!(reason);
                 }
                 now.items = Arc::new(items);
             }
@@ -491,6 +526,16 @@ fn located(
             until: None,
         })
     }))
+}
+
+/// `read` over every entry of the session's conversation.
+pub(crate) fn whole<T>(
+    project: &str,
+    session: &AgentSession,
+    read: impl FnOnce(&[Item]) -> T,
+) -> Result<T, String> {
+    let transcript = found(project, Some(session.clone()), None, NOT_THERE)?;
+    with_whole(transcript, |reader| read(reader.items())).map_err(|e| e.to_string())
 }
 
 /// The conversation's transcript, or `gone` when there's none to read.

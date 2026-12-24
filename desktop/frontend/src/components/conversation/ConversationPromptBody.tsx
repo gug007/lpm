@@ -4,6 +4,7 @@ import { useAppStore } from "../../store/app";
 import { rememberedChips } from "../../store/composerChipMemory";
 import { projectMentionChipsFor } from "../composerMentionChips";
 import { MessageCodeBlock } from "../MessageCodeBlock";
+import { OWN_DIRECTION } from "../ownDirection";
 import { ConversationScopeContext } from "./conversationScope";
 import { ConversationPromptChip } from "./ConversationPromptChip";
 import { ConversationPromptQuote } from "./ConversationPromptQuote";
@@ -47,7 +48,7 @@ export const ConversationPromptBody = memo(function ConversationPromptBody({
   const flush = () => {
     if (run.length === 0) return;
     out.push(
-      <p key={`p${out.length}`} className="whitespace-pre-wrap break-words">
+      <p key={`p${out.length}`} className={`${OWN_DIRECTION} whitespace-pre-wrap break-words`}>
         {run}
       </p>,
     );

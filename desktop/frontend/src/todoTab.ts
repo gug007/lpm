@@ -1,11 +1,11 @@
 import { toast } from "./notifications/toast";
 import type { SendTargetRow } from "./sendTargets";
 import { composerHoldsTodo, deliverPromptDraft } from "./store/composerDrafts";
-import { sendToTerminal, terminalTarget, useTerminalTargets } from "./store/terminalTargets";
+import { terminalTarget, useTerminalTargets } from "./store/terminalTargets";
 import { useTerminalTitles } from "./store/terminalTitles";
 import { findTodo, updateTodo } from "./store/todos";
 import { todoEditable } from "./todoImages";
-import { errorText, lastTodoAgent, markTodoRunning, runTodoInTab } from "./todoRun";
+import { errorText, lastTodoAgent, markTodoRunning } from "./todoRun";
 import { todoTabClosed, todoTabRef, waitingTab, type Todo } from "./todos";
 
 // A to-do sent to an agent tab that's already open. It either goes to the agent
@@ -15,7 +15,7 @@ import { todoTabClosed, todoTabRef, waitingTab, type Todo } from "./todos";
 
 export type TodoTab = Pick<SendTargetRow, "projectName" | "terminalId" | "historyKey" | "label">;
 
-const agentIn = (terminalId: string, fallback = "") => terminalTarget(terminalId)?.agent || fallback || lastTodoAgent();
+export const agentIn = (terminalId: string, fallback = "") => terminalTarget(terminalId)?.agent || fallback || lastTodoAgent();
 
 export async function parkTodo(todo: Todo, tab: TodoTab): Promise<boolean> {
   try {
@@ -28,14 +28,6 @@ export async function parkTodo(todo: Todo, tab: TodoTab): Promise<boolean> {
   const paths = Object.fromEntries(images.map((im) => [im.token, im.path]));
   deliverPromptDraft(tab.terminalId, tab.historyKey, text, paths, todo.id);
   return true;
-}
-
-export function sendTodoNow(todo: Todo, tab: TodoTab): Promise<boolean> {
-  return runTodoInTab(todo, tab.projectName, tab.terminalId, agentIn(tab.terminalId), (text) => {
-    if (sendToTerminal(tab.projectName, tab.terminalId, text)) return true;
-    toast.error(`${tab.label} isn't accepting input right now.`);
-    return false;
-  });
 }
 
 // Whether a prompt box's prompt still stands for its to-do: one run or ticked
@@ -81,25 +73,4 @@ export function todoWaitsHere(id: string, project: string, terminalId: string): 
   const here = todoTabRef(project, terminalId);
   if (todo.tab === here || (todo.tab && !todoTabClosed(todo.tab, useTerminalTitles.getState().byProject))) return;
   void updateTodo(id, { tab: here }).catch(() => undefined);
-}
-
-export interface TodoTabRequest {
-  id: string;
-  project: string;
-  tab: string;
-  send?: boolean;
-}
-
-// A phone or `lpm todo run --tab` asks for it; the backend has checked the
-// to-do waits and the tab runs an agent.
-export async function runTodoTabRequest(req: TodoTabRequest): Promise<void> {
-  const todo = findTodo(req.id);
-  const target = terminalTarget(req.tab);
-  if (!todo || !target) {
-    toast.error("Couldn't send the to-do to that tab: it isn't open in this window.");
-    return;
-  }
-  const tab: TodoTab = { projectName: req.project, terminalId: target.id, historyKey: target.historyKey, label: target.label };
-  if (req.send) await sendTodoNow(todo, tab);
-  else await parkTodo(todo, tab);
 }

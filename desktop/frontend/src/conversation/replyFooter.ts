@@ -2,7 +2,7 @@
 // details, and when the row is up. One choice for every conversation; More
 // always stays, since it holds the rest and the way back here.
 
-export const REPLY_BUTTONS = ["copy", "read", "quote", "pin"] as const;
+export const REPLY_BUTTONS = ["copy", "read", "video", "quote", "fork", "pin"] as const;
 export const REPLY_DETAILS = ["worked", "files", "model", "effort", "tokens", "cost", "time"] as const;
 export const REPLY_FOOTER_SHOWS = ["always", "hover", "latest"] as const;
 
@@ -32,7 +32,9 @@ const OFF_BY_DEFAULT: readonly ReplyFooterItem[] = ["pin", "tokens", "cost"];
 export const REPLY_FOOTER_LABEL: Record<ReplyFooterItem, string> = {
   copy: "Copy",
   read: "Read aloud",
+  video: "Explain in a video",
   quote: "Quote in reply",
+  fork: "Fork session",
   pin: "Pin",
   worked: "Time worked",
   files: "Files changed",

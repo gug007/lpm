@@ -36,8 +36,9 @@ export function useComposerVideo({ terminalId, cli, cwd, listed, local, guest }:
       setMode(terminalId, modes[terminalId] === "video" ? null : "video");
       return;
     }
-    void ensureVideoReady(terminalId).then((ready) => {
-      if (ready) useAnswerMode.getState().setMode(terminalId, "video");
+    const run = () => useAnswerMode.getState().setMode(terminalId, "video");
+    void ensureVideoReady({ run, says: "Your next prompt comes back as a narrated video." }).then((ready) => {
+      if (ready) run();
     });
   }, [terminalId, setsUp]);
 

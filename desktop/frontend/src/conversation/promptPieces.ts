@@ -32,6 +32,8 @@ function lines(text: string): { start: number; text: string }[] {
   return out;
 }
 
+const closing = (fence: string) => new RegExp(`^ {0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}\\s*$`);
+
 // Fenced code outside `skip`, closed by a fence of its own kind; an unclosed
 // fence is words.
 function fences(text: string, skip: Span[]): Span[] {
@@ -41,8 +43,7 @@ function fences(text: string, skip: Span[]): Span[] {
   for (let i = 0; i < all.length; i++) {
     const open = skipped(all[i].start) ? null : FENCE_RE.exec(all[i].text);
     if (!open) continue;
-    const fence = open[1];
-    const closes = new RegExp(`^ {0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}\\s*$`);
+    const closes = closing(open[1]);
     const close = all.findIndex((line, j) => j > i && closes.test(line.text));
     if (close === -1 || skipped(all[close].start)) continue;
     const last = all[close];
@@ -94,6 +95,23 @@ function tidy(pieces: PromptPiece[]): PromptPiece[] {
     if (text) out.push({ kind: "text", text });
   });
   return out;
+}
+
+/** The start of a prompt too long for the list, `text`, with the block it was cut
+ *  inside put back or closed, so it's drawn as that block until the rest is
+ *  read; null when it was cut in the words. `saved` holds the composer's chips. */
+export function closeCut(text: string, saved: Iterable<string>): string | null {
+  const start = text.slice(0, -1);
+  for (const chip of saved) {
+    const at = start.indexOf(chip.slice(0, 200));
+    if (at !== -1 && chip.startsWith(start.slice(at))) return start.slice(0, at) + chip;
+  }
+  let open = "";
+  for (const line of start.split("\n")) {
+    if (open) open = closing(open).test(line) ? "" : open;
+    else open = FENCE_RE.exec(line)?.[1] ?? "";
+  }
+  return open ? `${start}\n${open}` : null;
 }
 
 export function promptPieces(text: string, ctx: ChipContext): PromptPiece[] {

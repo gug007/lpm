@@ -223,7 +223,28 @@ class ComposerStore internal constructor(
             update { it.copy(tabs = listOf(ComposerTab()), activeIndex = 0) }
             pruneFileSources()
         }
-        // The active input changed; push it now rather than after the debounce.
+        pushDraft()
+    }
+
+    /** After a message that took a moment to go: its tab keeps what was added to it since. */
+    internal fun afterSend(sent: SentDraft) {
+        val index = current.tabs.indexOfFirst { it.id == sent.tab }
+        val tab = current.tabs.getOrNull(index) ?: return
+        val text = unsentRemainder(sent.text, tab.text)
+        val added = tab.attachments.filter { it.id !in sent.attachments }
+        val active = index == current.activeIndex
+        if (text.isEmpty() && added.isEmpty()) {
+            if (active) afterSend() else closeTab(index)
+            return
+        }
+        val kept = ComposerTab(text = text, attachments = added, id = tab.id)
+        update { s -> s.copy(tabs = s.tabs.replaced(index) { kept }) }
+        pruneFileSources()
+        if (active) pushDraft()
+    }
+
+    /** The active input changed; push it now rather than after the debounce. */
+    private fun pushDraft() {
         draftSend?.cancel()
         draftSend = null
         link.sendDraft(termId, current.text)

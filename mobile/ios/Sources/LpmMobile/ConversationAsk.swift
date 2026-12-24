@@ -39,25 +39,46 @@ enum ConversationAsk {
         return asking.isEmpty ? items : items.filter { !asking.contains($0.id) }
     }
 
-    /// The step the question card shows whole: the call `dialog` names — of several
-    /// at once, the first it asks about — or the only one running. Not the agent's
-    /// own question, which the card already reads off the screen, nor for a notice,
-    /// which asks about none.
+    /// The step the question card shows whole: the call `dialog` names, the closest of
+    /// several at once. A tool it doesn't name is the only one running, but a command or
+    /// a file would be named: what's approved is never guessed. Not the agent's own
+    /// question, which the card already reads off the screen, nor for a notice, which
+    /// asks about none, nor a helper's, which asks about its own calls.
     static func stepAsked(_ steps: [ConversationItem], _ dialog: AgentDialog) -> ConversationItem? {
-        guard !dialog.notice else { return nil }
-        let said = squeeze(([dialog.question] + dialog.details + dialog.more).joined())
+        guard !dialog.notice, !dialog.details.contains(where: isFromHelper) else { return nil }
+        let aboutFile = dialog.question.range(of: aboutFilePattern, options: [.regularExpression, .caseInsensitive]) != nil
+        let said = squeeze(aboutFile ? dialog.question : ([dialog.question] + dialog.details + dialog.more).joined())
         let asking = steps.filter { $0.tool?.verb != questionVerb }
-        let named = asking.first { step in
-            guard let tool = step.tool else { return false }
-            return [tool.command, tool.subject, (tool.path as NSString).lastPathComponent].contains { name in
-                let key = String(squeeze(name).prefix(namedChars))
-                return key.count > 2 && said.contains(key)
-            }
+        var named: ConversationItem?
+        var most = 0
+        for step in asking {
+            guard let tool = step.tool else { continue }
+            let names = [tool.command, tool.subject, (tool.path as NSString).lastPathComponent]
+            let much = names.map { namedIn(said, $0) }.max() ?? 0
+            if much > most { (named, most) = (step, much) }
         }
-        return named ?? (steps.count == 1 ? asking.first : nil)
+        if let named { return named }
+        guard steps.count == 1, let only = asking.first else { return nil }
+        return only.tool?.what != "run" && !aboutFile && dialog.folded == 0 ? only : nil
     }
 
-    /// How much of a long command the screen is sure to show.
+    /// Claude Code's title over what a helper agent asks for: "Fetch · from the web-fetch agent".
+    private static func isFromHelper(_ line: String) -> Bool {
+        line.range(of: #" · from the .+ agent\b"#, options: .regularExpression) != nil
+    }
+
+    private static let aboutFilePattern = "^Do you want to (make this edit to|create|overwrite) "
+
+    /// How much of `name` is in `said`: 0 when it isn't there.
+    private static func namedIn(_ said: String, _ name: String) -> Int {
+        let key = squeeze(name)
+        if key.count <= 2 { return 0 }
+        if said.contains(key) { return key.count }
+        if key.count <= namedChars { return 0 }
+        return said.contains(key.prefix(namedChars)) || said.contains(key.suffix(namedChars)) ? namedChars : 0
+    }
+
+    /// How much of a long command the screen is sure to show, from its start or its end.
     private static let namedChars = 60
 
     private static func squeeze(_ text: String) -> String { text.filter { !$0.isWhitespace } }

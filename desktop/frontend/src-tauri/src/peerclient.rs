@@ -3080,6 +3080,9 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                 if name == crate::ci_watch::RESULT_EVENT {
                     crate::ci_watch::from_peer(app, slug, &payload);
                 }
+                if name == crate::answervideo::DONE_EVENT {
+                    crate::answervideo::from_peer(app, slug, &payload);
+                }
                 if name == crate::signin::relay_host::RELAY_EVENT {
                     crate::signin::relay::from_host(app, slug, &payload);
                 }

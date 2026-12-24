@@ -7,6 +7,10 @@ struct TerminalHooks {
     let output: (String) -> Void
     let submit: (String) -> Void
     let capture: (_ lines: Int, _ done: @escaping (String) -> Void) -> Void
+    /// Whether a message submitted here is still on its way into the terminal.
+    var submitting: () -> Bool = { false }
+    /// The size the terminal now has.
+    var size: (_ cols: Int, _ rows: Int) -> Void = { _, _ in }
 }
 
 /// The screens showing each terminal, oldest first. Two can show the same

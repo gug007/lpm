@@ -175,11 +175,16 @@ async function toDrafts(item: ScheduledPrompt): Promise<void> {
 }
 
 // The waits Send now can't skip, which are the user's to end: a question would
-// take the prompt as its answer, and a shell would run it as a command.
+// take the prompt as its answer, a panel as keys, and a shell would run it as a
+// command.
 const NEEDS_YOU: Partial<Record<SendLaterHold, { title: (label: string) => string; description: string }>> = {
   asking: {
     title: (label) => `${label} is waiting for your answer`,
     description: "Answer it, and the prompt goes in right after.",
+  },
+  panel: {
+    title: (label) => `${label} has something open in the terminal`,
+    description: "Close it, and the prompt goes in right after.",
   },
   starting: {
     title: (label) => `${label} isn't running`,

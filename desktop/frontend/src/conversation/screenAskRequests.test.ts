@@ -2,9 +2,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
   AnswerTabRequest: vi.fn(async (..._args: unknown[]) => {}),
-  heard: (_asked: { request: number; terminalId: string }) => {},
+  heard: (_asked: { request: number; terminalId: string; aside?: boolean }) => {},
 }));
-const screen = vi.hoisted(() => ({ sessions: new Map<string, unknown>(), asks: false }));
+const screen = vi.hoisted(() => ({ sessions: new Map<string, unknown>(), asks: false, aside: false }));
 vi.mock("../../bridge/commands", () => ({ AnswerTabRequest: bridge.AnswerTabRequest }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (_event: string, heard: typeof bridge.heard) => {
@@ -13,7 +13,7 @@ vi.mock("../../bridge/runtime", () => ({
   },
 }));
 vi.mock("../components/InteractivePane", () => ({ interactiveSessions: screen.sessions }));
-vi.mock("./screenAsks", () => ({ screenAsks: () => screen.asks }));
+vi.mock("./screenAsks", () => ({ screenAsks: () => screen.asks, asksAside: () => screen.aside }));
 
 import { startScreenAskRequests } from "./screenAskRequests";
 
@@ -21,6 +21,7 @@ beforeEach(() => {
   bridge.AnswerTabRequest.mockClear();
   screen.sessions.clear();
   screen.asks = false;
+  screen.aside = false;
   startScreenAskRequests();
 });
 
@@ -40,4 +41,13 @@ it("says no for a terminal this window doesn't draw", async () => {
   screen.asks = true;
   bridge.heard({ request: 8, terminalId: "gone" });
   await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(8, false));
+});
+
+it("answers for a question asked beside the message box when that is what lpm wants", async () => {
+  screen.sessions.set("t1", { term: { write: (_data: string, done: () => void) => done() } });
+  screen.aside = true;
+  bridge.heard({ request: 9, terminalId: "t1" });
+  await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(9, false));
+  bridge.heard({ request: 10, terminalId: "t1", aside: true });
+  await vi.waitFor(() => expect(bridge.AnswerTabRequest).toHaveBeenCalledWith(10, true));
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 const app = vi.hoisted(() => ({
   projects: [],
+  removingNames: new Set<string>(),
   openSettingsTab: vi.fn(),
   openMachineSettings: vi.fn(),
   setSettingsTab: vi.fn(),

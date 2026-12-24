@@ -5,10 +5,9 @@ import SwiftUI
 struct ReplyFooterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var footer: ReplyFooter
-    /// Reading aloud is on, so replies have the button to show.
-    let canRead: Bool
-    /// The Mac keeps pins, so replies have the button to show.
-    var canPin = false
+    /// The buttons replies here have to show: reading aloud is on, the Mac keeps pins and
+    /// makes videos, the agent can fork.
+    let offers: Set<ReplyFooterItem>
     /// This reply's own details, said beside their switches.
     let samples: [ReplyFooterItem: String]
 
@@ -16,7 +15,7 @@ struct ReplyFooterSheet: View {
         NavigationStack {
             Form {
                 Section("Buttons") {
-                    ForEach(ReplyFooterItem.buttons.filter { ($0 != .read || canRead) && ($0 != .pin || canPin) }) { toggle($0) }
+                    ForEach(ReplyFooterItem.buttons.filter(offers.contains)) { toggle($0) }
                     HStack {
                         Text("More")
                         Spacer()

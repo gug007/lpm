@@ -10,7 +10,17 @@ import kotlinx.serialization.json.JsonPrimitive
 internal object TerminalScripts {
     /** The handlers WebTerminalView registers, i.e. every `post(…)` in terminal.html. */
     val handlers =
-        listOf("input", "resize", "ready", "openPath", "openURL", "extent", "find", "selection")
+        listOf(
+            "input",
+            "resize",
+            "ready",
+            "submitted",
+            "openPath",
+            "openURL",
+            "extent",
+            "find",
+            "selection"
+        )
 
     const val REVIVE = "window.lpmRevive()"
     const val SNAPSHOT = "window.lpmSnapshot()"
@@ -22,9 +32,19 @@ internal object TerminalScripts {
     /** `cols` is the PTY's width, which the replay was drawn at. */
     fun seed(data: String, cols: Int) = "window.lpmSeed('${JsLiteral.base64(data)}', $cols)"
 
+    /** The PTY's size, for the page to keep to while the phone doesn't set it; 0 when it does. */
+    fun follow(cols: Int, rows: Int) = "window.lpmFollow($cols, $rows)"
+
     fun showSaved(text: String) = "window.lpmShowSaved('${JsLiteral.base64(text)}')"
 
-    fun submit(text: String) = "window.lpmSubmit('${JsLiteral.base64(text)}')"
+    /**
+     * [agent] is the CLI the terminal's tab runs, "" for none. [covered]: the chat shows
+     * instead of the terminal, so the message is held from a panel open in there, and from
+     * the shell once the agent has [ended].
+     */
+    fun submit(text: String, agent: String, covered: Boolean = false, ended: Boolean = false) =
+        "window.lpmSubmit('${JsLiteral.base64(text)}', ${JsLiteral.string(agent)}, " +
+            "$covered, $ended)"
 
     fun setInsets(top: Int, bottom: Int) = "window.lpmSetInsets($top, $bottom)"
 

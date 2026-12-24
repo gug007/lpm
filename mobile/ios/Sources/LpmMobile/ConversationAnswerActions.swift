@@ -2,11 +2,13 @@ import SwiftUI
 
 /// What a turn's reply offers under it, as the desktop's row does: Copy, which
 /// answers with a check, Read aloud, which while it reads says how the reading stands
-/// and stops it, and held offers the engine and speed, Quote in Reply, and More with
-/// the rest. A button left out of the row
+/// and stops it, and held offers the engine and speed, a video of it, Quote in Reply,
+/// Fork Session, and More with the rest. A button left out of the row
 /// in Customize Footer moves into More, where Pin is until it's switched on.
 struct ConversationAnswerActions: View {
     let text: String
+    /// Its entry, which a video of it goes by.
+    let item: String
     /// This reply is being read aloud.
     var reading = false
     var onRead: (() -> Void)?
@@ -18,6 +20,7 @@ struct ConversationAnswerActions: View {
     /// This reply's own details, said beside their switches in Customize Footer.
     var samples: [ReplyFooterItem: String] = [:]
     @Environment(ConversationPinning.self) private var pinning: ConversationPinning?
+    @Environment(ConversationVideos.self) private var videos: ConversationVideos?
     @AppStorage(ReplyFooter.storageKey) private var footerRaw = ""
     @State private var copied = false
     @State private var customizing = false
@@ -43,9 +46,16 @@ struct ConversationAnswerActions: View {
                     .accessibilityLabel("Read aloud")
                 }
             }
+            if footer.shows(.video), let videos, videos.offered {
+                AnswerVideoButton(videos: videos, item: item)
+            }
             if footer.shows(.quote) {
                 Button { onCompose(quoted) } label: { icon("quote.closing") }
                     .accessibilityLabel("Quote in Reply")
+            }
+            if footer.shows(.fork), let onFork {
+                Button(action: onFork) { icon("arrow.triangle.branch") }
+                    .accessibilityLabel("Fork Session")
             }
             if footer.shows(.pin), let pinning, pinning.pinned != nil, let pin {
                 let pinned = pinning.held(pin.ids) != nil
@@ -64,6 +74,7 @@ struct ConversationAnswerActions: View {
                 if let onRead, !reading, !footer.shows(.read) {
                     Button(action: onRead) { Label("Read Aloud", systemImage: "speaker.wave.2") }
                 }
+                if !footer.shows(.video), let videos { AnswerVideoMenuButton(videos: videos, item: item) }
                 if !footer.shows(.quote) {
                     Button { onCompose(quoted) } label: { Label("Quote in Reply", systemImage: "quote.closing") }
                 }
@@ -74,10 +85,11 @@ struct ConversationAnswerActions: View {
                 ShareLink(item: SharedAnswer(markdown: text), preview: SharePreview("Answer")) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
-                if onFork != nil || onForkCopy != nil {
+                let folded = footer.shows(.fork) ? nil : onFork
+                if folded != nil || onForkCopy != nil {
                     Divider()
                 }
-                if let onFork {
+                if let onFork = folded {
                     Button(action: onFork) { Label("Fork Session", systemImage: "arrow.triangle.branch") }
                 }
                 if let onForkCopy {
@@ -94,7 +106,7 @@ struct ConversationAnswerActions: View {
         }
         .sheet(isPresented: $customizing) {
             ReplyFooterSheet(footer: Binding(get: { ReplyFooter(raw: footerRaw) }, set: { footerRaw = $0.raw }),
-                             canRead: onRead != nil, canPin: pinning?.pinned != nil && pin != nil, samples: samples)
+                             offers: offers, samples: samples)
         }
         .buttonStyle(.plain)
         // The first icon lines up with the words above it.
@@ -104,6 +116,15 @@ struct ConversationAnswerActions: View {
             try? await Task.sleep(for: .seconds(1.5))
             copied = false
         }
+    }
+
+    private var offers: Set<ReplyFooterItem> {
+        var offers: Set<ReplyFooterItem> = [.copy, .quote]
+        if onRead != nil { offers.insert(.read) }
+        if videos?.offered == true { offers.insert(.video) }
+        if onFork != nil { offers.insert(.fork) }
+        if pinning?.pinned != nil, pin != nil { offers.insert(.pin) }
+        return offers
     }
 
     private func copy() {

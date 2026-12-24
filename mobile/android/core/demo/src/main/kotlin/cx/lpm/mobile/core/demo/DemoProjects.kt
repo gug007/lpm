@@ -179,7 +179,7 @@ private fun DemoServer.registerServiceHandlers() {
             )
             return@register
         }
-        val bytes = version ?: if (path == SUMMARY_CARD_PATH) {
+        val bytes = version ?: answerVideoFile(path) ?: if (path == SUMMARY_CARD_PATH) {
             summaryCardPng()
         } else {
             demoFileText(project, path).toByteArray()

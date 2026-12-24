@@ -62,6 +62,11 @@ function putAtPrompt(id: string, atPrompt: boolean) {
   useTerminalCommands.setState((s) => ({ atPrompt: { ...s.atPrompt, [id]: atPrompt } }));
 }
 
+/** For a shell already at its prompt when this window first showed it. */
+export function noteShellAtPrompt(id: string) {
+  putAtPrompt(id, true);
+}
+
 export function applyTerminalCommandEvent(e: TerminalCommandEvent) {
   const current = useTerminalCommands.getState().byId[e.id] ?? {};
   putAtPrompt(e.id, e.command === undefined);

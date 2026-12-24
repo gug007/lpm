@@ -21,9 +21,11 @@ vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
 
 const { deliverInput } = await import("./deliverInput");
 const { useTerminalTargets } = await import("../../store/terminalTargets");
+const { noteAgentStarting, noteAgentTyped, notePastesMarked } = await import("../../agentStarting");
+const { applyTerminalCommandEvent } = await import("../../store/terminalCommands");
 
 // A receiver whose screen shows `rows`, the way an agent's dialog is drawn.
-function showing(rows: string[]): DeliveryTarget {
+function showing(rows: string[], faint = -1): DeliveryTarget {
   const t = target(true);
   Object.assign(t.term, {
     rows: rows.length,
@@ -32,7 +34,12 @@ function showing(rows: string[]): DeliveryTarget {
       active: {
         baseY: 0,
         length: rows.length,
-        getLine: (i: number) => ({ translateToString: () => rows[i] ?? "" }),
+        getNullCell: () => undefined,
+        getLine: (i: number) => ({
+          length: rows[i]?.length ?? 0,
+          translateToString: () => rows[i] ?? "",
+          getCell: (x: number) => ({ getWidth: () => 1, getChars: () => rows[i][x], isDim: () => i === faint }),
+        }),
       },
     },
   });
@@ -74,8 +81,9 @@ const SENT_LIST = [
 
 function target(bracketedPasteMode: boolean): DeliveryTarget {
   const term = {
-    modes: { bracketedPasteMode },
-    buffer: { active: { baseY: 0, length: 0, getLine: () => undefined } },
+    modes: { bracketedPasteMode, sendFocusMode: bracketedPasteMode },
+    rows: 0,
+    buffer: { active: { baseY: 0, length: 0, getNullCell: () => undefined, getLine: () => undefined } },
   };
   receiver = { term: term as unknown as DeliveryTarget["term"], sessionDead: false, lastOutputAt: 0, delivering: false };
   return receiver;
@@ -87,6 +95,43 @@ afterEach(() => {
 });
 
 describe("deliverInput", () => {
+  it("holds a prompt for an agent still starting until it reads the terminal", async () => {
+    const t = target(false);
+    noteAgentStarting("t9", "claude --session-id a");
+    expect(deliverInput(t, "t9", "Fix the cart")).toBe(true);
+    expect(deliverInput(t, "t9", "And the prices")).toBe(false);
+    noteAgentTyped("t9");
+    await new Promise((r) => setTimeout(r, 60));
+    expect(writes).toEqual([]);
+
+    Object.assign(t.term.modes, { bracketedPasteMode: true });
+    notePastesMarked("t9");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(writes).toEqual([]);
+
+    const rule = "─".repeat(40);
+    t.term = showing([rule, "❯ ", rule]).term;
+    receiver = t;
+    await vi.waitFor(() => expect(writes).toEqual(["\x1b[200~Fix the cart\x1b[201~"]));
+    t.term = showing([rule, "❯ Fix the cart", rule]).term;
+    receiver = t;
+    await vi.waitFor(() => expect(writes.at(-1)).toBe("\r"));
+    t.term = showing([rule, "❯ ", rule]).term;
+    receiver = t;
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+  });
+
+  it("keeps a prompt out of the shell when its agent couldn't start", async () => {
+    const t = target(true);
+    noteAgentStarting("t9", "claude --session-id a");
+    noteAgentTyped("t9");
+    expect(deliverInput(t, "t9", "rm the old files")).toBe(true);
+    applyTerminalCommandEvent({ id: "t9", command: "claude --session-id a", at: 1 });
+    applyTerminalCommandEvent({ id: "t9", code: 127, at: 2 });
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writes).toEqual([]);
+  });
+
   it("gives a plain shell the line and its Enter in one write", () => {
     expect(deliverInput(target(false), "t1", "ls")).toBe(true);
     expect(writes).toEqual(["ls\r"]);
@@ -123,21 +168,218 @@ describe("deliverInput", () => {
     expect(writes).toEqual(["\x1b[200~and the signup test\x1b[201~", "\r"]);
   });
 
-  it("presses Enter again when nothing was drawn, but never on a question that came up", async () => {
+  const enters = () => writes.filter((w) => w === "\r").length;
+
+  it("presses Enter again when it drew nothing, but never on a question that came up", async () => {
     const still = target(true);
     receiver = null;
     deliverInput(still, "t1", "run the tests");
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    still.lastOutputAt = performance.now();
     await vi.waitFor(() => expect(still.delivering).toBe(false), 5000);
-    expect(writes.filter((w) => w === "\r")).toHaveLength(3);
+    expect(enters()).toBe(3);
 
     writes.length = 0;
     const asked = target(true);
-    receiver = null;
     deliverInput(asked, "t1", "run the tests");
     asked.term = showing(PERMISSION).term;
-    receiver = null;
+    receiver = asked;
     await vi.waitFor(() => expect(asked.delivering).toBe(false), 5000);
-    expect(writes.filter((w) => w === "\r")).toHaveLength(1);
+    expect(enters()).toBe(0);
+  });
+
+  it("presses Enter once when the message never shows: a question may be up unseen", async () => {
+    const t = target(true);
+    receiver = null;
+    deliverInput(t, "t1", "run the tests");
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 5000);
+    expect(enters()).toBe(1);
+  });
+
+  it("gives a page running behind the time to draw what Enter did", async () => {
+    const late = 700;
+    const t = target(true);
+    receiver = null;
+    const drawn = (n: number) =>
+      vi.waitFor(() => expect(writes).toHaveLength(n), 5000).then(() => {
+        setTimeout(() => { t.lastOutputAt = performance.now(); }, late);
+      });
+    deliverInput(t, "t1", "run the tests");
+    await drawn(1);
+    await drawn(2);
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 5000);
+    expect(enters()).toBe(1);
+  });
+
+  // Claude busy starting takes the body and its Enter in one read, and the Enter
+  // becomes part of the body.
+  it("presses Enter once Claude's box holds the message, and again while it still does", async () => {
+    const rule = "─".repeat(40);
+    const t = showing([]);
+    const draw = (row: string) => {
+      t.term = showing(["Claude Code", rule, row, rule, "  ? for shortcuts"]).term;
+      receiver = t;
+    };
+    draw("❯ ");
+    deliverInput(t, "t1", "Help me style the button");
+    await new Promise((r) => setTimeout(r, 120));
+    expect(enters()).toBe(0);
+
+    draw("❯ Help me style the button");
+    await vi.waitFor(() => expect(enters()).toBe(1));
+    await vi.waitFor(() => expect(enters()).toBe(2), 2000);
+    draw("❯ ");
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+    expect(enters()).toBe(2);
+  });
+
+  it("doesn't press Enter again on the prompt Claude suggests in its empty box", async () => {
+    const rule = "─".repeat(40);
+    const t = showing(["Claude Code", rule, "❯ Try \"fix the tests\"", rule], 2);
+    deliverInput(t, "t1", "Help me style the button");
+    t.term = showing([rule, "❯ Help me style the button", rule]).term;
+    receiver = t;
+    await vi.waitFor(() => expect(writes).toContain("\r"));
+    t.term = showing([rule, "❯ Now fix the footer", rule], 1).term;
+    receiver = t;
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+    expect(enters()).toBe(1);
+  });
+
+  it("presses no more Enter once Claude has quit, though its box is still on the screen", async () => {
+    const rule = "─".repeat(40);
+    const t = showing([rule, "❯ ", rule]);
+    deliverInput(t, "t1", "/exit");
+    await vi.waitFor(() => expect(writes).toContain("\x1b[200~/exit\x1b[201~"));
+    const left = showing([rule, "❯ /exit", rule, "  accept edits on", "storefront %"]).term;
+    t.term = left;
+    receiver = t;
+    await vi.waitFor(() => expect(writes).toContain("\r"));
+    Object.assign(left.modes, { sendFocusMode: false });
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
+    expect(enters()).toBe(1);
+  });
+
+  it("has Claude set a draft in its box aside, so it doesn't go out with the message", async () => {
+    const rule = "─".repeat(40);
+    const draw = (row: string) => {
+      t.term = showing([rule, row, rule]).term;
+      receiver = t;
+    };
+    const tab = { id: "cl", label: "A", emoji: "", historyKey: "h", agent: "claude" };
+    useTerminalTargets.getState().setProjectTargets("web", [tab]);
+    const t = showing([rule, "❯ Delete the old prices", rule]);
+    deliverInput(t, "cl", "How many are there?");
+    await vi.waitFor(() => expect(writes).toEqual(["\x13"]));
+    draw("❯ ");
+    await vi.waitFor(() => expect(writes).toEqual(["\x13", "\x1b[200~How many are there?\x1b[201~"]));
+    draw("❯ How many are there?");
+    await vi.waitFor(() => expect(writes.at(-1)).toBe("\r"));
+    draw("❯ Delete the old prices");
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+    expect(enters()).toBe(1);
+    useTerminalTargets.getState().clearProject("web");
+  });
+
+  describe("into Claude's terminal left in another state", () => {
+    const rule = "─".repeat(40);
+    const box = (row: string) => [rule, row, rule];
+    const view = ["⏺ Done", rule, "  Showing detailed transcript · ctrl+o to toggle · ctrl+e to show all"];
+    const tab = { id: "cl", label: "A", emoji: "", historyKey: "h", agent: "claude" };
+    const draw = (t: DeliveryTarget, rows: string[]) => {
+      t.term = showing(rows).term;
+      receiver = t;
+    };
+    const PASTED = "\x1b[200~say hi\x1b[201~";
+    afterEach(() => useTerminalTargets.getState().clearProject("web"));
+
+    const sent = async (t: DeliveryTarget) => {
+      draw(t, box("❯ say hi"));
+      await vi.waitFor(() => expect(writes.at(-1)).toBe("\r"));
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+    };
+
+    it("leaves shell mode, where the message would run as a command", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(box("!"));
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual(["\x7f"]));
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(writes).toEqual(["\x7f", PASTED]));
+      await sent(t);
+    });
+
+    it("leaves the detailed view, then sets aside the draft it covered", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(view);
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual(["\x0f"]));
+      draw(t, box("❯ Delete the old prices"));
+      await vi.waitFor(() => expect(writes).toEqual(["\x0f", "\x13"]));
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(writes).toEqual(["\x0f", "\x13", PASTED]));
+      await sent(t);
+    });
+
+    it("puts Codex's draft away, and leaves an empty box alone, where the key would stop it", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [{ ...tab, agent: "codex" }]);
+      const codex = (row: string, hint = "") => ["› say hi", "• Hi!", "", row, "", "  GPT-6.3 medium · /shop", hint];
+      const t = showing(codex("› Delete the old prices", "  tab to queue message"));
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual(["\x03"]));
+      draw(t, codex("› Ask Codex to do anything", "  ← for agents · ? for shortcuts"));
+      await vi.waitFor(() => expect(writes).toEqual(["\x03", PASTED, "\r"]), 3000);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      writes.length = 0;
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes[0]).toBe(PASTED));
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).not.toContain("\x03");
+    });
+
+    it("presses no key to clear a box Claude left on the screen when it quit", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing([...box("❯ Delete the old prices"), "storefront %"]);
+      Object.assign(t.term.modes, { sendFocusMode: false });
+      deliverInput(t, "cl", "ls");
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
+      expect(writes[0]).toBe("\x1b[200~ls\x1b[201~");
+    });
+
+    it("types nothing into a question the detailed view covered", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(view);
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual(["\x0f"]));
+      draw(t, PERMISSION);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
+      expect(writes).toEqual(["\x0f"]);
+      expect(toastError).toHaveBeenCalledWith("Answer the question first", expect.anything());
+    });
+  });
+
+  it("sends past a numbered draft in the box, which only looks like a question", async () => {
+    const rule = "─".repeat(40);
+    const t = showing([rule, "❯ 1. Fix the rounding", "  2. Add a test for it", rule, "  accept edits on"]);
+    expect(deliverInput(t, "t1", "say hi")).toBe(true);
+    await vi.waitFor(() => expect(writes[0]).toBe("\x1b[200~say hi\x1b[201~"));
+    t.sessionDead = true;
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 5000);
+  });
+
+  it("keeps Claude from taking a backslash before Enter as a line break", async () => {
+    const list = (agent: string) =>
+      useTerminalTargets.getState().setProjectTargets("web", [{ id: "c1", label: "A", emoji: "", historyKey: "h", agent }]);
+    for (const [agent, end] of [["claude", " "], ["codex", ""]]) {
+      list(agent);
+      writes.length = 0;
+      const t = target(true);
+      deliverInput(t, "c1", "It is in C:\\work\\");
+      await vi.waitFor(() => expect(t.delivering).toBe(false));
+      expect(writes).toEqual([`\x1b[200~It is in C:\\work\\${end}\x1b[201~`, "\r"]);
+    }
+    useTerminalTargets.getState().clearProject("web");
   });
 
   describe("into OpenCode", () => {

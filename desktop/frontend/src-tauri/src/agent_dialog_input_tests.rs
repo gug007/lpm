@@ -249,6 +249,10 @@ fn an_answer_is_written_in_cleared_then_entered() {
         input_writes(&there, &there.options[2], " Lisbon\n", false),
         ["\x15", "Lisbon", "\r"]
     );
+    assert_eq!(
+        input_writes(&there, &there.options[2], "C:\\work\\", false),
+        ["\x15", "C:\\work\\ ", "\r"]
+    );
 }
 
 #[test]

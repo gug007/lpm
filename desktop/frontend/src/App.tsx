@@ -17,7 +17,7 @@ import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog"
 import { useCloseLeftArchived } from "./hooks/useCloseLeftArchived";
 import { useProjectArchiveSync } from "./hooks/useProjectArchiveSync";
 import { useGallerySync } from "./hooks/useGallerySync";
-import { listedProjects } from "./store/openedArchive";
+import { useShownProjects } from "./store/shownProjects";
 import { useBoardKeys } from "./components/board/useBoardKeys";
 import { usePortsWiring } from "./components/ports/usePortsWiring";
 import { UsageModal } from "./components/UsageModal";
@@ -93,6 +93,7 @@ import { usePeerAutoSyncToasts } from "./peer/usePeerAutoSyncToasts";
 import { usePeerFileSaveNotices } from "./peer/usePeerFileSaveNotices";
 import { usePeerRemovedNotices } from "./peer/usePeerRemovedNotices";
 import { useAgentFilesServedNotices } from "./peer/useAgentFilesServedNotices";
+import { useAnswerVideoToasts } from "./hooks/useAnswerVideoToasts";
 import { useCiResultToasts } from "./hooks/useCiResultToasts";
 import { usePrMergeWatchEvents } from "./hooks/usePrMergeWatchEvents";
 import { useCiFixLoopEvents } from "./hooks/useCiFixLoopEvents";
@@ -140,7 +141,6 @@ export default function App() {
   const detached = useAppStore((s) => s.detached);
   const duplicatingNames = useAppStore((s) => s.duplicatingNames);
   const pendingDuplicates = useAppStore((s) => s.pendingDuplicates);
-  const removingNames = useAppStore((s) => s.removingNames);
   const selectedTemplate = useAppStore((s) => s.selectedTemplate);
   const theme = useResolvedTheme();
   useSystemThemeSync();
@@ -201,7 +201,7 @@ export default function App() {
   useTrackSettingsReturn(view);
   const selectedProject = projects.find((p) => p.name === selected) || null;
   // Archived projects open for now have a sidebar section of their own.
-  const listed = useMemo(() => listedProjects(projects), [projects]);
+  const listed = useShownProjects();
 
   const [globalTerminalsVisited, setGlobalTerminalsVisited] = useState(false);
   useEffect(() => {
@@ -236,6 +236,7 @@ export default function App() {
   useCopyCleanupFailures();
   useCopyPullFailures();
   useCiResultToasts();
+  useAnswerVideoToasts();
   usePrMergeWatchEvents();
   useCiFixLoopEvents();
   useServiceCrashAlerts();
@@ -401,7 +402,6 @@ export default function App() {
           showSettings={settingsShown}
           duplicatingNames={duplicatingNames}
           pendingDuplicates={pendingDuplicates}
-          removingNames={removingNames}
         />
         <main className="flex flex-1 flex-col overflow-hidden bg-[var(--bg-primary)] px-6 pb-6">
           <MainTopBar

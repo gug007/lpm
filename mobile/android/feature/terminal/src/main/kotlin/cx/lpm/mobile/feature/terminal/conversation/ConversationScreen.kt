@@ -157,7 +157,7 @@ private fun Rows(
     val pinning = rememberConversationPinning(state, pins, follow.above)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
-    val sending by rememberUpdatedState(state.sending.any { !it.failed && !it.stay })
+    val sending by rememberUpdatedState(state.sending.any { it.onItsWay && !it.stay })
     val seen by rememberUpdatedState(onReadUpTo)
     // Only scrolling decides where the reader is.
     LaunchedEffect(follow) {
@@ -316,10 +316,14 @@ private fun Rows(
                     onRetry = {
                         if (actions.onSend(prompt.text)) actions.onDismissSending(prompt.id)
                     },
+                    onCloseAndSend = {
+                        if (actions.onCloseAndSend(prompt.text)) actions.onDismissSending(prompt.id)
+                    },
                     onEdit = {
                         actions.onCompose(prompt.text)
                         actions.onDismissSending(prompt.id)
                     },
+                    onShowTerminal = actions.onShowTerminal,
                     onDismiss = { actions.onDismissSending(prompt.id) }
                 )
             }

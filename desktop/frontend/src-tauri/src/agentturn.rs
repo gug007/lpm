@@ -88,6 +88,9 @@ enum Key {
     /// Codex's approval hotkeys (y/n/a). Only an answer to Codex: in a Claude
     /// dialog with a text field they are just letters being typed.
     CodexAnswer,
+    /// The Ctrl+X chords Claude's sandbox takes, whose letter comes apart when
+    /// typed. Only an answer to Claude: Ctrl+X is OpenCode's leader key.
+    ClaudeChord,
 }
 
 fn past_arrows(mut input: &[u8]) -> &[u8] {
@@ -107,6 +110,7 @@ fn classify(input: &[u8]) -> Option<Key> {
         b"\r" | b"\x1b[13u" | b"\x1b[Z" => Some(Key::Answer),
         b"y" | b"Y" | b"n" | b"N" | b"a" => Some(Key::CodexAnswer),
         [digit] if (b'1'..=b'9').contains(digit) => Some(Key::Answer),
+        [0x18] | [0x18, b'a'..=b'z'] => Some(Key::ClaudeChord),
         _ if input.starts_with(b"\x1b[<0;") && input.ends_with(b"M") => Some(Key::Click),
         _ => None,
     }
@@ -124,6 +128,11 @@ fn concerns(key: Key, entry: &StatusEntry) -> bool {
         Key::Answer | Key::Click => entry.value == STATUS_WAITING && !entry.form,
         Key::CodexAnswer => {
             entry.value == STATUS_WAITING && AgentKind::of_key(&entry.key) == Some(AgentKind::Codex)
+        }
+        Key::ClaudeChord => {
+            entry.value == STATUS_WAITING
+                && !entry.form
+                && AgentKind::of_key(&entry.key) == Some(AgentKind::Claude)
         }
     }
 }
@@ -358,7 +367,10 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
         }
         // The answer brought up another question, which no hook says for seconds:
         // the agent still waits, however its screen draws.
-        if seen.value == STATUS_WAITING && crate::remote::asks_on_screen(app, &seen.pane_id) {
+        if seen.value == STATUS_WAITING
+            && (crate::remote::asks_on_screen(app, &seen.pane_id)
+                || crate::remote::sandbox_asks(app, &seen.pane_id))
+        {
             continue;
         }
         changed |= match outcome {
@@ -615,6 +627,10 @@ mod tests {
         for key in [&b"\r"[..], b"1", b"9", b"\x1b[13u", b"\x1b[Z"] {
             assert!(classify(key) == Some(Key::Answer), "{key:?}");
         }
+        // Claude's sandbox: "ctrl+x o this session · ctrl+x d deny".
+        for key in [&b"\x18o"[..], b"\x18d", b"\x18"] {
+            assert!(classify(key) == Some(Key::ClaudeChord), "{key:?}");
+        }
         // As the chat picks an answer no number reaches (agent_dialog_input.rs).
         assert!(classify(b"\x1b[B\x1b[B\r") == Some(Key::Answer));
         assert!(classify(b"\x1b[A\r") == Some(Key::Answer));
@@ -834,6 +850,14 @@ mod tests {
         assert!(concerns(Key::CodexAnswer, &waiting("codex_pane-1")));
         assert!(!concerns(Key::CodexAnswer, &waiting("claude_code_s1")));
         assert!(concerns(Key::Answer, &waiting("claude_code_s1")));
+    }
+
+    // Ctrl+X opens OpenCode's key menu, with its question still up.
+    #[test]
+    fn the_sandbox_chords_answer_only_claude() {
+        assert!(concerns(Key::ClaudeChord, &waiting("claude_code_s1")));
+        assert!(!concerns(Key::ClaudeChord, &waiting("opencode_s1")));
+        assert!(!concerns(Key::ClaudeChord, &waiting("codex_pane-1")));
     }
 
     // Claude Code turns on mouse motion and focus reporting, so a pointer resting

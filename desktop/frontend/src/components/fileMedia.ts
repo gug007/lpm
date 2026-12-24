@@ -91,6 +91,13 @@ export function canPlay(path: string, kind: PlayableKind): boolean {
 
 export const MEDIA_SCHEME = "lpm-media";
 
+const served = new Map<string, string>();
+
+/** Has a path play from an address of its own: the demo's samples, with no app to serve them. */
+export function serveMedia(path: string, address: string): void {
+  served.set(path, address);
+}
+
 // Media is served over a custom scheme rather than read through a command: a
 // <video> or <audio> seeks by asking for byte ranges, so the bytes have to stay
 // random-access on the Rust side instead of crossing the IPC boundary as one
@@ -104,6 +111,8 @@ export function mediaSrc(
   windows: boolean = isWindows,
   httpBase: string | null = null,
 ): string {
+  const own = served.get(absPath);
+  if (own) return own;
   const segment = encodeURIComponent(absPath);
   if (httpBase) return `${httpBase}/${segment}`;
   return windows

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createRef } from "react";
+import { act, createRef, useEffect, type RefObject } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,8 +8,10 @@ vi.mock("../../platform", async (original) => ({
   isMac: true,
 }));
 vi.mock("../ui/blockingDialog", () => ({ blockingDialogOpen: () => false }));
-vi.mock("../../conversation/findHighlights", () => ({ matchRanges: () => [], setFindHighlights: () => {} }));
+const found = vi.hoisted(() => ({ ranges: [] as Range[] }));
+vi.mock("../../conversation/findHighlights", () => ({ matchRanges: () => found.ranges, setFindHighlights: () => {} }));
 
+import type { ConversationRowsPlace } from "./ConversationRows";
 import { useChatFind } from "./useChatFind";
 
 const noop = () => {};
@@ -65,4 +67,29 @@ describe("useChatFind", () => {
     expect(pressed("field", { metaKey: true })).toBe(false);
     expect(pressed("chat", { metaKey: true }, false)).toBe(false);
   });
+});
+
+function Found({ place }: { place: RefObject<ConversationRowsPlace | null> }) {
+  const { find } = useChatFind(scroller, null, place, noop, true);
+  useEffect(() => {
+    find.show();
+    find.search("lamp");
+  }, []);
+  return <div ref={scroller} />;
+}
+
+it("tells the list where a match far up took the reader, so it doesn't go back", () => {
+  const at = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+  found.ranges = [{ getBoundingClientRect: () => at(-5000, 20) } as Range];
+  const toOffset = vi.fn();
+  const place = { current: { toOffset, hold: noop, letGo: noop } as unknown as ConversationRowsPlace };
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(at(0, 600));
+  const scrollBy = vi.spyOn(HTMLElement.prototype, "scrollBy").mockImplementation(function (this: HTMLElement) {
+    Object.defineProperty(this, "scrollTop", { value: 700, configurable: true });
+  } as never);
+  act(() => root.render(<Found place={place} />));
+  expect(toOffset).toHaveBeenCalledWith(700);
+  rect.mockRestore();
+  scrollBy.mockRestore();
+  found.ranges = [];
 });

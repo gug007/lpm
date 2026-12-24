@@ -38,6 +38,7 @@ object PreferenceKeys {
     const val TERMINAL_CHAT_REPLIES = "terminal.chatReplies"
     const val CONVERSATION_SEEN = "conversation.seen"
     const val CONVERSATION_REPLY_FOOTER = "conversation.replyFooter"
+    const val CONVERSATION_VIDEO_DEPTH = "conversation.videoDepth"
     const val CONVERSATION_VIEW = "conversation.view"
 
     const val SPEECH_ENGINE = "speech.engine"

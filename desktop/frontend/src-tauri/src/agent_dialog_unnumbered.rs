@@ -5,8 +5,9 @@
 // MCP servers of a project, and one is a notice whose hint names a key for each
 // answer. The twin of src/agentDialogUnnumbered.ts.
 use super::{
-    input, is_blank, join_rows, re, read_body, read_remarks, split_body, width, AgentDialog,
-    AgentDialogOption, GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
+    input, is_blank, join_rows, re, read_body, read_remarks, split_body,
+    wrap::{carries_on, join_wrapped},
+    AgentDialog, AgentDialogOption, GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
 };
 use crate::agentapprove::capitalized;
 use regex::Regex;
@@ -27,8 +28,6 @@ static KEY_ACTION: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(enter|shift\+tab|esc) to (\S.*)$"));
 // Between a label and its value set apart in columns: "Started as    another account".
 static GAP: LazyLock<Regex> = LazyLock::new(|| re(r" {2,}"));
-// How far in from the screen's edge a dialog may wrap its rows.
-pub(super) const EDGE_SLACK: usize = 6;
 const MAX_HINT_LINES: usize = 3;
 
 fn indent(line: &str) -> usize {
@@ -40,21 +39,10 @@ fn marked_column(line: &str) -> Option<usize> {
     Some(MARKED.captures(line)?.get(1)?.as_str().chars().count())
 }
 
-/// Whether `text`, in a label's column under a row `above` wide, carries that
-/// label on: its first word wouldn't have fit up there, and it starts no new
-/// label or description, each of which starts with a capital.
-pub(super) fn carries_on(above: usize, text: &str, cols: usize) -> bool {
-    let word = text
-        .split_whitespace()
-        .next()
-        .map_or(0, |w| w.chars().count());
-    above + 1 + word + EDGE_SLACK > cols && !text.chars().next().is_some_and(char::is_uppercase)
-}
-
 /// A dialog without numbers says what it is in its top row ("Claude wants to
 /// use Calculator"), and about it in the paragraphs under that, where a label
 /// and its value make a line of their own.
-fn split_titled(body: &[String]) -> (String, Vec<String>, Vec<String>) {
+fn split_titled(body: &[String], cols: usize) -> (String, Vec<String>, Vec<String>) {
     let rows: Vec<String> = body
         .iter()
         .flat_map(|row| {
@@ -66,20 +54,17 @@ fn split_titled(body: &[String]) -> (String, Vec<String>, Vec<String>) {
                     String::new(),
                 ]
             } else {
-                vec![text]
+                vec![row.clone()]
             }
         })
         .collect();
-    let Some(top) = rows.iter().position(|row| !row.is_empty()) else {
+    let Some(top) = rows.iter().position(|row| !is_blank(row)) else {
         return (String::new(), Vec::new(), Vec::new());
     };
-    let mut details: Vec<String> = join_rows(&rows[top + 1..])
-        .split('\n')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect();
+    let mut details = join_rows(&rows[top + 1..], cols);
     let more = details.split_off(details.len().min(MAX_DETAILS));
-    (rows[top].clone(), details, more)
+    let question = GUTTER.replace(&rows[top], "").trim().to_string();
+    (question, details, more)
 }
 
 fn last_filled<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
@@ -89,8 +74,8 @@ fn last_filled<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
 /// A dialog without numbers at the end of `lines`.
 pub(super) fn read<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
     let hint = last_filled(lines)?;
-    read_ticks(lines, hint)
-        .or_else(|| read_notice(lines, hint))
+    read_ticks(lines, hint, cols)
+        .or_else(|| read_notice(lines, hint, cols))
         .or_else(|| read_marked(lines, hint, cols))
 }
 
@@ -150,7 +135,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
         return None;
     }
     let mut options: Vec<AgentDialogOption> = Vec::new();
-    let mut above = 0;
+    let mut above = "";
     for line in (start..=end).map(line) {
         let mark = marked_column(line);
         let depth = indent(line);
@@ -163,16 +148,15 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
         let option = options.last_mut();
         if mark.is_none() && depth > column {
             let option = option?;
-            option.description = if option.description.is_empty() {
-                text.to_string()
+            if option.description.is_empty() {
+                option.description = text.to_string();
             } else {
-                format!("{} {text}", option.description)
-            };
-        } else if let Some(option) = option
-            .filter(|o| mark.is_none() && o.description.is_empty() && carries_on(above, text, cols))
-        {
-            option.label.push(' ');
-            option.label.push_str(text);
+                join_wrapped(&mut option.description, above, line, cols);
+            }
+        } else if let Some(option) = option.filter(|o| {
+            mark.is_none() && o.description.is_empty() && carries_on(above, line, cols, false)
+        }) {
+            join_wrapped(&mut option.label, above, line, cols);
         } else {
             let label = match mark {
                 Some(_) => line
@@ -190,7 +174,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
                 ..Default::default()
             });
         }
-        above = width(line);
+        above = line;
     }
     if options.len() < 2 {
         return None;
@@ -201,7 +185,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
     }
     let titled = confirms && !asked;
     let (question, details, more) = if titled {
-        split_titled(&body)
+        split_titled(&body, cols)
     } else {
         options = input::with_inputs(options, &[], &lines[hint..=hint], false);
         if asked_above {
@@ -229,7 +213,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
 }
 
 /// A list of boxes over the row that goes on with the ones ticked.
-fn read_ticks<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
+fn read_ticks<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<AgentDialog> {
     if !TICK_HINT.is_match(lines[hint].as_ref()) {
         return None;
     }
@@ -271,7 +255,7 @@ fn read_ticks<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
     {
         return None;
     }
-    let (question, details, more) = split_titled(&read_body(lines, first, false));
+    let (question, details, more) = split_titled(&read_body(lines, first, false), cols);
     Some(AgentDialog {
         question,
         details,
@@ -293,7 +277,7 @@ fn press(key: &str) -> &'static str {
 
 /// A notice right under its rule, answered with the keys its hint names: "enter
 /// to stay in auto mode · shift+tab to leave for accept edits mode".
-fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
+fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<AgentDialog> {
     let rows = lines[..hint]
         .iter()
         .rev()
@@ -316,12 +300,15 @@ fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
                 key: (i + 1).to_string(),
                 label: capitalized(&key[2]),
                 selected: press == "\r",
-                press: Some(press),
+                press: Some(press.into()),
                 ..Default::default()
             })
         })
         .collect::<Option<Vec<_>>>()?;
-    if !options.iter().any(|o| o.press == Some(input::SHIFT_TAB)) {
+    if !options
+        .iter()
+        .any(|o| o.press.as_deref() == Some(input::SHIFT_TAB))
+    {
         return None;
     }
     let rule = lines[..start]
@@ -332,7 +319,7 @@ fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize) -> Option<AgentDialog> {
     if lines.get(rule + 1)?.as_ref().trim_end() != title {
         return None;
     }
-    let (question, details, more) = split_titled(&body);
+    let (question, details, more) = split_titled(&body, cols);
     Some(AgentDialog {
         question,
         details,

@@ -159,13 +159,7 @@ fn prompt(id: &str) -> Item {
     Item {
         id: id.into(),
         at: None,
-        body: Body::Prompt {
-            text: id.into(),
-            images: 0,
-            turn: None,
-            origin: None,
-            checkpoint: None,
-        },
+        body: Body::asked(id, 0),
     }
 }
 

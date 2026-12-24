@@ -16,22 +16,22 @@ import { useAppStore } from "../../store/app";
 import { useComposerStore } from "../../store/composer";
 import { useGlobalAgentStatus } from "../../store/globalAgentStatus";
 import { useLpmCommandLists } from "../../store/lpmCommands";
-import { listedProjects } from "../../store/openedArchive";
 import { useSettingsStore } from "../../store/settings";
+import { useShownProjects } from "../../store/shownProjects";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { useTerminalTitles } from "../../store/terminalTitles";
 import { initTodos, useTodos } from "../../store/todos";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
+import type { ProjectInfo } from "../../types";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
 
 // Everything the palette can reach, read from the stores the rest of the app
 // already keeps. Mounted only while the palette is up, so none of it is
 // watched the rest of the time.
-export function usePaletteItems(): { items: PaletteItem[]; projects: ReturnType<typeof listedProjects> } {
-  const allProjects = useAppStore((s) => s.projects);
+export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo[] } {
   const selected = useAppStore((s) => (s.view === "projects" ? s.selected : null));
   const recent = useAppStore((s) => s.mruProjects);
-  const projects = useMemo(() => listedProjects(allProjects), [allProjects]);
+  const projects = useShownProjects();
   const targets = useTerminalTargets((s) => s.byProject);
   const titles = useTerminalTitles((s) => s.byProject);
   const globalEntries = useGlobalAgentStatus((s) => s.entries);

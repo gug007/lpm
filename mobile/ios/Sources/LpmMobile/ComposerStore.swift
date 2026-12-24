@@ -134,6 +134,8 @@ final class ComposerStore: ObservableObject {
     // applied unless the user is actively typing. `lastAppliedDraftRev` drops stale
     // frames; `applyingRemote` stops an applied draft from echoing back out.
     private var draftSendWork: DispatchWorkItem?
+    /// The message that just left the field, and all the field held then.
+    private var gone: (sent: String, field: String, at: Date)?
     private var lastLocalEditAt = Date.distantPast
     private var lastAppliedDraftRev = 0
     private var applyingRemote = false
@@ -166,7 +168,18 @@ final class ComposerStore: ObservableObject {
         tabs.indices.contains(activeIndex) ? tabs[activeIndex].attachments : []
     }
     var textBinding: Binding<String> {
-        Binding(get: { self.text }, set: { self.text = $0 })
+        Binding(get: { self.text }, set: { self.typed($0) })
+    }
+
+    /// The field redraws a moment after a sent message leaves it, and what's typed in
+    /// that moment still comes with the message in front.
+    private func typed(_ now: String) {
+        if let gone, now.hasPrefix(gone.field), Date().timeIntervalSince(gone.at) < 1 {
+            text = unsentRemainder(sent: gone.sent, now: now)
+        } else {
+            gone = nil
+            text = now
+        }
     }
 
     /// Insert text at the end of the active tab, adding a separating space when the
@@ -254,8 +267,31 @@ final class ComposerStore: ObservableObject {
             activeIndex = 0
             pruneFileSources()
         }
-        // The active input is now empty; push the cleared draft to the phone's Mac
-        // immediately rather than waiting out the debounce.
+        pushDraft()
+    }
+
+    /// After a message that took a moment to go: its tab keeps what was added to it since.
+    func afterSend(_ sent: SentDraft) {
+        guard let index = tabs.firstIndex(where: { $0.id == sent.tab }) else { return }
+        let left = unsentRemainder(sent: sent.text, now: tabs[index].text)
+        let added = tabs[index].attachments.filter { !sent.attachments.contains($0.id) }
+        let active = index == activeIndex
+        if active, !tabs[index].text.isEmpty { gone = (sent.text, tabs[index].text, Date()) }
+        if left.isEmpty, added.isEmpty {
+            if active { afterSend() } else { closeTab(index) }
+            return
+        }
+        tabs[index].text = left
+        tabs[index].attachments = added
+        tabs[index].editing = nil
+        tabs[index].todo = nil
+        pruneFileSources()
+        if active { pushDraft() }
+    }
+
+    /// The active input changed; push it to the phone's Mac now rather than waiting out
+    /// the debounce.
+    private func pushDraft() {
         draftSendWork?.cancel()
         draftSendWork = nil
         model?.sendComposerDraft(termId, text: text)

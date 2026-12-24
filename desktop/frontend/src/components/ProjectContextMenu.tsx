@@ -41,7 +41,6 @@ export interface FollowingMenuState {
 interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
   x: number;
   y: number;
-  duplicateDisabled: boolean;
   isWorktree: boolean;
   // The project it was duplicated from, and what the sidebar calls it.
   parentName: string | null;
@@ -105,7 +104,6 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
   const {
     x,
     y,
-    duplicateDisabled,
     removeDisabled,
     isDuplicate,
     isWorktree,
@@ -238,13 +236,11 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
         icon={<CopyIcon />}
         shortcut={duplicateShortcut}
         onClick={close(onBulkDuplicate)}
-        disabled={duplicateDisabled}
       />
       <ContextMenuItem
         label="New worktree"
         icon={<WorktreeIcon />}
         onClick={close(onWorktree)}
-        disabled={duplicateDisabled}
       />
       {!sshRemote && <CopySpaceMenuItem projectName={projectName} onClose={onClose} />}
       {onSyncHere && (

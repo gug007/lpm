@@ -393,7 +393,7 @@ fn print_char(ch: char, grid: &mut Grid) {
 /// Cell width. Full Unicode width tables are a library of their own; these are
 /// the ranges that actually reach a service pane — CJK text and the emoji dev
 /// servers print in their banners — and everything else is one cell.
-fn char_width(ch: char) -> usize {
+pub(crate) fn char_width(ch: char) -> usize {
     let c = ch as u32;
     match c {
         0x0300..=0x036F | 0x200B..=0x200F | 0xFE00..=0xFE0F | 0xFEFF => 0,

@@ -11,7 +11,9 @@ import kotlinx.serialization.json.JsonPrimitive
 enum class ReplyFooterItem(val id: String, val label: String) {
     COPY("copy", "Copy"),
     READ("read", "Read Aloud"),
+    VIDEO("video", "Explain in a Video"),
     QUOTE("quote", "Quote in Reply"),
+    FORK("fork", "Fork Session"),
     PIN("pin", "Pin"),
     WORKED("worked", "Time Worked"),
     FILES("files", "Files Changed"),
@@ -24,7 +26,7 @@ enum class ReplyFooterItem(val id: String, val label: String) {
     val shownByDefault: Boolean get() = this != PIN && this != TOKENS && this != COST
 
     companion object {
-        val buttons = listOf(COPY, READ, QUOTE, PIN)
+        val buttons = listOf(COPY, READ, VIDEO, QUOTE, FORK, PIN)
         val details = listOf(WORKED, FILES, MODEL, EFFORT, TOKENS, COST, TIME)
 
         fun of(id: String): ReplyFooterItem? = entries.firstOrNull { it.id == id }
