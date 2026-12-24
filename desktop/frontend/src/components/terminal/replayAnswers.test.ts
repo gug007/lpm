@@ -32,6 +32,14 @@ describe("replayAnswers", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("answers what is asked before and after it", async () => {
+    const { sent, term, replay, parsed } = screen();
+    term.write("a\x1b[6n");
+    replay.write("bc\x1b[6n");
+    await parsed((d, done) => term.write(d, done), "d\x1b[6n");
+    expect(sent).toEqual(["\x1b[1;2R", "\x1b[1;5R"]);
+  });
+
   it("lets typing through meanwhile", () => {
     const { sent, term, replay } = screen();
     replay.write(ASKS);

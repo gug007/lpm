@@ -27,12 +27,7 @@ pub fn set(enabled: bool) -> Result<(), String> {
     use crate::fsatomic::{write, Mode};
     let path = entry_path().ok_or("Couldn't find your config folder.")?;
     if !enabled {
-        return match std::fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                Err(format!("Couldn't remove {}: {e}", path.display()))
-            }
-            _ => Ok(()),
-        };
+        return remove(&path);
     }
     let program = match crate::daemonlaunch::running_appimage() {
         Some(image) => image,
@@ -44,6 +39,15 @@ pub fn set(enabled: bool) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
     write(&path, entry(&program).as_bytes(), Mode::Preserve(0o644))
         .map_err(|e| format!("Couldn't write {}: {e}", path.display()))
+}
+
+fn remove(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("Couldn't remove {}: {e}", path.display()))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn entry(program: &Path) -> String {
@@ -99,6 +103,16 @@ mod tests {
         let text = entry(Path::new("/usr/bin/lpm"));
         assert!(text.contains("Exec=\"/usr/bin/lpm\"\n"));
         assert!(starts_at_login(&text));
+    }
+
+    #[test]
+    fn takes_the_entry_out_and_minds_none_being_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lpm.desktop");
+        std::fs::write(&path, entry(Path::new("/usr/bin/lpm"))).unwrap();
+        assert_eq!(remove(&path), Ok(()));
+        assert!(!path.exists());
+        assert_eq!(remove(&path), Ok(()));
     }
 
     #[test]

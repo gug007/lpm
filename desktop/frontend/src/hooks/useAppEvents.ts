@@ -3,7 +3,6 @@ import { toast } from "../notifications/toast";
 import { EventsOn } from "../../bridge/runtime";
 import {
   AnswerTabRequest,
-  DrainPendingJobTasks,
   RemoteSetAgentOptions,
   RemoteTakeRestoreRequests,
   RemoteTakeRunActions,
@@ -18,6 +17,7 @@ import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
 import { terminalTarget } from "../store/terminalTargets";
 import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
 import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneRequest";
+import { reportWindowReady } from "../windowReady";
 import { onFocusMainTerminal } from "../windowFocus";
 import { revealTerminal } from "../revealTerminal";
 import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
@@ -382,9 +382,10 @@ export function useAppEvents(): void {
     // Rust. Now that the main window (and the remote-run-task listener above)
     // exists, drain those parked tasks so each mounts its copy and runs. Safe to
     // call unconditionally — it's a no-op when nothing is parked.
-    void DrainPendingJobTasks().catch(() => {});
+    const stopReporting = reportWindowReady();
 
     return () => {
+      stopReporting();
       if (typeof cancelDock === "function") cancelDock();
       if (typeof cancelRemoteAction === "function") cancelRemoteAction();
       cancelAgentModels();

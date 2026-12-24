@@ -45,8 +45,9 @@ export default function PrivacyPage() {
           (the lpm desktop app and the lpm Link apps for iPhone and Android)
           runs on your own machines. It does not collect, transmit, or share
           any personal data. On its own, the desktop app checks GitHub for
-          updates and fetches your projects&rsquo; Git remotes for new commits,
-          and if you pair a phone it sends push notifications. Two more are on
+          updates, fetches your projects&rsquo; Git remotes for new commits and
+          looks up their pull requests and checks, and if you pair a phone it
+          sends push notifications. Two more are on
           until you turn them off: the desktop app&rsquo;s crash reports, and
           its daily usage ping, which lets us
           count how many computers use lpm without telling them apart. On Android, two Google
@@ -129,9 +130,20 @@ export default function PrivacyPage() {
             <strong>Your Git hosts</strong>: your own git and the GitHub or
             GitLab CLI connect under your accounts. Check for new commits,
             under Settings &rsaquo; Git, fetches each project&rsquo;s remote
-            at most every 10 minutes until you turn it off, and automations
-            that start on pull requests, CI or issues ask GitHub or GitLab
-            every two minutes while one is on.
+            at most every 10 minutes until you turn it off. While a project is
+            on screen, the desktop app asks GitHub or GitLab for its
+            branch&rsquo;s pull request and checks, about once a minute and
+            every 20 seconds while checks run, and it follows the checks of each
+            push you make until they finish. Automations that start on pull
+            requests, CI or issues ask every two minutes while one is on. Once
+            per launch, until it finds a star, the app also asks GitHub whether
+            you&rsquo;ve starred lpm.
+          </li>
+          <li>
+            <strong>1Password</strong>: only when you pick a 1Password item for
+            a project&rsquo;s env, or start something whose env points at one.
+            The desktop app reads it with 1Password&rsquo;s own command line
+            tool, under your account.
           </li>
           <li>
             <strong>Lesson thumbnails</strong>: when the app suggests a video
@@ -167,6 +179,12 @@ export default function PrivacyPage() {
             or prompt from your computer straight to OpenAI or Google (Gemini
             or Cloud Text-to-Speech), billed to your key, and that provider
             receives it. Kokoro downloads its model once, from PyPI and Hugging Face, then speaks on your computer; it and the video voice on your Mac send your text nowhere.
+          </li>
+          <li>
+            <strong>Video answers</strong>: only when you set them up on a Mac.
+            The setup downloads the explaincast skill from GitHub, its recording
+            tools through Homebrew and npm, Playwright&rsquo;s Chromium, and a
+            voice model.
           </li>
           <li>
             <strong>Crash reports</strong> are on until you turn off Send

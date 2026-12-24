@@ -38,13 +38,14 @@ pub fn reload_when_ended(win: &crate::rt::WebviewWindow) {
     use webkit2gtk::{BackForwardListExt, WebProcessTerminationReason as Reason, WebViewExt};
 
     let label = win.label().to_string();
+    let app = tauri::Manager::app_handle(win).clone();
     let _ = win.with_webview(move |pv| {
         let view = pv.inner();
         let first_page = view.uri();
         let reloads = RefCell::new(Reloads::default());
         view.connect_web_process_terminated(move |view, reason| {
             if label == "main" {
-                crate::windowready::down();
+                crate::windowready::down(&app);
             }
             let why = match reason {
                 Reason::Crashed => "crashed",

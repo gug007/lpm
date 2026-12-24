@@ -674,6 +674,7 @@ function createInteractiveSession(
   let copyChordForwarded = false;
 
   term.onData((data) => {
+    if (replay.drops(data)) return;
     lastUserInputAt = Date.now();
     // Any typed/pasted input clears Claude Code's selection (any printable
     // key does, without being consumed), so it disarms the marker too —

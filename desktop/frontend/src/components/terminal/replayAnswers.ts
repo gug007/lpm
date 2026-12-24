@@ -29,7 +29,10 @@ export function replayAnswers(
   let focus = "";
   return {
     write: (data, parsed) => {
-      parsing++;
+      // Writes are parsed in turn, so what was written before still gets answers.
+      term.write("", () => {
+        parsing++;
+      });
       term.write(data, () => {
         parsing--;
         parsed?.();

@@ -1,9 +1,9 @@
 // "Remove app" in Settings — app self-removal. Cleans up everything lpm
 // installed outside its own bundle (agent skills, the CLI symlink, Claude and
-// Codex hooks, the status line), stops running projects, then hands off to a
-// detached script that optionally deletes ~/.lpm and moves the .app to the
-// Trash once this process has exited. Data removal happens post-exit so the
-// shutdown handlers can't recreate files behind it.
+// Codex hooks, the status line, Open at login), stops running projects, then
+// hands off to a detached script that optionally deletes ~/.lpm and moves the
+// .app to the Trash once this process has exited. Data removal happens
+// post-exit so the shutdown handlers can't recreate files behind it.
 //
 // On Linux and Windows the app itself belongs to its installer (package
 // manager, AppImage file, Windows Apps settings), so "Remove" runs the same
@@ -54,13 +54,15 @@ pub fn uninstall_app(
 }
 
 /// Everything lpm wrote outside its own install, best effort: the agent hooks
-/// and status line, the memory hook, agent skills and the CLI on PATH.
+/// and status line, the memory hook, agent skills, the CLI on PATH and the
+/// Open at login entry.
 #[cfg(not(target_os = "macos"))]
 pub fn remove_footprint() {
     let _ = crate::hooks::remove_agent_hooks_for_uninstall();
     let _ = crate::session_memory::remove_for_uninstall();
     let _ = crate::skill_install::remove_agent_skills();
     let _ = crate::cli_install::remove_managed_symlink();
+    let _ = crate::loginitem::remove_for_uninstall();
 }
 
 #[cfg(windows)]
@@ -91,6 +93,7 @@ pub fn uninstall_app(
     let _ = crate::skill_install::remove_agent_skills();
     let _ = crate::cli_install::remove_managed_symlink();
     let _ = crate::linkhelper_agent::remove_for_uninstall();
+    let _ = crate::loginitem::remove_for_uninstall();
 
     let data_dir = remove_data.then(|| crate::config::lpm_dir());
     let script = cleanup_script(
