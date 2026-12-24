@@ -10,6 +10,7 @@ import { EventsOn } from "../../../bridge/runtime";
 import { disposeInteractivePaneSession, interactiveSessions } from "../../components/InteractivePane";
 import { carryOutput } from "../../components/terminal/carriedOutput";
 import { onTerminalExit } from "../../components/terminal/terminalExit";
+import { sshFailureReason, stillTryingNotice } from "../../components/terminal/sshFailure";
 import { isPendingClose } from "../../pendingClose";
 import { isPeerName } from "../../peer/markers";
 import {
@@ -31,9 +32,10 @@ import { IS_MIRROR_WINDOW } from "../../mirror";
 // from a doomed one: any exit inside the window fails the probe, while output
 // followed by a quiet grace (a failing ssh prints its error and exits at once;
 // a live shell keeps running after its prompt) passes it early. A session
-// producing no output at all passes at the window cap.
-function probeTerminalAlive(id: string): Promise<boolean> {
+// producing no output at all passes at the window cap. `output` is what it wrote.
+function probeTerminal(id: string): Promise<{ alive: boolean; output: string }> {
   return new Promise((resolve) => {
+    let output = "";
     let offOutput: unknown;
     let graceTimer: ReturnType<typeof setTimeout> | null = null;
     const done = (alive: boolean) => {
@@ -41,11 +43,15 @@ function probeTerminalAlive(id: string): Promise<boolean> {
       if (graceTimer) clearTimeout(graceTimer);
       offExit();
       if (typeof offOutput === "function") offOutput();
-      resolve(alive);
+      resolve({ alive, output });
     };
     const windowTimer = setTimeout(() => done(true), RECONNECT_PROBE_WINDOW_MS);
-    const offExit = onTerminalExit(id, () => done(false));
-    offOutput = EventsOn(`pty-output-${id}`, () => {
+    const offExit = onTerminalExit(id, (_code, missed) => {
+      if (missed) output = missed;
+      done(false);
+    });
+    offOutput = EventsOn(`pty-output-${id}`, (data: string) => {
+      output += data;
       if (graceTimer) return;
       graceTimer = setTimeout(
         () => done(true),
@@ -85,6 +91,8 @@ export function useSshReconnect({
         attempt: number;
         timer: ReturnType<typeof setTimeout> | null;
         cancelled: boolean;
+        // Why it didn't get through, as told in the pane so far.
+        reasons: Set<string>;
       }
     >
   >(new Map());
@@ -146,9 +154,15 @@ export function useSshReconnect({
       }
 
       // Exited inside the probe window — the host is still unreachable. The
-      // dead PTY already removed itself backend-side; leave the old pane
-      // untouched and escalate.
-      if (!(await probeTerminalAlive(newId))) {
+      // dead PTY already removed itself backend-side; the old pane stays, saying
+      // why, and the backoff escalates.
+      const probe = await probeTerminal(newId);
+      if (!probe.alive) {
+        const reason = sshFailureReason(probe.output);
+        if (reason && !state.reasons.has(reason) && !state.cancelled) {
+          state.reasons.add(reason);
+          interactiveSessions.get(oldId)?.term.write(stillTryingNotice(reason));
+        }
         retryLater();
         return;
       }
@@ -203,6 +217,7 @@ export function useSshReconnect({
         attempt: 0,
         timer: null,
         cancelled: false,
+        reasons: new Set(),
       });
       const delay = reconnectDelayMs(1);
       const state = reconnectStateRef.current.get(id)!;

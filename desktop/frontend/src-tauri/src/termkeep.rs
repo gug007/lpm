@@ -130,8 +130,9 @@ pub fn adopt_terminal(app: AppHandle, state: State<'_, PtyState>, id: String) ->
     false
 }
 
-/// Replay terminal `id` onto its pane's fresh screen, then stream it live. For
-/// one already showing, false: only its flow count starts over.
+/// Replay terminal `id` onto its pane's fresh screen, then stream it live. One
+/// already showing sends a new pane what it wrote before the pane was there. False
+/// when neither is coming, as the terminal isn't running.
 #[tauri::command(async)]
 pub fn show_terminal(state: State<'_, PtyState>, id: String) -> bool {
     pty::show_terminal(&state, &id)
