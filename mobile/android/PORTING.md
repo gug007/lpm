@@ -412,7 +412,8 @@ a pinned self-signed cert).
 | Keychain `cx.lpm.mobile` | `cert-pin.<localId>` | lowercase hex SHA-256 of the Mac's leaf cert |
 | Keychain `cx.lpm.mobile` | `phone-id` | this install's lowercase UUID, minted once, sent as `phoneId` in every first frame and `unpair` |
 | Keychain `cx.lpm.mobile.push` | `push-key` | 32 random bytes, one per phone, registered with every Mac |
-| UserDefaults | `lpm.macs`, `lpm.activeMacId`, `lpm.machineImports`, `lpm.machineImportsRevoked` | saved Macs (`MacRecord` JSON), active Mac, machine-import ledger, machines that removed this phone |
+| Application Support `saved-macs.json` (Android: `lpm.macs`, `lpm.activeMacId` in Preferences) | `macs`, `active` | saved Macs (`MacRecord` JSON) and the active one. iOS can start the app before the first unlock after a restart, when UserDefaults read as empty; Android can't, as nothing here is `directBootAware` |
+| UserDefaults | `lpm.machineImports`, `lpm.machineImportsRevoked` | machine-import ledger, machines that removed this phone |
 | UserDefaults | `lpm.push.registered.<localId>` | last acknowledged push registration |
 | UserDefaults | `lpm.notify.enabled` / `.waiting` / `.done` / `.error` / `.automation.started` / `.automation.done` / `.automation.error` / `.liveActivity` | missing = on, except `automation.started` (off) |
 | Android only | `liveActivity.dismissed` | Macs whose agents-at-work card was swiped away, kept off until their agents are done (iOS's system ends a dismissed Live Activity) |

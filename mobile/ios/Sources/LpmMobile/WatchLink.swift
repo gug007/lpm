@@ -97,7 +97,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         let agents = await knownAgents()
         let reply = WatchReply(items: await WatchItems.current(adding: demoAlerts(), agents: agents),
                                working: agents.working,
-                               noMac: model?.demoMode != true && MacStore.loadRecords().isEmpty ? true : nil)
+                               noMac: model?.demoMode != true && MacStore.load()?.macs.isEmpty == true ? true : nil)
         if Self.hasWatch { try? WCSession.default.updateApplicationContext(WatchWire.message(reply)) }
         return reply
     }

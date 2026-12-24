@@ -35,7 +35,9 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if model.macs.isEmpty {
+            if model.savedMacs == .locked {
+                Color(.systemBackground).ignoresSafeArea()
+            } else if model.macs.isEmpty {
                 NavigationStack { PairingView() }
             } else if twoColumns {
                 ProjectsSplitView(place: $place)
@@ -75,6 +77,7 @@ struct ContentView: View {
             switch phase {
             case .active:
                 BuiltInTailscale.shared.foreground()
+                model.bootstrapIfLocked()
                 model.setInForeground(true)
                 model.reconnectIfNeeded()
             case .background:
@@ -84,6 +87,9 @@ struct ContentView: View {
             default:
                 model.suspendRecoveryDiscovery()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            model.bootstrapIfLocked()
         }
         // Consume a pending notification-tap target once its Mac has loaded.
         .onChange(of: model.pendingNotificationTarget) { _, _ in consumePendingOpen() }

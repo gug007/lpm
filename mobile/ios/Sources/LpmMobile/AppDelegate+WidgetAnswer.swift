@@ -6,7 +6,7 @@ extension AppDelegate {
     func wireWidgetAnswers() {
         WidgetAnswerIntent.handler = { [weak self] answer in
             // Drawn before the lock was turned on: the widget's next press asks for it.
-            guard !AppLock.shared.enabled else { return AgentWidgetLock.set(true) }
+            guard !AppLock.on else { return AgentWidgetLock.set(true) }
             _ = await self?.send(answer)
         }
         WidgetAnswerUnlockIntent.handler = { [weak self] answer in

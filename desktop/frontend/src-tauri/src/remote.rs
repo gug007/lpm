@@ -852,7 +852,7 @@ impl RemoteHub {
             (true, Some(i)) => s[i + 1..].to_string(),
             _ => s,
         };
-        (text, r.total())
+        (format!("{}{text}", r.modes.prelude()), r.total())
     }
 
     /// Append a chunk of a terminal's output, drawn on a screen of `size`,
@@ -8542,6 +8542,24 @@ mod tests {
         let (data, off) = hub.ring_seed("t1");
         assert_eq!(data, "tail");
         assert_eq!(off, 18 + SEED_CAP as u64 + 5);
+    }
+
+    // An agent turns bracketed paste on once, as it starts. A phone that opens the
+    // tab later must still learn of it: without it, it types a prompt and its Enter
+    // as one piece, which the agent takes as pasted text and never submits.
+    #[test]
+    fn a_seed_restores_modes_set_before_its_tail() {
+        let hub = RemoteHub::default();
+        hub.ring_push("t1", "\x1b[?2004h", (80, 24));
+        hub.ring_push("t1", &"y".repeat(RING_CAP), (80, 24));
+        hub.ring_push("t1", "\ntail", (80, 24));
+        let (data, off) = hub.ring_seed("t1");
+        assert_eq!(data, "\x1b[?2004htail");
+        assert_eq!(
+            off,
+            8 + RING_CAP as u64 + 5,
+            "the restored modes aren't output"
+        );
     }
 
     #[test]

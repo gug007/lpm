@@ -139,6 +139,19 @@ enum Keychain {
         return id
     }
 
+    /// Whether the phone still waits for its first unlock since it restarted, when
+    /// neither the Keychain nor the app's own files can be read. A phone that never
+    /// had an id has nothing saved to wait for.
+    static var awaitsFirstUnlock: Bool {
+        SecItemCopyMatching([
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: phoneIdAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ] as CFDictionary, nil) == errSecInteractionNotAllowed
+    }
+
     // MARK: legacy single-item (pre multi-Mac) — migration only
 
     static func loadLegacy() -> MacCredential? {
