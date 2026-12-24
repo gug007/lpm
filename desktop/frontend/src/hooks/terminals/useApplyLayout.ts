@@ -71,7 +71,8 @@ async function buildTree(
     launched.push(r.value);
     tabs.push(r.value.tab);
   });
-  return makePaneLeaf(nextId("pane"), tabs, clampIdx(node.activeTabIdx, tabs.length));
+  const pane = makePaneLeaf(nextId("pane"), tabs, clampIdx(node.activeTabIdx, tabs.length));
+  return node.service ? { ...pane, activeServiceName: node.service, holdsServices: true } : pane;
 }
 
 /** Opens a saved layout: its panes and tabs, started fresh. Whatever is open

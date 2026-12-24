@@ -6,7 +6,7 @@ import { PYTHON_STACKS } from "./python";
 import { STACK_GROUPS, type Detected, type Stack, type StackGroup } from "./types";
 
 export type { StackProblem } from "./problems";
-export type { Stack } from "./types";
+export type { Stack, StackGroup } from "./types";
 
 const DETECTED: Record<string, Detected> = detected;
 

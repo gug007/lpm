@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   pull: vi.fn(async () => {}),
   push: vi.fn(async () => {}),
+  announce: vi.fn(),
   toast: { loading: vi.fn(() => "t1"), success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock("../bridge/commands", () => ({ PullBranch: mocks.pull, GitPush: mocks.push }));
+vi.mock("./pushNextSteps", () => ({ announcePush: mocks.announce }));
 vi.mock("./notifications/toast", () => ({ toast: mocks.toast }));
 
 import { offersPullFirst, pullAndPush, toastPushError } from "./gitPushErrors";
@@ -39,7 +41,7 @@ describe("push errors", () => {
   it("pulls, then pushes", async () => {
     await pullAndPush("/p/web", "main");
     expect(mocks.pull).toHaveBeenCalledBefore(mocks.push);
-    expect(mocks.toast.success).toHaveBeenCalledWith("Pulled and pushed main", { id: "t1" });
+    expect(mocks.announce).toHaveBeenCalledWith("Pulled and pushed main", "/p/web", { id: "t1" });
   });
 
   it("doesn't push when the pull fails", async () => {

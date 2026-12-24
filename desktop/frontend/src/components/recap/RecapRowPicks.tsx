@@ -48,7 +48,7 @@ export function RecapRowPicks({ full, leftOut }: { full: RecapView | null; leftO
               type="checkbox"
               checked={on}
               onChange={() => toggle(row)}
-              className="size-3 accent-[var(--accent-green)]"
+              className="size-3 accent-[var(--accent-blue)]"
             />
             {LABELS[row]}
           </label>

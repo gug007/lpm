@@ -19,7 +19,7 @@ internal fun gitChecksKey(project: String, session: SessionKey) = "git-checks:$s
  * forgotten once it closes.
  */
 @Composable
-internal fun GitChecksSheetHost(
+fun GitChecksSheetHost(
     project: String,
     session: SessionKey,
     onSpawnedTerminal: (TerminalInfo) -> Unit,

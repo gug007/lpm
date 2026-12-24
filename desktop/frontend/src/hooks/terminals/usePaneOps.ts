@@ -13,7 +13,7 @@ import {
   makeTerminal,
   adjacentPaneHeaderItem,
   findPane,
-  firstPaneId,
+  servicesPaneId,
   mapPane,
   setRatioAtPath,
   splitAtPane,
@@ -88,9 +88,9 @@ export function usePaneOps({
       if (!current) return;
       const pane = findPane(current, paneId);
       if (!pane) return;
-      // Services render only in the first leaf's header; elsewhere the pane
+      // Services render only in one leaf's header; elsewhere the pane
       // cycles its tabs alone.
-      const names = paneId === firstPaneId(current) ? serviceNames : [];
+      const names = paneId === servicesPaneId(current) ? serviceNames : [];
       const target = adjacentPaneHeaderItem(pane, names, delta);
       if (!target) return;
       if (target.kind === "service") focusService(paneId, target.name);

@@ -88,7 +88,7 @@ describe("BranchCiPill", () => {
     act(() => pill.click());
     expect(document.body.textContent).toContain("Checks on main · e8ddefe");
     expect(document.body.textContent).toContain("feat(config): add first commit age footer action");
-    expect(document.body.textContent).toContain("Linux host · on fcb454f");
+    expect(document.body.textContent).toContain("on fcb454f");
     act(() => buttonByText("Vercel")!.click());
     expect(mocks.open).toHaveBeenCalledWith("https://vercel.com/x");
   });

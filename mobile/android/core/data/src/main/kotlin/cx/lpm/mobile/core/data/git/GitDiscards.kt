@@ -30,7 +30,7 @@ internal class GitDiscards(
         c.onGitDiscardAll = { project, undo, error ->
             finish(GitOpCopy.Discard, project, error)
             if (error == null && undo != null) {
-                notices.show(project, GitNotice(DISCARDED, undo), GitNotices.UNDO_NOTICE_MS)
+                notices.show(project, GitNotice(DISCARDED, undo))
             }
         }
         c.onGitRestoreDiscarded = { project, error ->
@@ -40,11 +40,7 @@ internal class GitDiscards(
             finish(GitOpCopy.Discard, project, error)
             if (error == null) {
                 val name = paths.singleOrNull()?.let(::lastPathComponent) ?: "${paths.size} files"
-                notices.show(
-                    project,
-                    GitNotice("Discarded changes to $name", undo),
-                    if (undo == null) GitNotices.NOTICE_MS else GitNotices.UNDO_NOTICE_MS
-                )
+                notices.show(project, GitNotice("Discarded changes to $name", undo))
             }
         }
     }

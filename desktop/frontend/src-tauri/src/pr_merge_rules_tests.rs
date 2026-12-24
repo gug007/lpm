@@ -8,6 +8,7 @@ fn check(name: &str, state: &'static str) -> PrCheck {
         state,
         url: String::new(),
         commit: None,
+        ..Default::default()
     }
 }
 

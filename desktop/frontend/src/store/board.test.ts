@@ -18,7 +18,7 @@ describe("the saved preview height", () => {
     ["large", 15],
   ])("carries a height saved as %s over to %i lines", async (size, rows) => {
     const board = await load({ scope: "all", sort: "manual", hidden: ["seen"], size, kind: "terminal" });
-    expect(board.getState()).toMatchObject({ scope: "all", sort: "manual", hidden: ["seen"], rows, kind: "terminal" });
+    expect(board.getState()).toMatchObject({ hidden: ["seen"], rows, kind: "terminal" });
   });
 
   it("keeps a custom height for the next start", async () => {
@@ -38,19 +38,22 @@ describe("the saved preview height", () => {
   });
 });
 
-describe("the cards' order", () => {
-  it("is the sidebar's to begin with", async () => {
-    expect((await load({})).getState().sort).toBe("manual");
+describe("the projects and the cards' order", () => {
+  it("are every project's, waiting agents first, to begin with", async () => {
+    expect((await load({})).getState()).toMatchObject({ scope: "all", sort: "status" });
   });
 
-  it("moves a save from before to the sidebar's, as its By status was only the old default", async () => {
-    expect((await load({ scope: "all", sort: "status", hidden: [], rows: 8, kind: "chat" })).getState().sort).toBe("manual");
+  it("start that way for a save from before too, as it holds the old defaults picked or not", async () => {
+    const saved = { version: 2, scope: "project", sort: "manual", hidden: ["idle"], rows: 12, kind: "terminal" };
+    expect((await load(saved)).getState()).toMatchObject({ scope: "all", sort: "status", hidden: ["idle"], rows: 12 });
   });
 
-  it("keeps By status once it's picked", async () => {
+  it("stay as picked from then on", async () => {
     const board = await load({});
-    board.getState().setSort("status");
-    expect((await load(JSON.parse(localStorage.getItem(KEY)!))).getState().sort).toBe("status");
+    board.getState().setScope("project");
+    board.getState().setSort("manual");
+    const again = await load(JSON.parse(localStorage.getItem(KEY)!));
+    expect(again.getState()).toMatchObject({ scope: "project", sort: "manual" });
   });
 });
 

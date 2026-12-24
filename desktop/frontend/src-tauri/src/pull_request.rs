@@ -57,7 +57,7 @@ impl MergeReadiness {
     }
 }
 
-#[derive(Serialize, Debug, PartialEq, Clone)]
+#[derive(Serialize, Debug, PartialEq, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PrCheck {
     pub name: String,
@@ -69,6 +69,12 @@ pub struct PrCheck {
     /// didn't run the check (ci_checks.rs). Never set for a pull request.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
+    /// When it started and finished, as the host wrote it (RFC 3339). Neither
+    /// while it waits for a runner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -248,8 +254,15 @@ fn rollup_check(item: &Value) -> Option<(String, PrCheck)> {
             state,
             url: url.to_string(),
             commit: None,
+            started_at: when(text("startedAt")).filter(|_| text("status") != "QUEUED"),
+            completed_at: when(text("completedAt")),
         },
     ))
+}
+
+/// `gh` writes a time that hasn't come as the year 1.
+fn when(text: &str) -> Option<String> {
+    (!text.is_empty() && !text.starts_with("0001-")).then(|| text.to_string())
 }
 
 fn check_run_state(status: &str, conclusion: &str) -> &'static str {
@@ -349,7 +362,36 @@ mod tests {
             state,
             url: url.into(),
             commit: None,
+            ..Default::default()
         }
+    }
+
+    fn untimed(json: &str) -> Vec<PrCheck> {
+        let checks = parse_pull_request(json).unwrap().checks;
+        checks
+            .into_iter()
+            .map(|c| PrCheck {
+                started_at: None,
+                completed_at: None,
+                ..c
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_check_says_when_it_ran_once_it_has_started() {
+        let json = r#"{"number":5,"state":"OPEN","title":"t","url":"https://github.com/o/r/pull/5","statusCheckRollup":[
+            {"__typename":"CheckRun","name":"lint","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-10-29T10:00:00Z","completedAt":"2026-10-29T10:00:22Z"},
+            {"__typename":"CheckRun","name":"test","status":"IN_PROGRESS","conclusion":"","startedAt":"2026-10-29T10:00:00Z","completedAt":"0001-01-01T00:00:00Z"},
+            {"__typename":"CheckRun","name":"build","status":"QUEUED","conclusion":"","startedAt":"2026-10-29T10:00:00Z","completedAt":"0001-01-01T00:00:00Z"}
+        ]}"#;
+        let times: Vec<_> = parse_pull_request(json)
+            .unwrap()
+            .checks
+            .into_iter()
+            .map(|c| (c.started_at.is_some(), c.completed_at.is_some()))
+            .collect();
+        assert_eq!(times, vec![(true, true), (true, false), (false, false)]);
     }
 
     #[test]
@@ -363,7 +405,7 @@ mod tests {
             {"__typename":"StatusContext","context":"codecov","state":"ERROR","startedAt":"2026-10-29T10:00:00Z","targetUrl":""}
         ]}"#;
         assert_eq!(
-            parse_pull_request(json).unwrap().checks,
+            untimed(json),
             vec![
                 check(
                     "test (ubuntu-latest)",
@@ -398,7 +440,7 @@ mod tests {
             {"__typename":"CheckRun","name":"test","workflowName":"Nightly","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-10-29T09:00:00Z","detailsUrl":"https://x/runs/3/job/3"}
         ]}"#;
         assert_eq!(
-            parse_pull_request(json).unwrap().checks,
+            untimed(json),
             vec![
                 check("test", "CI", "pass", "https://x/runs/2/job/2"),
                 check("test", "Nightly", "fail", "https://x/runs/3/job/3"),

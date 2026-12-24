@@ -19,7 +19,7 @@ const HISTORY: usize = 8;
 const RUNNING_FOR: Duration = Duration::from_secs(15);
 const FINISHED_FOR: Duration = Duration::from_secs(10 * 60);
 
-const QUERY: &str = "query($owner:String!,$name:String!,$oid:GitObjectID!,$depth:Int!){repository(owner:$owner,name:$name){object(oid:$oid){... on Commit{history(first:$depth){nodes{oid messageHeadline url statusCheckRollup{contexts(first:60){nodes{__typename ... on CheckRun{name status conclusion detailsUrl startedAt checkSuite{branch{name} workflowRun{workflow{name}}}} ... on StatusContext{context state targetUrl createdAt}}}}}}}}}}";
+const QUERY: &str = "query($owner:String!,$name:String!,$oid:GitObjectID!,$depth:Int!){repository(owner:$owner,name:$name){object(oid:$oid){... on Commit{history(first:$depth){nodes{oid messageHeadline url statusCheckRollup{contexts(first:60){nodes{__typename ... on CheckRun{name status conclusion detailsUrl startedAt completedAt checkSuite{branch{name} workflowRun{workflow{name}}}} ... on StatusContext{context state targetUrl createdAt}}}}}}}}}}";
 
 /// A commit and its checks: one commit's own as GitHub lists them, or a
 /// branch's, carried over from earlier pushes (`branch_checks`).
@@ -294,6 +294,7 @@ mod tests {
             state,
             url: format!("https://github.com/o/r/actions/runs/1/job/{name}"),
             commit: commit.map(str::to_string),
+            ..Default::default()
         }
     }
 

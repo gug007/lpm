@@ -19,6 +19,7 @@ import { ComposerSaveCommandButton } from "./ComposerSaveCommandButton";
 import { ComposerToolbarSlot } from "./ComposerToolbarSlot";
 import { SquarePenIcon } from "./icons";
 import { ComposerStopButton, type ComposerStopButtonProps } from "./ComposerStopButton";
+import { stopSeatClass } from "./composerSendStyles";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 import { TerminalHistoryButton, type TerminalHistoryButtonProps } from "./TerminalHistoryButton";
 import { TerminalHistoryPanel } from "./TerminalHistoryPanel";
@@ -274,7 +275,7 @@ export function ComposerToolbar({
         {stop && sendIdle && !recording ? (
           <ComposerStopButton {...stop} />
         ) : (
-          <SendSplitButton {...send} busy={send.busy || recording} />
+          <SendSplitButton {...send} busy={send.busy || recording} seat={stop && stopSeatClass(stop.keys)} />
         )}
       </div>
       <TerminalHistoryPanel

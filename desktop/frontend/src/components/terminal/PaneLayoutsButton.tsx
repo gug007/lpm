@@ -8,6 +8,7 @@ import {
   setDefaultLayout,
   useProjectLayouts,
 } from "../../hooks/useSavedLayouts";
+import type { ActionInfo } from "../../types";
 import { CheckIcon, PencilIcon, PlusIcon, RefreshIcon, TrashIcon } from "../icons";
 import { RenameModal } from "../RenameModal";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
@@ -18,9 +19,12 @@ import { Tooltip } from "../ui/Tooltip";
 import { IconBtn } from "./IconBtn";
 import { LayoutsIcon } from "./icons";
 import { LayoutThumb } from "./LayoutThumb";
+import { StarterLayoutItems } from "./StarterLayoutItems";
 
 interface PaneLayoutsButtonProps {
   projectName: string;
+  actions: ActionInfo[];
+  services: string[];
   // The panes on screen as a layout; null while nothing is open.
   capture: () => SavedLayoutNode | null;
   onOpen: (root: SavedLayoutNode) => void;
@@ -34,7 +38,7 @@ function summary(root: SavedLayoutNode): string {
 
 /** The pane header's layouts menu: open a saved arrangement of panes and
  *  tabs, save the one on screen, and pick which opens by itself. */
-export function PaneLayoutsButton({ projectName, capture, onOpen }: PaneLayoutsButtonProps) {
+export function PaneLayoutsButton({ projectName, actions, services, capture, onOpen }: PaneLayoutsButtonProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -61,14 +65,6 @@ export function PaneLayoutsButton({ projectName, capture, onOpen }: PaneLayoutsB
       </Tooltip>
       {menu && (
         <ContextMenuShell x={menu.x} y={menu.y} align="end" minWidth={220} onClose={() => setMenu(null)}>
-          {layouts.length === 0 && (
-            <ContextMenuItem
-              label="No saved layouts"
-              description="Save how these panes are arranged to open them again in one click."
-              disabled
-              onClick={() => {}}
-            />
-          )}
           {layouts.map((layout) => {
             const isDefault = layout.id === defaultId;
             return (
@@ -116,9 +112,18 @@ export function PaneLayoutsButton({ projectName, capture, onOpen }: PaneLayoutsB
               </ContextMenuSubmenu>
             );
           })}
+          {layouts.length > 0 && <ContextMenuSeparator />}
+          <StarterLayoutItems
+            projectName={projectName}
+            actions={actions}
+            services={services}
+            current={current}
+            onOpen={(root) => pick(() => onOpen(root))()}
+          />
           <ContextMenuSeparator />
           <ContextMenuItem
             label="Save current layout…"
+            description={layouts.length === 0 ? "Opens these panes again in one click" : undefined}
             icon={<PlusIcon />}
             disabled={!canSave}
             title={canSave ? undefined : "Open a terminal first"}

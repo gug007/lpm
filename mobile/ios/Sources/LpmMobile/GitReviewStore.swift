@@ -570,7 +570,7 @@ final class GitReviewStore {
         if let error {
             opError[project] = GitOpError(title: afterCommit ? "Committed, but not pushed" : "Push failed", message: error)
         } else {
-            announce(project, afterCommit ? "Committed and pushed" : "Pushed")
+            announce(project, afterCommit ? "Committed and pushed" : "Pushed", next: model?.gitChecks.stepAfterPush(project))
             model?.noteWin()
             load(project)
         }
@@ -654,16 +654,17 @@ final class GitReviewStore {
         }
     }
 
-    /// Show a finished op's notice. One that offers Undo stays up for 10s, as
-    /// the desktop's toast does, so there's time to reach it.
-    func announce(_ project: String, _ text: String, discardedCopy: String? = nil) {
+    /// Show a finished op's notice. One with a button stays up for 10s, as the
+    /// desktop's toast does, so there's time to reach it.
+    func announce(_ project: String, _ text: String, discardedCopy: String? = nil, next: GitNextStep? = nil) {
         Haptics.success()
         AccessibilityNotification.Announcement(text).post()
-        notice[project] = GitNotice(text: text, discardedCopy: discardedCopy)
+        let shown = GitNotice(text: text, discardedCopy: discardedCopy, next: next)
+        notice[project] = shown
         noticeExpiry[project]?.cancel()
         let expiry = DispatchWorkItem { [weak self] in self?.notice[project] = nil }
         noticeExpiry[project] = expiry
-        DispatchQueue.main.asyncAfter(deadline: .now() + (discardedCopy == nil ? 2 : 10), execute: expiry)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (shown.hasButton ? 10 : 2), execute: expiry)
     }
 
     func dismissNotice(_ project: String) {

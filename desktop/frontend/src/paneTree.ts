@@ -138,9 +138,12 @@ export interface PaneLeaf {
   activeTabIdx: number;
   // When set (and the service still exists), the pane displays this
   // service's log instead of the interactive terminal at activeTabIdx.
-  // Services are only actually rendered on the first leaf of the tree;
-  // other leaves ignore this field.
+  // Services are only actually rendered on one leaf (servicesPaneId); other
+  // leaves ignore this field.
   activeServiceName?: string;
+  // Shows the services in place of the first leaf, for a layout that puts the
+  // logs beside the agent.
+  holdsServices?: boolean;
 }
 
 export interface PaneSplit {
@@ -384,6 +387,11 @@ export function findTerminalLocation(node: PaneNode, terminalId: string): Termin
 
 export function firstPaneId(node: PaneNode): string {
   return node.kind === "leaf" ? node.id : firstPaneId(node.a);
+}
+
+/** The pane whose header lists the running services. */
+export function servicesPaneId(node: PaneNode): string {
+  return collectPanes(node).find((p) => p.holdsServices)?.id ?? firstPaneId(node);
 }
 
 export function lastPaneId(node: PaneNode): string {

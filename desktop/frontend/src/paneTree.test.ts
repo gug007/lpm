@@ -6,6 +6,7 @@ import {
   clearManualTerminalTitle,
   findTerminalLocation,
   paneHeaderItems,
+  servicesPaneId,
   terminalDisplayLabel,
   filesTabLabel,
   makeFiles,
@@ -258,5 +259,20 @@ describe("forked tabs", () => {
   it("names the action a forked action tab came from without the mark", () => {
     const tab = { id: "t", label: "Claude · fork", actionName: "claude", sessionTitle: "Regenerate", forkOf: fork };
     expect(terminalOriginLabel(tab)).toBe("Claude");
+  });
+});
+
+describe("servicesPaneId", () => {
+  const pair = (right: Partial<PaneLeaf> = {}): PaneNode => ({
+    kind: "split",
+    direction: "row",
+    ratio: 0.5,
+    a: leaf(1, { id: "left" }),
+    b: leaf(1, { id: "right", ...right }),
+  });
+
+  it("is the first pane, unless another is set to hold the services", () => {
+    expect(servicesPaneId(pair())).toBe("left");
+    expect(servicesPaneId(pair({ holdsServices: true }))).toBe("right");
   });
 });

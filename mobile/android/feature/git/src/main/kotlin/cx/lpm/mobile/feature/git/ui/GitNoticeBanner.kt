@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.LinkButton
@@ -38,13 +39,15 @@ import cx.lpm.mobile.feature.git.R as GitR
 /**
  * A finished Git op's short confirmation ("Committed successfully", "Pushed") at the
  * top of the screen, until the store lets it go. A discard the Mac kept a copy of
- * ends in Undo, which hands [onUndo] that copy's id.
+ * ends in Undo, which hands [onUndo] that copy's id; a push
+ * ends in what usually comes next, which goes to [onNext].
  */
 @Composable
 internal fun GitNoticeBanner(
     notice: GitNotice?,
     modifier: Modifier = Modifier,
-    onUndo: (id: String) -> Unit = {}
+    onUndo: (id: String) -> Unit = {},
+    onNext: (GitNextStep) -> Unit = {}
 ) {
     AnimatedContent(
         targetState = notice,
@@ -65,9 +68,9 @@ internal fun GitNoticeBanner(
                 .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
                 .padding(
                     start = 14.dp,
-                    end = if (shown.undo == null) 14.dp else 5.dp,
-                    top = if (shown.undo == null) 8.dp else 5.dp,
-                    bottom = if (shown.undo == null) 8.dp else 5.dp
+                    end = if (shown.hasButton) 5.dp else 14.dp,
+                    top = if (shown.hasButton) 5.dp else 8.dp,
+                    bottom = if (shown.hasButton) 5.dp else 8.dp
                 )
                 .semantics { liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -85,17 +88,23 @@ internal fun GitNoticeBanner(
                 color = Color.White,
                 maxLines = 1
             )
-            shown.undo?.let { id -> UndoButton { onUndo(id) } }
+            val undo = shown.undo
+            val next = shown.next
+            if (undo != null) {
+                NoticeButton(stringResource(GitR.string.git_notice_undo)) { onUndo(undo) }
+            } else if (next != null) {
+                NoticeButton(next.label) { onNext(next) }
+            }
         }
     }
 }
 
-/** The discard notice's Undo: a white capsule at the banner's end. */
+/** Undo, or what comes next: a white capsule at the banner's end. */
 @Composable
-private fun UndoButton(onClick: () -> Unit) {
+private fun NoticeButton(text: String, onClick: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     LinkButton(
-        text = stringResource(GitR.string.git_notice_undo),
+        text = text,
         onClick = {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             onClick()

@@ -6,6 +6,7 @@ export type PaletteKind =
   | "project"
   | "service"
   | "action"
+  | "git"
   | "command"
   | "skill"
   | "todo"
@@ -63,6 +64,7 @@ export const KIND_TITLES: Record<PaletteKind, string> = {
   project: "Projects and copies",
   service: "Services",
   action: "Actions",
+  git: "Git",
   command: "Go to",
   skill: "Skills",
   todo: "To-dos",
@@ -80,12 +82,12 @@ export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
   {
     id: "all",
     label: "All",
-    kinds: ["tab", "project", "service", "action", "command", "skill", "todo", "setting", "chat"],
+    kinds: ["tab", "project", "service", "action", "git", "command", "skill", "todo", "setting", "chat"],
   },
   { id: "projects", label: "Projects", kinds: ["project"] },
   { id: "tabs", label: "Tabs", kinds: ["tab"] },
   { id: "services", label: "Services", kinds: ["service"] },
-  { id: "actions", label: "Actions", kinds: ["action", "command"] },
+  { id: "actions", label: "Actions", kinds: ["action", "git", "command"] },
   { id: "skills", label: "Skills", kinds: ["skill"] },
   { id: "todos", label: "To-dos", kinds: ["todo"] },
   { id: "settings", label: "Settings", kinds: ["setting"] },

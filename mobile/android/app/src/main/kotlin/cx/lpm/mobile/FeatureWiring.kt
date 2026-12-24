@@ -38,6 +38,7 @@ import cx.lpm.mobile.feature.memory.composer.ComposerMemorySheet
 import cx.lpm.mobile.feature.pairing.IssueCardSlot
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.ci.AgentFixRows
+import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
 import cx.lpm.mobile.feature.projects.ci.GitCreatedMergeSections
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
@@ -231,6 +232,17 @@ internal val gitSlots = GitSlots(
             actionInputs = { action, onSubmit, onDismiss ->
                 ActionInputsSheet(action, onSubmit, onDismiss)
             }
+        )
+    },
+    checks = { session, project, onSpawned, onDismissChecks ->
+        GitChecksSheetHost(
+            project = project,
+            session = session,
+            onSpawnedTerminal = onSpawned,
+            actionInputs = { action, onSubmit, onDismiss ->
+                ActionInputsSheet(action, onSubmit, onDismiss)
+            },
+            onDismiss = onDismissChecks
         )
     }
 )

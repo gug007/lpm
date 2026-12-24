@@ -1,7 +1,7 @@
 import { useRef, useCallback } from "react";
 import { PaneView, type PaneViewProps } from "./PaneView";
 import type { PaneNode, PaneSplit } from "../paneTree";
-import { firstPaneId } from "../paneTree";
+import { servicesPaneId } from "../paneTree";
 
 export interface PaneLayoutProps extends Omit<PaneViewProps, "pane" | "focused" | "fullscreen" | "searchActive"> {
   node: PaneNode;
@@ -10,7 +10,7 @@ export interface PaneLayoutProps extends Omit<PaneViewProps, "pane" | "focused" 
   searchPaneId: string | null;
   onRatioChange: (path: number[], ratio: number) => void;
   path?: number[];
-  // services are only rendered on the first leaf in the whole tree.
+  // services are only rendered on one leaf in the whole tree.
   // Nested calls compute this once at the root and propagate the id down
   // so inner PaneLayouts don't need to walk the tree again.
   primaryPaneId?: string;
@@ -18,7 +18,7 @@ export interface PaneLayoutProps extends Omit<PaneViewProps, "pane" | "focused" 
 
 export function PaneLayout(props: PaneLayoutProps) {
   const { node, path = [], focusedPaneId, fullscreenPaneId, searchPaneId, services, primaryPaneId } = props;
-  const rootPrimaryId = primaryPaneId ?? firstPaneId(node);
+  const rootPrimaryId = primaryPaneId ?? servicesPaneId(node);
 
   if (node.kind === "leaf") {
     return (

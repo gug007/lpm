@@ -546,6 +546,16 @@ export interface PrCheck {
   // The earlier push this result is from, when the branch's newest push didn't
   // run the check. Never set on a pull request's checks.
   commit?: string;
+  // RFC 3339; neither while it waits for a runner.
+  startedAt?: string;
+  completedAt?: string;
+}
+
+// How long a check of this name usually takes to pass.
+export interface UsualCheckTime {
+  workflow: string;
+  name: string;
+  seconds: number;
 }
 
 // Why a check failed: the step that failed and the last lines it printed;

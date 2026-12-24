@@ -34,6 +34,7 @@ function onVisibility() {
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
   if (listeners.size === 1) {
+    clock = Date.now();
     document.addEventListener("visibilitychange", onVisibility);
     start();
   }

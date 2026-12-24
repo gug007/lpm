@@ -3,6 +3,7 @@ import { CODE, LINK, P } from "@/components/prose";
 import { withCode } from "@/components/with-code";
 import { docsPath } from "@/lib/docs-pages";
 import { PROCFILE_PATH } from "@/lib/links";
+import { ALSO_DETECTED_ID } from "./also-detected-id";
 
 const MORE = [
   "JavaScript: Gatsby, Docusaurus, Eleventy, VitePress, SolidStart, TanStack Start, Qwik, Ember, Vue CLI, Parcel and webpack dev servers.",
@@ -17,7 +18,10 @@ const MORE = [
 
 export function AlsoDetected() {
   return (
-    <section className="border-t border-gray-200 py-16 sm:py-20 dark:border-gray-800">
+    <section
+      id={ALSO_DETECTED_ID}
+      className="border-t border-gray-200 py-16 sm:py-20 dark:border-gray-800"
+    >
       <div className="mx-auto max-w-3xl px-6">
         <h2 className="text-balance text-2xl font-bold tracking-tight">
           Also detected

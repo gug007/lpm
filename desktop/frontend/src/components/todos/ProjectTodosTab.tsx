@@ -48,7 +48,7 @@ export function ProjectTodosTab({ projectName, projectLabel }: ProjectTodosTabPr
           <ExternalLink size={13} />
         </button>
       </div>
-      <TodoAddRow project={projectName} placeholder={`New to-do for ${projectLabel}`} focusRequest={addFocus} />
+      <TodoAddRow project={projectName} placeholder={`What needs doing in ${projectLabel}?`} focusRequest={addFocus} />
       <TodoList
         todos={items}
         scope={scope}

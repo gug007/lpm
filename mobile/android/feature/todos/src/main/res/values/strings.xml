@@ -48,7 +48,7 @@
     <string name="todo_where_mac">%1$s · %2$s</string>
     <string name="todo_new_cancel">Cancel</string>
     <string name="todo_new_save">Save</string>
-    <string name="todo_new_hint">What should an agent do? The first line is its title.</string>
+    <string name="todo_new_hint">What needs doing?</string>
     <string name="todo_new_project">Project</string>
     <string name="todo_next_on">Next on</string>
     <string name="todo_day_ok">OK</string>

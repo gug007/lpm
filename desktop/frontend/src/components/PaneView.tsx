@@ -324,7 +324,12 @@ export interface PaneViewProps {
   // A tab dropped on a pane's edge, or sent from its menu, into a new pane there.
   onMoveToNewPane: (fromPaneId: string, termId: string, targetPaneId: string, edge: PaneEdge) => void;
   // Saved arrangements of panes: the ones on screen as a layout, and opening one.
-  layouts: { capture: () => SavedLayoutNode | null; open: (root: SavedLayoutNode) => void };
+  layouts: {
+    capture: () => SavedLayoutNode | null;
+    open: (root: SavedLayoutNode) => void;
+    /** The running services, whose logs a starter layout can show. */
+    services: string[];
+  };
   onClosePane: (paneId: string) => void;
   onToggleUtility: (paneId: string, kind: UtilityTabKind) => void;
   onToggleFullscreen: (paneId: string) => void;
@@ -683,7 +688,7 @@ function PaneViewImpl(props: PaneViewProps) {
       data-focused-pane={visible && focused ? "" : undefined}
       onMouseDownCapture={() => onFocusPane(pane.id)}
     >
-      <div className={headerClass}>
+      <div data-pane-header className={headerClass}>
         <div className="relative flex min-w-0 flex-1 items-center">
           <div
             ref={scrollRef}
@@ -887,7 +892,13 @@ function PaneViewImpl(props: PaneViewProps) {
                   <SplitDownIcon />
                 </IconBtn>
               </Tooltip>
-              <PaneLayoutsButton projectName={projectName} capture={layouts.capture} onOpen={layouts.open} />
+              <PaneLayoutsButton
+                projectName={projectName}
+                actions={newTabProject.actions}
+                services={layouts.services}
+                capture={layouts.capture}
+                onOpen={layouts.open}
+              />
               <PaneToolbar
                 actions={paneActions.toolbar}
                 activeTab={activeUtilityTab}

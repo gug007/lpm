@@ -1,12 +1,8 @@
 package cx.lpm.mobile.feature.projects.ci
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -19,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -42,12 +37,10 @@ import cx.lpm.mobile.core.designsystem.component.SheetScaffold
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.AppAppearance
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.LaunchpadOption
 import cx.lpm.mobile.core.model.MergedPullRequest
 import cx.lpm.mobile.core.navigation.PresentationScope
-import cx.lpm.mobile.core.ui.CiStateIcon
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.projects.ActionRunStep
 import cx.lpm.mobile.feature.projects.ActionRunStepHost
@@ -190,7 +183,14 @@ private fun ChecksList(
                 text = checks.heading,
                 style = ListHeaderStyle.Title,
                 modifier = Modifier.padding(top = 8.dp)
-            )
+            ) {
+                Text(
+                    text = checks.passedLabel,
+                    style = LpmTheme.typography.footnote,
+                    color = colors.secondaryLabel,
+                    maxLines = 1
+                )
+            }
             checks.subheading?.takeIf { it.isNotEmpty() }?.let {
                 Text(
                     text = it,
@@ -206,7 +206,7 @@ private fun ChecksList(
             checks.sorted.forEach { check ->
                 val expandable = check.hasLog && state.canReadLogs
                 val open = check.id in openLogs
-                CheckRow(check, open = open.takeIf { expandable }, onOpen = {
+                CheckRow(check, checks.manyWorkflows, open = open.takeIf { expandable }, onOpen = {
                     if (expandable) {
                         openLogs = if (open) openLogs - check.id else openLogs + check.id
                     } else {
@@ -272,47 +272,6 @@ private fun ChecksList(
                 )
             }
         }
-    }
-}
-
-/** A check; [open] is whether its log shows, null for one with no log to show. */
-@Composable
-private fun CheckRow(check: CiCheck, open: Boolean?, onOpen: () -> Unit) {
-    val colors = LpmTheme.colors
-    val turn by animateFloatAsState(if (open == true) 0f else -90f, tween(150), label = "log")
-    ListRow(
-        onClick = if (check.url.isEmpty()) null else onOpen,
-        leading = { CiStateIcon(check.state) },
-        trailing = {
-            Text(
-                text = check.detail,
-                style = LpmTheme.typography.caption1,
-                color = colors.secondaryLabel,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (open != null) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_keyboard_arrow_down),
-                    contentDescription = null,
-                    tint = colors.secondaryLabel,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(18.dp)
-                        .rotate(turn)
-                )
-            }
-        }
-    ) {
-        Text(
-            text = check.name,
-            style = LpmTheme.typography.body,
-            color = colors.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        Spacer(Modifier.width(8.dp))
     }
 }
 

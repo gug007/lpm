@@ -39,7 +39,7 @@ tags: [demo, projects, todos]
 - extendedWaitUntil:
     visible: "Save"
     timeout: 3000
-- tapOn: "What should an agent do.*"
+- tapOn: "What needs doing.*"
 - inputText: "Write the release notes"
 - waitForAnimationToEnd:
     timeout: 3000

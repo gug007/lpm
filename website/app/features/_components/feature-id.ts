@@ -18,10 +18,15 @@ export function openFeatureSearch(query = "") {
   window.dispatchEvent(new CustomEvent(OPEN_SEARCH_EVENT, { detail: query }));
 }
 
+// Opens an area fully: its fold on a phone, and its list past the first few.
+export function revealArea(areaId: string) {
+  window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: areaId }));
+}
+
 // Unfolds the feature's list if it sits past the fold, then brings it into
 // view and rings it, so a search result or a shared #f- link lands on it.
 export function jumpToFeature(id: string, areaId: string, smooth: boolean) {
-  window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: areaId }));
+  revealArea(areaId);
   const target = document.getElementById(id);
   if (!target) return;
   target.tabIndex = -1;

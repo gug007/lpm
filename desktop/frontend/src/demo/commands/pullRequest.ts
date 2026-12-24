@@ -13,6 +13,7 @@ import {
   type PullRequestMergeInfo,
   type ReviewThread,
   type ReviewThreads,
+  type UsualCheckTime,
 } from "../../types";
 
 // A seeded pull request as the footer has seen it: its checks pass a while
@@ -51,12 +52,18 @@ function info(pr: SeedPullRequest, state: Live): PullRequestInfo {
     isDraft: false,
     state: state.merged ? "MERGED" : "OPEN",
     headMerged: state.merged,
-    checks: pr.checks.map(({ name, workflow, state: check }) => ({
-      name,
-      workflow,
-      url: `${pr.url}/checks`,
-      state: passed ? "pass" : check,
-    })),
+    checks: pr.checks.map(({ name, workflow, state: check, secs = 0 }) => {
+      const started = state.since - secs * 1000;
+      const finished = check === "pass" ? state.since : passed ? state.since + pr.passAfterMs : null;
+      return {
+        name,
+        workflow,
+        url: `${pr.url}/checks`,
+        state: passed ? "pass" : check,
+        startedAt: new Date(started).toISOString(),
+        ...(finished ? { completedAt: new Date(finished).toISOString() } : {}),
+      };
+    }),
     review: pr.review,
   };
 }
@@ -95,7 +102,12 @@ const prTitle = (p: Project) => {
 // The first number the sample's repositories haven't used.
 let nextNumber = 43;
 
+// How long the sample's checks usually take, whichever project they're in.
+const USUAL_SECS = { lint: 20, test: 180, build: 120 };
+
 export const pullRequestCommands: CommandMap = {
+  usual_check_times: () =>
+    Object.entries(USUAL_SECS).map(([name, seconds]): UsualCheckTime => ({ workflow: "CI", name, seconds })),
   generate_branch_name: ({ cwd }) => {
     const p = projectAt(String(cwd));
     return p ? branchName(p) : "";

@@ -65,7 +65,7 @@ export function AppMenuButton({ onSettings, onFeedback }: AppMenuButtonProps) {
   };
 
   return (
-    <div className="mr-auto pl-[15px]">
+    <div className="mr-auto pl-[9px]">
       {/* Not a native title: the webview would draw it over the open menu. */}
       <Tooltip content="lpm menu" side="right" delay={500} disabled={menu !== null} triggerClassName="flex">
         <button
@@ -76,7 +76,7 @@ export function AppMenuButton({ onSettings, onFeedback }: AppMenuButtonProps) {
             if (menu) e.stopPropagation();
           }}
           style={{ "--app-draggable": "no-drag" } as CSSProperties}
-          className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&_svg]:h-3.5 [&_svg]:w-3.5"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&_svg]:h-4 [&_svg]:w-4"
           aria-label="lpm menu"
           aria-haspopup="menu"
           aria-expanded={menu !== null}

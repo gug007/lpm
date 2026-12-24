@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MessageSquare, SquareTerminal } from "lucide-react";
 import { agentTabViewChordLabel, setAgentTabView, useAgentTabView } from "../../conversation/agentTabView";
 import { useHoverPopup } from "../../hooks/useHoverPopup";
+import { useWideHeader } from "../../hooks/useWideHeader";
 import type { AgentTabView } from "../../store/settings";
 import { Tooltip } from "../ui/Tooltip";
 import { ConversationViewsPopup } from "./ConversationViewsPopup";
@@ -14,6 +15,9 @@ const SIDES: { view: AgentTabView; label: string; icon: typeof SquareTerminal }[
 // Long enough that passing over Chat, or a click on the way elsewhere, doesn't flash the views.
 export const VIEWS_OPEN_DELAY_MS = 300;
 
+// Narrower than this, the tabs need the room more than the words do.
+export const LABELS_MIN_PX = 600;
+
 // Right of an agent tab's strip: its terminal or its
 // conversation, the one showing lit. Resting on Chat, or ↓ on it, brings up
 // how much of the work it can show, each one click away from the terminal too.
@@ -23,6 +27,7 @@ export function ConversationViewToggle() {
   const chatRef = useRef<HTMLButtonElement>(null);
   const { open, show, hide, trigger, panel } = useHoverPopup(chatRef, VIEWS_OPEN_DELAY_MS);
   const [byKey, setByKey] = useState(false);
+  const labeled = useWideHeader(groupRef, LABELS_MIN_PX);
   useEffect(() => {
     if (!open) setByKey(false);
   }, [open]);
@@ -74,13 +79,16 @@ export function ConversationViewToggle() {
                 setAgentTabView(side);
               }}
               {...(isChat ? chat : {})}
-              className={`flex h-[22px] w-[26px] items-center justify-center rounded-[5px] transition-colors ${
+              className={`flex h-[22px] items-center justify-center rounded-[5px] transition-colors ${
+                labeled ? "gap-1.5 px-2 text-[11.5px] font-medium" : "w-[26px]"
+              } ${
                 on
                   ? "bg-[var(--terminal-header-active)] text-[var(--terminal-tab-active)] shadow-sm"
                   : "text-[var(--terminal-header-text)] hover:text-[var(--terminal-tab-active)]"
               }`}
             >
               <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
+              {labeled && label}
             </button>
           </Tooltip>
         );

@@ -307,6 +307,14 @@ class ProjectMenuItemsTest {
     }
 
     @Test
+    fun pullAndPushSayHowManyCommits() {
+        show(ProjectMenuUiState(ahead = 2, behind = 3))
+        compose.onNodeWithText("Git").performClick()
+        compose.onNodeWithText("Pull 3").assertExists()
+        compose.onNodeWithText("Push 2").assertExists()
+    }
+
+    @Test
     fun aRunningAutoCommitReopensFromAnyAiItem() {
         show(ProjectMenuUiState(changedCount = 0, ghCli = true, autoRunning = GitAutoKind.Commit))
         compose.onNodeWithText("Git").performClick()

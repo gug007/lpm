@@ -11,7 +11,7 @@ import {
   collectPanes,
   collectTerminals,
   findTerminalLocation,
-  firstPaneId,
+  servicesPaneId,
   isTabPinned,
   isTerminalTab,
   type TerminalInstance,
@@ -361,10 +361,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const remoteContinueOn = useContinueOnRequest(tree, projectName, continueSessionOn);
 
   const newTab = useNewTabRequest({ tree, focusedPaneId, visible, onScreen, createTerminal });
-  const paneLayouts = useMemo(
-    () => ({ capture: captureLayout, open: applyLayout }),
-    [captureLayout, applyLayout],
-  );
   const launchAgentInPane = useCallback(
     (paneId: string | undefined, launch: RemoteAgentLaunch) => {
       const tab = agentTabCommand(actions ?? [], launch);
@@ -407,6 +403,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const serviceExits = useMemo(
     () => new Map(services.filter((s) => s.exited).map((s) => [s.name, s.exitCode ?? null] as const)),
     [serviceExitsKey],
+  );
+  const paneLayouts = useMemo(
+    () => ({
+      capture: captureLayout,
+      open: applyLayout,
+      services: stableServices.map((s) => s.name).filter((name) => !serviceExits.has(name)),
+    }),
+    [captureLayout, applyLayout, stableServices, serviceExits],
   );
   const serviceReadyKey = readyStateKey(services);
   const serviceReady = useMemo(
@@ -855,12 +859,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     );
   }, [copyRequest, tree, projectName]);
 
-  // Services show in the first pane's header, where a request without a pane goes.
+  // A request without a pane goes to the one whose header lists the services.
   useEffect(() => {
     if (!serviceFocusRequest || !tree) return;
     setServiceFocusRequest(null);
     const { name } = serviceFocusRequest;
-    const paneId = serviceFocusRequest.paneId || firstPaneId(tree);
+    const paneId = serviceFocusRequest.paneId || servicesPaneId(tree);
     if (getPane(paneId)) focusService(paneId, name);
   }, [serviceFocusRequest, tree, getPane, focusService]);
 

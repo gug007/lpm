@@ -23,24 +23,19 @@ import {
   GitDiffStat,
   GitFetchAll,
   GitStatus as ApiGitStatus,
-  PullBranch,
   SetClipboardText,
 } from "../../bridge/commands";
 import { main } from "../../bridge/models";
 import type { DiffStat } from "../hooks/useGitStatus";
 import { getSettings } from "../store/settings";
 import {
-  DEFAULT_PULL_CONFIG,
   DEFAULT_FETCH_CONFIG,
-  pullFlags,
   fetchFlags,
-  type GitPullConfig,
 } from "../gitOptions";
-import { toastPullError } from "../gitPullErrors";
+import { pullBranch } from "../gitPull";
 import { pushBranch } from "../gitPushErrors";
 import { useAppStore } from "../store/app";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
-import { pulledText } from "../gitToastText";
 import type { AutoPullMode } from "../autoPull";
 import { useAutoPullMode } from "../hooks/useAutoPullMode";
 
@@ -172,20 +167,7 @@ function GitSubmenuItems({
     run();
   };
 
-  const pull = (cfg: GitPullConfig) => {
-    const name = label();
-    const id = toast.loading(`Pulling ${name}`, { description: `${status.branch} from origin` });
-    PullBranch(projectPath, cfg.strategy, pullFlags(cfg)).then(
-      () => toast.success(pulledText(status.behind, status.branch), { id, description: name }),
-      (err) =>
-        toastPullError(err, {
-          label: `Couldn't pull ${name}`,
-          id,
-          retry: () => pull(cfg),
-          retryWithAutostash: () => pull({ ...cfg, autostash: true }),
-        }),
-    );
-  };
+  const pull = () => void pullBranch(projectPath, label(), status.branch, status.behind);
 
   const push = () => void pushBranch(projectPath, label(), status.branch, status.ahead);
 
@@ -208,7 +190,7 @@ function GitSubmenuItems({
         icon={<DownloadIcon />}
         onClick={() => {
           onClose();
-          pull(getSettings().gitPull ?? DEFAULT_PULL_CONFIG);
+          pull();
         }}
       />
       <ContextMenuItem

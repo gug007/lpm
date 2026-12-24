@@ -28,13 +28,13 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
         icon = painterResource(R.drawable.ic_call_split)
     ) {
         ContextMenuItem(
-            title = stringResource(ProjectsR.string.git_pull),
+            title = counted(ProjectsR.string.git_pull, state.behind),
             onClick = actions.pull,
             icon = painterResource(R.drawable.ic_arrow_downward),
             enabled = !state.pulling
         )
         ContextMenuItem(
-            title = stringResource(ProjectsR.string.git_push),
+            title = counted(ProjectsR.string.git_push, state.ahead),
             onClick = actions.push,
             icon = painterResource(R.drawable.ic_arrow_upward),
             enabled = !state.pushing
@@ -97,6 +97,13 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
             enabled = changed > 0
         )
     }
+}
+
+/** "Push 2", as the desktop's button names what it will do. */
+@Composable
+private fun counted(verb: Int, commits: Int): String {
+    val text = stringResource(verb)
+    return if (commits > 0) "$text $commits" else text
 }
 
 /**

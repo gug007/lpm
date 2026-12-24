@@ -76,12 +76,19 @@ export function TerminalFooter({
       >
         {isGitRepo && <WorkSharingButton projectName={projectName} active={active} />}
         {pullRequest && (
-          <BranchPrLink pr={pullRequest} branch={branch} projectName={projectName} projectPath={projectPath} />
+          <BranchPrLink
+            pr={pullRequest}
+            branch={branch}
+            projectName={projectName}
+            projectPath={projectPath}
+            active={active}
+          />
         )}
         {isGitRepo && commit && (
           <BranchCiPill
             projectName={projectName}
             projectPath={projectPath}
+            active={active}
             branch={branch}
             commit={commit}
             ahead={gitState.status?.ahead ?? 0}

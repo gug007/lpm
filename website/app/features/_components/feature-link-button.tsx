@@ -28,8 +28,8 @@ export default function FeatureLinkButton({ title }: Props) {
       type="button"
       onClick={copy}
       aria-label={`Copy a link to ${title}`}
-      className={`inline-flex h-6 items-center gap-1 rounded-full border border-gray-200 px-2 text-[11px] font-medium text-gray-500 transition-[color,border-color,opacity] duration-200 hover:border-gray-300 hover:text-gray-900 focus-visible:opacity-100 dark:border-gray-800 dark:text-gray-400 dark:hover:border-gray-700 dark:hover:text-white ${
-        copied ? "" : "sm:opacity-0 sm:group-hover:opacity-100"
+      className={`hidden h-6 items-center gap-1 rounded-full border border-gray-200 px-2 text-[11px] font-medium text-gray-500 transition-[color,border-color,opacity] duration-200 hover:border-gray-300 hover:text-gray-900 focus-visible:opacity-100 sm:inline-flex dark:border-gray-800 dark:text-gray-400 dark:hover:border-gray-700 dark:hover:text-white ${
+        copied ? "" : "opacity-0 group-hover:opacity-100"
       }`}
     >
       {copied ? (

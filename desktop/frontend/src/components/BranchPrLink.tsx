@@ -15,13 +15,14 @@ interface BranchPrLinkProps {
   branch: string;
   projectName: string;
   projectPath: string;
+  active?: boolean;
 }
 
 // The current branch's pull request as a footer pill: number, state colour,
 // title on hover. A click on an open one shows its card, to merge it from here;
 // a merged or closed one opens on GitHub. An open PR with CI checks gets a
 // second half saying how they stand.
-export function BranchPrLink({ pr, branch, projectName, projectPath }: BranchPrLinkProps) {
+export function BranchPrLink({ pr, branch, projectName, projectPath, active = true }: BranchPrLinkProps) {
   const look = prLook(pr);
   const words = prWords(pr);
   const summary = checksSummary(pr);
@@ -74,6 +75,7 @@ export function BranchPrLink({ pr, branch, projectName, projectPath }: BranchPrL
         site={words.site}
         fixPrompt={pr.fixPrompt}
         onRerun={(runIds) => markRerun(projectPath, runIds)}
+        active={active}
         className={`${FOOTER_PILL_CLASS} -ml-px rounded-r-md px-2`}
       >
         {checkStateIcon(summary.verdict)}

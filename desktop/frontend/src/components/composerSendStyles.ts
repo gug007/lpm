@@ -7,9 +7,11 @@ import type { CSSProperties } from "react";
 
 export const SEND_SHELL_CLASS = "flex items-center rounded-lg transition-colors duration-150";
 
-// The split button's width (send half, divider, caret half): Stop takes Send's
-// seat at this width, so the row holds still as the agent starts and stops.
-export const SEND_SEAT_WIDTH_CLASS = "w-[59px]";
+// The width of Stop with its words and keys, or without them (the split button's
+// own) where the row is short. Send keeps to it too while the agent works, so
+// the row holds still as typing swaps one for the other.
+export const stopSeatClass = (keys: string) =>
+  `${keys.includes(" ") ? "min-w-[104px]" : "min-w-[84px]"} @max-[26rem]:min-w-[59px]`;
 
 export const ANSWER_ACCENT = "var(--accent-violet)";
 

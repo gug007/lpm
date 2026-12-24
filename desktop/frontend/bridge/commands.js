@@ -489,6 +489,9 @@ export function BranchCommitChecks(cwd) {
 export function RecentCommitChecks(cwd) {
   return invoke("recent_commit_checks", { cwd });
 }
+export function UsualCheckTimes(cwd) {
+  return invoke("usual_check_times", { cwd });
+}
 export function RerunFailedChecks(cwd, runIds) {
   return invoke("rerun_failed_checks", { cwd, runIds });
 }

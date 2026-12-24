@@ -11,11 +11,11 @@ export function SidebarRowLayoutButton() {
       aria-pressed={open}
       aria-label="Customize project rows"
       title="Customize project rows"
-      className={`flex h-5 w-5 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
+      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
         open ? "bg-[var(--bg-hover)] text-[var(--text-primary)]" : "text-[var(--text-muted)]"
       }`}
     >
-      <SlidersHorizontal size={13} strokeWidth={2} />
+      <SlidersHorizontal size={16} strokeWidth={1.75} />
     </button>
   );
 }

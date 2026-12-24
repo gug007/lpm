@@ -156,6 +156,7 @@ export function BranchLinks(cwd: string): Promise<import("../src/branchWeb").Bra
 export function BranchPulls(cwd: string): Promise<import("../src/branchWeb").BranchPull[]>;
 export function BranchCommitChecks(cwd: string): Promise<import("../src/types").CommitChecksInfo | null>;
 export function RecentCommitChecks(cwd: string): Promise<import("../src/types").CommitCi[]>;
+export function UsualCheckTimes(cwd: string): Promise<import("../src/types").UsualCheckTime[]>;
 export function RerunFailedChecks(cwd: string, runIds: string[]): Promise<void>;
 export function RepoSetupOffer(name: string): Promise<import("../src/types").RepoSetup | null>;
 export function AddRepoSetup(name: string): Promise<string[]>;

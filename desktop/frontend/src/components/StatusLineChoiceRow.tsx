@@ -34,7 +34,7 @@ export function StatusLineChoiceRow({
       onKeyDown={onKeyDown}
       className={`group grid w-full grid-cols-[16px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 text-left outline-none transition-colors focus-visible:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-50 ${
         active
-          ? "bg-[var(--accent-green)]/[0.07]"
+          ? "bg-[var(--accent-blue)]/[0.07]"
           : "hover:bg-[var(--bg-hover)]"
       }`}
     >
@@ -42,7 +42,7 @@ export function StatusLineChoiceRow({
         aria-hidden
         className={`mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${
           active
-            ? "border-[var(--accent-green)] bg-[var(--accent-green)]"
+            ? "border-[var(--accent-blue)] bg-[var(--accent-blue)]"
             : "border-[var(--text-muted)]/70 group-hover:border-[var(--text-secondary)]"
         }`}
       >

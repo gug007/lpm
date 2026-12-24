@@ -10,8 +10,8 @@ import { LessonWatchedMark } from "./lesson-watched-mark";
 
 const SIZES = "(min-width: 1024px) 368px, (min-width: 640px) 50vw, 100vw";
 
-export function LessonCard({ lesson, title }: LessonCardData) {
-  const { id, description } = youtubeLesson(lesson);
+export function LessonCard({ lesson, title, line }: LessonCardData) {
+  const { id } = youtubeLesson(lesson);
   const { seconds, chapters } = LESSON_CHAPTERS[lesson];
   const url = youtubeWatchUrl(id);
 
@@ -20,9 +20,10 @@ export function LessonCard({ lesson, title }: LessonCardData) {
       <YouTubeVideo
         lesson={lesson}
         sizes={SIZES}
+        length={formatLength(seconds)}
         className="rounded-xl ring-1 ring-black/5 dark:ring-white/10"
       />
-      <h3 className="mt-3 text-[15px] font-semibold tracking-tight text-gray-900 dark:text-gray-100">
+      <h3 className="mt-3 text-[17px] leading-snug font-semibold tracking-tight text-gray-900 dark:text-gray-100">
         <Link
           href={lessonPath(lesson)}
           className="underline-offset-4 hover:underline"
@@ -30,20 +31,17 @@ export function LessonCard({ lesson, title }: LessonCardData) {
           {title}
         </Link>
       </h3>
-      <p className="mt-0.5 font-mono text-[12px] tabular-nums text-gray-500 dark:text-gray-400">
-        {formatLength(seconds)} · {chapters.length} chapters
-        <LessonWatchedMark lesson={lesson} />
+      <p className="mt-1 text-pretty text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+        {line}
       </p>
-      <p className="mt-2 line-clamp-3 text-pretty text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
-        {description}
-      </p>
-      <details className="group mt-2 text-[13px]">
+      <details className="group mt-1 text-[13px]">
         <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 font-medium text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white [&::-webkit-details-marker]:hidden">
-          Chapters
+          {chapters.length} chapters
           <ChevronDown
             className="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180"
             aria-hidden
           />
+          <LessonWatchedMark lesson={lesson} />
         </summary>
         <ol className="mt-1 space-y-0.5">
           {chapters.map(([start, name]) => (

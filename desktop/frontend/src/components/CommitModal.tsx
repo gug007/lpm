@@ -33,6 +33,7 @@ import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { runAutoCommit } from "../autoCommit";
 import { pullAndPush, toastPushError } from "../gitPushErrors";
+import { announcePush } from "../pushNextSteps";
 import {
   ChangedFilesTree,
   TriStateCheckbox,
@@ -347,7 +348,7 @@ export function CommitModal({
         const pushCfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
         try {
           await GitPush(projectPath, pushFlags(pushCfg));
-          toast.success(`${verb} and pushed`);
+          void announcePush(`${verb} and pushed`, projectPath);
         } catch (err) {
           toastPushError(err, `${verb}, but not pushed`, {
             description: String(err),

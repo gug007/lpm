@@ -178,7 +178,7 @@ export function AnchoredSelect<V>({
                 ) : (
                   <span className="min-w-0 flex-1 truncate">{label(option)}</span>
                 )}
-                <span className="flex w-3.5 shrink-0 justify-end text-[var(--accent-green)]">
+                <span className="flex w-3.5 shrink-0 justify-end text-[var(--accent-blue)]">
                   {i === selectedIndex && <Check size={13} />}
                 </span>
               </button>
@@ -200,7 +200,7 @@ export function AnchoredSelect<V>({
         aria-label={ariaLabel}
         onClick={() => (open ? close() : setOpen(true))}
         onKeyDown={handleKeyDown}
-        className={`flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] py-1.5 pl-2.5 pr-2 text-xs text-[var(--text-primary)] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-green)] focus-visible:ring-2 focus-visible:ring-[var(--accent-green)]/30 ${triggerClassName}`}
+        className={`flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] py-1.5 pl-2.5 pr-2 text-xs text-[var(--text-primary)] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-blue)] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]/30 ${triggerClassName}`}
       >
         {renderValue ? (
           renderValue(value)

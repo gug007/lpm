@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeBrowser, makePaneLeaf, makeTerminal, type PaneNode } from "./paneTree";
+import { makeBrowser, makePaneLeaf, makeTerminal, servicesPaneId, type PaneNode } from "./paneTree";
 import {
   captureLayout,
   layoutOwner,
@@ -121,6 +121,19 @@ describe("mergeOpenTabs", () => {
     ]);
     expect(merged.kind === "split" && merged.a.kind === "leaf" && merged.a.activeTabIdx).toBe(2);
     expect(merged.kind === "split" && merged.a.kind === "leaf" && merged.a.activeServiceName).toBeUndefined();
+  });
+
+  it("leaves the logs to the layout's own pane for them", () => {
+    const current = makePaneLeaf("old", [makeTerminal("o1", "Claude Code")]);
+    current.activeServiceName = "web";
+    const logs = { ...makePaneLeaf("n2", []), activeServiceName: "web", holdsServices: true };
+    const merged = mergeOpenTabs(current, { ...built, a: makePaneLeaf("n1", []), b: logs });
+    expect(merged.kind === "split" && merged.a.kind === "leaf" && merged.a.activeServiceName).toBeUndefined();
+    expect(servicesPaneId(merged)).toBe("n2");
+    expect(captureLayout(merged)).toMatchObject({ b: { service: "web" } });
+    expect(normalizeSavedLayouts({ web: { layouts: [{ id: "l", name: "n", root: captureLayout(merged) }] } })).toMatchObject({
+      web: { layouts: [{ root: { b: { service: "web" } } }] },
+    });
   });
 
   it("keeps the service log showing when the layout leaves the first pane empty", () => {

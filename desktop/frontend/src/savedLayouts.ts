@@ -23,7 +23,8 @@ export interface SavedLayoutTab {
 }
 
 export type SavedLayoutNode =
-  | { kind: "leaf"; tabs: SavedLayoutTab[]; activeTabIdx: number }
+  // `service`: the log it shows, in place of the first pane.
+  | { kind: "leaf"; tabs: SavedLayoutTab[]; activeTabIdx: number; service?: string }
   | { kind: "split"; direction: SplitDirection; ratio: number; a: SavedLayoutNode; b: SavedLayoutNode };
 
 export interface SavedLayout {
@@ -76,7 +77,8 @@ export function captureLayout(node: PaneNode): SavedLayoutNode {
       if (i <= node.activeTabIdx) active = kept.length;
       kept.push(tab);
     });
-    return { kind: "leaf", tabs: kept, activeTabIdx: active };
+    const service = node.holdsServices ? node.activeServiceName : undefined;
+    return { kind: "leaf", tabs: kept, activeTabIdx: active, ...(service ? { service } : {}) };
   }
   return {
     kind: "split",
@@ -95,11 +97,16 @@ export function countLayoutPanes(node: SavedLayoutNode): number {
   return node.kind === "leaf" ? 1 : countLayoutPanes(node.a) + countLayoutPanes(node.b);
 }
 
+export function collectLayoutTabs(node: SavedLayoutNode): SavedLayoutTab[] {
+  return node.kind === "leaf" ? node.tabs : [...collectLayoutTabs(node.a), ...collectLayoutTabs(node.b)];
+}
+
 const isShell = (tab: SavedLayoutTab) => !tab.actionName && !tab.agent && tab.label === "Terminal";
 
 /** The layout with every tab's label made unique against `used` and each
- *  other, in reading order, and an empty pane given a shell — except the first
- *  when `firstMayBeEmpty`, since what is already open moves into it. */
+ *  other, in reading order, and an empty pane given a shell — except one showing
+ *  a service, and the first when `firstMayBeEmpty`, since what is already open
+ *  moves into it. */
 export function prepareLayout(
   root: SavedLayoutNode,
   usedLabels: Iterable<string>,
@@ -111,8 +118,8 @@ export function prepareLayout(
     if (node.kind === "split") return { ...node, a: visit(node.a), b: visit(node.b) };
     const isFirst = first;
     first = false;
-    const tabs =
-      node.tabs.length === 0 && !(isFirst && firstMayBeEmpty) ? [{ label: "Terminal" }] : node.tabs;
+    const mayBeEmpty = !!node.service || (isFirst && firstMayBeEmpty);
+    const tabs = node.tabs.length === 0 && !mayBeEmpty ? [{ label: "Terminal" }] : node.tabs;
     return {
       ...node,
       tabs: tabs.map((tab) => {
@@ -127,16 +134,20 @@ export function prepareLayout(
 
 /** `built` with every tab already open moved into its first pane, ahead of the
  *  layout's own, so opening a layout never closes anything. That pane keeps
- *  the service log it was showing unless the layout puts a tab there. */
+ *  the service log it was showing unless the layout puts a tab there, or the
+ *  logs in another pane. */
 export function mergeOpenTabs(current: PaneNode | null, built: PaneNode): PaneNode {
   if (!current) return built;
   const panes = collectPanes(current);
   const open = panes.flatMap((p) => p.tabs);
-  const service = panes[0]?.activeServiceName;
+  const service = collectPanes(built).some((p) => p.holdsServices) ? undefined : panes[0]?.activeServiceName;
   return mapPane(built, firstPaneId(built), (p) => ({
     ...p,
     tabs: [...open, ...p.tabs],
-    activeTabIdx: p.tabs.length > 0 ? open.length + clampIdx(p.activeTabIdx, p.tabs.length) : 0,
+    activeTabIdx:
+      p.tabs.length > 0
+        ? open.length + clampIdx(p.activeTabIdx, p.tabs.length)
+        : clampIdx(panes[0]?.activeTabIdx ?? 0, open.length),
     activeServiceName: p.tabs.length > 0 ? undefined : service,
   }));
 }
@@ -208,7 +219,8 @@ function normalizeNode(raw: unknown): SavedLayoutNode | null {
       ? raw.tabs.map(normalizeTab).filter((t): t is SavedLayoutTab => t !== null)
       : [];
     const idx = typeof raw.activeTabIdx === "number" ? raw.activeTabIdx : 0;
-    return { kind: "leaf", tabs, activeTabIdx: clampIdx(idx, tabs.length) };
+    const service = optString(raw.service);
+    return { kind: "leaf", tabs, activeTabIdx: clampIdx(idx, tabs.length), ...(service ? { service } : {}) };
   }
   if (raw.kind !== "split") return null;
   const a = normalizeNode(raw.a);
