@@ -952,7 +952,7 @@ fn copy_and_fetch(
     });
     if let Err(e) = copied {
         drop(pull);
-        let _ = std::fs::remove_dir_all(new_root);
+        crate::copy_discard::discard(new_root);
         return Err(e);
     }
     if fetch && pull.is_none() {
@@ -1012,7 +1012,7 @@ pub(crate) fn settle_copy(
         })
     });
     if let Err(e) = write {
-        let _ = std::fs::remove_dir_all(new_root);
+        crate::copy_discard::discard(new_root);
         return Err(e);
     }
     open_copy(app, plan, trusted, reinstall_deps)

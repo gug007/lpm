@@ -26,7 +26,7 @@ fn run(
     if let Err(e) = switch_to(&root, number, !ours)
         .and_then(|branch| remember(&root, &branch, number, !ours, false))
     {
-        let _ = std::fs::remove_dir_all(&plan.new_root);
+        crate::copy_discard::discard(&plan.new_root);
         return Err(e);
     }
     let about = pull.about();

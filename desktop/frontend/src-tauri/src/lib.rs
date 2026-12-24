@@ -176,6 +176,7 @@ mod conptyhost;
 #[cfg(any(windows, test))]
 mod conptyreply;
 mod control;
+mod copy_discard;
 mod copy_git;
 mod copy_prune;
 mod copy_pull;
