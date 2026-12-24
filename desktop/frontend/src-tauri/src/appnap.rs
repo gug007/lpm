@@ -2,9 +2,13 @@
 // from it. Napped, with its window hidden, the app's short timers (a terminal's
 // 4 ms output flush, a link's send pacing) can wait seconds, which the other
 // screen shows as output arriving in clumps.
+//
+// Also while it duplicates a project: it copies the files itself, and a napped
+// app's disk work waits behind everyone else's.
 use std::sync::Mutex;
 
-/// Held for as long as a phone or another Mac shows live output.
+/// Held for as long as a phone or another Mac shows live output, or a project
+/// is being duplicated.
 pub(crate) struct Awake(());
 
 static HELD: Mutex<(usize, Option<platform::Activity>)> = Mutex::new((0, None));
@@ -49,7 +53,7 @@ mod platform {
     pub(super) fn begin() -> Option<Activity> {
         autoreleasepool(|_| unsafe {
             let info: Retained<AnyObject> = msg_send![class!(NSProcessInfo), processInfo];
-            let reason = NSString::from_str("Another device is showing live output");
+            let reason = NSString::from_str("Showing live output elsewhere, or duplicating");
             let token: Option<Retained<AnyObject>> =
                 msg_send![&*info, beginActivityWithOptions: NO_NAP, reason: &*reason];
             token.map(Activity)
