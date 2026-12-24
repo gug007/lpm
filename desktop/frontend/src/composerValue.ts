@@ -89,6 +89,7 @@ export function composerValueToText(value: ComposerValue): string {
 // attachment serializes to, and what parsing turns back into a chip.
 const ABS_PATH_RE = /(?<![^\s])\/\S+/g;
 const WIN_ABS_PATH_RE = /(?<![^\s])(?:\/|[A-Za-z]:[\\/]|\\\\)\S+/g;
+const absPathRe = (win: boolean) => (win ? WIN_ABS_PATH_RE : ABS_PATH_RE);
 
 // Reverse of composerValueToText: every standalone absolute image path becomes an
 // attachment token again, so an edited prompt shows its chips back. Any other
@@ -96,7 +97,7 @@ const WIN_ABS_PATH_RE = /(?<![^\s])(?:\/|[A-Za-z]:[\\/]|\\\\)\S+/g;
 // verbatim.
 export function textToPrompt(text: string, win = isWindows): ComposerValue {
   const images: ComposerImage[] = [];
-  const out = text.replace(win ? WIN_ABS_PATH_RE : ABS_PATH_RE, (path) => {
+  const out = text.replace(absPathRe(win), (path) => {
     if (!isImagePath(path)) return path;
     const token = images.length + 1;
     images.push({ token, path });
@@ -118,13 +119,13 @@ function flattenSeedText(text: string): string {
 // one flattened line; each standalone image path becomes its own space-padded
 // part, bare unless it needs quoting, so the agent lifts it into an image the
 // same way a manual composer send does, instead of it arriving as quoted text.
-// A stored path can hold no whitespace (ABS_PATH_RE ends at one), so the prompt
+// A stored path can hold no whitespace (absPathRe ends at one), so the prompt
 // field can't carry a screenshot's spaced path in the first place.
-export function promptTextToSeed(text: string): string | string[] | undefined {
+export function promptTextToSeed(text: string, win = isWindows): string | string[] | undefined {
   const parts: string[] = [];
   let last = 0;
   let hasImages = false;
-  for (const match of text.matchAll(ABS_PATH_RE)) {
+  for (const match of text.matchAll(absPathRe(win))) {
     const path = match[0];
     if (!isImagePath(path)) continue;
     hasImages = true;
