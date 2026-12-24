@@ -78,7 +78,13 @@ fn a_folder_is_shown_as_it_is_written() {
     ] {
         assert_eq!(shown(home, "path", cwd), want, "{cwd} with home {home:?}");
     }
-    assert_eq!(shown("/Users/ada", "folder", r"/srv/a\new"), r"a\new");
+    // Windows separates folders with the backslash; elsewhere it's part of a name.
+    let (cwd, want) = if cfg!(windows) {
+        (r"C:\srv\new", "new")
+    } else {
+        (r"/srv/a\new", r"a\new")
+    };
+    assert_eq!(shown("/Users/ada", "folder", cwd), want);
 }
 
 #[test]
