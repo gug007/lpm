@@ -46,26 +46,6 @@ final class ConversationPinTests: XCTestCase {
         XCTAssertEqual(placed.map(\.id), ["older", "a1"])
     }
 
-    func testShowsTheLastPinAboveTheTopOfTheScreen() {
-        let rows = ConversationRow.rows(items, live: false)
-        let placed = place(["p1", "a1", "a2"])
-        let shown = { (top: String?, above: Set<String>) in
-            PlacedPin.shown(placed, rows: rows, top: top, above: above)
-        }
-        XCTAssertEqual(shown("a2", []), 1)
-        XCTAssertEqual(shown("a2", ["a2"]), 2)
-        XCTAssertEqual(shown("a1", []), 0)
-        // At the first one, the last comes round again.
-        XCTAssertEqual(shown("p1", []), 2)
-        XCTAssertEqual(shown(nil, []), 2)
-        XCTAssertNil(PlacedPin.shown([], rows: rows, top: nil, above: []))
-    }
-
-    func testAPinNotLoadedYetIsAboveEverything() {
-        let rows = ConversationRow.rows(items, live: false)
-        XCTAssertEqual(PlacedPin.shown(place(["far", "a2"], more: true), rows: rows, top: "p1", above: []), 0)
-    }
-
     func testReadsPinsAndKeepsThemWhileAFrameSaysNothing() {
         let store = ConversationStore()
         let frame: ([String: Any]) -> ConversationUpdate = { extra in

@@ -54,6 +54,7 @@ pub fn sync_project_start(
     }
 
     let (project, root) = plan_local_copy(&remote_name)?;
+    make_folder(&root)?;
     let id = uuid::Uuid::new_v4().to_string();
     let (thread_app, thread_id) = (app.clone(), id.clone());
     std::thread::spawn(move || {
@@ -107,7 +108,7 @@ struct SetUp<'a> {
 fn set_up(app: &AppHandle, hub: &PeerClientHub, plan: &SetUp) -> Result<Done, String> {
     let (project, root, id) = (plan.project, plan.root, plan.id);
     progress(app, id, "creating", 0, 0);
-    create_repo(root)?;
+    init_repo(root)?;
     let twin = local_twin(plan.remote_name);
     crate::projects_crud::register_synced_project(
         project,
@@ -265,11 +266,14 @@ fn start_following(project: &str, root: &str, done: &Done) -> Result<(), String>
     })
 }
 
-fn create_repo(root: &Path) -> Result<(), String> {
-    if root.exists() {
-        return Err(format!("{} already exists", root.to_string_lossy()));
-    }
-    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+/// Fails when the folder is there already, as two first syncs of one project would
+/// plan the same name: the one that loses must not undo the other's.
+fn make_folder(root: &Path) -> Result<(), String> {
+    std::fs::create_dir(root)
+        .map_err(|e| format!("couldn't make the folder {}: {e}", root.to_string_lossy()))
+}
+
+fn init_repo(root: &Path) -> Result<(), String> {
     crate::git::git_out(&root.to_string_lossy(), &["init", "-q"])
         .map(|_| ())
         .map_err(|e| format!("could not create the folder's repository: {e}"))
@@ -415,7 +419,8 @@ mod tests {
         // What setting a folder up does before any transfer.
         let dest_dir = tempfile::tempdir().unwrap();
         let dest_path = dest_dir.path().join("synced");
-        create_repo(&dest_path).unwrap();
+        make_folder(&dest_path).unwrap();
+        init_repo(&dest_path).unwrap();
         let dest = dest_path.to_string_lossy().to_string();
         // Git for Windows defaults to autocrlf=true, which checks out CRLF.
         git_out(&dest, &["config", "core.autocrlf", "false"]).unwrap();
@@ -528,7 +533,7 @@ mod tests {
     #[test]
     fn creating_a_repo_refuses_a_folder_that_already_exists() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(create_repo(dir.path()).is_err());
+        assert!(make_folder(dir.path()).is_err());
     }
 
     #[test]

@@ -54,7 +54,7 @@ export function useTerminalRestart({
       }
       // The tab's agent and its finish stay with the tab, under its new terminal.
       if (newId) MovePaneStatus(projectName, oldId, newId).catch(() => {});
-      const run = newId ? await agentRelaunchCmd(projectName, cmd) : undefined;
+      const run = newId ? await agentRelaunchCmd(projectName, cmd, tab.startCmd) : undefined;
       if (newId && run) scheduleCmdInject(newId, run);
     },
     [projectName, treeRef, applyTree, scheduleCmdInject],

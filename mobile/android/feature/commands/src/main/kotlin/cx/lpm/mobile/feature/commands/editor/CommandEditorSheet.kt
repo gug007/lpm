@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.navigation.CommandEditorKey
 import cx.lpm.mobile.core.navigation.InteractiveDismissDisabled
@@ -36,17 +37,17 @@ fun CommandEditorSheet(
 ) {
     PresentationScope {
         val sheet = rememberModalSheetState()
-        var saving by remember { mutableStateOf(false) }
+        var held by remember { mutableStateOf(false) }
         ModalSheet(
             onDismissRequest = onDismiss,
             modifier = modifier,
             state = sheet,
-            dismissible = !saving
+            dismissible = !held
         ) {
             CommandEditor(
                 key = key,
                 onClose = { sheet.dismiss(onDismiss) },
-                onSaving = { saving = it }
+                onHold = { held = it }
             )
         }
     }
@@ -59,16 +60,16 @@ fun CommandEditorRoute(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var saving by remember { mutableStateOf(false) }
-    InteractiveDismissDisabled(saving)
-    CommandEditor(key, onClose = onDismiss, onSaving = { saving = it }, modifier = modifier)
+    var held by remember { mutableStateOf(false) }
+    InteractiveDismissDisabled(held)
+    CommandEditor(key, onClose = onDismiss, onHold = { held = it }, modifier = modifier)
 }
 
 @Composable
 private fun CommandEditor(
     key: CommandEditorKey,
     onClose: () -> Unit,
-    onSaving: (Boolean) -> Unit,
+    onHold: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CommandEditorViewModel =
         hiltViewModel<CommandEditorViewModel, CommandEditorViewModel.Factory>(
@@ -78,9 +79,11 @@ private fun CommandEditor(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val close by rememberUpdatedState(onClose)
-    val reportSaving by rememberUpdatedState(onSaving)
+    val reportHold by rememberUpdatedState(onHold)
+    val held = state.saving || state.unsaved
+    val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = onClose)
     WatchCommands(viewModel.watch)
-    LaunchedEffect(state.saving) { reportSaving(state.saving) }
+    LaunchedEffect(held) { reportHold(held) }
     LaunchedEffect(state.done) { if (state.done) close() }
     HapticEffect(state.feedback)
 
@@ -93,7 +96,7 @@ private fun CommandEditor(
                     R.string.command_editor_edit_title
                 }
             ),
-            onCancel = onClose,
+            onCancel = { guard(onClose) },
             confirmLabel = stringResource(R.string.command_editor_save),
             onConfirm = viewModel::save,
             confirmEnabled = state.canSave,

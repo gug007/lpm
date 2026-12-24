@@ -1,5 +1,6 @@
 import { useState, type ClipboardEvent, type RefObject } from "react";
 import { useAutoGrowTextarea } from "../../hooks/useAutoGrowTextarea";
+import { isImeComposing } from "../../imeComposing";
 import { enterHint } from "../../shortcutHints";
 import { PaperclipIcon, SendIcon } from "../icons";
 import { BTN_PRIMARY, ICON_ACTION } from "../ui/buttons";
@@ -22,7 +23,7 @@ interface NotesComposerProps {
   onRemovePending: (id: string) => void;
   onAddFiles: (files: FileList) => void;
   onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
-  // Sends the note; `sent` empties the field once it has landed.
+  // Sends the note; `sent` takes its text out of the field once it has landed.
   onSend: (text: string, sent: () => void) => void;
   placeholder: string;
   // No chat to write into yet.
@@ -50,7 +51,8 @@ export function NotesComposer({
   useAutoGrowTextarea(textareaRef, text, TEXTAREA_MAX_HEIGHT_PX);
   const canSend = ready && (text.trim().length > 0 || pending.length > 0);
   const send = () => {
-    if (canSend) onSend(text, () => setText(""));
+    // Typing goes on while a big attachment is on its way: only what was sent goes.
+    if (canSend) onSend(text, () => setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now)));
   };
 
   return (
@@ -81,6 +83,7 @@ export function NotesComposer({
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
+          if (isImeComposing(e)) return;
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             send();

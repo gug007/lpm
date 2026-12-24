@@ -16,15 +16,6 @@ const SCHEDULE_FIELDS: [&str; 9] = [
 ];
 const DAY_NAMES: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const NTH_WORDS: [&str; 5] = ["first", "second", "third", "fourth", "last"];
-const CRON_MACROS: [&str; 7] = [
-    "@yearly",
-    "@annually",
-    "@monthly",
-    "@weekly",
-    "@daily",
-    "@midnight",
-    "@hourly",
-];
 const MIN_GAP_SECS: u64 = 300;
 
 enum Days {
@@ -74,13 +65,8 @@ pub(super) fn validate_schedule(map: &Mapping, path: &str, report: &mut Report) 
     if !cron.is_empty() {
         if map.contains_key(Value::String("every".into())) || !ats.is_empty() || has_days {
             report.error(path, "a cron line replaces at, every and days; drop them");
-        } else if !cron.starts_with('@') && cron.split_whitespace().count() != 5 {
-            report.error(
-                &format!("{path}.cron"),
-                "expected five fields: minute hour day-of-month month day-of-week",
-            );
-        } else if cron.starts_with('@') && !CRON_MACROS.contains(&cron.to_lowercase().as_str()) {
-            report.error(&format!("{path}.cron"), "unknown cron shorthand");
+        } else if let Err(message) = crate::jobcronline::parse(cron, MIN_GAP_SECS) {
+            report.error(&format!("{path}.cron"), message);
         }
         return;
     }

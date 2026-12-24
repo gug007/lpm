@@ -139,8 +139,8 @@ struct AgentConversationView: View {
         let readsStart = list.loaded && list.error == nil && list.sending.isEmpty && !live
         let placed = PlacedPin.place(list.pins ?? [], in: shown.pinnable, more: list.more,
                                      since: list.items.lazy.compactMap(\.at).first)
-        // The pins' bar is beside the list, and the pinned prompt's line over it.
-        let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : ConversationPinsBar.room
+        // The prompt line is over the list, or beside it with pins on it.
+        let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : conversationRowGap
         let line = placed.isEmpty ? room : room + 1
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { $0.onItsWay && !$0.stay },
@@ -211,12 +211,15 @@ struct AgentConversationView: View {
         }
         .overlay(alignment: .top) {
             if placed.isEmpty {
-                ConversationPinnedPromptOver(rows: shown.viewed, top: top) { reveal = ConversationReveal($0) }
+                ConversationPinnedPromptOver(rows: shown.viewed, top: top, room: room, seesEnd: seesEnd) {
+                    reveal = .top(of: $0)
+                }
             }
         }
         .modifier(ConversationViewLayer(shown: shown, top: top, seesEnd: seesEnd,
                                         opened: $opened, shut: $shut, reveal: $reveal))
-        .modifier(ConversationPinsLayer(source: source, pins: list.pins, placed: placed, rows: shown.pinnable, top: top,
+        .modifier(ConversationPinsLayer(source: source, pins: list.pins, placed: placed, rows: shown.viewed, top: top,
+                                        seesEnd: seesEnd,
                                         opened: Binding { opened } set: { opened = $0; shut.subtract($0) },
                                         reveal: $reveal))
         .modifier(ConversationVideosLayer(source: source, list: list, onCompose: onCompose))

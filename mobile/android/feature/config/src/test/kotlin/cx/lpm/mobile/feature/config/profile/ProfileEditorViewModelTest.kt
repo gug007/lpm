@@ -31,6 +31,19 @@ class ProfileEditorViewModelTest {
         demoProject("storefront")?.profiles.orEmpty().associate { it.name to it.services }
 
     @Test
+    fun `a changed form asks before it closes, one put back as it was doesn't`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, null)
+        assertFalse(vm.uiState.value.unsaved)
+        vm.toggle("web")
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.unsaved)
+        vm.toggle("web")
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
     fun `a new profile saves its services in the project's order`() = runTest {
         val t = demoSession()
         val vm = editor(t, null)

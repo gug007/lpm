@@ -3,7 +3,7 @@
 // doesn't render as twenty-two empty ones. Pure, so the placement and
 // collapsing rules can be tested without a DOM.
 
-import { jobOccurrences, weekdayOf, type JobOccurrence } from "./jobsOccurrences";
+import { MAX_HOLD_SECS, jobOccurrences, weekdayOf, type JobOccurrence } from "./jobsOccurrences";
 import type { JobInfo, Weekday } from "./jobsFormat";
 
 type BoardJob = JobInfo & { project?: string };
@@ -58,15 +58,13 @@ export function startOfDay(date: Date): Date {
 
 // Monday, to match how lpm's calendar schedules name their days.
 export function startOfWeek(date: Date): Date {
-  const d = startOfDay(date);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
+  return addDays(date, -((date.getDay() + 6) % 7));
 }
 
+// The start of the day `days` from `date`'s, worked out afresh: where the clocks
+// skip midnight, a day begins at 01:00 and the ones around it don't.
 export function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 function sameDay(a: Date, b: Date): boolean {
@@ -237,6 +235,18 @@ export function untilLabel(at: number, now: number): string {
   return restHours === 0 ? `in ${days}d` : `in ${days}d ${restHours}h`;
 }
 
+// The most rows one job takes of the agenda, which is an hourly job's day.
+const MAX_AGENDA_ROWS = 25;
+
+// How far back a run still to come can belong to: the opening of its window, or
+// the set time it's being held back from.
+function lookBack(job: BoardJob): number {
+  const schedule = job.schedule;
+  if (schedule?.mode !== "calendar") return 0;
+  if (schedule.untilMinutes === undefined) return MAX_HOLD_SECS;
+  return Math.max(0, schedule.untilMinutes - schedule.atMinutes) * 60 + 3600;
+}
+
 // The runs due between now and `hours` from now, soonest first — the board
 // answers "this week", the agenda answers "what is about to happen".
 export function agendaAhead(
@@ -249,8 +259,11 @@ export function agendaAhead(
   const out: JobOccurrence[] = [];
   for (const job of jobs) {
     if (!isPlaceable(job) || !job.enabled) continue;
-    const { occurrences } = jobOccurrences(job, { from: now, to }, now, keyOf(job));
-    out.push(...occurrences.filter((o) => o.state === "due"));
+    const from = now - lookBack(job);
+    const { occurrences } = jobOccurrences(job, { from, to }, now, keyOf(job));
+    const due = occurrences.filter((o) => o.state === "due");
+    // One that runs every few minutes would bury every other job.
+    out.push(...(due.length > MAX_AGENDA_ROWS ? [{ ...due[0], count: due.length }] : due));
   }
   return out.sort(byTimeThenName);
 }

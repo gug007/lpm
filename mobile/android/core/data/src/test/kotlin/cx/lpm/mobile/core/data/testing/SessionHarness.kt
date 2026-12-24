@@ -89,8 +89,17 @@ class SessionHarness(test: TestScope) {
     val browser = FakeMacBrowser()
     val prober = FakeHostProber()
     val snapshotDir: File = Files.createTempDirectory("lpm-snapshots").toFile()
+    var onScreen = true
     val clients = LpmClientFactory(
-        ClientEnvironment(scope, clock, transport, NoTailnet, { credentials.phoneId }, Random(SEED))
+        ClientEnvironment(
+            scope,
+            clock,
+            transport,
+            NoTailnet,
+            { credentials.phoneId },
+            Random(SEED),
+            { onScreen }
+        )
     )
     val pushTokens = FakePushTokens()
     val opens = NotificationOpens()

@@ -1061,7 +1061,9 @@ mod tests {
         );
         assert_ne!(local_port_for(0, taken).unwrap(), taken);
         drop(held);
+        crate::readyprobe::wait_closed(taken);
         assert_eq!(local_port_for(taken, 9).unwrap(), taken);
+        crate::readyprobe::wait_closed(taken);
         assert_eq!(local_port_for(0, taken).unwrap(), taken);
     }
 

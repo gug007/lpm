@@ -11,6 +11,8 @@ struct CommandEditorSheet: View {
     let project: String
 
     @State private var draft: LpmCommandDraft
+    @State private var base: LpmCommandDraft
+    @State private var discarding = false
     @State private var saving = false
     @State private var error: String?
     @State private var confirmingDelete = false
@@ -18,6 +20,7 @@ struct CommandEditorSheet: View {
     init(project: String, draft: LpmCommandDraft) {
         self.project = project
         _draft = State(initialValue: draft)
+        _base = State(initialValue: draft)
     }
 
     private struct Place: Hashable {
@@ -28,6 +31,7 @@ struct CommandEditorSheet: View {
     private var store: LpmCommandsStore { model.lpmCommands }
     private var lists: LpmCommandLists? { store.lists[project] }
     private var isNew: Bool { draft.original == nil }
+    private var unsaved: Bool { draft != base }
 
     private var scopes: [LpmCommandScope] {
         lists?.scopes ?? (draft.scope == .project ? LpmCommandScope.allCases : [.global])
@@ -133,7 +137,7 @@ struct CommandEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
@@ -150,7 +154,7 @@ struct CommandEditorSheet: View {
             } message: {
                 Text("Its file is deleted.")
             }
-            .interactiveDismissDisabled(saving)
+            .keepsUnsaved(unsaved, busy: saving, asking: $discarding) { dismiss() }
             .onAppear { store.open(project) }
             .onDisappear { store.close(project) }
             // A project without its own list, or whose list can't be read, leaves
@@ -159,9 +163,15 @@ struct CommandEditorSheet: View {
                 if let scopes, !scopes.contains(draft.scope) {
                     draft.scope = .global
                     draft.folder = nil
+                    base.scope = .global
+                    base.folder = nil
                 }
             }
         }
+    }
+
+    private func cancel() {
+        if unsaved, !saving { discarding = true } else { dismiss() }
     }
 
     private func save() {

@@ -73,6 +73,8 @@ export function ConversationAsk({
   steps = NO_STEPS,
   late = false,
   question = null,
+  folded,
+  onFold,
   onAsking,
   onShowTerminal,
 }: {
@@ -84,6 +86,9 @@ export function ConversationAsk({
   late?: boolean;
   /** What the agent's last reply asks, when it waits at its own input. */
   question?: ClosingQuestion | null;
+  /** That question is folded to its line. */
+  folded?: boolean;
+  onFold?: (folded: boolean) => void;
   /** While `late`: whether there is a question shown. */
   onAsking?: (asking: boolean) => void;
   onShowTerminal: () => void;
@@ -213,6 +218,8 @@ export function ConversationAsk({
         agent={agent}
         since={since}
         question={question}
+        folded={folded}
+        onFold={onFold}
         onShowTerminal={onShowTerminal}
       />
     );

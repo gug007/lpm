@@ -7,12 +7,20 @@ import kotlinx.serialization.json.put
 sealed interface WireQueued {
     fun queued(): String = frame("queued")
 
-    fun queuePrompt(project: String, terminalId: String, text: String): String =
-        frame("queuePrompt") {
-            put("project", project)
-            put("terminalId", terminalId)
-            put("text", text)
-        }
+    /** [at] is since when one taken off to edit was queued, which is its place. */
+    fun queuePrompt(
+        project: String,
+        terminalId: String,
+        text: String,
+        todo: String? = null,
+        at: Long? = null
+    ): String = frame("queuePrompt") {
+        put("project", project)
+        put("terminalId", terminalId)
+        put("text", text)
+        if (todo != null) put("todo", todo)
+        if (at != null) put("at", at)
+    }
 
     /**
      * One kept while the Mac was away: `tabKey` finds its tab after a restart, and `id`

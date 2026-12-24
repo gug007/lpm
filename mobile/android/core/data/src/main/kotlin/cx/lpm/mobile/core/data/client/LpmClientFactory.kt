@@ -9,7 +9,8 @@ import kotlinx.coroutines.CoroutineScope
  * What every client runs on. `scope` must post to the main thread rather than run
  * inline (`Dispatchers.Main`, not `.immediate`): like `DispatchQueue.main.async`,
  * a frame is handled after the code that triggered it has returned. `phoneId` is
- * this install's id, read for each connection's first frame.
+ * this install's id, read for each connection's first frame; `onScreen` says whether
+ * the app is showing.
  */
 class ClientEnvironment(
     val scope: CoroutineScope,
@@ -17,11 +18,14 @@ class ClientEnvironment(
     val transport: SocketTransport,
     val tailnet: TailnetRouter,
     val phoneId: () -> String,
-    val random: Random = Random.Default
+    val random: Random = Random.Default,
+    val onScreen: () -> Boolean = { true }
 )
 
 /** Builds the session's clients: a paired Mac, a pairing, or the in-process demo. */
 class LpmClientFactory(private val env: ClientEnvironment) {
+    val onScreen: Boolean get() = env.onScreen()
+
     /**
      * `pinProvider` (reconnect) is read fresh on each TLS handshake, so a pin saved
      * after a first connect applies to the next; `expectedFingerprint` (QR pairing)

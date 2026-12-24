@@ -38,6 +38,12 @@ data class CodexAccounts(val accounts: List<CodexAccountInfo>) {
         return accounts.firstOrNull { it.id == id }?.name ?: "Removed account"
     }
 
+    /**
+     * Whether a project's own account is gone from the Mac, so its sessions start on the
+     * main login.
+     */
+    fun isRemoved(id: String?): Boolean = !id.isNullOrEmpty() && accounts.none { it.id == id }
+
     /** What a row says under an account's name. */
     fun detail(account: CodexAccountInfo, usage: String?): String? = account.detail(usage, ::label)
 

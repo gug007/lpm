@@ -1,0 +1,81 @@
+# A question whose row is scrolled out of the projects list docks at the end it went
+# past, to answer from there. It folds to one line, leads back to its row, and goes
+# once the row is back in view or the question is answered.
+appId: cx.lpm.mobile
+name: 252-ask-dock
+tags: [demo, projects, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+# The sample agent starts once its tab is open, and asks a few steps in.
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 120000
+- runFlow: subflows/back.yaml
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 10000
+- assertNotVisible: "Show storefront in the list"
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 500
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Show storefront in the list"
+    timeout: 5000
+- assertVisible: "Update the cart badge to match.*"
+- assertVisible: "Option 2: Not now"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-docked
+- tapOn: "Fold to one line"
+- extendedWaitUntil:
+    notVisible: "Option 2: Not now"
+    timeout: 5000
+- assertVisible: ".*needs you.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-folded
+- tapOn: ".*needs you.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 5000
+# Its row in the list: the dock lets go of it there.
+- tapOn: "Show storefront in the list"
+- extendedWaitUntil:
+    notVisible: "Show storefront in the list"
+    timeout: 5000
+- assertVisible: "Update the cart badge to match.*"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 3-in-the-list
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 500
+- swipe:
+    start: 50%, 80%
+    end: 50%, 20%
+    duration: 500
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 5000
+# The answers take taps a moment after they turn up.
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    notVisible: "Update the cart badge to match.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 4-answered

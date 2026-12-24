@@ -124,13 +124,14 @@ class ConversationStepLinesTest {
     @Test
     fun `leaves more room above the prompt that starts the next turn`() {
         val prompt = ConversationRow.Entry(ConversationItem("p", Kind.Prompt("Ship it", 0)))
-        assertEquals(28.dp, rowGapAbove(words, prompt))
-        assertEquals(28.dp, rowGapAbove(words, prompt, startsNew = true))
+        assertEquals(32.dp, rowGapAbove(words, prompt))
+        assertEquals(32.dp, rowGapAbove(words, prompt, startsNew = true))
         assertEquals(
             ROW_GAP,
             rowGapAbove(ConversationRow.Day(LocalDate.of(2026, 1, 2), "p"), prompt)
         )
         assertEquals(ROW_GAP, rowGapAbove(null, prompt))
+        assertEquals(ROW_GAP, rowGapAbove(prompt, words))
     }
 
     @Test

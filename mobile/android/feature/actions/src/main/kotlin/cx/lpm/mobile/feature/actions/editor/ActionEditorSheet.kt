@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
@@ -85,8 +86,10 @@ private fun ActionEditorContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving
+        dismissible = !state.saving && !state.unsaved
     ) {
+        val close = { sheet.dismiss(onDismiss) }
+        val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = close)
         LpmTopBar(
             title = stringResource(
                 if (state.editing) R.string.actions_editor_edit else R.string.actions_editor_add
@@ -96,7 +99,7 @@ private fun ActionEditorContent(
             leading = {
                 GlassCapsuleButton(
                     text = stringResource(R.string.cancel),
-                    onClick = { sheet.dismiss(onDismiss) }
+                    onClick = { guard(close) }
                 )
             },
             trailing = {

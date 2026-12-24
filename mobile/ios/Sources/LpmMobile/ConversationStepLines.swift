@@ -62,10 +62,10 @@ func opensNextTurn(_ above: ConversationRow?, _ row: ConversationRow) -> Bool {
 }
 
 /// The room above a row in the conversation's list; `startsNew` when the "New" divider
-/// is between them.
+/// is between them. A prompt sits with its own work, well clear of the turn before.
 func spaceAbove(_ above: ConversationRow?, _ row: ConversationRow, startsNew: Bool = false) -> CGFloat {
-    if case .fork = row, above != nil { return 28 }
-    if opensNextTurn(above, row) { return 28 }
+    if case .fork = row, above != nil { return 32 }
+    if opensNextTurn(above, row) { return 32 }
     return !startsNew && hugsWords(above, row) ? 2 : conversationRowGap
 }
 

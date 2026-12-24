@@ -422,6 +422,10 @@ pub(super) fn meter_append(
     format!("{compute}{body}")
 }
 
+/// Doubles the backslashes of a folder (`C:\new`), which the script's final
+/// `printf '%b'` would otherwise read as escapes. Works in a jq without regexes.
+const ESCAPE: &str = r#"split("\\") | join("\\\\")"#;
+
 // Branch with git status: dirty marker (✳) plus ahead/behind counts vs upstream.
 // Placeholders are substituted so we never fight `format!`'s brace escaping over
 // the many `${...}` shell expansions inside.
@@ -459,7 +463,7 @@ pub(super) fn segment_snippet(
             let o = open_seq(color, false);
             let label = segment_label_prefix(segment, "");
             format!(
-                "cwd=$(basename \"$(jqr '.cwd // \".\"')\")\n[ -n \"$cwd\" ] && append \"{o}{ic}{label}$cwd{c}\"\n",
+                "cwd=$(basename \"$(jqr '.cwd // \".\" | {ESCAPE}')\")\n[ -n \"$cwd\" ] && append \"{o}{ic}{label}$cwd{c}\"\n",
                 c = close_seq(&o)
             )
         }
@@ -467,7 +471,7 @@ pub(super) fn segment_snippet(
             let o = open_seq(color, false);
             let label = segment_label_prefix(segment, "");
             format!(
-                "cwd_full=$(jqr '.cwd // empty')\ncase \"$cwd_full\" in \"$HOME\"*) path=\"~${{cwd_full#$HOME}}\";; *) path=\"$cwd_full\";; esac\n[ -n \"$path\" ] && append \"{o}{ic}{label}$path{c}\"\n",
+                "path=$(jqr '.cwd // empty | {ESCAPE}')\n[ -n \"$HOME\" ] && case \"$path\" in \"$HOME\"|\"$HOME\"/*) path=\"~${{path#\"$HOME\"}}\";; esac\n[ -n \"$path\" ] && append \"{o}{ic}{label}$path{c}\"\n",
                 c = close_seq(&o)
             )
         }

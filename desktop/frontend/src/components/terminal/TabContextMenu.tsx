@@ -196,6 +196,8 @@ export function TabContextMenu({
         icon={<XIcon />}
         shortcut={chordLabel({ key: "w", meta: true })}
         destructive
+        disabled={pinned}
+        title={pinned ? "Unpin the tab to close it" : undefined}
         onClick={close(onCloseTab)}
       />
       <ContextMenuItem

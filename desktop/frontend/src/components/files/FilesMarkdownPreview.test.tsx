@@ -85,6 +85,38 @@ describe("FilesMarkdownPreview", () => {
     expect(onOpenFile).toHaveBeenCalledTimes(1);
   });
 
+  it("opens another file at the heading its link names, once", () => {
+    const seen: (string | null)[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      seen.push(this.textContent);
+    });
+    render("[Errors](api.md#error-codes)");
+    act(() => container.querySelector("a")!.click());
+    const show = (text: string, path: string) =>
+      act(() => {
+        root.render(
+          <FilesMarkdownPreview text={text} path={path} zoom={zoomAt(1)} projectRoot="/proj" onOpenFile={vi.fn()} />,
+        );
+      });
+    show("## Setup\n\n## Error codes", "docs/api.md");
+    expect(seen).toEqual(["Error codes"]);
+    show("## Setup\n\n## Error codes\n\nmore", "docs/api.md");
+    expect(seen).toHaveLength(1);
+  });
+
+  it("shows front matter as it is written, not as a heading", () => {
+    render("---\ntitle: Pricing\ntags: [a, b]\n---\n# Plans");
+    expect(container.querySelector("h2")).toBeNull();
+    expect(container.querySelector("hr")).toBeNull();
+    expect(container.querySelector("h1")?.textContent).toBe("Plans");
+    expect(container.textContent).toContain("title: Pricing");
+  });
+
+  it("keeps a document that only opens with a rule", () => {
+    render("---\nNotes from today\n\n---\nMore");
+    expect(container.querySelectorAll("hr").length).toBeGreaterThan(0);
+  });
+
   it("scrolls to the heading a link on the page names", () => {
     const onOpenFile = render("[Refunds](#refund-rules)\n\n## Setup\n\n## Refund rules");
     const seen: (string | null)[] = [];

@@ -123,6 +123,33 @@ it("takes a pasted reference", async () => {
   expect(value).toBe("op://Dev/Sentry/token");
 });
 
+const enter = (text: string, inputType: string) =>
+  act(async () => {
+    const el = document.querySelector<HTMLInputElement>('input[placeholder="value"]')!;
+    el.focus();
+    setInput.call(el, text);
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType }));
+  });
+
+it("lets a reference be typed to its end", async () => {
+  const reference = "op://Dev/Stripe/key";
+  await show("");
+  for (let end = 1; end <= reference.length; end++) await enter(reference.slice(0, end), "insertText");
+  expect(value).toBe(reference);
+  expect(backend.asked).toEqual([]);
+  expect(container.textContent).not.toContain("Dev › Stripe › key");
+
+  await act(async () => document.querySelector<HTMLInputElement>('input[placeholder="value"]')!.blur());
+  expect(container.textContent).toContain("Dev › Stripe › key");
+  expect(backend.asked).toEqual([[[reference], false]]);
+});
+
+it("reads a reference pasted into the field at once", async () => {
+  await show("");
+  await enter("op://Dev/Stripe/key", "insertFromPaste");
+  expect(container.textContent).toContain("Dev › Stripe › key");
+});
+
 it("never asks 1Password until told to", async () => {
   backend.states["op://Dev/Stripe/key"] = state("unknown");
   await show("op://Dev/Stripe/key");

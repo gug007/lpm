@@ -18,7 +18,7 @@ export interface ViewedFiles {
 }
 
 interface Known {
-  review: string;
+  from: string;
   marks: Record<string, FileMark>;
 }
 
@@ -36,9 +36,12 @@ export function useViewedFiles(
   head?: string,
 ): ViewedFiles {
   const reads = useFileReads(root);
-  const review = [root, mode, base, head ?? ""].join("\n");
-  const [known, setKnown] = useState<Known>({ review, marks: {} });
-  const marks = known.review === review ? known.marks : null;
+  const from = [root, mode, base].join("\n");
+  const review = [from, head ?? ""].join("\n");
+  // A turn still going moves its head on at every edit: what is known stands
+  // until the new head is read, so the ticks don't come and go.
+  const [known, setKnown] = useState<Known>({ from, marks: {} });
+  const marks = known.from === from ? known.marks : null;
   const ticked = useMemo(() => files.filter((f) => reads[f.path]), [files, reads]);
   const latest = useRef({ files, review, marks });
   latest.current = { files, review, marks };
@@ -48,8 +51,8 @@ export function useViewedFiles(
 
   const note = useCallback(
     (next: Record<string, FileMark>) =>
-      setKnown((prev) => ({ review, marks: prev.review === review ? { ...prev.marks, ...next } : next })),
-    [review],
+      setKnown((prev) => ({ from, marks: prev.from === from ? { ...prev.marks, ...next } : next })),
+    [from],
   );
 
   const read = useCallback(

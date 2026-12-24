@@ -26,7 +26,7 @@ class ProjectRowActions(
     val open: (Project) -> Unit = {},
     val start: (Project, profile: String) -> Unit = { _, _ -> },
     val pickStatus: (Project, WorkStatusChoice?) -> Unit = { _, _ -> },
-    val move: (Project, folder: String?) -> Unit = { _, _ -> },
+    val move: (Project, folder: ProjectFolder?) -> Unit = { _, _ -> },
     val newFolderFor: (Project) -> Unit = {},
     val duplicate: (Project) -> Unit = {},
     /** Null leaves About… out: the Mac can't keep one. */
@@ -117,7 +117,7 @@ fun ProjectRowMenu(
             ) {
                 folders.filter { it.id != folderId }.forEach { folder ->
                     ContextMenuItem(title = folder.name, onClick = {
-                        actions.move(project, folder.name)
+                        actions.move(project, folder)
                     })
                 }
                 ContextMenuItem(

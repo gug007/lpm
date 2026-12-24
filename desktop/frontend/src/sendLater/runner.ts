@@ -8,14 +8,17 @@ import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
 import { onStatusEntriesChange, projectStatusEntries } from "../projectStatusEntries";
 import { useAppStore } from "../store/app";
 import { recordMessage } from "../store/messageHistory";
-import { markPromptSent, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import { isWhenDone, markPromptSent, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
 import { sendToTerminal, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
+import { todoSentIn } from "../todoTab";
 import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
-import { afterReadiness, foregroundKind, readiness, stoppedOnProblem } from "./readiness";
+import { afterReadiness, foregroundKind, readiness } from "./readiness";
+import { watchQueuedTodos } from "./queuedTodos";
 import { createClosedTabReconciler } from "./reconcile";
 import { createSentLog } from "./sentLog";
+import { createStoppedLog } from "./stoppedLog";
 
 // A terminal that refuses a prompt (a paste still going in, a session that
 // ended) is tried again after this, doubling each time up to the cap.
@@ -64,6 +67,7 @@ export function startSendLaterRunner(): () => void {
   // Typed in already, waiting for the schedule to drop them: never typed again.
   const sent = new Set<string>();
   const sentLog = createSentLog();
+  const stoppedLog = createStoppedLog();
   // Refused by its terminal: tried again after a growing pause.
   const retryAfter = new Map<string, number>();
   // Not ready yet: left alone until its time to look again, or until its
@@ -110,6 +114,12 @@ export function startSendLaterRunner(): () => void {
     markPromptSent(id).catch(() => window.setTimeout(() => void markPromptSent(id).catch(() => {}), 5_000));
   };
 
+  const noteProblems = (item: ScheduledPrompt) => {
+    const target = findTarget(item);
+    if (target) stoppedLog.note(item.projectName, item.historyKey, paneAgentOf(item.projectName, target.id));
+    if (item.after) stoppedLog.note(item.after.projectName, item.after.historyKey, watchedOf(item).agent);
+  };
+
   const attempt = async (item: ScheduledPrompt, target: TerminalTargetInfo) => {
     inFlight.add(item.id);
     busyTerminals.add(item.historyKey);
@@ -117,6 +127,7 @@ export function startSendLaterRunner(): () => void {
       const foreground = foregroundKind(await TerminalForegroundCommand(target.id).catch(() => ""));
       const due = current(item.id);
       if (!due || due.state !== "due") return;
+      if (isWhenDone(due)) noteProblems(due);
       if (due.after && !due.force) {
         const watched = watchedOf(due);
         const busy = watched.agent?.state === "working" || watched.agent?.state === "needs-you";
@@ -127,6 +138,7 @@ export function startSendLaterRunner(): () => void {
           open: watched.tab !== null,
           agent: watched.agent,
           sawBusy: sawBusy.has(due.id),
+          stoppedOnProblem: stoppedLog.stoppedSince(due.after.historyKey, due.createdAt),
         });
         if (!after.ready) {
           setHold(due.id, after.hold);
@@ -146,7 +158,7 @@ export function startSendLaterRunner(): () => void {
         switchingModel: isSwitchingModel(target.id),
         panelOpen: openPanelEsc(target.id, due.agent) !== null,
         lastSentAt: sentLog.sentAt(due.historyKey),
-        stoppedOnProblem: stoppedOnProblem(due, agent),
+        stoppedOnProblem: isWhenDone(due) && stoppedLog.stoppedSince(due.historyKey, due.createdAt),
       });
       if (!verdict.ready) {
         setHold(due.id, verdict.hold);
@@ -166,6 +178,7 @@ export function startSendLaterRunner(): () => void {
       }
       notePromptOrigin(still.projectName, target.id, payload, "later", still.kind);
       sent.add(still.id);
+      if (still.todoId) todoSentIn(still.todoId, still.projectName, target.id, still.agent);
       failures.delete(still.id);
       setHold(still.id, null);
       sentLog.sent(still.projectName, still.historyKey, Date.now(), agent?.state);
@@ -194,10 +207,13 @@ export function startSendLaterRunner(): () => void {
     const live = new Set(items.map((i) => i.id));
     for (const id of sent) if (!live.has(id)) sent.delete(id);
     for (const id of sawBusy) if (!live.has(id)) sawBusy.delete(id);
-    sentLog.look((projectName, historyKey) => {
+    const agentOf = (projectName: string, historyKey: string) => {
       const tab = findTab(projectName, historyKey);
-      return tab ? paneAgentOf(projectName, tab.id)?.state : undefined;
-    });
+      return tab ? paneAgentOf(projectName, tab.id) : undefined;
+    };
+    sentLog.look((projectName, historyKey) => agentOf(projectName, historyKey)?.state);
+    stoppedLog.look(agentOf);
+    for (const item of items) if (item.state === "due" && isWhenDone(item)) noteProblems(item);
     let soonest = reconcile(items, now);
     for (const item of items) {
       if (item.state !== "due" || sent.has(item.id) || inFlight.has(item.id)) continue;
@@ -240,6 +256,7 @@ export function startSendLaterRunner(): () => void {
 
   const stops = [
     enableCloseout(),
+    watchQueuedTodos(),
     useSendLater.subscribe((s, prev) => {
       if (s.items === prev.items && s.loaded === prev.loaded && s.sender === prev.sender) return;
       if (!greeted) greet();

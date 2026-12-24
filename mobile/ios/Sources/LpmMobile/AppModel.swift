@@ -125,6 +125,7 @@ final class AppModel {
     // Mac" and drives the root gate to the pairing screen.
     var macs: [MacRecord] = []
     var activeMacId: UUID?
+    var savedMacs = SavedMacs.unread
     // Drives the "Add a Mac" pairing sheet over the projects list. Cleared once a
     // pairing succeeds (the new Mac becomes active) or the user cancels.
     var addingMac = false
@@ -619,9 +620,7 @@ final class AppModel {
 
     func bootstrap() {
         link.network.start()
-        MacStore.migrateLegacyIfNeeded()
-        macs = MacStore.loadRecords()
-        activeMacId = MacStore.loadActiveId() ?? macs.first?.localId
+        guard readMacs() else { return }
         pruneWidgets()
         restoreSnapshot()
         MacUnpair.retryPending()
@@ -654,8 +653,8 @@ final class AppModel {
 
     func persistMacs() {
         guard !demoMode, !isVisit else { return } // demo state is in-memory only
-        MacStore.saveRecords(macs)
-        MacStore.saveActiveId(activeMacId)
+        guard savedMacs == .read else { return } // never over a list not read yet
+        MacStore.save(.init(macs: macs, active: activeMacId))
         syncMachineFeeds()
     }
 
@@ -1059,8 +1058,7 @@ final class AppModel {
         if case .ready = connection { noteLeavingActiveMac() }
         resetSessionState()
         activeMacId = record.localId
-        MacStore.saveActiveId(activeMacId)
-        syncMachineFeeds()
+        persistMacs()
         restoreSnapshot()
         link.reach[record.localId] = nil
         link.refreshReach(force: true)
@@ -1137,8 +1135,8 @@ final class AppModel {
         // the active Mac, and only `demoMode` keeps the demo Mac off disk.
         resetSessionState()
         demoMode = false
-        macs = MacStore.loadRecords()
-        activeMacId = MacStore.loadActiveId() ?? macs.first?.localId
+        (macs, activeMacId, savedMacs) = ([], nil, .unread)
+        guard readMacs() else { return }
         pruneWidgets()
         restoreSnapshot()
         if let cred = activeCredential() { connectBest(credential: cred) }
@@ -1971,8 +1969,7 @@ final class AppModel {
     }
 
     // Sidebar folder management. Each op writes the Mac's groups.json + settings and
-    // replies the updated layout (applied in onSidebarMutation); folders are matched
-    // by name, so create/rename/delete/move all key off the folder's display name.
+    // replies the updated layout (applied in onSidebarMutation).
     func createFolder(name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1981,13 +1978,16 @@ final class AppModel {
     func renameFolder(_ folder: ProjectFolder, newName: String) {
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != folder.name else { return }
-        client?.sidebarRenameFolder(name: folder.name, newName: trimmed)
+        client?.sidebarRenameFolder(id: folder.id, name: folder.name, newName: trimmed)
     }
-    func deleteFolder(_ folder: ProjectFolder) { client?.sidebarDeleteFolder(name: folder.name) }
-    /// Move a project into `folder` (created if it doesn't exist), or to the top
-    /// level when `folder` is nil.
-    func moveProject(_ project: Project, toFolder folder: String?) {
-        client?.sidebarMoveProject(project: project.name, folder: folder)
+    func deleteFolder(_ folder: ProjectFolder) { client?.sidebarDeleteFolder(id: folder.id, name: folder.name) }
+    /// Move a project into a folder, or to the top level when `folder` is nil.
+    func moveProject(_ project: Project, to folder: ProjectFolder?) {
+        client?.sidebarMoveProject(project: project.name, folder: folder?.name, folderId: folder?.id)
+    }
+    /// Move a project into the folder named `name`, created if there's none.
+    func moveProject(_ project: Project, toFolderNamed name: String) {
+        client?.sidebarMoveProject(project: project.name, folder: name, folderId: nil)
     }
 
     /// Start/stop one service. Mirrors markRunPending: the row spins until the

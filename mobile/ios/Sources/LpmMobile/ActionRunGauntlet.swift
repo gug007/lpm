@@ -8,6 +8,8 @@ struct ActionRunGauntlet {
     fileprivate var initial: [String: String] = [:]
     fileprivate var confirming: Confirming?
 
+    var asksInputs: Bool { inputsFor != nil }
+
     fileprivate struct Confirming {
         let action: Action
         let values: [String: String]

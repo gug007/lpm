@@ -144,7 +144,7 @@ private func automationAgentName(_ agent: String) -> String {
 /// "6 hours" / "30 minutes" / "2 days" — a gap sized to the unit it reads best in.
 private func intervalParts(_ secs: Int) -> (value: Int, unit: String) {
     if secs > 0, secs % 86400 == 0 { return (secs / 86400, "day") }
-    if secs > 0, secs < 3600 { return (max(1, secs / 60), "minute") }
+    if secs > 0, secs % 3600 != 0 { return (max(1, secs / 60), "minute") }
     return (max(1, secs / 3600), "hour")
 }
 
@@ -324,7 +324,7 @@ func automationStatusText(_ job: AutomationJob) -> String {
     if job.running { return "Running" }
     if !job.enabled { return "Off · \(automationScheduleText(job))" }
     if automationLastRunFailed(job) { return automationFailureText(job) }
-    if let next = job.nextFireAt { return "\(automationScheduleText(job)) · \(automationDateText(next))" }
+    if let next = job.nextFireAt { return "\(automationScheduleText(job)) · \(automationNextRunText(next))" }
     return automationScheduleText(job)
 }
 
@@ -405,6 +405,12 @@ func automationFirstLine(_ text: String) -> String? {
 
 func automationDateText(_ seconds: Int) -> String {
     Date(timeIntervalSince1970: TimeInterval(seconds)).formatted(.relative(presentation: .named))
+}
+
+/// When a job runs next. One whose time has come but that hasn't started yet, held
+/// back or waiting its turn, runs in a moment.
+func automationNextRunText(_ seconds: Int, now: Date = Date()) -> String {
+    TimeInterval(seconds) <= now.timeIntervalSince1970 ? "in a moment" : automationDateText(seconds)
 }
 
 /// "Today at 10:00" / "Mon at 10:00" / "Jul 24 at 10:00" — the clock time, on the

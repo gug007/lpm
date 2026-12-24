@@ -35,7 +35,7 @@ internal fun StatsSummaryTiles(stats: AgentStats, days: Int, modifier: Modifier 
     val cache = cacheShare(totals)
     val reasoning = reasoningShare(totals)
     val cost = estimateTotalCost(stats.models)
-    val modelCount = distinctModelCount(stats.recentSessions)
+    val modelCount = distinctModelCount(stats.models)
     val projectCount = stats.projects.size
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TileSpacing)) {
         TileRow(

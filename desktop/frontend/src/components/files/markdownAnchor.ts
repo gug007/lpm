@@ -29,6 +29,20 @@ export function findAnchor(page: HTMLElement, id: string): Element | null {
   );
 }
 
+let opening: { file: string; href: string } | null = null;
+
+// A link to a heading in another file: the page scrolls there once it opens.
+export function rememberAnchor(file: string, href: string): void {
+  opening = href.includes("#") ? { file, href } : null;
+}
+
+export function followRememberedAnchor(page: HTMLElement, file: string): void {
+  if (opening?.file !== file) return;
+  const { href } = opening;
+  opening = null;
+  findAnchor(page, decode(href.slice(href.indexOf("#") + 1)))?.scrollIntoView({ block: "start" });
+}
+
 // Follows a link within the page; `#` and `#top` lead back to its start.
 export function scrollToAnchor(page: HTMLElement, href: string): void {
   const id = decode(href.slice(href.indexOf("#") + 1));

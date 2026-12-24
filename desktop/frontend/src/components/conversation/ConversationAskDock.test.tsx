@@ -94,6 +94,26 @@ describe("ConversationAskDock", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("folds a reply's question to a line and back, also once the agent waits on it", () => {
+    const labelled = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
+    show({ question: push });
+    act(() => labelled("Fold the question").click());
+    expect(container.textContent).toBe("Push it?");
+    show({ question: push, reads: true, since: Date.now() });
+    expect(container.textContent).toContain("Push it?");
+    expect(container.textContent).toContain("waiting");
+    expect(container.textContent).not.toContain("Yes");
+    act(() => labelled("Show Claude's question: Push it?").click());
+    expect(container.textContent).toContain("Yes");
+  });
+
+  it("asks the next question unfolded", () => {
+    show({ question: push });
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Fold the question"]')!.click());
+    show({ question: { question: "Should I open a PR?", options: ["Yes", "No"] } });
+    expect(container.textContent).toContain("Yes");
+  });
+
   it("gives way to an agent's own chat, keeping its place", () => {
     show({ question: push, hidden: true });
     expect(container.firstElementChild?.className).toBe("hidden");

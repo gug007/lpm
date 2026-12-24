@@ -82,6 +82,7 @@ mod issue_start;
 mod issues;
 mod env_secrets;
 mod last_turn;
+mod listener;
 mod live;
 mod mac_alert;
 mod mcp_text;
@@ -569,6 +570,8 @@ struct HubInner {
     generation: AtomicU64, // bumped on every (re)start to retire old accept/conn threads
     enabled: AtomicBool,   // mirror of config.enabled, checked on the pty flush hot path
     running: AtomicBool,   // a listener is currently bound
+    // The port the listener was last started on, None while the server is off.
+    applied: Mutex<Option<u16>>,
 }
 
 /// An outstanding approve-on-Mac pairing request. The connection thread owns the
@@ -931,6 +934,16 @@ impl RemoteHub {
             .is_some_and(|r| r.modes.focus_reports())
     }
 
+    /// Whether a phone's app is showing; one that isn't still gets alerts.
+    fn set_on_screen(&self, device_id: &str, on_screen: bool) {
+        let mut away = self.inner.away.lock().unwrap();
+        if on_screen {
+            away.remove(device_id);
+        } else {
+            away.insert(device_id.to_string());
+        }
+    }
+
     /// A paired device's friendly name (for the "Active on <name>" placeholder),
     /// falling back to a generic label.
     fn device_name(&self, id: &str) -> String {
@@ -1187,10 +1200,16 @@ fn listen_failure_message(port: u16, err: Option<&std::io::Error>) -> String {
     }
 }
 
-/// (Re)start or stop the listener to match the current config. Bumping the
-/// generation retires any previous accept loop and connection threads.
+/// (Re)start or stop the listener to match the current config, leaving one that
+/// already does alone. Bumping the generation retires any previous accept loop and
+/// connection threads.
 fn apply(hub: &RemoteHub, app: &AppHandle) {
     let cfg = hub.config();
+    if !listener::needs_start(hub, &cfg) {
+        sync_keep_awake(hub);
+        emit_server_changed(hub, app);
+        return;
+    }
     if !cfg.enabled {
         farewell(hub, "off");
     }
@@ -1436,7 +1455,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
             return;
         }
     };
-    let device_id = match outcome {
+    let (device_id, on_screen) = match outcome {
         Some(outcome) => {
             if outcome.is_new_pairing() {
                 crate::dailyping::step(crate::dailyping::Step::Phone);
@@ -1444,7 +1463,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
                 // device list instead of waiting for the pane to remount.
                 let _ = app.emit("remote-devices-changed", ());
             }
-            outcome.into_device_id()
+            outcome.into_device()
         }
         None => {
             let _ = ws.close(None);
@@ -1469,6 +1488,8 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
     let subs = Arc::new(Mutex::new(HashSet::new()));
     let away = Arc::new(away::Away::default());
     let conn_id = hub.inner.next_id.fetch_add(1, Ordering::SeqCst) + 1;
+    // Before it counts as connected, so no alert is held back for an app that's away.
+    hub.set_on_screen(&device_id, on_screen);
     hub.inner.clients.lock().unwrap().insert(
         conn_id,
         Client {
@@ -1481,8 +1502,6 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
         },
     );
     hub.inner.withdrawals.connected(&device_id);
-    // A fresh connection counts as on screen until the app says otherwise.
-    hub.inner.away.lock().unwrap().remove(&device_id);
     note_presence(&hub, &app, &device_id, route);
     let _ = ws.get_ref().tcp().set_write_timeout(Some(WRITE_TIMEOUT));
 
@@ -1684,7 +1703,7 @@ fn note_presence(hub: &RemoteHub, app: &AppHandle, device_id: &str, route: Route
 
 enum AuthOutcome {
     Paired(String),
-    Resumed(String),
+    Resumed { id: String, on_screen: bool },
 }
 
 impl AuthOutcome {
@@ -1692,9 +1711,11 @@ impl AuthOutcome {
         matches!(self, AuthOutcome::Paired(_))
     }
 
-    fn into_device_id(self) -> String {
+    /// The device, and whether its app is on screen: it is unless the sign-in says not.
+    fn into_device(self) -> (String, bool) {
         match self {
-            AuthOutcome::Paired(id) | AuthOutcome::Resumed(id) => id,
+            AuthOutcome::Paired(id) => (id, true),
+            AuthOutcome::Resumed { id, on_screen } => (id, on_screen),
         }
     }
 }
@@ -1811,7 +1832,10 @@ fn authenticate(ws: &mut ClientWs, hub: &RemoteHub) -> FirstFrame {
                 let _ = ws.send(Message::text(
                     crate::wakeonlan::with_wake(hello(hub, json!({ "t": "ready" }))).to_string(),
                 ));
-                FirstFrame::Done(Some(AuthOutcome::Resumed(id.to_string())))
+                FirstFrame::Done(Some(AuthOutcome::Resumed {
+                    id: id.to_string(),
+                    on_screen: v.get("active").and_then(Value::as_bool).unwrap_or(true),
+                }))
             } else {
                 let _ = ws.send(Message::text(auth_refusal(hub, id, &phone_id_of(&v))));
                 FirstFrame::Done(None)
@@ -2700,14 +2724,10 @@ fn handle_msg(
         "ping" => send(ws, json!({ "t": "pong" }))?,
         "presence" => {
             let active = v.get("active").and_then(Value::as_bool).unwrap_or(true);
-            let mut devices_away = hub.inner.away.lock().unwrap();
+            hub.set_on_screen(device_id, active);
             if active {
-                devices_away.remove(device_id);
-                drop(devices_away);
                 away::come_back(hub, away, subs, out);
             } else {
-                devices_away.insert(device_id.to_string());
-                drop(devices_away);
                 if away::may_hold(&v) {
                     away.leave();
                 }
@@ -2766,14 +2786,17 @@ fn handle_msg(
                     sidebar_create_folder(&str_field("name").unwrap_or_default())
                 }
                 "sidebarRenameFolder" => sidebar_rename_folder(
+                    str_field("id").as_deref(),
                     &str_field("name").unwrap_or_default(),
                     &str_field("newName").unwrap_or_default(),
                 ),
-                "sidebarDeleteFolder" => {
-                    sidebar_delete_folder(&str_field("name").unwrap_or_default())
-                }
+                "sidebarDeleteFolder" => sidebar_delete_folder(
+                    str_field("id").as_deref(),
+                    &str_field("name").unwrap_or_default(),
+                ),
                 _ => sidebar_move_project(
                     &str_field("project").unwrap_or_default(),
+                    str_field("folderId").as_deref(),
                     str_field("folder").as_deref(),
                 ),
             };
@@ -5530,8 +5553,19 @@ fn sidebar_create_folder(name: &str) -> Result<(), String> {
     persist_sidebar_layout(order, wrap)
 }
 
-/// Rename a folder matched by its current name (mirrors renameGroup).
-fn sidebar_rename_folder(name: &str, new_name: &str) -> Result<(), String> {
+/// The folder a phone means: by id, as two can share a name, or by its name when
+/// an older phone sends only that.
+fn group_index(groups: &[Value], id: Option<&str>, name: &str) -> Option<usize> {
+    match id {
+        Some(id) => groups
+            .iter()
+            .position(|g| g.get("id").and_then(Value::as_str) == Some(id)),
+        None => group_index_by_name(groups, name),
+    }
+}
+
+/// Rename a folder (mirrors renameGroup).
+fn sidebar_rename_folder(id: Option<&str>, name: &str, new_name: &str) -> Result<(), String> {
     let new_name = new_name.trim();
     if new_name.is_empty() {
         return Err("Folder name required.".into());
@@ -5541,7 +5575,7 @@ fn sidebar_rename_folder(name: &str, new_name: &str) -> Result<(), String> {
         .get_mut("groups")
         .and_then(Value::as_array_mut)
         .ok_or("groups.json malformed")?;
-    let idx = group_index_by_name(groups, name).ok_or("Folder not found.")?;
+    let idx = group_index(groups, id, name).ok_or("Folder not found.")?;
     if let Some(m) = groups[idx].as_object_mut() {
         m.insert("name".into(), json!(new_name));
     }
@@ -5550,13 +5584,13 @@ fn sidebar_rename_folder(name: &str, new_name: &str) -> Result<(), String> {
 
 /// Delete a folder; its members spill back into the top-level order at the
 /// folder's former slot, then the folder is dropped (mirrors removeGroup).
-fn sidebar_delete_folder(name: &str) -> Result<(), String> {
+fn sidebar_delete_folder(id: Option<&str>, name: &str) -> Result<(), String> {
     let (mut order, mut wrap) = load_sidebar_layout()?;
     let groups = wrap
         .get_mut("groups")
         .and_then(Value::as_array_mut)
         .ok_or("groups.json malformed")?;
-    let idx = group_index_by_name(groups, name).ok_or("Folder not found.")?;
+    let idx = group_index(groups, id, name).ok_or("Folder not found.")?;
     let id = groups[idx]
         .get("id")
         .and_then(Value::as_str)
@@ -5584,7 +5618,11 @@ fn sidebar_delete_folder(name: &str) -> Result<(), String> {
 /// Move a project into a folder (matched by name, created if absent) or, when
 /// `folder` is None, back out to the top level. Detaches from its current slot
 /// first (mirrors moveIntoGroup / moveOutOfGroup).
-fn sidebar_move_project(project: &str, folder: Option<&str>) -> Result<(), String> {
+fn sidebar_move_project(
+    project: &str,
+    folder_id: Option<&str>,
+    folder: Option<&str>,
+) -> Result<(), String> {
     if project.trim().is_empty() {
         return Err("Project required.".into());
     }
@@ -5603,7 +5641,7 @@ fn sidebar_move_project(project: &str, folder: Option<&str>) -> Result<(), Strin
 
     match folder.map(str::trim).filter(|f| !f.is_empty()) {
         Some(folder_name) => {
-            let idx = match group_index_by_name(groups, folder_name) {
+            let idx = match group_index(groups, folder_id, folder_name) {
                 Some(i) => i,
                 None => {
                     let id = uuid::Uuid::new_v4().to_string();
@@ -6532,6 +6570,18 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     });
 }
 
+/// What a `job-status` is to a phone. The app passes over a run that has only
+/// started, but a phone can ask to hear of it.
+fn automation_result(payload: &Value) -> &str {
+    if payload.get("started").and_then(Value::as_bool) == Some(true) {
+        return "found-work";
+    }
+    payload
+        .get("result")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 /// `ask` is the automation's question when a press or a few words on the
 /// notification can answer it (`ask_alert`).
 fn push_automation_notification(
@@ -6791,10 +6841,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
             .get("jobId")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let result = payload
-            .get("result")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let result = automation_result(&payload);
         let label = payload
             .get("label")
             .and_then(Value::as_str)
@@ -7433,6 +7480,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_folder_is_the_one_with_the_id_when_two_share_a_name() {
+        let groups = [
+            json!({ "id": "a", "name": "New Folder" }),
+            json!({ "id": "b", "name": "New Folder" }),
+        ];
+        assert_eq!(group_index(&groups, Some("b"), "New Folder"), Some(1));
+        assert_eq!(group_index(&groups, Some("gone"), "New Folder"), None);
+        assert_eq!(group_index(&groups, None, "new folder"), Some(0));
+    }
+
+    #[test]
     fn phones_get_no_label_images_at_any_depth() {
         let mut project = json!({
             "actions": [{
@@ -7527,8 +7585,10 @@ mod tests {
         let hub = RemoteHub::default();
         let _a = attach_client(&hub, "a");
         let _b = attach_client(&hub, "b");
-        hub.inner.away.lock().unwrap().insert("b".into());
+        hub.set_on_screen("b", false);
         assert_eq!(on_screen_devices(&hub), HashSet::from(["a".to_string()]));
+        hub.set_on_screen("b", true);
+        assert_eq!(on_screen_devices(&hub).len(), 2);
     }
 
     #[test]
@@ -7673,6 +7733,10 @@ mod tests {
     /// Drive `authenticate` over a real websocket with one first frame and hand
     /// back the reply the phone would see.
     fn first_frame_reply(hub: &RemoteHub, frame: Value) -> Value {
+        first_frame(hub, frame).1
+    }
+
+    fn first_frame(hub: &RemoteHub, frame: Value) -> (FirstFrame, Value) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let hub = hub.clone();
@@ -7685,8 +7749,27 @@ mod tests {
         let (mut c, _) = tungstenite::client(format!("ws://{addr}/"), tcp).expect("client connect");
         c.send(Message::text(frame.to_string())).unwrap();
         let reply = c.read().expect("no reply frame");
-        let _ = server.join();
-        serde_json::from_str(reply.to_text().unwrap()).unwrap()
+        let first = server.join().unwrap();
+        (first, serde_json::from_str(reply.to_text().unwrap()).unwrap())
+    }
+
+    // Answering from a notification opens a connection while the app is away: were
+    // it taken for the open app, even briefly, the agent's next alert would be lost.
+    #[test]
+    fn a_sign_in_says_whether_the_app_is_on_screen() {
+        let _cfg = TestConfig::new();
+        let hub = loaded_hub();
+        let (id, token) = mint_device_persisted(&hub, "phone", None, "").expect("mint");
+        let auth = json!({ "t": "auth", "deviceId": id, "token": token });
+        let mut away = auth.clone();
+        away["active"] = json!(false);
+        for (frame, on_screen) in [(auth, true), (away, false)] {
+            let (first, _) = first_frame(&hub, frame);
+            let FirstFrame::Done(Some(outcome)) = first else {
+                panic!("the phone is signed in");
+            };
+            assert_eq!(outcome.into_device(), (id.clone(), on_screen));
+        }
     }
 
     #[test]
@@ -8569,6 +8652,24 @@ mod tests {
         let (data, off) = hub.ring_seed("t1");
         assert_eq!(data, "tail");
         assert_eq!(off, 18 + SEED_CAP as u64 + 5);
+    }
+
+    // An agent turns bracketed paste on once, as it starts. A phone that opens the
+    // tab later must still learn of it: without it, it types a prompt and its Enter
+    // as one piece, which the agent takes as pasted text and never submits.
+    #[test]
+    fn a_seed_restores_modes_set_before_its_tail() {
+        let hub = RemoteHub::default();
+        hub.ring_push("t1", "\x1b[?2004h", (80, 24));
+        hub.ring_push("t1", &"y".repeat(RING_CAP), (80, 24));
+        hub.ring_push("t1", "\ntail", (80, 24));
+        let (data, off) = hub.ring_seed("t1");
+        assert_eq!(data, "\x1b[?2004htail");
+        assert_eq!(
+            off,
+            8 + RING_CAP as u64 + 5,
+            "the restored modes aren't output"
+        );
     }
 
     #[test]
@@ -9461,6 +9562,18 @@ mod tests {
         // All disabled -> nothing survives (such a device is dropped upstream).
         let none = dev(false, false, false);
         assert!(!jobs.iter().any(|s| none.wants(s)));
+    }
+
+    #[test]
+    fn a_run_that_only_started_reaches_a_phone_that_asked() {
+        let status = |v: Value| automation_result(&v).to_string();
+        assert_eq!(
+            status(json!({ "result": "running", "started": true })),
+            "found-work"
+        );
+        assert_eq!(status(json!({ "result": "running" })), "running");
+        assert_eq!(status(json!({ "result": "completed" })), "completed");
+        assert_eq!(status(json!({ "project": "shop" })), "");
     }
 
     #[test]

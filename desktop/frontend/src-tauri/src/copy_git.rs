@@ -2,15 +2,27 @@
 //! worktrees registered in it, and the locks of a Git command that was running
 //! there. That command never runs in the copy, so its lock would stay for good
 //! and Git would refuse every change there.
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+/// Has Git take in the files of a new copy. It knows a file by more than a copy
+/// keeps, so until then a reset writes every one again and each command reads them
+/// all. Not in the background: it locks the index, and a command that meets the
+/// lock fails.
+pub(crate) fn take_in(root: &Path) {
+    // Any other `.git` is shared with the original, and so is a parent folder's.
+    if std::fs::symlink_metadata(root.join(".git")).is_ok_and(|m| m.is_dir()) {
+        let cwd = root.to_string_lossy();
+        let _ = crate::git::git_out(&cwd, &["status", "--porcelain", "--untracked-files=no"]);
+    }
+}
 
 /// Names no lock is looked for in: the user's own scripts, and large files.
 const NOT_GITS: &[&str] = &["hooks", "lfs"];
 
 /// Cleans each of `repos`, folders of `src`, in the copy at `dst`.
-pub(crate) fn settle(src: &Path, dst: &Path, repos: &[PathBuf]) {
+pub(crate) fn settle(src: &Path, dst: &Path, repos: &[impl AsRef<Path>]) {
     for repo in repos {
-        let Ok(rel) = repo.strip_prefix(src) else {
+        let Ok(rel) = repo.as_ref().strip_prefix(src) else {
             continue;
         };
         let git = dst.join(rel).join(".git");

@@ -7,7 +7,6 @@ import {
   afterReadiness,
   foregroundKind,
   readiness,
-  stoppedOnProblem,
   type ReadinessInput,
 } from "./readiness";
 
@@ -90,24 +89,6 @@ describe("readiness", () => {
   });
 });
 
-describe("stoppedOnProblem", () => {
-  const queued = { kind: "done" as const, createdAt: NOW };
-
-  it("stops on a problem that came after the prompt was queued", () => {
-    expect(stoppedOnProblem(queued, { state: "error", since: NOW + 1 })).toBe(true);
-  });
-
-  it("ignores a problem from before it was queued, and any other state", () => {
-    expect(stoppedOnProblem(queued, { state: "error", since: NOW - 1 })).toBe(false);
-    expect(stoppedOnProblem(queued, { state: "done", since: NOW + 1, until: NOW + 2 })).toBe(false);
-    expect(stoppedOnProblem(queued, null)).toBe(false);
-  });
-
-  it("leaves prompts set for a time to the usual rules", () => {
-    expect(stoppedOnProblem({ kind: "time", createdAt: NOW }, { state: "error", since: NOW + 1 })).toBe(false);
-  });
-});
-
 describe("foregroundKind", () => {
   it("tells a shell at its prompt from a program", () => {
     expect(foregroundKind("zsh")).toBe("shell");
@@ -120,7 +101,7 @@ describe("foregroundKind", () => {
 });
 
 describe("afterReadiness", () => {
-  const queued = { now: NOW, createdAt: NOW - 1_000, open: true, agent: null, sawBusy: false };
+  const queued = { now: NOW, createdAt: NOW - 1_000, open: true, agent: null, sawBusy: false, stoppedOnProblem: false };
 
   it("waits while the other agent works or asks", () => {
     expect(afterReadiness({ ...queued, agent: { state: "working", since: NOW - 5_000 } })).toMatchObject({ hold: "after" });
@@ -139,7 +120,8 @@ describe("afterReadiness", () => {
   });
 
   it("holds after a problem in that turn, and when the tab is gone", () => {
-    expect(afterReadiness({ ...queued, agent: { state: "error", since: NOW } })).toMatchObject({ hold: "problem" });
+    expect(afterReadiness({ ...queued, stoppedOnProblem: true, agent: { state: "error", since: NOW } })).toMatchObject({ hold: "problem" });
+    expect(afterReadiness({ ...queued, stoppedOnProblem: true, sawBusy: true })).toMatchObject({ hold: "problem" });
     expect(afterReadiness({ ...queued, open: false })).toMatchObject({ hold: "gone" });
   });
 });

@@ -79,7 +79,7 @@ function collapseTab(tab: ComposerInputTab): PersistedTab {
       text: tab.stash?.text ?? "",
       images: { ...(tab.stash?.images ?? {}) },
       imgCounter: tab.imgCounter,
-      todoId: tab.todoId,
+      todoId: tab.stash?.todoId,
     };
   }
   return {

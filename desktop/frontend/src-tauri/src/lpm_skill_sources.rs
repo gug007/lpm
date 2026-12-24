@@ -130,7 +130,7 @@ fn lock_path() -> PathBuf {
     let state = STATE_HOME.get_or_init(|| {
         std::env::var("XDG_STATE_HOME")
             .ok()
-            .or_else(|| crate::sys::capture_login_env("XDG_STATE_HOME"))
+            .or_else(|| crate::login_env::exported("XDG_STATE_HOME"))
             .filter(|v| !v.trim().is_empty())
     });
     match state {

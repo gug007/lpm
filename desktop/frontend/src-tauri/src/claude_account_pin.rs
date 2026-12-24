@@ -83,7 +83,7 @@ fn apply_choice(
                 map.insert(key.into(), v);
             }
             None => {
-                map.remove(key);
+                map.shift_remove(key);
             }
         }
     }

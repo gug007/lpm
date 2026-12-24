@@ -3,6 +3,7 @@ import { CODEX_NOTES } from "../../agentDialog.fixtures";
 import type { DeliveryTarget } from "./deliverInput";
 
 const writes: string[] = [];
+const writtenAt: number[] = [];
 let receiver: DeliveryTarget | null = null;
 
 // Every write draws on the receiver once the write has returned, the way a live
@@ -11,6 +12,7 @@ let receiver: DeliveryTarget | null = null;
 vi.mock("../../terminal-io", () => ({
   sendTerminalInput: vi.fn(async (_id: string, data: string) => {
     writes.push(data);
+    writtenAt.push(performance.now());
     const r = receiver;
     if (r) setTimeout(() => { r.lastOutputAt = performance.now(); }, 0);
   }),
@@ -27,23 +29,34 @@ const { applyTerminalCommandEvent } = await import("../../store/terminalCommands
 // A receiver whose screen shows `rows`, the way an agent's dialog is drawn.
 function showing(rows: string[], faint = -1): DeliveryTarget {
   const t = target(true);
-  Object.assign(t.term, {
-    rows: rows.length,
+  t.term = screen(rows, true, faint);
+  return t;
+}
+
+// The rows, or with none, what was pasted, as the prompt it went into shows it.
+function screen(rows: string[], bracketedPasteMode: boolean, faint = -1): DeliveryTarget["term"] {
+  const prompt = () => (receiver && !rows.length ? writes.filter((w) => w !== "\r").join(" ").replace(/\x1b\[20[01]~/g, "") : "");
+  const term = {
+    modes: { bracketedPasteMode, sendFocusMode: bracketedPasteMode },
+    rows: rows.length + 1,
     cols: 100,
     buffer: {
       active: {
         baseY: 0,
-        length: rows.length,
+        length: rows.length + 1,
         getNullCell: () => undefined,
-        getLine: (i: number) => ({
-          length: rows[i]?.length ?? 0,
-          translateToString: () => rows[i] ?? "",
-          getCell: (x: number) => ({ getWidth: () => 1, getChars: () => rows[i][x], isDim: () => i === faint }),
-        }),
+        getLine: (i: number) => {
+          const text = rows[i] ?? prompt();
+          return {
+            length: text.length,
+            translateToString: () => text,
+            getCell: (x: number) => ({ getWidth: () => 1, getChars: () => text[x], isDim: () => i === faint }),
+          };
+        },
       },
     },
-  });
-  return t;
+  };
+  return term as unknown as DeliveryTarget["term"];
 }
 
 const PERMISSION = [
@@ -80,17 +93,13 @@ const SENT_LIST = [
 ];
 
 function target(bracketedPasteMode: boolean): DeliveryTarget {
-  const term = {
-    modes: { bracketedPasteMode, sendFocusMode: bracketedPasteMode },
-    rows: 0,
-    buffer: { active: { baseY: 0, length: 0, getNullCell: () => undefined, getLine: () => undefined } },
-  };
-  receiver = { term: term as unknown as DeliveryTarget["term"], sessionDead: false, lastOutputAt: 0, delivering: false };
+  receiver = { term: screen([], bracketedPasteMode), sessionDead: false, lastOutputAt: 0, delivering: false };
   return receiver;
 }
 
 afterEach(() => {
   writes.length = 0;
+  writtenAt.length = 0;
   receiver = null;
 });
 
@@ -144,6 +153,32 @@ describe("deliverInput", () => {
     expect(writes).toEqual(["\x1b[200~Where would a discount code fit in?\x1b[201~", "\r"]);
   });
 
+  it("leaves a pause before the Enter, which Gemini would take as part of the paste", async () => {
+    const t = target(true);
+    deliverInput(t, "t1", "Which file starts the docs site?");
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writtenAt[1] - writtenAt[0]).toBeGreaterThan(50);
+  });
+
+  it("gives a shell that takes pastes its Enter right away", async () => {
+    const t = target(true);
+    Object.assign(t.term.modes, { sendFocusMode: false });
+    deliverInput(t, "t1", "npm test");
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    expect(writtenAt[1] - writtenAt[0]).toBeLessThan(50);
+  });
+
+  it("waits for the text itself, not any redraw, and longer for an agent that draws slowly", async () => {
+    const t = target(true);
+    const rows = ["> Type your message", ""];
+    t.term = screen(rows, true);
+    Object.assign(t.term, { rows: rows.length });
+    setTimeout(() => rows.splice(0, 2, "> Fix the login page and", "  its test"), 120);
+    deliverInput(t, "t1", "Fix the login page and its test");
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writtenAt[1] - writtenAt[0]).toBeGreaterThan(330);
+  });
+
   it("holds a message back while a permission prompt would take its Enter as Yes", () => {
     expect(deliverInput(showing(PERMISSION), "t1", "wait, use another name")).toBe(false);
     expect(writes).toEqual([]);
@@ -164,13 +199,15 @@ describe("deliverInput", () => {
   it("sends again after a numbered message, which only looks like a question", async () => {
     const t = showing(SENT_LIST);
     expect(deliverInput(t, "t1", "and the signup test")).toBe(true);
+    t.term = showing(SENT_LIST.with(4, "❯ and the signup test")).term;
+    receiver = t;
     await vi.waitFor(() => expect(t.delivering).toBe(false));
     expect(writes).toEqual(["\x1b[200~and the signup test\x1b[201~", "\r"]);
   });
 
   const enters = () => writes.filter((w) => w === "\r").length;
 
-  it("presses Enter again when it drew nothing, but never on a question that came up", async () => {
+  it("presses Enter again when it drew nothing, but never on a question that came up", { timeout: 12_000 }, async () => {
     const still = target(true);
     receiver = null;
     deliverInput(still, "t1", "run the tests");

@@ -103,6 +103,7 @@ import { LaptopIcon } from "./connections/LaptopIcon";
 import { GroupContextMenu } from "./GroupContextMenu";
 import { FolderDropZone } from "./FolderDropZone";
 import { SidebarFolderDropOverlay } from "./SidebarFolderDropOverlay";
+import { useSidebarAsks } from "../hooks/useSidebarAsks";
 import { useSidebarFolderDrop } from "../hooks/useSidebarFolderDrop";
 import { FOLDER_DROP_ATTR } from "../sidebarFolderDrop";
 import { useSidebarResize } from "../hooks/useSidebarResize";
@@ -522,6 +523,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
   const agentsByProject = useAgentsByProject(projects);
   useArchiveAgentShortcut(agentsByProject, selected);
+  const asks = useSidebarAsks(
+    projects,
+    agentsByProject,
+    pinnedNames,
+    selected === null ? null : focusedTerminals[selected] ?? null,
+  );
   const rowLayout = useSidebarRowLayout();
   const rowDataOf = useRowDataOf(rowLayout);
 
@@ -1925,7 +1932,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           )}
           {!selectMode && <SidebarArchivedOpen width={width - 8} />}
         </nav>
-        {!selectMode && !activeId && <SidebarAgentEdges listRef={listRef} />}
+        {!selectMode && !activeId && !collapsed && (
+          <SidebarAgentEdges listRef={listRef} asks={asks} onOpenAgent={openAgent} />
+        )}
       </div>
       <SidebarFolderDropOverlay hover={folderDrop} />
       {selectMode && (

@@ -13,6 +13,8 @@ const HOTKEY_GROUP: Record<HotkeyId, string> = {
   tabSwitchPrev: "tabs",
   paneFocusNext: "tabs",
   paneFocusPrev: "tabs",
+  promptPrev: "tabs",
+  promptNext: "tabs",
   renameProject: "projects",
   duplicateProject: "projects",
   pinProject: "projects",

@@ -1,0 +1,59 @@
+appId: cx.lpm.mobile
+name: 252-unsaved-changes
+tags: [demo, automations, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- tapOn: "New automation"
+- extendedWaitUntil:
+    visible: "New Automation"
+    timeout: 5000
+- tapOn: "What should the agent do?"
+- inputText: "Update the docs"
+# A swipe down leaves a changed form where it is, and Cancel asks first.
+- swipe:
+    start: "50%,12%"
+    end: "50%,90%"
+    duration: 300
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Cancel"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard changes?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-discard
+# The bubble has no Keep Editing on a phone: a tap beside it does that.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "50%,20%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          point: "50%,80%"
+- extendedWaitUntil:
+    notVisible: "Discard changes?"
+    timeout: 5000
+- assertVisible: "Update the docs"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard changes?"
+    timeout: 5000
+- tapOn: "Discard"
+- extendedWaitUntil:
+    notVisible: "No project selected — runs on its own in your home folder."
+    timeout: 5000
+- assertVisible: "Nightly tests"

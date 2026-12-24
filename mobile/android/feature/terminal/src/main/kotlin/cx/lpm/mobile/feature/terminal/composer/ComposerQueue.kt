@@ -68,13 +68,16 @@ internal class ComposerQueue(
     )
         .canQueue
 
-    fun queue(text: String) {
-        queued?.queue(target.project, target.termId, text)
+    /** Holds [text], the prompt on screen, which is [todo]'s if it is a to-do. */
+    fun queue(text: String, todo: String?) {
+        val at = store?.current?.activeTab?.queuedAt
+        queued?.queue(target.project, target.termId, text, todo, at)
     }
 
     fun edit(prompt: QueuedPrompt) {
         queued?.remove(prompt)
         takeBack(prompt.text)
+        store?.nameTodo(prompt.todo, queuedAt = prompt.at)
     }
 
     fun remove(prompt: QueuedPrompt) {

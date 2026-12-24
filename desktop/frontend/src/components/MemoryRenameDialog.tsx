@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { NEEDS_LATIN, normalizeSessionName } from "../memorySlug";
 import { Modal } from "./ui/Modal";
 
 interface MemoryRenameDialogProps {
@@ -12,16 +13,6 @@ interface MemoryRenameDialogProps {
   onCancel: () => void;
   onSubmit: (name: string) => void;
 }
-
-// Lowercase, dashes for anything else, and no leading dash — the shape the
-// backend accepts. A trailing dash survives so "auth-" keeps typing into
-// "auth-refactor" instead of collapsing under the user's fingers.
-export const normalizeSessionName = (raw: string) =>
-  raw
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/^-+/, "")
-    .slice(0, 64);
 
 // Renames a memory session — the id agents continue the work by. Shared by the
 // Memory tab and the composer's memory list so both offer the same rules and
@@ -72,6 +63,9 @@ export function MemoryRenameDialog({
           aria-label="Session name"
           className="mt-3 w-full rounded-lg border border-[var(--border)] bg-transparent px-3 py-2 font-mono text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-[var(--accent-cyan)]"
         />
+        {!name && value.trim() !== "" && (
+          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">{NEEDS_LATIN}</p>
+        )}
         {collides && (
           <p className="mt-1.5 text-[11px] text-[var(--accent-red)]">
             {name} is already taken by another session.

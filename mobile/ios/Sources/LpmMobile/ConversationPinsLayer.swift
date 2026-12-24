@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A chat's pins: the bar across its top while there are any, the way back to each, and
+/// A chat's pins: their count on the prompt line, which is there from the chat's start
+/// while there are any and beside the list rather than over it, the way back to each, and
 /// what its messages pin with. One not loaded yet is loaded back to first, and one folded
 /// into a turn's work has the work opened.
 struct ConversationPinsLayer: ViewModifier {
@@ -12,6 +13,7 @@ struct ConversationPinsLayer: ViewModifier {
     let placed: [PlacedPin]
     let rows: [ConversationRow]
     let top: ConversationTopRow
+    let seesEnd: Bool
     @Binding var opened: Set<String>
     @Binding var reveal: ConversationReveal?
     @State private var pinning = ConversationPinning()
@@ -23,7 +25,10 @@ struct ConversationPinsLayer: ViewModifier {
             .environment(pinning)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !placed.isEmpty {
-                    ConversationPinsBar(placed: placed, rows: rows, top: top, pinning: pinning, onGo: go, onUnpin: unpin)
+                    ConversationPinnedPromptOver(
+                        rows: rows, top: top, room: conversationRowGap, seesEnd: seesEnd,
+                        pins: ConversationPinsChip(placed: placed, pinning: pinning, onGo: go, onUnpin: unpin)
+                    ) { reveal = .top(of: $0) }
                 }
             }
             .onChange(of: pins?.map(\.id), initial: true) { _, ids in

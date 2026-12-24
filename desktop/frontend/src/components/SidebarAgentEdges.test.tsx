@@ -2,11 +2,17 @@
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SidebarAsk } from "../sidebarAskDock";
+
+vi.mock("../agentDialogScreen", () => ({ useAgentDialog: () => null, answerAgentDialog: vi.fn() }));
+
 import { SidebarAgentEdges } from "./SidebarAgentEdges";
 
 let container: HTMLElement;
 let root: Root;
 let resized: ResizeObserverCallback[];
+
+const NO_ASKS: SidebarAsk[] = [];
 
 function List() {
   const ref = useRef<HTMLElement>(null);
@@ -15,7 +21,7 @@ function List() {
       <nav ref={ref}>
         <button data-edge-agent="working" />
       </nav>
-      <SidebarAgentEdges listRef={ref} />
+      <SidebarAgentEdges listRef={ref} asks={NO_ASKS} onOpenAgent={() => {}} />
     </div>
   );
 }

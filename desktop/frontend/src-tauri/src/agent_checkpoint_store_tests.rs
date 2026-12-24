@@ -209,3 +209,19 @@ fn a_turn_nothing_said_the_end_of_is_closed_once() {
     records[1].stopped = false;
     assert_eq!(open(&records, 300, true), None);
 }
+
+#[test]
+fn a_closing_terminal_names_the_agents_with_a_turn_still_open() {
+    let mut ended = turn("1", "s", 100);
+    ended.end = Some(snap("1e"));
+    ended.key = "claude_code_ended".into();
+    let mut elsewhere = turn("2", "s", 200);
+    elsewhere.pane = "pane-2".into();
+    elsewhere.key = "claude_code_elsewhere".into();
+    let mut safety = turn("3", "s", 300);
+    safety.safety = true;
+    safety.key = "claude_code_safety".into();
+    let records = [ended, elsewhere, safety, turn("4", "s", 400)];
+    let named: Vec<_> = agents_on(&records, "pane-1").into_iter().collect();
+    assert_eq!(named, [("proj".to_string(), "claude_code_s".to_string())]);
+}

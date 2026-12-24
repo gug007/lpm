@@ -112,6 +112,21 @@ describe("reifyTreeWithFreshPtys", () => {
     expect(relaunched.tabs[0].agentSession).toBeUndefined();
   });
 
+  it("marks a tab whose agent nothing brings back, unless its terminal was kept", async () => {
+    h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
+    h.startTerminal.mockResolvedValue("demo-50");
+    const tabs = [
+      { label: "Kept", keptId: "demo-41", agentReports: true },
+      { label: "Gemini", keptId: "demo-42", agentReports: true },
+      { label: "Shell", keptId: "demo-43" },
+      { label: "Claude", keptId: "demo-44", agentReports: true, resumeCmd: "claude --resume a" },
+    ];
+
+    const pane = asLeaf(await reifyTreeWithFreshPtys(leaf(tabs), "demo", []));
+
+    expect(pane.tabs.filter((t) => t.agentEnded).map((t) => t.label)).toEqual(["Gemini"]);
+  });
+
   it("reports the terminals it took back, apart from those it started", async () => {
     h.adoptTerminal.mockImplementation(async (id: string) => id === "demo-41");
     h.startTerminal.mockResolvedValue("demo-50");

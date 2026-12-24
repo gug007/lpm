@@ -110,7 +110,8 @@ fn tmux_update_environment_seed() -> String {
 /// LPM_* (or a stale one); a server the user starts LATER inherits the exported
 /// vars directly. Both tmux steps are guarded by `command -v tmux` and their
 /// failure (no tmux, no running server, old tmux) must never block the exec —
-/// hence `;` before exec, not `&&`. LPM_PROJECT_NAME/LPM_PANE_ID are exported by
+/// hence `;` before exec, not `&&`. The mark of sshsignin.rs is the last thing
+/// before the shell, for the same reason. LPM_PROJECT_NAME/LPM_PANE_ID are exported by
 /// the surrounding remote script, so the `"$VAR"` refs resolve.
 pub fn remote_inner_cmd() -> String {
     format!(
@@ -118,9 +119,10 @@ pub fn remote_inner_cmd() -> String {
          tmux setenv -g LPM_SOCKET_PATH \"$LPM_SOCKET_PATH\" \\; \
          setenv -g LPM_PROJECT_NAME \"$LPM_PROJECT_NAME\" \\; \
          setenv -g LPM_PANE_ID \"$LPM_PANE_ID\" >/dev/null 2>&1; \
-         {update}exec \"$SHELL\" -l",
+         {update}{announce}exec \"$SHELL\" -l",
         expr = remote_socket_env_expr(),
         update = tmux_update_environment_seed(),
+        announce = crate::sshsignin::ANNOUNCE,
     )
 }
 
@@ -493,7 +495,8 @@ mod tests {
         assert_eq!(s.matches(" \\; ").count(), 4, "four `\\;` separators: {s}");
         // Exec is unconditional: `;` before it, never gated on either tmux step.
         assert!(s.ends_with("exec \"$SHELL\" -l"));
-        assert!(s.contains(">/dev/null 2>&1; exec \"$SHELL\" -l"), "{s}");
+        let last = format!(">/dev/null 2>&1; {}exec", crate::sshsignin::ANNOUNCE);
+        assert!(s.contains(&last), "{s}");
         assert!(
             !s.contains("2>&1 && exec"),
             "tmux steps must not gate exec: {s}"
@@ -526,7 +529,10 @@ mod tests {
         }
         // The update-environment step is its own silenced statement, before exec.
         assert!(
-            s.contains("; }; } >/dev/null 2>&1; exec \"$SHELL\" -l"),
+            s.contains(&format!(
+                "; }}; }} >/dev/null 2>&1; {}exec \"$SHELL\" -l",
+                crate::sshsignin::ANNOUNCE
+            )),
             "{s}"
         );
     }

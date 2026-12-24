@@ -1,62 +1,64 @@
 import Foundation
 
-/// Persistence for the saved-Macs list and which one is active. The records live
-/// in UserDefaults (`lpm.macs`); credentials live per-Mac in the Keychain (keyed
-/// by `MacRecord.localId`). Also owns the one-time migration from the old
-/// single-Mac layout (a lone Keychain item plus flat `lpm.host`/`lpm.hosts`/
-/// `lpm.port` defaults).
+/// The saved-Macs list and which one is active, in a file of the app's own;
+/// credentials live per-Mac in the Keychain (keyed by `MacRecord.localId`).
+///
+/// It isn't kept in UserDefaults, where it used to be: iOS can start the app before
+/// the phone's first unlock after a restart, when they read as empty and can stay so
+/// until the app is started again. That looked like a phone never paired, and pairing
+/// it again wrote over the list. A file says it can't be read yet.
 enum MacStore {
-    static let recordsKey = "lpm.macs"
-    static let activeKey = "lpm.activeMacId"
+    struct Saved: Equatable {
+        var macs: [MacRecord] = []
+        var active: UUID?
+    }
 
+    static let file = URL.applicationSupportDirectory.appending(path: "saved-macs.json")
+    static let defaultPort: UInt16 = 8765
+
+    // Where the list was before it had a file, read until `migrate` moves it.
+    private static let recordsKey = "lpm.macs"
+    private static let activeKey = "lpm.activeMacId"
     // Legacy (pre multi-Mac) flat endpoint keys, read once by the migration.
     private static let legacyHostsKey = "lpm.hosts"
     private static let legacyHostKey = "lpm.host"
     private static let legacyPortKey = "lpm.port"
 
-    static let defaultPort: UInt16 = 8765
-
-    static func loadRecords() -> [MacRecord] {
-        guard let data = UserDefaults.standard.data(forKey: recordsKey),
-              let records = try? JSONDecoder().decode([MacRecord].self, from: data) else {
-            return []
+    /// What's saved, or nil while it can't be read: never take that for an empty list.
+    static func load(file: URL = file, defaults: UserDefaults = .standard,
+                     locked: () -> Bool = { Keychain.awaitsFirstUnlock }) -> Saved? {
+        do {
+            if let saved = decode(try Data(contentsOf: file)) { return saved }
+        } catch CocoaError.fileReadNoSuchFile {
+        } catch {
+            return nil
         }
-        return records
+        return inDefaults(defaults) ?? (locked() ? nil : Saved())
     }
 
-    static func saveRecords(_ records: [MacRecord]) {
-        guard let data = try? JSONEncoder().encode(records) else { return }
-        UserDefaults.standard.set(data, forKey: recordsKey)
+    static func save(_ saved: Saved, file: URL = file) {
+        guard let data = try? JSONEncoder().encode(Listed(macs: saved.macs, active: saved.active)) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func loadActiveId() -> UUID? {
-        guard let s = UserDefaults.standard.string(forKey: activeKey) else { return nil }
-        return UUID(uuidString: s)
-    }
+    static func loadRecords() -> [MacRecord] { load()?.macs ?? [] }
 
-    static func saveActiveId(_ id: UUID?) {
-        let d = UserDefaults.standard
-        if let id { d.set(id.uuidString, forKey: activeKey) } else { d.removeObject(forKey: activeKey) }
-    }
+    static func loadActiveId() -> UUID? { load()?.active }
 
-    /// Move a legacy single-Mac pairing into a `MacRecord`, idempotently. Runs at
-    /// startup; a no-op once `lpm.macs` exists. Only an actually-paired device (a
+    /// Give the list its file, from UserDefaults or from a legacy single-Mac pairing.
+    /// Runs at startup; a no-op once the file exists. Only an actually-paired device (a
     /// legacy Keychain credential present) becomes a record — a stray host with no
     /// credential is just cleared, leaving the phone at the pairing screen.
     ///
     /// Ordering is crash-safe: the new state (per-Mac Keychain credential, then the
-    /// records array + active id) is written *before* the legacy keys are cleared.
-    /// An interruption before the clear leaves the migrated state in place and the
-    /// legacy keys harmless (they're never read once `lpm.macs` is non-empty), so a
-    /// re-run sees records and skips — the user is never stranded unpaired.
-    static func migrateLegacyIfNeeded() {
-        guard loadRecords().isEmpty else { return }
+    /// file) is written *before* the legacy keys are cleared, so an interruption leaves
+    /// them harmless and the user is never stranded unpaired.
+    static func migrate(file: URL = file, defaults: UserDefaults = .standard) {
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        if let old = inDefaults(defaults), !old.macs.isEmpty { return save(old, file: file) }
 
-        guard let cred = Keychain.loadLegacy() else {
-            clearLegacyKeys()
-            return
-        }
-
+        guard let cred = Keychain.loadLegacy() else { return }
         let hosts = legacyHosts()
         let record = MacRecord(
             localId: UUID(),
@@ -66,11 +68,38 @@ enum MacStore {
             port: legacyPort()
         )
         Keychain.save(deviceId: cred.deviceId, token: cred.token, for: record.localId)
-        saveRecords([record])
-        saveActiveId(record.localId)
+        save(Saved(macs: [record], active: record.localId), file: file)
 
         Keychain.clearLegacy()
         clearLegacyKeys()
+    }
+
+    private struct Listed: Encodable {
+        let macs: [MacRecord]
+        let active: UUID?
+    }
+
+    /// One record at a time, so one that can't be read doesn't take the others with it.
+    private struct Kept: Decodable {
+        let record: MacRecord?
+        init(from decoder: Decoder) { record = try? MacRecord(from: decoder) }
+    }
+
+    private struct Read: Decodable {
+        let macs: [Kept]
+        let active: UUID?
+    }
+
+    private static func decode(_ data: Data) -> Saved? {
+        guard let read = try? JSONDecoder().decode(Read.self, from: data) else { return nil }
+        return Saved(macs: read.macs.compactMap(\.record), active: read.active)
+    }
+
+    private static func inDefaults(_ defaults: UserDefaults) -> Saved? {
+        guard let data = defaults.data(forKey: recordsKey),
+              let kept = try? JSONDecoder().decode([Kept].self, from: data) else { return nil }
+        return Saved(macs: kept.compactMap(\.record),
+                     active: defaults.string(forKey: activeKey).flatMap(UUID.init(uuidString:)))
     }
 
     private static func legacyHosts() -> [String] {

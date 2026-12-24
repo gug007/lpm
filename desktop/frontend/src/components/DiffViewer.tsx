@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { DiffCodeLine } from "./DiffCodeLine";
-import { gutterDigits, hunkLabel, parseDiffRows } from "./diffRows";
+import { DiffHunkLine } from "./DiffHunkLine";
+import { DiffRowList } from "./DiffRowList";
+import { gutterDigits, parseDiffRows } from "./diffRows";
 import { useRowTokens } from "./syntaxTokens";
 
 interface DiffViewerProps {
@@ -12,7 +14,7 @@ interface DiffViewerProps {
 export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
   const rows = useMemo(() => parseDiffRows(diff), [diff]);
   const tokenMap = useRowTokens(rows, filePath);
-  const gutterWidth = { width: `calc(${gutterDigits(rows)}ch + 0.5rem)` };
+  const gutterWidth = useMemo(() => ({ width: `calc(${gutterDigits(rows)}ch + 0.5rem)` }), [rows]);
 
   if (loading) {
     return (
@@ -31,19 +33,11 @@ export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
   }
 
   return (
-    <div className="max-h-[250px] overflow-auto border-t border-[var(--border)] bg-[var(--bg-primary)] py-1 font-mono text-[11px] leading-[1.6]">
-      <div className="min-w-fit">
-        {rows.map((row, i) => {
-          if (row.kind === "hunk") {
-            return (
-              <div
-                key={i}
-                className="my-0.5 whitespace-pre bg-[var(--accent-blue)]/10 px-3 text-[10.5px] text-[var(--accent-blue-text)] first:mt-0"
-              >
-                {hunkLabel(row)}
-              </div>
-            );
-          }
+    <div className="border-t border-[var(--border)] bg-[var(--bg-primary)]">
+      <DiffRowList
+        rows={rows}
+        renderRow={(row, i) => {
+          if (row.kind === "hunk") return <DiffHunkLine key={i} row={row} />;
           if (row.kind === "note") {
             return (
               <div key={i} className="whitespace-pre px-3 text-[var(--text-muted)]">
@@ -52,8 +46,8 @@ export function DiffViewer({ diff, loading, filePath }: DiffViewerProps) {
             );
           }
           return <DiffCodeLine key={i} row={row} tokens={tokenMap.get(i)} gutterWidth={gutterWidth} />;
-        })}
-      </div>
+        }}
+      />
     </div>
   );
 }

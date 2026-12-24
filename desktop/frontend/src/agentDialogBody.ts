@@ -8,7 +8,7 @@ import { joinWrapped, rowWidth, WRAP_MARGIN, wrapped } from "./agentDialogWrap";
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
-export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶]\s/;
+export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶▸]\s/;
 export const TYPED = /^(?:type something\.?|chat about this)$/i;
 export const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 const REFUSAL = /^(?:no|deny)\b/i;

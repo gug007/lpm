@@ -58,8 +58,9 @@ fn resolve(root: &str, rel: &str) -> Result<PathBuf, String> {
     Ok(Path::new(&base).join(checked_rel(rel)?))
 }
 
+/// A worktree's `.git` is a file that points at the real one.
 fn hidden(name: &str, is_dir: bool) -> bool {
-    is_dir && HIDDEN_DIRS.contains(&name)
+    name == ".git" || (is_dir && HIDDEN_DIRS.contains(&name))
 }
 
 fn names_of(entries: &[DirEntryInfo]) -> Vec<&str> {
@@ -319,6 +320,14 @@ mod tests {
         );
         assert!(list_dir_entries(root.clone(), "../".into()).is_err());
         assert!(list_dir_entries(root, "missing".into()).is_err());
+    }
+
+    #[test]
+    fn a_worktrees_git_file_is_hidden_like_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".git"), "gitdir: /repo/.git/worktrees/x").unwrap();
+        let root = dir.path().to_string_lossy().into_owned();
+        assert_eq!(list_dir_entries(root, String::new()).unwrap(), vec![]);
     }
 
     #[test]

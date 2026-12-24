@@ -8,6 +8,7 @@
 //! would mean re-deducing a fact the scan already had. Any ssh failure yields an
 //! empty list rather than a wrong one.
 
+use super::instructions::names_paths;
 use super::scan::describe_content;
 use super::{mcp, AgentCapabilities, AgentCapability, CapabilityRoot};
 use super::{KIND_COMMAND, KIND_INSTRUCTIONS, KIND_MCP, KIND_SKILL, KIND_SUBAGENT};
@@ -37,23 +38,38 @@ scan_skills() {{
   [ -d \"$1\" ] || return 0
   while IFS= read -r f; do d=\"${{f%/*}}\"; emit skill \"$2\" \"${{d##*/}}\" \"$f\" \"$f\" \"$3\"; done < <(find \"$1\" -mindepth 2 -maxdepth 2 -type f -name 'SKILL.md' 2>/dev/null)
 }}
+scan_rules() {{
+  [ -d \"$1/rules\" ] || return 0
+  while IFS= read -r f; do emit instructions \"$2\" \"$3${{f#\"$1/\"}}\" \"$f\" \"$f\" claude; done < <(find \"$1/rules\" -type f -name '*.md' 2>/dev/null)
+}}
+scan_agents() {{
+  if grep -q '[^[:space:]]' \"$1/AGENTS.override.md\" 2>/dev/null; then
+    emit instructions \"$2\" AGENTS.override.md \"$1/AGENTS.override.md\" \"$1/AGENTS.override.md\" codex
+  else
+    emit instructions \"$2\" AGENTS.md \"$1/AGENTS.md\" \"$1/AGENTS.md\" codex
+  fi
+}}
 scan_skills \"$HOME/.claude/skills\" user claude
 scan_md \"$HOME/.claude/commands\" user command claude
 scan_md \"$HOME/.claude/agents\" user subagent claude
 emit instructions user CLAUDE.md \"$HOME/.claude/CLAUDE.md\" \"$HOME/.claude/CLAUDE.md\" claude
+scan_rules \"$HOME/.claude\" user ''
 CH=\"${{CODEX_HOME:-$HOME/.codex}}\"
 scan_skills \"$CH/skills\" user codex
 scan_skills \"$HOME/.agents/skills\" user codex
 scan_md \"$CH/prompts\" user command codex
-emit instructions user AGENTS.md \"$CH/AGENTS.md\" \"$CH/AGENTS.md\" codex
+scan_agents \"$CH\" user
 emit codextoml user config.toml \"$CH/config.toml\" \"$CH/config.toml\" codex
 if [ -n \"$CWD\" ]; then
   scan_skills \"$CWD/.claude/skills\" project claude
   scan_skills \"$CWD/.agents/skills\" project codex
   scan_md \"$CWD/.claude/commands\" project command claude
   scan_md \"$CWD/.claude/agents\" project subagent claude
-  emit instructions project CLAUDE.md \"$CWD/CLAUDE.md\" \"$CWD/CLAUDE.md\" claude
-  emit instructions project AGENTS.md \"$CWD/AGENTS.md\" \"$CWD/AGENTS.md\" codex
+  for f in CLAUDE.md .claude/CLAUDE.md CLAUDE.local.md; do
+    emit instructions project \"$f\" \"$CWD/$f\" \"$CWD/$f\" claude
+  done
+  scan_rules \"$CWD/.claude\" project .claude/
+  scan_agents \"$CWD\" project
   emit mcpjson project .mcp.json \"$CWD/.mcp.json\" \"$CWD/.mcp.json\" claude
 fi
 ",
@@ -153,7 +169,10 @@ fn parse(bytes: &[u8], out: &mut AgentCapabilities) {
                 let mut cap = AgentCapability::new(&frame.cli, kind, &frame.scope, &frame.name);
                 cap.path = frame.path;
                 cap.description = description;
-                cap.manual = manual;
+                cap.manual = match kind {
+                    KIND_INSTRUCTIONS => names_paths(&text),
+                    _ => manual,
+                };
                 cap.bytes = frame.contents.len() as u64;
                 // Remote files are read-only in v0: the CAS write path is local.
                 cap.editable = false;

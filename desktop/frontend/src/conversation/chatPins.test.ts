@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pinAbove, placePins, type ChatPin } from "./chatPins";
+import { placePins, type ChatPin } from "./chatPins";
 import { conversationRows } from "./rows";
 import type { ConversationItem } from "./types";
 
@@ -31,14 +31,5 @@ describe("placePins", () => {
     const older = { ...pin("older"), at: 900 };
     const rewound = { ...pin("rewound"), at: 5000 };
     expect(placePins([older, rewound, pin("a1")], rows, true, 1000)).toEqual([{ pin: older }, { pin: pin("a1"), row: "a1" }]);
-  });
-});
-
-describe("pinAbove", () => {
-  it("is the last one above the screen, and goes round to the last of all", () => {
-    expect(pinAbove([10, 200, 900], 1000)).toBe(2);
-    expect(pinAbove([10, 200, 900], 888)).toBe(1);
-    expect(pinAbove([10, 200, 900], 0)).toBe(2);
-    expect(pinAbove([-Infinity, 200], 100)).toBe(0);
   });
 });

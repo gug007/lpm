@@ -52,7 +52,11 @@ struct Attachment: Identifiable {
 struct ComposerTab: Identifiable {
     let id = UUID()
     var text: String = "" {
-        didSet { if todo != nil, text.allSatisfy(\.isWhitespace) { todo = nil } }
+        didSet {
+            guard todo != nil || queuedAt != nil, text.allSatisfy(\.isWhitespace) else { return }
+            todo = nil
+            queuedAt = nil
+        }
     }
     var attachments: [Attachment] = []
     /// The sent prompt this one takes the place of.
@@ -60,6 +64,9 @@ struct ComposerTab: Identifiable {
     /// The to-do this prompt is, put in the tab's prompt box to be read and sent:
     /// sending it runs that to-do. A prompt that was cleared is nobody's.
     var todo: String?
+    /// Since when this prompt was queued before it was taken off to edit: Send when
+    /// done puts it back in that place.
+    var queuedAt: Double?
 
     var preview: String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -250,6 +257,7 @@ final class ComposerStore: ObservableObject {
             var tab = ComposerTab()
             tab.text = old.text
             tab.todo = old.todo
+            tab.queuedAt = old.queuedAt
             tab.attachments = old.attachments.filter { $0.macPath != nil }
             return tab
         }

@@ -76,6 +76,8 @@ function createPaneSession(opts: {
     cursorBlink: false,
     disableStdin: true,
     convertEol: true,
+    // The newest line is the cursor's own: a log writes no line break after it.
+    reflowCursorLine: true,
     scrollback: 10000,
     theme: opts.theme,
     linkHandler: { activate: openTerminalLink },

@@ -54,7 +54,8 @@ enum Feed {
     /// recent output, then show it everything from there on.
     Replay,
     /// A window's new pane now hears this terminal, already showing: what was
-    /// sent before that reached no pane, so none will ack it.
+    /// sent before that reached no pane, so none will ack it, and the first pane
+    /// of a new terminal is sent it again.
     Heard,
 }
 
@@ -98,11 +99,14 @@ pub struct PtySession {
     /// tells a working agent from a dialog that only blinks.
     recent_output: Mutex<std::collections::VecDeque<i64>>,
     pub(crate) command_marks: Mutex<crate::cmdmarks::Scanner>,
+    /// Whether ssh is past its login. Read for remote panes only.
+    sign_in: Mutex<crate::sshsignin::Watch>,
     /// Run by the terminal host (termhost.rs), so it outlives this app.
     pub hosted: bool,
     /// Whether the windows are sent its output. An adopted terminal's is held
     /// back until its pane has a screen to replay onto.
     shown: AtomicBool,
+    opening: Mutex<crate::ptyopening::Opening>,
     feed: SyncSender<Feed>,
 }
 
@@ -476,7 +480,11 @@ fn emit_output(bytes: &[u8], app: &AppHandle, sess: &Arc<PtySession>) {
     // from_utf8_lossy == strings.ToValidUTF8(..., "\u{FFFD}"): invalid byte runs
     // become U+FFFD.
     let text = String::from_utf8_lossy(bytes).into_owned();
+    if sess.remote {
+        sess.sign_in.lock().unwrap().feed(&text);
+    }
     if sess.shown.load(Ordering::Acquire) {
+        sess.opening.lock().unwrap().add(&text);
         // Counted before it is sent: a page that acks first finds no count to
         // take its ack from, and the part dropped holds the terminal back for good.
         add_unacked(sess, text.chars().count() as i64); // RuneCountInString — MUST be runes
@@ -591,7 +599,7 @@ fn spawn_io_threads(
                     flush_owed = !pending.is_empty();
                     replay(&app, &sess, read_to - pending.len() as u64);
                 }
-                Ok(Feed::Heard) => host::release_flow(&sess),
+                Ok(Feed::Heard) => host::heard(&app, &sess),
                 Ok(Feed::End) | Err(RecvTimeoutError::Disconnected) => {
                     flush_all(&mut pending, &app, &sess);
                     break;
@@ -709,12 +717,11 @@ fn start_internal(
     let mut builder;
     if let Some(ssh) = ssh {
         // REMOTE: ssh -t ... bash -ilc 'cd <dir> && export ... && exec "$SHELL" -l'.
-        // TERM_PROGRAM is forced (ssh doesn't forward it); extra_env is baked into
+        // termenv is forced (ssh doesn't forward it); extra_env is baked into
         // the remote script, NOT the local ssh process env. raw_cwd stays
         // project-relative so join_remote_dir/quote_remote_path can expand ~.
         config::ensure_ssh_control_dir()?;
-        let mut remote_env: BTreeMap<String, String> = BTreeMap::new();
-        remote_env.insert("TERM_PROGRAM".into(), "kitty".into());
+        let mut remote_env: BTreeMap<String, String> = crate::termenv::over_ssh().collect();
         // Baked into the remote script so the agent hooks running on the host can
         // report status back (LPM_* on the local ssh client below is never
         // forwarded). LPM_SOCKET_PATH must resolve to an absolute REMOTE path, so
@@ -758,8 +765,7 @@ fn start_internal(
         if let Some(key) = crate::webengine::app_only_env() {
             builder.env_remove(key);
         }
-        builder.env("TERM", "xterm-256color");
-        builder.env("TERM_PROGRAM", "kitty");
+        crate::termenv::apply(&mut builder);
         builder.env(
             "LPM_SOCKET_PATH",
             crate::socketsrv::serving(&config::socket_path()),
@@ -823,8 +829,7 @@ fn start_internal(
         if let Some(key) = crate::webengine::app_only_env() {
             builder.env_remove(key);
         }
-        builder.env("TERM", "xterm-256color");
-        builder.env("TERM_PROGRAM", "kitty");
+        crate::termenv::apply(&mut builder);
         builder.env(
             "LPM_SOCKET_PATH",
             crate::socketsrv::serving(&config::socket_path()),
@@ -969,50 +974,10 @@ fn put(
         rows: 24,
         shown: true,
         marks: Default::default(),
+        sign_in: crate::sshsignin::Watch::new(),
     };
     register(app, state, terminal, io);
     Ok(id)
-}
-
-// --- resume-command rewrite (terminal_resume.go) -----------------------------
-
-/// Index of the first whitespace-token that isn't a `KEY=value` env assignment.
-fn program_index(fields: &[&str]) -> Option<usize> {
-    fields.iter().position(|f| !f.contains('='))
-}
-
-/// Insert `[flag, value]` immediately after the program token.
-fn inject_args(cmd: &str, flag: &str, value: &str) -> String {
-    let fields: Vec<&str> = cmd.split_whitespace().collect();
-    match program_index(&fields) {
-        Some(idx) => {
-            let mut out: Vec<String> = fields.iter().map(|s| s.to_string()).collect();
-            out.insert(idx + 1, value.to_string());
-            out.insert(idx + 1, flag.to_string());
-            out.join(" ")
-        }
-        None => cmd.to_string(),
-    }
-}
-
-/// (startCmd, resumeCmd). Known recipe: claude --session-id/--resume <uuid>.
-/// Unknown programs return an empty resumeCmd (not persisted). Codex is NOT
-/// handled here — it has no launch-time session id; its resumeCmd is assigned
-/// after the fact from the SessionStart hook -> socketsrv `set_resume` ->
-/// provider-aware `agent-session` event (see hooks/ and useTerminals.ts).
-fn resolve_restore_cmds(cmd: &str) -> (String, String) {
-    let fields: Vec<&str> = cmd.split_whitespace().collect();
-    let prog = program_index(&fields).map(|i| fields[i]).unwrap_or("");
-    match prog {
-        "claude" => {
-            let id = uuid::Uuid::new_v4().to_string();
-            (
-                inject_args(cmd, "--session-id", &id),
-                inject_args(cmd, "--resume", &id),
-            )
-        }
-        _ => (cmd.to_string(), String::new()),
-    }
 }
 
 // --- commands ----------------------------------------------------------------
@@ -1143,7 +1108,7 @@ pub fn start_terminal_for_config(
     // frontend injects nothing.
     let (cwd, env, cmd) = resolve_terminal_spawn(&project_name, &terminal_name)?;
     let id = start_internal(&app, &state, &project_name, &target, &cwd, &env)?;
-    let (start_cmd, resume_cmd) = resolve_restore_cmds(&cmd);
+    let (start_cmd, resume_cmd) = crate::restorecmd::resolve(&cmd);
     Ok(TerminalLaunch {
         id,
         start_cmd,
@@ -1249,8 +1214,7 @@ fn start_login(
     if let Some(key) = crate::webengine::app_only_env() {
         builder.env_remove(key);
     }
-    builder.env("TERM", "xterm-256color");
-    builder.env("TERM_PROGRAM", "kitty");
+    crate::termenv::apply(&mut builder);
     // Git Bash rewrites a native program's `/login` argument into a Windows
     // path (`C:/Program Files/Git/login`) unless told not to.
     #[cfg(windows)]
@@ -1356,6 +1320,7 @@ fn close_session(app: &AppHandle, state: &PtyState, id: &str) -> Option<i32> {
     // leave an orphaned sidebar badge behind.
     let store = app.state::<Arc<crate::status::StatusStore>>();
     let project = sess.project();
+    crate::agent_checkpoint::pane_gone(app, id);
     if store.clear_pane(&project, id) {
         let _ = app.emit("status-changed", &project);
     }
@@ -1446,6 +1411,17 @@ pub fn is_terminal_remote(state: State<'_, PtyState>, id: String) -> bool {
         .get(&id)
         .map(|s| s.remote)
         .unwrap_or_else(|| crate::ptyended::was_remote(&id))
+}
+
+/// How far an SSH terminal is with coming up, or null for any other: a command
+/// typed before its shell is there would answer ssh's own questions.
+#[tauri::command]
+pub fn terminal_sign_in(
+    state: State<'_, PtyState>,
+    id: String,
+) -> Option<crate::sshsignin::SignIn> {
+    let sess = session(&state, &id)?;
+    sess.remote.then(|| sess.sign_in.lock().unwrap().state())
 }
 
 /// (remote, ssh) for a terminal id, or None if no such session. Used by the

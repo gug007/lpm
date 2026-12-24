@@ -48,6 +48,9 @@ data class TerminalInfo(
 
     val agentRunning: Boolean get() = cli.isNotEmpty() && !agentEnded
 
+    /** The Mac keeps a pinned tab open until it is unpinned, whoever asks. */
+    val closable: Boolean get() = !pinned
+
     companion object {
         fun parse(o: JsonObject): TerminalInfo = TerminalInfo(
             id = o.string("id").orEmpty(),

@@ -152,9 +152,9 @@ private fun Rows(
     val list = rememberLazyListState()
     FollowReading(list, reading) { readingRow?.let { listIndexOf(state, it) } }
     val pinned = state.placed.isNotEmpty()
-    val room = if (pinned) PINS_ROOM else PinnedPrompt.room()
+    val room = if (pinned) ROW_GAP else PinnedPrompt.room()
     val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP, room)
-    val pinning = rememberConversationPinning(state, pins, follow.above)
+    val pinning = rememberConversationPinning(state, pins)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
     val sending by rememberUpdatedState(state.sending.any { it.onItsWay && !it.stay })
@@ -267,16 +267,22 @@ private fun Rows(
         }
     }
     val lift = readingLift(reading)
+    val toPrompt = { row: String ->
+        val at = listIndexOf(state, row)
+        if (at != null) scope.launch { follow.open(at) }
+        Unit
+    }
     PinnedChat(
         pinning,
         bar = {
             ConversationPins(
                 state,
-                viewed.pinnable,
                 list,
                 follow,
                 pinning,
                 pins,
+                seesEnd,
+                toPrompt,
                 ::listIndexOf
             )
         }
@@ -396,15 +402,19 @@ private fun Rows(
             )
         }
         if (!pinned) {
-            ConversationPinnedPromptOver(list, state.rows) { row ->
-                val at = listIndexOf(state, row)
-                if (at != null) scope.launch { follow.open(at) }
-            }
+            ConversationPinnedPromptOver(
+                list,
+                state.rows,
+                room,
+                seesEnd,
+                toPrompt,
+                Modifier.align(Alignment.TopCenter)
+            )
         }
     }
 }
 
-/** The list under its pins' [bar], whose coming and going leaves the end where it is. */
+/** The list under its [bar], the prompt line while there are pins, whose coming and going leaves the end where it is. */
 @Composable
 private fun PinnedChat(
     pinning: ConversationPinning,

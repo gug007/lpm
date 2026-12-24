@@ -178,6 +178,7 @@ fun ProjectsRoute(
                     viewModel.visit(slug, project, terminal)?.let { onNavigate(it.destination) }
                 }
             ),
+            onFoldAskDock = viewModel::foldAskDock,
             onUndoArchive = {
                 tap()
                 viewModel.undoArchive()
@@ -218,7 +219,7 @@ fun ProjectsRoute(
             removals = removals,
             actions = ProjectsDialogActions(
                 createFolder = viewModel::createFolder,
-                moveToFolder = viewModel::moveToFolder,
+                moveToFolder = viewModel::moveToNamedFolder,
                 renameFolder = viewModel::renameFolder,
                 deleteFolder = viewModel::deleteFolder,
                 remove = viewModel::remove,

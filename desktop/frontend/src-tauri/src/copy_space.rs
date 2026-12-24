@@ -164,10 +164,15 @@ pub fn free_copy_space(name: String) -> Result<u64, String> {
 mod tests {
     use super::*;
 
+    // Flushed, as in `diskusage`: on a busy disk APFS can say for a moment that a
+    // file just written holds nothing of its own.
     fn write(root: &Path, rel: &str, bytes: usize) {
+        use std::io::Write;
         let path = root.join(rel);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, vec![b'x'; bytes]).unwrap();
+        let mut file = std::fs::File::create(path).unwrap();
+        file.write_all(&vec![b'x'; bytes]).unwrap();
+        file.sync_all().unwrap();
     }
 
     fn paths(used: &CopyUse) -> Vec<String> {

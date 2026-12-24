@@ -55,6 +55,13 @@ class AutomationClock(
     }
 
     /**
+     * When a job runs next. One whose time has come but that hasn't started yet, held
+     * back or waiting its turn, runs in a moment.
+     */
+    fun nextRun(seconds: Long): String =
+        if (seconds <= now.epochSecond) "in a moment" else relative(seconds)
+
+    /**
      * "Today at 10:00 AM" / "Mon at 10:00 AM" / "Jul 24 at 10:00 AM" — the clock time on
      * the day named the way you'd say it out loud. Beyond a week, the date.
      */

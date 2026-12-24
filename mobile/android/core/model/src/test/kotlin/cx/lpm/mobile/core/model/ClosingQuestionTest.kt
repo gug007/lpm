@@ -35,6 +35,46 @@ class ClosingQuestionTest {
     }
 
     @Test
+    fun takesAQuestionThatOpensWithAVerbAsAnOffer() {
+        for (question in listOf(
+            "Refit and score it so you see the honest ones before this is committed?",
+            "Push it?",
+            "Now run the full suite?",
+            "Also re-run the migration?",
+            "Push it or not?"
+        )) {
+            assertEquals(
+                ClosingQuestion(question, listOf("Yes", "No")),
+                ClosingQuestion.of("Done. $question")
+            )
+        }
+        assertEquals(
+            listOf("Keep the cache", "Drop it"),
+            ClosingQuestion.of("Keep the cache or drop it?")?.options
+        )
+        assertEquals(
+            listOf("Merge it now", "Wait for review"),
+            ClosingQuestion.of("So, merge it now, or wait for review?")?.options
+        )
+    }
+
+    @Test
+    fun asksForWordsWhenAVerbAsksForSomethingOrForWhichOne() {
+        for (question in listOf(
+            "Send me the log?",
+            "Pick one of these?",
+            "Use which port?",
+            "Run it when the build is done?",
+            "Any objections?",
+            "Additional context?",
+            "Release notes?",
+            "Use Postgres, SQLite or keep the files?"
+        )) {
+            assertEquals(ClosingQuestion(question, emptyList()), ClosingQuestion.of(question))
+        }
+    }
+
+    @Test
     fun asksForWordsWhenTheAnswerCantBePicked() {
         assertEquals(
             ClosingQuestion("Which port should the server use?", emptyList()),

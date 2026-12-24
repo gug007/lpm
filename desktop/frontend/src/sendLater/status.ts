@@ -1,4 +1,4 @@
-import { isWhenDone, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import { isWhenDone, type AfterTab, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
 import { repeatLabel } from "./repeat";
 import { countdownLabel, shortWhenLabel } from "./time";
 
@@ -10,9 +10,9 @@ export function whenDoneSubject(agent: string, terminalLabel: string): string {
 }
 
 // What Send when done says for a terminal: the toast once a prompt is queued,
-// and the hint on its menu item.
-export function whenDoneCopy(agent: string, terminalLabel: string): { queued: string; hint: string } {
-  const subject = whenDoneSubject(agent, terminalLabel);
+// and the hint on its menu item. `after`: another tab the prompt waits on.
+export function whenDoneCopy(agent: string, terminalLabel: string, after?: AfterTab): { queued: string; hint: string } {
+  const subject = waitSubject({ agent, terminalLabel, after });
   return { queued: `Sends when ${subject} finishes`, hint: `Waits for ${subject} to finish, then sends` };
 }
 

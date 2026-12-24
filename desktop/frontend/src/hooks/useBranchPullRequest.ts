@@ -87,7 +87,7 @@ export function useBranchPullRequest(projectPath: string, branch: string, active
     },
     [],
   );
-  useGitChanged(projectPath, onGitChanged, active);
+  useGitChanged(projectPath, onGitChanged, active, { catchUp: false });
 
   useEffect(
     () => () => {

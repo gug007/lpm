@@ -16,6 +16,7 @@ vi.mock("./ConversationRowView", () => ({
 }));
 
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
+import type { ChatPins } from "./useChatPins";
 
 const ROW = 40;
 const rows: ConversationRow[] = Array.from({ length: 200 }, (_, i) => ({
@@ -32,7 +33,9 @@ let scroller: HTMLDivElement;
 let root: Root;
 const place = createRef<ConversationRowsPlace | null>() as { current: ConversationRowsPlace | null };
 
-function draw(props: { all?: boolean; rows?: ConversationRow[] } = {}) {
+const onMoved = vi.fn();
+
+function draw(props: { all?: boolean; rows?: ConversationRow[]; pins?: ChatPins } = {}) {
   root.render(
     <ConversationRows
       scroller={{ current: scroller }}
@@ -44,6 +47,8 @@ function draw(props: { all?: boolean; rows?: ConversationRow[] } = {}) {
       earlier={null}
       place={place}
       onResize={() => {}}
+      pins={props.pins}
+      onMoved={onMoved}
     />,
   );
 }
@@ -75,6 +80,7 @@ async function moved(move: () => void) {
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   useTTSStore.setState({ status: "idle", source: null });
+  onMoved.mockClear();
   scroller = document.createElement("div");
   document.body.appendChild(scroller);
   root = createRoot(scroller);
@@ -143,6 +149,57 @@ it("pins a prompt once it's behind the bar, while the same rows stay drawn", asy
   expect(pinned()?.textContent).toContain("Fix the build");
 });
 
+describe("the prompt line", () => {
+  const prompt = (i: number): ConversationRow => ({
+    kind: "item",
+    id: `p${i}`,
+    item: { id: `p${i}`, kind: "prompt", text: `Prompt ${i}` },
+  });
+  const turns = rows.map((row, i) => (i % 50 === 0 ? prompt(i) : row));
+  const said = () => scroller.querySelector('button[title="Back to this prompt"]')?.textContent;
+  const step = (label: string) => scroller.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const pins = (n: number) => ({ placed: rows.slice(1, n + 1).map((row) => ({ pin: { id: row.id, label: row.id }, row: row.id })), finding: null }) as unknown as ChatPins;
+
+  it("steps to the prompts around the reader and stays under the pointer", async () => {
+    await act(async () => draw({ rows: turns }));
+    await moved(() => place.current!.toRow("a110"));
+    expect(said()).toBe("Prompt 100");
+    for (const id of ["p100", "p50"]) {
+      await moved(() => step("Previous prompt")!.click());
+      expect(shownAt(id) - scroller.scrollTop).toBe(12 + PIN_HEIGHT);
+      expect(said()).toBe(`Prompt ${id.slice(1)}`);
+    }
+    await moved(() => step("Next prompt")!.click());
+    expect(said()).toBe("Prompt 100");
+    expect(onMoved).toHaveBeenCalledTimes(3);
+  });
+
+  it("has no next prompt after the last one, nor buttons with a single one", async () => {
+    await act(async () => draw({ rows: turns }));
+    await moved(() => place.current!.toRow("a160"));
+    expect(step("Next prompt")!.disabled).toBe(true);
+    expect(place.current!.toPrompt(1)).toBe(false);
+    await act(async () => draw({ rows: [prompt(0), ...rows.slice(1)] }));
+    expect(said()).toBe("Prompt 0");
+    expect(step("Next prompt")).toBeNull();
+  });
+
+  it("holds the pins from the chat's start, and leaves the reader's place as they come and go", async () => {
+    await act(async () => draw({ rows: turns }));
+    await scrollTo(0);
+    expect(scroller.querySelector("[data-prompt-line]")).toBeNull();
+    await scrollTo(110 * ROW);
+    await act(async () => draw({ rows: turns, pins: pins(2) }));
+    expect(scroller.scrollTop).toBe(110 * ROW + PIN_HEIGHT);
+    expect(scroller.querySelector('[title="Pinned messages"]')?.textContent).toBe("2 pins");
+    await scrollTo(0);
+    expect(said()).toBe("Prompt 0");
+    await scrollTo(500);
+    await act(async () => draw({ rows: turns, pins: pins(0) }));
+    expect(scroller.scrollTop).toBe(500 - PIN_HEIGHT);
+  });
+});
+
 it("goes to the end through rows it hasn't drawn", async () => {
   await moved(() => place.current!.toEnd());
   expect(drawn()).toContain("a199");
@@ -191,7 +248,7 @@ it("brings an entry in a row that just grew to the top", async () => {
     return this.dataset.row === "a60" ? 300 : this.dataset.row === undefined ? 0 : ROW;
   });
   await moved(() => expect(place.current!.toEntry("inner")).toBe(true));
-  expect(scroller.scrollTop).toBe(shownAt("a60") + 120 - 12);
+  expect(scroller.scrollTop).toBe(shownAt("a60") + 120 - 12 - PIN_HEIGHT);
   expect(shownAt("a61")).toBe(shownAt("a60") + 300);
   expect(place.current!.toEntry("nope")).toBe(false);
   rect.mockRestore();

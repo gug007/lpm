@@ -29,7 +29,7 @@ enum Phase {
         queued: bool,
     },
     End,
-    /// Stopped by a key: the agent says nothing of it.
+    /// Stopped by a key, or its agent went away: the agent says nothing of it.
     Stop,
 }
 
@@ -37,6 +37,8 @@ struct Job {
     project: String,
     key: String,
     pane: String,
+    /// The turn's own folder, for an agent whose terminal can't say it any more.
+    dir: Option<String>,
     at: i64,
     phase: Phase,
 }
@@ -105,14 +107,51 @@ pub(crate) fn stopped(app: &AppHandle, project: &str, entry: &StatusEntry) {
     spawn(app, project, entry, now_millis(), Phase::Stop);
 }
 
+/// The agent under `key` went away, maybe in the middle of a turn: it crashed,
+/// was killed or quit. A turn still open ends with the files as they are now,
+/// or whatever is edited later would pass for the agent's work.
+pub(crate) fn gone(app: &AppHandle, project: &str, key: &str) {
+    let at = now_millis();
+    let open = store::read(|records| {
+        store::open_turn(records, key, project, at, false)
+            .map(|r| (r.pane.clone(), r.dir.clone()))
+    });
+    if let Some((pane, dir)) = open {
+        start(
+            app,
+            Job {
+                project: project.to_string(),
+                key: key.to_string(),
+                pane,
+                dir: Some(dir),
+                at,
+                phase: Phase::Stop,
+            },
+        );
+    }
+}
+
+/// [`gone`] for every agent on a terminal that is closing.
+pub(crate) fn pane_gone(app: &AppHandle, pane: &str) {
+    let agents = store::read(|records| store::agents_on(records, pane));
+    for (project, key) in agents {
+        gone(app, &project, &key);
+    }
+}
+
 fn spawn(app: &AppHandle, project: &str, entry: &StatusEntry, at: i64, phase: Phase) {
     let job = Job {
         project: project.to_string(),
         key: entry.key.clone(),
         pane: entry.pane_id.clone(),
+        dir: None,
         at,
         phase,
     };
+    start(app, job);
+}
+
+fn start(app: &AppHandle, job: Job) {
     let app = app.clone();
     let _ = std::thread::Builder::new()
         .name("lpm-checkpoint".into())
@@ -120,7 +159,11 @@ fn spawn(app: &AppHandle, project: &str, entry: &StatusEntry, at: i64, phase: Ph
 }
 
 fn run(app: &AppHandle, job: Job) {
-    let Some(dir) = folder(app, &job.project, &job.pane) else {
+    let dir = job
+        .dir
+        .clone()
+        .or_else(|| folder(app, &job.project, &job.pane));
+    let Some(dir) = dir else {
         return;
     };
     let Some(repo) = repo_of(&dir) else {

@@ -61,6 +61,11 @@ pub(crate) fn copied_whole(name: &OsStr) -> bool {
     is_one_of(name, WHOLE)
 }
 
+/// Whether a folder called `name` is taken for build output or a cache.
+pub(crate) fn is_cache(name: &OsStr) -> bool {
+    is_one_of(name, DUPLICATE_SKIP_DIRS)
+}
+
 fn is_one_of(name: &OsStr, names: &[&str]) -> bool {
     name.to_str().is_some_and(|n| names.contains(&n))
 }
@@ -78,7 +83,7 @@ fn repos(root: &Path) -> Vec<PathBuf> {
                 found.push(dir.clone());
             } else if entry.file_type().is_ok_and(|t| t.is_dir())
                 && !copied_whole(&name)
-                && !is_one_of(&name, DUPLICATE_SKIP_DIRS)
+                && !is_cache(&name)
             {
                 stack.push(entry.path());
             }

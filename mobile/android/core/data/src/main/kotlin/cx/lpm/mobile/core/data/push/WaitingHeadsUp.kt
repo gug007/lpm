@@ -27,8 +27,11 @@ class WaitingHeadsUp(private val session: MacSession) : SessionStore {
     val banner: StateFlow<WaitingBanner?> = mutable.asStateFlow()
 
     /** The terminal open on screen, which never gets a banner. */
-    var terminalOnScreen: String? = null
-        private set
+    val onScreen: StateFlow<String?> get() = showing.asStateFlow()
+
+    val terminalOnScreen: String? get() = showing.value
+
+    private val showing = MutableStateFlow<String?>(null)
 
     // The waits the banner stands for, oldest first.
     private var waits: List<HeadsUpWait> = emptyList()
@@ -54,14 +57,14 @@ class WaitingHeadsUp(private val session: MacSession) : SessionStore {
 
     /** [id] came on screen: opening the tab that waits takes it out of the banner. */
     fun showTerminal(id: String) {
-        terminalOnScreen = id
+        showing.value = id
         if (waits.none { it.terminalId == id }) return
         waits = waits.filterNot { it.terminalId == id }
         repost(alert = false)
     }
 
     fun hideTerminal(id: String) {
-        if (terminalOnScreen == id) terminalOnScreen = null
+        if (terminalOnScreen == id) showing.value = null
     }
 
     /** A project's status, as it was before this update. */

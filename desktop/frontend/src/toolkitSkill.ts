@@ -4,6 +4,7 @@
 import type { AgentCapability, CapabilityRoot } from "./toolkit";
 import { CLI_LABELS, blockScalar, flowScalar, shortPath, splitFrontmatter } from "./toolkit";
 import { joinPath } from "./path";
+import { plainLetters } from "./plainLetters";
 
 export const SKILL_NAME_MAX = 64;
 export const SKILL_DESCRIPTION_MAX = 1024;
@@ -18,8 +19,7 @@ const SHARED_SKILLS_DIR = /\/\.agents\/skills\/?$/;
 // "deploy-web". `slugify` is not reused: it keeps `.` and `_`, which are legal
 // directory names but not skill names, and a leading `.` would hide the folder.
 export function skillNameDraft(raw: string): string {
-  return raw
-    .toLowerCase()
+  return plainLetters(raw)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+/, "")
     .slice(0, SKILL_NAME_MAX);

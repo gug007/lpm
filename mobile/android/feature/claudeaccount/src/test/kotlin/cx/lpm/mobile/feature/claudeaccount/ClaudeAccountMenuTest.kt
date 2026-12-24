@@ -116,6 +116,15 @@ class ClaudeAccountMenuTest {
     }
 
     @Test
+    fun aPinnedAccountRemovedOnTheMacIsStillTheOneChecked() {
+        show(project = project("""{"name": "storefront", "claudeAccount": "gone"}"""))
+        compose.onNodeWithText("Claude Account").performClick()
+        compose.onNode(checked("Main accounts")).assertDoesNotExist()
+        compose.onNode(checked("Removed account")).performScrollTo().performClick()
+        assertEquals(emptyList<ClaudeAccountChoice>(), picks)
+    }
+
+    @Test
     fun aCopyCanFollowItsParent() {
         show(
             project = project("""{"name": "storefront-2", "parentName": "storefront"}"""),

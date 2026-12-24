@@ -32,7 +32,7 @@ import {
   registerComposerHost,
   sendScheduledNow,
 } from "./actions";
-import { setHold, takeEditedTiming, type ScheduledPrompt } from "../store/sendLater";
+import { setHold, type ScheduledPrompt } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
 
 const item: ScheduledPrompt = {
@@ -133,13 +133,23 @@ describe("taking a prompt off the schedule", () => {
     await vi.waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Couldn't put it back: the disk is full"));
   });
 
-  it("edit keeps its time and repeat for Send later", async () => {
-    const unregister = registerComposerHost("hk-1", { restore: vi.fn(), openPicker: vi.fn(), openDrafts: vi.fn(() => true) });
-    mocks.remove.mockReset().mockResolvedValue(hourly);
-    await editScheduled(hourly);
-    expect(takeEditedTiming("hk-1")).toEqual({ dueAt: hourly.dueAt, repeatMs: HOUR });
-    expect(takeEditedTiming("hk-1")).toBeNull();
+  it("edit hands the input its time, repeat, place and wait", async () => {
+    const restore = vi.fn();
+    const unregister = registerComposerHost("hk-1", { restore, openPicker: vi.fn(), openDrafts: vi.fn(() => true) });
+    const after = { projectName: "api", historyKey: "hk-2", label: "Claude" };
+    const queued: ScheduledPrompt = { ...hourly, kind: "done", createdAt: 42, after };
+    mocks.remove.mockReset().mockResolvedValue(queued);
+    await editScheduled(queued);
+    expect(restore).toHaveBeenCalledWith("next step", {}, {
+      todoId: undefined,
+      edited: { dueAt: hourly.dueAt, repeatMs: HOUR, createdAt: 42, kind: "done", after },
+    });
     unregister();
+  });
+
+  it("undo gives a queued prompt its place back", async () => {
+    await undoCancel({ ...item, kind: "done", createdAt: 42 });
+    expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ createdAt: 42 }));
   });
 });
 
@@ -173,7 +183,7 @@ describe("Saved to Drafts", () => {
     const { opts } = await saveMissed();
     opts.action.onClick();
     expect(mocks.deleteMessage).toHaveBeenCalledWith("draft-9");
-    expect(h.restore).toHaveBeenCalledWith(missed.text, missed.images);
+    expect(h.restore).toHaveBeenCalledWith(missed.text, missed.images, {});
     unregister();
   });
 

@@ -9,25 +9,28 @@ import UIKit
 final class AppLock {
     static let shared = AppLock()
 
-    static let enabledKey = "lpm.lock.enabled"
-    static let afterKey = "lpm.lock.after"
-    static let riskyKey = "lpm.lock.confirmRisky"
+    /// Whether the lock is on, for what works with the app off screen.
+    static var on: Bool {
+        shared.readIfUnread()
+        return shared.enabled
+    }
+
     /// Seconds away before it locks again.
     static let afterChoices = [0, 60, 300, 900]
 
     var enabled: Bool {
         didSet {
-            UserDefaults.standard.set(enabled, forKey: Self.enabledKey)
+            keep()
             AgentWidgetLock.set(enabled)
             if !enabled { locked = false }
             updateCover()
         }
     }
     var after: Int {
-        didSet { UserDefaults.standard.set(after, forKey: Self.afterKey) }
+        didSet { keep() }
     }
     var confirmRisky: Bool {
-        didSet { UserDefaults.standard.set(confirmRisky, forKey: Self.riskyKey) }
+        didSet { keep() }
     }
     private(set) var locked: Bool {
         didSet {
@@ -40,18 +43,37 @@ final class AppLock {
         didSet { updateCover() }
     }
 
+    @ObservationIgnored private let file: URL
+    // The settings can't be read yet, so the app is locked until they say otherwise.
+    @ObservationIgnored private var unread: Bool
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var unlocking = false
     @ObservationIgnored private var cover: UIWindow?
     @ObservationIgnored private var openedWaiters: [CheckedContinuation<Bool, Never>] = []
 
-    private init() {
-        let d = UserDefaults.standard
-        enabled = d.bool(forKey: Self.enabledKey)
-        after = d.object(forKey: Self.afterKey) as? Int ?? 0
-        confirmRisky = d.bool(forKey: Self.riskyKey)
-        locked = d.bool(forKey: Self.enabledKey)
-        AgentWidgetLock.set(enabled)
+    init(file: URL = AppLockSettings.file) {
+        let kept = AppLockSettings.load(file: file)
+        let settings = kept ?? AppLockSettings(enabled: true, confirmRisky: true)
+        self.file = file
+        unread = kept == nil
+        enabled = settings.enabled
+        after = settings.after
+        confirmRisky = settings.confirmRisky
+        locked = settings.enabled
+        if !unread { AgentWidgetLock.set(enabled) }
+    }
+
+    func readIfUnread() {
+        guard unread, let kept = AppLockSettings.load(file: file) else { return }
+        after = kept.after
+        confirmRisky = kept.confirmRisky
+        enabled = kept.enabled
+        unread = false
+    }
+
+    private func keep() {
+        guard !unread else { return }
+        AppLockSettings(enabled: enabled, after: after, confirmRisky: confirmRisky).save(file: file)
     }
 
     /// What the phone checks with: "Face ID", "Touch ID", "Optic ID", or nil when
@@ -70,6 +92,7 @@ final class AppLock {
     func sceneChanged(_ phase: ScenePhase) {
         switch phase {
         case .active:
+            readIfUnread()
             away = false
             if enabled, let leftAt, Date().timeIntervalSince(leftAt) >= Double(after) { locked = true }
             leftAt = nil

@@ -260,6 +260,9 @@ struct WebTerminalView: UIViewRepresentable {
         func viewChanged(chat: Bool, controlled: Bool) {
             model?.showChat(termId, chat)
             let drives = controlled && !chat
+            // The page stays live under what covers it now: a keyboard left open would
+            // type into it unseen. Not during the view update that got us here.
+            if drove, !drives { DispatchQueue.main.async { [weak web] in web?.endEditing(true) } }
             let gained = drives && !drove
             drove = drives
             follow()

@@ -24,6 +24,7 @@ import {
   canGlueCr,
   canSkipQuietGate,
   crWasSwallowed,
+  enterGap,
 } from "./submitGate";
 
 const ANSWER_FIRST_MS = 5000;
@@ -166,6 +167,11 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
     return marks;
   };
 
+  // Compared by letters and digits, wherever the prompt box wraps the text.
+  const plain = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
+  const showsEndOf = (part: string) =>
+    plain(screenLines(session.term).join("")).includes(plain(part).slice(-20));
+
   // What's typed in Claude's input box, null for an agent whose box can't be read,
   // and for one Claude left on the screen when it quit.
   const box = () => (reportsFocus(session.term) ? typedInBox(session.term) : null);
@@ -250,6 +256,12 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       if (bracketed && i === 0) await noteLag(sentAt);
       if (isImage) await waitUntil(() => visibleImageMarks() > before && settled(), PASTE_IMAGE_CEILING_MS, sentAt);
       else if (!skipPartGate) await waitGated(() => session.lastOutputAt >= sentAt && settled(), PASTE_CEILING_MS, sentAt);
+      // An agent asks for focus events; a shell, which doesn't, needs no wait.
+      else if (bracketed && session.term.modes.sendFocusMode) {
+        await waitUntil(() => session.lastOutputAt >= sentAt && showsEndOf(part), PASTE_CEILING_MS, sentAt);
+        const gap = enterGap(performance.now() - sentAt);
+        await new Promise((done) => setTimeout(done, gap));
+      }
     }
     await submitCr();
   };

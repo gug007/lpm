@@ -16,7 +16,7 @@ const FAQS: QA[] = [
   {
     question: "Does lpm replace a git GUI like GitKraken or the GitHub diff view?",
     answer:
-      "For reviewing your own changes before you commit, often yes. lpm gives you a file-by-file diff, a Commit dialog, and Create PR in the same workspace as your terminals, services, and AI agents, with no browser tab and no second app. It focuses on the read-and-commit loop: you can comment on changed lines and send the comments to an agent, but there is no hunk-by-hunk staging, so keep a git client around for that.",
+      "For reviewing your own changes before you commit, often yes. lpm gives you a file-by-file diff, a Commit dialog, and Create PR in the same workspace as your terminals, services, and AI agents, with no browser tab and no second app. It covers the whole read-and-commit loop: comment on changed lines and send the comments to an agent, then commit whole files or tick just some of a file's changes in the Commit dialog.",
   },
   {
     question: "Can I review the changes an AI coding agent made?",
@@ -26,7 +26,7 @@ const FAQS: QA[] = [
   {
     question: "Do I need to stage or commit my changes first to review them?",
     answer:
-      "No. The review shows your working-tree changes compared with the last commit, so you can read the full diff before you decide what to commit. The Commit dialog then commits exactly the files you tick, whole files at a time.",
+      "No. The review shows your working-tree changes compared with the last commit, so you can read the full diff before you decide what to commit. The Commit dialog then commits exactly what you tick: whole files, or single changes in a file you open there.",
   },
   {
     question: "Can lpm write the commit message for me?",

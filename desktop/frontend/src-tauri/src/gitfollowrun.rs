@@ -7,7 +7,7 @@
 // first sync drives, told that it may replace the state its own last run landed.
 use crate::gitbring::{Follow as FollowContext, Request};
 use crate::gitfollowstore::{self as store, Follow};
-use crate::peerclient::{PeerClientHub, PEER_NOT_CONNECTED, PEER_REQUEST_TIMED_OUT};
+use crate::peerclient::{is_lost, PeerClientHub, PEER_REQUEST_TIMED_OUT};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -216,7 +216,7 @@ pub(crate) fn note_settled(follow: &Follow) {
 
 pub(crate) fn classify(follow: &Follow, error: String) -> Outcome {
     if is_transient(&error) {
-        let recorded = error.clone();
+        let recorded = crate::gitfollow::availability_note(&error);
         let _ = store::update(&follow.project, |f| f.last_error = Some(recorded));
         return Outcome::Retry;
     }
@@ -239,7 +239,7 @@ fn is_transient(error: &str) -> bool {
         "stopped sending the changes",
         "did not report what it holds",
     ];
-    error == PEER_NOT_CONNECTED
+    is_lost(error)
         || error == PEER_REQUEST_TIMED_OUT
         || RETRYABLE.iter().any(|r| error.contains(r))
 }
@@ -533,7 +533,9 @@ mod tests {
 
     #[test]
     fn reachability_faults_retry_and_refusals_pause() {
-        assert!(is_transient(PEER_NOT_CONNECTED));
+        assert!(is_transient(crate::peerclient::PEER_NOT_CONNECTED));
+        // The link went while that machine was answering.
+        assert!(is_transient(crate::peerclient::PEER_DISCONNECTED));
         assert!(is_transient(PEER_REQUEST_TIMED_OUT));
         assert!(is_transient("that transfer expired — start it again"));
         assert!(is_transient("damaged transfer: bad base64"));

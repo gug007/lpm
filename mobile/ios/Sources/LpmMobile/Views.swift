@@ -35,7 +35,9 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if model.macs.isEmpty {
+            if model.savedMacs == .locked {
+                Color(.systemBackground).ignoresSafeArea()
+            } else if model.macs.isEmpty {
                 NavigationStack { PairingView() }
             } else if twoColumns {
                 ProjectsSplitView(place: $place)
@@ -75,6 +77,7 @@ struct ContentView: View {
             switch phase {
             case .active:
                 BuiltInTailscale.shared.foreground()
+                model.bootstrapIfLocked()
                 model.setInForeground(true)
                 model.reconnectIfNeeded()
             case .background:
@@ -84,6 +87,9 @@ struct ContentView: View {
             default:
                 model.suspendRecoveryDiscovery()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+            model.bootstrapIfLocked()
         }
         // Consume a pending notification-tap target once its Mac has loaded.
         .onChange(of: model.pendingNotificationTarget) { _, _ in consumePendingOpen() }
@@ -110,6 +116,9 @@ struct ContentView: View {
         .onAppear {
             AppLock.shared.sceneChanged(scenePhase)
             BuiltInTailscale.shared.foreground()
+            // An alert's button can start the app without showing it. The phase then
+            // starts as background and never changes to it.
+            if scenePhase == .background { model.setInForeground(false) }
             model.bootstrap()
             // Warm WebKit now so the first terminal opens without the ~2s cold start.
             TerminalWebPool.prewarm()
@@ -349,13 +358,7 @@ struct ProjectsView: View {
                                 toggleFold: { seenExpanded.formSymmetricDifference([name]) },
                                 archivable: model.canArchiveAgents,
                                 finishesPaused: model.canFinishPausedAgents, indent: indent) { agent in
-                if let terminal = agent.terminalId {
-                    if let opener {
-                        opener.route(.terminal(project: name, id: terminal))
-                    } else {
-                        openTerminal = TerminalTarget(project: name, terminalId: terminal)
-                    }
-                }
+                if let terminal = agent.terminalId { openTab(name, terminal) }
             }
         }
     }
@@ -373,6 +376,21 @@ struct ProjectsView: View {
         } else {
             NavigationLink(value: name, label: label)
         }
+    }
+
+    private func openTab(_ project: String, _ terminal: String) {
+        if let opener {
+            opener.route(.terminal(project: project, id: terminal))
+        } else {
+            openTerminal = TerminalTarget(project: project, terminalId: terminal)
+        }
+    }
+
+    /// Opens the tab a docked question waits in.
+    private func openAsk(_ ask: ProjectAsk) {
+        guard let machine = ask.machine else { return openTab(ask.project, ask.terminal) }
+        guard let section = model.listedMachineSections.first(where: { $0.id == machine }) else { return }
+        visit(model.beginVisit(section, project: ask.project, terminal: ask.terminal))
     }
 
     private func visit(_ visit: MachineVisit?) {
@@ -397,29 +415,36 @@ struct ProjectsView: View {
     /// Every row under Projects, top to bottom, the way the list draws them. A
     /// row folded away has no line to measure, so its header speaks for it.
     private var edgeRows: [ListEdgeRow] {
-        model.sidebarItems.flatMap { item -> [ListEdgeRow] in
+        let live = !isStale
+        let onScreen = model.headsUp.terminalOnScreen
+        let rows = model.sidebarItems.flatMap { item -> [ListEdgeRow] in
             switch item {
             case .project(let row):
-                return ListEdgeRow.project(row.project.name, agents: listedAgents(row.project))
+                return ListEdgeRow.project(row.project, agents: listedAgents(row.project), asking: live)
             case .folder(let g, let members):
                 guard isExpanded(g) else {
-                    let agents = members.flatMap { listedAgents($0.project) }
-                    return [ListEdgeRow(id: ListEdgeRow.folderID(g.id), states: agents.edgeStates)]
+                    let agents = members.map { ($0.project, listedAgents($0.project)) }
+                    return [ListEdgeRow(id: ListEdgeRow.folderID(g.id), states: agents.flatMap(\.1).edgeStates,
+                                        asks: live ? agents.flatMap { ProjectAsk.all($0, agents: $1) } : [])]
                 }
                 return [ListEdgeRow(id: ListEdgeRow.folderID(g.id))] + members.flatMap {
-                    ListEdgeRow.project($0.project.name, agents: listedAgents($0.project))
+                    ListEdgeRow.project($0.project, agents: listedAgents($0.project), asking: live)
                 }
             case .machine(let section):
                 guard expandedOverride["m:" + section.id] ?? true else {
-                    let agents = section.rows.flatMap { agentRows($0.project, tabTitles: [:]) }
-                    return [ListEdgeRow(id: ListEdgeRow.machineID(section.id), states: agents.edgeStates)]
+                    let agents = section.rows.map { ($0.project, agentRows($0.project, tabTitles: [:])) }
+                    return [ListEdgeRow(id: ListEdgeRow.machineID(section.id), states: agents.flatMap(\.1).edgeStates,
+                                        asks: section.canOpen ? agents.flatMap {
+                                            ProjectAsk.all($0, machine: section.id, agents: $1)
+                                        } : [])]
                 }
                 return [ListEdgeRow(id: ListEdgeRow.machineID(section.id))] + section.rows.flatMap {
-                    ListEdgeRow.project($0.project.name, machine: section.id,
-                                        agents: agentRows($0.project, tabTitles: [:]))
+                    ListEdgeRow.project($0.project, machine: section.id,
+                                        agents: agentRows($0.project, tabTitles: [:]), asking: section.canOpen)
                 }
             }
         }
+        return rows.map { $0.leavingOut(onScreen) }
     }
 
     /// How the phone reaches the live Mac, in the words after "Connected ·".
@@ -497,7 +522,7 @@ struct ProjectsView: View {
         .restsAtBottom($usageRest, present: !listIsEmpty && !model.currentUsageRows(at: .now).isEmpty,
                        ready: model.projectsLoaded) { await model.refreshProjects() }
         .feedsUsageRows()
-        .showsAgentEdges(rows: edgeRows, inView: rowsInView, overTabs: selection == nil)
+        .showsAgentEdges(rows: edgeRows, inView: rowsInView, overTabs: selection == nil, open: openAsk)
         .safeAreaInset(edge: .bottom) {
             UndoBar(message: model.pendingAgentArchive?.message) { model.undoAgentArchive() }
         }
@@ -800,7 +825,7 @@ private struct FolderManagementModals: ViewModifier {
             ), presenting: newFolderForProject) { p in
                 TextField("Folder name", text: $folderNameText)
                 Button("Cancel", role: .cancel) {}
-                Button("Create & move") { model.moveProject(p, toFolder: folderNameText) }
+                Button("Create & move") { model.moveProject(p, toFolderNamed: folderNameText) }
             } message: { p in
                 Text("Move “\(p.label)” into a new folder.")
             }
@@ -902,7 +927,7 @@ private struct ProjectRowActions: ViewModifier {
         Menu {
             ForEach(model.groups) { folder in
                 if folder.id != currentFolderId {
-                    Button(folder.name) { model.moveProject(project, toFolder: folder.name) }
+                    Button(folder.name) { model.moveProject(project, to: folder) }
                 }
             }
             Button { newFolderForProject = project } label: {
@@ -910,7 +935,7 @@ private struct ProjectRowActions: ViewModifier {
             }
             if currentFolderId != nil {
                 Divider()
-                Button { model.moveProject(project, toFolder: nil) } label: {
+                Button { model.moveProject(project, to: nil) } label: {
                     Label("No folder", systemImage: "folder.badge.minus")
                 }
             }

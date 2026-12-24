@@ -17,6 +17,24 @@ final class ClosingQuestionTests: XCTestCase {
         XCTAssertEqual(ClosingQuestion.of("Should I push it or not?")?.options, ["Yes", "No"])
     }
 
+    func testTakesAQuestionThatOpensWithAVerbAsAnOffer() {
+        for question in ["Refit and score it so you see the honest ones before this is committed?", "Push it?",
+                         "Now run the full suite?", "Also re-run the migration?", "Push it or not?"] {
+            XCTAssertEqual(ClosingQuestion.of("Done. \(question)"),
+                           ClosingQuestion(question: question, options: ["Yes", "No"]))
+        }
+        XCTAssertEqual(ClosingQuestion.of("Keep the cache or drop it?")?.options, ["Keep the cache", "Drop it"])
+        XCTAssertEqual(ClosingQuestion.of("So, merge it now, or wait for review?")?.options, ["Merge it now", "Wait for review"])
+    }
+
+    func testAsksForWordsWhenAVerbAsksForSomethingOrForWhichOne() {
+        for question in ["Send me the log?", "Pick one of these?", "Use which port?", "Run it when the build is done?",
+                         "Any objections?", "Additional context?", "Release notes?",
+                         "Use Postgres, SQLite or keep the files?"] {
+            XCTAssertEqual(ClosingQuestion.of(question), ClosingQuestion(question: question, options: []))
+        }
+    }
+
     func testAsksForWordsWhenTheAnswerCantBePicked() {
         XCTAssertEqual(ClosingQuestion.of("Which port should the server use?"),
                        ClosingQuestion(question: "Which port should the server use?", options: []))

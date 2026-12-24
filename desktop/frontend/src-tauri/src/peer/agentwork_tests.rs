@@ -122,13 +122,20 @@ fn code_no_command_claimed_goes_with_its_connection() {
     let root = sender(&dir.path().join("here"));
     let folder = dir.path().join("runs/k/proj");
     let frame = arrived(&root, &folder, "mac-a", "left");
-    let pack = arriving()["left"].pack.clone();
+    // Dropping the connection the other tests share would take their code too.
+    let conn = 902;
+    let pack = {
+        let mut waiting = arriving();
+        let left = waiting.get_mut("left").unwrap();
+        left.conn_id = conn;
+        left.pack.clone()
+    };
     assert!(pack.is_file());
     drop_conn(899);
     assert!(pack.is_file());
-    drop_conn(900);
+    drop_conn(conn);
     assert!(!pack.exists());
-    assert!(claim("mac-a", 900, &frame).is_err());
+    assert!(claim("mac-a", conn, &frame).is_err());
 }
 
 #[test]

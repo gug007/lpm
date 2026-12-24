@@ -195,13 +195,27 @@ export function expandSchedule(
 // run starts when the scheduler gets to it, which is never exactly on the mark.
 const RUN_MATCH_SECS = 30 * 60;
 
+// How long the scheduler may hold a set time's run back so that jobs sharing it
+// don't all start at once.
+export const MAX_HOLD_SECS = 5 * 60;
+
+// The slot the job's next run belongs to: no run before that one was its run.
+function slotOfNextRun(occurrences: JobOccurrence[], job: JobInfo): JobOccurrence | undefined {
+  const next = job.nextFireAt;
+  const mode = job.schedule?.mode;
+  if (next == null || (mode !== "calendar" && mode !== "cron")) return undefined;
+  const slot = occurrences.filter((occ) => occ.at <= next).at(-1);
+  const hold = mode === "calendar" ? MAX_HOLD_SECS : 0;
+  return slot && next <= (slot.untilAt ?? slot.at + hold) ? slot : undefined;
+}
+
 // Whether a run could have started, or will, in a slot of a job that uses some
 // of its days at random. The days are drawn where the job runs, so one gone by
 // without a run wasn't drawn as far as this side can tell, and none comes
 // before the next run.
-function mayBeDrawn(occ: JobOccurrence, now: number): boolean {
+function mayBeDrawn(occ: JobOccurrence, now: number, upcoming?: JobOccurrence): boolean {
   const { schedule, nextFireAt } = occ.job;
-  if (schedule?.mode !== "calendar" || !schedule.pickDays) return true;
+  if (occ === upcoming || schedule?.mode !== "calendar" || !schedule.pickDays) return true;
   if (occ.state === "ran" || occ.state === "running") return true;
   const end = occ.untilAt ?? occ.at;
   return end >= now && (nextFireAt == null || end >= nextFireAt);
@@ -213,6 +227,10 @@ function slotState(
   now: number,
 ): OccurrenceState {
   if (!job.enabled) return "paused";
+  // An open window whose run comes later than it closes has nothing more to run.
+  if (slot.untilAt !== undefined && slot.at <= now && job.nextFireAt != null) {
+    return job.nextFireAt <= slot.untilAt ? "due" : "past";
+  }
   return (slot.untilAt ?? slot.at) >= now ? "due" : "past";
 }
 
@@ -244,6 +262,9 @@ export function jobOccurrences(
       count: slot.count,
     }));
 
+  const upcoming = slotOfNextRun(occurrences, job);
+  if (upcoming?.state === "past") upcoming.state = "due";
+
   // Each run we have an outcome for takes over the slot it belongs to, so a day
   // shows what happened rather than what was planned. A machine too old to list
   // its runs gives only the last one.
@@ -252,13 +273,16 @@ export function jobOccurrences(
     (job.lastRunAt != null ? [{ at: job.lastRunAt, result: job.lastResult }] : []);
   for (const run of runs) {
     if (run.at < window.from || run.at > window.to) continue;
-    const hit = nearestSlot(occurrences, run.at);
+    const hit = nearestSlot(occurrences, run.at, upcoming);
     if (hit) {
       hit.state = "ran";
       hit.result = run.result;
       hit.approximate = false;
       hit.at = run.at;
+      hit.untilAt = undefined;
+      hit.count = 1;
     } else {
+      if (upcoming && run.at >= upcoming.at && upcoming.count > 1) upcoming.count -= 1;
       occurrences.push({
         job,
         key: `${keyPrefix}@ran-${run.at}`,
@@ -273,12 +297,14 @@ export function jobOccurrences(
 
   const since = job.runningSince;
   if (job.running && since !== undefined && since >= window.from && since <= window.to) {
-    const hit = nearestSlot(occurrences, since);
+    const hit = nearestSlot(occurrences, since, upcoming);
     if (hit) {
       hit.state = "running";
       hit.result = undefined;
       hit.approximate = false;
       hit.at = since;
+      hit.untilAt = undefined;
+      hit.count = 1;
     } else {
       occurrences.push({
         job,
@@ -291,19 +317,29 @@ export function jobOccurrences(
     }
   }
 
-  const drawn = occurrences.filter((occ) => mayBeDrawn(occ, now));
+  const drawn = occurrences.filter(
+    (occ) => mayBeDrawn(occ, now, upcoming) && !startedBeforeKnown(occ),
+  );
   drawn.sort((a, b) => a.at - b.at);
   return { occurrences: drawn, truncated };
+}
+
+// A window that was open before the runs are known may have had its run by then.
+function startedBeforeKnown(occ: JobOccurrence): boolean {
+  const known = occ.job.runsSince;
+  return occ.state === "past" && occ.untilAt !== undefined && known !== undefined && occ.at < known;
 }
 
 function nearestSlot(
   occurrences: JobOccurrence[],
   at: number,
+  upcoming: JobOccurrence | undefined,
 ): JobOccurrence | undefined {
   let best: JobOccurrence | undefined;
   let bestGap = Infinity;
   for (const occ of occurrences) {
     if (occ.state === "ran" || occ.state === "running") continue;
+    if (occ === upcoming && at < (occ.job.nextFireAt ?? 0)) continue;
     // A windowed slot owns any run inside it, however wide the window is.
     const gap =
       occ.untilAt !== undefined && at >= occ.at && at <= occ.untilAt

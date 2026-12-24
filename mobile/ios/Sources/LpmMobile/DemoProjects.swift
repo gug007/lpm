@@ -437,14 +437,14 @@ extension DemoServer {
         register("sidebarRenameFolder") { [weak self] o in
             guard let self, let name = o["name"] as? String,
                   let newName = o["newName"] as? String else { return }
-            if let fi = self.world.folders.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            if let fi = self.folderIndex(id: o["id"] as? String, name: name) {
                 self.world.folders[fi].name = newName
             }
             self.sidebarMutationReply("sidebarRenameFolder")
         }
         register("sidebarDeleteFolder") { [weak self] o in
             guard let self, let name = o["name"] as? String else { return }
-            if let fi = self.world.folders.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            if let fi = self.folderIndex(id: o["id"] as? String, name: name) {
                 let folder = self.world.folders[fi]
                 if let ti = self.world.sidebarOrder.firstIndex(of: "group:\(folder.id)") {
                     self.world.sidebarOrder.replaceSubrange(ti...ti, with: folder.members)
@@ -457,7 +457,7 @@ extension DemoServer {
         }
         register("sidebarMoveProject") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
-            self.moveProjectToFolder(project, folder: o["folder"] as? String)
+            self.moveProjectToFolder(project, folder: o["folder"] as? String, id: o["folderId"] as? String)
             self.sidebarMutationReply("sidebarMoveProject")
         }
         register("sidebarPin") { [weak self] o in
@@ -748,7 +748,12 @@ extension DemoServer {
         push(o)
     }
 
-    private func moveProjectToFolder(_ project: String, folder: String?) {
+    private func folderIndex(id: String?, name: String) -> Int? {
+        if let id { return world.folders.firstIndex { $0.id == id } }
+        return world.folders.firstIndex { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    private func moveProjectToFolder(_ project: String, folder: String?, id: String? = nil) {
         for i in world.folders.indices { world.folders[i].members.removeAll { $0 == project } }
         world.sidebarOrder.removeAll { $0 == project }
         guard let folder, !folder.isEmpty else {
@@ -756,7 +761,7 @@ extension DemoServer {
             return
         }
         let fi: Int
-        if let existing = world.folders.firstIndex(where: { $0.name.caseInsensitiveCompare(folder) == .orderedSame }) {
+        if let existing = folderIndex(id: id, name: folder) {
             fi = existing
         } else {
             let id = slug(folder)

@@ -77,7 +77,7 @@ export function MergeConflictsPanel({
         <button
           onClick={() => setConfirmingAbort(true)}
           disabled={locked}
-          className="text-[12px] text-[var(--accent-red)] transition-colors hover:underline disabled:opacity-40"
+          className="shrink-0 text-[12px] text-[var(--accent-red)] transition-colors hover:underline disabled:opacity-40"
         >
           Abort merge
         </button>
@@ -110,7 +110,7 @@ export function MergeConflictsPanel({
             onClick={state.merging ? onContinue : onDone}
             disabled={remaining > 0 || locked}
             title={remaining > 0 ? "Resolve every file first" : undefined}
-            className="rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-30"
+            className="shrink-0 rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-30"
           >
             {!state.merging ? "Done" : pending === "" ? "Continuing…" : "Continue merge"}
           </button>

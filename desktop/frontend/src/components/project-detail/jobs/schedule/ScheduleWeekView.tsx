@@ -120,6 +120,7 @@ export function ScheduleWeekView({
         jobs={board.unscheduled}
         dense={board.dense}
         scopeLabelFor={scopeLabelFor}
+        keyOf={keyOf}
         onOpen={onOpen}
         onRunNow={onRunNow}
       />
@@ -131,6 +132,7 @@ export function ScheduleWeekView({
           horizonHours={HORIZON_HOURS}
           now={now}
           scopeLabelFor={scopeLabelFor}
+          keyOf={keyOf}
           onOpen={onOpen}
           onStop={onStop}
         />

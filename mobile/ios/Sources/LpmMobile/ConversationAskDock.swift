@@ -3,8 +3,9 @@ import SwiftUI
 /// What the agent asks, pinned over the composer and out of the list, so its answers
 /// are at hand wherever the reader has scrolled to: the question on its terminal, or
 /// the one its reply ends on when there are answers to pick from. A long one keeps to
-/// part of the screen and scrolls, with the chat still above. The desktop's
-/// ConversationAskDock.
+/// part of the screen and scrolls, with the chat still above. A reply's question stays
+/// folded once the agent goes from finished to waiting on it, and the next one comes
+/// unfolded. The desktop's ConversationAskDock.
 struct ConversationAskDock: ViewModifier {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
@@ -23,6 +24,8 @@ struct ConversationAskDock: ViewModifier {
     let onFocusComposer: () -> Void
     @State private var height: CGFloat = 0
     @State private var tray: CGFloat = 0
+    /// The question folded to its line.
+    @State private var foldedOn: String?
 
     private enum Ask {
         case dialog(ProjectAgentRow, AgentDialogRead, AgentDialog)
@@ -84,6 +87,8 @@ struct ConversationAskDock: ViewModifier {
         case .reply(let question, let agent):
             ConversationAskQuestion(agent: name, since: agent?.since, question: question,
                                     screen: agent.map { model.agentDialogs.screen(terminal: source.terminal, key: $0.id) },
+                                    folded: foldedOn == question.question,
+                                    onFold: { foldedOn = $0 ? question.question : nil },
                                     onSend: onSend, onAnswer: onFocusComposer, open: onShowTerminal)
                 .id(question.question)
         case .unread(let agent):

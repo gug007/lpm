@@ -58,7 +58,7 @@ export function ReviewScopeSwitch({ scope, uncommitted, turn, branch, viewed, fi
           {
             value: "turn",
             label: label("Last turn", last && (scope === "turn" || !last.running) ? last.files.length : null),
-            tooltip: last ? `What ${turnCaption(last)} changed` : undefined,
+            tooltip: last ? `What changed in ${turnCaption(last).replace(/^The/, "the")}` : undefined,
           },
           {
             value: "branch",

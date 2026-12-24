@@ -58,7 +58,7 @@ private enum ActionRunIn: String, CaseIterable, Identifiable {
     }
 }
 
-private struct ChildDraft: Identifiable {
+private struct ChildDraft: Identifiable, Equatable {
     let id = UUID()
     /// The item's YAML key on disk, kept so `primary` and saved choices still
     /// point at it after its label changes. Empty for a new item.
@@ -74,7 +74,7 @@ private enum PrimaryChoice: Hashable {
     case menu, lastUsed, child(UUID)
 }
 
-private struct ActionDraft {
+private struct ActionDraft: Equatable {
     var name = ""
     var label = ""
     var emoji = ""
@@ -109,6 +109,8 @@ struct ActionEditorSheet: View {
     let context: ActionEditorContext
 
     @State private var draft = ActionDraft()
+    @State private var base = ActionDraft()
+    @State private var discarding = false
     @State private var seedBody: [String: Any]?
     @State private var seedSection: String?
     @State private var seedSource = "project"
@@ -119,6 +121,7 @@ struct ActionEditorSheet: View {
     @FocusState private var cwdFocused: Bool
 
     private var editingKey: String? { context.editingKey }
+    private var unsaved: Bool { draft != base }
 
     private var otherActionKeys: [String] {
         project.actions.map(\.name).filter { $0 != editingKey }
@@ -163,7 +166,7 @@ struct ActionEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
@@ -176,7 +179,7 @@ struct ActionEditorSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.configMutationInFlight)
+        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
         .onAppear(perform: seedIfReady)
         .onChange(of: model.actionBody == nil) { _, _ in seedIfReady() }
         .onChange(of: model.configMutationDoneToken) { _, token in
@@ -385,6 +388,10 @@ struct ActionEditorSheet: View {
 
     // MARK: lifecycle
 
+    private func cancel() {
+        if unsaved, !model.configMutationInFlight { discarding = true } else { dismiss() }
+    }
+
     private func seedIfReady() {
         guard !seeded else { return }
         switch context {
@@ -433,6 +440,7 @@ struct ActionEditorSheet: View {
             d.primary = .child(child.id)
         }
         draft = d
+        base = d
     }
 
     private func childDrafts(from map: [String: Any]) -> [ChildDraft] {

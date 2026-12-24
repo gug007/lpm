@@ -86,13 +86,21 @@ export function VisualConfigEditor({
   const deleteItem = (section: Section, i: number) =>
     update({ [section]: (form[section] as unknown[]).filter((_, j) => j !== i) });
 
+  const deleteService = (i: number) => {
+    const { id } = form.services[i];
+    update({
+      services: form.services.filter((_, j) => j !== i),
+      profiles: form.profiles.map((p) => ({ ...p, services: p.services.filter((s) => s !== id) })),
+    });
+  };
+
   const handleAddNew = (type: NewItemType) => {
     const section = SECTION_OF[type];
     setExpanded((prev) => new Set([...prev, rowId(section, form[section].length)]));
 
     if (type === "service") {
-      const key = uniqueKey("new-service", form.services.map((s) => s.key));
-      update({ services: [...form.services, { key, cmd: "", cwd: "", port: "", env: [] }] });
+      const key = uniqueKey("new-service", form.services.flatMap((s) => [s.id, s.key]));
+      update({ services: [...form.services, { id: key, key, cmd: "", cwd: "", port: "", env: [] }] });
     } else if (type === "action") {
       const key = uniqueKey("new-action", form.actions.map((a) => a.key));
       update({ actions: [...form.actions, { key, cmd: "", label: "", cwd: "", env: [], confirm: false, display: "", type: "", inputs: [] }] });
@@ -105,7 +113,7 @@ export function VisualConfigEditor({
     }
   };
 
-  const serviceKeys = form.services.map((s) => s.key);
+  const serviceNames = new Map(form.services.map((s) => [s.id, s.key]));
   const withAccount = !isRemote && !form.hasSsh;
 
   return (
@@ -130,7 +138,7 @@ export function VisualConfigEditor({
                 subtitle={svc.cmd}
                 expanded={expanded.has(id)}
                 onToggle={() => toggleExpand(id)}
-                onDelete={() => deleteItem("services", i)}
+                onDelete={() => deleteService(i)}
               >
                 <ConfigField label="Name (key)">
                   <ConfigInput value={svc.key} onChange={(v) => updateService(i, { key: v })} placeholder="frontend" />
@@ -261,7 +269,7 @@ export function VisualConfigEditor({
               <ConfigRow
                 key={id}
                 label={prof.key}
-                subtitle={prof.services.length > 0 ? prof.services.join(", ") : undefined}
+                subtitle={prof.services.map((id) => serviceNames.get(id) ?? id).join(", ") || undefined}
                 expanded={expanded.has(id)}
                 onToggle={() => toggleExpand(id)}
                 onDelete={() => deleteItem("profiles", i)}
@@ -271,22 +279,22 @@ export function VisualConfigEditor({
                   <ConfigNameNote problem={nameProblem(form.profiles.map((r) => r.key), i)} name={prof.key} />
                 </ConfigField>
                 <ConfigField label="Services">
-                  {serviceKeys.length > 0 ? (
+                  {form.services.length > 0 ? (
                     <div className="flex flex-col gap-1.5">
-                      {serviceKeys.map((svcKey) => (
-                        <label key={svcKey} className="flex cursor-pointer items-center gap-2.5">
+                      {form.services.map((svc) => (
+                        <label key={svc.id} className="flex cursor-pointer items-center gap-2.5">
                           <input
                             type="checkbox"
-                            checked={prof.services.includes(svcKey)}
+                            checked={prof.services.includes(svc.id)}
                             onChange={(e) => {
                               const next = e.target.checked
-                                ? [...prof.services, svcKey]
-                                : prof.services.filter((s) => s !== svcKey);
+                                ? [...prof.services, svc.id]
+                                : prof.services.filter((s) => s !== svc.id);
                               updateProfile(i, { services: next });
                             }}
                             className="accent-[var(--accent-blue)]"
                           />
-                          <span className="text-[13px] text-[var(--text-primary)]">{svcKey}</span>
+                          <span className="text-[13px] text-[var(--text-primary)]">{svc.key}</span>
                         </label>
                       ))}
                     </div>

@@ -135,7 +135,7 @@ static OPTION: LazyLock<Regex> =
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 static SOLID_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═▔]{20,}\s*$"));
 static ANY_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═╌┄┈┅╍-]{8,}\s*$"));
-static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶]\s"));
+static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶▸]\s"));
 static TYPED: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(?:type something\.?|chat about this)$"));
 static KEY_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\s\((?:[a-z]|esc|shift\+tab|tab)\)$"));
@@ -729,3 +729,7 @@ mod sandbox_tests;
 #[cfg(test)]
 #[path = "agent_dialog_draft_tests.rs"]
 mod draft_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_codex_tests.rs"]
+mod codex_tests;

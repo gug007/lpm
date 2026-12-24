@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
@@ -52,9 +52,9 @@ internal class CutPrompt(
 )
 
 /**
- * What the person asked, with when they asked it, where from and what they attached.
- * A long one fades out past a screenful and says how much more there is; [cut]: [text] is
- * only its start. [failed]: it never reached the agent.
+ * What the person asked and what they attached, with when they asked it beside it and
+ * where from under it. A long one fades out past a screenful and says how much more there
+ * is; [cut]: [text] is only its start. [failed]: it never reached the agent.
  */
 @Composable
 internal fun ConversationPrompt(
@@ -80,12 +80,21 @@ internal fun ConversationPrompt(
         if (cut == null) go(text) else scope.launch { cut.read(false)?.let(go) }
         Unit
     }
+    val secondary = LpmTheme.colors.secondaryLabel
+    val style = LpmTheme.typography.caption2
+    val time = rememberClockTime(at)
+    // At the largest text sizes it would leave the bubble no room, and goes under it.
+    val beside = LocalDensity.current.fontScale < LARGE_TEXT
+    val pinned = pin?.let { LocalPinning.current?.held(it) } != null
     Column(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.End
     ) {
-        Box(Modifier.padding(start = 40.dp)) {
+        ConversationBesideTime(
+            time = { if (beside && time != null) Text(time, style = style, color = secondary) },
+            pinned = pinned
+        ) {
             ConversationPinMark(pin, top = 12.dp, aside = 20.dp)
             ConversationPromptBubble(
                 text = text,
@@ -141,10 +150,8 @@ internal fun ConversationPrompt(
                 }
             }
         }
-        val time = rememberClockTime(at)
-        if (origin != null || time != null) {
-            val secondary = LpmTheme.colors.secondaryLabel
-            val style = LpmTheme.typography.caption2
+        val under = time?.takeUnless { beside }
+        if (origin != null || under != null) {
             Row(
                 Modifier.padding(end = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -166,12 +173,14 @@ internal fun ConversationPrompt(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                 }
-                if (origin != null && time != null) Text("·", style = style, color = secondary)
-                if (time != null) Text(time, style = style, color = secondary)
+                if (origin != null && under != null) Text("·", style = style, color = secondary)
+                if (under != null) Text(under, style = style, color = secondary)
             }
         }
     }
 }
+
+private const val LARGE_TEXT = 1.5f
 
 @get:DrawableRes
 private val PromptOrigin.icon: Int

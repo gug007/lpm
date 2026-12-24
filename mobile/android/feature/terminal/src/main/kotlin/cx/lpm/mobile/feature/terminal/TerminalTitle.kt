@@ -155,14 +155,13 @@ private fun AgentLine(agent: AgentTiming) {
 /** How long it has been since [since], ticking until it froze at [until]. */
 @Composable
 internal fun elapsed(since: Long, until: Long?): String {
-    val now by produceState(until ?: System.currentTimeMillis(), since, until) {
-        if (until != null) return@produceState
-        while (true) {
-            delay(nextTick(value - since))
+    val now by produceState(System.currentTimeMillis(), since, until) {
+        while (until == null) {
             value = System.currentTimeMillis()
+            delay(nextTick(value - since))
         }
     }
-    return formatDuration((now - since).coerceAtLeast(0) / MILLIS_PER_SECOND)
+    return formatDuration(((until ?: now) - since).coerceAtLeast(0) / MILLIS_PER_SECOND)
 }
 
 private const val MILLIS_PER_SECOND = 1_000L

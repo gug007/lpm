@@ -19,7 +19,7 @@ enum ServiceEditorContext: Identifiable {
 
 /// One environment-variable row in the form. `id` is stable so SwiftUI keeps
 /// focus while the user edits either field.
-private struct EnvRow: Identifiable {
+private struct EnvRow: Identifiable, Equatable {
     let id = UUID()
     var key = ""
     var value = ""
@@ -27,7 +27,7 @@ private struct EnvRow: Identifiable {
 
 /// The service editor's in-flight form state (the mobile analogue of the
 /// desktop ServiceForm draft).
-private struct ServiceDraft {
+private struct ServiceDraft: Equatable {
     var name = ""
     var cmd = ""
     var cwd = ""
@@ -49,6 +49,8 @@ struct ServiceEditorSheet: View {
     let context: ServiceEditorContext
 
     @State private var draft = ServiceDraft()
+    @State private var base = ServiceDraft()
+    @State private var discarding = false
     @State private var seeded = false
     @State private var didRequest = false
     @State private var confirmDelete = false
@@ -58,6 +60,7 @@ struct ServiceEditorSheet: View {
     private enum Field { case cwd, port }
 
     private var editingKey: String? { context.editingKey }
+    private var unsaved: Bool { draft != base }
 
     /// The placeholder adding the folder wrote: a new service is saved over it, so its
     /// name is free to take and nothing can depend on it.
@@ -127,7 +130,7 @@ struct ServiceEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
@@ -140,7 +143,7 @@ struct ServiceEditorSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.configMutationInFlight)
+        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
         .onAppear(perform: seedIfReady)
         .onChange(of: model.serviceBody == nil) { _, _ in seedIfReady() }
         .onChange(of: model.configMutationDoneToken) { _, token in
@@ -330,6 +333,10 @@ struct ServiceEditorSheet: View {
 
     // MARK: lifecycle
 
+    private func cancel() {
+        if unsaved, !model.configMutationInFlight { discarding = true } else { dismiss() }
+    }
+
     private func seedIfReady() {
         guard !seeded else { return }
         switch context {
@@ -367,6 +374,7 @@ struct ServiceEditorSheet: View {
         d.dependsOn = deps.map { String(describing: $0) }
         d.restart = restartsNow ?? false
         draft = d
+        base = d
         Task { await model.envSecrets.look(project.name, d.env.map(\.value)) }
     }
 

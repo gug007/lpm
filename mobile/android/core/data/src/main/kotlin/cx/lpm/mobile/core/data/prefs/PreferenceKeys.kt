@@ -36,6 +36,7 @@ object PreferenceKeys {
     const val TERMINAL_VIEW = "terminal.view"
     const val TERMINAL_KEY_BAR = "terminal.keyBar"
     const val TERMINAL_CHAT_REPLIES = "terminal.chatReplies"
+    const val PROJECT_ASK_DOCK_FOLDED = "projectAskDockFolded"
     const val CONVERSATION_SEEN = "conversation.seen"
     const val CONVERSATION_REPLY_FOOTER = "conversation.replyFooter"
     const val CONVERSATION_VIDEO_DEPTH = "conversation.videoDepth"

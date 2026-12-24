@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// What the person asked, with when they asked it, where from and what they
-/// attached. A long one fades out past a screenful and says how much more there is.
+/// What the person asked and what they attached, with when they asked it beside it and
+/// where from under it. A long one fades out past a screenful and says how much more
+/// there is.
 struct ConversationPrompt: View {
+    @Environment(ConversationPinning.self) private var pinning: ConversationPinning?
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     var images = 0
     var at: Date?
@@ -22,10 +25,24 @@ struct ConversationPrompt: View {
     /// Shuts every fold opened in the conversation: the desktop's Collapse all.
     var onCollapse: (() -> Void)?
 
+    /// At the largest text sizes it would leave the bubble no room, and goes under it.
+    private var timeBeside: Bool { at != nil && !typeSize.isAccessibilitySize }
+    private var isPinned: Bool { pin.map { pinning?.held($0.ids) != nil } ?? false }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            HStack {
-                Spacer(minLength: 40)
+            HStack(alignment: .bottom, spacing: 8) {
+                Spacer(minLength: timeBeside ? 0 : 32)
+                if timeBeside, let at {
+                    Text(at, format: .dateTime.hour().minute())
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .padding(.bottom, 13)
+                        // Clear of the pin in the margin.
+                        .padding(.trailing, isPinned ? 16 : 0)
+                }
                 ConversationPromptBubble(text: text, images: images, image: image, links: links, cut: cut,
                                          failed: failed)
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -51,15 +68,16 @@ struct ConversationPrompt: View {
                         }
                     }
                     .background { ConversationPinMark(message: pin, top: 12, aside: 20) }
+                    .accessibilitySortPriority(1)
             }
-            if origin != nil || at != nil {
+            if origin != nil || (at != nil && !timeBeside) {
                 HStack(spacing: 4) {
                     if let origin {
                         Image(systemName: origin.symbol)
                         Text(origin.label).lineLimit(1)
                     }
-                    if origin != nil, at != nil { Text("·") }
-                    if let at { Text(at, format: .dateTime.hour().minute()) }
+                    if origin != nil, at != nil, !timeBeside { Text("·") }
+                    if let at, !timeBeside { Text(at, format: .dateTime.hour().minute()) }
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)

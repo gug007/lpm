@@ -17,6 +17,11 @@ pub fn run_set(
     pane: Option<&str>,
     project: Option<&str>,
 ) -> Result<(), RunError> {
+    for (what, text) in [("key", key), ("value", value)] {
+        if text.trim().is_empty() {
+            return Err(RunError::NotFound(format!("a status needs a {what}")));
+        }
+    }
     control::require_app(ctx)?;
     let file_name = resolve_status_target(ctx, project)?;
 

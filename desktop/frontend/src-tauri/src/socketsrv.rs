@@ -46,6 +46,7 @@
 // `remote-run-task` (the app stays the single owner of run-state, port forwards,
 // and UI events) and reply OK / ERROR: <msg>. std::thread (no tokio), matching
 // the pty/session house style.
+use crate::agentkind::AgentKind;
 use crate::ipc::{UnixListener, UnixStream};
 use crate::jobsocket::job_ref;
 use crate::rt::AppHandle;
@@ -608,6 +609,20 @@ fn cmd_duplicate_project(
         Some(crate::untrusted::one_line(&text.prompt))
     });
 
+    let run_task = if run_action.is_some() {
+        Some(serde_json::json!({
+            "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
+        }))
+    } else if run_command.is_some() {
+        Some(serde_json::json!({
+            "kind": "command", "command": run_command, "prompt": prompt, "agentOnly": agent_only,
+        }))
+    } else {
+        None
+    };
+    // Showing the first copy mounts it, so its task starts without a click.
+    let mut tasks = crate::copy_tasks::CopyTasks::new(app, run_task, true);
+
     let mut created: Vec<String> = Vec::new();
     let mut behind: Vec<(String, String)> = Vec::new();
     let mut err: Option<String> = None;
@@ -645,6 +660,7 @@ fn cmd_duplicate_project(
                 let n = copy.name;
                 created.push(n.clone());
                 behind.extend(copy.behind.map(|why| (n.clone(), why)));
+                tasks.copied(&n);
                 writeln!(w, "PROGRESS {} {} {}", created.len(), count, n)?;
                 w.flush()?;
             }
@@ -670,33 +686,10 @@ fn cmd_duplicate_project(
         .into_iter()
         .chain(crate::copy_pull::summary(&behind))
         .collect();
-    let run_task = if run_action.is_some() {
-        Some(serde_json::json!({
-            "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
-        }))
-    } else if run_command.is_some() {
-        Some(serde_json::json!({
-            "kind": "command", "command": run_command, "prompt": prompt, "agentOnly": agent_only,
-        }))
-    } else {
-        None
-    };
-    if let Some(task) = run_task {
-        if crate::windowready::wait(app, crate::windowready::RELOAD) {
-            // Select the first copy so its ProjectDetail mounts and the queued
-            // action actually fires — otherwise the task sits queued until the
-            // user clicks the copy (unlike the in-app duplicate, which selects).
-            for (i, copy) in created.iter().enumerate() {
-                let _ = app.emit(
-                    "remote-run-task",
-                    serde_json::json!({ "project": copy, "task": task, "select": i == 0 }),
-                );
-            }
-        } else {
-            warnings.push(format!(
-                "Copies created, but the task didn't start on them: lpm's window isn't running on your {MACHINE}."
-            ));
-        }
+    if !tasks.finish() {
+        warnings.push(format!(
+            "Copies created, but the task didn't start on them: lpm's window isn't running on your {MACHINE}."
+        ));
     }
     if let Some(e) = err {
         warnings.push(format!("Stopped after {} — {}", created.len(), e));
@@ -1356,6 +1349,9 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             crate::dailyping::step(crate::dailyping::Step::Agent);
         }
         crate::tab_close::agent_reported(&entry.pane_id);
+        if AgentKind::of_key(&entry.key) == Some(AgentKind::Codex) {
+            crate::agent_limits_codex::watch_new();
+        }
         entry.fresh = value == crate::status::STATUS_RUNNING
             && options.contains_key("prompt")
             && !options.contains_key("wake")
@@ -1566,6 +1562,7 @@ fn cmd_clear_status(args: &[String], store: &StatusStore, app: &AppHandle) -> St
     }
     if crate::status::is_agent_key(&key) {
         store.note_report(project, &key);
+        crate::agent_checkpoint::gone(app, project, &key);
     }
     let cleared = if options.contains_key("live") {
         let unscheduled = store.end_schedule(&key);

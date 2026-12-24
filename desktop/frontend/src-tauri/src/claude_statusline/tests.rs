@@ -61,6 +61,33 @@ fn the_cost_shows_where_numbers_take_a_comma() {
 }
 
 #[test]
+fn a_folder_is_shown_as_it_is_written() {
+    let shown = |home: &str, id: &str, cwd: &str| {
+        let source = build_custom_statusline(&cspec(&[id], "·", "bar")).unwrap();
+        let payload = json!({ "cwd": cwd }).to_string();
+        run_script(&format!("HOME='{home}'\n{source}"), &payload)
+    };
+    for (home, cwd, want) in [
+        ("/Users/ada", "/Users/ada", "~"),
+        ("/Users/ada", "/Users/ada/code/shop", "~/code/shop"),
+        ("/Users/ada", "/Users/ada-work/shop", "/Users/ada-work/shop"),
+        ("/Users/ada", "/Users/ada2", "/Users/ada2"),
+        ("/Users/a[d]a", "/Users/a[d]a/shop", "~/shop"),
+        ("", "/srv/shop", "/srv/shop"),
+        ("/c/Users/new", r"C:\Users\new\team", r"C:\Users\new\team"),
+    ] {
+        assert_eq!(shown(home, "path", cwd), want, "{cwd} with home {home:?}");
+    }
+    // Windows separates folders with the backslash; elsewhere it's part of a name.
+    let (cwd, want) = if cfg!(windows) {
+        (r"C:\srv\new", "new")
+    } else {
+        (r"/srv/a\new", r"a\new")
+    };
+    assert_eq!(shown("/Users/ada", "folder", cwd), want);
+}
+
+#[test]
 fn template_scripts_render_sensibly() {
     let cases: &[(&str, &[&str], bool, &str)] = &[
         (

@@ -485,7 +485,7 @@ internal fun ComposerHost(
             duplicateSheet(
                 seed.prompt,
                 maxOf(1, seed.count - 1),
-                { viewModel.sendRaw(seed.prompt) },
+                { viewModel.sendFirstCopy(seed.prompt) },
                 { duplicates = null }
             )
         }

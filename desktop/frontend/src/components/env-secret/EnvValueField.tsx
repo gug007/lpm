@@ -32,8 +32,10 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
   const [stores, setStores] = useState<SecretStores | null>(null);
   const [replaces, setReplaces] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // A reference typed by hand stays text until the field is left; a pasted one is whole.
+  const [typing, setTyping] = useState(false);
   const secret = envSecret(value);
-  const { state, checking, check } = useEnvSecretState(projectName, value);
+  const { state, checking, check } = useEnvSecretState(projectName, typing ? "" : value);
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLButtonElement, HTMLDivElement>({
     open: step !== null,
     onClose: () => setStep(null),
@@ -45,7 +47,7 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
   const askStores = () => {
     EnvSecretStores(projectName).then(setStores, () => {});
   };
-  const pointed = secret !== null;
+  const pointed = secret !== null && !typing;
   useEffect(() => {
     if (pointed) askStores();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,6 +69,7 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
 
   const keep = (reference: string) => {
     setStep(null);
+    setTyping(false);
     onChange(reference);
     check(reference);
   };
@@ -95,7 +98,7 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      {secret ? (
+      {secret && !typing ? (
         <EnvSecretChip
           secret={secret}
           state={state}
@@ -113,7 +116,11 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
             ref={input}
             type="text"
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              setTyping((e.nativeEvent as InputEvent).inputType !== "insertFromPaste");
+              onChange(e.target.value);
+            }}
+            onBlur={() => setTyping(false)}
             placeholder="value"
             spellCheck={false}
             autoCorrect="off"
@@ -124,6 +131,8 @@ export function EnvValueField({ projectName, name, value, onChange, inputClassNa
           <button
             ref={triggerRef}
             type="button"
+            // Leaving the field can turn it into the chip, which would swallow this click.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={open}
             aria-haspopup="menu"
             aria-expanded={step !== null}

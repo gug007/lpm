@@ -349,13 +349,18 @@ pub fn install_with(
 }
 
 /// `install` on a machine that already has lpm. Refused where that lpm is the
-/// desktop app: it came from a package, and the host would land beside it.
+/// desktop app: it came from a package, and the host would land beside it. And
+/// where the release can't run, such as an ARM server with a host built there:
+/// it would replace one that works.
 pub fn update(target: &SshTarget) -> Result<(), String> {
     update_with(target, None).map_err(|e| crate::peersshexplain::sudo_explained(target, e))
 }
 
 pub fn update_with(target: &SshTarget, sudo_password: Option<&str>) -> Result<(), String> {
     refuse_desktop(target, "update it")?;
+    if let Some(why) = crate::peersshcheck::check(target)?.refusal(target.host.trim()) {
+        return Err(why);
+    }
     install_with(target, sudo_password, &mut |_| {})
 }
 

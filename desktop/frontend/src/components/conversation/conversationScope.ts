@@ -106,7 +106,7 @@ export interface ConversationScope extends ConversationActions {
   quoteSource?: (quote: string, prompt: string) => QuoteSource | null;
   /** Brings entry `id` into view. */
   showItem?: (id: string) => void;
-  /** Pins a message to the bar over the chat, or unpins it; absent where pins can't be kept. */
+  /** Pins a message to the chat, or unpins it; absent where pins can't be kept. */
   pin?: (message: PinnableMessage) => void;
   /** Videos of the answers; absent where the chat has none. */
   video?: AnswerVideoActions;
@@ -142,7 +142,7 @@ export interface ConversationState {
   compaction?: string;
   /** The agents on the list over the composer, by call. */
   listed?: ReadonlySet<string>;
-  /** The messages pinned to the bar over the chat. */
+  /** The messages pinned to the chat. */
   pinned?: ReadonlySet<string>;
   /** The videos made of answers, by answer. */
   videos?: ReadonlyMap<string, AnswerVideo>;

@@ -3,8 +3,8 @@ package cx.lpm.mobile.core.model
 /**
  * A finished reply that ends on a question to the reader, and the answers it offers
  * when they can be told from its words: yes or no, or the two ways it names ("Should I
- * push it now, or wait for review?"). iOS `ClosingQuestion`, the desktop's
- * src/conversation/closingQuestion.ts. [options] holds two answers to send as they
+ * push it now, or wait for review?"), also when it offers with the bare verb ("Push
+ * it?"). iOS `ClosingQuestion`, the desktop's src/conversation/closingQuestion.ts. [options] holds two answers to send as they
  * are, or none when the reader has to write one.
  */
 data class ClosingQuestion(val question: String, val options: List<String>) {
@@ -36,6 +36,21 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
             Regex("\\b(?:which|what|how|where|when|who|whom|whose|why)\\b", RegexOption.IGNORE_CASE)
         private val notBlock = Regex("^(?:[-*+>#|]|\\d+[.)]\\s|```)")
         private val listLine = Regex("^\\s*(?:[-*+]|\\d+[.)])\\s", RegexOption.MULTILINE)
+
+        // What an agent offers to do. Verbs that ask the reader for something (send, tell,
+        // pick, name) are left out: yes or no wouldn't answer them.
+        private const val VERBS =
+            "add|apply|archive|build|bump|check|clean|close|commit|continue|convert|copy|" +
+                "create|delete|deploy|disable|draft|drop|enable|expand|extend|extract|finish|" +
+                "fit|fix|generate|go|implement|include|install|investigate|keep|leave|make|" +
+                "merge|migrate|move|open|patch|proceed|publish|push|rebase|refactor|remove|" +
+                "rename|replace|reset|restart|restore|retry|revert|rewrite|roll|run|save|" +
+                "score|ship|simplify|skip|split|squash|start|stash|stop|swap|switch|tackle|" +
+                "test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write"
+        private val offersTo = Regex(
+            "^(?:(?:so|ok(?:ay)?|now|then|also),?\\s+)?(?=(?:re-?)?(?:$VERBS)\\b)",
+            RegexOption.IGNORE_CASE
+        )
         private const val MAX_WORDS = 7
         private const val MAX_CHARS = 400
 
@@ -63,17 +78,15 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
             if (ors.size != 2) return if (ors.size == 1) yesOrNo(body) else emptyList()
             val (first, second) = ors
             if (second.equals("not", ignoreCase = true)) return yesOrNo(first)
-            val a = lead.find(first)?.let { first.substring(it.range.last + 1) }.orEmpty()
+            val a = (lead.find(first) ?: offersTo.find(first))
+                ?.let { first.substring(it.range.last + 1) }.orEmpty()
             val picks = a.isNotEmpty() && fits(a) && fits(second) && !wh.containsMatchIn(a)
             return if (picks) listOf(capital(a), capital(second)) else emptyList()
         }
 
-        private fun yesOrNo(body: String) = if (yesNo.containsMatchIn(body) &&
-            !wh.containsMatchIn(body)
-        ) {
-            listOf("Yes", "No")
-        } else {
-            emptyList()
+        private fun yesOrNo(body: String): List<String> {
+            val takesIt = yesNo.containsMatchIn(body) || offersTo.containsMatchIn(body)
+            return if (takesIt && !wh.containsMatchIn(body)) listOf("Yes", "No") else emptyList()
         }
 
         private fun fits(part: String) =

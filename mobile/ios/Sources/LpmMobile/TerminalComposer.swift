@@ -85,6 +85,12 @@ struct TerminalComposer: View {
     @State private var gaugeShown = false
     @FocusState private var focused: Bool
 
+    /// One of the sheets this opens is up.
+    private var covered: Bool {
+        showHistory || showMemory || showActions || showCommands || editingKeys
+            || store.showVariants || commandDraft != nil || dupSeed != nil
+    }
+
     private var termId: String { store.termId }
     private var project: String { store.project }
     /// The AI CLI this terminal runs, as the Mac detected it — it decides whether a
@@ -431,6 +437,7 @@ struct TerminalComposer: View {
             }
             .sheet(item: $dupSeed) { seed in dupSheet(seed) }
             .sheet(isPresented: $editingKeys) { KeyBarEditorSheet() }
+            .yieldsKeyboard(while: covered) { store }
             .modifier(ComposerLpmCommands(project: project, menuOpen: lpmCommandsOn && slashQuery != nil,
                                           showCommands: $showCommands, draft: $commandDraft,
                                           reloadMenu: { model.loadSlash(termId, project: project) }))
@@ -455,7 +462,7 @@ struct TerminalComposer: View {
                                  seedPrompt: seed.prompt, seedCount: max(1, seed.count - 1)) { options in
                 model.duplicateProject(proj, options: options)
                 // The current terminal is copy #1: run the same prompt here.
-                sendRaw(seed.prompt)
+                if sendRaw(seed.prompt, todo: store.activeTab.todo) { retireSent() }
             }
         }
     }
@@ -484,7 +491,7 @@ struct TerminalComposer: View {
             WaitingPromptsView(store: store)
             QueuedPromptsView(prompts: queuedHere, label: label, terminal: termId, project: project) { prompt in
                 model.queued.remove(prompt)
-                store.takeBack(prompt.text)
+                store.takeBack(prompt.text, todo: prompt.todo, queuedAt: prompt.at)
             }
             ComposerTabStrip(items: tabStripItems, activeIndex: store.activeIndex,
                              onSwitch: { store.switchTab($0) },
@@ -1128,6 +1135,11 @@ struct TerminalComposer: View {
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String, _ way: SendWay = .now) {
         guard dispatch(body, way, todo: store.activeTab.todo) else { return }
+        retireSent()
+    }
+
+    /// The prompt went out, so it leaves the field.
+    private func retireSent() {
         store.afterSend()
         store.answer = nil
         dictation.noteSent()
@@ -1152,7 +1164,8 @@ struct TerminalComposer: View {
     /// `todo` is the to-do the prompt is, which runs once it's sent.
     private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil) -> Bool {
         if way == .whenDone {
-            model.queued.queue(project: project, terminal: termId, text: body)
+            model.queued.queue(project: project, terminal: termId, text: body, todo: todo,
+                               at: store.activeTab.queuedAt)
         } else {
             switch sendNow(body, stay: way == .staying, todo: todo) {
             case .sent:
@@ -1172,14 +1185,19 @@ struct TerminalComposer: View {
     }
 
     /// Send a piece of text straight into the terminal without touching the active
-    /// tab (used by "Send now" from history and the duplicate flow's current copy).
-    private func sendRaw(_ text: String) {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        switch sendNow(text) {
-        case .sent: store.noteSent(text, label: label)
+    /// tab ("Send now" from history); true once it's sent. The duplicate flow's current
+    /// copy goes this way too, and then leaves the field.
+    @discardableResult
+    private func sendRaw(_ text: String, todo: String? = nil) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        switch sendNow(text, todo: todo) {
+        case .sent:
+            store.noteSent(text, label: label)
+            return true
         case .held: break
         case .offline: toast = ComposerToast(text: notSentWarning)
         }
+        return false
     }
 
     private enum SendNow { case sent, held, offline }

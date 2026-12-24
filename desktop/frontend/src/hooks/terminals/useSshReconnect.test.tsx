@@ -11,7 +11,8 @@ const bridge = vi.hoisted(() => ({
   IsTerminalRemote: vi.fn(async () => true),
 }));
 // How each terminal ended, for the ones that did before their tab listened.
-const missed = vi.hoisted(() => ({ exits: new Map<string, number>() }));
+const missed = vi.hoisted(() => ({ exits: new Map<string, number>(), outputs: new Map<string, string>() }));
+const sessions = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock("../../../bridge/commands", () => bridge);
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}) }));
@@ -19,14 +20,14 @@ vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../../pendingClose", () => ({ isPendingClose: () => false }));
 vi.mock("../../components/InteractivePane", () => ({
   disposeInteractivePaneSession: vi.fn(),
-  interactiveSessions: new Map(),
+  interactiveSessions: sessions,
 }));
 vi.mock("../../components/terminal/terminalExit", () => ({
   onTerminalExit: (id: string, onExit: (code: number, missed?: string) => void) => {
     let on = true;
     void Promise.resolve().then(() => {
       const code = missed.exits.get(id);
-      if (on && code !== undefined) onExit(code, "");
+      if (on && code !== undefined) onExit(code, missed.outputs.get(id) ?? "");
     });
     return () => {
       on = false;
@@ -59,6 +60,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   missed.exits.clear();
+  missed.outputs.clear();
+  sessions.clear();
   root = createRoot(document.createElement("div"));
 });
 
@@ -80,6 +83,26 @@ describe("a tab whose ssh was over before the tab was there", () => {
     await pass(reconnectDelayMs(2) + RECONNECT_PROBE_WINDOW_MS);
     expect(tabs()).toEqual(["t3"]);
     expect(inject).toHaveBeenCalledExactlyOnceWith("t3", "claude --resume abc");
+  });
+
+  it("says why each try failed, once per reason", async () => {
+    const write = vi.fn();
+    sessions.set("t1", { term: { write } });
+    const ids = ["t1", "t2", "t3", "t4"];
+    ids.forEach((id) => missed.exits.set(id, 255));
+    missed.outputs
+      .set("t2", "ssh: connect to host box port 22: Connection refused\r\n")
+      .set("t3", "ssh: connect to host box port 22: Connection refused\r\n")
+      .set("t4", "dev@box: Permission denied (publickey).\r\n");
+    ids.slice(1).forEach((id) => bridge.StartTerminal.mockResolvedValueOnce(id));
+    bridge.StartTerminal.mockReturnValue(new Promise(() => {}));
+    await act(async () => root.render(<Harness />));
+    for (const attempt of [1, 2, 3, 4]) await pass(reconnectDelayMs(attempt) + 50);
+
+    const said = write.mock.calls.map(([text]) => text as string);
+    expect(said).toHaveLength(2);
+    expect(said[0]).toContain("Still trying — ssh: connect to host box port 22: Connection refused");
+    expect(said[1]).toContain("Still trying — dev@box: Permission denied (publickey).");
   });
 
   it("is left alone when its shell simply ended", async () => {

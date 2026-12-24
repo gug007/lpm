@@ -25,14 +25,14 @@ enum ActionInputKind: String, CaseIterable, Identifiable {
     }
 }
 
-struct ActionOptionDraft: Identifiable {
+struct ActionOptionDraft: Identifiable, Equatable {
     let id = UUID()
     var value = ""
     var label = ""
 }
 
 /// One input of an action being edited on the phone.
-struct ActionInputDraft: Identifiable {
+struct ActionInputDraft: Identifiable, Equatable {
     let id = UUID()
     var key = ""
     var label = ""

@@ -12,11 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -33,10 +29,11 @@ import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
-import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberTypedText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.navigation.MemorySessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -69,53 +66,25 @@ private fun MemoryEditorContent(
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var confirmingDiscard by remember { mutableStateOf(false) }
-    // System back slides even an undismissable sheet away; a fresh one brings it back.
-    var presentation by remember { mutableIntStateOf(0) }
     val dismiss by rememberUpdatedState(onDismiss)
-    key(presentation) {
-        val sheet = rememberModalSheetState()
-        LaunchedEffect(state.saved) { if (state.saved) sheet.dismiss(dismiss) }
-        ModalSheet(
-            onDismissRequest = {
-                if (state.dirty || state.saving) {
-                    presentation++
-                    if (!state.saving) confirmingDiscard = true
-                } else {
-                    onDismiss()
-                }
-            },
-            modifier = modifier,
-            state = sheet,
-            dismissible = !state.saving && !state.dirty,
-            plain = true
-        ) {
-            EditorBar(
-                title = title,
-                state = state,
-                onCancel = {
-                    if (state.dirty) confirmingDiscard = true else sheet.dismiss(onDismiss)
-                },
-                onSave = viewModel::save
-            )
-            MarkdownField(state.draft, viewModel::edit)
-        }
-        if (confirmingDiscard) {
-            LpmConfirmationDialog(
-                title = stringResource(R.string.memory_editor_discard_title),
-                buttons = listOf(
-                    AlertButton(
-                        stringResource(R.string.memory_editor_discard),
-                        AlertRole.Destructive
-                    ) { sheet.dismiss(onDismiss) },
-                    AlertButton(
-                        stringResource(R.string.memory_editor_keep_editing),
-                        AlertRole.Cancel
-                    )
-                ),
-                onDismissRequest = { confirmingDiscard = false }
-            )
-        }
+    val sheet = rememberModalSheetState()
+    LaunchedEffect(state.saved) { if (state.saved) sheet.dismiss(dismiss) }
+    ModalSheet(
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        state = sheet,
+        dismissible = !state.saving && !state.dirty,
+        plain = true
+    ) {
+        val close = { sheet.dismiss(onDismiss) }
+        val guard = rememberDiscardGuard(state.dirty, state.saving, onBack = close)
+        EditorBar(
+            title = title,
+            state = state,
+            onCancel = { guard(close) },
+            onSave = viewModel::save
+        )
+        MarkdownField(state.draft, viewModel::edit)
     }
     EditorAlerts(state, viewModel::dismissConflict, viewModel::dismissSaveError)
 }
@@ -158,9 +127,10 @@ private fun EditorBar(
 @Composable
 private fun MarkdownField(text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
+    val typed = rememberTypedText(text)
     BasicTextField(
-        value = text,
-        onValueChange = onChange,
+        value = typed.shown,
+        onValueChange = { if (typed.type(it)) onChange(it.text) },
         textStyle = LpmTheme.typography.body.copy(
             fontFamily = FontFamily.Monospace,
             fontSize = 13.sp,

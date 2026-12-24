@@ -113,6 +113,14 @@ private fun ColumnScope.Choices(
             onClick = { onPick(ClaudeAccountChoice.Pin(id)) }
         )
     }
+    if (accounts.isRemoved(own.account)) {
+        Choice(
+            title = accounts.label(own.account.orEmpty()),
+            subtitle = null,
+            on = true,
+            onClick = {}
+        )
+    }
     ContextMenuDivider()
     val listed = own.list.isNotEmpty()
     ContextMenuSubmenu(

@@ -492,11 +492,17 @@ fn a_prompt_claude_writes_itself_is_a_wake_up() {
         r"<task-notification>\n<task-id>b1</task-id>",
         r#"<agent-message from=\"alpha\">done"#,
         r#"Another Claude session sent a message:\n<teammate-message teammate_id=\"ios\">"#,
+        r#"<cross-session-message from=\"uds:/tmp/cc-socks/1.sock\" from-name=\"ios\">\nDone"#,
+        "[Cross-session delivery notice] Your message to another session was held",
     ] {
         let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), &prompt(text)).unwrap();
         assert!(msg.contains(" --prompt --wake"), "{text}: {msg}");
     }
-    for text in ["fix the bug", r#"quote \"prompt\":\"<task-notification>\""#] {
+    for text in [
+        "fix the bug",
+        r#"quote \"prompt\":\"<task-notification>\""#,
+        "What is a [Cross-session delivery notice]?",
+    ] {
         let msg = run_codex_hook(&claude_installed("UserPromptSubmit"), &prompt(text)).unwrap();
         assert!(
             msg.contains(" --prompt") && !msg.contains("--wake"),

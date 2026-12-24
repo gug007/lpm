@@ -64,6 +64,7 @@ pub(super) struct Terminal {
     pub(super) shown: bool,
     /// What its shell has said so far about the commands typed into it.
     pub(super) marks: crate::cmdmarks::Scanner,
+    pub(super) sign_in: crate::sshsignin::Watch,
 }
 
 /// Register a session and start its I/O threads.
@@ -96,8 +97,10 @@ pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -
         last_output: AtomicI64::new(0),
         recent_output: Mutex::new(std::collections::VecDeque::with_capacity(RECENT_OUTPUTS)),
         command_marks: Mutex::new(t.marks),
+        sign_in: Mutex::new(t.sign_in),
         hosted: io.hosted,
         shown: AtomicBool::new(t.shown),
+        opening: Mutex::new(crate::ptyopening::Opening::new(t.shown)),
         feed,
     });
     state.sessions.lock().unwrap().insert(t.id, sess.clone());
@@ -161,6 +164,7 @@ pub(crate) fn adopt_hosted(
         rows: info.rows,
         shown: false,
         marks,
+        sign_in: crate::sshsignin::Watch::over(),
     };
     register(app, state, terminal, Io::from_hosted(parts));
     Ok(())
@@ -177,15 +181,15 @@ fn seed_viewers(app: &AppHandle, id: &str, project: &str, seed: &str, size: (u16
     crate::peer::tee_output(app, id, project, seed);
 }
 
-/// Replay a terminal onto a pane's fresh screen and show it from there on.
-/// False for one already showing, whose flow count starts over, or not running.
+/// Replay a terminal onto a pane's fresh screen and show it from there on. One
+/// already showing starts its flow count over, and its first pane is sent what it
+/// wrote before that. False for one not running, which sends nothing.
 pub(crate) fn show_terminal(state: &PtyState, id: &str) -> bool {
     let Some(sess) = session(state, id) else {
         return false;
     };
     if sess.shown.load(Ordering::Acquire) {
-        let _ = sess.feed.send(Feed::Heard);
-        return false;
+        return sess.feed.send(Feed::Heard).is_ok();
     }
     sess.feed.send(Feed::Replay).is_ok()
 }
@@ -214,6 +218,7 @@ pub(crate) fn hide_main_terminals(state: &PtyState, shown_elsewhere: impl Fn(&st
 
 fn hide(sess: &PtySession) {
     sess.shown.store(false, Ordering::Release);
+    sess.opening.lock().unwrap().take();
     release_flow(sess);
 }
 
@@ -224,6 +229,15 @@ pub(super) fn release_flow(sess: &PtySession) {
     f.unacked = 0;
     f.paused = false;
     sess.resume.notify_one();
+}
+
+/// A pane hears the terminal from here on. What it wrote before is sent again, or
+/// nothing when an earlier pane had it: the pane waits to be told either way.
+pub(super) fn heard(app: &AppHandle, sess: &Arc<PtySession>) {
+    release_flow(sess);
+    let text = sess.opening.lock().unwrap().take();
+    add_unacked(sess, text.chars().count() as i64);
+    let _ = app.emit(&format!("pty-opening-{}", sess.id), &text);
 }
 
 pub(crate) fn is_hosted(state: &PtyState, id: &str) -> bool {

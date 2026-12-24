@@ -41,6 +41,9 @@ pub fn run(
             "--prompt needs --run <action> or --command <cmd>".into(),
         ));
     }
+    if run_command.is_some_and(|c| c.trim().is_empty()) {
+        return Err(RunError::NotFound("--command needs a command to run".into()));
+    }
     if labels.len() > count as usize {
         return Err(RunError::NotFound(format!(
             "received {} --label values, but --count is {count}",

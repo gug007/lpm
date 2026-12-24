@@ -34,6 +34,19 @@ class CommandEditorViewModelTest {
     }
 
     @Test
+    fun `a changed form asks before it closes, one put back as it was doesn't`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, CommandEditorKey("storefront", body = "Ship the release"))
+        assertFalse(vm.uiState.value.unsaved)
+        vm.setBody("Ship it")
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.unsaved)
+        vm.setBody("Ship the release")
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
     fun `save as command seeds a new one in the project's own list`() = runTest {
         val t = demoSession()
         val vm = editor(t, CommandEditorKey("storefront", body = "Ship the release"))

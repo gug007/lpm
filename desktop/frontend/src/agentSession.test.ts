@@ -52,10 +52,13 @@ describe("buildClaudeResumeCmd", () => {
     );
   });
 
-  it("builds a canonical resume command for an ad-hoc Claude launch", () => {
-    expect(buildClaudeResumeCmd("FOO=bar claude --model opus", "actual-id")).toBe(
-      "FOO=bar claude --resume actual-id",
-    );
+  it("builds a resume command for an ad-hoc Claude launch, options kept", () => {
+    expect(
+      buildClaudeResumeCmd(
+        `FOO="a b" claude --permission-mode plan --model=opus --session-id old-id "fix the build"`,
+        "actual-id",
+      ),
+    ).toBe(`FOO="a b" claude --resume actual-id --permission-mode plan --model=opus`);
     expect(buildClaudeResumeCmd(undefined, "actual-id")).toBe(
       "claude --resume actual-id",
     );

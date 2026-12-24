@@ -1,4 +1,5 @@
 import { isValidCommandName } from "../../lpmCommands";
+import { plainLetters } from "../../plainLetters";
 
 // Names lpm offers in place of one that can't be used: what a typed name becomes
 // under the naming rule, and a free one beside a name that's taken.
@@ -7,8 +8,7 @@ const MAX_NAME_LENGTH = 64;
 
 // "Fix Ticket!" becomes "fix-ticket"; null when nothing usable is left.
 export function nameSuggestion(typed: string): string | null {
-  const slug = typed
-    .toLowerCase()
+  const slug = plainLetters(typed)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, MAX_NAME_LENGTH)

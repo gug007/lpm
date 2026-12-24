@@ -16,6 +16,7 @@ import {
   type HandoffTarget,
 } from "../../sessionHandoff";
 import { useAppStore } from "../../store/app";
+import { midSentence } from "../../workSharing";
 import { errorText } from "../useJobCommands";
 import { terminalTabOf } from "./replaceTabTerminal";
 import { CONTINUE_PROMPT } from "./useClaudeAccountSwitch";
@@ -72,8 +73,11 @@ export function useSessionHandoff({
 
       const taking = isPeerName(projectName);
       const name = terminalDisplayLabel(tab);
-      const moving = `Moving ${name} to ${target.label}`;
-      const id = toast.loading(moving);
+      const to = midSentence(target.label);
+      const moving = `Moving ${name} to ${to}`;
+      // One message per conversation, so a move that works takes down the failure
+      // of an earlier try.
+      const id = toast.loading(moving, { id: `handoff-${session.sessionId}` });
       const stopListening = EventsOn("handoff-progress", (p: HandoffProgress) => {
         if (p.terminalId !== terminalId) return;
         toast.loading(moving, { id, description: handoffPhaseText(p.phase, p.done, p.total) });
@@ -114,13 +118,13 @@ export function useSessionHandoff({
         const at = treeRef.current ? findTerminalLocation(treeRef.current, terminalId) : null;
         if (at) closeTerminal(at.paneId, at.tabIdx, { stop: false, force: true });
         store.selectProject(project);
-        toast.success(`${name} continues on ${target.label}`, {
+        toast.success(`${name} continues on ${to}`, {
           id,
           description: taking ? `On ${branch}` : `On ${branch}. ${MACHINE.ThisMachine} can sleep`,
         });
         return true;
       } catch (err) {
-        toast.error(`Couldn't move ${name} to ${target.label}`, { id, description: errorText(err) });
+        toast.error(`Couldn't move ${name} to ${to}`, { id, description: errorText(err) });
         return false;
       } finally {
         stopListening();

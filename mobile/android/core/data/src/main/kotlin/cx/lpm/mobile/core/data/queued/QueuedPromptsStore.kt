@@ -62,8 +62,15 @@ class QueuedPromptsStore(private val session: MacSession) : SessionStore {
         mutable.update { it.copy(rev = -1) }
     }
 
-    fun queue(project: String, terminal: String, text: String) {
-        client?.queuePrompt(project, terminal, text)
+    /** [at] is since when one taken off to edit was queued, which is its place. */
+    fun queue(
+        project: String,
+        terminal: String,
+        text: String,
+        todo: String? = null,
+        at: Long? = null
+    ) {
+        client?.queuePrompt(project, terminal, text, todo, at)
     }
 
     /** Into the turn at work now, as a prompt typed in the terminal goes. */

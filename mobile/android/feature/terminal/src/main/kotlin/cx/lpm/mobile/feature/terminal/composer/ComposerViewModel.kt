@@ -536,11 +536,16 @@ class ComposerViewModel @AssistedInject constructor(
         ) {
             return false
         }
+        retireSent()
+        return true
+    }
+
+    /** The prompt went out, so it leaves the field. */
+    private fun retireSent() {
         store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
         dictation.noteSent()
-        return true
     }
 
     /** A reply from the key bar goes out as Send would send it, and leaves the draft be. */
@@ -562,7 +567,7 @@ class ComposerViewModel @AssistedInject constructor(
     ): Boolean {
         if (way != SendWay.WhenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
         when {
-            way == SendWay.WhenDone -> queue.queue(body)
+            way == SendWay.WhenDone -> queue.queue(body, todo)
 
             reply != AskReply.Prompt -> {
                 warning.value = null
@@ -643,9 +648,19 @@ class ComposerViewModel @AssistedInject constructor(
 
     fun retryWaiting(id: String) = waiting.retry(id)
 
-    /** Text straight into the terminal, leaving the tab alone ("Send now", the duplicates' first copy). */
+    /** Text straight into the terminal, leaving the tab alone ("Send now"). */
     fun sendRaw(text: String, onSend: ((String) -> Unit)? = null) {
         if (text.isNotBlank()) dispatch(text, onSend, waits = false)
+    }
+
+    /** The duplicates' first copy: this terminal runs the prompt too, and it leaves the field once sent. */
+    fun sendFirstCopy(text: String) {
+        val todo = store?.current?.activeTab?.todo
+        if (text.isNotBlank() &&
+            dispatch(text, onSend = null, waits = false, todo = todo)
+        ) {
+            retireSent()
+        }
     }
 
     /** Counts a sent message that runs one of the agent's commands; an lpm skill counts on expanding. */

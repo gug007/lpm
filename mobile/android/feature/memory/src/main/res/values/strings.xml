@@ -35,6 +35,7 @@
     <string name="memory_create_header">Title</string>
     <string name="memory_create_placeholder">What is this session about?</string>
     <string name="memory_create_hint">Agents pick a session up by its short name, so give it a few plain words.</string>
+    <string name="memory_create_needs_latin">The short name needs a letter from a to z or a number.</string>
     <string name="memory_create_pick_up">Any agent working in %1$s can pick this session up by that name.</string>
     <string name="memory_create_exists">%1$s already has a session with that name — Create opens it.</string>
     <string name="memory_create_confirm">Create</string>
@@ -42,9 +43,6 @@
 
     <!-- MemoryEditorSheet -->
     <string name="memory_editor_save">Save</string>
-    <string name="memory_editor_discard_title">Discard changes?</string>
-    <string name="memory_editor_discard">Discard</string>
-    <string name="memory_editor_keep_editing">Keep Editing</string>
     <string name="memory_editor_conflict_title">Session changed on your Mac</string>
     <string name="memory_editor_save_failed">Couldn\'t save session</string>
 
