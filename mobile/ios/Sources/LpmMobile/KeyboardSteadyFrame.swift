@@ -18,8 +18,11 @@ final class TextExtent {
 /// top, so it never leaves the screen. The content is handed how much of its top
 /// and bottom sits out of sight, which grows only once the keyboard has settled
 /// and drops as soon as it starts closing — one reflow each way.
+///
+/// It listens to the keyboard itself: a screen that did would redraw with every
+/// keyboard event, which takes its open menu back to the top mid-scroll.
 struct KeyboardSteadyFrame<Content: View>: View {
-    @ObservedObject var keyboard: KeyboardObserver
+    @StateObject private var keyboard = KeyboardObserver()
     let extent: TextExtent
     @ViewBuilder let content: (_ hidden: EdgeInsets) -> Content
     @State private var height: CGFloat = 0

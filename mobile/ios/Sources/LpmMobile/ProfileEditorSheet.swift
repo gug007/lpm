@@ -31,11 +31,14 @@ struct ProfileEditorSheet: View {
 
     @State private var name = ""
     @State private var selected: [String] = []
+    @State private var base: (name: String, selected: Set<String>) = ("", [])
+    @State private var discarding = false
     @State private var seeded = false
     @State private var confirmDelete = false
     @State private var pendingToken: Int?
 
     private var editingName: String? { context.editingName }
+    private var unsaved: Bool { name != base.name || Set(selected) != base.selected }
 
     private var allServiceNames: [String] { project.allServices.map(\.name) }
 
@@ -95,7 +98,7 @@ struct ProfileEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
@@ -108,7 +111,7 @@ struct ProfileEditorSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.configMutationInFlight)
+        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
         .onAppear(perform: seedIfNeeded)
         .onChange(of: model.configMutationDoneToken) { _, token in
             if let pending = pendingToken, token > pending {
@@ -155,6 +158,10 @@ struct ProfileEditorSheet: View {
         else { selected.append(service) }
     }
 
+    private func cancel() {
+        if unsaved, !model.configMutationInFlight { discarding = true } else { dismiss() }
+    }
+
     private func seedIfNeeded() {
         guard !seeded else { return }
         seeded = true
@@ -163,6 +170,7 @@ struct ProfileEditorSheet: View {
             name = profile.name
             // Preserve the project's service order for a stable, readable list.
             selected = allServiceNames.filter { profile.services.contains($0) }
+            base = (name, Set(selected))
         }
     }
 

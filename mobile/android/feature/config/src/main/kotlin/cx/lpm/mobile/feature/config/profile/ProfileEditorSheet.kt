@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -73,13 +74,15 @@ private fun ProfileEditorContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving
+        dismissible = !state.saving && !state.unsaved
     ) {
+        val close = { sheet.dismiss(onDismiss) }
+        val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = close)
         EditorTopBar(
             title = stringResource(
                 if (state.editing) R.string.config_profile_edit else R.string.config_add_profile
             ),
-            onCancel = { sheet.dismiss(onDismiss) },
+            onCancel = { guard(close) },
             confirmLabel = stringResource(R.string.save),
             onConfirm = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)

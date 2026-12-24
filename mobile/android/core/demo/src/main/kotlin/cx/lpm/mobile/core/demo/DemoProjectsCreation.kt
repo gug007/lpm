@@ -171,14 +171,12 @@ internal fun DemoServer.registerSidebarHandlers() {
     register("sidebarRenameFolder") { o ->
         val name = o.string("name") ?: return@register
         val newName = o.string("newName") ?: return@register
-        world.folders.firstOrNull { it.name.equals(name, ignoreCase = true) }?.name = newName
+        world.folder(o.string("id"), name)?.name = newName
         sidebarMutationReply("sidebarRenameFolder")
     }
     register("sidebarDeleteFolder") { o ->
         val name = o.string("name") ?: return@register
-        val fi = world.folders.indexOfFirst { it.name.equals(name, ignoreCase = true) }
-        if (fi >= 0) {
-            val folder = world.folders[fi]
+        world.folder(o.string("id"), name)?.let { folder ->
             val ti = world.sidebarOrder.indexOf("group:${folder.id}")
             if (ti >= 0) {
                 world.sidebarOrder.removeAt(ti)
@@ -186,13 +184,13 @@ internal fun DemoServer.registerSidebarHandlers() {
             } else {
                 world.sidebarOrder.addAll(folder.members)
             }
-            world.folders.removeAt(fi)
+            world.folders.remove(folder)
         }
         sidebarMutationReply("sidebarDeleteFolder")
     }
     register("sidebarMoveProject") { o ->
         val project = o.string("project") ?: return@register
-        moveProjectToFolder(project, o.string("folder"))
+        moveProjectToFolder(project, o.string("folder"), o.string("folderId"))
         sidebarMutationReply("sidebarMoveProject")
     }
     register("sidebarPin") { o ->
@@ -312,14 +310,21 @@ private fun DemoServer.sidebarMutationReply(t: String) {
     push(o)
 }
 
-internal fun DemoServer.moveProjectToFolder(project: String, folder: String?) {
+private fun DemoWorld.folder(id: String?, name: String): DemoWorld.Folder? =
+    folders.firstOrNull { if (id != null) it.id == id else it.name.equals(name, ignoreCase = true) }
+
+internal fun DemoServer.moveProjectToFolder(
+    project: String,
+    folder: String?,
+    folderId: String? = null
+) {
     for (f in world.folders) f.members = f.members.filter { it != project }
     world.sidebarOrder.removeAll { it == project }
     if (folder.isNullOrEmpty()) {
         world.sidebarOrder.add(project)
         return
     }
-    val target = world.folders.firstOrNull { it.name.equals(folder, ignoreCase = true) }
+    val target = world.folder(folderId, folder)
         ?: DemoWorld.Folder(
             id = slug(folder),
             name = folder,

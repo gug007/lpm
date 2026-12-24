@@ -39,7 +39,7 @@ internal class Handshake(
         pairRequestName == null && pairingCode == null && credential != null
 
     /** The first frame of an attempt; null when there's nothing to authenticate with. */
-    fun frame(credential: LpmClient.Credential?): String? {
+    fun frame(credential: LpmClient.Credential?, away: Boolean): String? {
         val code = pairingCode
         return when {
             pairRequestName != null -> Wire.pairRequest(deviceName, phoneId(), replacesDeviceId)
@@ -49,7 +49,8 @@ internal class Handshake(
             credential != null && relaySlug != null ->
                 Wire.relay(credential.deviceId, credential.token, relaySlug, phoneId())
 
-            credential != null -> Wire.auth(credential.deviceId, credential.token, phoneId())
+            credential != null ->
+                Wire.auth(credential.deviceId, credential.token, phoneId(), away)
 
             else -> null
         }

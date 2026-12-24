@@ -56,6 +56,13 @@ struct ProjectMenuHost: ViewModifier {
         return s.files.count
     }
     private var pending: Bool { model.pendingRun[project.name] != nil }
+    /// One of the sheets below is up.
+    private var covered: Bool {
+        let git = sharedGit ?? ownGit
+        return git.branch || git.review || git.checks || showPrSheet || showAutoSheet || reviewersFor != nil
+            || showResume || showActions || showTerminalSettings || showingConfig || editingAbout
+            || gauntlet.asksInputs || activeBgRun != nil || appAction != nil
+    }
     /// Mark the paused agent of the terminal whose screen hosts the menu finished.
     private var finishPaused: (() -> Void)? {
         guard let terminal, model.canFinishPausedAgents,
@@ -169,6 +176,9 @@ struct ProjectMenuHost: ViewModifier {
                 ProjectAboutSheet(project: project, editing: true).environment(model)
             }
             .claudeConsentPrompt($claudeConsent)
+            .yieldsKeyboard(while: covered) {
+                terminal.map { model.composerStore(for: $0.id, project: $0.project, label: $0.label) }
+            }
             .toolbar {
                 if !project.actions.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {

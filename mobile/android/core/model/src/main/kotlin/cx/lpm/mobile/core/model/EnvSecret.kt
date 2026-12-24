@@ -22,6 +22,9 @@ data class EnvSecret(val store: Store, val place: String) {
             return EnvSecret(store, parts.joinToString(" › "))
         }
 
+        /** Whether a field's new text came from the keyboard, not from a paste. */
+        fun isTyped(new: String, old: String): Boolean = new.length <= old.length + 1
+
         /** Named after the project as well, so two projects' DATABASE_URL stay two secrets. */
         fun keychainReference(project: String, key: String): String {
             val folder = if (project.isEmpty()) "" else "$project/"

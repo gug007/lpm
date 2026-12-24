@@ -80,8 +80,9 @@ internal fun LpmClient.dispatch(frame: Inbound) {
             }
             set(LpmClient.State.Ready)
             onConnected()
-            // A new connection starts out counted as on screen.
-            if (!inForeground) sendLive(Wire.presence(false))
+            // A Mac that ignores the sign-in's `active` counts a new connection as on
+            // screen, and the app may have come back since it signed in.
+            if (!inForeground || signedInAway) sendLive(Wire.presence(inForeground))
             // Resume every terminal from where its screen got to, and re-watch git.
             streams.resumeAll()
             watchedProjects.forEach { sendLive(Wire.gitWatch(it)) }

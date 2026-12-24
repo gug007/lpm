@@ -646,6 +646,7 @@ final class LpmClient: NSObject {
     // The handshake is `auth` or `relay`, whose `ready` times the first round
     // trip, and when it went out.
     private var handshakeIsAuth = false
+    private var signedInAway = false
     private var authSentAt: Date?
 
     /// This device's id (once paired/authenticated), for comparing against a
@@ -910,7 +911,9 @@ final class LpmClient: NSObject {
         } else if let c = credential, let slug = relaySlug {
             pendingHandshakeFrame = Wire.relay(deviceId: c.deviceId, token: c.token, slug: slug, phoneId: phoneId)
         } else if let c = credential {
-            pendingHandshakeFrame = Wire.auth(deviceId: c.deviceId, token: c.token, phoneId: phoneId)
+            signedInAway = !inForeground
+            pendingHandshakeFrame = Wire.auth(deviceId: c.deviceId, token: c.token, phoneId: phoneId,
+                                              away: signedInAway)
         } else {
             return fatal(Self.noCredentialError)
         }
@@ -963,7 +966,11 @@ final class LpmClient: NSObject {
     /// "unreachable", "secure handshake failed", and "refused" need different
     /// user action.
     private func transientFailure(_ reason: String, error: Error? = nil) {
-        failureHint = dialedThroughTailnet ? Self.offlineHint : Self.classifyFailure(error)
+        if !dialedThroughTailnet, (error as NSError?)?.code == NSURLErrorCannotConnectToHost {
+            checkRefused()
+        } else {
+            failureHint = dialedThroughTailnet ? Self.offlineHint : Self.classifyFailure(error)
+        }
         lastTransportErrorCode = (error as NSError?).flatMap {
             $0.domain == NSURLErrorDomain ? $0.code : nil
         }
@@ -998,8 +1005,22 @@ final class LpmClient: NSObject {
             .contains(e.code) {
             return secureFailedError
         }
-        if e.code == NSURLErrorCannotConnectToHost { return refusedError }
         return offlineHint
+    }
+
+    /// Whether "couldn't connect" means nothing listens there or nobody is there. Until
+    /// that's known the last attempt's answer stands, so the message doesn't flicker.
+    private func checkRefused() {
+        if failureHint != Self.refusedError { failureHint = Self.offlineHint }
+        let host = endpoint.host, port = endpoint.port
+        PortCheck.refuses(host: host, port: port) { [weak self] refused in
+            guard let self, self.wantConnected, self.state != .ready,
+                  self.endpoint.host == host, self.endpoint.port == port else { return }
+            let hint = refused ? Self.refusedError : Self.offlineHint
+            guard hint != self.failureHint else { return }
+            self.failureHint = hint
+            if case .failed = self.state { self.set(.failed(hint)) }
+        }
     }
 
     /// A terminal failure — the server rejected our auth/pairing, or the endpoint
@@ -1400,12 +1421,12 @@ final class LpmClient: NSObject {
         send(Wire.setCodexAccount(project: project, account: account))
     }
     func sidebarCreateFolder(name: String) { send(Wire.sidebarCreateFolder(name: name)) }
-    func sidebarRenameFolder(name: String, newName: String) {
-        send(Wire.sidebarRenameFolder(name: name, newName: newName))
+    func sidebarRenameFolder(id: String, name: String, newName: String) {
+        send(Wire.sidebarRenameFolder(id: id, name: name, newName: newName))
     }
-    func sidebarDeleteFolder(name: String) { send(Wire.sidebarDeleteFolder(name: name)) }
-    func sidebarMoveProject(project: String, folder: String?) {
-        send(Wire.sidebarMoveProject(project: project, folder: folder))
+    func sidebarDeleteFolder(id: String, name: String) { send(Wire.sidebarDeleteFolder(id: id, name: name)) }
+    func sidebarMoveProject(project: String, folder: String?, folderId: String?) {
+        send(Wire.sidebarMoveProject(project: project, folder: folder, folderId: folderId))
     }
     func sidebarPin(project: String, pinned: Bool) { send(Wire.sidebarPin(project: project, pinned: pinned)) }
     func fileChunk(reqId: String, project: String, path: String, offset: Int64, length: Int64,
@@ -2015,8 +2036,11 @@ final class LpmClient: NSObject {
                 }
                 self.set(.ready)
                 self.onConnected()
-                // A new connection starts out counted as on screen.
-                if !self.inForeground { self.sendLive(Wire.presence(active: false)) }
+                // A Mac that ignores the sign-in's `active` counts a new connection as on
+                // screen, and the app may have come back since it signed in.
+                if !self.inForeground || self.signedInAway {
+                    self.sendLive(Wire.presence(active: self.inForeground))
+                }
                 // Re-subscribe to any terminals we were watching before a drop,
                 // each from where its screen got to, so a reconnect resumes the
                 // stream instead of rebuilding the screen from a replay.

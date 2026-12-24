@@ -358,7 +358,11 @@ class ProjectsViewModel @Inject constructor(
 
     fun removeMerged(copies: List<Project>) = merged.remove(copies)
 
-    fun moveToFolder(project: Project, folder: String?) = projects.moveProject(project, folder)
+    fun moveToFolder(project: Project, folder: ProjectFolder?) =
+        projects.moveProject(project, folder)
+
+    fun moveToNamedFolder(project: Project, name: String) =
+        projects.moveProjectToNamed(project, name)
 
     fun setPinned(project: Project, pinned: Boolean) = projects.setPinned(project, pinned)
 

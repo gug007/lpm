@@ -199,7 +199,7 @@ struct LpmCommandRef: Hashable {
 
 /// A command as the editor holds it: a new one (`original` nil) or an edit of the
 /// saved `original`, which a changed name, folder or list moves.
-struct LpmCommandDraft: Identifiable {
+struct LpmCommandDraft: Identifiable, Equatable {
     let id = UUID()
     let original: LpmCommandRef?
     var scope: LpmCommandScope

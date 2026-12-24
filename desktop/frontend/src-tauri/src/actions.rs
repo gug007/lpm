@@ -216,10 +216,10 @@ pub(crate) struct ActionPlan {
 
 impl ActionPlan {
     /// Whether the run's shell is interactive with no terminal to run jobs on,
-    /// and says so ahead of the action's own output: Git Bash for a local
-    /// action on Windows, the host's bash for an ssh line.
+    /// which bash says ahead of the action's own output: the login shell for a
+    /// local action, the host's for an ssh line.
     pub(crate) fn shell_has_no_terminal(&self) -> bool {
-        self.on_host || (cfg!(windows) && self.login_shell)
+        self.on_host || self.login_shell
     }
 
     /// What the run printed of its tests, for the card shown once it ends.
@@ -838,11 +838,8 @@ mod command_tests {
     }
 
     #[test]
-    fn only_git_bash_and_a_hosts_shell_run_with_no_terminal() {
-        assert_eq!(
-            plan("/srv/app", true).shell_has_no_terminal(),
-            cfg!(windows)
-        );
+    fn a_login_shell_and_a_hosts_shell_run_with_no_terminal() {
+        assert!(plan("/srv/app", true).shell_has_no_terminal());
         assert!(!plan("/srv/app", false).shell_has_no_terminal());
     }
 }

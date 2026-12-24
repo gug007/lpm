@@ -38,6 +38,8 @@ data class EditorChoice(val name: String, val label: String)
 data class AutomationEditorUiState(
     val editing: Boolean = false,
     val draft: JobEditorDraft = JobEditorDraft(),
+    /** Changed since it opened: closing it asks first. */
+    val unsaved: Boolean = false,
     val loading: Boolean = false,
     val saving: Boolean = false,
     val canSave: Boolean = false,
@@ -86,18 +88,20 @@ class AutomationEditorViewModel @AssistedInject constructor(
     private val editingJob = (target as? AutomationEditorTarget.Edit)?.job
     private val source = editingJob?.source ?: "global"
     private val draft = MutableStateFlow(JobEditorDraft())
-    private val seeded = MutableStateFlow(editingJob == null)
+
+    /** The form as it opened; null while an edited job's body is on its way. */
+    private val base = MutableStateFlow(JobEditorDraft().takeIf { editingJob == null })
 
     // The done-token at the last Save/Delete; a higher one means that write landed.
     private var pendingToken: Int? = null
 
     val uiState: StateFlow<AutomationEditorUiState> = combine(
         draft,
-        seeded,
+        base,
         store?.state ?: flowOf(AutomationsState()),
         projects?.state ?: flowOf(ProjectsState()),
         agentLaunch?.state ?: flowOf(AgentLaunchState())
-    ) { d, isSeeded, a, p, agents -> state(d, isSeeded, a, p).copy(agents = agents.options) }
+    ) { d, opened, a, p, agents -> state(d, opened, a, p).copy(agents = agents.options) }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -116,6 +120,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
                     targets = listOfNotNull(target.project),
                     machines = listOfNotNull(here?.id)
                 )
+                base.value = draft.value
             }
 
             is AutomationEditorTarget.Edit -> if (s != null) {
@@ -124,9 +129,9 @@ class AutomationEditorViewModel @AssistedInject constructor(
                 s.state
                     .onEach { a ->
                         val body = a.jobConfigBody
-                        if (!seeded.value && body != null) {
+                        if (base.value == null && body != null) {
                             draft.value = JobEditorDraft.from(body)
-                            seeded.value = true
+                            base.value = draft.value
                         }
                     }
                     .launchIn(viewModelScope)
@@ -136,16 +141,17 @@ class AutomationEditorViewModel @AssistedInject constructor(
 
     private fun state(
         d: JobEditorDraft,
-        isSeeded: Boolean,
+        opened: JobEditorDraft?,
         a: AutomationsState,
         p: ProjectsState
     ): AutomationEditorUiState {
         val scopeEditable = editingJob == null || (source == "global" && d.hasProjectsKey)
-        val loading = !isSeeded && a.jobConfigError == null
+        val loading = opened == null && a.jobConfigError == null
         val error = d.validationError(standalone = editingJob == null && d.targets.isEmpty())
         return AutomationEditorUiState(
             editing = editingJob != null,
             draft = d,
+            unsaved = opened != null && d != opened,
             loading = loading,
             saving = a.mutationInFlight,
             canSave = error == null && !loading && !a.mutationInFlight,

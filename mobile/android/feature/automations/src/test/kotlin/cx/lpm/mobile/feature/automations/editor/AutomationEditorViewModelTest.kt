@@ -33,6 +33,19 @@ class AutomationEditorViewModelTest {
         store<AutomationsStore>().state.value.jobs.single { it.id == "nightly-tests" }
 
     @Test
+    fun `a changed form asks before it closes, one put back as it was doesn't`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Edit(t.nightly()))
+        assertFalse(vm.uiState.value.unsaved)
+        vm.edit { it.copy(cmd = "npm run test:ci") }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.unsaved)
+        vm.edit { it.copy(cmd = "npm test") }
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.unsaved)
+    }
+
+    @Test
     fun `editing seeds the form from the job's body and saves it back`() = runTest {
         val t = demoSession()
         val vm = editor(t, AutomationEditorTarget.Edit(t.nightly()))

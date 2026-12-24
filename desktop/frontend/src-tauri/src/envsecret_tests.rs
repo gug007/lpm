@@ -42,6 +42,10 @@ fn a_secret_that_is_not_there_names_the_service_and_the_variable() {
         fails("op://Dev/Stripe"),
         "api needs STRIPE_KEY. Its 1Password reference isn't complete."
     );
+    assert_eq!(
+        fails("keychain://"),
+        "api needs STRIPE_KEY. Its keychain:// reference isn't complete."
+    );
     assert!(fails("keychain://saas-app/KEY").ends_with("has no “saas-app › KEY”."));
 }
 

@@ -6,7 +6,7 @@ use crate::agent_checkpoint_git::Snap;
 use crate::agent_conversation::{Body, Item, What};
 use crate::remote_answers::AgentSession;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -202,6 +202,15 @@ pub(crate) fn open_turn<'a>(
     let own = |r: &&Record| !r.safety && r.key == key && r.project == project && r.at <= at;
     let open = |r: &&Record| r.end.is_none() || (agents_word && r.stopped);
     records.iter().rev().find(own).filter(open)
+}
+
+/// The agents whose turns `pane` still has open, as (project, key).
+pub(crate) fn agents_on(records: &[Record], pane: &str) -> BTreeSet<(String, String)> {
+    records
+        .iter()
+        .filter(|r| !r.safety && r.end.is_none() && r.pane == pane)
+        .map(|r| (r.project.clone(), r.key.clone()))
+        .collect()
 }
 
 /// Gives each prompt in `items` the checkpoint its turn started at, when one

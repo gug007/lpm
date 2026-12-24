@@ -103,6 +103,7 @@ class LpmClient internal constructor(
     // The auth/pair frame for this attempt, sent once the socket reports open: a
     // send during a slow TLS handshake can fail and kill a connection about to work.
     internal var pendingHandshakeFrame: String? = null
+    internal var signedInAway = false
 
     /** This device's id once paired/authenticated, for comparing control owners. */
     val deviceId: String? get() = credential?.deviceId
@@ -222,7 +223,9 @@ class LpmClient internal constructor(
         dialedThroughTailnet = dialHost != endpoint.host && dialHost == "127.0.0.1"
         teardownSocket()
         set(State.Connecting)
-        pendingHandshakeFrame = handshake.frame(credential) ?: return fatal(NO_CREDENTIAL_ERROR)
+        signedInAway = !inForeground
+        pendingHandshakeFrame =
+            handshake.frame(credential, signedInAway) ?: return fatal(NO_CREDENTIAL_ERROR)
         socket = env.transport.open(url, trust, SocketEvents(this))
         if (handshake.approving) armPairGuard() else startWatchdog()
     }

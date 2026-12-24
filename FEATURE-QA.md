@@ -2581,7 +2581,7 @@ branch that was deleted (issue 5), a CI alert after a push, and Keep fixing's ro
 
 # Feature QA, round 2 (2026-12-21): Prompt composer
 
-All 16 features tested again, on the desktop app, on an SSH project and on lpm Link. 10 new issues, all 10 fixed here, uncommitted. Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
+All 16 features tested again, on the desktop app, on an SSH project and on lpm Link. 10 new issues, all 10 fixed, and on main since #216 (`cbaa4ac1e`). Each has a clip before the fix, a clip of the same steps after it, and an explainer video.
 
 ## Setup
 
@@ -2638,7 +2638,7 @@ Each was reproduced at least twice on the unfixed build. Clips are in `~/Movies/
 - Second part: commit 7826491f8 fixed the phones only for a tab where Claude was typed by hand. A tab opened with the Claude button kept the old line, because it still names its agent after the agent quits. Each tab now also tells phones that its agent has ended (`agentEnded`: `remoteTabs.ts`, `src-tauri/src/remote/tabs.rs`, `src-tauri/src/remote/tab_menu.rs`, `mobile/PROTOCOL.md`), and both apps read it (iOS `LpmProtocol.swift`, `QueuedPromptsView.swift`; Android `Terminal.kt`, `ComposerQueue.kt`). In the running app it turns on about a second after a crash, also after `/exit`, and off when the agent is started again.
 - Not covered: a tab on an SSH server. lpm can't see which program runs there, so its queue can't tell that the agent has quit. That comes from reading the code and wasn't tried.
 - Checks: `readiness.test.ts`, `status.test.ts`, `remoteTabs.test.ts`, Rust tests in `queued.rs`, `tabs.rs` and `tab_menu.rs`, `QueuedPromptsTests.swift`, `QueuedPromptsTest.kt`, `ComposerQueueTest.kt`.
-- Clips: `03-queue-after-quit`. Video: `fq2-composer-03-queue-after-quit`
+- Clips: `03-queue-after-quit`, and on the iPhone `03-queue-after-quit-phone`. Video: `fq2-composer-03-queue-after-quit`
 
 ### 4. The queue sits idle between short turns (fixed)
 - Symptom: queue two prompts with answers of a few seconds. The second one goes in some 17 seconds after the agent is free: 24 s in all.
@@ -2713,7 +2713,7 @@ Nothing in this area needs a commit. Commit mentions were tested on the sample r
 ## Not tested, and why
 
 - Voice dictation with real speech: round 1 found that this Mac's microphone doesn't pick up speech from its speakers, and the sound settings aren't mine to change.
-- Issue 3's new wording on a phone's screen: the simulator stopped responding while the Mac was out of memory. Unit tests on both apps cover it.
+- Issue 3's new wording on a phone's screen, in this round: Xcode was being updated, so no simulator would run. Checked on 24 December on the merged code (round 3, lpm Link on your phone): about a second after the crash the iPhone's line changes to "1 queued · Waiting for Claude to start". The video now has the phone in it too.
 - A real video answer: the brief excludes recording one.
 - A real pull request on GitHub, and a real server over SSH: stand-ins, so nothing left the Mac.
 
@@ -4843,3 +4843,331 @@ Merge, Merge when checks pass, and a full Keep fixing until green run.
 The test copies and servers are stopped. Their data, the sample repositories, the frozen unfixed copy and the duplicate's
 `src-tauri/target` are deleted, and no lock is held. Two unusable black clips from before the videos were dropped are
 still in `~/Movies/lpm-qa/fq3-git`.
+
+# Feature QA, round 3 (2026-12-24): lpm Link on your phone
+
+Tested at `6dd89b834` in this duplicate: a debug build on a data folder of its own, seeded sample projects only, and
+phones paired only with it. The fixes are uncommitted.
+
+## Features (17)
+
+| Feature | Tested | Result |
+| --- | --- | --- |
+| Live terminals | On both phones: opening, live output, typing, Ctrl-C, the extra keys, Take control between two phones, turning the phone and back. 12,000 lines printed: the newest 4,370 arrive at once with none missing, and the screen keeps 10,000 | Fixed 10 and 11; the rest passed |
+| Push notifications | Through a local stand-in for the relay. Both phones: waits, finishes, errors, automations, Allow, Deny, Reply, an alert taken back once it's answered elsewhere, the count on the app's icon; each is encrypted for its phone. Android: an agent's choice, an answer in your own words, the live card | Fixed 9; the rest passed |
+| A real prompt composer | Photos, files, 32 `/` commands, `@` mentions with changed files, drafts both ways, history (search, favorites, folders), the queue, one-line composer | Fixed 6 and 8; the rest passed |
+| Agent status | Working, Needs you, Done and Problem in the list, on the tab, in alerts and on the live card; an agent that crashes; questions answered from the projects list, by a choice and in your own words | Fixed 7; the rest passed |
+| Start, stop, and run actions | Project, profile and single services; logs, a crash, Stop all; actions with inputs, confirmations and test results; adding, editing, renaming and deleting services, profiles and actions | Fixed 4 and 17; the rest passed |
+| Review and ship | Uncommitted, Last Turn and Branch; pictures; single changes; AI message (stand-in agent); Pull, fetch, create and switch branch; history; secrets check; CI checks, issues and review comments with a pretend `gh`; up to Commit, Push and Create PR | Fixed 1; the rest passed |
+| Ask an agent about a diff | Comments on lines, the choice of who gets them, sent to a running agent as one message and cleared from the diff afterwards; by hand on Android, on the iPhone in Demo Mode | Passed |
+| Copies from your phone | 1, 32, 50 and 54 copies, a task in each, setup and cleanup commands, removing them; hold Send > Run in duplicates | Fixed 6; the rest passed |
+| Automations on the go | Create, edit, run, pause, stop, delete; live output, a failed check, bad schedules; questions with a choice, your own words, a second answer, and dismissed; replies | Passed |
+| Usage, stats, notes, memory | Limits, stats, recap; notes with files and pinned chats; memory with a conflicting edit and bad names | Passed |
+| Easy pairing | By link, by typed code (small letters, no dash), wrong and expired codes, a second computer, removing one and adding it again, a link whose first address is dead; two Macs over Wi-Fi; a Linux server; the QR scanner needs a real camera and nearby pairing a phone on this Mac, see below | Fixed 3 and 12; the rest passed |
+| Home and away | The phone tries every saved address at once and keeps the one that answers (a dead first address costs 8 seconds); phone access switched off and on; the computer moved to another network for real: the list stays readable, the status says why. Tailscale itself needs a real sign-in, so its steps were read, not run | Fixed 16; the rest passed |
+| Manage terminal tabs | New, rename (also emoji and an empty name), pin, reorder, close, Undo | Fixed 2; the rest passed |
+| lpm Link for Android | Every feature above by hand on an emulator, and the same flows as the iPhone; the back button, forms, landscape, eight color schemes and font size. The Wear OS app: its unit tests only | Fixed 7 and 8; the rest passed |
+| iPhone and iPad | iPhone: portrait and landscape on every main screen, eight color schemes, font size, the keyboard over sheets and menus. iPad: the projects beside the open one, a terminal, a question answered from the list, menus, settings, landscape | Fixed 13, 14 and 15; the rest passed |
+| Apple Watch | Read all of the Watch app and the iPhone code that answers it; its unit tests; Talk's plans through the Mac. Not on a Watch screen, see below | No issue found in what could be tested |
+| Try the demo | On both phones: into it from the pairing page and out again, a scripted agent with its questions, Git, services, automations, notes, usage, configuration; 55 flows on the iPhone and 67 on Android | Passed |
+
+## Issues (17 found, 17 fixed)
+
+### 1. After a crash, Last Turn showed your own edits as the agent's (fixed)
+
+- Symptom: in Changes, Last Turn listed files you had edited yourself, as if the agent had changed them.
+- Steps: ask Claude for a change. While it works, let it crash (or close its tab). Edit another file by hand. On the
+  phone open Changes > Last Turn: both files are there. The same on the desktop.
+- Cause: lpm saves how your files look when a turn starts and again when it ends. An agent that crashed, or whose tab
+  was closed, never reported an end, so lpm compared with the files as they are now.
+- Fix: a turn also ends, and is saved, when its agent's process or tab goes away. `src-tauri/src/agent_checkpoint.rs`,
+  `agent_checkpoint_store.rs`, `donehold.rs`, `socketsrv.rs`, `pty.rs`, with tests in `agent_checkpoint_store_tests.rs`.
+  Not covered: quitting lpm itself in the middle of a turn.
+- Clips: `01-last-turn-after-crash-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-01-last-turn-after-crash/fq3-phone-01-last-turn-after-crash.mp4`
+
+### 2. Close on a pinned tab said "closed", then the tab came back (fixed)
+
+- Symptom: the phone offered Close on a pinned tab and said it was closed. Seconds later the tab was back.
+- Steps: pin a tab, then on the phone hold it and tap Close.
+- Cause: the Mac never closes a pinned tab, but the phone didn't look at the pin and hid the tab at once.
+- Fix: a pinned tab has no Close on the phone, in its menu, by swiping, or once it has ended. Unpin brings it back.
+  On the desktop, Close is greyed out and says to unpin first. iOS: `LpmProtocol.swift`, `ProjectTabsSection.swift`,
+  `TerminalEndedBar.swift`, `TerminalScreen.swift`; Android: `Terminal.kt`, `TabRow.kt`, `TerminalEndedBar.kt`,
+  `TerminalScreen.kt`; desktop: `TabContextMenu.tsx`, `TerminalEndedBar.tsx`, `PaneView.tsx`; `mobile/PROTOCOL.md`.
+  Tests: `PinnedTabCloseTests.swift`, `ProjectDetailScreenTest.kt`, `TabContextMenu.test.tsx`.
+- Clips: `02-close-pinned-tab-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-02-close-pinned-tab/fq3-phone-02-close-pinned-tab.mp4`
+
+### 3. Pairing a new phone disconnected the ones already connected (fixed)
+
+- Symptom: opening the pairing code on the Mac cut off every connected phone for a moment. A file being sent was lost
+  ("the phone was disconnected and the file was lost"), and keys typed in that moment never arrived.
+- Steps: send a large file from a phone, and on the Mac open Settings > lpm Link > Pair while it goes. 3 of 3 times.
+- Cause: showing a code applies the phone settings again, and that always restarted the listener, even when nothing
+  had changed. The server for other computers already left a running listener alone.
+- Fix: the listener restarts only when its port changed or none is running. `src-tauri/src/remote.rs`, new
+  `remote/listener.rs` with tests.
+- Clips: `03-pairing-drops-phones-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-03-pairing-drops-phones/fq3-phone-03-pairing-drops-phones.mp4`
+
+### 4. A secret's reference couldn't be typed by hand (fixed)
+
+- Symptom: in a service's environment variables, typing `op://Dev/Storefront API/credential` stopped after `op://`. The
+  field turned into a label, and the other 29 characters went nowhere. The same with `keychain://`, and on the phones.
+  An unfinished `keychain://` reference was also reported as "Its 1Password reference isn't complete."
+- Steps: edit a service > Environment variables > Add, and type a reference in the value field.
+- Cause: the field became a label as soon as its text started like a reference, without checking whether you were
+  still typing. The message had one text for both stores.
+- Fix: the field stays until you leave it. A pasted reference still turns into the label at once. On Android the
+  keyboard's ✓ also finishes it: before, ✓ hid the keyboard and left the field as it was. The message names the right
+  store. Desktop: `components/env-secret/EnvValueField.tsx`, `src-tauri/src/envsecret.rs`; iOS:
+  `EnvValueCell.swift`, `EnvSecret.swift`; Android: `EnvValueCell.kt`, `EnvSecret.kt`. Tests on all three, with new `EnvValueCellTest.kt`.
+- Clips: `04-type-secret-reference-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-04-type-secret-reference/fq3-phone-04-type-secret-reference.mp4`
+
+### 5. With two folders of the same name, the phone changed the wrong one (fixed)
+
+- Symptom: renaming or deleting the second of two folders with the same name changed the first, and Move to folder put
+  the project into the first.
+- Steps: make two folders with one name (the desktop calls a folder without a name "New Folder"), then on the phone
+  move a project into the second, or rename it. 2 of 2 times.
+- Cause: the desktop knows a folder by its ID, but the phone sent only its name, and the Mac took the first match.
+- Fix: the phones send the ID too, and the Mac goes by it. An older phone or Mac still works by name.
+  `src-tauri/src/remote.rs`; iOS: `LpmProtocol.swift`, `LpmClient.swift`, `AppModel.swift`, `Views.swift`,
+  `DemoProjects.swift`; Android: `WireProjects.kt`, `ClientRequests.kt`, `ProjectsStore.kt`, `ProjectRowMenu.kt`,
+  `ProjectsDialogHost.kt`, `ProjectsViewModel.kt`, `ProjectsRoute.kt`, `DemoProjectsCreation.kt`; `mobile/PROTOCOL.md`.
+- Clips: `05-same-name-folders-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-05-same-name-folders/fq3-phone-05-same-name-folders.mp4`
+
+### 6. Run in duplicates left the prompt you had sent in the message box (fixed)
+
+- Symptom: hold Send, pick Run in duplicates and run a prompt here and in a copy. The agent here starts on it, but the
+  prompt stays in the box, on the Mac too, through the shared draft. One more tap on Send runs it again. A to-do sent
+  this way wasn't marked as running.
+- Steps: type a prompt in an agent's tab on the phone, hold Send > Run in duplicates > 2 > Run. 2 of 2 times.
+- Cause: the usual Send clears the box after sending. This path sent the same prompt, but skipped that step. The
+  desktop does clear it.
+- Fix: both phones clear the box once the prompt is on its way. If it can't be sent, it stays. iOS:
+  `TerminalComposer.swift`; Android: `ComposerViewModel.kt`, `ComposerHost.kt`, with tests in
+  `ComposerAskRoutingTest.kt`.
+- Clips: `06-prompt-left-behind-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-06-prompt-left-behind/fq3-phone-06-prompt-left-behind.mp4`
+
+### 7. Android showed the wrong time for a finished turn (fixed)
+
+- Symptom: the line above a terminal said "Done · 4s" for a turn of 2 seconds, and once "2m 15s" on a slow
+  connection. The list of tabs on the same phone had it right.
+- Steps: send a prompt from an agent's tab on Android, stay there until it's done, then go back to the list. 5 of 5
+  times.
+- Cause: the line kept a clock of its own, and stopped it when the news arrived instead of when the turn ended.
+- Fix: it uses the start and end the Mac recorded, as the iPhone does. `feature/terminal/TerminalTitle.kt`, with new
+  `ElapsedTest.kt`.
+- Clips: `07-finished-turn-time-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-07-finished-turn-time/fq3-phone-07-finished-turn-time.mp4`
+
+### 8. Android mixed up letters typed into a form on a busy phone (fixed)
+
+- Symptom: "echo phone check", typed as a new automation's command, became "echo phcheckon". Letters lost their place
+  or went missing.
+- Steps: on Android, Automations > + > Does: Command, and type while the phone is busy. It happened by itself once.
+  With the emulator kept busy it came out wrong in about half of the tries, and never on an idle one.
+- Cause: the field showed the form's copy of the text, which comes back a moment after each key. On a busy phone an
+  older copy replaced newer letters and left the cursor in the wrong place. The message box keeps its own text, so it
+  never had this.
+- Fix: the shared text field keeps what you type and ignores its own older copies. A form still has the last word when
+  it loads or clears the text, or turns a key down. New `core/designsystem/component/TypedText.kt` with
+  `TypedTextTest.kt`, used by `PlainTextField.kt` (services, actions, automations, notes, pairing and more),
+  `SearchField.kt`, `MemoryEditorSheet.kt` and `ActionInputsSheet.kt`.
+- Clips: `08-scrambled-typing-before.mp4`, `-after.mp4`. At the highest load Android itself drops key presses, so the
+  end of the text can still go missing there. The message box loses it the same way.
+- Video: `~/Movies/explaincast/fq3-phone-08-scrambled-typing/fq3-phone-08-scrambled-typing.mp4`
+
+### 9. Answering from an alert muted the next alerts (fixed)
+
+- Symptom: you press Allow in an alert, the agent finishes a few seconds later, and your phone says nothing. Other
+  phones do get the alert. The live card on the Lock Screen gets no more updates either.
+- Steps: with lpm closed on the phone, let an agent ask for permission. Press Allow in the alert and wait until the
+  agent is done. 3 of 3 times. Without the Allow, the finished alert came. It lasted between 45 and 100 seconds: the
+  Mac needs up to 90 to notice that a phone has gone.
+- Cause: the Mac sends no alerts to a phone that has the app open, and takes every new connection for an open app until
+  the phone says otherwise. The short connection that carries an answer never did. iOS then pauses the app before that
+  connection is closed.
+- Fix: a phone now says whether the app is on screen as it signs in, on these short connections and on the app's own.
+  That also covers a reply, an answer to an automation, a prompt that waited for the Mac, Talk, sharing to lpm, and
+  leaving the app while it is still connecting. On the iPhone it also covers an alert that starts the app in the
+  background after iOS had closed it: the app connected as if it were open, and the Mac then kept every alert back.
+  Older phones and Macs work together as before. Mac: `remote.rs`; iOS: `MacErrand.swift`, `LpmProtocol.swift`,
+  `LpmClient.swift`, `ShareMacLink.swift`, `Views.swift`; Android: `MacErrand.kt`, `LpmClientFactory.kt`,
+  `DataModule.kt`, `WireSession.kt`, `Handshake.kt`, `LpmClient.kt`, `LpmClientInbound.kt`; `mobile/PROTOCOL.md`. Tests:
+  `remote.rs`, `PresenceTests.swift`, `AgentAnswersTest.kt`, `WireSessionTest.kt`.
+- Clips: `09-no-alert-after-answer-before.mp4`, `-after.mp4`. The background start was found later and has no clip:
+  before, no finished alert in 2 of 2 tries, and then not even the next question's; after, all of them in 2 of 2.
+- Video: `~/Movies/explaincast/fq3-phone-09-no-alert-after-answer/fq3-phone-09-no-alert-after-answer.mp4`
+
+### 10. Claude's colored dots came out as emoji buttons in the phone's terminal (fixed)
+
+- Symptom: on the Mac, a green dot marks a step that worked and a red one a step that failed. On the phone every dot
+  was the same emoji, orange on Android and blue on the iPhone. The signs for plan mode and accept edits were an emoji
+  and, on Android, two empty boxes.
+- Steps: open a Claude tab on the phone, show its terminal, and let it run something that works and something that fails.
+- Cause: a phone has no plain letterform for these signs, so it takes the emoji, which has a color of its own.
+- Fix: the terminal page both phones share now draws them as plain signs in the color Claude asked for. Copied text
+  still has Claude's own signs. New `mobile/shared/web/signs.js`, used by `terminal.html`; `TerminalSignsTests.swift`
+  draws them on a real page and checks the colors.
+- Clips: `10-emoji-dots-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-10-emoji-dots/fq3-phone-10-emoji-dots.mp4`
+
+### 11. Typing still went into a terminal another device had taken over (fixed)
+
+- Symptom: you type in a terminal on one phone and another device takes control. The first phone says "Active on …",
+  but its keyboard stays open, and what you type, Enter included, still reaches the agent.
+- Steps: open the same tab on two phones. Bring up the keyboard in the terminal of one, press Take control on the
+  other, then type on the first. Both phones did it. On Android, a tap on "Active on …" even opened the keyboard.
+- Cause: the terminal stays alive under that message and kept the keyboard. The desktop removes its terminal, so it
+  never had this.
+- Fix: losing control closes the terminal's keyboard, and on Android the message no longer lets taps through. iOS:
+  `WebTerminalView.swift`, with new `TerminalHandoffTests.swift`; Android: `TerminalPage.kt`,
+  `TerminalWebController.kt`, `ControlHandoffView.kt`, with tests in `TerminalWebControllerTest.kt` and
+  `TerminalPiecesUiTest.kt`.
+- Clips: `11-typing-after-takeover-before.mp4`, `-after.mp4`
+- Video: `~/Movies/explaincast/fq3-phone-11-typing-after-takeover/fq3-phone-11-typing-after-takeover.mp4`
+
+### 12. The Machines page said the phone shows one computer at a time (fixed)
+
+- Symptom: "lpm Link connects to one machine at a time. Switch from the name at the top of the projects list." The
+  projects list can show several at once, and that name opens a list of ticks, not a switch.
+- Steps: pair two computers, then name at the top > Manage machines.
+- Cause: the text is older than the list that shows several computers.
+- Fix: "The projects list can show several machines at once. Choose them from the name at the top of it." iOS:
+  `ManageMacsView.swift`; Android: `feature/connection/src/main/res/values/strings.xml`.
+- Before: the old text on both phones, with both computers ticked. After: the new text on both, in the same place.
+- No video, at the user's request.
+
+### 13. A form on the phone lost what you typed when you swiped it down (fixed)
+
+- Symptom: the automation, action, service, profile and skill forms close on a swipe down, on Cancel and on Android's
+  Back, and what you typed is gone without a question. In the config file editor, a look at another of the three files
+  (This Project, Shared, All Projects) drops your edits too, though it says "Unsaved changes". The memory form does ask.
+- Steps: Automations > +, type a prompt, swipe the form down, tap + again: the form is empty. Or Configure > Edit
+  Configuration File, type a line, tap Shared, then This Project.
+- Cause: only the memory form knew whether anything had changed.
+- Fix: every form compares itself with how it opened. While something is different a swipe leaves it open, and Cancel,
+  Back or another file ask "Discard changes?" first. One shared guard per phone, which the memory form uses too: iOS
+  `UnsavedChanges.swift`, with `AutomationEditorSheet`, `ActionEditorSheet`, `ServiceEditorSheet`, `ProfileEditorSheet`,
+  `CommandEditorSheet` and `YamlConfigEditorSheet`; Android `DiscardGuard.kt`, with the same six and their view models.
+  A form with nothing changed closes as before.
+- Tests: `DiscardGuardTest` (Cancel, Back, while saving, nothing changed), a new one in each Android form's view model
+  tests, and the flow `252-unsaved-changes` on both phones.
+- Before (iPhone): the prompt gone after a swipe and after Cancel, the config note gone after a look at Shared. After (iPhone): the swipe leaves the form
+  up with its text; Cancel asks, a tap beside the question keeps editing, Discard closes; an unchanged form closes at once.
+  Android: before, the prompt was gone after a swipe, after Cancel and after Back, and a config note after switching files.
+  After, the swipe leaves the form up, and Cancel, Back and the file switch ask first. The iPhone's config editor asks too.
+- No video, at the user's request.
+
+### 14. With the keyboard up, the terminal's "…" menu couldn't be scrolled (iPhone, fixed)
+
+- Symptom: on an iPhone the menu shows 8 of its 19 rows above the keyboard. Drag it and it jumps back to the top, so Notes,
+  Automations, Status, the profiles, Rename Tab, About, Configure and Terminal Settings can't be reached.
+- Steps: open a terminal, tap the message box, tap "…", drag the menu up.
+- Cause: the whole terminal screen listened to the keyboard, and dragging a menu makes iOS repeat the keyboard's
+  notifications. Each one redrew the screen, and a redrawn menu starts from its top.
+- Fix: only the view that slides the terminal over the keyboard listens now (`KeyboardSteadyFrame.swift`,
+  `TerminalScreen.swift`), which also saves a redraw of the whole screen every time the keyboard moves.
+- Before: back at the top on each of 5 tries; with the keyboard away it scrolled. After: scrolled to its last row, and
+  Terminal Settings opened. Android draws its own menu, which keeps its place.
+- No video, at the user's request.
+
+### 15. The message box's keyboard came up over a sheet, and typing went into the box under it (iPhone, fixed)
+
+- Symptom: with the keyboard up in a terminal, open Terminal Settings and tap Color scheme. The keyboard comes back over the
+  sheet, hides the setting and moves the list under your finger (a tap on Solarized Dark picked GitHub Dark). What you type
+  lands in the message box you can't see. The same in Configure > an action > any of its lists.
+- Cause: iOS only hides the keyboard of a text field a sheet covers. The first list opened in the sheet gives it back.
+- Fix: the message box lets go of the keyboard while one of its screen's sheets is up, and takes it back when the sheet
+  closes, as before. New `KeyboardYield.swift`, used by `ProjectMenuHost`, `TerminalScreen` and `TerminalComposer`.
+- The first version still failed on the iPad now and then: iOS gives "stop typing" to the menu while it closes, and the box
+  never hears it. `SwipeDownDismissesKeyboard.swift` now asks the window itself. Then 10 of 10 on the iPad.
+- Before: 3 of 3, and "lost" typed over the action form was in the message box afterwards. After: no
+  keyboard over Terminal Settings or the action form, and Done gives it back with the text as it was. Android puts its
+  keyboard away with the menu, so it never had this.
+- No video, at the user's request.
+
+### 16. The phone said "lpm isn't running" when the computer was only out of reach (iPhone, fixed)
+
+- Symptom: with the computer asleep or on another network, the status flips every few seconds between "Not answering" and "lpm
+  isn't running", whose advice is "Open lpm on the Mac". lpm was running there all along.
+- Steps: pair, then take the computer to another network (it happened during this test) and leave the phone where it was.
+- Cause: iOS reports a computer that isn't there and one with nothing on the port with the same error, and the app took it
+  for the second. Android tells them apart.
+- Fix: on that error the app asks the network once more in a way that does say which it was, and only a refusal means lpm
+  isn't running. New `PortCheck.swift`, used by `LpmClient.swift` and by the address list (`HostProbe.swift`).
+- Test: `PortCheckTests` (a closed port, an open one, an address nobody has).
+- Before: "lpm isn't running" for 20 of 60 seconds, twice. After: "Not answering" for the whole 80 seconds.
+- No video, at the user's request.
+
+### 17. On a Linux computer, every action's output began with two errors from bash (fixed)
+
+- Symptom: run an action on a Linux server and its output starts with "bash: cannot set terminal process group (-1):
+  Inappropriate ioctl for device" and "bash: no job control in this shell", as if something had failed.
+- Steps: pair a phone with a Linux server, then Actions > any action. The desktop shows the same output.
+- Cause: an action runs in your own shell, which has no terminal there, and bash says so first. lpm drops those lines on
+  Windows and for SSH projects, but Linux, where bash is the usual shell, was left out. A Mac's own shells don't say it.
+- Fix: they are dropped for every action that runs in your shell. `src-tauri/src/actions.rs`, with its test.
+- Before: both lines, 2 of 2 times. After: only the action's own output.
+- No video, at the user's request.
+
+## Checks
+
+- Rust, with all fixes: 220 passed, 0 failed, on the Mac and on Linux. Windows cross-check, with all fixes: passed, with one old warning (`summary` is never used).
+- Desktop interface: `npx vitest run` on the terminal, secrets, project and demo folders, all passed (1,348);
+  `npx tsc --noEmit` clean.
+- Android: `./gradlew spotlessCheck check assembleRelease -PwarningsAsErrors=true` passed with all fixes.
+- iOS unit tests, signed, with all fixes: 711 of 711 passed.
+- Parity flows, with the new one (`252-unsaved-changes.yaml`): Android 65 of 67, iPhone 52 of 55. The other five (151 and
+  206 on Android; 151, 190 and 192 on the iPhone) were done by hand and work. The tool's timing or its tap point is off for them
+  here: an Undo bar that stays 5 seconds is gone when it looks, the demo's agent has already finished, or the round "↓" button
+  is over the middle of the row it taps.
+- Headless Linux, with all fixes: `cargo check --all-targets --no-default-features --features headless` passed, with no
+  warning in a changed file, and `desktop/linux/tests/headless-smoke.sh` passed 15 of 15.
+
+## A Linux server paired by phone
+
+A headless lpm built from this tree, in a virtual machine, paired with the iPhone by the link `lpm mobile pair` prints.
+Tested: the projects list, a service with its live log, an action, a terminal (from the message box and typed straight
+in), Changes, a copy with its pull, a restart of the server (the phone reconnects by itself and the service keeps running),
+and removing the phone on the server. Found 17; the rest passed.
+
+## Blocked by the no-commit rule
+
+- Commit, Push, Create PR, Merge, and Commit and ship: tested up to the last tap.
+- Discard and its Undo from a phone: lpm keeps the discarded files as a hidden commit. Its unit tests cover it.
+
+## Seen, not fixed
+
+Small things, or choices for you to make:
+
+- A tab whose own shell has died is missing from the phone's list, while the Mac still shows it with Restart.
+- Some messages read like the system's own: a note or chat that is already gone ("sql: no rows in result set"), a project
+  or folder that doesn't exist ("No such file or directory (os error 2)"), a skill saved twice ("/name already exists in
+  No folder.").
+- Last Turn shows the previous answer until the Mac replies.
+- The commit sheet says "main → origin" when the project has no remote.
+- Changes offers Wrap on a picture, and the last line of a diff is slightly cut off.
+- The iPad app froze once, in the iOS 27.0 simulator, with a menu open over the keyboard. The loop was all inside iOS's
+  keyboard code, and six more tries didn't bring it back.
+- A finished automation with a failed check shows only "Manual" once you've read it.
+- A to-do's text stays in the message box after the to-do is removed.
+- Android: a row swiped open stays open until you swipe it shut.
+- The website's Apple Watch FAQ says there is no Wear OS app, but the repo has one. Say so there once it's out.
+- With a Linux host or a PC, some tips still say "your Mac".
+- From reading the code only: two tab operations for different projects that arrive at the same moment could lose one.
+
+## Not testable here, and why
+
+- Apple Watch on a screen (Allow and Deny, choices, replies, Talk, the complication and the Smart Stack widget): phones and
+  watches run only on the second Mac now, which has no watchOS simulator. Your choice: download one there (Xcode >
+  Settings > Components), or try the Watch by hand.
+- Nearby pairing: a test build announces itself only on its own Mac, and no phone may run there. The matching code was read
+  in the source and its tests pass.
+- The real push relay, Tailscale's sign-in, the QR scanner and dictation: they need your accounts, a camera or a microphone.

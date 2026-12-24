@@ -371,7 +371,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         client?.setAutoPull(project, value)
     }
 
-    // Sidebar folders, matched by name; each reply carries the updated layout.
+    // Sidebar folders; each reply carries the updated layout.
 
     fun createFolder(name: String) {
         val trimmed = name.trimmingWhitespace()
@@ -382,16 +382,21 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     fun renameFolder(folder: ProjectFolder, newName: String) {
         val trimmed = newName.trimmingWhitespace()
         if (trimmed.isEmpty() || trimmed == folder.name) return
-        client?.sidebarRenameFolder(folder.name, trimmed)
+        client?.sidebarRenameFolder(folder.id, folder.name, trimmed)
     }
 
     fun deleteFolder(folder: ProjectFolder) {
-        client?.sidebarDeleteFolder(folder.name)
+        client?.sidebarDeleteFolder(folder.id, folder.name)
     }
 
-    /** Move a project into `folder` (created if absent), or to the top level with null. */
-    fun moveProject(project: Project, folder: String?) {
-        client?.sidebarMoveProject(project.name, folder)
+    /** Move a project into a folder, or to the top level with null. */
+    fun moveProject(project: Project, folder: ProjectFolder?) {
+        client?.sidebarMoveProject(project.name, folder?.name, folder?.id)
+    }
+
+    /** Move a project into the folder named [name], created if there's none. */
+    fun moveProjectToNamed(project: Project, name: String) {
+        client?.sidebarMoveProject(project.name, name, null)
     }
 
     fun loadServices(project: String) {

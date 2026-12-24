@@ -226,13 +226,14 @@ fun LpmClient.setCodexAccount(project: String, account: String?) =
 
 fun LpmClient.sidebarCreateFolder(name: String) = send(Wire.sidebarCreateFolder(name))
 
-fun LpmClient.sidebarRenameFolder(name: String, newName: String) =
-    send(Wire.sidebarRenameFolder(name, newName))
+fun LpmClient.sidebarRenameFolder(id: String, name: String, newName: String) =
+    send(Wire.sidebarRenameFolder(id, name, newName))
 
-fun LpmClient.sidebarDeleteFolder(name: String) = send(Wire.sidebarDeleteFolder(name))
+fun LpmClient.sidebarDeleteFolder(id: String, name: String) =
+    send(Wire.sidebarDeleteFolder(id, name))
 
-fun LpmClient.sidebarMoveProject(project: String, folder: String?) =
-    send(Wire.sidebarMoveProject(project, folder))
+fun LpmClient.sidebarMoveProject(project: String, folder: String?, folderId: String?) =
+    send(Wire.sidebarMoveProject(project, folder, folderId))
 
 fun LpmClient.sidebarPin(project: String, pinned: Boolean) = send(Wire.sidebarPin(project, pinned))
 

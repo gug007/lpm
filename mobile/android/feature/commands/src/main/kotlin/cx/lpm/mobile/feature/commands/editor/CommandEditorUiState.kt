@@ -48,6 +48,8 @@ data class PlaceGroup(val scope: CommandScope, val folders: List<String>)
 @Immutable
 data class CommandEditorUiState(
     val draft: CommandDraft,
+    /** Changed since it opened: closing it asks first. */
+    val unsaved: Boolean = false,
     val places: List<PlaceGroup> = emptyList(),
     val canKeepOutOfGit: Boolean = false,
     /** Keeping this committed skill out of Git needs saying before it's saved. */

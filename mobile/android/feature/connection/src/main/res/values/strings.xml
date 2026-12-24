@@ -51,7 +51,7 @@
     <string name="machine">Machine</string>
     <string name="machine_opens_through">Opens through</string>
     <string name="machine_switch">Switch to it</string>
-    <string name="machines_footer">lpm Link connects to one machine at a time. Switch from the name at the top of the projects list.</string>
+    <string name="machines_footer">The projects list can show several machines at once. Choose them from the name at the top of it.</string>
     <string name="machines_in_use">In use · %1$s</string>
     <string name="machines_title">Machines</string>
     <string name="name">Name</string>

@@ -34,10 +34,19 @@ private let MIN_INTERVAL_SECS = 300
 private let DAY_LETTER = ["mon": "M", "tue": "T", "wed": "W", "thu": "T",
                           "fri": "F", "sat": "S", "sun": "S"]
 
+/// Something set on the Mac that a save writes back as it was read. The form can
+/// only drop it, so that is the one change to it that counts.
+@propertyWrapper
+private struct Carried<Value>: Equatable {
+    var wrappedValue: Value?
+
+    static func == (a: Self, b: Self) -> Bool { (a.wrappedValue == nil) == (b.wrappedValue == nil) }
+}
+
 /// The editor's in-flight form state — the mobile analogue of the desktop's
 /// JobDraft. The copy options have no control here, so they are carried through
 /// a save untouched rather than being dropped from the job.
-private struct JobEditorDraft {
+private struct JobEditorDraft: Equatable {
     var label = ""
     var emoji = ""
     var scheduleMode = "time"       // time | interval | manual
@@ -74,14 +83,14 @@ private struct JobEditorDraft {
     var quiet = false               // report only runs that found something (set on the Mac)
     var memory = true               // each run recalls and saves the job's memory (set on the Mac)
     var claudeAccount: String?      // the Claude account its runs use (set on the Mac); nil = the project's
-    var sendTo: Any?                // where results go (set on the Mac); nil = lpm alone
+    @Carried var sendTo: Any? = nil // where results go (set on the Mac); nil = lpm alone
     var targets: [String] = []      // "runs in"; empty = standalone
     var machines: [String] = []     // "runs on": hostIds, best first, "any" last; empty = every Mac that has it
     /// A schedule set on the Mac that this editor has no controls for (several
     /// times a day, dates of the month, a one-off date, an interval held to some
     /// hours, a cron line, an event). It is written back exactly as read, never rebuilt
     /// into something it isn't.
-    var keptSchedule: [String: Any]?
+    @Carried var keptSchedule: [String: Any]? = nil
     /// The task an agent-launching action is handed, set on the Mac; carried
     /// through a save untouched since this editor has no box for it.
     var actionPrompt = ""
@@ -113,6 +122,8 @@ struct AutomationEditorSheet: View {
     let context: AutomationEditorContext
 
     @State private var draft = JobEditorDraft()
+    @State private var base = JobEditorDraft()
+    @State private var discarding = false
     @State private var seeded = false
     @State private var didRequest = false
     @State private var scopeHasProjectsKey = false
@@ -125,6 +136,7 @@ struct AutomationEditorSheet: View {
     }
 
     private var source: String { editingJob?.source ?? "global" }
+    private var unsaved: Bool { draft != base }
 
     // The concrete project a scoped feature (actions) runs against: the job's
     // project when editing a non-global job, or the single selected target on a
@@ -216,7 +228,7 @@ struct AutomationEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { cancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.jobMutationInFlight {
@@ -229,7 +241,7 @@ struct AutomationEditorSheet: View {
                 }
             }
         }
-        .interactiveDismissDisabled(model.jobMutationInFlight)
+        .keepsUnsaved(unsaved, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
         .onAppear {
             seedIfReady()
             if model.canLaunchAgents && model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
@@ -433,7 +445,9 @@ struct AutomationEditorSheet: View {
         return opts
     }
 
+    /// Only after a pick: the job's own effort stands, even one this app doesn't know.
     private func clampEffort() {
+        guard unsaved else { return }
         guard effortAvailable else { draft.effort = ""; return }
         if !effortOptions.contains(where: { $0.value == draft.effort }) { draft.effort = "" }
     }
@@ -737,6 +751,10 @@ struct AutomationEditorSheet: View {
 
     // MARK: lifecycle
 
+    private func cancel() {
+        if unsaved, !model.jobMutationInFlight { discarding = true } else { dismiss() }
+    }
+
     private func seedIfReady() {
         guard !seeded else { return }
         switch context {
@@ -747,6 +765,7 @@ struct AutomationEditorSheet: View {
                 draft.machines = [here.id]
             }
             model.jobConfigBody = nil
+            base = draft
             seeded = true
         case .edit(let job):
             // Always fetch a fresh body — a body left over from a previous edit
@@ -840,6 +859,7 @@ struct AutomationEditorSheet: View {
             scopeHasProjectsKey = true
         }
         draft = d
+        base = d
     }
 
     // MARK: build & submit

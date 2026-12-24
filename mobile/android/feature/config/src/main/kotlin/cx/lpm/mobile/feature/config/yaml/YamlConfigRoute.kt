@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
@@ -32,7 +33,7 @@ fun YamlConfigRoute(
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    InteractiveDismissDisabled(state.saving)
+    InteractiveDismissDisabled(state.saving || state.dirty)
     SavedEffect(state.done, onDismiss)
     YamlConfigContent(
         state = state,
@@ -75,7 +76,7 @@ private fun YamlConfigSheetContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving,
+        dismissible = !state.saving && !state.dirty,
         plain = true
     ) {
         YamlConfigContent(
@@ -114,6 +115,7 @@ private fun YamlConfigContent(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val guard = rememberDiscardGuard(state.dirty, state.saving, onBack = onCancel)
     Column(
         modifier
             .fillMaxSize()
@@ -121,9 +123,11 @@ private fun YamlConfigContent(
     ) {
         YamlConfigEditor(
             state = state,
-            onCancel = onCancel,
+            onCancel = { guard(onCancel) },
             onSave = onSave,
-            onSelectLayer = onSelectLayer,
+            onSelectLayer = { next ->
+                if (next != state.layer) guard { onSelectLayer(next) }
+            },
             onEdit = onEdit,
             onRetry = onRetry
         )
