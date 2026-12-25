@@ -359,6 +359,13 @@ const LESSONS = {
       "One message to Claude Code starts six jobs at once, each in its own copy of your project. See how to follow every agent on one screen, compare the results side by side, and carry on from your phone.",
     uploadDate: "2026-12-20T09:00:00+00:00",
   },
+  "lpm-run-heavy-work-on": {
+    id: "wBPfwVvk14Y",
+    name: "Make Claude Code and Codex Faster with Your Other Computers",
+    description:
+      "Claude Code and Codex spend a lot of their time waiting for your tests and builds. Connect your other computers to share that work, and your agents finish sooner.",
+    uploadDate: "2026-12-25T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

@@ -305,6 +305,11 @@ const LESSONS: Record<
     title: "The full lpm tutorial",
     line: "Start six jobs at once, each in its own copy.",
   },
+  "lpm-run-heavy-work-on": {
+    topic: "devices",
+    title: "Make agents faster with your computers",
+    line: "See the time saved, and choose who helps.",
+  },
 };
 
 export type LessonCardData = {

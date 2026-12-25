@@ -129,6 +129,11 @@ const READING: Record<YouTubeLessonId, string[]> = {
   ],
   "found-a-bug-in-lpm-let-your-agent-fix-it": [FEATURES_PATH, docsPath("agents")],
   "lpm-full-tutorial": [FEATURES_PATH, docsPath("quickstart")],
+  "lpm-run-heavy-work-on": [
+    docsPath("other-computers"),
+    MAC_MINI_PATH,
+    LINUX_HOST_PATH,
+  ],
 };
 
 const LABELS = new Map<string, Omit<Reading, "href">>([
