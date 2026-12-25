@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { forgeWords, type ForgeWords } from "../gitForge";
+import { useMounted } from "../hooks/useMounted";
 import { useSwitchToBase } from "../hooks/useSwitchToBase";
 import { mergedText } from "../prMerge";
 import { afterMerge } from "../prMergeDone";
@@ -57,16 +58,10 @@ export function PRCreatedView({
     (ended && ended.number === number ? ended : null) ??
     (seenMerged ? { deletedBranch: false } : null);
 
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
   const onMerged = (deletedBranch: boolean) => {
     setMergedHere({ deletedBranch });
-    if (number) void afterMerge(projectPath, number, deletedBranch, mounted.current);
+    if (number) void afterMerge(projectPath, number, deletedBranch, { base, quiet: mounted.current });
   };
 
   const named = pr ? `${words.sentence} ${words.ref(pr.number)}` : words.sentence;

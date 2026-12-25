@@ -59,7 +59,7 @@ export function limitStopDetail(stop: LimitStop, now: number): string {
   if (stop.kind === "hold") {
     return "Account switching is paused. Conversations stay on their account until you turn switching back on.";
   }
-  if (stop.kind === "model") return "This account still works with other models. Type /model to switch.";
+  if (stop.kind === "model") return "This account still works with other models.";
   if (stop.agent) return "Another AI can write it instead.";
   if (stop.offer) {
     const room = stop.offer.near ? "has the most room" : "has room";

@@ -1,16 +1,11 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Palette } from "lucide-react";
 import { XIcon } from "./icons";
 import { useEventListener } from "../hooks/useEventListener";
 import { useDismissOnEscape } from "../hooks/useDismissOnEscape";
+import { usePanelStyle } from "../hooks/usePanelStyle";
+import { placePanel } from "../panelPlacement";
 import { useOverlay } from "../store/overlay";
 import {
   ACTION_COLOR_NAMES,
@@ -25,7 +20,8 @@ const DEEP_COLORS = actionColorVariants(ACTION_COLOR_NAMES, "deep");
 const RAINBOW =
   "conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)";
 
-const PANEL_GAP_PX = 8;
+// Every swatch row and the custom color under them.
+const PANEL_HEIGHT_PX = 236;
 
 // Selection ring via outline so the gap stays transparent — a box-shadow gap
 // would paint an opaque disc over the translucent panel.
@@ -60,7 +56,10 @@ export function ActionColorButton({ value, onChange }: ActionColorButtonProps) {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const panelStyle = useAnchorBelowRight(toggleRef, open);
+  const panelStyle = usePanelStyle(open, () => {
+    const button = toggleRef.current?.getBoundingClientRect();
+    return button ? placePanel(button, { height: PANEL_HEIGHT_PX, align: "right" }) : null;
+  });
   const isCustom = !!value && !isNamedActionColor(value);
   const [customDraft, setCustomDraft] = useState(isCustom ? value : "");
 
@@ -190,38 +189,6 @@ export function ActionColorButton({ value, onChange }: ActionColorButtonProps) {
         )}
     </div>
   );
-}
-
-// Pin the panel's top-right corner just below the trigger button, in fixed
-// (viewport) coordinates so no scroll/overflow ancestor can clip it.
-function useAnchorBelowRight(
-  anchorRef: RefObject<HTMLElement | null>,
-  open: boolean,
-): CSSProperties | null {
-  const [style, setStyle] = useState<CSSProperties | null>(null);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setStyle(null);
-      return;
-    }
-    const update = () => {
-      const el = anchorRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      setStyle({
-        position: "fixed",
-        top: rect.bottom + PANEL_GAP_PX,
-        right: window.innerWidth - rect.right,
-        maxHeight: window.innerHeight - rect.bottom - PANEL_GAP_PX * 2,
-      });
-    };
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [open, anchorRef]);
-
-  return style;
 }
 
 function SwatchGrid({

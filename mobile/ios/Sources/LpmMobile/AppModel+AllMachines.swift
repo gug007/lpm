@@ -7,8 +7,8 @@ import Foundation
 extension AppModel {
     /// Whether the list shows a saved machine: the live Mac always, then what
     /// the title menu ticked or cleared. One never touched there shows as it did
-    /// before there was a choice: the machines connected to the live Mac, and
-    /// the rest where Show All Machines was on.
+    /// before there was a choice: the machines the live Mac lists, and the rest
+    /// where Show All Machines was on.
     func isShown(_ mac: MacRecord) -> Bool {
         if mac.localId == activeMacId || machineFeeds.shown.contains(mac.localId) { return true }
         if machineFeeds.hidden.contains(mac.localId) { return false }
@@ -41,7 +41,7 @@ extension AppModel {
 
     private func isOnLiveMac(_ mac: MacRecord) -> Bool {
         machineImporter.machines.contains {
-            $0.isConnected && machineImporter.record(for: $0, macs: macs)?.localId == mac.localId
+            $0.isListed && machineImporter.record(for: $0, macs: macs)?.localId == mac.localId
         }
     }
 
@@ -90,6 +90,7 @@ extension AppModel {
             // its projects stands in.
             let projects = feed.projects ?? machineImporter.machines
                 .first { $0.serverId != nil && $0.serverId == mac.serverId }?.projects
+            if feed.away { return awaySection(mac, failure: feed.failure, told: projects ?? []) }
             let machine = RemoteMachine(record: mac, projects: projects, connected: feed.state == .ready)
             return MachineSection(machine: machine, rows: machineRows(projects ?? []), record: mac,
                                   pending: nil, throughMac: false, note: Self.note(feed))
@@ -100,8 +101,9 @@ extension AppModel {
     /// the other machines saved here.
     var listedMachineSections: [MachineSection] { shownMachineSections + pairedMachineSections }
 
-    /// How many computers the list shows, the live Mac among them.
-    var shownMachineCount: Int { 1 + listedMachineSections.count }
+    /// How many computers the list shows, the live Mac among them. Demo Mode is
+    /// one Mac, whatever that Mac connects to.
+    var shownMachineCount: Int { demoMode ? 1 : 1 + listedMachineSections.count }
 
     /// The live Mac's name over its own projects, once the list shows other computers too.
     var liveMacSectionName: String? {
@@ -109,10 +111,6 @@ extension AppModel {
     }
 
     private static func note(_ feed: PairedMachineFeeds.Feed) -> String? {
-        switch feed.state {
-        case .ready: return nil
-        case .connecting: return feed.projects == nil ? "Connecting…" : nil
-        case .offline: return "Not answering right now"
-        }
+        feed.state == .connecting && feed.projects == nil ? "Connecting…" : nil
     }
 }

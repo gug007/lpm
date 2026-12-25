@@ -57,11 +57,11 @@ class ClaudeAccountsTest {
         assertEquals("Main login", reply.label(""))
         assertEquals("Removed account", reply.label("gone"))
         assertEquals("Paused · side@x.com", reply.mainNow)
-        assertEquals("Sign in on your Mac first", reply.blocked(reply.accounts[2]))
-        assertNull(reply.blocked(reply.accounts[1]))
-        assertNull(reply.blocked(reply.accounts[3]))
-        val unallowed = reply.accounts[1].copy(id = "corp")
-        assertEquals("Allow it in lpm on your Mac first", reply.blocked(unallowed))
+        for (canAllow in listOf(true, false)) {
+            assertEquals("Sign in on your Mac first", reply.blocked(reply.accounts[2], canAllow))
+            assertNull(reply.blocked(reply.accounts[1], canAllow))
+            assertNull(reply.blocked(reply.accounts[3], canAllow))
+        }
         assertEquals(
             "Work",
             reply.describe(ClaudeOwnChoice(account = "work", accounts = listOf("side")))
@@ -71,6 +71,30 @@ class ClaudeAccountsTest {
             reply.describe(ClaudeOwnChoice(accounts = listOf("work", "side")))
         )
         assertEquals("Main accounts", reply.describe(ClaudeOwnChoice()))
+    }
+
+    @Test
+    fun anOrganizationsAccountIsAllowedOnAMacThatTakesTheAnswer() {
+        val work = reply.accounts[1]
+        assertFalse(reply.needsAllowing(work))
+        val corp = work.copy(id = "corp")
+        assertTrue(reply.needsAllowing(corp))
+        assertNull(reply.blocked(corp, canAllow = true))
+        assertEquals("Allow it in lpm on your Mac first", reply.blocked(corp, canAllow = false))
+        assertFalse(reply.needsAllowing(corp.copy(signedIn = false)))
+        assertFalse(reply.needsAllowing(corp.copy(plan = "pro")))
+    }
+
+    @Test
+    fun askedAboutAreTheUnconfirmedAndThoseTheAnswerAllows() {
+        val corp = reply.accounts[1].copy(id = "corp", confirmed = true)
+        val accounts = reply.copy(accounts = reply.accounts + corp)
+        val ids = listOf("default", "corp", "side", "old", "gone")
+        assertEquals(
+            listOf("corp", "side"),
+            accounts.toConfirm(ids, canAllow = true).map { it.id }
+        )
+        assertEquals(listOf("side"), accounts.toConfirm(ids, canAllow = false).map { it.id })
     }
 
     @Test

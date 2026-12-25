@@ -18,6 +18,8 @@ struct KeptPrompt: Codable, Identifiable, Equatable {
     let text: String
     /// The to-do it is, if any, which runs once it goes in.
     var todo: String?
+    /// The saved draft it was opened from, if any, which leaves Drafts once it goes in.
+    var draft: String?
     var queuedAt = Date()
     /// Why it stopped waiting: it goes again only when asked to.
     var failure: String?

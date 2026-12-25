@@ -19,20 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
-import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
-import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationAsk
 import cx.lpm.mobile.core.model.asksOutsideRun
-import cx.lpm.mobile.core.model.runningRunAsks
 import cx.lpm.mobile.feature.automations.R as AutomationsR
-import cx.lpm.mobile.feature.automations.conversation.AUTOMATION_LIVE_RUN
 import cx.lpm.mobile.feature.automations.ui.AutomationAskCard
 import cx.lpm.mobile.feature.automations.ui.HeaderlessTopPadding
 import kotlinx.serialization.json.JsonObject
@@ -48,7 +44,10 @@ class AutomationDetailActions(
     val markRead: () -> Unit = {},
     val openRun: (Long) -> Unit = {},
     val runBar: () -> Unit = {},
+    val stopHere: () -> Unit = {},
     val takeOver: () -> Unit = {},
+    val openCopy: (String) -> Unit = {},
+    val removeCopy: (String) -> Unit = {},
     val answer: (askId: String, answers: JsonObject) -> Unit = { _, _ -> },
     val dismissQuestion: (askId: String) -> Unit = {}
 )
@@ -107,6 +106,7 @@ fun AutomationDetailScreen(
             ) {
                 if (job != null) {
                     DetailHeader(state)
+                    state.hold?.let { AutomationHoldSection(it, actions) }
                     val askCard: @Composable (AutomationAsk) -> Unit = { ask ->
                         key(ask.id) {
                             AutomationAskCard(
@@ -123,40 +123,14 @@ fun AutomationDetailScreen(
                     }
                     // The questions the automation is waiting on, wherever they wait;
                     // the run still going shows its own.
-                    for (ask in job.asksOutsideRun) {
+                    for (ask in job.asksOutsideRun(state.project)) {
                         ListSection { askCard(ask) }
                     }
                     ListSection {
                         ScheduleGroup(state, actions)
                         SetupGroup(state, actions)
                     }
-                    state.live?.let { live ->
-                        ListSection(
-                            header = stringResource(AutomationsR.string.detail_live_output),
-                            headerStyle = ListHeaderStyle.Title,
-                            footer = if (job.takeOverIn.isNotEmpty()) {
-                                stringResource(AutomationsR.string.detail_take_over_footer)
-                            } else {
-                                null
-                            }
-                        ) {
-                            if (state.livePlace.isNotEmpty()) LivePlace(state.livePlace)
-                            // Above the output, which grows while the run streams, so it stays put.
-                            ButtonRow(
-                                text = stringResource(AutomationsR.string.detail_open_run),
-                                onClick = { actions.openRun(AUTOMATION_LIVE_RUN) }
-                            )
-                            LiveTail(live)
-                            job.runningRunAsks.forEach { askCard(it) }
-                            if (job.takeOverIn.isNotEmpty()) {
-                                ButtonRow(
-                                    text = stringResource(AutomationsR.string.detail_take_over),
-                                    onClick = actions.takeOver,
-                                    enabled = !state.pending
-                                )
-                            }
-                        }
-                    }
+                    if (job.running) AutomationLiveSection(state, actions, askCard = askCard)
                 } else if (state.loaded) {
                     NotFound()
                 }
@@ -164,7 +138,13 @@ fun AutomationDetailScreen(
             }
         }
         if (job != null) {
-            AutomationRunBar(job = job, pending = state.pending, onClick = actions.runBar)
+            AutomationRunBar(
+                job = job,
+                pending = state.pending,
+                onClick = actions.runBar,
+                stop = state.stop,
+                label = state::label
+            )
         }
     }
 }

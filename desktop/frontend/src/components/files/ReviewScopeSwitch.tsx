@@ -1,4 +1,5 @@
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { reviewScopeCounts } from "./reviewScopeCounts";
 import { branchCaption, type BranchChanges } from "./useBranchChanges";
 import { turnCaption, type TurnChanges } from "./useLastTurn";
 
@@ -42,6 +43,7 @@ function captionOf(scope: ReviewScope, turn: TurnChanges, branch: BranchChanges)
 export function ReviewScopeSwitch({ scope, uncommitted, turn, branch, viewed, files, onChange }: ReviewScopeSwitchProps) {
   const base = branch.status === "ready" ? branch.base : null;
   const last = turn.status === "ready" ? turn.turn : null;
+  const counts = reviewScopeCounts(scope, turn, branch);
   const caption = captionOf(scope, turn, branch);
   return (
     <div className="shrink-0 px-2 pt-1.5">
@@ -57,12 +59,12 @@ export function ReviewScopeSwitch({ scope, uncommitted, turn, branch, viewed, fi
           { value: "uncommitted", label: label("Uncommitted", uncommitted) },
           {
             value: "turn",
-            label: label("Last turn", last && (scope === "turn" || !last.running) ? last.files.length : null),
+            label: label("Last turn", counts.turn),
             tooltip: last ? `What changed in ${turnCaption(last).replace(/^The/, "the")}` : undefined,
           },
           {
             value: "branch",
-            label: label("Branch", branch.status === "ready" && base ? branch.files.length : null),
+            label: label("Branch", counts.branch),
             disabled: branch.status === "ready" && !base,
             tooltip: base ? `Everything the branch's ${branchCaption(base)} changed` : undefined,
           },

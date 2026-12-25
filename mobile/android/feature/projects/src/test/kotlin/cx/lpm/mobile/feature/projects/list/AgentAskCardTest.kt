@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -23,9 +24,9 @@ import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
+import cx.lpm.mobile.core.ui.AskListRoom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,8 +67,7 @@ class AgentAskCardTest {
     fun theQuestionItsDetailsAndEveryOptionShow() {
         show(AgentAsk(read))
         compose.onNodeWithText("Run npm test?").assertExists()
-        compose.onNodeWithText("Bash command").assertExists()
-        compose.onNodeWithText("Run the test suite").assertExists()
+        compose.onNodeWithText("Bash command\nRun the test suite").assertExists()
         compose.onNodeWithText("npm test -- --runInBand").assertExists()
         compose.onNodeWithContentDescription("Option 1: Yes").assertIsEnabled().performClick()
         compose.onNodeWithContentDescription("Option 2: No").performClick()
@@ -83,14 +83,20 @@ class AgentAskCardTest {
     // Real text layout, so a clipped line is measured as clipped.
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun aClippedDetailOpensOnTapAgainAfterTheQuestionChanges() {
+    fun theWholeCommandShowsWithWhatTheMacSendsApart() {
         val long = "npm run db:migrate -- --env production --tenant acme --dry-run=false " +
             "--verbose --lock-timeout 30s --schema public --target latest --seed none"
-        var ask by mutableStateOf(AgentAsk(read.copy(dialog = dialog.copy(details = listOf(long)))))
         compose.setContent {
             LpmTheme {
                 AgentAskCard(
-                    ask = ask,
+                    ask = AgentAsk(
+                        read.copy(
+                            dialog = dialog.copy(
+                                details = listOf("Bash command", "Migrates", long),
+                                more = listOf("echo done")
+                            )
+                        )
+                    ),
                     onPick = {},
                     onOpen = {},
                     agent = "Claude",
@@ -98,16 +104,28 @@ class AgentAskCardTest {
                 )
             }
         }
-        val detail = compose.onNodeWithText(long)
-        assertTrue(detail.clipped())
-        detail.performClick()
-        assertFalse(detail.clipped())
+        assertFalse(compose.onNodeWithText("$long\necho done").clipped())
+    }
 
-        ask = AgentAsk(read.copy(dialog = dialog.copy(id = "d-2", details = listOf(long))))
+    @Test
+    fun aLongCommandInAListSaysHowMuchIsBelowAndKeepsTheAnswersInView() {
+        val lines = List(80) { "migrate step_$it" }
+        compose.setContent {
+            LpmTheme {
+                AskListRoom {
+                    AgentAskCard(
+                        ask = AgentAsk(read.copy(dialog = dialog.copy(details = lines))),
+                        onPick = {},
+                        onOpen = {},
+                        agent = "Claude"
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Option 2: No").assertIsDisplayed()
+        compose.onNodeWithText("more lines below", substring = true).performClick()
         compose.waitForIdle()
-        assertTrue(detail.clipped())
-        detail.performClick()
-        assertFalse(detail.clipped())
+        compose.onNodeWithText("more lines below", substring = true).assertDoesNotExist()
     }
 
     @Test

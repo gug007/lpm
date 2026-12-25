@@ -2,6 +2,7 @@ import { joinPath } from "../../path";
 import { EVERY_SERVICE } from "../../projectStartProfile";
 import type { ActionInfo, ProjectInfo } from "../../types";
 import type { CommandMap } from "../backend";
+import { emitEvent } from "../ipc";
 import type { SeedAction, SeedService } from "../seed/types";
 import { copyPortsInfo, portIn } from "./copyPorts";
 import { stopServices } from "./services";
@@ -19,7 +20,7 @@ import {
   type Project,
 } from "./state";
 import { dropProjectStatus, seenStatusEntries, statusEntries } from "./status";
-import { configYaml, applyConfigYaml } from "./config";
+import { applyConfigYaml, configYaml, sshConfigYaml } from "./config";
 import { playClone } from "./clone";
 import { demoListed } from "./archive";
 
@@ -104,7 +105,9 @@ function remove(names: string[]): null {
   for (const name of names) {
     stopServices(name);
     dropProjectStatus(name);
+    const parent = projects.get(name)?.parentName;
     projects.delete(name);
+    emitEvent("project-removed", parent && !names.includes(parent) ? { name, original: parent } : { name });
   }
   changed();
   return null;
@@ -145,6 +148,7 @@ export const projectCommands: CommandMap = {
     const p = projectFromFolder(String(name), dir?.trim() || HOME, true);
     p.sshHost = host;
     p.services = [{ name: "shell", cmd: "$SHELL -l", log: [{ text: `Last login on ${host}`, at: 400 }] }];
+    p.configText = sshConfigYaml(p, ssh as Record<string, unknown>);
     addProject(p);
     return null;
   },

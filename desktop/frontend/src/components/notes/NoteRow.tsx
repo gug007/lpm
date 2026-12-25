@@ -6,6 +6,7 @@ import { enterHint } from "../../shortcutHints";
 import { PencilIcon, TrashIcon } from "../icons";
 import { MessageMarkdown } from "../MessageMarkdown";
 import { BTN_PRIMARY, BTN_SECONDARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
+import { CopyNoteButton } from "./CopyNoteButton";
 import { NoteAttachment } from "./NoteAttachment";
 import { TEXTAREA_MAX_HEIGHT_PX, formatTime } from "./notesFormat";
 
@@ -18,7 +19,8 @@ interface NoteRowProps {
 }
 
 // One note: its time in a fixed column so the text lines up, the note, and
-// Edit / Delete over its corner on hover.
+// Copy / Edit / Delete over its corner on hover, or while the keyboard is on
+// them. A note of files alone has nothing to copy.
 export const NoteRow = memo(function NoteRow({
   message,
   projectName,
@@ -90,7 +92,8 @@ export const NoteRow = memo(function NoteRow({
         )}
       </div>
       {!editing && (
-        <div className="pointer-events-none absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+        <div className="pointer-events-none absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100">
+          {message.text.trim() !== "" && <CopyNoteButton text={message.text} />}
           <button
             onClick={() => setDraft(message.text)}
             className={ICON_ACTION}

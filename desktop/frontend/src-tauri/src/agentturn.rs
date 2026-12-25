@@ -36,6 +36,7 @@ use crate::rt::AppHandle;
 use crate::status::{
     now_millis, same_report, StatusEntry, StatusStore, STATUS_ERROR, STATUS_RUNNING, STATUS_WAITING,
 };
+use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
@@ -69,6 +70,10 @@ const TOOL_SILENCE_MS: i64 = 600_000;
 /// said — Ctrl+C at the prompt can stop them all without one. (Codex's sub-agents
 /// work without drawing anything.)
 const CHILDREN_SILENCE_MS: i64 = 120_000;
+/// A stop key reached an agent at work, from wherever it was pressed. What waits
+/// for the turn to end (sendLater/stopKeys.ts) learns from it that a turn which
+/// ends now was cut short.
+const STOP_KEY_EVENT: &str = "agent-stop-key";
 const SWEEP_EVERY: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -212,6 +217,10 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
         .collect();
     if seen.is_empty() {
         return;
+    }
+    if matches!(key, Key::Interrupt | Key::CtrlC) && seen.iter().any(|e| e.value == STATUS_RUNNING)
+    {
+        let _ = app.emit(STOP_KEY_EVENT, json!({ "terminalId": sess.id }));
     }
     let watch = Watch {
         project,

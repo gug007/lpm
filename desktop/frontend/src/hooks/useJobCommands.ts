@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "../notifications/toast";
-import { RunJobNow, SetJobEnabled, StopJobRun } from "../../bridge/commands";
+import { RunJobNow, SetJobEnabled } from "../../bridge/commands";
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -13,9 +13,6 @@ export function runJobNow(project: string, id: string): void {
 // rejection (invalid job, gone project) must still reach the user instead of
 // dying in a void promise.
 export function useJobCommands(refetch: () => Promise<void>) {
-  const stopRun = useCallback((project: string, id: string) => {
-    StopJobRun(project, id).catch((err) => toast.error(errorText(err)));
-  }, []);
   const toggleEnabled = useCallback(
     (project: string, id: string, enabled: boolean) => {
       SetJobEnabled(project, id, enabled)
@@ -24,5 +21,5 @@ export function useJobCommands(refetch: () => Promise<void>) {
     },
     [refetch],
   );
-  return { runNow: runJobNow, stopRun, toggleEnabled };
+  return { runNow: runJobNow, toggleEnabled };
 }

@@ -11,7 +11,9 @@ struct KeepAwakeSection: View {
     var body: some View {
         if let state = store.state, state.supported {
             Section {
-                if store.endsAt == nil {
+                if let note = state.pausedNote(macName: macName) {
+                    KeepAwakePausedRow(note: note)
+                } else if store.endsAt == nil {
                     status(state, at: .now)
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { context in status(state, at: context.date) }
@@ -83,7 +85,9 @@ struct KeepAwakeSection: View {
 
     private func footer(_ state: MacKeepAwake) -> String {
         let lid = "Closing a laptop's lid still puts it to sleep."
-        if let note = state.powerNote(macName: macName, noun: model.link.noun) { return "\(note) \(lid)" }
+        if state.paused {
+            return [state.batteryHint(noun: model.link.noun), lid].compactMap { $0 }.joined(separator: " ")
+        }
         if state.mode == .agents {
             return "Counts every agent on \(macName) that is working or waiting for an answer. \(lid)"
         }

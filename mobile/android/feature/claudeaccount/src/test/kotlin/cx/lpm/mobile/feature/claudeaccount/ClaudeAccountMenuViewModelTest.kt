@@ -126,6 +126,28 @@ class ClaudeAccountMenuViewModelTest {
     }
 
     @Test
+    fun `an organization's account is allowed with the same answer`() = runTest {
+        val t = demo()
+        val vm = menu(t)
+        assertTrue(vm.uiState.value.canAllow)
+        assertFalse(vm.setList(listOf("client")))
+        assertEquals(listOf("client"), vm.uiState.value.consent?.allow)
+        vm.dismissConsent()
+        t.settle()
+        assertEquals(emptyList<String>(), vm.uiState.value.accounts?.switching?.allowed)
+        assertTrue(vm.uiState.value.project?.claude?.list?.isEmpty() == true)
+
+        vm.setList(listOf("client"))
+        vm.confirmConsent()
+        t.settle()
+        val state = vm.uiState.value
+        assertEquals(listOf("client"), state.project?.claude?.list)
+        assertEquals(listOf("client"), state.accounts?.switching?.allowed)
+        assertTrue(state.accounts?.account("client")?.confirmed == true)
+        assertTrue(vm.setList(listOf("client", "work")))
+    }
+
+    @Test
     fun `cancelling consent leaves the list as it was`() = runTest {
         val t = demo()
         val vm = menu(t, project = "mobile-app")
@@ -142,5 +164,8 @@ class ClaudeAccountMenuViewModelTest {
         val usage = menu(t).uiState.value.usage
         assertTrue(usage["work"].orEmpty().startsWith("5h "))
         assertNull(usage["laptop"])
+        val limits = menu(t).uiState.value.limits
+        assertEquals("5-hour limit hit, resets in 1h 32m", limits["personal"]?.text)
+        assertEquals(setOf("personal"), limits.keys)
     }
 }

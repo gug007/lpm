@@ -3,6 +3,7 @@ import { AlertCircle, Sparkles } from "lucide-react";
 import { Modal } from "./ui/Modal";
 import { XIcon } from "./icons";
 import { PRCreatedView } from "./PRCreatedView";
+import { AutoPRPushError } from "./AutoPRPushError";
 import { AutoPRStepList } from "./AutoPRStepList";
 import { forgeWords, siteName, useGitHost } from "../gitForge";
 import {
@@ -86,6 +87,8 @@ export function AutoPRModal({
   const [steps, setSteps] = useState(freshSteps);
   const [phase, setPhase] = useState<Phase>("running");
   const [error, setError] = useState<string | null>(null);
+  // The commit was made and its push failed: Retry goes on from the push.
+  const [unpushed, setUnpushed] = useState(false);
   // The Claude limit a step's AI run stopped at, offering another account.
   const [stop, setStop] = useState<LimitStop | null>(null);
   const [result, setResult] = useState<AutoPRResult | null>(null);
@@ -108,17 +111,21 @@ export function AutoPRModal({
   };
 
   // `retry` runs every AI step on another account, or with another model.
-  const start = async (retry?: AIRetry) => {
+  // `fromPush` goes on after a push that failed, and commits nothing more.
+  const start = async (retry?: AIRetry, fromPush = false) => {
     if (!ai) return;
     const runId = ++runRef.current;
     cancelRef.current = false;
-    setSteps(freshSteps());
+    setSteps((prev) => (fromPush ? { ...freshSteps(), branch: prev.branch, commit: prev.commit } : freshSteps()));
     setPhase("running");
     setError(null);
+    setUnpushed(false);
     setStop(null);
     setResult(null);
     setRepoState(null);
     setCanceling(false);
+    let committed = fromPush;
+    let pushFailed = false;
     const alive = () => runRef.current === runId && openRef.current;
     const guarded = <T,>(fn: () => Promise<T>): Promise<T> => {
       if (cancelRef.current) return Promise.reject(CANCELED);
@@ -201,16 +208,19 @@ export function AutoPRModal({
         branch: status?.branch ?? "",
         defaultBranch,
         detached: !!status?.detached,
-        uncommitted: status?.uncommitted ?? 0,
+        uncommitted: fromPush ? 0 : (status?.uncommitted ?? 0),
         hasUpstream: !!status?.hasUpstream,
         ahead: status?.ahead ?? 0,
       };
       setRepoState(state);
       const reason = nothingToSubmitReason(state);
       if (reason) throw new Error(reason);
-      const res = await runAutoPR(state, ops, (id, status, detail) =>
-        report(runId, id, status, detail),
-      );
+      const res = await runAutoPR(state, ops, (id, status, detail) => {
+        if (id === "commit" && status === "done") committed = true;
+        if (id === "push" && status === "failed") pushFailed = true;
+        if (fromPush && (id === "branch" || id === "commit")) return;
+        report(runId, id, status, detail);
+      });
       rememberCreatedPr(projectPath, res.branch, res.url, res.title);
       onChanged();
       if (!alive()) return;
@@ -234,6 +244,7 @@ export function AutoPRModal({
       } else {
         setError(err instanceof Error ? err.message : String(err));
         setStop(aiLimitStop(err));
+        setUnpushed(committed && pushFailed);
         setPhase("failed");
       }
       setCanceling(false);
@@ -328,7 +339,8 @@ export function AutoPRModal({
                 onDismiss={() => setStop(null)}
               />
             )}
-            {phase === "failed" && error && !stop && (
+            {phase === "failed" && error && unpushed && <AutoPRPushError error={error} />}
+            {phase === "failed" && error && !stop && !unpushed && (
               <div className="flex items-start gap-2 rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/5 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red-text)]">
                 <AlertCircle size={15} className="mt-0.5 shrink-0 text-[var(--accent-red)]" />
                 <span className="min-w-0 break-words">{error}</span>
@@ -367,10 +379,10 @@ export function AutoPRModal({
                 )}
                 {(phase === "failed" || phase === "canceled") && (
                   <button
-                    onClick={() => void start()}
+                    onClick={() => void start(undefined, unpushed)}
                     className="rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90"
                   >
-                    Run again
+                    {unpushed ? "Retry" : "Run again"}
                   </button>
                 )}
               </div>

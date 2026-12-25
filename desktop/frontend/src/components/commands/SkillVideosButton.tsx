@@ -6,6 +6,7 @@ import { LessonThumbnail } from "../LessonThumbnail";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { VIDEO_LINK_CLASS } from "../ui/VideoLink";
+import { useNarrowTab } from "./narrowTab";
 import { SKILL_VIDEOS } from "./skillVideos";
 
 // The Skills tab's lessons on YouTube, opened in the browser beside the page
@@ -13,6 +14,7 @@ import { SKILL_VIDEOS } from "./skillVideos";
 export function SkillVideosButton() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrowTab();
   return (
     <>
       <button
@@ -21,11 +23,17 @@ export function SkillVideosButton() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={VIDEO_LINK_CLASS}
+        aria-label={narrow ? "Video guides" : undefined}
+        title={narrow ? "Video guides" : undefined}
+        className={`${VIDEO_LINK_CLASS} ${narrow ? "h-[26px] px-1.5" : ""}`}
       >
         <SquarePlay size={14} />
-        Video guides
-        <ChevronDown size={11} />
+        {!narrow && (
+          <>
+            Video guides
+            <ChevronDown size={11} />
+          </>
+        )}
       </button>
       {open && ref.current && (
         <ContextMenuShell anchor={ref.current} align="end" minWidth={270} onClose={() => setOpen(false)}>

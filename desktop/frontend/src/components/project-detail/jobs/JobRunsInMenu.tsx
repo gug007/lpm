@@ -1,7 +1,9 @@
 import { FolderIcon } from "../../icons";
 import { RowMenu } from "./RowMenu";
 import { RowMenuItem } from "./RowMenuItem";
+import { ProjectPickList } from "./ProjectPickList";
 import type { DuplicateMode } from "../../../jobsFormat";
+import { PROJECTS_WITHOUT_SEARCH, type ProjectOption } from "../../../projectOptions";
 
 const WORKS_ON: { value: DuplicateMode; label: string; recap: string }[] = [
   { value: "none", label: "The project itself", recap: "" },
@@ -14,7 +16,8 @@ const HEADER_CLASS =
 
 // Where the job runs, as one button: the projects in scope (none = standalone,
 // in the home folder) and, once there's a project, whether each run works on
-// the project itself or a throwaway copy of it.
+// the project itself or a throwaway copy of it. Only the projects scroll, so
+// that choice is always in view.
 export function JobRunsInMenu({
   targets,
   onTargets,
@@ -23,17 +26,15 @@ export function JobRunsInMenu({
   duplicateMode,
   onDuplicateMode,
   canDuplicate,
-  problem,
 }: {
   targets: string[];
   onTargets: (targets: string[]) => void;
-  options: { value: string; label: string }[];
+  options: ProjectOption[];
   // Shown in place of the project list for a scope it can't rewrite.
   lockedScope?: string;
   duplicateMode: DuplicateMode;
   onDuplicateMode: (mode: DuplicateMode) => void;
   canDuplicate: boolean;
-  problem: boolean;
 }) {
   const scope = lockedScope ?? projectsSummary(targets, options);
   const recap = canDuplicate ? WORKS_ON.find((o) => o.value === duplicateMode)?.recap : "";
@@ -44,36 +45,31 @@ export function JobRunsInMenu({
     <RowMenu
       variant="pill"
       icon={<FolderIcon size={13} />}
-      tone={problem ? "warn" : "normal"}
       label={recap ? `${scope} · ${recap}` : scope}
       ariaLabel={`Runs in ${scope}`}
-      menuClassName="w-max min-w-[240px] max-w-[min(360px,calc(100vw-32px))] overflow-y-auto p-1"
+      menuClassName={`flex flex-col overflow-hidden ${
+        !lockedScope && options.length > PROJECTS_WITHOUT_SEARCH
+          ? "h-80 w-[min(280px,calc(100vw-32px))]"
+          : "w-max min-w-[240px] max-w-[min(360px,calc(100vw-32px))]"
+      }`}
     >
       {(close) => (
         <>
-          <div className={HEADER_CLASS}>Runs in</div>
           {lockedScope ? (
-            <p className="px-2.5 py-1.5 text-[13px] text-[var(--text-secondary)]">{lockedScope}</p>
-          ) : options.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-[13px] text-[var(--text-muted)]">No projects yet.</p>
+            <div className="shrink-0 p-1">
+              <div className={HEADER_CLASS}>Runs in</div>
+              <p className="px-2.5 py-1.5 text-[13px] text-[var(--text-secondary)]">{lockedScope}</p>
+            </div>
           ) : (
-            options.map((o) => (
-              <RowMenuItem
-                key={o.value}
-                label={o.label}
-                active={targets.includes(o.value)}
-                onClick={() => toggle(o.value)}
-              />
-            ))
+            <ProjectPickList header="Runs in" options={options} picked={targets} onPick={toggle} />
           )}
           {!lockedScope && targets.length === 0 && (
-            <p className="px-2.5 pb-1.5 pt-1 text-[11.5px] leading-snug text-[var(--text-muted)]">
+            <p className="shrink-0 px-3.5 pb-2.5 pt-1 text-[11.5px] leading-snug text-[var(--text-muted)]">
               With none picked it runs standalone, in your home folder.
             </p>
           )}
           {canDuplicate && (
-            <>
-              <div className="mx-1 my-1 border-t border-[var(--border)]" />
+            <div className="shrink-0 border-t border-[var(--border)] p-1">
               <div className={HEADER_CLASS}>Works on</div>
               {WORKS_ON.map((o) => (
                 <RowMenuItem
@@ -86,7 +82,7 @@ export function JobRunsInMenu({
                   }}
                 />
               ))}
-            </>
+            </div>
           )}
         </>
       )}
@@ -95,7 +91,7 @@ export function JobRunsInMenu({
 }
 
 // "Standalone", the one project's name, or "3 projects".
-function projectsSummary(value: string[], options: { value: string; label: string }[]): string {
+function projectsSummary(value: string[], options: ProjectOption[]): string {
   if (value.length === 0) return "Standalone";
   if (value.length === 1) return options.find((o) => o.value === value[0])?.label ?? value[0];
   return `${value.length} projects`;

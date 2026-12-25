@@ -83,7 +83,7 @@ fun NewTabForm(
             state.bareAgent?.takeIf {
                 it.models.isNotEmpty() || state.modes.isNotEmpty()
             }?.let { ModelSection(state, it, actions) }
-            state.option?.let { option ->
+            state.option?.takeIf { it.takesTask }?.let { option ->
                 ListSection(header = stringResource(R.string.new_tab_first_prompt)) {
                     TextFieldRow(
                         value = state.prompt,

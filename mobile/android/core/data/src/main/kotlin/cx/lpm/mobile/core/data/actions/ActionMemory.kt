@@ -28,8 +28,8 @@ class ActionMemory @Inject constructor(private val prefs: AppPreferences) {
     val state: Flow<ActionMemoryState> = prefs.data
         .map {
             ActionMemoryState(
-                read(PreferenceKeys.ZONE_OPEN_LAYERS),
-                read(PreferenceKeys.ACTION_PRIMARY_LAST_USED)
+                prefs.stringMap(PreferenceKeys.ZONE_OPEN_LAYERS),
+                prefs.stringMap(PreferenceKeys.ACTION_PRIMARY_LAST_USED)
             )
         }
         .distinctUntilChanged()
@@ -40,13 +40,6 @@ class ActionMemory @Inject constructor(private val prefs: AppPreferences) {
     fun rememberChild(project: String, group: String, child: String) =
         write(PreferenceKeys.ACTION_PRIMARY_LAST_USED, "$project/$group", child)
 
-    private fun read(key: String): Map<String, String> {
-        val raw = prefs.string(key) ?: return emptyMap()
-        return runCatching { Json.parseToJsonElement(raw) }.getOrNull().asStringMap().orEmpty()
-    }
-
-    private fun write(key: String, entry: String, value: String) {
-        val all = read(key) + (entry to value)
-        prefs.setString(key, JsonObject(all.mapValues { JsonPrimitive(it.value) }).toString())
-    }
+    private fun write(key: String, entry: String, value: String) =
+        prefs.setStringMap(key, prefs.stringMap(key) + (entry to value))
 }

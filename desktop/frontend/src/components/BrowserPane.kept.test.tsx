@@ -39,6 +39,7 @@ vi.mock("../platform", async (original) => ({
   isWindows: false,
 }));
 vi.mock("./browser/PickButton", () => ({ PickButton: () => null }));
+vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ picking: false }) }));
 vi.mock("../peer/projectPorts", () => ({ projectAddress: async (_p: string, url: string) => url }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));

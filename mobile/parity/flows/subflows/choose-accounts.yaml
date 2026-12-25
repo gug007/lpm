@@ -1,0 +1,11 @@
+# The account menu's "Choose Accounts", which can sit below the panel's fold.
+appId: cx.lpm.mobile
+---
+- runFlow: scroll-project-menu.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Choose Accounts.*"
+      - extendedWaitUntil:
+          visible: "Take turns, in this order"
+          timeout: 5000

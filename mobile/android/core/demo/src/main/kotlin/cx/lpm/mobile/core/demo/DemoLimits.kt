@@ -98,6 +98,20 @@ private fun DemoServer.limitsPayload(t: String, ok: Boolean?, advanced: Boolean 
                 ),
                 "updatedAt" to nowMs - 240_000
             ),
+            // Out of room until its 5-hour window resets, though its week has plenty: the
+            // usage rows and the account menus say so.
+            "claude:personal" to mapOf(
+                "provider" to "claude",
+                "accountId" to "personal",
+                "label" to "Sonnet 4.6",
+                "fiveHour" to limitWindow(
+                    used = 100.0,
+                    resetsIn = HOUR_SECONDS + 1_920,
+                    now = now
+                ),
+                "weekly" to limitWindow(used = 38.0, resetsIn = 3 * DAY_SECONDS, now = now),
+                "updatedAt" to nowMs - 1_500_000
+            ),
             // No accountId: the Mac omits it for Codex's main login, so the phone's
             // optional decode gets exercised here too.
             "codex" to mapOf(

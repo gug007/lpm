@@ -3,6 +3,8 @@ import { AGENT_EMOJI } from "../../agentEmoji";
 import { inferRunMode, shouldConfirm, type RunMode } from "./actionInference";
 import type { ActionConfigLayer } from "../../actionConfig";
 import type { InputType } from "./actionInputs";
+import { forEachAction } from "../../actionTree";
+import type { ActionInfo } from "../../types";
 
 // A question a template prefills, declared plainly: the wizard turns it into a
 // draft and matches it to the `{{key}}` token in the template's command.
@@ -256,8 +258,8 @@ function ecosystemSuggestions(sources: SuggestionSources): ActionTemplate[] {
 // Turns scanned project sources into template-shaped suggestions: package.json
 // scripts first, then non-npm ecosystem defaults (Cargo/Go/Python), Makefile
 // targets, justfile recipes, and a compose entry. AI agents lead the list.
-// Deduped by command and capped so the gallery stays scannable.
-export function buildSuggestions(sources: SuggestionSources): ActionTemplate[] {
+// Deduped by command.
+export function suggestionCandidates(sources: SuggestionSources): ActionTemplate[] {
   const pm = detectPackageManager(sources.locks);
   // AI coding agents lead the list: running them beside services is lpm's core
   // purpose, and prepending keeps them ahead of the MAX_SUGGESTIONS cap and
@@ -327,7 +329,27 @@ export function buildSuggestions(sources: SuggestionSources): ActionTemplate[] {
     seen.add(suggestion.cmd);
     deduped.push(suggestion);
   }
-  return deduped.slice(0, MAX_SUGGESTIONS);
+  return deduped;
+}
+
+// The commands the project's actions already run in its own folder, in menus
+// and from every config layer. One run in another folder does another job.
+export function commandsInUse(actions: ActionInfo[]): Set<string> {
+  const used = new Set<string>();
+  forEachAction(actions, (action) => {
+    if (!["", ".", "./"].includes(action.cwd?.trim() ?? "")) return;
+    for (const cmd of [action.cmd, action.configCmd]) if (cmd?.trim()) used.add(cmd.trim());
+  });
+  return used;
+}
+
+// What to offer of the candidates: not what a button does already, and capped
+// so the gallery stays scannable.
+export function pickSuggestions(
+  candidates: ActionTemplate[],
+  used: ReadonlySet<string> = new Set(),
+): ActionTemplate[] {
+  return candidates.filter((c) => !used.has(c.cmd)).slice(0, MAX_SUGGESTIONS);
 }
 
 // Static-template ids mapped to the script/target names a project suggestion

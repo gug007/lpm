@@ -6,7 +6,6 @@
     <string name="ok">OK</string>
     <string name="git_retry">Retry</string>
     <string name="git_more">More</string>
-    <string name="git_notice_undo">Undo</string>
 
     <!-- Review -->
     <string name="git_review_title">Changes</string>
@@ -18,8 +17,9 @@
         <item quantity="other">%1$d files changed</item>
     </plurals>
     <string name="git_review_viewed" tools:ignore="PluralsCandidate">%1$d of %2$d viewed</string>
-    <string name="git_review_no_changes">No changes</string>
-    <string name="git_review_no_changes_message">The working tree is clean.</string>
+    <string name="git_review_no_changes">No uncommitted changes</string>
+    <string name="git_review_all_committed">Everything here is committed.</string>
+    <string name="git_review_all_committed_others">Everything here is committed. You can still review:</string>
     <string name="git_review_commit">Commit</string>
     <plurals name="git_review_commit_files">
         <item quantity="one">Commit %1$d file</item>
@@ -52,9 +52,14 @@
     <string name="git_file_discard_title">Discard changes to %1$s?</string>
     <string name="git_file_discard_message">%1$s goes back to how it was at the last commit. lpm keeps a copy on the Mac for 7 days, so you can undo it.</string>
     <string name="git_file_discard_confirm">Discard Changes</string>
+    <string name="git_file_delete_title">Delete %1$s?</string>
+    <string name="git_file_delete_message">%1$s is a new file, so discarding it deletes it. lpm keeps a copy on the Mac for 7 days, so you can undo it.</string>
+    <string name="git_file_delete_confirm">Delete File</string>
     <string name="git_file_binary">Binary file</string>
     <string name="git_file_no_changes">No changes to show</string>
     <string name="git_file_loading">Loading diff…</string>
+    <string name="git_diff_failed">Couldn\'t load this diff</string>
+    <string name="git_diff_try_again">Try Again</string>
     <string name="git_file_show_all" tools:ignore="PluralsCandidate">Show all %1$d lines</string>
 
     <!-- Commit -->
@@ -64,6 +69,8 @@
     <string name="git_commit_generate_message">Generate message</string>
     <string name="git_commit_drafted">Drafted from the diff</string>
     <string name="git_commit_regenerate">Regenerate</string>
+    <string name="git_commit_replaced">AI replaced the message you typed</string>
+    <string name="git_commit_put_back">Put mine back</string>
     <string name="git_commit_files_count" tools:ignore="PluralsCandidate">%1$d of %2$d</string>
     <string name="git_commit_branch">Branch</string>
     <string name="git_commit_branch_target">%1$s → origin</string>
@@ -139,6 +146,14 @@
     <!-- Pull request -->
     <string name="git_pr_title">Pull Request</string>
     <string name="git_pr_create">Create</string>
+    <plurals name="git_pr_uncommitted">
+        <item quantity="one">%1$d changed file isn\'t committed, so it won\'t be in this pull request.</item>
+        <item quantity="other">%1$d changed files aren\'t committed, so they won\'t be in this pull request.</item>
+    </plurals>
+    <plurals name="git_pr_commit_them">
+        <item quantity="one">Commit it</item>
+        <item quantity="other">Commit them</item>
+    </plurals>
     <string name="git_pr_field_title">Title</string>
     <string name="git_pr_field_description">Description</string>
     <string name="git_pr_close_issue">Close #%1$d on merge</string>
@@ -267,6 +282,7 @@
     <string name="git_secrets_leave_out">Leave File Out</string>
     <string name="git_secrets_ignore_line">Ignore Line</string>
     <string name="git_secrets_ignore">Ignore</string>
+    <string name="git_secrets_open">Open %1$s</string>
     <string name="git_secrets_back">Back to the commit</string>
     <string name="git_secrets_footer">Found on your Mac in the lines this commit adds. Only the key\'s kind and last characters are shown.</string>
     <plurals name="git_secrets_files">
@@ -295,6 +311,11 @@
     <string name="git_scope_branch">Branch</string>
     <string name="git_scope_turn">Last Turn</string>
     <string name="git_scope_files">%1$s · %2$d</string>
+    <string name="git_scope_count">%1$s %2$d</string>
+    <plurals name="git_scope_files_spoken">
+        <item quantity="one">%1$s, %2$d file</item>
+        <item quantity="other">%1$s, %2$d files</item>
+    </plurals>
     <string name="git_turn_nothing">No turn to review yet</string>
     <string name="git_turn_nothing_message">Once an agent you run in lpm changes files here, they show up on their own.</string>
     <string name="git_turn_unreachable">Can\'t read the last turn</string>

@@ -4,12 +4,15 @@
 // sign-in when the site waits for that; "Sign in myself" opens the site for
 // them and, once they're done, offers to save what they typed. The agent hears
 // progress lines and the end, never a secret.
-use super::approval::{Answer, Decision, From, Request, Session, APPROVING, ASKING, CODE};
+use super::approval::{Answer, Decision, From, Request, Session, ASKING, SIGNING_IN};
+use super::by_hand::ByHand;
+use super::missed;
 use super::relay::{self, Remote};
-use crate::logins::{self, capture, fill, Found, Rule};
+use crate::logins::fill::{self, Stop};
+use crate::logins::{self, Found, Rule};
 use crate::rt::AppHandle;
 use std::io::Write;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const ASK_WAIT: Duration = Duration::from_secs(5 * 60);
 const CODE_WAIT: Duration = Duration::from_secs(5 * 60);
@@ -59,8 +62,13 @@ pub(super) struct Flow<'a, W: Write> {
     session: Option<Session>,
     /// How it ended, for the activity log.
     how: &'static str,
-    /// Nobody typed the code the site asked for in time.
-    no_code: bool,
+    /// What nobody answered, and for how long.
+    unanswered: Option<(&'static str, Duration)>,
+    /// Ends lpm's typing when the person cancels.
+    stop: Stop,
+    /// The person can cancel while lpm types: not on a server running an older
+    /// lpm, which might finish all the same.
+    cancels: bool,
     /// A paired server's request: it fills there, with this Mac's login.
     remote: Option<Remote>,
     /// The project whose logins, sites and activity this sign-in counts in.
@@ -77,7 +85,9 @@ impl<'a, W: Write> Flow<'a, W> {
             w,
             session: None,
             how: "",
-            no_code: false,
+            unanswered: None,
+            stop: Stop::default(),
+            cancels: true,
             remote: None,
             key,
         }
@@ -85,6 +95,7 @@ impl<'a, W: Write> Flow<'a, W> {
 
     /// A paired server's request, its project's logins kept here under `key`.
     pub fn relayed(mut self, remote: Remote, key: String) -> Self {
+        self.cancels = remote.commits;
         self.remote = Some(remote);
         self.key = key;
         self
@@ -114,6 +125,11 @@ impl<'a, W: Write> Flow<'a, W> {
             },
         });
         logins::commands::changed(self.app, &self.key);
+        self.session = None;
+        match self.unanswered {
+            Some((stage, waited)) => missed::note(self.app, &self.req, stage, waited),
+            None => missed::answered(self.app, &self.req),
+        }
         end
     }
 
@@ -125,7 +141,8 @@ impl<'a, W: Write> Flow<'a, W> {
         if self.session.is_none() {
             let mut req = self.req.clone();
             req.stage = stage;
-            self.session = Some(Session::open(self.app, req));
+            let stop = self.cancels.then(|| self.stop.clone());
+            self.session = Some(Session::open(self.app, req, stop));
         }
         self.session.as_ref().expect("opened above")
     }
@@ -164,7 +181,7 @@ impl<'a, W: Write> Flow<'a, W> {
                     self.how = how(from);
                     Some(End::Denied)
                 }
-                Decision::Done | Decision::Code(_) => None,
+                Decision::Done | Decision::Show | Decision::Code(_) => None,
             };
             if let Some(end) = end {
                 return end;
@@ -188,6 +205,8 @@ impl<'a, W: Write> Flow<'a, W> {
         });
         if left {
             self.how = LEFT;
+        } else if answer.is_none() {
+            self.unanswered = Some((ASKING, ASK_WAIT));
         }
         answer
     }
@@ -246,58 +265,14 @@ impl<'a, W: Write> Flow<'a, W> {
             .and_then(|secret| {
                 self.progress("filling");
                 let (project, url) = (self.req.project.clone(), self.req.url.clone());
+                let stop = self.stop.clone();
                 match self.remote.clone() {
-                    Some(remote) => relay::fill(&remote, &found.login, &secret, self),
-                    None => fill::sign_in(&project, &url, &found.login, &secret, self),
+                    Some(remote) => relay::fill(&remote, &found.login, &secret, self, &stop),
+                    None => fill::sign_in(&project, &url, &found.login, &secret, self, &stop),
                 }
             });
         self.found = Some(found);
         result
-    }
-
-    fn ask_code(&mut self) -> fill::CodeAnswer {
-        match &self.session {
-            Some(session) => session.set(CODE, None, None),
-            None => {
-                self.session(CODE);
-            }
-        }
-        self.progress("code");
-        loop {
-            match self.wait(CODE_WAIT).map(|a| a.decision) {
-                Some(Decision::Code(code)) => {
-                    self.progress("filling");
-                    return fill::CodeAnswer::Code(code);
-                }
-                Some(Decision::SignInMyself) => return fill::CodeAnswer::SignInMyself,
-                Some(Decision::Deny | Decision::Cancel) => return fill::CodeAnswer::Gone,
-                None => {
-                    self.no_code = true;
-                    return fill::CodeAnswer::Gone;
-                }
-                Some(_) => {}
-            }
-        }
-    }
-
-    /// The site waits for the person to approve the sign-in: the card says so
-    /// here and on the phone, with Cancel and "Sign in myself".
-    fn ask_approval(&mut self) {
-        match &self.session {
-            Some(session) => session.set(APPROVING, None, None),
-            None => {
-                self.session(APPROVING);
-            }
-        }
-        self.progress("approving");
-    }
-
-    fn gone(&self) -> End {
-        if self.no_code {
-            End::TimedOut
-        } else {
-            End::Denied
-        }
     }
 
     /// The person signs in where the agents browse; None when the site
@@ -311,55 +286,46 @@ impl<'a, W: Write> Flow<'a, W> {
             return None;
         }
         self.how = "self";
-        let opened = crate::agentbrowser::show_for_signin(&self.req.project, &self.req.url);
-        let watch = match opened {
-            Ok(tab) => tab.map(capture::watch),
+        let mut site = match ByHand::open(&self.req) {
+            Ok(site) => site,
             Err(e) => {
                 if let Some(session) = &self.session {
-                    session.set(
-                        ASKING,
-                        Some(format!("lpm couldn't open the site: {e}.")),
-                        None,
-                    );
+                    let note = format!("lpm couldn't open the site: {e}.");
+                    session.set(ASKING, Some(note), None);
                 }
                 self.progress("waiting");
                 return None;
             }
         };
         self.progress("signing_in");
-        let answer = self.wait(SIGN_IN_WAIT).map(|a| a.decision);
-        let seen = watch.map(capture::Watch::finish);
-        match answer {
-            Some(Decision::Done) => {
-                if let Some(seen) = seen {
-                    super::offer::make(self.app, &self.req, seen);
+        let until = Instant::now() + SIGN_IN_WAIT;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            match self.wait(left).map(|a| a.decision) {
+                Some(Decision::Show) => {
+                    if let (Err(e), Some(session)) = (site.show(), &self.session) {
+                        let note = format!("lpm couldn't show the browser: {e}.");
+                        session.set(SIGNING_IN, Some(note), None);
+                    }
                 }
-                Some(End::SignedIn)
+                Some(Decision::Done) => {
+                    if let Some(seen) = site.finish() {
+                        super::offer::make(self.app, &self.req, seen);
+                    }
+                    return Some(End::SignedIn);
+                }
+                Some(_) => return Some(End::Denied),
+                None => {
+                    self.unanswered = Some((SIGNING_IN, SIGN_IN_WAIT));
+                    return Some(End::TimedOut);
+                }
             }
-            Some(_) => Some(End::Denied),
-            None => Some(End::TimedOut),
         }
     }
 }
 
-impl<W: Write> fill::Person for Flow<'_, W> {
-    fn code(&mut self) -> fill::CodeAnswer {
-        self.ask_code()
-    }
-
-    fn approve(&mut self) -> Result<(), fill::Failure> {
-        self.ask_approval();
-        Ok(())
-    }
-
-    fn still_waiting(&mut self) -> Result<(), fill::Failure> {
-        match self.wait(Duration::ZERO).map(|a| a.decision) {
-            Some(Decision::SignInMyself) => Err(fill::Failure::SignInMyself),
-            Some(Decision::Deny | Decision::Cancel) => Err(fill::Failure::Gone),
-            _ => Ok(()),
-        }
-    }
-}
+#[path = "flow_person.rs"]
+mod person;
 
 #[cfg(test)]
 mod tests {

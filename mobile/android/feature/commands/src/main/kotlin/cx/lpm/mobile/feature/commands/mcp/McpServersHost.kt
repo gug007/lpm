@@ -94,16 +94,7 @@ internal fun McpServersHost(
                     viewModel.show(row.problem?.text ?: resources.getString(R.string.mcp_cant_edit))
                 }
             },
-            setOn = { row, on, agent ->
-                val everywhere = agent != null || row.everywhere
-                val id = when {
-                    on && everywhere -> R.string.mcp_on_everywhere_toast
-                    everywhere -> R.string.mcp_off_everywhere_toast
-                    on -> R.string.mcp_on_here_toast
-                    else -> R.string.mcp_off_here_toast
-                }
-                viewModel.setOn(row, on, agent, resources.getString(id, row.name))
-            },
+            setOn = { row, on, agent -> viewModel.setOn(row, on, agent, resources::switched) },
             copyJson = { row ->
                 viewModel.copyJson(row, resources.getString(R.string.mcp_copied)) { json ->
                     scope.launch {

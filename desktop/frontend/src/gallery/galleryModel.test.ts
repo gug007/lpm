@@ -89,6 +89,14 @@ describe("search and counts", () => {
     expect(matchesGallery(item(), "  ", label)).toBe(true);
   });
 
+  it("finds the words in any order, wherever each one is", () => {
+    const sunset = item({ prompt: "A warm sunset over rolling purple hills", path: "/w/hills-01.png" });
+    expect(matchesGallery(sunset, "purple sunset", label)).toBe(true);
+    expect(matchesGallery(sunset, "website sunset 01", label)).toBe(true);
+    expect(matchesGallery(sunset, "sunset over  rolling", label)).toBe(true);
+    expect(matchesGallery(sunset, "purple sunrise", label)).toBe(false);
+  });
+
   it("counts kinds and the projects that made something", () => {
     const items = [item(), item({ kind: "video" }), item({ project: "api" }), item({ project: "" })];
     expect(kindCounts(items)).toEqual({ all: 4, image: 3, video: 1 });

@@ -205,10 +205,6 @@ class NotesStoreTest {
             )}}"""
         )
         t.settle(0)
-        assertEquals(
-            NoteSentPart(1, text = true, attachments = 1),
-            t.notes.state.value.accepted[key]
-        )
         assertTrue(key in t.notes.state.value.sending)
         val second = socket.sentOf("notesAddMessage").last()
         assertEquals("", second.string("text"))
@@ -220,7 +216,6 @@ class NotesStoreTest {
         )
         t.settle(0)
         val s = t.notes.state.value
-        assertEquals(NoteSentPart(2, text = false, attachments = 2), s.accepted[key])
         assertTrue(s.sending.isEmpty())
         assertEquals(2, socket.sentOf("notesAddMessage").size)
     }
@@ -234,7 +229,6 @@ class NotesStoreTest {
         t.settle(0)
         val s = t.notes.state.value
         assertTrue(s.sending.isEmpty())
-        assertNull(s.accepted[notesKey("p", "c1")])
         assertTrue(s.sendError[notesKey("p", "c1")]!!.startsWith("The connection dropped"))
     }
 

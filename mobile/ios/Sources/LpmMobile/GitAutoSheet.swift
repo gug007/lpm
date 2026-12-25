@@ -27,7 +27,8 @@ struct GitAutoSheet: View {
                 if let run {
                     if run.phase == .done { doneSection(run) }
                     if !createdURL.isEmpty {
-                        GitCreatedMergeSections(project: project, url: createdURL, state: $merge)
+                        GitCreatedMergeSections(project: project, url: createdURL, state: $merge,
+                                                offersSwitch: run.base.isEmpty)
                     }
                     Section {
                         ForEach(run.steps) { GitAutoStepRow(step: $0) }
@@ -48,17 +49,8 @@ struct GitAutoSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { trailingAction }
             }
-            .alert(
-                "Couldn't switch branch",
-                isPresented: Binding(get: { model.gitAuto.switchError[name] != nil },
-                                     set: { if !$0 { model.gitAuto.switchError[name] = nil } })
-            ) {
-                Button("OK", role: .cancel) { model.gitAuto.switchError[name] = nil }
-            } message: {
-                Text(model.gitAuto.switchError[name] ?? "")
-            }
-            .onChange(of: model.gitAuto.switchedTick[name]) { _, _ in dismiss() }
         }
+        .closesOnSwitch(name, isActive: !merge.showChecks)
         .followsCreatedMerge($merge, project: project, url: createdURL, onSpawnedTerminal: onSpawnedTerminal)
         .onChange(of: createdURL, initial: true) { _, url in
             if !url.isEmpty, model.gitChecks.canMerge { detent = .large }

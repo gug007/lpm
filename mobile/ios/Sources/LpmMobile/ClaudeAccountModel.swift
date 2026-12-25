@@ -115,11 +115,10 @@ struct ClaudeAccounts {
     }
 
     /// Why an account can't join a list from the phone, or nil when it can.
-    func blocked(_ account: ClaudeAccountInfo) -> String? {
+    /// `canAllow` is whether the Mac takes the answer that allows one from the phone.
+    func blocked(_ account: ClaudeAccountInfo, canAllow: Bool) -> String? {
         if !account.signedIn { return "Sign in on your Mac first" }
-        if !account.personal && !switching.allowed.contains(account.id) {
-            return "Allow it in lpm on your Mac first"
-        }
+        if needsAllowing(account) && !canAllow { return "Allow it in lpm on your Mac first" }
         return nil
     }
 

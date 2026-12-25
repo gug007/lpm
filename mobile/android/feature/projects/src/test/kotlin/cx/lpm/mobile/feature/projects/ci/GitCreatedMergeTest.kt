@@ -66,7 +66,7 @@ class GitCreatedMergeTest {
         )
     )
 
-    private fun show(first: GitChecksUiState) {
+    private fun show(first: GitChecksUiState, offersSwitch: Boolean = true) {
         state = first
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -79,8 +79,10 @@ class GitCreatedMergeTest {
                             mergeWhenReady = { method, delete, bypass ->
                                 events += "wait ${method.wire} $delete $bypass"
                             },
-                            reload = { events += "reload" }
+                            reload = { events += "reload" },
+                            switchToBase = { events += "switch $it" }
                         ),
+                        offersSwitch = offersSwitch,
                         onShowChecks = { events += "checks" }
                     )
                 }
@@ -144,6 +146,27 @@ class GitCreatedMergeTest {
         compose.onNodeWithText("Merged #42").assertExists()
         change(GitChecksUiState(available = true, canMerge = true))
         compose.onNodeWithText("Merged #42").assertExists()
+    }
+
+    private fun mergedOnItsBranch() = ui(
+        CiCheck.State.PASS,
+        merged = MergedPullRequest(42, "Checkout", true, branch = "feat/x", base = "main")
+    ).copy(baseSwitch = BaseSwitch(branch = "feat/x"))
+
+    @Test
+    fun onceMergedItOffersItsBaseBranch() {
+        show(ui(CiCheck.State.PASS))
+        change(mergedOnItsBranch())
+        compose.onNodeWithText("Switch to main").performClick()
+        assertEquals("switch main", events.last())
+    }
+
+    @Test
+    fun aSheetWithItsOwnWayBackDoesntOfferASecond() {
+        show(ui(CiCheck.State.PASS), offersSwitch = false)
+        change(mergedOnItsBranch())
+        compose.onNodeWithText("Merged #42").assertExists()
+        compose.onNodeWithText("Switch to main").assertDoesNotExist()
     }
 
     @Test

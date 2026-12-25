@@ -41,9 +41,10 @@ import {
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { busyTabs } from "../../closeGuard";
 import { withoutCloseWhenDone } from "../../closeWhenDone";
-import { paneClosedMessage } from "../../paneCloseSummary";
+import { paneClosedMessage, tabsClosedMessage } from "../../paneCloseSummary";
 import { projectStatusEntries } from "../../projectStatusEntries";
-import { focusAfter, takeTabs } from "../../tabTake";
+import { focusAfter, putTabsBack, takeTabs } from "../../tabTake";
+import { holdTabs } from "./heldTabs";
 import { nextId, appendTerminal, resolveActiveAfterClose } from "./util";
 import { onTerminalsClosed } from "../../sendLater/closeout";
 import { usePaneClose } from "./usePaneClose";
@@ -294,7 +295,8 @@ export function useTabClose({
 
   // Closes every unpinned tab in the pane except the one at `tabIdx`; pinned
   // tabs and the selected tab always survive, so the pane never empties and
-  // needs no collapse. The kept tab becomes active.
+  // needs no collapse. The kept tab becomes active, and the closed ones wait
+  // behind one undo toast.
   const closeOtherTerminals = useCallback(
     (paneId: string, tabIdx: number) => {
       // Forward by the kept tab's id (see closeTerminal) so a stale index can't
@@ -311,25 +313,35 @@ export function useTabClose({
       if (!pane || !keptTab) return;
       const closing = otherClosableTabs(pane.tabs, keptTab.id);
       if (closing.length === 0) return;
-      disposeTabs(closing);
 
-      const newTabs = pane.tabs.filter(
-        (t, i) => i === tabIdx || t.pinned === true,
+      // Read before the hold takes the agents' statuses off.
+      const message = tabsClosedMessage(closing, busyTabs(closing, projectStatusEntries(projectName)).length);
+      const unsaved = closing.some((t) => hasUnsavedFiles(t.id));
+      const { next, taken } = takeTabs(current, new Set(closing.map((t) => t.id)));
+      if (!next) return;
+      holdTabs({
+        projectName,
+        taken,
+        toastId: `close-others-${keptTab.id}`,
+        title: unsaved ? `${message.title} with unsaved changes` : message.title,
+        detail: message.detail,
+        durationMs: unsaved ? UNSAVED_CLOSE_DURATION_MS : UNDO_CLOSE_DURATION_MS,
+        endsHidden: !unsaved,
+        onUndo: () => {
+          const tree = putTabsBack(treeRef.current, taken);
+          applyTree(tree, focusAfter(tree, focusedRef.current));
+        },
+        onEnd: endTabs,
+      });
+      applyTree(
+        mapPane(next, paneId, (p) => ({ ...p, activeTabIdx: p.tabs.findIndex((t) => t.id === keptTab.id) })),
       );
-      const newActive = newTabs.findIndex((t) => t.id === keptTab.id);
-      const next = mapPane(current, paneId, (p) => ({
-        ...p,
-        tabs: newTabs,
-        activeTabIdx: newActive,
-      }));
-      applyTree(next);
     },
-    [applyTree, disposeTabs, forward],
+    [applyTree, endTabs, forward, projectName],
   );
 
   // Closes the listed tabs at once, wherever they sit, collapsing any pane left
-  // with nothing in it. One batch, like closeOtherTerminals, so no undo toast for
-  // each tab.
+  // with nothing in it, with no undo toast.
   const closeTerminalsById = useCallback(
     (ids: string[]) => {
       const current = treeRef.current;

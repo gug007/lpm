@@ -2,10 +2,14 @@ package cx.lpm.mobile.core.data.projects
 
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.RunMode
 import cx.lpm.mobile.core.model.WorkState
 import cx.lpm.mobile.core.model.WorkStatusInput
+import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
+import cx.lpm.mobile.core.model.strings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -133,6 +137,66 @@ class ProjectsStoreTest {
         settle()
         assertNull(store.state.value.duplicateProgress)
         assertEquals("Open the Mac app", h.session.alerts.alerts.value.notice)
+    }
+
+    @Test
+    fun `copies the Mac didn't make are offered once, and the others go out as typed`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        socket.projects(running = false)
+        settle()
+        val store = h.projects
+        val options = DuplicateOptions(count = 3, labels = listOf("a", "b", "c"))
+        fun asked() = socket.sentOf("duplicate").last().string("reqId")
+        store.duplicateProject(store.state.value.projects.single(), options)
+        settle()
+        socket.receive(
+            """{"t":"duplicate","ok":true,"name":"a","reqId":"${asked()}","left":2,""" +
+                """"warning":"Stopped after 1 — No space left"}"""
+        )
+        settle()
+        val stopped = store.state.value.copiesStopped!!
+        assertEquals("Stopped after 1 — No space left", stopped.message)
+        assertNull(h.session.alerts.alerts.value.notice)
+
+        store.dismissCopiesStopped()
+        store.resumeCopies(stopped.left)
+        settle()
+        val again = socket.sentOf("duplicate").last()
+        assertEquals(2, again.int("count"))
+        assertEquals(listOf("b", "c"), again.strings("labels"))
+
+        socket.receive(
+            """{"t":"duplicate","ok":false,"error":"No space left","reqId":"${asked()}","left":2}"""
+        )
+        settle()
+        store.resumeCopies(store.state.value.copiesStopped!!.left)
+        assertEquals(listOf("b", "c"), store.state.value.copiesAgain!!.options.labels)
+    }
+
+    @Test
+    fun `a prompt nothing in the copies takes isn't sent, and stays for another try`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        socket.projects(running = false)
+        settle()
+        val store = h.projects
+        val options =
+            DuplicateOptions(prompt = "Tidy up", runMode = RunMode.Command, command = "npm test")
+        fun duplicate(options: DuplicateOptions) {
+            store.duplicateProject(store.state.value.projects.single(), options)
+            settle()
+        }
+        duplicate(options.copy(command = "claude"))
+        assertEquals("Tidy up", socket.sentOf("duplicate").last().string("prompt"))
+        duplicate(options)
+        val sent = socket.sentOf("duplicate").last()
+        assertTrue("prompt" !in sent)
+        val id = sent.string("reqId")
+        socket.receive("""{"t":"duplicate","ok":false,"error":"No","reqId":"$id","left":1}""")
+        settle()
+        store.resumeCopies(store.state.value.copiesStopped!!.left)
+        assertEquals("Tidy up", store.state.value.copiesAgain!!.options.prompt)
     }
 
     @Test

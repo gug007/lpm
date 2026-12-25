@@ -58,6 +58,7 @@ private data class SheetScene<T : Any>(
             onDismissRequest = onBack,
             state = state,
             dismissible = !dismissal.disabled,
+            onDismissAttempt = dismissal.onAttempt,
             plain = plain
         ) {
             SheetDismissalScope(dismissal) { entry.Content() }

@@ -1,8 +1,8 @@
 import { Modal } from "../../ui/Modal";
-import { XIcon } from "../../icons";
 import { SEND_TO_CONNECTORS, type ConnectIntent } from "../../../sendToConnectors";
 import { sendToReady, serviceLabel, splitSendTo } from "../../../sendTo";
 import { useSendToLinks } from "../../../hooks/useSendToLinks";
+import { ConnectModalHeader } from "./ConnectModalHeader";
 
 // Linking an outside destination — or one more of its chats — without leaving
 // the view that needed it. Sits above that view, which holds its own Escape and
@@ -37,26 +37,16 @@ export function SendToConnectModal({
       zIndexClassName="z-[60]"
     >
       <div className="flex w-[min(520px,calc(100vw-32px))] flex-col">
-        <header className="flex items-start justify-between gap-4 px-6 pb-4 pt-5">
-          <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--text-primary)]">
-              {adding ? connector?.addTitle : `Connect ${label}`}
-            </h2>
-            <p className="mt-1.5 text-[12.5px] leading-5 text-[var(--text-muted)]">
-              {adding
-                ? "Each automation can send its results to any of these."
-                : `Once it's connected, any automation can send its results to ${label}.`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-2 -mt-1 rounded-lg p-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          >
-            <XIcon />
-          </button>
-        </header>
+        <ConnectModalHeader
+          title={adding ? connector?.addTitle : `Connect ${label}`}
+          note={
+            adding
+              ? "Each automation can send its results to any of these."
+              : `Once it's connected, any automation can send its results to ${label}.`
+          }
+          onClose={onClose}
+          className="pb-4"
+        />
         <div className="px-6">
           {connector && <connector.Steps intent={intent} host={host} onAdded={onAdded} />}
         </div>

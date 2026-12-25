@@ -22,11 +22,7 @@ fn archived_in(settings: &Value) -> HashSet<String> {
 
 /// The names archived on this machine.
 pub fn archived(ctx: &Ctx) -> HashSet<String> {
-    std::fs::read(ctx.settings_path())
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        .map(|s| archived_in(&s))
-        .unwrap_or_default()
+    archived_in(&ctx.settings())
 }
 
 pub fn run(ctx: &Ctx, name: &str, archive: bool, as_json: bool) -> Result<(), RunError> {

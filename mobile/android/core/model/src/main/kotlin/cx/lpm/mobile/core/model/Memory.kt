@@ -53,3 +53,13 @@ data class MemoryList(val exists: Boolean, val dir: String, val sessions: List<M
         )
     }
 }
+
+/** A session the Mac found. `line` is where its text says the words its title doesn't. */
+data class MemorySearchHit(val name: String, val line: String) {
+    companion object {
+        fun parse(o: JsonObject): MemorySearchHit = MemorySearchHit(
+            name = o.string("name").orEmpty(),
+            line = o.string("line").orEmpty()
+        )
+    }
+}

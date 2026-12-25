@@ -67,7 +67,12 @@ data class GitMergeWatch(
     /** "waiting", then "merged", "stopped" or "cancelled". */
     val state: String = "waiting",
     val reason: String? = null,
-    val deletedBranch: Boolean = false
+    val deletedBranch: Boolean = false,
+    /**
+     * The branch it merges into; empty until the Mac read the pull request, and from an
+     * older Mac.
+     */
+    val base: String = ""
 ) {
     val waiting: Boolean get() = state == "waiting"
 
@@ -93,7 +98,8 @@ data class GitMergeWatch(
                 bypass = o.bool("bypass") ?: false,
                 state = o.string("state").orEmpty(),
                 reason = o.string("reason")?.takeIf { it.isNotEmpty() },
-                deletedBranch = o.bool("deletedBranch") ?: false
+                deletedBranch = o.bool("deletedBranch") ?: false,
+                base = o.string("base").orEmpty()
             )
         }
     }
@@ -116,8 +122,20 @@ data class MergedPullRequest(
     override val number: Int,
     val title: String,
     val deletedBranch: Boolean,
-    override val isGitLab: Boolean = false
-) : ForgeRef
+    override val isGitLab: Boolean = false,
+    /** The branch it merged, and the one it merged into; empty when not known. */
+    val branch: String = "",
+    val base: String = ""
+) : ForgeRef {
+    /**
+     * The branch to go back to while the folder is still [on] the branch it merged. A
+     * [worktree] can't switch to a branch that is checked out in another one, as its base
+     * usually is.
+     */
+    fun baseToSwitch(on: String, worktree: Boolean): String? = base.takeIf {
+        it.isNotEmpty() && branch.isNotEmpty() && it != branch && on == branch && !worktree
+    }
+}
 
 /** GitHub can't merge the open pull request because it conflicts with its base. */
 val GitChecks.conflicts: Boolean

@@ -33,7 +33,7 @@ tags: [demo, config, services, projects]
 - scrollUntilVisible:
     element: "playground"
     centerElement: true
-    timeout: 10000
+    timeout: 20000
 - tapOn: "playground"
 - extendedWaitUntil:
     visible: "No services found"

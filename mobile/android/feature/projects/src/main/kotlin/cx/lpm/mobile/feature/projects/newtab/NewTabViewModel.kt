@@ -269,7 +269,7 @@ class NewTabViewModel @AssistedInject constructor(
             action.name,
             values,
             confirmed = true,
-            prompt = task(),
+            prompt = if (option.takesTask) task() else "",
             onSpawn = onSpawn
         )
     }

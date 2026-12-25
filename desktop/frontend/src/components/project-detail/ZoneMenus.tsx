@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type ActionsLayout, type ZoneInfo, zoneDisplayOf } from "../../types";
 import { editZone, removeZone, setZoneCollapsed } from "../../zoneActions";
-import { useOpenLayer } from "../../store/zoneLayers";
+import { openListKey, useOpenLayer } from "../../store/zoneLayers";
 import { type ZoneDetails, zoneDetailsOf } from "../../zoneConfig";
 import { addLayer, layersUnchanged, removeLayer, saveLayers } from "../../zoneLayerActions";
 import type { LayerDraft } from "../../zoneLayerConfig";
@@ -22,6 +22,8 @@ interface ZoneMenusProps {
   layout: ActionsLayout;
   menu: ZoneMenuState | null;
   onClose: () => void;
+  // Asked for a new action in the zone, with the list key of its open layer.
+  onNewAction: (listKey: string) => void;
 }
 
 // removeZone sends this project's buttons back to the zone's row. In another
@@ -53,7 +55,7 @@ const NO_ZONE = { name: "", layers: [] };
 // A zone declared in the repo or global file is shared: removing it takes it
 // away from every project, so that case asks first, and so does removing one
 // of its layers, here or by saving Edit zone… without them.
-export function ZoneMenus({ projectName, layout, menu, onClose }: ZoneMenusProps) {
+export function ZoneMenus({ projectName, layout, menu, onClose, onNewAction }: ZoneMenusProps) {
   const [sharedToRemove, setSharedToRemove] = useState<ZoneInfo | null>(null);
   const [layersToRemove, setLayersToRemove] = useState<SharedLayers | null>(null);
   const [editing, setEditing] = useState<ZoneInfo | null>(null);
@@ -105,6 +107,7 @@ export function ZoneMenus({ projectName, layout, menu, onClose }: ZoneMenusProps
           canRemoveLayer={layersOf(menu.zone).length >= 2}
           collapsed={!!menu.zone.collapsed}
           layerLabel={openLayer ? layerLabelOf(menu.zone, openLayer) : undefined}
+          onNewAction={() => onNewAction(openListKey(projectName, menu.zone))}
           onNewLayer={() => void addLayer(projectName, menu.zone)}
           onEdit={() => setEditing(menu.zone)}
           onToggleCollapsed={() => void setZoneCollapsed(projectName, menu.zone, !menu.zone.collapsed)}

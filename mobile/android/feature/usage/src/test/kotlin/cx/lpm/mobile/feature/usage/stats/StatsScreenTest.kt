@@ -7,10 +7,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import cx.lpm.mobile.core.data.usage.EarlierUsage.Answer
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.UsageDaily
+import cx.lpm.mobile.core.model.UsageMachine
 import cx.lpm.mobile.core.model.UsageSession
 import cx.lpm.mobile.core.model.UsageSource
 import cx.lpm.mobile.core.model.UsageTokens
@@ -88,7 +90,7 @@ class StatsScreenTest {
         show(StatsUiState(days = 7, body = StatsBody.Loaded(stats, dimmed = false), now = now))
         compose.onNodeWithText("TOTAL TOKENS").assertExists()
         compose.onAllNodesWithText("9.0M").assertCountEquals(2)
-        compose.onNodeWithText("Peak 5.0M on Oct 14").assertExists()
+        compose.onNodeWithText("≈ $25 API cost").assertExists()
         compose.onNodeWithText("Across 1 project · 1 model").assertExists()
         compose.onNodeWithText("Token activity").assertExists()
         compose.onNodeWithText("9 sessions · 89%").performScrollTo().assertExists()
@@ -113,11 +115,87 @@ class StatsScreenTest {
         assertEquals(listOf("retry"), events)
     }
 
+    private fun showEmpty(
+        days: Int,
+        earlier: Answer,
+        machine: String = "all",
+        machines: List<UsageMachine> = emptyList()
+    ) {
+        val empty = stats.copy(
+            days = days,
+            totals = tokens(0),
+            sources = emptyList(),
+            machines = machines
+        )
+        show(
+            StatsUiState(
+                days = days,
+                machine = machine,
+                body = StatsBody.Loaded(empty, dimmed = false),
+                now = now,
+                earlier = earlier
+            )
+        )
+    }
+
     @Test
     fun noUsageYetSaysWhereItComesFrom() {
-        val empty = stats.copy(totals = tokens(0), sources = emptyList())
-        show(StatsUiState(body = StatsBody.Loaded(empty, dimmed = false), now = now))
-        compose.onNodeWithText("No local agent usage found").assertExists()
+        showEmpty(1, Answer.Never)
+        compose.onNodeWithText("No local agent usage yet").assertExists()
+        compose.onNodeWithText(
+            "lpm reads token counts from Claude Code and Codex session histories. " +
+                "Usage shows up here after an agent runs in one of your local projects."
+        ).assertExists()
+        compose.onNodeWithText("Codex").assertExists()
         compose.onNodeWithText("0 local history files scanned").assertExists()
+    }
+
+    @Test
+    fun anEmptyDayOffersThePeriodWithUsage() {
+        showEmpty(1, Answer.Period(7))
+        compose.onNodeWithText("No agent usage today").assertExists()
+        compose.onNodeWithText(
+            "Claude Code and Codex haven't run in your local projects since midnight. " +
+                "Earlier days are still here."
+        ).assertExists()
+        compose.onNodeWithText("See the last 7 days").performClick()
+        assertEquals(listOf("select 7"), events)
+    }
+
+    @Test
+    fun earlierDaysArePromisedOnlyOnceKnown() {
+        showEmpty(1, Answer.Unknown)
+        compose.onNodeWithText("No agent usage today").assertExists()
+        compose.onNodeWithText("Earlier days", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("See ", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun anEmptyWeekNamesTheComputersItSpeaksOf() {
+        val studio = UsageMachine("local", "Studio", "macos", false, true, true, null, null)
+        val laptop = studio.copy(id = "aaaaaaaa", local = false, connected = false)
+        showEmpty(7, Answer.Period(0), machines = listOf(studio, laptop))
+        compose.onNodeWithText("No agent usage in the last 7 days").assertExists()
+        compose.onNodeWithText("in your projects on 1 of your 2 Macs since", substring = true)
+            .assertExists()
+        compose.onNodeWithText("See all time").performClick()
+        assertEquals(listOf("select 0"), events)
+    }
+
+    @Test
+    fun theModelsShowFourUntilAskedForAll() {
+        val models = listOf("fable-5", "opus-4-6", "sonnet-5", "haiku-4-5").map {
+            UsageBreakdown("claude-$it", "", 1, tokens(1_000_000), "claude", false)
+        } + UsageBreakdown("glm-4.6", "", 1, tokens(1_000), "claude", false)
+        val loaded = stats.copy(models = models)
+        show(StatsUiState(days = 7, body = StatsBody.Loaded(loaded, dimmed = false), now = now))
+        compose.onNodeWithText("Across 1 project · 5 models").assertExists()
+        compose.onNodeWithContentDescription("Fable 5, Claude Code").performScrollTo()
+        compose.onNodeWithText("glm-4.6").assertDoesNotExist()
+        compose.onNodeWithText("Show all (5)").performScrollTo().performClick()
+        compose.onNodeWithText("glm-4.6").performScrollTo().assertExists()
+        compose.onNodeWithText("No known price").assertExists()
+        compose.onNodeWithText("Show less").performScrollTo().performClick()
+        compose.onNodeWithText("glm-4.6").assertDoesNotExist()
     }
 }

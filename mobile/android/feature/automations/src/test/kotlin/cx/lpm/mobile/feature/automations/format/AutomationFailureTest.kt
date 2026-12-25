@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.automations.format
 
+import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.feature.automations.job
 import java.time.Instant
 import java.time.ZoneOffset
@@ -46,7 +47,7 @@ class AutomationFailureTest {
     @Test
     fun `the note is flattened to one line without markdown`() {
         assertEquals(
-            "Tests failed: CheckoutForm expected 41.98 got 45.98",
+            "Tests failed: CheckoutForm expected 41.98 | got 45.98",
             automationNoteLine(
                 "## **Tests failed:**\n\n  `CheckoutForm`\n> expected 41.98 | got 45.98"
             )
@@ -65,7 +66,7 @@ class AutomationFailureTest {
         assertEquals(
             "Problem during the run after 12s",
             automationStatusText(
-                job(""""lastResult":"error","lastDurationSecs":12,"lastNote":"**\n_""""),
+                job(""""lastResult":"error","lastDurationSecs":12,"lastNote":"# \n***""""),
                 clock
             )
         )
@@ -99,14 +100,16 @@ class AutomationFailureTest {
     @Test
     fun `only a red result counts as failed`() {
         listOf("error", "timed-out", "context-full").forEach {
-            assertTrue(it, automationLastRunFailed(job(""""lastResult":"$it"""")))
+            assertTrue(it, retries(job(""""lastResult":"$it"""")))
         }
         listOf("", "completed", "found-work", "canceled", "skipped-overlap", "nothing-to-do")
-            .forEach { assertFalse(it, automationLastRunFailed(job(""""lastResult":"$it""""))) }
-        assertFalse(automationLastRunFailed(job(""""lastResult":"error","enabled":false""")))
-        assertFalse(automationLastRunFailed(job(""""lastResult":"error","running":true""")))
-        assertFalse(automationLastRunFailed(job(""""lastResult":"error","valid":false""")))
+            .forEach { assertFalse(it, retries(job(""""lastResult":"$it""""))) }
+        assertFalse(retries(job(""""lastResult":"error","enabled":false""")))
+        assertFalse(retries(job(""""lastResult":"error","running":true""")))
+        assertFalse(retries(job(""""lastResult":"error","valid":false""")))
     }
+
+    private fun retries(job: AutomationJob) = automationRowAction(job) == AutomationRowAction.Retry
 
     @Test
     fun `run lengths drop the parts that are zero`() {

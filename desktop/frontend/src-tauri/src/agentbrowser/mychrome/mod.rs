@@ -19,7 +19,7 @@ pub use http::serve;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 const SETTINGS: &str = "my-chrome.json";
 const FOLDER: &str = "chrome-extension";
@@ -65,6 +65,19 @@ pub fn set(owner: &str, on: bool) -> Result<(), String> {
     } else {
         tabs::drop_project(owner);
         Ok(())
+    }
+}
+
+static ON_LINK: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+/// Call `tell` whenever the extension connects or goes.
+pub fn on_link(tell: impl Fn() + Send + Sync + 'static) {
+    let _ = ON_LINK.set(Box::new(tell));
+}
+
+fn link_changed() {
+    if let Some(tell) = ON_LINK.get() {
+        tell();
     }
 }
 
@@ -115,11 +128,19 @@ pub fn open(owner: &str, url: Option<&str>, focus: bool) -> Result<Value, String
 }
 
 /// Open `url` for the person in the window they last used, as an ordinary tab
-/// agents can't use: where they sign in themselves.
-pub fn show(url: &str) -> Result<(), String> {
+/// agents can't use: where they sign in themselves. Chrome's id for the tab.
+pub fn show(url: &str) -> Result<Option<i64>, String> {
     bridge::ensure()?;
     let link = bridge::wait_for_link(http::LINK_WAIT).ok_or(http::NOT_CONNECTED)?;
-    link.call("show", json!({ "url": url })).map(|_| ())
+    let shown = link.call("show", json!({ "url": url }))?;
+    Ok(shown["tabId"].as_i64())
+}
+
+/// Bring a tab `show` opened forward again: false once it's closed.
+pub fn front(tab: i64) -> bool {
+    bridge::link()
+        .and_then(|link| link.call("front", json!({ "tabId": tab })).ok())
+        .is_some_and(|answer| answer["shown"] == true)
 }
 
 /// A tab lpm drives itself through the extension, to type a saved login in.
@@ -153,6 +174,17 @@ impl super::Tab for ExtensionTab {
 
     fn close(self: Box<Self>) {
         let _ = self.link.call("close", json!({ "tabId": self.tab }));
+    }
+
+    fn lets_agents_in(&self) -> bool {
+        true
+    }
+
+    fn closer(&self) -> Option<super::Closer> {
+        let (link, tab) = (self.link.clone(), self.tab);
+        Some(Box::new(move || {
+            let _ = link.call("close", json!({ "tabId": tab }));
+        }))
     }
 }
 

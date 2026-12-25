@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.config.add
 
 import cx.lpm.mobile.core.model.SshHostInfo
+import cx.lpm.mobile.core.model.pastedText
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import java.text.BreakIterator
 import kotlinx.serialization.json.JsonObject
@@ -22,6 +23,8 @@ data class AddProjectDraft(
     val localRoot: String = "",
     val cloneUrl: String = "",
     val cloneParent: String = "",
+    /** The folders in [cloneParent] when it was picked, to tell a taken name. */
+    val cloneSiblings: List<String> = emptyList(),
     val branch: String = "",
     val hostPick: String = "",
     val host: String = "",
@@ -30,8 +33,20 @@ data class AddProjectDraft(
     val identityFile: String = "",
     val remoteDir: String = "",
     val name: String = "",
-    val nameEdited: Boolean = false
+    val nameEdited: Boolean = false,
+    /** The Mac's project names, which the name offered for an SSH project steps past. */
+    val takenNames: Set<String> = emptySet()
 ) {
+    val sshName: SshProjectName get() = SshProjectName.of(remoteDir, user, host, takenNames)
+
+    /** Where a clone would land, once its folder and name are filled in. */
+    val cloneDestination: CloneDestination?
+        get() = CloneDestination.of(
+            cloneParent.trimmingWhitespace(),
+            cloneSiblings,
+            slugify(name)
+        )
+
     fun isComplete(mode: AddProjectMode): Boolean {
         val fields = when (mode) {
             AddProjectMode.Local -> listOf(localRoot)
@@ -43,19 +58,29 @@ data class AddProjectDraft(
 
     fun suggestedName(mode: AddProjectMode): String = when (mode) {
         AddProjectMode.Local -> slugify(lastPathComponent(localRoot))
-
-        AddProjectMode.Clone -> slugify(repoName(cloneUrl))
-
-        AddProjectMode.Ssh -> {
-            val u = user.trimmingWhitespace()
-            val h = host.trimmingWhitespace()
-            when {
-                u.isEmpty() && h.isEmpty() -> ""
-                u.isEmpty() || h.isEmpty() -> slugify(u + h)
-                else -> slugify("$u-$h")
-            }
-        }
+        AddProjectMode.Clone -> slugify(repoName(cloneInput(cloneUrl).url))
+        AddProjectMode.Ssh -> sshName.name
     }
+
+    /** What's pasted is tidied right away, what's typed once the field is left. */
+    fun editingCloneUrl(value: String): AddProjectDraft {
+        val edited = copy(cloneUrl = value)
+        return if (pastedText(cloneUrl, value) != null) edited.tidyingCloneUrl() else edited
+    }
+
+    /** Turns a git clone command or a plain address into the repository's URL. */
+    fun tidyingCloneUrl(): AddProjectDraft {
+        val input = cloneInput(cloneUrl)
+        return copy(cloneUrl = input.url, branch = input.branch.ifEmpty { branch })
+    }
+
+    /** Left empty, an SSH project's name goes back to the one offered. */
+    fun leavingName(mode: AddProjectMode): AddProjectDraft =
+        if (mode == AddProjectMode.Ssh && name.trimmingWhitespace().isEmpty()) {
+            copy(nameEdited = false).rederived(mode)
+        } else {
+            this
+        }
 
     /** The name follows the form until it's been typed over. */
     fun rederived(mode: AddProjectMode): AddProjectDraft =

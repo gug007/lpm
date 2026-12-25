@@ -1,6 +1,6 @@
-import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { ActionInputsModal } from "./ActionInputsModal";
 import { ActionRunCard } from "./ActionRunCard";
+import { ConfirmRunDialog } from "./ConfirmRunDialog";
 import type { ProjectActionsModals } from "../../hooks/useProjectActions";
 import { openTestFile } from "../../openTestFile";
 
@@ -13,14 +13,9 @@ export function Modals({ projectName, actionModals }: ModalsProps) {
   const { confirm, inputs, running } = actionModals;
   return (
     <>
-      <ConfirmDialog
-        open={confirm.action !== null}
-        body={
-          <>
-            Run <span className="font-medium text-[var(--text-primary)]">{confirm.action?.label}</span>?
-          </>
-        }
-        confirmLabel="Run"
+      <ConfirmRunDialog
+        label={confirm.action?.label ?? null}
+        command={confirm.command}
         onCancel={confirm.onCancel}
         onConfirm={confirm.onConfirm}
       />
@@ -44,6 +39,7 @@ export function Modals({ projectName, actionModals }: ModalsProps) {
           startedAt={running.shown.startedAt}
           onClose={running.onClose}
           onRunAgain={running.onRunAgain}
+          onStop={running.onStop}
           fix={{ projectName, cmd: running.shown.failedOnly ?? running.shown.action.cmd }}
           failedOnly={running.shown.failedOnly !== undefined}
           onRunFailed={running.onRunFailed}

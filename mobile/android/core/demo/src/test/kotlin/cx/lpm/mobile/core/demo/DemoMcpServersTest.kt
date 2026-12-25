@@ -31,6 +31,14 @@ class DemoMcpServersTest {
             mapOf("kind" to "secret", "text" to "PGPASSWORD is written in the file as plain text."),
             rows[0].sub("problem")
         )
+        assertEquals(
+            mapOf(
+                "kind" to "accounts",
+                "text" to "Only in some of your Claude Code accounts. " +
+                    "Save it to add it to all of them."
+            ),
+            rows[2].sub("problem")
+        )
         assertEquals(true, rows[3].bool("everywhere"))
         assertEquals(listOf(false, true), rows[1].dictList("agents").map { it.bool("everywhere") })
 

@@ -15,10 +15,46 @@ pub(super) fn last_ran_at(st: &JobState) -> Option<u64> {
     runs(st).map(|(at, _)| at).max()
 }
 
+fn is_unread(h: &HistoryEntry, seen: u64) -> bool {
+    h.at > seen && h.is_news()
+}
+
+/// Every run the history holds, each with how its own check went, when it had
+/// one, and how many messages it and the replies under it hold that were never
+/// read.
 pub(super) fn recent_runs(st: &JobState) -> Vec<Value> {
+    let seen = st.seen_at.unwrap_or(0);
+    let mut unread: HashMap<u64, usize> = HashMap::new();
+    for thread in thread_groups(&st.history) {
+        let entries = || thread.iter().map(|&i| &st.history[i]);
+        if let Some(run) = entries().find(|h| machines::is_run(h)) {
+            unread.insert(run.at, entries().filter(|h| is_unread(h, seen)).count());
+        }
+    }
     runs(st)
-        .map(|(at, h)| json!({ "at": at, "result": h.result }))
+        .map(|(at, h)| {
+            let unread = unread.get(&h.at).copied().unwrap_or(0);
+            let mut run = json!({ "at": at, "result": h.result, "unread": unread });
+            if let Some(passed) = h.verified {
+                run["verified"] = json!(passed);
+            }
+            run
+        })
         .collect()
+}
+
+const CHECK_CHARS: usize = 400;
+
+/// How the last run's own check went, for a row to call out a failed one. A run
+/// with no check adds nothing.
+pub(super) fn set_last_check(row: &mut Value, last: Option<&HistoryEntry>) {
+    let Some((run, passed)) = last.and_then(|h| Some((h, h.verified?))) else {
+        return;
+    };
+    row["lastVerified"] = json!(passed);
+    if let Some(command) = &run.verify_command {
+        row["lastVerifyCommand"] = json!(command.chars().take(CHECK_CHARS).collect::<String>());
+    }
 }
 
 /// The job's first sighting, or the oldest entry of a full history: a slot
@@ -47,7 +83,7 @@ pub(super) fn history_json(h: &HistoryEntry, seen: u64) -> Value {
         if h.count.is_some_and(|n| n <= 1) {
             m.remove("count");
         }
-        if h.at > seen && h.is_news() {
+        if is_unread(h, seen) {
             m.insert("unread".into(), json!(true));
         }
         if h.on_answer() {

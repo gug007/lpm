@@ -1,5 +1,15 @@
 package cx.lpm.mobile.feature.memory.format
 
+import cx.lpm.mobile.core.model.MemorySession
+
+/**
+ * What a workstream is about: the first line of its goal, falling back to the name
+ * agents resume it by when that differs from the title.
+ */
+fun memorySubtitle(session: MemorySession): String = memoryGoalLine(session.content).ifEmpty {
+    if (session.name == session.title) "" else session.name
+}
+
 /**
  * The first line under "## Goal" — the document's own one-line answer to what the
  * workstream is about.
@@ -32,6 +42,15 @@ fun memoryLastAgent(content: String): String {
     }
     return agent
 }
+
+/**
+ * The first message of the agent that picks a session up, in the desktop's words: the
+ * session by name for the lpm-memory skill, and by path for an agent that doesn't have
+ * the skill.
+ */
+fun memoryContinuePrompt(agent: String, name: String, path: String): String =
+    memoryInvocation(agent, name) + "The work so far is saved in $path. " +
+        "Read it, then continue from its Current state and newest timeline entry."
 
 /**
  * What the composer writes for the terminal's agent: `/lpm-memory <id>` runs the

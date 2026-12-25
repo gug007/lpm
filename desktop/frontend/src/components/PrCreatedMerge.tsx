@@ -1,6 +1,7 @@
 import { Clock } from "lucide-react";
 import type { ForgeWords } from "../gitForge";
 import { useArmedMerge } from "../hooks/useArmedMerge";
+import { usePrBranchUpdate } from "../hooks/usePrBranchUpdate";
 import { usePrMergeOffer } from "../hooks/usePrMergeOffer";
 import { PrCreatedMergeBody } from "./PrCreatedMergeBody";
 import { PrMergeLine } from "./PrMergeLine";
@@ -25,7 +26,9 @@ export function PrCreatedMerge({
   onMerged: (deletedBranch: boolean) => void;
   onClose: () => void;
 }) {
-  const offer = usePrMergeOffer(projectPath, branch, true);
+  const asked = usePrMergeOffer(projectPath, branch, true);
+  const update = usePrBranchUpdate(projectPath, branch, asked);
+  const { offer } = asked;
   const watch = useArmedMerge(projectPath);
   // The checkout may have moved to another branch, with a pull request of its own.
   const info = offer.kind === "loaded" && offer.info.number === number ? offer.info : null;
@@ -39,6 +42,7 @@ export function PrCreatedMerge({
         <PrCreatedMergeBody
           info={info}
           armed={watch?.number === number ? watch : undefined}
+          update={update}
           projectName={projectName}
           projectPath={projectPath}
           onMerged={onMerged}

@@ -181,7 +181,8 @@ pub fn run(
     }
 
     line.push_str(" --report-tab=1");
-    let tab = tab_of(&control::send_within(ctx, &line, control::SSH_REPLY)?);
+    let reply = control::send_within(ctx, &line, control::SSH_REPLY)?;
+    let (tab, warning) = (tab_of(&reply), warning_of(&reply));
 
     if as_json {
         crate::util::print_json(&json!({
@@ -192,6 +193,7 @@ pub fn run(
             "prompt": prompt,
             "tab": tab.as_ref().map(|t| &t.id),
             "reused": tab.as_ref().is_some_and(|t| t.reused),
+            "warning": warning,
         }));
     } else if let Some(Tab { id, reused }) = tab {
         println!("{} {id} in {file_name}", if reused { "reused" } else { "opened" });
@@ -210,6 +212,9 @@ close it with `lpm close {id}`"
             "note: fire-and-forget — the task runs in a new terminal in the app; \
 watch it with `lpm logs` / `lpm status`"
         );
+    }
+    if let Some(warning) = warning {
+        eprintln!("lpm: {warning}");
     }
     Ok(())
 }
@@ -230,6 +235,12 @@ fn tab_of(reply: &str) -> Option<Tab> {
     })
 }
 
+/// What the app says went otherwise than asked, though the task started.
+fn warning_of(reply: &str) -> Option<String> {
+    let reply: serde_json::Value = serde_json::from_str(reply).ok()?;
+    Some(reply.get("warning")?.as_str()?.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -247,6 +258,15 @@ mod tests {
         );
         assert_eq!(told(r#"{"ok":true,"tab":null,"reused":false}"#), None);
         assert_eq!(told("OK"), None);
+    }
+
+    #[test]
+    fn reads_what_went_otherwise_than_asked() {
+        let said = "The prompt wasn't used: \"Sum up\" can't take one.";
+        let reply = json!({ "ok": true, "tab": null, "reused": false, "warning": said });
+        assert_eq!(warning_of(&reply.to_string()).as_deref(), Some(said));
+        assert_eq!(warning_of(r#"{"ok":true,"tab":"api-1"}"#), None);
+        assert_eq!(warning_of("OK"), None);
     }
 
     fn target(id: &str, label: &str) -> RunTarget {

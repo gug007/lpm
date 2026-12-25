@@ -96,7 +96,7 @@ describe("the script in a browser tab's page", () => {
     expect(reports.at(-1)!.more).toBe(0);
     expect(errors()).toMatchObject([
       { message: "loop", count: 10_000 },
-      { kind: "request", message: "GET http://localhost/api answered 404" },
+      { kind: "request", message: "404 Not Found", request: "GET http://localhost/api" },
     ]);
   });
 
@@ -130,7 +130,7 @@ describe("the script in a browser tab's page", () => {
     image.remove();
     after(0);
     expect(errors()).toMatchObject([
-      { kind: "request", message: "Couldn't load <img> http://localhost:5173/logo.png" },
+      { kind: "request", message: "Couldn't load <img>", request: "http://localhost:5173/logo.png" },
     ]);
   });
 
@@ -140,8 +140,31 @@ describe("the script in a browser tab's page", () => {
     expect(response.status).toBe(500);
     after(0);
     expect(errors()).toMatchObject([
-      { kind: "request", message: "POST http://localhost:5173/api/cart answered 500 Internal Server Error" },
+      { kind: "request", message: "500 Internal Server Error", request: "POST http://localhost:5173/api/cart" },
     ]);
+  });
+
+  it("says what a bare number means, and keeps the server's own words", async () => {
+    for (const [status, statusText] of [[401, ""], [503, ""], [418, "Short and stout"], [499, ""], [599, ""]] as const) {
+      answer = () => Promise.resolve(new Response("", { status, statusText }));
+      await window.fetch("http://localhost/api");
+    }
+    after(0);
+    expect(errors().map((error) => error.message)).toEqual([
+      "401 Unauthorized",
+      "503 Service Unavailable",
+      "418 Short and stout",
+      "499 Client Error",
+      "599 Server Error",
+    ]);
+  });
+
+  it("tells two addresses that failed the same way apart", async () => {
+    answer = () => Promise.resolve(new Response("", { status: 500 }));
+    for (const path of ["a", "b", "a"]) await window.fetch(`http://localhost/${path}`);
+    after(0);
+    const byAddress = Object.groupBy(errors(), (error) => error.request!);
+    expect(Object.keys(byAddress)).toEqual(["GET http://localhost/a", "GET http://localhost/b"]);
   });
 
   it("reports a request that failed once, and still rejects for the page", async () => {
@@ -151,7 +174,9 @@ describe("the script in a browser tab's page", () => {
     const unhandled = Object.assign(new Event("unhandledrejection"), { reason });
     window.dispatchEvent(unhandled);
     after(0);
-    expect(errors()).toMatchObject([{ kind: "request", message: "GET http://localhost:1/ failed: TypeError: Load failed" }]);
+    expect(errors()).toMatchObject([
+      { kind: "request", message: "Failed: TypeError: Load failed", request: "GET http://localhost:1/" },
+    ]);
   });
 
   it("leaves out answers that are fine and requests the page gave up", async () => {

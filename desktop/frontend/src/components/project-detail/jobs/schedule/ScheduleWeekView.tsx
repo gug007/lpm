@@ -78,7 +78,7 @@ export function ScheduleWeekView({
     "grid h-7 w-7 place-items-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="@container flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" onClick={() => step(-1)} className={navButton} aria-label="Previous week">
           <ChevronLeftIcon />

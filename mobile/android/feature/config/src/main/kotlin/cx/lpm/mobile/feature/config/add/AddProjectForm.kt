@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -14,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
+import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
@@ -31,6 +33,8 @@ class AddProjectActions(
     val onMode: (AddProjectMode) -> Unit,
     val onBrowse: (FolderPurpose) -> Unit,
     val onCloneUrl: (String) -> Unit,
+    val onLeaveCloneUrl: () -> Unit,
+    val onAddTakenFolder: () -> Unit,
     val onBranch: (String) -> Unit,
     val onHostPick: (String) -> Unit,
     val onHost: (String) -> Unit,
@@ -38,7 +42,8 @@ class AddProjectActions(
     val onPort: (String) -> Unit,
     val onIdentityFile: (String) -> Unit,
     val onRemoteDir: (String) -> Unit,
-    val onName: (String) -> Unit
+    val onName: (String) -> Unit,
+    val onLeaveName: () -> Unit = {}
 )
 
 /** What a folder picked in the browser is for. */
@@ -66,14 +71,51 @@ internal fun AddProjectForm(state: AddProjectUiState, actions: AddProjectActions
         AddProjectMode.Clone -> CloneSection(state.draft, actions)
         AddProjectMode.Ssh -> SshSections(state, actions)
     }
-    ListSection(footer = stringResource(R.string.config_name_footer)) {
+    NameSection(state, actions)
+}
+
+/** The project's name and, for a clone, the folder it makes, or that it's taken. */
+@Composable
+private fun NameSection(state: AddProjectUiState, actions: AddProjectActions) {
+    val destination = state.draft.cloneDestination.takeIf { state.mode == AddProjectMode.Clone }
+    val taken = destination?.taken
+    val sshHint = state.draft.takeIf { state.mode == AddProjectMode.Ssh && !it.nameEdited }
+        ?.sshName?.hint
+    ListSection(
+        footer = when {
+            taken != null -> stringResource(R.string.config_clone_taken, taken)
+            destination != null -> stringResource(R.string.config_clones_into, destination.path)
+            sshHint != null -> sshHintText(sshHint)
+            else -> stringResource(R.string.config_name_footer)
+        },
+        footerColor = if (taken != null) {
+            LpmTheme.colors.red
+        } else {
+            LpmTheme.colors.secondaryLabel
+        }
+    ) {
         TextFieldRow(
             value = state.draft.name,
             onValueChange = actions.onName,
             placeholder = stringResource(R.string.config_project_name),
-            keyboardOptions = PlainKeyboard
+            keyboardOptions = PlainKeyboard,
+            fieldModifier = Modifier.onFocusChanged {
+                if (!it.isFocused) actions.onLeaveName()
+            }
         )
+        if (taken != null) {
+            ButtonRow(
+                text = stringResource(R.string.config_clone_add_folder),
+                onClick = actions.onAddTakenFolder
+            )
+        }
     }
+}
+
+@Composable
+private fun sshHintText(hint: SshProjectName.Hint): String = when (hint) {
+    SshProjectName.Hint.FromFolder -> stringResource(R.string.config_ssh_name_from_folder)
+    is SshProjectName.Hint.Taken -> stringResource(R.string.config_ssh_name_taken, hint.name)
 }
 
 @Composable
@@ -94,7 +136,10 @@ private fun CloneSection(draft: AddProjectDraft, actions: AddProjectActions) {
             value = draft.cloneUrl,
             onValueChange = actions.onCloneUrl,
             placeholder = stringResource(R.string.config_repo_address),
-            keyboardOptions = UrlKeyboard
+            keyboardOptions = UrlKeyboard,
+            fieldModifier = Modifier.onFocusChanged {
+                if (!it.isFocused) actions.onLeaveCloneUrl()
+            }
         )
         FolderRow(
             label = stringResource(R.string.config_clone_into),

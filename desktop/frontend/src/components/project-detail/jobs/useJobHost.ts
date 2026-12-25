@@ -20,11 +20,12 @@ export interface JobHost {
 }
 
 // Which machine the job being edited lives on, or a new job will: the one its
-// project is on, else this Mac until another is picked.
+// project is on, else `newHost`, else this Mac until another is picked.
 export function useJobHost(
   open: boolean,
   editing: { project: string; job: JobInfo } | null,
   newProject: string | undefined,
+  newHost?: string,
 ): JobHost {
   const { state } = usePeerState();
   const [host, setHost] = useState<string | undefined>(undefined);
@@ -32,8 +33,8 @@ export function useJobHost(
   useEffect(() => {
     if (!open) return;
     const project = editing?.project ?? newProject;
-    setHost(editing?.job.host ?? (project ? (peerSlugOf(project) ?? undefined) : undefined));
-  }, [open, editing?.project, editing?.job.host, newProject]);
+    setHost(editing?.job.host ?? (project ? (peerSlugOf(project) ?? undefined) : newHost));
+  }, [open, editing?.project, editing?.job.host, newProject, newHost]);
 
   const onHost = useCallback((name: string) => (peerSlugOf(name) ?? undefined) === host, [host]);
   const choices = useMemo(() => machineChoices(state), [state]);

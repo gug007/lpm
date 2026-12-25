@@ -26,6 +26,22 @@ data class MergedOffer(val copies: List<Project>, val original: String?) {
 internal fun Map<String, CopyScripts>.cleanup(copy: Project): String? =
     get(copy.name)?.cleanup?.takeUnless { it.held }?.command
 
+/**
+ * Copies with work to lose first, then those that couldn't be checked, and how many both
+ * are, once every one has been looked at by a Mac that counts all of it.
+ */
+internal fun List<Project>.byRisk(checks: Map<String, CopyRemovalCheck>): Pair<List<Project>, Int> {
+    val known = all { copy ->
+        val check = checks[copy.name] ?: return@all false
+        val s = check.snapshot
+        !check.pending && (check.isUnknown || s?.isRepo == false || s?.onlyHere?.head != null)
+    }
+    if (!known) return this to 0
+    val (risky, rest) = partition { checks.getValue(it.name).lost(merged = true).isNotEmpty() }
+    val (unknown, safe) = rest.partition { checks.getValue(it.name).isUnknown }
+    return risky + unknown + safe to risky.size + unknown.size
+}
+
 @Composable
 internal fun mergedRemovalTitle(total: Int): String =
     pluralStringResource(R.plurals.remove_merged_title, total, total)
@@ -43,26 +59,46 @@ internal fun mergedRemovalMessage(
     copies.singleOrNull()?.let { copy ->
         return copyRemovalMessage(copy, checks[copy.name], copyScripts.cleanup(copy), merged = true)
     }
-    val lines = copies.map { copy ->
+    val (sorted, atRisk) = copies.byRisk(checks)
+    val lines = sorted.map { copy ->
         val name = if (copy.worktree) {
             stringResource(R.string.merged_copy_worktree, copy.label, copy.lpmBranch)
         } else {
             copy.label
         }
-        val left = checks[copy.name]?.snapshot?.let { unsavedWork(it, merged = true) }.orEmpty()
-            .map { unsavedWorkText(it) }
+        val check = checks[copy.name]
+        val lost = check?.lost(merged = true).orEmpty().map { unsavedWorkText(it) }
+        val work = lost.joinToString(", ")
+        val left = when {
+            check?.isUnknown != true -> work
+            work.isEmpty() -> stringResource(R.string.merged_copy_unchecked)
+            else -> stringResource(R.string.merged_copy_unchecked_last_seen, work)
+        }
         stringResource(
             R.string.project_remove_bullet,
-            if (left.isEmpty()) name else "$name: ${left.joinToString(", ")}"
+            if (left.isEmpty()) name else "$name: $left"
         )
     }
     val scripts = copies.mapNotNull(copyScripts::cleanup).filter { it.isNotEmpty() }.distinct()
+    val count = when {
+        atRisk == 0 -> null
+
+        copies.any { checks[it.name]?.isUnknown == true } ->
+            pluralStringResource(
+                R.plurals.merged_remove_may_have,
+                atRisk,
+                atRisk,
+                copies.size
+            )
+
+        else -> pluralStringResource(R.plurals.merged_remove_at_risk, atRisk, atRisk, copies.size)
+    }
     return listOfNotNull(
         pluralStringResource(R.plurals.merged_remove_message, copies.size, copies.size),
-        lines.joinToString("\n"),
+        (listOfNotNull(count) + lines).joinToString("\n"),
         scripts.takeIf { it.isNotEmpty() }
             ?.let { stringResource(R.string.merged_remove_cleanup, it.joinToString(", ")) },
         stringResource(R.string.project_remove_checking)
-            .takeIf { copies.any { checks[it.name]?.checking == true } }
+            .takeIf { copies.any { checks[it.name]?.pending != false } }
     ).joinToString("\n\n")
 }

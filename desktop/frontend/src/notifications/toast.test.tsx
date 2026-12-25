@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalToast } from "sonner";
 
@@ -9,6 +11,7 @@ const settings = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("../store/settings", () => ({ getSettings: () => settings.current }));
 
 import { findLiveToast, useLiveToasts } from "./liveToasts";
+import { ToastCard } from "./ToastCard";
 import { toast } from "./toast";
 
 const presented = (): ExternalToast[] => sonner.custom.mock.calls.map((call) => call[1] as ExternalToast);
@@ -105,6 +108,27 @@ describe("toast", () => {
 
     expect(second.id).not.toBe(first.id);
     expect(findLiveToast("copies")).toMatchObject({ kind: "success", title: "Created 2 of 3 copies of web" });
+  });
+
+  it("closes on a button's click, unless its news still stands after it", () => {
+    const answer = vi.fn();
+    const id = toast.loading("lpm quits when 2 agents finish", {
+      action: { label: "Answer Codex", onClick: answer, staysOpen: true },
+      cancel: { label: "Don't quit", onClick: vi.fn() },
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    act(() => root.render(<ToastCard id={id} onToggleDetails={vi.fn()} onClose={() => toast.dismiss(id)} />));
+    const click = (label: string) =>
+      act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+
+    click("Answer Codex");
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(findLiveToast(id)).toBeDefined();
+    click("Don't quit");
+    expect(findLiveToast(id)).toBeUndefined();
+    act(() => root.unmount());
+    host.remove();
   });
 
   it("offers the retry on a failed promise only", async () => {

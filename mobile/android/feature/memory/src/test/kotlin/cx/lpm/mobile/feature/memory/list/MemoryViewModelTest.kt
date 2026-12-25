@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
 import cx.lpm.mobile.feature.memory.demoSession
+import cx.lpm.mobile.feature.memory.format.MemorySharing
 import cx.lpm.mobile.feature.memory.liveSession
 import cx.lpm.mobile.feature.memory.memoryReply
 import cx.lpm.mobile.feature.memory.settle
@@ -42,7 +43,7 @@ class MemoryViewModelTest {
         assertEquals("Checkout redesign", first.title)
         assertEquals("claude · 2 hours ago", first.stamp)
         assertTrue(first.subtitle.startsWith("Rebuild checkout as a two-column flow"))
-        assertEquals(3, state.rows.size)
+        assertEquals(4, state.rows.size)
         assertEquals("Payments module", state.titleOf("payments-module"))
         assertEquals("unknown", state.titleOf("unknown"))
     }
@@ -67,6 +68,13 @@ class MemoryViewModelTest {
         t.settle(0)
         assertTrue(vm.uiState.value.shared)
         assertEquals("storefront", vm.uiState.value.ownerLabel)
+        assertNull("not known until the projects are in", vm.uiState.value.sharing)
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"storefront"},
+                {"name":"storefront-2","parentName":"storefront"}]}"""
+        )
+        t.settle(0)
+        assertEquals(MemorySharing.One("storefront"), vm.uiState.value.sharing)
     }
 
     @Test
@@ -76,7 +84,7 @@ class MemoryViewModelTest {
         t.settle()
         vm.delete("cart-badge-bug")
         t.settle()
-        assertEquals(2, vm.uiState.value.rows.size)
+        assertEquals(3, vm.uiState.value.rows.size)
         assertNull(vm.uiState.value.deleteError)
 
         val live = liveSession()
@@ -90,6 +98,55 @@ class MemoryViewModelTest {
         assertEquals("Locked", other.uiState.value.deleteError)
         other.dismissDeleteError()
         assertNull(other.uiState.value.deleteError)
+    }
+
+    @Test
+    fun `a search shows what the phone finds at once and what the Mac adds after`() = runTest {
+        val t = demoSession()
+        val vm = list(t)
+        t.settle()
+        assertTrue(vm.uiState.value.search.shown)
+        assertTrue(vm.uiState.value.search.inText)
+
+        vm.setQuery("payments-mod")
+        t.settle(0)
+        assertEquals(listOf("payments-module"), vm.uiState.value.rows.map { it.name })
+        assertTrue(vm.uiState.value.search.searching)
+
+        vm.setQuery("cold run")
+        t.settle()
+        val state = vm.uiState.value
+        assertFalse(state.search.searching)
+        assertEquals(listOf("checkout-redesign"), state.rows.map { it.name })
+        assertTrue("cold run" in state.rows.single().found)
+
+        vm.setQuery("zzz")
+        t.settle()
+        assertTrue(vm.uiState.value.search.none)
+        assertFalse(vm.uiState.value.search.searching)
+        vm.setQuery("")
+        t.settle(0)
+        assertEquals(4, vm.uiState.value.rows.size)
+        assertFalse(vm.uiState.value.search.none)
+    }
+
+    @Test
+    fun `an older Mac leaves the search to what the phone holds`() = runTest {
+        val t = liveSession()
+        val socket = t.connectReady()
+        val vm = list(t)
+        socket.receive(memoryReply("storefront", names = arrayOf("a", "b", "c")))
+        t.settle(0)
+        assertFalse("three fit on the screen", vm.uiState.value.search.shown)
+        socket.receive(memoryReply("storefront", names = arrayOf("a", "b", "c", "d")))
+        vm.setQuery("d")
+        t.settle()
+        val state = vm.uiState.value
+        assertTrue(state.search.shown)
+        assertFalse(state.search.inText)
+        assertFalse(state.search.searching)
+        assertEquals(listOf("d"), state.rows.map { it.name })
+        assertTrue(socket.sentOf("memorySearch").isEmpty())
     }
 
     @Test

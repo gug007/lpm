@@ -22,7 +22,7 @@ class MemoryStoreDemoTest {
         t.settle()
         val s = t.memory.state.value
         assertEquals(
-            listOf("checkout-redesign", "payments-module", "cart-badge-bug"),
+            listOf("checkout-redesign", "payments-module", "cart-badge-bug", "product-search"),
             s.sessions("storefront").map { it.name }
         )
         assertTrue(s.folderExists("storefront"))
@@ -124,7 +124,7 @@ class MemoryStoreDemoTest {
         assertEquals(1, s.deletedTick[memoryKey("storefront", "cart-badge-bug")])
         assertNull(s.document("storefront", "cart-badge-bug"))
         assertEquals(
-            listOf("checkout-redesign", "payments-module"),
+            listOf("checkout-redesign", "payments-module", "product-search"),
             s.sessions("storefront").map {
                 it.name
             }

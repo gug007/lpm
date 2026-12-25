@@ -27,19 +27,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.navigation.GitAutoKey
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ui.SheetBar
+import cx.lpm.mobile.feature.git.ui.SwitchErrorAlert
 
 /**
  * The run sheet wired to its ViewModel: it starts the run the menu asked for once
@@ -51,7 +49,7 @@ fun GitAutoRoute(
     key: GitAutoKey,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    createdMerge: @Composable (url: String) -> Unit = {},
+    createdMerge: @Composable (url: String, offersSwitch: Boolean) -> Unit = { _, _ -> },
     viewModel: GitAutoViewModel = hiltViewModel<GitAutoViewModel, GitAutoViewModel.Factory>(
         creationCallback = { it.create(key) }
     )
@@ -87,14 +85,7 @@ fun GitAutoRoute(
         modifier = modifier,
         createdMerge = createdMerge
     )
-    state.switchError?.let { error ->
-        LpmAlert(
-            title = stringResource(R.string.git_branch_switch_failed),
-            message = error,
-            buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
-            onDismissRequest = viewModel::dismissSwitchError
-        )
-    }
+    state.switchError?.let { SwitchErrorAlert(it, viewModel::dismissSwitchError) }
 }
 
 class GitAutoActions(
@@ -106,7 +97,8 @@ class GitAutoActions(
 /**
  * A run's progress and result (iOS `GitAutoSheet`, the desktop's AutoPRModal): the
  * step list, then what it made — the commit, or the pull request with Open and
- * "Switch to <base> and pull", then [createdMerge] — or why it failed.
+ * "Switch to <base> and pull", then [createdMerge], which offers going back to the base
+ * itself only when this doesn't — or why it failed.
  */
 @Composable
 fun GitAutoSheet(
@@ -114,7 +106,7 @@ fun GitAutoSheet(
     onDismiss: () -> Unit,
     actions: GitAutoActions,
     modifier: Modifier = Modifier,
-    createdMerge: @Composable (url: String) -> Unit = {}
+    createdMerge: @Composable (url: String, offersSwitch: Boolean) -> Unit = { _, _ -> }
 ) {
     val run = state.run
     Column(modifier.fillMaxSize()) {
@@ -148,7 +140,9 @@ fun GitAutoSheet(
                 GitAutoRun.Phase.Done
             ) {
                 DoneSection(run, state.switching, actions.switchToBase)
-                if (run.kind == GitAutoKind.Pr && run.url.isNotEmpty()) createdMerge(run.url)
+                if (run.kind == GitAutoKind.Pr && run.url.isNotEmpty()) {
+                    createdMerge(run.url, run.base.isEmpty())
+                }
             }
             ListSection(footer = stepsFooter(run)) {
                 run.steps.forEach { GitAutoStepRow(it) }

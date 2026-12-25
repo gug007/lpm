@@ -53,6 +53,7 @@ object PreferenceKeys {
     const val AUTOMATION_SETUP_OPEN = "automation.setupOpen"
     const val FILE_PREVIEW_MARKDOWN_SOURCE = "filePreviewMarkdownSource"
     const val ACTION_PRIMARY_LAST_USED = "actionPrimaryLastUsed"
+    const val MEMORY_CONTINUE_LAST_USED = "memoryContinueLastUsed"
     const val ZONE_OPEN_LAYERS = "zoneOpenLayers"
     const val NEW_TAB_LAST_PICK = "newTab.lastPick"
     const val NEW_TAB_LAST_OPTION = "newTab.lastOption"
@@ -68,6 +69,7 @@ object PreferenceKeys {
     const val ALL_MACHINES = "lpm.allMachines"
     const val SHOWN_MACHINES = "lpm.shownMachines"
     const val HIDDEN_MACHINES = "lpm.hiddenMachines"
+    const val AWAY_PROJECTS = "lpm.awayProjects"
 
     const val TOKEN_ACTIVITY_RANGE = "tokenActivity.range"
 
@@ -80,4 +82,10 @@ object PreferenceKeys {
     fun pushRegistered(localId: String): String = "lpm.push.registered.$localId"
 
     fun macUpdateDismissed(id: String): String = "macUpdate.dismissed.$id"
+
+    /** The release a Mac ran when it last answered here. */
+    fun macUpdateSeen(id: String): String = "macUpdate.seen.$id"
+
+    /** The update of a Mac's nobody has read about yet. */
+    fun macUpdateNote(id: String): String = "macUpdate.note.$id"
 }

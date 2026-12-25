@@ -222,4 +222,19 @@ class GitMergeTest {
             three.waitText(bypass = true)
         )
     }
+
+    @Test
+    fun `a merge offers its base while the folder is on the branch it merged`() {
+        val merged = MergedPullRequest(42, "", true, branch = "feat/x", base = "main")
+        assertEquals("main", merged.baseToSwitch("feat/x", worktree = false))
+        assertNull("elsewhere by now", merged.baseToSwitch("feat/y", worktree = false))
+        assertNull("detached", merged.baseToSwitch("", worktree = false))
+        assertNull(
+            "main is checked out in the original",
+            merged.baseToSwitch("feat/x", worktree = true)
+        )
+        assertNull(merged.copy(base = "").baseToSwitch("feat/x", worktree = false))
+        assertNull(merged.copy(branch = "").baseToSwitch("", worktree = false))
+        assertNull(merged.copy(base = "feat/x").baseToSwitch("feat/x", worktree = false))
+    }
 }

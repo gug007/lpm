@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlarmClock, BookOpen, ListChecks, ListEnd } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { useOverlay } from "../store/overlay";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
@@ -8,8 +7,10 @@ import { answerSendLabel, type AnswerKind } from "../answerKind";
 import { AnswerKindIcon } from "./AnswerKindIcon";
 import { ANSWER_ACCENT, SEND_SHELL_CLASS, sendAnswerFaceClass, sendFaceClass, sendGlow, sendShellTint } from "./composerSendStyles";
 import { MENU_PANEL_CLASS } from "./ui/ContextMenuShell";
-import { ContextMenuItem } from "./ui/ContextMenuItem";
-import { ChevronUpIcon, CopyIcon, ForwardIcon, SendIcon, SquarePenIcon } from "./icons";
+import { stepMenuFocus } from "./ui/menuArrowKeys";
+import { MIN_DUPES } from "./DuplicatesMenuItem";
+import { ChevronUpIcon, SendIcon } from "./icons";
+import { SendMenuItems } from "./SendMenuItems";
 import { Tooltip } from "./ui/Tooltip";
 import { enterHint } from "../shortcutHints";
 import { VIDEO_SUBJECT_SEND_LABEL, type VideoSubject } from "../videoSubjects";
@@ -48,22 +49,17 @@ export interface SendSplitButtonProps {
   label?: string;
   // The width to fill while Stop shares this seat.
   seat?: string;
+  // Esc closed the menu: the prompt takes the keys back.
+  onEscape?: () => void;
 }
 
 const MENU_WIDTH = 300;
 
-// Range for the in-menu duplicates counter. "Duplicates" is plural, so the
-// floor is two; the dialog it opens can still push higher.
-const MIN_DUPES = 2;
-const MAX_DUPES = 10;
-
 // The composer's send control: a split button whose primary half sends the
-// prompt (unchanged ↵ behaviour) and whose caret half opens a menu to send it
-// without scrolling the chat, when the agent is done or later, save it as a draft or a to-do, send it to another tab,
-// or run it across several parallel duplicates instead. The
-// menu is anchored above the button (the composer sits at the bottom of the
+// prompt (unchanged ↵ behaviour) and whose caret half opens a menu of the other
+// ways to send it. The menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label, seat = "" }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label, seat = "", onEscape }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -80,18 +76,37 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
 
   useOverlay(open);
 
-  // Escape closes the menu; captured and stopped so it doesn't also blur the
-  // composer (the hook only covers outside-click).
+  // Esc closes the menu, Tab leaves it and the arrows move through its rows.
+  // Captured and stopped, so none of them also acts on the composer, which may
+  // still have the focus.
+  const caretRef = useRef<HTMLButtonElement>(null);
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key === "Escape") {
+        setOpen(false);
+        escape.current?.();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        stepMenuFocus(panelRef.current, e.key === "ArrowDown" ? 1 : -1);
+      } else if (e.key === "Tab" && panelRef.current?.contains(document.activeElement)) {
+        setOpen(false);
+        caretRef.current?.focus();
+      } else return;
+      e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [open]);
+  }, [open, panelRef]);
+
+  // Opened with a key, the menu starts on its first row.
+  const byKey = useRef(false);
+  const placed = open && style !== null;
+  useEffect(() => {
+    if (placed && byKey.current) stepMenuFocus(panelRef.current, 1);
+  }, [placed, panelRef]);
 
   // The menu can't outlive the enabled state (e.g. the field is cleared while open).
   useEffect(() => {
@@ -130,8 +145,12 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
       </Tooltip>
       <span className={`h-3.5 w-px ${divider}`} />
       <button
+        ref={caretRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          byKey.current = e.detail === 0;
+          setOpen((v) => !v);
+        }}
         disabled={inert}
         aria-label="More send options"
         aria-haspopup="menu"
@@ -160,121 +179,12 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
                 }}
               />
             ) : (
-              <>
-                {onSendInPlace && (
-                  <ContextMenuItem
-                    label="Send without scrolling"
-                    description="Stay where you're reading in the chat"
-                    icon={<BookOpen size={13} strokeWidth={1.5} />}
-                    shortcut={enterHint({ meta: true, shift: true })}
-                    onClick={() => {
-                      setOpen(false);
-                      onSendInPlace();
-                    }}
-                  />
-                )}
-                {sendWhenDone && (
-                  <ContextMenuItem
-                    label="Send when done"
-                    description={sendWhenDone.hint}
-                    icon={<ListEnd size={13} strokeWidth={1.5} />}
-                    shortcut={enterHint({ alt: true, shift: true })}
-                    onClick={() => {
-                      setOpen(false);
-                      sendWhenDone.run();
-                    }}
-                  />
-                )}
-                {onSendLater && (
-                  <ContextMenuItem
-                    label="Send later"
-                    description="Pick a moment on a timeline, today or later"
-                    icon={<AlarmClock size={13} strokeWidth={1.5} />}
-                    shortcut={enterHint({ alt: true })}
-                    onClick={() => {
-                      setOpen(false);
-                      onSendLater();
-                    }}
-                  />
-                )}
-                <ContextMenuItem
-                  label="Save as draft"
-                  description="Keep this prompt without sending it"
-                  icon={<SquarePenIcon size={13} />}
-                  shortcut={enterHint({ meta: true })}
-                  onClick={() => {
-                    setOpen(false);
-                    onSaveDraft();
-                  }}
-                />
-                {saveTodo && (
-                  <ContextMenuItem
-                    label="Save as to-do"
-                    description={saveTodo.hint}
-                    icon={<ListChecks size={13} strokeWidth={1.5} />}
-                    onClick={() => {
-                      setOpen(false);
-                      saveTodo.run();
-                    }}
-                  />
-                )}
-                {onSendElsewhere && (
-                  <ContextMenuItem
-                    label="Send to another tab"
-                    description="Pick a tab in this or another open project"
-                    icon={<ForwardIcon size={13} />}
-                    onClick={() => {
-                      setOpen(false);
-                      onSendElsewhere();
-                    }}
-                  />
-                )}
-                {onRunInDuplicates && (
-                  <div className="flex w-full items-start gap-2 px-3 py-1.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        onRunInDuplicates(dupes);
-                      }}
-                      className="flex min-w-0 flex-1 items-start gap-2 text-left"
-                    >
-                      <span className="flex shrink-0 items-center pt-0.5">
-                        <CopyIcon size={13} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate">Run in duplicates</span>
-                        <span className="text-[10px] leading-snug text-[var(--text-muted)]">
-                          Run in {dupes} copies at once, keep the best
-                        </span>
-                      </span>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1.5 pt-px text-[var(--text-muted)]">
-                      <button
-                        type="button"
-                        aria-label="Fewer duplicates"
-                        disabled={dupes <= MIN_DUPES}
-                        onClick={() => setDupes((n) => Math.max(MIN_DUPES, n - 1))}
-                        className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
-                      >
-                        −
-                      </button>
-                      <span className="min-w-[0.75rem] text-center text-[11px] tabular-nums text-[var(--text-secondary)]">
-                        {dupes}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="More duplicates"
-                        disabled={dupes >= MAX_DUPES}
-                        onClick={() => setDupes((n) => Math.min(MAX_DUPES, n + 1))}
-                        className="flex h-4 w-4 items-center justify-center text-[14px] leading-none transition-colors hover:text-[var(--text-primary)] disabled:opacity-30"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
+              <SendMenuItems
+                {...{ onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates }}
+                dupes={dupes}
+                onDupes={setDupes}
+                onPicked={() => setOpen(false)}
+              />
             )}
           </div>,
           document.body,

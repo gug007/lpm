@@ -78,6 +78,8 @@ struct UsageWidgetLine: Identifiable {
     let windowLabel: String
     /// "5h" beside the reset for the 5-hour window; empty for the weekly one.
     let windowShort: String
+    /// The window is used up: `detail` is when it comes back.
+    let reached: Bool
     let stale: Bool
 
     /// The rows the widget has room for: the account in use, then the fullest,
@@ -112,7 +114,8 @@ struct UsageWidgetLine: Identifiable {
             percentText: reading.percentText,
             windowLabel: windowed ? reading.main.label : "",
             windowShort: windowed ? reading.main.short : "",
-            stale: row.stale(now: now)
+            reached: reading.reached,
+            stale: !reading.reached && row.stale(now: now)
         )
     }
 }
@@ -123,37 +126,48 @@ private struct UsageWidgetLineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: small ? 5 : 6) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(line.color)
-                    .frame(width: small ? 6 : 7, height: small ? 6 : 7)
-                    .opacity(line.stale ? 0.5 : 1)
-                Text(line.label)
-                    .font(.system(size: small ? 12 : 13, weight: .medium))
-                    .lineLimit(1)
-                if !small, let mark = line.mark {
-                    UsageWidgetTag(mark: mark)
+            if !small, line.reached, !line.detail.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    header(detail: "back in \(line.detail)")
+                    header(detail: line.detail)
                 }
-                Spacer(minLength: 4)
-                if !small {
-                    if !line.windowShort.isEmpty { secondary(line.windowShort) }
-                    secondary(line.detail)
-                }
-                if !line.percentText.isEmpty {
-                    Text(line.percentText)
-                        .font(.system(size: 13, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(line.stale ? Color.secondary : Color.primary)
-                        .frame(minWidth: small ? 0 : 34, alignment: .trailing)
-                } else if small {
-                    secondary(line.detail)
-                }
+            } else {
+                header(detail: line.detail)
             }
             UsageWidgetBar(fraction: line.fraction, fill: line.fill, pace: line.pace, dim: line.stale)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue)
+    }
+
+    private func header(detail: String) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(line.color)
+                .frame(width: small ? 6 : 7, height: small ? 6 : 7)
+                .opacity(line.stale ? 0.5 : 1)
+            Text(line.label)
+                .font(.system(size: small ? 12 : 13, weight: .medium))
+                .lineLimit(1)
+            if !small, let mark = line.mark {
+                UsageWidgetTag(mark: mark)
+            }
+            Spacer(minLength: 4)
+            if !small {
+                if !line.windowShort.isEmpty { secondary(line.windowShort) }
+                secondary(detail)
+            }
+            if !line.percentText.isEmpty {
+                Text(line.percentText)
+                    .font(.system(size: 13, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(line.reached ? Color.usageAhead : line.stale ? Color.secondary : Color.primary)
+                    .frame(minWidth: small ? 0 : 34, alignment: .trailing)
+            } else if small {
+                secondary(detail)
+            }
+        }
     }
 
     private func secondary(_ text: String) -> some View {
@@ -175,7 +189,8 @@ private struct UsageWidgetLineView: View {
 
     private var accessibilityValue: String {
         guard !line.percentText.isEmpty else { return line.detail }
-        return "\(line.percentText) of the \(line.windowLabel) window used, resets in \(line.detail)"
+        let used = "\(line.percentText) of the \(line.windowLabel) window used"
+        return line.detail.isEmpty ? used : "\(used), resets in \(line.detail)"
     }
 }
 

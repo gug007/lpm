@@ -48,10 +48,10 @@ private val Corner = 24.dp
 private const val EXPAND_MS = 150
 
 // The compact side gutters (44 each: edge inset + a 36 dp control + gap) and the
-// field's own text insets; the mic beside Send takes its seat and the gap to Send.
+// field's own text insets; the mic and Stop beside Send each take a seat and a gap.
 private val CompactChrome = 88.dp + 16.dp
 private val ExpandedChrome = 12.dp + 16.dp
-private val MicRoom = 36.dp + DictationMicGap
+private val BesideSeat = 36.dp + DictationMicGap
 private val SideGutter = 44.dp
 private val StripInset = 46.dp
 private val StripHeight = 36.dp
@@ -88,6 +88,7 @@ internal fun ComposerPill(
     modifier: Modifier = Modifier,
     full: Boolean = false,
     onToggleFull: () -> Unit = {},
+    stopBeside: Boolean = false,
     gauge: (@Composable (ringOnly: Boolean) -> Unit)? = null
 ) {
     val density = LocalDensity.current
@@ -112,7 +113,8 @@ internal fun ComposerPill(
             constraints = Constraints(maxWidth = available)
         ).lineCount
     }
-    val micBeside = state.micBesideSend(look.enabled)
+    val besideRoom = BesideSeat *
+        listOf(state.micBesideSend(look.enabled), stopBeside).count { it }
     // A message the agent runs as a shell command says so at the field's end, the
     // pill ringed in pink; the sign gives way to the recorder.
     val shell = state.runsAsShell(text)
@@ -127,8 +129,7 @@ internal fun ComposerPill(
         shown.isEmpty() -> GaugeWidth
         else -> GaugeRingWidth
     }
-    val compactChrome = (if (micBeside) CompactChrome + MicRoom else CompactChrome) +
-        signRoom + gaugeRoom
+    val compactChrome = CompactChrome + besideRoom + signRoom + gaugeRoom
     val stripOverText = state.stripShown && shown.isNotBlank()
     val expanded = full || stripOverText || '\n' in shown || lines(compactChrome) > 1
     val showsToggle = full || (expanded && lines(ExpandedChrome) >= TOGGLE_LINES)
@@ -137,7 +138,7 @@ internal fun ComposerPill(
     // scrolls back rather than closing the keyboard.
     val scrollsText = expanded && lines(ExpandedChrome + toggleSpace) >= MAX_FIELD_LINES
     val start by animateDpAsState(if (expanded) 6.dp else SideGutter, tween(EXPAND_MS), label = "s")
-    val controlsEnd = if (micBeside) SideGutter + MicRoom else SideGutter
+    val controlsEnd = SideGutter + besideRoom
     val end by animateDpAsState(
         if (expanded) 6.dp + toggleSpace else controlsEnd + signRoom + gaugeRoom,
         tween(EXPAND_MS),

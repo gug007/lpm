@@ -127,12 +127,13 @@ data class ClaudeAccounts(
             return if (switching.paused == null) name else "Paused · $name"
         }
 
-    /** Why an account can't join a list from the phone, or null when it can. */
-    fun blocked(account: ClaudeAccountInfo): String? {
+    /**
+     * Why an account can't join a list from the phone, or null when it can. [canAllow] is
+     * whether the Mac takes the answer that allows one from the phone.
+     */
+    fun blocked(account: ClaudeAccountInfo, canAllow: Boolean): String? {
         if (!account.signedIn) return "Sign in on your Mac first"
-        if (!account.personal && account.id !in switching.allowed) {
-            return "Allow it in lpm on your Mac first"
-        }
+        if (needsAllowing(account) && !canAllow) return "Allow it in lpm on your Mac first"
         return null
     }
 

@@ -4,6 +4,7 @@ import {
   LoginAdd,
   LoginEdit,
   LoginRemove,
+  SiteRemove,
   SiteSignedIn,
   SiteSignIn,
   SiteSignOut,
@@ -108,9 +109,23 @@ export function SitesList({
     }
   };
 
-  const save = async (login: LoginInput) => {
+  const forget = async (row: SiteRow) => {
+    const signsOut = row.status === "in" && !myChrome;
+    if (signsOut) setState(row.site, "busy");
     try {
-      if (form?.editing) await LoginEdit(project, form.editing.loginId, login);
+      await SiteRemove(project, row.site);
+    } catch (err) {
+      toast.error(`Couldn't remove ${row.site} from the list`, {
+        description: String(err),
+      });
+    } finally {
+      setState(row.site, "idle");
+    }
+  };
+
+  const save = async (login: LoginInput, editing: SiteRow | null) => {
+    try {
+      if (editing) await LoginEdit(project, editing.loginId, login);
       else await LoginAdd(project, login);
       toast.success(`Saved the login for ${siteOfAddress(login.site)}`);
       return true;
@@ -226,6 +241,13 @@ export function SitesList({
               )}
             />
           )}
+          {menu.row.belongs === "none" && (
+            <ContextMenuItem
+              destructive
+              label="Remove from this list"
+              onClick={() => (void forget(menu.row), setMenu(null))}
+            />
+          )}
           {menu.row.loginId && menu.row.mine && (
             <ContextMenuItem
               label="Change login…"
@@ -257,6 +279,7 @@ export function SitesList({
           nameOf={nameOf}
           editing={form.editing}
           site={form.site}
+          rows={rows}
           projects={projects}
           touchId={touchId}
           shareable={!onServer}

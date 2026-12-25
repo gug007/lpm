@@ -120,7 +120,8 @@ data class ProjectDetailUiState(
     /** Nothing to list at all: the screen offers a new terminal instead. */
     val isEmpty: Boolean
         get() = tabs != null && tabs.isEmpty() && !creating && services.isEmpty() &&
-            !hasBackgroundRuns
+            !hasBackgroundRuns && project?.repoConfigError == null &&
+            project?.unfinishedSync == null
 
     /** Behind "No Terminals" or the config error there's no list for usage to follow. */
     val showsUsage: Boolean get() = !isEmpty && project?.configError == null

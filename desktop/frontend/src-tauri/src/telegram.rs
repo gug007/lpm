@@ -3,7 +3,7 @@
 // the bot or adding it to a group or channel, so a chat id is never typed.
 
 use crate::secrets;
-use crate::sendto::{Destination, Report};
+use crate::sendto::{Destination, Report, SendError};
 use crate::telegramfmt;
 use crate::telegramlink::{Chat, Link};
 use crate::updates::run_off_worker;
@@ -29,6 +29,9 @@ pub(crate) fn token() -> Result<String, String> {
     secrets::get(secrets::TELEGRAM_BOT_TOKEN)?
         .ok_or_else(|| "Telegram isn't connected. Set it up in Settings → Notifications.".into())
 }
+
+/// How the text of a call that never got there starts.
+pub(crate) const UNREACHABLE: &str = "Couldn't reach Telegram";
 
 /// A Bot API refusal as Telegram gave it: its error code and how long it asked
 /// for a pause, where it said.
@@ -65,7 +68,7 @@ pub(crate) fn api(
         .header("content-type", "application/json")
         .body(body.to_string())
         .send()
-        .map_err(|e| failed(format!("Couldn't reach Telegram: {}", e.without_url())))?;
+        .map_err(|e| failed(format!("{UNREACHABLE}: {}", e.without_url())))?;
     let reply: Value = serde_json::from_str(&resp.text().unwrap_or_default())
         .map_err(|_| failed("Telegram sent back something unreadable.".into()))?;
     if reply["ok"].as_bool() == Some(true) {
@@ -102,7 +105,12 @@ fn send_message(
     chat_id: i64,
     message: &telegramfmt::Message,
     buttons: Option<&Value>,
-) -> Result<(i64, String), String> {
+) -> Result<(i64, String), ApiError> {
+    let client = client(Duration::from_secs(20)).map_err(|text| ApiError {
+        code: None,
+        retry_after: None,
+        text,
+    })?;
     let body = |text: &str, html: bool| {
         let mut body = json!({ "chat_id": chat_id, "text": text, "link_preview_options": { "is_disabled": true } });
         if html {
@@ -113,9 +121,9 @@ fn send_message(
         }
         body
     };
-    let sent = match call(token, "sendMessage", body(&message.html, true)) {
-        Err(e) if e.contains("can't parse entities") => {
-            call(token, "sendMessage", body(&message.plain, false))
+    let sent = match api(&client, token, "sendMessage", &body(&message.html, true)) {
+        Err(e) if e.text.contains("can't parse entities") => {
+            api(&client, token, "sendMessage", &body(&message.plain, false))
         }
         sent => sent,
     }?;
@@ -136,7 +144,7 @@ impl Destination for Telegram {
         "Telegram"
     }
 
-    fn send(&self, target: Option<&str>, report: &Report) -> Result<(), String> {
+    fn send(&self, target: Option<&str>, report: &Report) -> Result<(), SendError> {
         let token = token()?;
         let link = Link::load();
         let chat_id = match (link.chat(target), target) {
@@ -144,11 +152,13 @@ impl Destination for Telegram {
             (None, Some(key)) => {
                 return Err(format!(
                     "\"{key}\" isn't one of lpm's Telegram chats any more. Pick another in the job's Send to."
-                ))
+                )
+                .into())
             }
             (None, None) => {
                 return Err(
                     "Telegram has no chat to send to yet. Finish setting it up in Settings → Notifications."
+                        .to_string()
                         .into(),
                 )
             }
@@ -169,7 +179,11 @@ impl Destination for Telegram {
                 chat_id,
                 message,
                 buttons.as_ref().filter(|_| i == last),
-            )?;
+            )
+            .map_err(|e| SendError {
+                reason: crate::telegram_trouble::reason(&e, kind),
+                raw: e.text,
+            })?;
             if let (true, Some(asking), Some(buttons)) = (i == last, asking, &buttons) {
                 let post = crate::telegramasks::Post {
                     message: id,
@@ -285,8 +299,10 @@ pub fn telegram_test(key: Option<String>) -> Result<(), String> {
                     "Automations that send to this chat will post their results here, and you can answer their questions here.".into(),
                 ),
                 asking: None,
+                job: None,
             },
         )
+        .map_err(|e| e.raw)
     })
 }
 
@@ -330,6 +346,7 @@ mod tests {
             title: "\"Watch\" is done.".into(),
             body: None,
             asking: None,
+            job: None,
         };
         assert_eq!(head(&report("✅")), "✅ \"Watch\" is done.");
         assert_eq!(head(&report("")), "\"Watch\" is done.");

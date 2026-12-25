@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.git
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.PrBranchPull
 import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.PrLineNote
 import cx.lpm.mobile.core.model.PrReviewDraft
@@ -349,5 +350,71 @@ class PrReviewStoreTest {
         assertTrue(state().isViewed(key, file("retry.ts")))
         store.toggleViewed(key, file("retry.ts"))
         assertFalse(state().changedSinceViewed(key, file("retry.ts")))
+    }
+
+    private val brought = "Brought in the latest changes from its base branch. Checks run again."
+
+    private fun updated(fields: String) =
+        """{"t":"prUpdateBranch","project":"storefront","number":42,"ok":true,$fields}"""
+
+    @Test
+    fun `update branch says how the pull into the folder went`() = runTest {
+        val (store, socket) = connected()
+        val own = PrKey("storefront", 42)
+        val lines = mapOf(
+            "here" to "The new commit is in this folder too.",
+            "changes" to "This folder has uncommitted changes, so the new commit wasn't " +
+                "pulled. Pull it when you're ready.",
+            "unpushed" to "This folder has commits you haven't pushed, so the new commit " +
+                "wasn't pulled. Pull it when you're ready.",
+            "failed" to "The new commit couldn't be pulled into this folder. Pull it when " +
+                "you're ready."
+        )
+        for ((pulled, line) in lines) {
+            store.updateBranch(own)
+            socket.receive(updated(""""upToDate":false,"pulled":"$pulled""""))
+            testScheduler.runCurrent()
+            assertEquals("$brought $line", store.state.value.updated["storefront"])
+        }
+        assertEquals("the folder moved once", 1, socket.sentOf("git").size)
+    }
+
+    @Test
+    fun `from the menu the notice carries the pull, and stays to be read`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.PR_REVIEW_FEATURE))
+        val store = h.session.store<PrReviewStore>()
+        val git = h.session.store<GitStore>()
+        store.updateBranch(PrKey("storefront", 42), fromMenu = true)
+        socket.receive(updated(""""upToDate":false,"pulled":"changes""""))
+        testScheduler.runCurrent()
+        val notice = git.state.value.notice.getValue("storefront")
+        assertEquals("Branch updated", notice.text)
+        assertEquals(PrBranchPull.CHANGES.text, notice.detail)
+        assertEquals(6_000L, notice.shownMs)
+
+        store.updateBranch(PrKey("storefront", 42), fromMenu = true)
+        socket.receive(updated(""""upToDate":false"""))
+        testScheduler.runCurrent()
+        assertNull(git.state.value.notice.getValue("storefront").detail)
+    }
+
+    @Test
+    fun `a pull that didn't concern the folder adds nothing`() = runTest {
+        val (store, socket) = connected()
+        val own = PrKey("storefront", 42)
+        for (pulled in listOf("null", "\"otherBranch\"", "\"later\"")) {
+            store.updateBranch(own)
+            socket.receive(updated(""""upToDate":false,"pulled":$pulled"""))
+            testScheduler.runCurrent()
+            assertEquals(brought, store.state.value.updated["storefront"])
+        }
+        store.updateBranch(own)
+        socket.receive(updated(""""upToDate":true,"pulled":"here""""))
+        testScheduler.runCurrent()
+        assertEquals(
+            "Already up to date with its base branch.",
+            store.state.value.updated["storefront"]
+        )
     }
 }

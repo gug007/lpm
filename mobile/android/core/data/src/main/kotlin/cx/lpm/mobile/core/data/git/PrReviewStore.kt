@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.PrBranchPull
 import cx.lpm.mobile.core.model.PrDetails
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.PrFile
@@ -324,7 +325,7 @@ class PrReviewStore(private val session: MacSession) : SessionStore {
             PR_SUBMIT -> PrSubmitReply(key.project, key.number, PrVerdict.COMMENT, UNCONFIRMED)
             PR_REVIEWERS -> PrReviewersReply(key.project, key.number, null, LATE)
             PR_SET_REVIEWERS -> PrSetReviewersReply(key.project, key.number, LATE)
-            else -> PrUpdateBranchReply(key.project, key.number, false, LATE)
+            else -> PrUpdateBranchReply(key.project, key.number, false, null, LATE)
         }
     )
 
@@ -473,21 +474,27 @@ class PrReviewStore(private val session: MacSession) : SessionStore {
             return
         }
         val base = checks.state.value.results[key.project]?.pr?.merge?.base.orEmpty()
+        val pulled = reply.pulled.takeUnless { reply.upToDate }
         if (menu) {
             val into = if (base.isEmpty()) "" else " with $base"
             git.announce(
                 key.project,
-                if (reply.upToDate) "Already up to date$into" else "Branch updated$into"
+                if (reply.upToDate) "Already up to date$into" else "Branch updated$into",
+                pulled?.text
             )
         } else {
             val from = base.ifEmpty { "its base branch" }
             val text = if (reply.upToDate) {
                 "Already up to date with $from."
             } else {
-                "Brought in the latest changes from $from. Checks run again."
+                listOfNotNull(
+                    "Brought in the latest changes from $from. Checks run again.",
+                    pulled?.text
+                ).joinToString(" ")
             }
             mutable.update { it.copy(updated = it.updated + (key.project to text)) }
         }
+        if (pulled == PrBranchPull.HERE) git.load(key.project)
         checks.load(key.project)
     }
 

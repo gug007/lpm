@@ -325,8 +325,9 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   function interrupt() {
     const t = turn;
     if (!t) return;
-    const landedAt = land(t, true);
-    host.status({ value: "Done", turnStart: t.startedAt, endedAt: landedAt });
+    land(t, true);
+    host.stopped?.();
+    host.status(null);
     if (queue.length) {
       editor.set([...queue, editor.text].filter(Boolean).join("\n"));
       queue = [];

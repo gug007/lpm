@@ -4,6 +4,7 @@ import { projectAgentRows, type SidebarAgentRow } from "../../sidebarAgents";
 import type { TerminalTargetInfo } from "../../store/terminalTargets";
 import type { ProjectInfo, StatusEntry } from "../../types";
 import type { PaletteItem, PaletteTone } from "../types";
+import { whereDetail, type Machines } from "./where";
 
 export interface TabSources {
   projects: ProjectInfo[];
@@ -14,6 +15,7 @@ export interface TabSources {
   // The Terminals' own agents, filed under GLOBAL_TERMINALS_KEY.
   global: { key: string; entries: StatusEntry[] };
   now: number;
+  machines?: Machines;
 }
 
 export interface TabActs {
@@ -52,7 +54,7 @@ export function tabItems(src: TabSources, acts: TabActs): PaletteItem[] {
     const titles = src.titles[project] ?? {};
     const rows = projectAgentRows({ statusEntries: entries }, src.now, titles);
     const byTab = new Map(rows.filter((r) => r.terminalId).map((r) => [r.terminalId as string, r]));
-    const home = tabHomeName(project, src.projects);
+    const home = whereDetail(tabHomeName(project, src.projects), project, src.machines ?? {});
     const targets = src.targets[project] ?? [];
     for (const tab of targets) {
       const row = byTab.get(tab.id);

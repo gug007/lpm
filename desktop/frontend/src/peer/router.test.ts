@@ -254,6 +254,15 @@ describe("translatePeerEventPayload", () => {
     });
   });
 
+  it("marks a project deleted on a paired computer, and its original", () => {
+    expect(GLOBAL_PEER_EVENTS.has("project-removed")).toBe(true);
+    expect(translatePeerEventPayload("project-removed", A, { name: "app-2", original: "app" })).toEqual({
+      name: prefixName(A, "app-2"),
+      original: prefixName(A, "app"),
+    });
+    expect(translatePeerEventPayload("project-removed", A, { name: "app" })).toEqual({ name: prefixName(A, "app") });
+  });
+
   it("prefixes the project root for git-changed and keeps files", () => {
     const out = translatePeerEventPayload("git-changed", A, {
       path: "/Users/dev/app",
@@ -388,6 +397,20 @@ describe("a host's automations", () => {
     expect(row.runningIn).toBe(prefixName(SLUG, "web-2"));
     expect(row.takeOverIn).toBe(prefixName(SLUG, "web"));
     expect(row.runningInName).toBe("UAI-1");
+
+    const [shared] = translateResult("list_all_jobs", SLUG, [
+      {
+        id: "lint",
+        liveRuns: [{ project: "web", since: 5, runningIn: "web-2", takeOverIn: "web" }],
+        holds: [{ project: "api", copy: "api-2", copyName: "UAI-2" }],
+      },
+    ]) as Record<string, unknown>[];
+    expect(shared.liveRuns).toEqual([
+      { project: prefixName(SLUG, "web"), since: 5, runningIn: prefixName(SLUG, "web-2"), takeOverIn: prefixName(SLUG, "web") },
+    ]);
+    expect(shared.holds).toEqual([
+      { project: prefixName(SLUG, "api"), copy: prefixName(SLUG, "api-2"), copyName: "UAI-2" },
+    ]);
 
     const session = { sourceProject: "web-2", sessionId: "a" };
     const task = { kind: "fork", command: "claude --resume a", label: "Lint", claudeSession: session };

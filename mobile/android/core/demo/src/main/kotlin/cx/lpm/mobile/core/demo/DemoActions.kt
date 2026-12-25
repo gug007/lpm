@@ -27,6 +27,7 @@ internal fun DemoServer.registerActionHandlers() {
         val agent =
             demoActionAgentTerminal(action, o.string("prompt").orEmpty(), label, id, project)
         if (agent != null) {
+            agent.action = actionName
             world.terminals.getOrPut(project) { mutableListOf() }.add(agent)
             push(mapOf("t" to "runAction", "ok" to true))
             return@register
@@ -36,6 +37,7 @@ internal fun DemoServer.registerActionHandlers() {
                 id = id,
                 label = label,
                 project = project,
+                action = actionName,
                 buffer = shellPrompt(project) + cmd + "\r\n"
             )
         )

@@ -93,25 +93,29 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
       {board.days.map((day) => (
         <div
           key={day.start}
-          className={`sticky top-0 z-10 flex min-w-0 items-baseline gap-1.5 border-b border-l border-[var(--border)] px-2 py-1.5 text-[11px] ${
+          className={`sticky top-0 z-10 flex min-w-0 items-baseline gap-1.5 @max-[36rem]:flex-col @max-[36rem]:items-start @max-[36rem]:gap-0.5 border-b border-l border-[var(--border)] px-2 py-1.5 text-[11px] ${
             day.isToday
               ? "bg-[color-mix(in_srgb,var(--accent-blue)_12%,var(--bg-secondary))]"
               : "bg-[var(--bg-secondary)]"
           } ${day.isPast && !day.isToday ? "opacity-70" : ""}`}
         >
           <span
-            className={`truncate font-semibold ${
+            className={`max-w-full truncate font-semibold ${
               day.isToday ? "text-[var(--accent-blue-text)]" : "text-[var(--text-primary)]"
             }`}
           >
             {WEEKDAY.format(day.date)}
           </span>
-          <span className="tabular-nums text-[var(--text-muted)]">{day.date.getDate()}</span>
-          {day.isToday && (
-            <span className="ml-auto shrink-0 rounded-[3px] bg-[var(--accent-blue)] px-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--bg-primary)]">
-              Today
-            </span>
-          )}
+          <span
+            className={`shrink-0 tabular-nums ${
+              day.isToday
+                ? "rounded-full bg-[var(--accent-blue)] px-1.5 font-bold text-[var(--bg-primary)]"
+                : "text-[var(--text-muted)]"
+            }`}
+          >
+            {day.date.getDate()}
+          </span>
+          {day.isToday && <span className="sr-only">Today</span>}
         </div>
       ))}
 

@@ -45,7 +45,7 @@ internal class GitDiffs(
                 s.copy(
                     diffLoading = s.diffLoading - key,
                     diffError = if (s.diffs[key] == null) {
-                        s.diffError + (key to "Couldn't load the diff. Try again.")
+                        s.diffError + (key to "Your Mac didn't answer.")
                     } else {
                         s.diffError
                     }
@@ -62,7 +62,7 @@ internal class GitDiffs(
             state.update {
                 it.copy(
                     diffLoading = it.diffLoading - key,
-                    diffError = it.diffError + (key to (error ?: "Couldn't load the diff."))
+                    diffError = it.diffError + (key to (error ?: "Your Mac didn't say why."))
                 )
             }
             return

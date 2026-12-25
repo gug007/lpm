@@ -22,11 +22,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,7 +80,10 @@ fun EnterCodeScreen(
     val focus = LocalFocusManager.current
     LaunchedEffect(Unit) { if (form.code.isEmpty()) codeFocus.requestFocus() }
     val pair = {
-        if (form.canPair) focus.clearFocus()
+        if (form.canPair) {
+            onFormChange(form.sorted)
+            focus.clearFocus()
+        }
         onPair()
     }
     Column(modifier.fillMaxSize().background(LpmTheme.colors.systemGroupedBackground)) {
@@ -102,7 +109,7 @@ fun EnterCodeScreen(
                 ListRow(verticalPadding = 14.dp) {
                     PlainTextField(
                         value = form.code,
-                        onValueChange = { onFormChange(form.copy(code = it)) },
+                        onValueChange = { onFormChange(form.editingCode(it)) },
                         placeholder = stringResource(R.string.enter_code_placeholder),
                         textStyle = LpmTheme.typography.title2.copy(
                             fontFamily = FontFamily.Monospace,
@@ -114,7 +121,9 @@ fun EnterCodeScreen(
                             imeAction = ImeAction.Next
                         ),
                         keyboardActions = KeyboardActions(onNext = { hostFocus.requestFocus() }),
-                        modifier = Modifier.weight(1f).focusRequester(codeFocus)
+                        modifier = Modifier.weight(1f)
+                            .focusRequester(codeFocus)
+                            .sortsWhenLeft(form, onFormChange)
                     )
                 }
             }
@@ -149,6 +158,19 @@ fun EnterCodeScreen(
     }
 }
 
+/** Leaving the field puts each detail typed into it where it belongs. */
+@Composable
+private fun Modifier.sortsWhenLeft(
+    form: EnterCodeForm,
+    onFormChange: (EnterCodeForm) -> Unit
+): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    return onFocusChanged {
+        if (focused && !it.isFocused) onFormChange(form.sorted)
+        focused = it.isFocused
+    }
+}
+
 @Composable
 private fun AddressSection(
     form: EnterCodeForm,
@@ -159,6 +181,7 @@ private fun AddressSection(
 ) {
     val colors = LpmTheme.colors
     val footerStyle = LpmTheme.typography.footnote.copy(lineHeight = 16.sp)
+    val badPort = form.badPort
     FormSection(
         header = stringResource(R.string.enter_code_address),
         footer = {
@@ -168,8 +191,8 @@ private fun AddressSection(
                 color = colors.secondaryLabel
             )
             when {
-                !form.portIsValid -> Text(
-                    stringResource(R.string.enter_code_bad_port),
+                badPort != null -> Text(
+                    stringResource(R.string.enter_code_bad_port, badPort),
                     style = footerStyle,
                     color = colors.red
                 )
@@ -193,7 +216,7 @@ private fun AddressSection(
         ListRow {
             PlainTextField(
                 value = form.host,
-                onValueChange = { onFormChange(form.copy(host = it)) },
+                onValueChange = { onFormChange(form.editingHost(it)) },
                 placeholder = stringResource(R.string.enter_code_host_placeholder),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.None,
@@ -202,7 +225,9 @@ private fun AddressSection(
                     imeAction = ImeAction.Go
                 ),
                 keyboardActions = KeyboardActions(onGo = { pair() }),
-                modifier = Modifier.weight(1f).focusRequester(hostFocus)
+                modifier = Modifier.weight(1f)
+                    .focusRequester(hostFocus)
+                    .sortsWhenLeft(form, onFormChange)
             )
         }
         ListRow(

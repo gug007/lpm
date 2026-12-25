@@ -154,6 +154,7 @@ describe("a tab closed for a command", () => {
       action,
       value: "fix teh bug",
       count: 1,
+      terminalId: "t1",
       promptId: "p1",
       images: {},
     });

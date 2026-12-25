@@ -1,27 +1,20 @@
 package cx.lpm.mobile.feature.automations.editor
 
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
-import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
-import cx.lpm.mobile.core.designsystem.component.ValueRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.feature.automations.R
+import cx.lpm.mobile.feature.automations.format.AGENT_LABELS
 
 /** Changes the form, the way [AutomationEditorViewModel.edit] does. */
 typealias DraftEdit = ((JobEditorDraft) -> JobEditorDraft) -> Unit
@@ -68,56 +61,12 @@ private fun NameSection(draft: JobEditorDraft, onEdit: DraftEdit) {
 }
 
 @Composable
-private fun ScopeSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
-    val targets = state.draft.targets
-    val footer = when {
-        !state.scopeEditable -> null
-        targets.isEmpty() -> stringResource(R.string.editor_standalone_footer)
-        targets.size == 1 -> stringResource(R.string.editor_target_footer)
-        else -> stringResource(R.string.editor_targets_footer)
-    }
-    ListSection(
-        header = stringResource(R.string.editor_runs_in),
-        headerStyle = ListHeaderStyle.Title,
-        footer = footer
-    ) {
-        if (!state.scopeEditable) {
-            ValueRow(stringResource(R.string.editor_runs_in), state.scopeLabel)
-            return@ListSection
-        }
-        state.projects.forEach { project ->
-            ListRow(
-                onClick = { onEdit { it.toggleTarget(project.name) } },
-                trailing = {
-                    if (project.name in targets) {
-                        Icon(
-                            painter = painterResource(DesignR.drawable.ic_check),
-                            contentDescription = null,
-                            tint = LpmTheme.colors.tint,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            ) {
-                // A button's label takes the tint, as in an iOS form.
-                Text(
-                    text = project.label,
-                    style = LpmTheme.typography.body,
-                    color = LpmTheme.colors.tint,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val draft = state.draft
     val modes = buildList {
         add(RunMode.Prompt)
         add(RunMode.Cmd)
-        if (state.actions.isNotEmpty() || draft.runMode == RunMode.Action) add(RunMode.Action)
+        if (state.offersAction) add(RunMode.Action)
     }
     val modeLabels = mapOf(
         RunMode.Prompt to stringResource(R.string.editor_mode_prompt),
@@ -150,32 +99,17 @@ private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
                 maxLines = FIELD_MAX_LINES
             )
 
-            RunMode.Action -> ActionRow(state, onEdit)
+            RunMode.Action -> ActionRows(state, onEdit)
 
-            RunMode.Prompt -> PromptRows(draft, state.agents, onEdit)
+            RunMode.Prompt -> PromptRows(state, onEdit)
         }
     }
 }
 
 @Composable
-private fun ActionRow(state: AutomationEditorUiState, onEdit: DraftEdit) {
+private fun PromptRows(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val draft = state.draft
-    if (state.actions.isEmpty()) {
-        ValueRow(stringResource(R.string.editor_action), draft.action)
-        return
-    }
-    val labels = state.actions.associate { it.name to it.label }
-    PickerRow(
-        title = stringResource(R.string.editor_action),
-        options = state.actions.map { it.name },
-        selected = draft.action,
-        onSelect = { name -> onEdit { it.copy(action = name) } },
-        optionLabel = { labels[it] ?: it }
-    )
-}
-
-@Composable
-private fun PromptRows(draft: JobEditorDraft, macAgents: List<AgentOption>?, onEdit: DraftEdit) {
+    val macAgents = state.agents
     TextFieldRow(
         value = draft.prompt,
         onValueChange = { v -> onEdit { it.copy(prompt = v) } },
@@ -183,13 +117,10 @@ private fun PromptRows(draft: JobEditorDraft, macAgents: List<AgentOption>?, onE
         fieldModifier = Modifier.heightIn(min = 44.dp),
         maxLines = PROMPT_MAX_LINES
     )
-    val agents = mapOf(
-        "" to stringResource(R.string.editor_agent_default),
-        "claude" to stringResource(R.string.editor_agent_claude),
-        "codex" to stringResource(R.string.editor_agent_codex),
-        "gemini" to stringResource(R.string.editor_agent_gemini),
-        "opencode" to stringResource(R.string.editor_agent_opencode)
-    )
+    val defaultLabel = state.defaultAgent
+        ?.let { stringResource(R.string.editor_agent_default_named, agentLabel(it)) }
+        ?: stringResource(R.string.editor_agent_default)
+    val agents = mapOf("" to defaultLabel) + AGENT_LABELS
     PickerRow(
         title = stringResource(R.string.editor_agent),
         options = agents.keys.toList(),
@@ -225,15 +156,7 @@ private fun PromptRows(draft: JobEditorDraft, macAgents: List<AgentOption>?, onE
             }
         )
     }
-    val full = stringResource(R.string.editor_access_full)
-    val read = stringResource(R.string.editor_access_read)
-    PickerRow(
-        title = stringResource(R.string.editor_access),
-        options = listOf(false, true),
-        selected = draft.readOnly,
-        onSelect = { readOnly -> onEdit { it.copy(readOnly = readOnly) } },
-        optionLabel = { if (it) read else full }
-    )
+    AccessRows(draft.readOnly, state.ignoresReadOnly, onEdit)
 }
 
 private const val FIELD_MAX_LINES = 6

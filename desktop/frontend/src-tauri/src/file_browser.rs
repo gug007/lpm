@@ -6,7 +6,7 @@ use crate::config::{expand_home, SshSettings};
 use crate::files::READ_FILE_MAX_BYTES;
 use crate::git::is_binary;
 use crate::gitignore::{ignored_names, remote_ignored_names};
-use crate::sshexec::{remote_output, remote_project_for_path};
+use crate::sshexec::{remote_output, remote_output_env, remote_project_for_path};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 
@@ -258,11 +258,13 @@ pub(crate) fn host_target(rel: &str) -> Result<String, String> {
 }
 
 /// `head -c` caps the transfer at the same ceiling the local read enforces; one
-/// byte over marks the file too large without pulling the rest across.
+/// byte over marks the file too large without pulling the rest across. In
+/// English, so the app can tell a file that is gone from any other failure.
 fn remote_read(ssh: &SshSettings, root: &str, rel: &str) -> Result<ProjectFileContent, String> {
     let target = host_target(rel)?;
     let limit = (READ_FILE_MAX_BYTES + 1).to_string();
-    let bytes = remote_output(ssh, root, "head", &["-c", &limit, &target])?;
+    let args = ["-c", &limit, &target];
+    let bytes = remote_output_env(ssh, root, "head", &args, &[("LC_ALL", "C")])?;
     Ok(content_of(bytes, false))
 }
 

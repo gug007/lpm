@@ -8,7 +8,8 @@ import cx.lpm.mobile.core.model.ticked
 
 /**
  * A commit being written (iOS `CommitDraft`): its message, the files left out of it, those
- * with only some changes in it, and the message the Mac last drafted.
+ * with only some changes in it, and the message the Mac last [drafted] with the [typed]
+ * one it took the place of.
  */
 data class CommitDraft(
     val message: String = "",
@@ -18,8 +19,25 @@ data class CommitDraft(
     val drafted: String? = null,
     val picks: Map<String, CommitPick> = emptyMap(),
     /** Files that changed under their ticks, so that one had no change to go to. */
-    val moved: Set<String> = emptySet()
+    val moved: Set<String> = emptySet(),
+    val typed: String? = null
 ) {
+    /** The typed message the Mac's replaced, to put it back; null once that one is edited. */
+    val replaced: String?
+        get() = typed?.takeIf { message == drafted && it != message && it.isNotBlank() }
+
+    /**
+     * The message the Mac wrote goes in the box. One it wrote before, left as it was, isn't
+     * worth keeping: the typed one before it still is.
+     */
+    fun take(written: String): CommitDraft = copy(
+        message = written,
+        drafted = written,
+        typed = if (message == drafted) typed else message
+    )
+
+    fun putBack(): CommitDraft = replaced?.let { copy(message = it) } ?: this
+
     val isEmpty: Boolean
         get() = message.isBlank() && deselected.isEmpty() && picks.values.none { it.leavesSome }
 

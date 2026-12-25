@@ -5,7 +5,7 @@ use super::*;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-const SECRET: &str = "sk-live-0123456789abcdefSECRET";
+pub(super) const SECRET: &str = "sk-live-0123456789abcdefSECRET";
 
 pub(super) struct Sandbox {
     pub dir: PathBuf,
@@ -49,6 +49,7 @@ impl Sandbox {
         }
         Places {
             claude_accounts: accounts,
+            account_names: [("work".to_string(), "Work".to_string())].into(),
             claude_config_dir: Some(self.dir.join("main").join(".claude")),
             codex_home: Some(self.dir.join("codex")),
             root: Some(self.root()),
@@ -116,7 +117,7 @@ pub(super) fn stdio(name: &str, group: Group, agents: &[Agent]) -> ServerInput {
     }
 }
 
-const MAIN: &str = r#"{
+pub(super) const MAIN: &str = r#"{
   "numStartups": 3,
   "mcpServers": {
     "zeta": {

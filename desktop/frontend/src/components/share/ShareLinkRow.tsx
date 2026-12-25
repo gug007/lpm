@@ -43,7 +43,7 @@ export function ShareLinkRow({
         className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold transition-colors ${
           copied
             ? "bg-[var(--accent-green)]/15 text-[var(--accent-green)]"
-            : "bg-[var(--accent-cyan)] text-white hover:opacity-90"
+            : "bg-[var(--accent-cyan)] text-[var(--bg-primary)] hover:opacity-90"
         }`}
       >
         {copied && <Check size={13} strokeWidth={2.5} />}

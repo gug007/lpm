@@ -64,7 +64,9 @@ class GitMergeSectionTest {
     private fun show(state: GitChecksUiState) = compose.setContent {
         LpmTheme {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                state.merged?.let { GitMergedSection(it) }
+                state.merged?.let {
+                    GitMergedSection(it, state.baseSwitch) { base -> events += "switch $base" }
+                }
                 GitMergeSection(
                     state,
                     state.checks!!,
@@ -173,6 +175,33 @@ class GitMergeSectionTest {
             "Its branch was deleted on GitHub. The branch on your Mac is still checked out."
         ).assertExists()
         compose.onNodeWithText("Ready to merge").assertDoesNotExist()
+    }
+
+    private fun mergedInto(baseSwitch: BaseSwitch) = GitChecksUiState(
+        canMerge = true,
+        checks = checks(offer()),
+        merged = MergedPullRequest(42, "Checkout", true, branch = "feat/x", base = "main"),
+        baseSwitch = baseSwitch
+    )
+
+    @Test
+    fun aMergeOffersToGoBackToItsBaseBranch() {
+        show(mergedInto(BaseSwitch(branch = "feat/x")))
+        compose.onNodeWithText("Switch to main").performClick()
+        assertEquals(listOf("switch main"), events)
+    }
+
+    @Test
+    fun whileItSwitchesTheRowStaysThoughTheBranchIsAnother() {
+        show(mergedInto(BaseSwitch(branch = "main", switching = true)))
+        compose.onNodeWithText("Switching to main").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aWorktreeOrAnotherBranchHasNothingToGoBackTo() {
+        show(mergedInto(BaseSwitch(branch = "feat/x", worktree = true)))
+        compose.onNodeWithText("Merged #42").assertExists()
+        compose.onNodeWithText("Switch to main").assertDoesNotExist()
     }
 
     @Test

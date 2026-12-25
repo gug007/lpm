@@ -3,7 +3,7 @@ import { useComposerStore } from "../../store/composer";
 import { insertComposerText } from "../../store/composerDrafts";
 import { savePicture } from "../../savePicture";
 import type { TerminalTargetInfo } from "../../store/terminalTargets";
-import { mentionTarget } from "../files/mentionInAgent";
+import { pickTarget } from "./pickTarget";
 import { pickPromptText, type BrowserPick } from "./pickPrompt";
 
 export interface SentPick {
@@ -12,12 +12,15 @@ export interface SentPick {
   pictured: boolean;
 }
 
-/** The pick into the input of the project's agent (whichever input the project
- *  showed last), on lines of its own with its picture as a chip. An input that
- *  isn't on screen is opened and brought into view. Null when the project has
- *  no terminal to take it. */
-export async function sendPickToAgent(projectName: string, pick: BrowserPick): Promise<SentPick | null> {
-  const target = mentionTarget(projectName);
+/** The pick into the input of the agent it was for (see pickTarget), on lines of
+ *  its own with its picture as a chip. An input that isn't on screen is opened
+ *  and brought into view. Null when the project has no terminal to take it. */
+export async function sendPickToAgent(
+  projectName: string,
+  pick: BrowserPick,
+  chosen: string | null,
+): Promise<SentPick | null> {
+  const target = pickTarget(projectName, chosen);
   if (!target) return null;
   const path = pick.image ? await savePicture(target.id, pick.image, "image/png") : null;
   const images: Record<string, string> = path ? { "1": path } : {};

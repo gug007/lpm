@@ -34,7 +34,6 @@ internal fun ConversationStartAsk(
                 since = null,
                 onShowTerminal = actions.onShowTerminal
             )
-        },
-        clampDetails = false
+        }
     )
 }

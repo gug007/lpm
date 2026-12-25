@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.config.add
 
+import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.config.demoProject
@@ -56,6 +57,51 @@ class AddProjectViewModelTest {
         vm.pickCloneParent("/Users/demo/Projects")
         t.scheduler.runCurrent()
         assertTrue(vm.uiState.value.canCreate)
+    }
+
+    @Test
+    fun `a pasted git clone command fills in the address and its branch`() = runTest {
+        val vm = form(demoSession())
+        vm.selectMode(AddProjectMode.Clone)
+        vm.editCloneUrl("git clone -b next github.com/acme/web-shop")
+        val draft = { vm.uiState.value.draft }
+        main.dispatcher.scheduler.runCurrent()
+        assertEquals("https://github.com/acme/web-shop", draft().cloneUrl)
+        assertEquals("next", draft().branch)
+        assertEquals("web-shop", draft().name)
+    }
+
+    @Test
+    fun `an address typed in letter by letter is tidied once it's left`() = runTest {
+        val t = demoSession()
+        val vm = form(t)
+        vm.selectMode(AddProjectMode.Clone)
+        val typed = "github.com/acme/web-shop"
+        typed.indices.forEach { vm.editCloneUrl(typed.take(it + 1)) }
+        t.scheduler.runCurrent()
+        assertEquals(typed, vm.uiState.value.draft.cloneUrl)
+        vm.leaveCloneUrl()
+        t.scheduler.runCurrent()
+        assertEquals("https://$typed", vm.uiState.value.draft.cloneUrl)
+    }
+
+    @Test
+    fun `a folder already there can be added in place of the clone`() = runTest {
+        val t = demoSession()
+        val vm = form(t)
+        vm.selectMode(AddProjectMode.Clone)
+        vm.editCloneUrl("https://github.com/acme/storefront.git")
+        val config = t.store<ProjectConfigStore>()
+        config.loadDirs("/Users/demo/Projects")
+        t.settle()
+        vm.pickCloneParent("/Users/demo/Projects")
+        t.scheduler.runCurrent()
+        val taken = "/Users/demo/Projects/storefront"
+        assertEquals(CloneDestination(taken, taken), vm.uiState.value.draft.cloneDestination)
+        vm.addTakenFolder()
+        t.scheduler.runCurrent()
+        assertEquals(AddProjectMode.Local, vm.uiState.value.mode)
+        assertEquals(taken, vm.uiState.value.draft.localRoot)
     }
 
     @Test

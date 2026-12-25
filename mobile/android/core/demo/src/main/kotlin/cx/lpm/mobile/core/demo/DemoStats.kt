@@ -64,6 +64,10 @@ internal fun DemoServer.registerStatsHandlers() {
 
     register("historySaveDraft") { o ->
         val text = o.string("message") ?: o.dict("message")?.string("text")
+        if (settleDraft(o.string("draft"), text ?: "", o.string("project") ?: "")) {
+            push(mapOf("t" to "historySaveDraft", "ok" to true))
+            return@register
+        }
         val nowMs = nowMillis()
         val seq = (world.historyMessages.maxOfOrNull { it.seq } ?: 0) + 1
         world.historyMessages.add(
@@ -118,11 +122,60 @@ internal fun DemoServer.registerStatsHandlers() {
 
     register("historyDelete") { o ->
         val id = o.string("id") ?: return@register
+        val deleted = world.historyMessages.firstOrNull { it.id == id }?.let(::historyItemDict)
         world.historyMessages.removeAll { it.id == id }
-        push(mapOf("t" to "historyDelete", "ok" to true))
+        push(mapOf("t" to "historyDelete", "ok" to true, "deleted" to deleted))
+    }
+
+    register("historyRestore") { o ->
+        val m = o.dict("message")
+        val id = m?.string("id").orEmpty()
+        if (m == null || id.isEmpty()) {
+            push(mapOf("t" to "historyRestore", "ok" to false, "error" to "Message not found."))
+            return@register
+        }
+        if (world.historyMessages.none { it.id == id }) {
+            world.historyMessages.add(
+                DemoWorld.HistoryMessage(
+                    id = id,
+                    text = m.string("text") ?: "",
+                    timestamp = m["timestamp"].numberValue() ?: 0,
+                    favorite = m.bool("favorite") ?: false,
+                    folder = m.string("folder")?.takeIf { f ->
+                        world.historyFolders.any { it.id == f }
+                    },
+                    kind = m.string("kind") ?: "sent",
+                    project = m.string("project") ?: "",
+                    at = m["at"].numberValue() ?: 0,
+                    seq = m["seq"].numberValue()?.toInt() ?: 0
+                )
+            )
+        }
+        push(mapOf("t" to "historyRestore", "ok" to true))
     }
 
     registerHistoryFolderHandlers()
+}
+
+/**
+ * A prompt opened from the saved draft [id], stored in that draft's place, sent or saved
+ * again; false when it came from none.
+ */
+internal fun DemoServer.settleDraft(
+    id: String?,
+    text: String,
+    project: String,
+    sent: Boolean = false
+): Boolean {
+    val message = world.historyMessages.firstOrNull { it.id == id && it.kind == "draft" }
+        ?: return false
+    val nowMs = nowMillis()
+    message.text = text
+    message.project = project
+    message.timestamp = nowMs
+    message.at = nowMs
+    if (sent) message.kind = "sent"
+    return true
 }
 
 private fun DemoServer.registerHistoryFolderHandlers() {

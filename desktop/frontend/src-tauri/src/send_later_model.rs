@@ -44,6 +44,10 @@ pub struct ScheduledPrompt {
     /// Send now: goes out without waiting for the agent to finish its turn.
     #[serde(default)]
     pub force: bool,
+    /// The person stopped the agent it waits for: held until they resume the
+    /// queue, or send it now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub paused: bool,
     /// Sent again this long after each time it goes out; 0 sends it once.
     #[serde(default)]
     pub repeat_ms: i64,
@@ -54,6 +58,9 @@ pub struct ScheduledPrompt {
     /// The to-do the prompt is: the window marks it running once it goes out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub todo_id: Option<String>,
+    /// The saved draft it was opened from, which becomes the sent message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_id: Option<String>,
 }
 
 /// The tab a prompt waits on, by its persisted key: its pty id changes on every launch.
@@ -102,6 +109,8 @@ pub struct NewPrompt {
     pub created_at: Option<i64>,
     #[serde(default)]
     pub todo_id: Option<String>,
+    #[serde(default)]
+    pub draft_id: Option<String>,
 }
 
 /// The list as windows see it. `rev` orders snapshots, so one that arrives late
@@ -150,6 +159,7 @@ pub fn settle_after_launch(items: &mut [ScheduledPrompt], now: i64) -> bool {
             item.repeat_after(now);
         } else {
             item.force = false;
+            item.paused = false;
             item.state = PromptState::Missed;
         }
         changed = true;
@@ -245,9 +255,11 @@ mod tests {
             state,
             kind: "time".into(),
             force: false,
+            paused: false,
             repeat_ms: 0,
             after: None,
             todo_id: None,
+            draft_id: None,
         }
     }
 

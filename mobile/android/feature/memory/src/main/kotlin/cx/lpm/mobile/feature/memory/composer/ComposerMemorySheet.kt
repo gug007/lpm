@@ -29,6 +29,7 @@ import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.memory.R
+import cx.lpm.mobile.feature.memory.format.withSharing
 import cx.lpm.mobile.feature.memory.session.MemorySessionRoute
 
 /** A page of the picker's sheet: the list, or a session previewed from it. */
@@ -124,7 +125,10 @@ private fun PickerPageContent(
     deleting?.let { row ->
         LpmConfirmationDialog(
             title = stringResource(R.string.memory_delete_title),
-            message = stringResource(R.string.memory_picker_delete_message, row.title),
+            message = withSharing(
+                stringResource(R.string.memory_picker_delete_message, row.title),
+                state.sharing
+            ),
             buttons = listOf(
                 AlertButton(stringResource(R.string.delete), AlertRole.Destructive) {
                     haptics.performHapticFeedback(HapticFeedbackType.Reject)

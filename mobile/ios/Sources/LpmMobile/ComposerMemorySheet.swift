@@ -14,23 +14,15 @@ struct ComposerMemorySheet: View {
     let cli: String
     let onPick: (String) -> Void
 
-    /// Below this a search field is more furniture than help, so the list just
-    /// shows a heading instead — the desktop panel draws the line in the same place.
-    private static let searchFrom = 4
-
     @State private var query = ""
     @State private var deleting: MemorySession?
 
     private var memory: MemoryStore { model.memory }
     private var sessions: [MemorySession] { memory.sessions(project) }
-    private var searchable: Bool { sessions.count >= Self.searchFrom }
+    private var searchable: Bool { sessions.count >= MemorySearch.from }
 
-    private var visible: [MemorySession] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !term.isEmpty else { return sessions }
-        return sessions.filter {
-            $0.title.lowercased().contains(term) || $0.name.lowercased().contains(term)
-        }
+    private var visible: [MemorySearchRow] {
+        MemorySearch.rows(sessions, query: query, hits: memory.search.hits(project, query))
     }
 
     var body: some View {
@@ -39,9 +31,7 @@ struct ComposerMemorySheet: View {
                 Section { rememberRow }
                 if !sessions.isEmpty {
                     Section(searchable ? "" : "Continue a session") {
-                        ForEach(visible) { session in
-                            sessionRow(session)
-                        }
+                        ForEach(visible) { sessionRow($0) }
                     }
                 }
             }
@@ -53,7 +43,7 @@ struct ComposerMemorySheet: View {
                     Button("Cancel") { dismiss() }
                 }
             }
-            .modifier(MemorySearch(enabled: searchable, query: $query))
+            .memorySearchable(project, query: $query, sessions: sessions.count, prompt: "Search sessions")
             .overlay { emptyState }
             .task { memory.load(project) }
             .confirmationDialog(
@@ -69,7 +59,8 @@ struct ComposerMemorySheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { session in
-                Text("\(session.title) will be gone for good — agents won't be able to pick this work up again.")
+                Text(MemorySharing.message("\(session.title) will be gone for good — agents won't be able to pick this work up again.",
+                                       deletingFrom: project, in: model.projects))
             }
         }
     }
@@ -102,8 +93,9 @@ struct ComposerMemorySheet: View {
     /// The eye sits beside the row's button, not in its label: a control inside a
     /// button's label never gets the touch. Borderless, so the button takes only its
     /// own taps rather than the whole row's, and the eye keeps the tint it had inside it.
-    private func sessionRow(_ session: MemorySession) -> some View {
-        HStack(spacing: 10) {
+    private func sessionRow(_ row: MemorySearchRow) -> some View {
+        let session = row.session
+        return HStack(spacing: 10) {
             Button {
                 Haptics.tap()
                 onPick(invocation(for: session.name))
@@ -117,13 +109,14 @@ struct ComposerMemorySheet: View {
                     Text(relativeMemoryTime(session.updatedAt))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                    if !row.found.isEmpty { MemoryFoundLine(line: row.found, query: query) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             NavigationLink {
-                MemorySessionView(project: project, name: session.name, title: session.title)
+                MemorySessionView(project: project, name: session.name, title: session.title, continues: false)
                     .environment(model)
             } label: {
                 Image(systemName: "eye")
@@ -152,7 +145,7 @@ struct ComposerMemorySheet: View {
         } else if !visible.isEmpty || sessions.isEmpty {
             EmptyView()
         } else {
-            ContentUnavailableView.search(text: query)
+            MemorySearchEmpty(project: project, query: query)
         }
     }
 
@@ -163,21 +156,5 @@ struct ComposerMemorySheet: View {
     private func invocation(for session: String) -> String {
         let cmd = cli == "claude" ? "/lpm-memory" : "$lpm-memory"
         return session.isEmpty ? cmd : "\(cmd) \(session) "
-    }
-}
-
-/// `.searchable` can't be applied conditionally inline without changing the view's
-/// identity on every list mutation, which drops the field mid-keystroke.
-private struct MemorySearch: ViewModifier {
-    let enabled: Bool
-    @Binding var query: String
-
-    func body(content: Content) -> some View {
-        if enabled {
-            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                               prompt: "Search sessions")
-        } else {
-            content
-        }
     }
 }

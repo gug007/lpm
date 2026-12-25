@@ -11,7 +11,7 @@ import cx.lpm.mobile.feature.automations.R
 
 /**
  * The list's filter on top of the rows, as the desktop's Show control: All, then the
- * automations waiting on an answer and those whose last run failed, each with its count.
+ * automations waiting on an answer and those that failed or can't run, each with its count.
  */
 @Composable
 internal fun AutomationListFilterBar(

@@ -145,7 +145,9 @@ struct ProjectsSplitView: View {
         .onChange(of: visiting) { _, now in if now == nil { model.leaveVisit() } }
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
         .onChange(of: model.notificationOpens) { _, _ in visiting = nil }
-        .onChange(of: model.projects.map(\.name)) { _, names in place.projectsChanged(names) }
+        .onChange(of: model.projects.map(\.name)) { _, names in
+            place.projectsChanged(names, removedHere: model.removedHere)
+        }
     }
 }
 

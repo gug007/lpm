@@ -9,9 +9,7 @@ struct LogText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(Self.slices(text).enumerated()), id: \.offset) { _, slice in
-                Text(slice)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                LogSlice(text: slice)
             }
         }
         .textSelection(.enabled)

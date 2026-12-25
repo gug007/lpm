@@ -32,14 +32,7 @@ private struct GitCreatedMergeFollower: ViewModifier {
     }
 
     /// The tab a fix opens goes in front of both sheets.
-    private var opened: ((TerminalInfo) -> Void)? {
-        onSpawnedTerminal.map { open in
-            { terminal in
-                dismiss()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { open(terminal) }
-            }
-        }
-    }
+    private var opened: ((TerminalInfo) -> Void)? { dismiss.then(onSpawnedTerminal) }
 
     private func follow() async {
         guard !url.isEmpty, store.canMerge else { return }

@@ -21,11 +21,18 @@ vi.mock("../terminals", async (original) => ({
   ...(await original<object>()),
   forgetProjectTerminals: forgotten,
 }));
-vi.stubGlobal("window", { localStorage: { removeItem: () => {}, getItem: () => null, setItem: () => {} } });
+vi.stubGlobal(
+  "window",
+  Object.assign(new EventTarget(), { localStorage: { removeItem: () => {}, getItem: () => null, setItem: () => {} } }),
+);
 
 import type { ProjectInfo } from "../types";
+import { prefixName } from "../peer/markers";
+import { translatePeerEventPayload } from "../peer/router";
 import { useAppStore } from "./app";
+import { leaveRemoved } from "./leaveDeleted";
 import { shownProjects } from "./shownProjects";
+import { useStartCheck } from "./startCheck";
 
 const project = (name: string, more: Partial<ProjectInfo> = {}) =>
   ({ name, root: `/src/${name}`, ...more }) as ProjectInfo;
@@ -62,7 +69,10 @@ beforeEach(() => {
     sidebarOrder: ["web"],
     removingNames: new Set(),
     removingGroups: new Set(),
+    detached: new Set(),
+    mruProjects: ["web-2"],
   });
+  useStartCheck.setState({ windowProject: null });
 });
 
 describe("deleting a project", () => {
@@ -72,7 +82,7 @@ describe("deleting a project", () => {
     const done = app().removeProject("web-2");
 
     expect(shown()).toEqual(["web", "web-3"]);
-    expect(app().selected).toBeNull();
+    expect(app().selected).toBe("web");
     expect(app().projects.map((p) => p.name)).toContain("web-2");
     expect(forgotten).not.toHaveBeenCalled();
 
@@ -101,6 +111,17 @@ describe("deleting a project", () => {
     backend.calls.RemoveProject = () => work.promise;
     const done = app().removeProject("web-2");
     app().selectProject("web");
+    work.reject("folder is in use");
+    await done;
+    expect(shown()).toContain("web-2");
+    expect(app().selected).toBe("web");
+  });
+
+  it("leaves someone at work in the original where they are when it comes back", async () => {
+    const work = deferred();
+    backend.calls.RemoveProject = () => work.promise;
+    const done = app().removeProject("web-2");
+    window.dispatchEvent(new Event("keydown"));
     work.reject("folder is in use");
     await done;
     expect(shown()).toContain("web-2");
@@ -164,6 +185,144 @@ describe("deleting a project", () => {
     first.resolve();
     await Promise.all(both);
     expect(started).toEqual(["web-3", "web-2"]);
+  });
+});
+
+describe("what is open after a delete", () => {
+  it("is nothing once an original is removed", async () => {
+    onDisk = [];
+    useAppStore.setState({ projects: [web], selected: "web" });
+    await app().removeProject("web");
+    expect(app().selected).toBeNull();
+  });
+
+  it("is nothing when a copy goes with its original", async () => {
+    onDisk = [];
+    const done = app().removeProjectsBatch(["web", "web-2", "web-3"]);
+    expect(app().selected).toBeNull();
+    await done;
+    expect(app().selected).toBeNull();
+  });
+
+  it("is still the project that was open, when another is deleted", async () => {
+    onDisk = [web, copy];
+    await app().removeProject("web-3");
+    expect(app().selected).toBe("web-2");
+  });
+
+  it("is the first original left up a chain of copies", async () => {
+    const nested = project("web-2-2", { parentName: "web-2" });
+    onDisk = [web, tree];
+    useAppStore.setState({ projects: [web, copy, tree, nested], selected: "web-2-2" });
+    await app().removeProjectsBatch(["web-2-2", "web-2"]);
+    expect(app().selected).toBe("web");
+  });
+
+  it("is the original's own window, or this one when that can't come forward", async () => {
+    const focused: unknown[] = [];
+    let opens = true;
+    backend.calls.FocusDetachedWindow = async (name) => {
+      focused.push(name);
+      return opens;
+    };
+    useAppStore.setState({ detached: new Set(["web"]) });
+    onDisk = [web, tree];
+    await app().removeProject("web-2");
+    expect(focused).toEqual(["web"]);
+    expect(app().selected).toBeNull();
+
+    opens = false;
+    onDisk = [web];
+    useAppStore.setState({ selected: "web-3" });
+    await app().removeProject("web-3");
+    expect(app().selected).toBe("web");
+  });
+
+  it("is the main window for a copy deleted in its own, which closes once it's gone", async () => {
+    const calls: unknown[] = [];
+    backend.calls.FocusMainWindow = async (name) => calls.push(["main", name]);
+    backend.calls.AttachProject = async (name) => calls.push(["close", name]);
+    useStartCheck.setState({ windowProject: "web-2" });
+    useAppStore.setState({ detached: new Set(["web-2"]) });
+    const work = deferred();
+    backend.calls.RemoveProject = () => work.promise;
+    const done = app().removeProject("web-2");
+    expect(calls).toEqual([["main", "web"]]);
+    onDisk = [web, tree];
+    work.resolve();
+    await done;
+    expect(calls).toEqual([["main", "web"], ["close", "web-2"]]);
+  });
+});
+
+describe("a copy deleted from somewhere else", () => {
+  const removed = (name: string, original?: string) =>
+    leaveRemoved(useAppStore.setState, useAppStore.getState, name, original);
+
+  it("gives way to its original, even once it is off the list", () => {
+    removed("web-2", "web");
+    expect(app().selected).toBe("web");
+    expect(app().mruProjects[0]).toBe("web");
+
+    useAppStore.setState({ projects: [web, tree], selected: "web-2" });
+    removed("web-2", "web");
+    expect(app().selected).toBe("web");
+  });
+
+  it("leaves whoever has another project open where they are", () => {
+    useAppStore.setState({ selected: "web-3" });
+    removed("web-2", "web");
+    expect(app().selected).toBe("web-3");
+  });
+
+  it("leaves the window as it is when the original is gone too", () => {
+    removed("web-2");
+    expect(app().selected).toBe("web-2");
+    useAppStore.setState({ projects: [copy] });
+    removed("web-2", "web");
+    expect(app().selected).toBe("web-2");
+  });
+
+  it("moves the window that deleted it only once", async () => {
+    const work = deferred();
+    backend.calls.RemoveProject = () => work.promise;
+    const done = app().removeProject("web-2");
+    app().selectProject("web-3");
+    removed("web-2", "web");
+    expect(app().selected).toBe("web-3");
+    onDisk = [web, tree];
+    work.resolve();
+    await done;
+    removed("web-2", "web");
+    expect(app().selected).toBe("web-3");
+  });
+
+  it("closes its own window, for the main one only when it is in front", () => {
+    const calls: unknown[] = [];
+    let front = false;
+    vi.stubGlobal("document", { hasFocus: () => front });
+    backend.calls.FocusMainWindow = async (name) => calls.push(["main", name]);
+    backend.calls.AttachProject = async (name) => calls.push(["close", name]);
+    useStartCheck.setState({ windowProject: "web-2" });
+    useAppStore.setState({ detached: new Set(["web-2"]) });
+    removed("web-2", "web");
+    expect(calls).toEqual([["close", "web-2"]]);
+
+    front = true;
+    removed("web-2", "web");
+    expect(calls).toEqual([["close", "web-2"], ["main", "web"], ["close", "web-2"]]);
+  });
+
+  it("works for one on a connected computer", () => {
+    const far = (n: string) => prefixName("abcd1234", n);
+    useAppStore.setState({
+      projects: [web, project(far("web")), project(far("web-2"), { parentName: far("web") })],
+      selected: far("web-2"),
+    });
+    const sent = translatePeerEventPayload("project-removed", "abcd1234", { name: "web-2", original: "web" });
+    const { name, original } = sent as { name: string; original: string };
+    removed(name, original);
+    expect(app().selected).toBe(far("web"));
   });
 });
 

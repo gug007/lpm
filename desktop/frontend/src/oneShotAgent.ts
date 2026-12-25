@@ -1,25 +1,10 @@
+import { AGENT_FLAGS, takesValue } from "./agentFlags";
 import { findAICLI } from "./slashCommands";
 import type { AICLI } from "./types";
 
 const ONE_SHOT_FLAGS: Partial<Record<AICLI, string[]>> = {
   claude: ["-p", "--print"],
   gemini: ["-p", "--prompt"],
-};
-
-// The flags take a value, which may spell a subcommand (`codex -p review` picks
-// a profile).
-const ONE_SHOT_SUBCOMMANDS: Partial<Record<AICLI, { names: string[]; valueFlags: string[] }>> = {
-  codex: {
-    names: ["exec", "e", "review"],
-    valueFlags: [
-      "-c", "--config", "-m", "--model", "-p", "--profile", "-s", "--sandbox", "-a",
-      "--ask-for-approval", "-C", "--cd", "-i", "--image", "--add-dir", "--enable", "--disable",
-    ],
-  },
-  opencode: {
-    names: ["run"],
-    valueFlags: ["-m", "--model", "-s", "--session", "--prompt", "--agent", "--port", "--hostname", "--log-level"],
-  },
 };
 
 const QUOTED_RE = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
@@ -31,8 +16,7 @@ export function isOneShotAgent(cmd: string): boolean {
   if (!found) return false;
   const args = cmd.slice(found.end).replace(QUOTED_RE, "''").split(/[;&|\n]/)[0].split(/\s+/).filter(Boolean);
   if (ONE_SHOT_FLAGS[found.cli]?.some((flag) => args.includes(flag))) return true;
-  const sub = ONE_SHOT_SUBCOMMANDS[found.cli];
-  if (!sub) return false;
-  const first = args.find((arg, i) => !arg.startsWith("-") && !sub.valueFlags.includes(args[i - 1]));
-  return first !== undefined && sub.names.includes(first);
+  // A flag's value may spell a subcommand (`codex -p review` picks a profile).
+  const first = args.find((arg, i) => !arg.startsWith("-") && !(i > 0 && takesValue(found.cli, args[i - 1])));
+  return first !== undefined && AGENT_FLAGS[found.cli].promptWords.includes(first);
 }

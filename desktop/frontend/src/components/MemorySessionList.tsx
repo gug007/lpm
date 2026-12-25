@@ -1,28 +1,21 @@
+import { useMemo } from "react";
 import type { ContentZoom } from "../hooks/useContentZoom";
+import { MEMORY_SEARCH_FROM, memoryRows } from "../memorySearch";
 import type { MemorySession } from "../types";
 import { MemoryStamp } from "./MemoryStamp";
+import { SearchHighlight } from "./SearchHighlight";
 import { SquarePenIcon, TrashIcon } from "./icons";
+import { MemorySearchField } from "./memory/MemorySearchField";
 
 interface MemorySessionListProps {
   sessions: MemorySession[];
   zoom: ContentZoom;
+  // Kept by the tab, so coming back from a session finds the same results.
+  query: string;
+  onQuery: (query: string) => void;
   onOpen: (name: string) => void;
   onRename: (session: MemorySession) => void;
   onDelete: (session: MemorySession) => void;
-}
-
-// The first line under "## Goal" — the card's one-line answer to "what is this
-// workstream about", far more telling than repeating the slug.
-function goalOf(content: string): string {
-  const lines = content.split("\n");
-  const start = lines.findIndex((l) => /^##\s+Goal\b/i.test(l.trim()));
-  if (start < 0) return "";
-  for (let i = start + 1; i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (t.startsWith("##")) break;
-    if (t) return t;
-  }
-  return "";
 }
 
 // Rename and delete sit outside the card button rather than inside it — a button
@@ -30,17 +23,31 @@ function goalOf(content: string): string {
 export function MemorySessionList({
   sessions,
   zoom,
+  query,
+  onQuery,
   onOpen,
   onRename,
   onDelete,
 }: MemorySessionListProps) {
+  const rows = useMemo(() => memoryRows(sessions, query), [sessions, query]);
+  const searchable = sessions.length >= MEMORY_SEARCH_FROM || query !== "";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" ref={zoom.surfaceRef}>
-      <div className="mx-auto max-w-2xl px-6 py-5" style={{ zoom: zoom.zoom }}>
+      <div className="mx-auto max-w-2xl px-6 pb-5" style={{ zoom: zoom.zoom }}>
+        {searchable ? (
+          <div className="sticky top-0 z-10 bg-[var(--bg-primary)] pb-3 pt-5">
+            <MemorySearchField value={query} onChange={onQuery} />
+          </div>
+        ) : (
+          <div className="h-5" />
+        )}
+        {rows.length === 0 && (
+          <p role="status" className="px-3 py-8 text-center text-[13px] text-[var(--text-muted)]">
+            No session matches “{query.trim()}”.
+          </p>
+        )}
         <ul className="flex flex-col gap-2.5">
-          {sessions.map((s) => {
-            const goal = goalOf(s.content);
-            const subtitle = goal || (s.name !== s.title ? s.name : "");
+          {rows.map(({ session: s, subtitle, found }) => {
             return (
               <li key={s.name} className="group relative">
                 <button
@@ -49,7 +56,7 @@ export function MemorySessionList({
                 >
                   <span className="flex w-full items-baseline gap-3">
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">
-                      {s.title}
+                      <SearchHighlight text={s.title} query={query} />
                     </span>
                     <span className="group-hover:invisible group-focus-within:invisible">
                       <MemoryStamp session={s} />
@@ -57,7 +64,12 @@ export function MemorySessionList({
                   </span>
                   {subtitle && (
                     <span className="line-clamp-1 text-xs leading-5 text-[var(--text-muted)]">
-                      {subtitle}
+                      <SearchHighlight text={subtitle} query={query} />
+                    </span>
+                  )}
+                  {found && (
+                    <span className="line-clamp-1 text-xs leading-5 text-[var(--text-secondary)]">
+                      <SearchHighlight text={found} query={query} />
                     </span>
                   )}
                 </button>

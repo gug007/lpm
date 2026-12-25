@@ -485,6 +485,34 @@ class ComposerViewModelTest {
     }
 
     @Test
+    fun `a prompt opened from Drafts is sent and saved as that draft`() = runTest {
+        val s = setup()
+        s.vm.loadFromHistory("Fix the spacing", draft = "h1")
+        testScheduler.runCurrent()
+        type(s.vm, "Fix the spacing on phones")
+        s.vm.saveDraft()
+        assertTrue(s.vm.send())
+        testScheduler.runCurrent()
+        assertEquals("h1", s.socket.sentOf("historySaveDraft").single().string("draft"))
+        assertEquals("h1", s.socket.sentOf("historyAdd").single().string("draft"))
+
+        type(s.vm, "And the header")
+        assertTrue(s.vm.send())
+        s.vm.loadFromHistory("Fix the spacing", draft = "h1")
+        type(s.vm, "Run every test again")
+        assertTrue(s.vm.send())
+        type(s.vm, "echo hello")
+        s.vm.loadFromHistory("Fix the spacing", draft = "h1")
+        assertTrue(s.vm.send())
+        s.vm.sendRaw("Fix the footer", draft = "h2")
+        testScheduler.runCurrent()
+        assertEquals(
+            listOf(null, null, null, "h2"),
+            s.socket.sentOf("historyAdd").drop(1).map { it.string("draft") }
+        )
+    }
+
+    @Test
     fun `a History pick fills an empty field, and goes after a draft with Undo`() = runTest {
         val s = setup()
         s.vm.loadFromHistory("Fix the spacing")

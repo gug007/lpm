@@ -16,6 +16,9 @@ export interface DiffRowState {
   sameText: boolean;
   // Disk content of a file that changed under unsaved edits.
   theirs?: string;
+  // Why the diff couldn't be read, and whether it is being read again.
+  failure?: string;
+  retrying?: boolean;
 }
 
 export const EMPTY_ROW: DiffRowState = {

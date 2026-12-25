@@ -10,10 +10,14 @@ const bridge = vi.hoisted(() => ({
 }));
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
 vi.mock("../../../bridge/commands", () => bridge);
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../components/InteractivePane", () => ({ disposeInteractivePaneSession: vi.fn() }));
 vi.mock("../../notifications/toast", () => ({ toast: toasts }));
+const cancelScheduled = vi.hoisted(() => vi.fn());
+vi.mock("../../sendLater/actions", () => ({ cancelScheduled, scheduleWithUndo: vi.fn() }));
 
 import { makePaneLeaf, makeTerminal, type PaneNode } from "../../paneTree";
+import { useSendLater, type ScheduledPrompt } from "../../store/sendLater";
 import type { ActionInfo, AICLI } from "../../types";
 import { useContinueInAgent } from "./useContinueInAgent";
 
@@ -70,6 +74,17 @@ describe("useContinueInAgent", () => {
     await act(() => continueIn("pty-1", "codex"));
     const reason = (bridge.WriteHandoffMemory.mock.calls[0] as unknown[])[6];
     expect(reason).toMatch(/^Work hit its /);
+  });
+
+  it("no longer continues the tab at its limit's reset, but keeps a prompt written for it", async () => {
+    const forReset = { id: "s1", projectName: "api", historyKey: claudeTab.historyKey ?? "pty-1", kind: "limit", text: "continue" } as ScheduledPrompt;
+    useSendLater.setState({ items: [forReset] });
+    await act(() => continueIn("pty-1", "codex"));
+    expect(cancelScheduled).toHaveBeenCalledWith(forReset);
+    cancelScheduled.mockClear();
+    useSendLater.setState({ items: [{ ...forReset, text: "now run the tests" }] });
+    await act(() => continueIn("pty-1", "codex"));
+    expect(cancelScheduled).not.toHaveBeenCalled();
   });
 
   it("opens nothing when the memory can't be written", async () => {

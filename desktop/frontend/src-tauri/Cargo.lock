@@ -2806,6 +2806,7 @@ dependencies = [
  "gtk",
  "hex",
  "http",
+ "iana-time-zone",
  "if-addrs",
  "ignore",
  "libc",

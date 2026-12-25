@@ -3,17 +3,22 @@
 // card when the login says Always; otherwise the person sees a card here and on
 // their phone with the site and the agent's reason, and allows it, signs in
 // themselves, or denies it. The agent hears only the outcome.
+mod address;
 pub(crate) mod approval;
+mod by_hand;
 mod flow;
+pub(crate) mod missed;
+mod notice;
 pub(crate) mod offer;
 pub(crate) mod peers;
 pub(crate) mod relay;
 pub(crate) mod relay_host;
+mod request;
 
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use approval::{LoginCard, Request, ASKING};
-use relay_host::{CODE_CMD, END_CMD, FILL_CMD};
+use relay_host::{CODE_CMD, COMMIT_CMD, END_CMD, FILL_CMD};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -85,14 +90,13 @@ fn run(
         agent: who.agent,
         project: project.clone(),
         site: site.clone(),
+        address: address::shown(&url),
         url,
         reason: ask.reason.trim().chars().take(REASON_LIMIT).collect(),
         browser: crate::agentbrowser::kind(&project),
         stage: ASKING,
         login: found.as_ref().map(|f| LoginCard::of(f, &site)),
-        note: String::new(),
-        machine: String::new(),
-        sign_in_there: false,
+        ..Request::default()
     };
     if server {
         let owner = crate::session_memory_scope::memory_owner(&project);
@@ -113,7 +117,9 @@ pub(crate) fn serve_peer(
 ) -> Option<Result<Value, String>> {
     match cmd {
         peers::LIST_CMD | peers::ANSWER_CMD => Some(peers::serve(app, cmd, args)),
-        FILL_CMD | CODE_CMD | END_CMD => Some(relay_host::serve(app, device, cmd, args)),
+        FILL_CMD | CODE_CMD | COMMIT_CMD | END_CMD => {
+            Some(relay_host::serve(app, device, cmd, args))
+        }
         _ => None,
     }
 }

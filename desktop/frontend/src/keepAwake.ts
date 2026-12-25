@@ -12,8 +12,9 @@ export const KEEP_AWAKE_HEADS_UP = "keep-awake-heads-up";
 export const PEER_KEEP_AWAKE_HEADS_UP = "peer-keep-awake-heads-up";
 
 export type KeepAwakeMode = "off" | "agents" | "timed" | "always";
-/** A mode, or "extend": more minutes on the end that is coming. */
-export type KeepAwakeChoice = KeepAwakeMode | "extend";
+/** A mode, "extend": more minutes on the end that is coming, or "atLeast":
+ *  awake for this long at least, on top of the mode that is on. */
+export type KeepAwakeChoice = KeepAwakeMode | "extend" | "atLeast";
 /** What +1 h adds. */
 export const EXTRA_MINUTES = 60;
 export type KeepAwakePower = "unsupported" | "idle" | "failed" | "awake" | "battery" | "low";
@@ -45,7 +46,7 @@ export const TIME_PRESETS = [30, 60, 120, 240, 480];
 export const EXTEND_CHOICES = [30, 60, 120];
 const TAIL_CHOICES = [0, 5, 15, 30];
 export const FLOOR_CHOICES = [10, 20, 30, 50];
-const MAX_MINUTES = 99 * 60 + 59;
+export const MAX_MINUTES = 99 * 60 + 59;
 
 const MODES: KeepAwakeMode[] = ["off", "agents", "timed", "always"];
 const POWERS: KeepAwakePower[] = ["unsupported", "idle", "failed", "awake", "battery", "low"];

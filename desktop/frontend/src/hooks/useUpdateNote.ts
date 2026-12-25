@@ -1,45 +1,48 @@
 import { useEffect } from "react";
+import { GetVersion, TakeUpdateNote } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
-import { TakeUpdateNote } from "../../bridge/commands";
-import { plural } from "../projectArchive";
+import { openReleasePage } from "../releasePage";
+import {
+  dropUpdateNote,
+  joinNotes,
+  keepUpdateNote,
+  restartStoppedWork,
+  restartSummary,
+  unreadUpdateNote,
+  type UpdateNote,
+} from "../updateNote";
 
-interface RestartOutcome {
-  kept: number;
-  stopped: number;
-  ended: number;
-  actions: number;
+const TOAST_ID = "lpm-updated";
+
+function tell(note: UpdateNote, stays: boolean) {
+  if (stays) keepUpdateNote(note);
+  toast.success(`lpm updated from ${note.from} to ${note.to}`, {
+    id: TOAST_ID,
+    description: restartSummary(note.restart) || undefined,
+    duration: stays ? Infinity : undefined,
+    action: { label: "What's new", onClick: () => openReleasePage(note.to) },
+    cancel: { label: "Got it", onClick: () => {} },
+    onClose: dropUpdateNote,
+  });
 }
 
-interface UpdateNote {
-  from: string;
-  to: string;
-  restart?: RestartOutcome;
+/** Says which update lpm came back from, and what its restart did to the work
+ *  running then. It closes by itself only after an update someone watched that
+ *  stopped nothing; any other stays until it's read or closed, in this lpm or
+ *  the next. */
+export async function tellUpdateNote(): Promise<void> {
+  const note: (UpdateNote & { unattended?: boolean }) | null = await TakeUpdateNote();
+  const unread = unreadUpdateNote();
+  if (note) {
+    const { from, to, restart } = joinNotes(unread, note);
+    tell({ from, to, restart }, !!unread || !!note.unattended || restartStoppedWork(restart));
+  } else if (unread && unread.to === (await GetVersion())) {
+    tell(unread, true);
+  }
 }
 
-/** "3 agents kept running · 1 agent stopped mid-task"; empty when nothing ran. */
-export function restartSummary(restart: RestartOutcome | undefined): string {
-  if (!restart) return "";
-  return [
-    restart.kept > 0 && `${plural(restart.kept, "agent")} kept running`,
-    restart.stopped > 0 && `${plural(restart.stopped, "agent")} stopped mid-task`,
-    restart.ended > 0 && `${plural(restart.ended, "terminal")} ended`,
-    restart.actions > 0 && `${plural(restart.actions, "action")} stopped`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-// An update restarts lpm, often with nobody watching: the window it comes back
-// to says which one it was, and what the restart did to the work running then.
 export function useUpdateNote() {
   useEffect(() => {
-    TakeUpdateNote().then(
-      (note: UpdateNote | null) => {
-        if (!note) return;
-        const description = restartSummary(note.restart);
-        toast.success(`lpm updated from ${note.from} to ${note.to}`, description ? { description } : undefined);
-      },
-      () => {},
-    );
+    tellUpdateNote().catch(() => {});
   }, []);
 }

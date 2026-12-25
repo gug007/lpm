@@ -13,7 +13,8 @@
 // Each connected machine's projects ride along, so the phone's list can show
 // them in the machine's sidebar slot just as this Mac's sidebar does. A machine
 // marked `relay` can also be opened through this Mac without pairing with it
-// (remote/relay.rs).
+// (remote/relay.rs). One that isn't answering says why, with the step that may
+// bring it back (remote_machines/trouble.rs).
 use crate::peer::PeerEntry;
 use crate::peerclient::{PeerClientHub, PhoneMachine};
 use crate::rt::AppHandle;
@@ -25,6 +26,8 @@ use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::Manager;
+
+mod trouble;
 
 /// How long a list waits on one machine. One that stopped answering would
 /// otherwise hold back every machine's news, and blank its own section.
@@ -75,6 +78,14 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
                 let _ = out.try_send(pair_reply(&hub, &slug).to_string());
             });
         }
+        "machineStep" => {
+            let (app, v) = (app.clone(), v.clone());
+            std::thread::spawn(move || {
+                trouble::take_step(&hub, &v);
+                // One that changed nothing still ends the phone's wait for it.
+                notify_changed(&app);
+            });
+        }
         _ => {}
     }
 }
@@ -98,6 +109,7 @@ pub(crate) fn notify_changed(app: &AppHandle) {
 
 fn machines_frame(hub: &PeerClientHub) -> Value {
     let machines = hub.phone_machines();
+    let rows = hub.peers_state();
     let slugs: Vec<Option<&str>> = machines
         .iter()
         .map(|m| m.connected.then_some(m.entry.slug.as_str()))
@@ -107,6 +119,12 @@ fn machines_frame(hub: &PeerClientHub) -> Value {
         .zip(sidebar_projects(hub, &slugs, PROJECTS_TIMEOUT))
         .map(|(m, projects)| {
             let mut v = machine_json(m);
+            let row = rows
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["slug"] == json!(m.entry.slug)));
+            if let Some(trouble) = row.and_then(trouble::of) {
+                v["trouble"] = trouble;
+            }
             if let Some(mut projects) = projects {
                 projects.iter_mut().for_each(name_agents);
                 v["projects"] = Value::Array(projects);

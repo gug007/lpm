@@ -47,6 +47,20 @@ class MemoryFormatTest {
     }
 
     @Test
+    fun `continuing names the session the way its agent reads it`() {
+        val rest = " checkout The work so far is saved in /m/checkout.md. " +
+            "Read it, then continue from its Current state and newest timeline entry."
+        assertEquals(
+            "/lpm-memory$rest",
+            memoryContinuePrompt("claude", "checkout", "/m/checkout.md")
+        )
+        assertEquals(
+            "\$lpm-memory$rest",
+            memoryContinuePrompt("codex", "checkout", "/m/checkout.md")
+        )
+    }
+
+    @Test
     fun `relative times read like iOS's named presentation`() {
         val now = Instant.parse("2026-10-15T12:00:00Z")
         fun ago(seconds: Long) =

@@ -6,13 +6,13 @@
 // then Services/Hide/Quit.
 // Edit + Window submenus give copy/paste and window management. Menu clicks
 // show the main window and emit the events the frontend already listens for
-// (menu-open-settings / menu-open-feedback). Dock menu + traffic-light
+// (menu-open-settings / menu-open-feedback / menu-check-updates). Dock menu + traffic-light
 // repositioning (objc2-only, cosmetic/niche) are intentionally not ported.
 use crate::rt::AppHandle;
 use tauri::menu::MenuEvent;
 #[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadataBuilder, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 const ID_SETTINGS: &str = "lpm-menu-settings";
 const ID_FEEDBACK: &str = "lpm-menu-feedback";
@@ -144,21 +144,8 @@ pub fn handle_event(app: &AppHandle, event: MenuEvent) {
         ID_BIGGER => size_step(app, 1),
         ID_SMALLER => size_step(app, -1),
         ID_ACTUAL_SIZE => size_step(app, 0),
-        ID_CHECK_UPDATES => {
-            show_main(app);
-            let app2 = app.clone();
-            std::thread::spawn(move || {
-                let _ = crate::updates::check_and_emit(&app2);
-            });
-        }
+        ID_CHECK_UPDATES => show_and_emit(app, "menu-check-updates"),
         _ => {}
-    }
-}
-
-fn show_main(app: &AppHandle) {
-    if let Some(win) = app.get_window("main") {
-        let _ = win.show();
-        let _ = win.set_focus();
     }
 }
 
@@ -168,6 +155,6 @@ fn size_step(app: &AppHandle, step: i32) {
 }
 
 fn show_and_emit(app: &AppHandle, event: &str) {
-    show_main(app);
+    crate::lifecycle::show_main(app);
     let _ = app.emit(event, ());
 }

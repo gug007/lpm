@@ -14,6 +14,8 @@ import { PeerAboutSection } from "./PeerAboutSection";
 import { PrivacySection } from "./PrivacySection";
 import { SegmentButton } from "./SegmentButton";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
+import { TerminalThemeFit } from "./TerminalThemeFit";
+import { useMachineWords } from "./useMachineWords";
 
 const THEMES = [
   { theme: "light", label: "Light", Icon: Sun },
@@ -24,12 +26,16 @@ const THEMES = [
 export function GeneralPane() {
   const { machine, settings, update } = useSettingsTarget();
   const shows = useRowReach();
+  const names = useMachineWords();
 
   return (
     <>
       {shows("general.theme") && (
         <SettingsSection title="Look and feel">
-          <SettingsRow {...rowProps("general.theme")}>
+          <SettingsRow
+            {...rowProps("general.theme", { names })}
+            below={<TerminalThemeFit settings={settings} update={update} />}
+          >
             <div className="flex rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-0.5">
               {THEMES.map(({ theme, label, Icon }) => (
                 <SegmentButton

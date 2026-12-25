@@ -36,13 +36,14 @@ struct ConversationAskCard: View {
         return AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
                      header: AnyView(ConversationAskHeader(agent: name, asking: true, since: agent.since, open: open)),
                      title: title,
-                     counts: ConversationAsk.counts(loaded), clampDetails: false,
+                     counts: ConversationAsk.counts(loaded),
                      step: parts.isEmpty ? nil : AnyView(
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                                 ConversationPartView(part: part, ext: ext)
                             }
                         }),
+                     stepFolded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1) },
                      onPicked: { option in
                          guard dialog.ends(option) else { return }
                          if option.chat || dialog.tabs != nil || (!option.input && option.refuses) {

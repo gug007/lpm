@@ -27,8 +27,14 @@ import kotlinx.coroutines.launch
 data class McpToast(
     val text: String,
     val failed: Boolean = false,
+    /** A line under [text] that says more. */
+    val detail: String? = null,
+    val action: McpToastAction? = null,
     val id: Long = nextToastId.getAndIncrement()
 )
+
+/** A toast's button. */
+class McpToastAction(val label: String, val run: () -> Unit)
 
 private val nextToastId = AtomicLong(1)
 
@@ -130,6 +136,14 @@ class McpServersStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** The list read again now, or null when it can't be. */
+    suspend fun reread(project: String): McpServerList? {
+        val outcome = request { c, reqId -> c.mcpServers(project, reqId) }
+        val servers = (outcome as? McpOutcome.Done)?.reply?.servers ?: return null
+        mutable.update { it.copy(lists = it.lists + (project to servers)) }
+        return servers
+    }
+
     /** One server as its edit screen shows it, or the sentence saying why not. */
     suspend fun form(project: String, key: String): McpOutcome<McpServerForm> =
         when (val outcome = request { c, reqId -> c.mcpServer(project, key, reqId) }) {
@@ -154,8 +168,10 @@ class McpServersStore(private val session: MacSession) : SessionStore {
     ): McpOutcome<Unit> =
         change(project) { c, reqId -> c.mcpServerEnabled(project, row.key, on, agent, reqId) }
 
-    fun show(text: String, failed: Boolean = false) {
-        mutable.update { it.copy(toast = McpToast(text, failed)) }
+    fun show(text: String, failed: Boolean = false) = show(McpToast(text, failed))
+
+    fun show(toast: McpToast) {
+        mutable.update { it.copy(toast = toast) }
     }
 
     fun dismiss(id: Long) {
@@ -205,6 +221,13 @@ class McpServersStore(private val session: MacSession) : SessionStore {
         /** The Mac's answer to a save made with a form read before its file changed. */
         const val CHANGED_ELSEWHERE =
             "It changed in its file since you opened it, so nothing was saved. Here it is as it is now."
+
+        /** The same to someone with changes in the form, which stay. */
+        const val EDIT_KEPT = "It changed in its file since you opened it, so nothing was saved. " +
+            "Your edit is still here: save again to replace what's there now."
+        const val EDIT_KEPT_GONE =
+            "It was removed from its file since you opened it, so nothing was saved. " +
+                "Your edit is still here: save again to add it back."
         private const val GONE = "That server isn't there any more."
         private const val TIMEOUT_MS = 30_000L
 

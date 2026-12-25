@@ -29,6 +29,9 @@ fun EntryProviderScope<NavKey>.filesEntries(navigator: Navigator) {
             },
             onOpenChanges = { path ->
                 navigator.navigate(GitReviewKey(key.project, key.session, focus = path))
+            },
+            onOpenFolder = { path ->
+                navigator.navigate(ProjectFilesKey(key.project, path, key.session))
             }
         )
     }

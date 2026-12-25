@@ -3,6 +3,7 @@ import { BrowserOpenURL } from "../../bridge/runtime";
 import { SetupStep as Step } from "./SetupStep";
 import { TelegramTokenPaste } from "./TelegramTokenPaste";
 import { TelegramChatList } from "./TelegramChatList";
+import { TelegramDisconnectDialog } from "./TelegramDisconnectDialog";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { useTelegramLink } from "../hooks/useTelegramLink";
 import { splitSendTo } from "../sendTo";
@@ -17,6 +18,7 @@ const PRIMARY =
 // chat later is Telegram's own "add to group / channel" picker.
 export function TelegramConnectSteps({ intent, host, onAdded }: ConnectorProps) {
   const [fresh, setFresh] = useState<string[]>([]);
+  const [replacing, setReplacing] = useState(false);
   const link = useTelegramLink({
     host,
     watch: intent === "add",
@@ -58,12 +60,25 @@ export function TelegramConnectSteps({ intent, host, onAdded }: ConnectorProps) 
           <p className="text-[12.5px] text-[var(--text-muted)]">
             Using {bot}.{" "}
             <button
-              onClick={link.disconnect}
+              onClick={() => setReplacing(true)}
               disabled={busy}
               className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               Use another bot
             </button>
+            {replacing && (
+              <TelegramDisconnectDialog
+                host={host}
+                bot={bot}
+                chats={status?.chats.length ?? 0}
+                zIndexClassName="z-[70]"
+                onCancel={() => setReplacing(false)}
+                onConfirm={() => {
+                  setReplacing(false);
+                  void link.disconnect();
+                }}
+              />
+            )}
           </p>
         ) : (
           <>

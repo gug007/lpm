@@ -5,6 +5,7 @@ import Foundation
 extension GitExtrasStore {
     var canReadIssues: Bool { has(LpmClient.gitIssuesFeature) }
     var canStartFromIssue: Bool { canReadIssues && has(LpmClient.startFromIssueFeature) }
+    var canPickStart: Bool { has(LpmClient.worktreeFromFeature) }
 
     /// Asks again at most once a minute; the Mac keeps its own answer for two.
     func loadIssues(_ project: String) {

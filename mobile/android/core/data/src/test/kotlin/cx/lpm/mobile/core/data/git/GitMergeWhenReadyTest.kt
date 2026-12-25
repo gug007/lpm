@@ -140,11 +140,17 @@ class GitMergeWhenReadyTest {
         val gitBefore = socket.sentOf("git").size
         val checksBefore = socket.sentOf("gitChecks").size
 
-        socket.receive(watchFrame("merged"))
+        socket.receive(watchFrame("merged", ""","base":"develop""""))
         testScheduler.runCurrent()
         assertNull(store.watch())
         assertEquals(
-            MergedPullRequest(42, "Two-step checkout flow", deletedBranch = true),
+            MergedPullRequest(
+                42,
+                "Two-step checkout flow",
+                deletedBranch = true,
+                branch = "feat/x",
+                base = "develop"
+            ),
             store.state.value.merged["storefront"]
         )
         assertEquals(checksBefore + 1, socket.sentOf("gitChecks").size)

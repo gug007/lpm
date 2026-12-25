@@ -75,7 +75,8 @@ function keyLabel(key: string): string {
 export function formatShortcut(s: KeyboardShortcut, mac: boolean = isMac): string {
   if (!mac) return chordLabel(s, false);
   const parts: string[] = [];
-  if (s.meta) parts.push("⌘");
+  // macOS keeps ⌘⇥ to itself, so a chord on Tab is only ever pressed with ⌃.
+  if (s.meta) parts.push(s.key.toLowerCase() === "tab" ? "⌃" : "⌘");
   if (s.alt) parts.push("⌥");
   if (s.shift) parts.push("⇧");
   parts.push(keyLabel(s.key));
@@ -99,6 +100,9 @@ const RESERVED_SHARED = [
   "cmd+shift+b",
   // CommandPaletteHost.tsx — the palette
   "cmd+k",
+  // useTabSwitcher.ts — the recent tabs, on Ctrl everywhere
+  "cmd+tab",
+  "cmd+shift+tab",
   // TerminalView.tsx — tabs, panes, search, composer, utility tabs, zoom, an
   // agent tab's terminal or conversation
   "cmd+shift+y",

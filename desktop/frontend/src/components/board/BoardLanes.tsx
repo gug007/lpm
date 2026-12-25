@@ -27,6 +27,12 @@ import { BoardTodoCard } from "./BoardTodoCard";
 /** Under a lane's heading, between its cards and under its last one. */
 const GAP = 8;
 
+// The lane's ring while something is dragged (BoardLaneBack), over its heading.
+const HEAD_RING = {
+  here: "shadow-[inset_1px_0_0_var(--text-muted),inset_-1px_0_0_var(--text-muted),inset_0_1px_0_var(--text-muted)]",
+  over: "shadow-[inset_2px_0_0_var(--accent-blue),inset_-2px_0_0_var(--accent-blue),inset_0_2px_0_var(--accent-blue)]",
+};
+
 // Both as minmax, so a lane's width eases between the two.
 const OPEN = "minmax(176px, 1fr)";
 const FOLDED = "minmax(36px, 0fr)";
@@ -114,10 +120,12 @@ export function BoardLanes({ lanes, upNext, labelOf, view, scroller }: BoardLane
     };
     return [
       <BoardLaneBack key={`lane:${lane}`} lane={lane} at={at} drop={drop} />,
+      // Stays at the top as the cards go under it, a pixel past the edge so none
+      // shows through where the two don't meet on a whole pixel.
       <h3
         key={`head:${lane}`}
         {...stacked(`head:${lane}`)}
-        className="@container/lane flex min-w-0 items-center gap-1.5 pl-3 pr-1.5 pt-2.5 text-[12px] font-medium text-[var(--text-secondary)]"
+        className={`@container/lane sticky -top-px z-20 flex min-w-0 items-center gap-1.5 rounded-t-xl border-b border-[var(--border)] bg-[var(--bg-sidebar)] pb-2 pl-3 pr-1.5 pt-2.5 text-[12px] font-medium text-[var(--text-secondary)] ${drop ? HEAD_RING[drop] : ""}`}
       >
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: look.tone }} aria-hidden />
         <span className="truncate">{look.label}</span>

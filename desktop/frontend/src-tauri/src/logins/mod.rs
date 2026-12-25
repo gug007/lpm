@@ -38,6 +38,8 @@ pub const SITES_KEY: KeyItem = KeyItem {
     synced: false,
 };
 
+const NO_ADDRESS: &str = "Name the site by its address, such as console.acme.dev.";
+
 const SHARED: &str = ".shared";
 const EVERYONE: &str = "*";
 
@@ -288,7 +290,7 @@ pub fn save(project: &str, new: NewLogin) -> Result<Login, String> {
     }
     let site = new.site.trim().to_ascii_lowercase();
     if site.is_empty() || site.contains(['/', ' ']) {
-        return Err("name the site by its address, such as console.acme.dev".into());
+        return Err(NO_ADDRESS.into());
     }
     let keeps_secret = new.rule != Rule::Myself;
     if keeps_secret && new.password.is_empty() {

@@ -1,16 +1,25 @@
+import type { NearbyMac } from "../../peer/nearbyMacs";
 import type { PeerHostDevice } from "../../peer/usePeerState";
 import { MachineRowShell } from "./MachineRowShell";
 import { AgentsBothLine } from "./AgentsBothLine";
+import { DeviceStatus } from "./DeviceStatus";
 import { RowLink } from "./RowLink";
 import { RowLinks } from "./RowLinks";
+import { NearbyAction } from "./NearbyAction";
+import { NearbyStatus } from "./NearbyStatus";
 import { MACHINE as M } from "../../machineWords";
 
-// A computer that opens this one, which this one doesn't open (yet).
+// A computer that opens this one, which this one doesn't open (yet). One that is
+// also on this network can be asked for the other direction right here.
 export function DeviceMachineRow({
   device,
   open,
   onToggle,
   hostEnabled,
+  nearby,
+  askingName,
+  onConnect,
+  onCancelRequest,
   onRemoveAccess,
   onPasteInvite,
 }: {
@@ -18,21 +27,33 @@ export function DeviceMachineRow({
   open: boolean;
   onToggle: () => void;
   hostEnabled: boolean;
+  nearby?: NearbyMac;
+  // Who is being asked to connect now; empty when nobody is.
+  askingName: string;
+  onConnect: (mac: NearbyMac) => void;
+  onCancelRequest: () => void;
   onRemoveAccess: (device: PeerHostDevice) => void;
   onPasteInvite: () => void;
 }) {
-  const name = device.name || M.Noun;
+  const name = device.name || nearby?.name || M.Noun;
+  const connected = !!device.connected;
+  const idle = <DeviceStatus hostEnabled={hostEnabled} connected={connected} nearby={!!nearby?.seen} />;
 
   return (
     <MachineRowShell
       name={name}
-      live={false}
-      status={
-        <p className="truncate text-[11px] text-[var(--text-muted)]">
-          {hostEnabled
-            ? `Can open ${M.thisMachine}'s projects from over there`
-            : `Can open ${M.thisMachine} once Allow control is on`}
-        </p>
+      live={connected}
+      status={nearby ? <NearbyStatus mac={nearby} name={name} idle={idle} /> : idle}
+      action={
+        nearby && (
+          <NearbyAction
+            mac={nearby}
+            name={name}
+            askingName={askingName}
+            onConnect={() => onConnect(nearby)}
+            onCancel={onCancelRequest}
+          />
+        )
       }
       open={open}
       onToggle={onToggle}

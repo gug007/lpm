@@ -9,6 +9,13 @@ const commands = vi.hoisted(() => ({
   GitAmendCommit: vi.fn(),
   GitCommitChecked: vi.fn(),
   GitPush: vi.fn(),
+  GitDiscardFiles: vi.fn(),
+}));
+const tree = vi.hoisted(() => ({
+  props: {} as {
+    onDiscardFile: (path: string) => void;
+    onDiscardFolder: (folder: { name: string; paths: string[] }) => void;
+  },
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), loading: vi.fn() }));
 
@@ -42,7 +49,10 @@ vi.mock("../hooks/useSelectedLineCounts", () => ({
   useSelectedLineCounts: () => ({ selected: null, byPath: new Map() }),
 }));
 vi.mock("./ChangedFilesTree", () => ({
-  ChangedFilesTree: () => null,
+  ChangedFilesTree: (props: typeof tree.props) => {
+    tree.props = props;
+    return null;
+  },
   TriStateCheckbox: () => null,
   checkState: () => "all",
 }));
@@ -103,9 +113,14 @@ describe("Commit and Push", () => {
     await commitAndPush();
 
     expect(commands.GitCommitChecked).toHaveBeenCalledWith("/blog", "Update readme", ["README.md"], null, false);
-    expect(toast.error).toHaveBeenCalledWith("Committed, but not pushed", {
-      description: "fatal: 'origin' does not appear to be a git repository",
-    });
+    expect(toast.error).toHaveBeenCalledWith(
+      "Committed, but not pushed",
+      expect.objectContaining({
+        description: "'origin' does not appear to be a git repository",
+        details: "fatal: 'origin' does not appear to be a git repository",
+        retry: expect.any(Function),
+      }),
+    );
     expect(onCommitted).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
@@ -163,5 +178,38 @@ describe("Amend last commit", () => {
     await settle();
 
     expect(commands.GitCommitChecked).toHaveBeenCalledWith("/blog", "Fix A", ["README.md"], "a".repeat(40), false);
+  });
+});
+
+describe("Discard", () => {
+  beforeEach(async () => {
+    commands.GitChangedFiles.mockResolvedValue([
+      { path: "src/lib/billing.ts", status: "modified", staged: false },
+      { path: "src/lib/stripe.ts", status: "untracked", staged: false },
+    ]);
+    commands.GitDiscardFiles.mockResolvedValue("");
+    await act(async () => {
+      root.render(
+        <CommitModal open projectName="blog" projectPath="/blog" onClose={onClose} onCommitted={onCommitted} />,
+      );
+    });
+    await settle();
+  });
+
+  it("says a new file will be deleted, before and after", async () => {
+    act(() => tree.props.onDiscardFile("src/lib/stripe.ts"));
+    expect(document.body.textContent).toContain("Delete stripe.ts?");
+    expect(document.body.textContent).toContain("src/lib/stripe.ts is a new file, so discarding it deletes it.");
+    await act(async () => button("Delete file").click());
+    await settle();
+
+    expect(commands.GitDiscardFiles).toHaveBeenCalledWith("/blog", ["src/lib/stripe.ts"]);
+    expect(toast.success).toHaveBeenCalledWith("Deleted src/lib/stripe.ts");
+  });
+
+  it("counts a folder's new files", () => {
+    act(() => tree.props.onDiscardFolder({ name: "src/lib", paths: ["src/lib/billing.ts", "src/lib/stripe.ts"] }));
+    expect(document.body.textContent).toContain("1 of them is new and will be deleted.");
+    expect(button("Discard")).toBeTruthy();
   });
 });

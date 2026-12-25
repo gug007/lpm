@@ -12,6 +12,8 @@ struct BarTitle<Top: View>: View {
     let axis: CGFloat?
     /// What a tap on the title lists, which a chevron after the name says.
     var menu: BarTitleMenu?
+    /// The server of an SSH project, said beside its name.
+    var sshHost: String?
     @ViewBuilder let top: Top
 
     var body: some View {
@@ -44,9 +46,14 @@ struct BarTitle<Top: View>: View {
             ZStack { top }
                 .frame(height: BarTitleLine.height)
             HStack(spacing: 3) {
-                Text(name)
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
+                if let sshHost {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) { nameText; SshBadge(host: sshHost) }
+                        HStack(spacing: 5) { nameText; SshBadge(host: sshHost, showsHost: false).fixedSize() }
+                    }
+                } else {
+                    nameText
+                }
                 if menu != nil {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9, weight: .bold))
@@ -59,6 +66,12 @@ struct BarTitle<Top: View>: View {
                 .frame(height: BarTitleLine.height)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var nameText: some View {
+        Text(name)
+            .font(.system(size: 15, weight: .semibold))
+            .lineLimit(1)
     }
 }
 

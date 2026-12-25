@@ -37,11 +37,12 @@ class DemoTalkTest {
         assertEquals("1 running. storefront: web, api.", running.string("say"))
 
         val agents = demo.plan("Is the agent done").sub("answer")
-        assertEquals("5 agent tabs open.", agents.string("title"))
+        assertEquals("6 agent tabs open.", agents.string("title"))
         assertEquals(
             listOf(
                 "Rate limiting · api-gateway",
                 "Fix flaky snapshot test · design-system",
+                "Dark theme tokens · design-system",
                 "Dark mode for settings · mobile-app",
                 "Remove unused deps · mobile-app",
                 "Claude · storefront"

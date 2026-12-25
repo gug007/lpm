@@ -22,13 +22,32 @@ extension AppModel {
         guard let mac = activeRecord else { return }
         link.wakeSentAt = Date()
         guard !demoMode else { return }
+        sendWake(to: mac)
+        retryWhileWaking(mac.localId)
+    }
+
+    /// The same for a saved machine the projects list keeps its own connection to,
+    /// followed by `section` of that list.
+    func wakeSavedMac(_ mac: MacRecord, section: String) {
+        sendWake(to: mac)
+        let id = mac.localId
+        awayComputers.start(.waking, on: section, following: Task { @MainActor [weak self] in
+            for _ in 0..<Self.wakeRetries {
+                self?.machineFeeds.redial(id)
+                try? await Task.sleep(nanoseconds: Self.wakeRetryGap)
+                guard !Task.isCancelled else { return }
+            }
+            self?.awayComputers.start(.didntWake, on: section)
+        })
+    }
+
+    private func sendWake(to mac: MacRecord) {
         let targets = mac.wake ?? []
         if mac.via == nil {
             let home = mac.hosts.filter { AddressKind.of($0) == .home }
             MacWaker.wake(targets: targets, homeHosts: home, port: mac.port)
         }
         if !targets.isEmpty { askOthersToWake(mac, targets: targets) }
-        retryWhileWaking(mac.localId)
     }
 
     private func askOthersToWake(_ mac: MacRecord, targets: [WakeTarget]) {

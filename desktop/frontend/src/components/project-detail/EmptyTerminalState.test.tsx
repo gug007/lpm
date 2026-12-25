@@ -200,6 +200,41 @@ describe("EmptyTerminalState", () => {
     act(() => root.unmount());
   });
 
+  it("has no field for an action that can't take a prompt, and brings the text back for one that can", () => {
+    const onRunAction = vi.fn();
+    const action = (name: string, label: string, cmd: string) =>
+      ({ name, label, cmd, confirm: false, display: "header", type: "terminal" }) as ActionInfo;
+    const actions = [
+      action("fix", "Fix", "claude"),
+      action("sum", "Sum up", `git log | claude -p "Sum this up"`),
+    ];
+    const field = () => container.querySelector<HTMLElement>('[role="textbox"]');
+    const typed = (text: string) =>
+      act(() => {
+        field()!.textContent = text;
+        field()!.dispatchEvent(new InputEvent("input", { bubbles: true }));
+      });
+    const { container, root } = render([], { actions, onRunAction });
+    act(() => tab(container, "Fix").click());
+    typed("Fix the login loop");
+    act(() => tab(container, "Sum up").click());
+    expect(field()).toBeNull();
+    expect(container.textContent).toContain("Sum up can't take a prompt, so it starts as it is.");
+    act(() => button(container, "Start Sum up").click());
+    expect(onRunAction).toHaveBeenCalledWith(actions[1], { prompt: undefined });
+
+    act(() => tab(container, "Fix").click());
+    expect(field()?.textContent).toBe("Fix the login loop");
+    typed("");
+    act(() => tab(container, "Terminal").click());
+    typed("check the logs");
+    act(() => tab(container, "Sum up").click());
+    act(() => tab(container, "Fix").click());
+    expect(field()?.textContent).toBe("check the logs");
+    typed("");
+    act(() => root.unmount());
+  });
+
   it("picks from a split button's menu and runs the item in the group's color", () => {
     const onRunAction = vi.fn();
     const child = (name: string, label: string) =>

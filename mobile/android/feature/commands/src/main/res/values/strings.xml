@@ -5,7 +5,7 @@
     <string name="ok">OK</string>
     <string name="done">Done</string>
     <string name="delete">Delete</string>
-    <string name="try_again">Try Again</string>
+    <string name="commands_try_again">Try again</string>
 
     <!-- CommandsScreen -->
     <string name="commands_title">Skills</string>
@@ -25,7 +25,7 @@
     <string name="commands_delete_folder_title">Delete the %1$s folder?</string>
     <string name="commands_delete_folder_message">What\'s inside moves up a level.</string>
     <string name="commands_change_failed">Couldn\'t change skills</string>
-    <string name="commands_load_failed">Couldn\'t load skills</string>
+    <string name="commands_read_failed">Couldn\'t read the skills</string>
     <string name="commands_other_skills">Other skills</string>
     <string name="commands_other_works_in">Works in</string>
     <string name="commands_other_works">Works</string>
@@ -64,6 +64,12 @@
     <string name="command_editor_convert">Convert to other skill</string>
     <string name="command_editor_delete_title">Delete /%1$s?</string>
     <string name="command_editor_delete_message">Its file is deleted.</string>
+    <string name="command_editor_noun">skill</string>
+    <string name="command_issue_no_name">Give it a name.</string>
+    <string name="command_issue_name_chars">Lowercase letters, numbers and single hyphens.</string>
+    <string name="command_issue_no_prompt">Write the prompt.</string>
+    <string name="command_issue_taken">/%1$s already exists in the %2$s folder.</string>
+    <string name="command_issue_taken_no_folder">/%1$s already exists in No folder.</string>
 
     <!-- CommandVariablesHint: %1$s and the like are monospaced tokens. -->
     <string name="command_hint_none">Add %1$s to ask for a value when it runs; %2$s, %3$s and %4$s, the skill\'s folder, fill themselves in.</string>
@@ -94,6 +100,11 @@
     <string name="mcp_off_everywhere_toast">%1$s is off in every project. Restart agents to pick it up.</string>
     <string name="mcp_on_here_toast">%1$s is on in this project. Restart agents to pick it up.</string>
     <string name="mcp_off_here_toast">%1$s is off in this project. Restart agents to pick it up.</string>
+    <string name="mcp_on_agent_toast">%1$s is on in %2$s in every project. Restart agents to pick it up.</string>
+    <string name="mcp_off_agent_toast">%1$s is off in %2$s in every project. Restart agents to pick it up.</string>
+    <string name="mcp_off_in_here_toast">%1$s is off in %2$s here.</string>
+    <string name="mcp_still_uses">%1$s still uses it in every project. Restart agents to pick it up.</string>
+    <string name="mcp_turn_off_too">Turn off in %1$s too</string>
     <string name="mcp_copied">Copied JSON</string>
     <string name="mcp_removed">Removed %1$s.</string>
 
@@ -128,18 +139,17 @@
     <string name="mcp_remove">Remove</string>
 
     <!-- McpConfirm -->
-    <string name="mcp_discard_title">Discard your changes?</string>
-    <string name="mcp_discard_body">The server you\'re editing has changes that aren\'t saved.</string>
-    <string name="mcp_discard">Discard</string>
+    <string name="mcp_server_noun">server</string>
     <string name="mcp_remove_title">Remove %1$s?</string>
-    <string name="mcp_remove_body_one">It\'s taken out of its file. Agents already running keep it until they restart.</string>
-    <string name="mcp_remove_body_many" tools:ignore="PluralsCandidate">It\'s taken out of the %1$d files it\'s in. Agents already running keep it until they restart.</string>
+    <string name="mcp_remove_everywhere_title">Remove %1$s from every project?</string>
+    <string name="mcp_remove_body">It\'s taken out of %1$s, with any keys written there. Agents already running keep it until they restart.</string>
     <string name="mcp_secret_title">Save a secret in the project\'s files?</string>
     <string name="mcp_secret_body">%1$s will be written as plain text in the project\'s files, which are usually committed and shared. Use From your shell ($) to keep it out, or switch on Just for me.</string>
     <string name="mcp_save_anyway">Save anyway</string>
 
     <!-- McpServerFormScreen -->
     <string name="mcp_form_new_title">New MCP server</string>
+    <string name="mcp_note_differs">%1$s Saving here changes it there too.</string>
     <string name="mcp_paste_json">Paste JSON</string>
     <string name="mcp_remove_server">Remove server</string>
     <string name="mcp_save">Save</string>

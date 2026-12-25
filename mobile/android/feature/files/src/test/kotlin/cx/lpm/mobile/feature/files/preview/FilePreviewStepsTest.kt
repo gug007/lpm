@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -131,6 +132,33 @@ class FilePreviewStepsTest {
         assertTrue(vm.uiState.value.phase is FileFetch.Phase.Ready)
         assertNull(vm.uiState.value.steps?.next)
     }
+
+    @Test
+    fun `a missing file is found by name where files are listed, and opens in its place`() =
+        runTest {
+            fun gone(features: List<String>): Pair<Mac, FilePreviewViewModel> {
+                val mac = mac(features)
+                val vm = preview(mac, "src/a.ts", line = 12)
+                val asked = mac.socket.sentOf("fileChunk").single().string("reqId")
+                mac.socket.receive(
+                    """{"t":"fileChunk","reqId":"$asked","ok":false,"missing":true,""" +
+                        """"error":"No such file"}"""
+                )
+                testScheduler.runCurrent()
+                assertTrue(vm.uiState.value.missing)
+                return mac to vm
+            }
+            assertFalse(gone(emptyList()).second.uiState.value.canFind)
+
+            screens.clear()
+            val (mac, vm) = gone(listOf(LpmClient.LIST_DIR_FEATURE))
+            assertTrue(vm.uiState.value.canFind)
+            vm.open("lib/a.ts")
+            testScheduler.runCurrent()
+            assertEquals("lib/a.ts", mac.socket.sentOf("fileChunk").last().string("path"))
+            assertFalse(vm.uiState.value.missing)
+            assertEquals(0, vm.uiState.value.line)
+        }
 
     @Test
     fun `a Mac that can't list folders offers no steps`() = runTest {

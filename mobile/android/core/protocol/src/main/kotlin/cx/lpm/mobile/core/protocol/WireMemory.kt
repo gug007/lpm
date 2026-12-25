@@ -30,6 +30,12 @@ sealed interface WireMemory {
         put("name", name)
     }
 
+    /** Only when `features` has "memorySearch". */
+    fun memorySearch(project: String, query: String): String = frame("memorySearch") {
+        put("project", project)
+        put("query", query)
+    }
+
     /**
      * Turn a typed title into a session slug the Mac accepts as a filename
      * (`^[a-z0-9][a-z0-9-]{0,63}$`), matching the desktop Memory pane. Returns "" for

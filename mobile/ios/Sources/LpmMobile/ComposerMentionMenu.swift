@@ -91,9 +91,7 @@ struct ComposerMentionMenu: View {
                 HStack(spacing: 10) {
                     Image(systemName: e.dir ? "folder" : "doc.text")
                         .font(.system(size: 13)).foregroundStyle(.secondary).frame(width: 18)
-                    Text(e.path)
-                        .font(.system(size: 14, design: .monospaced))
-                        .foregroundStyle(.primary).lineLimit(1).truncationMode(.head)
+                    MentionPathName(path: e.path)
                     Spacer(minLength: 8)
                     if e.changed {
                         Text("changed").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)

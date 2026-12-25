@@ -188,6 +188,11 @@ function StartStopGroup({
           runningServiceNames={runningServiceNames}
           exited={exited}
           onRestart={onRestart}
+          onStop={() => {
+            onToggleProfileMenu();
+            onStop();
+          }}
+          onClose={onToggleProfileMenu}
           onPickProfile={onPickProfile}
           onToggleService={onToggleService}
           onAddService={onAddService}

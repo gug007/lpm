@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.mac.signin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,10 +54,12 @@ internal fun SignInCodeEntry(
     var code by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val trimmed = code.trim()
+    val refused = request.refusedCodes > 0 && request.note.isNotEmpty()
     val ready = trimmed.isNotEmpty() && !busy
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (refused) SignInWarning(request.note)
         Text(
             stringResource(R.string.signin_code_note, request.site, request.waiter, macName),
             style = type.footnote,
@@ -79,6 +82,13 @@ internal fun SignInCodeEntry(
                 .focusRequester(focus)
                 .semantics { contentType = ContentType.SmsOtpCode }
                 .background(colors.secondarySystemBackground, RoundedCornerShape(10.dp))
+                .then(
+                    if (refused) {
+                        Modifier.border(1.dp, colors.orange, RoundedCornerShape(10.dp))
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(12.dp)
         )
         ProminentButton(

@@ -6,13 +6,34 @@ struct CommitDraft: Equatable {
     var message = ""
     private(set) var deselected: Set<String> = []
     private(set) var picks: [String: CommitPick] = [:]
-    var drafted: String?
+    private(set) var drafted: String?
+    /// The message the Mac's took the place of, to put it back.
+    private var typed: String?
     /// Files that changed under their ticks, so that one had no change to go to.
     private var moved: Set<String> = []
 
     var isEmpty: Bool {
         message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && deselected.isEmpty
             && !picks.values.contains(where: \.leavesSome)
+    }
+
+    /// The message the Mac wrote goes in the box. One it wrote before, left as it was,
+    /// isn't worth keeping: the typed one before it still is.
+    mutating func take(_ written: String) {
+        if message != drafted { typed = message }
+        message = written
+        drafted = written
+    }
+
+    /// The typed message the Mac's replaced; nil once that one is edited.
+    var replaced: String? {
+        guard let typed, message == drafted, typed != message,
+              !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return typed
+    }
+
+    mutating func putBack() {
+        if let replaced { message = replaced }
     }
 
     func includes(_ path: String) -> Bool { !deselected.contains(path) }
@@ -60,9 +81,8 @@ struct CommitDraft: Equatable {
     /// "billing.ts changed. Check which of its changes are ticked."
     func movedNotice(_ files: [GitFile]) -> String? {
         let paths = files.map(\.path).filter(moved.contains)
-        guard let last = paths.last else { return nil }
-        let named = paths.count > 1 ? paths.dropLast().joined(separator: ", ") + " and " + last : last
-        return "\(named) changed. Check which of \(paths.count > 1 ? "their" : "its") changes are ticked."
+        guard !paths.isEmpty else { return nil }
+        return "\(joinedWords(paths)) changed. Check which of \(paths.count > 1 ? "their" : "its") changes are ticked."
     }
 
     /// What goes in of the project's changed files: these whole, and the ticked

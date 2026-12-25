@@ -101,7 +101,6 @@ internal fun ConversationAskCard(
         },
         title = title,
         counts = ConversationAsk.counts(loaded),
-        clampDetails = false,
         step = if (parts.isEmpty()) {
             null
         } else {
@@ -110,6 +109,7 @@ internal fun ConversationAskCard(
                     parts.forEach { ConversationPartView(it, ext) }
                 }
             }
-        }
+        },
+        stepFolded = parts.sumOf(::foldedAway)
     )
 }

@@ -10,7 +10,7 @@
 //!    hasn't hit one, staying on the current account unless another has
 //!    `KEEP_MARGIN` points more room.
 //! 3. Every usable account stopped: the one that resets first.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub const SWITCH_AT: f64 = 90.0;
 /// How much more room another near-limit account needs before new sessions
@@ -38,10 +38,12 @@ pub struct Member {
     pub weekly: Option<Window>,
     /// A reported hard stop until this time (unix seconds), 0 when none.
     pub stopped_until: i64,
+    /// Which limit that stop was at, when it said.
+    pub stopped_window: Option<Win>,
     pub on_hold: bool,
 }
 
-#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum Win {
     FiveHour,
@@ -134,29 +136,37 @@ fn skip_of(m: &Member, earlier: &[&Member], now: i64) -> Option<Skip> {
     if m.on_hold {
         return Some(Skip::OnHold);
     }
-    if m.stopped_until > now {
-        return Some(Skip::Hit {
-            window: None,
-            resets_at: m.stopped_until,
-        });
-    }
     let ws = windows(m, now);
-    if let Some((win, w)) = ws
-        .iter()
-        .find_map(|(k, w)| w.filter(|w| w.used >= 100.0).map(|w| (*k, w)))
+    let stop = (m.stopped_until > now).then_some((m.stopped_window, m.stopped_until));
+    let full = ws.iter().filter_map(|(k, w)| {
+        w.filter(|w| w.used >= 100.0)
+            .map(|w| (Some(*k), w.resets_at))
+    });
+    // At both limits, the account is out until the later one resets.
+    if let Some((window, resets_at)) = stop
+        .into_iter()
+        .chain(full)
+        .max_by_key(|(k, r)| (reset_or_never(*r), k.is_some()))
     {
-        return Some(Skip::Hit {
-            window: Some(win),
-            resets_at: w.resets_at,
-        });
+        return Some(Skip::Hit { window, resets_at });
     }
     ws.iter()
-        .find_map(|(k, w)| w.filter(|w| w.used >= SWITCH_AT).map(|w| (*k, w)))
+        .filter_map(|(k, w)| w.filter(|w| w.used >= SWITCH_AT).map(|w| (*k, w)))
+        .max_by(|(_, a), (_, b)| a.used.total_cmp(&b.used))
         .map(|(win, w)| Skip::Near {
             window: win,
             percent: w.used,
             resets_at: w.resets_at,
         })
+}
+
+/// A reset nobody gave sorts after every known one.
+fn reset_or_never(resets_at: i64) -> i64 {
+    if resets_at <= 0 {
+        i64::MAX
+    } else {
+        resets_at
+    }
 }
 
 fn worst(m: &Member, now: i64) -> f64 {
@@ -208,8 +218,7 @@ pub fn pick(members: &[Member], now: i64, current: Option<&str>) -> Option<Pick>
             skipped,
         });
     }
-    let soonest = |r: i64| if r <= 0 { i64::MAX } else { r };
-    if let Some((best, _)) = hit.iter().min_by_key(|(_, r)| soonest(*r)) {
+    if let Some((best, _)) = hit.iter().min_by_key(|(_, r)| reset_or_never(*r)) {
         return Some(Pick {
             id: best.id.clone(),
             kind: PickKind::SoonestReset,
@@ -348,6 +357,54 @@ mod tests {
         b.five_hour.as_mut().unwrap().resets_at = NOW + 600;
         let p = pick(&[a, b], NOW, None).unwrap();
         assert_eq!((p.id.as_str(), p.kind), ("b", PickKind::SoonestReset));
+    }
+
+    #[test]
+    fn at_both_limits_an_account_is_out_until_the_later_reset() {
+        let a = m("a", Some(100.0), Some(100.0));
+        let mut b = m("b", Some(100.0), None);
+        b.five_hour.as_mut().unwrap().resets_at = NOW + 7200;
+        let p = pick(&[a, b], NOW, None).unwrap();
+        assert_eq!((p.id.as_str(), p.kind), ("b", PickKind::SoonestReset));
+        assert_eq!(
+            p.skipped[0].skip,
+            Skip::Hit {
+                window: Some(Win::Weekly),
+                resets_at: NOW + 86_400
+            }
+        );
+    }
+
+    #[test]
+    fn near_both_limits_the_fuller_one_is_named() {
+        let p = pick(
+            &[m("a", Some(91.0), Some(97.0)), m("b", None, None)],
+            NOW,
+            None,
+        )
+        .unwrap();
+        assert!(matches!(
+            p.skipped[0].skip,
+            Skip::Near {
+                window: Win::Weekly,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_reported_stop_names_its_limit() {
+        let mut a = m("a", Some(97.0), None);
+        a.stopped_until = NOW + 60;
+        a.stopped_window = Some(Win::FiveHour);
+        let p = pick(&[a, m("b", None, None)], NOW, None).unwrap();
+        assert_eq!(
+            p.skipped[0].skip,
+            Skip::Hit {
+                window: Some(Win::FiveHour),
+                resets_at: NOW + 60
+            }
+        );
     }
 
     #[test]

@@ -174,6 +174,13 @@
 {"at": 900, "frame": {"t": "memory", "project": "mobile-app"}}
 {"at": 900, "frame": {"t": "memorySession", "project": "storefront", "name": "checkout-redesign"}}
 {"at": 900, "frame": {"t": "memorySession", "project": "storefront", "name": "gone"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront", "query": "Typo  SKU"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront", "query": "cold run"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront", "query": "product-search"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront", "query": "zzz"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront", "query": "  "}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "storefront-2", "query": "stripe"}}
+{"at": 900, "frame": {"t": "memorySearch", "project": "blog", "query": "a"}}
 {"at": 900, "frame": {"t": "envSecrets", "project": "storefront", "values": ["keychain://storefront/NOPE"], "ask": false, "reqId": "env-kept"}}
 {"at": 950, "frame": {"t": "memorySession", "project": "storefront", "name": "checkout-redesign"}}
 {"at": 950, "frame": {"t": "memorySession", "project": "storefront", "name": "payments-module"}}
@@ -212,6 +219,8 @@
 {"at": 2150, "frame": {"t": "weeklyRecap", "week": "last", "period": "month"}}
 {"at": 2150, "frame": {"t": "weeklyRecap", "week": "this", "period": "month", "fresh": true}}
 {"at": 2200, "frame": {"t": "limits"}}
+{"at": 2200, "frame": {"t": "machines"}}
+{"at": 2200, "frame": {"t": "machines"}}
 {"at": 2300, "frame": {"t": "claudeAccounts"}}
 {"at": 2300, "frame": {"t": "codexAccounts"}}
 {"at": 2300, "frame": {"t": "historyQuery"}}
@@ -221,6 +230,9 @@
 {"at": 2300, "frame": {"t": "history", "project": "storefront", "q": "CHECKOUT"}}
 {"at": 2300, "frame": {"t": "historyQuery", "before": {"at": 1790033400123, "seq": 4}}}
 {"at": 2300, "frame": {"t": "limitReminders"}}
+{"at": 2300, "frame": {"t": "machineStep", "slug": "demo-mini", "step": "reconnect"}}
+{"at": 2300, "frame": {"t": "machineStep", "slug": "nope", "step": "wake"}}
+{"at": 2300, "frame": {"t": "machineStep", "slug": "demo-mini", "step": "wake"}}
 {"at": 2400, "frame": {"t": "composerActions"}}
 {"at": 2400, "frame": {"t": "slash", "id": "demo-storefront-claude", "project": "storefront"}}
 {"at": 2400, "frame": {"t": "slash", "id": "demo-storefront-1", "project": "storefront"}}
@@ -231,6 +243,7 @@
 {"at": 2400, "frame": {"t": "mentions", "project": "design-system"}}
 {"at": 2400, "frame": {"t": "mentions", "project": "zzz"}}
 {"at": 2400, "frame": {"t": "setLimitReminder", "limit": "codex", "window": "weekly", "resetsAt": 1792300000, "name": "Codex"}}
+{"at": 2400, "frame": {"t": "machineStep", "slug": "demo-mini", "step": "wake"}}
 {"at": 2500, "frame": {"t": "transform", "reqId": "t1", "text": "can you please just fix the checkout   form. it is very slow", "instruction": "Make this text shorter and more concise.", "variants": 5}}
 {"at": 2500, "frame": {"t": "transform", "reqId": 9, "text": "hey i want you to add tests", "instruction": "Fix the grammar and spelling of this text.", "variants": 2}}
 {"at": 2500, "frame": {"t": "transform", "reqId": "t3", "text": "don't break it", "instruction": "Make this text more detailed and specific.", "variants": 7}}
@@ -321,6 +334,7 @@
 {"at": 7000, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "test", "inputValues": {}, "runId": "run-1"}}
 {"at": 7000, "frame": {"t": "actionBgOutput", "project": "api-gateway", "runId": "run-1"}}
 {"at": 8000, "frame": {"t": "gitChecks", "project": "storefront"}}
+{"at": 8500, "frame": {"t": "machines"}}
 {"at": 9000, "frame": {"t": "gitMergePr", "project": "storefront", "number": 42, "method": "squash", "head": "4b8e2f1c9d0a7e3b5f6c8d2a1e0b9c7f3d5a6e84", "deleteBranch": true}}
 {"at": 9000, "frame": {"t": "gitMergePr", "project": "api-gateway", "method": "merge"}}
 {"at": 9000, "frame": {"t": "gitMergePr", "number": 42}}
@@ -480,6 +494,9 @@
 {"at": 46000, "frame": {"t": "gitAuto", "project": "api-gateway", "kind": "pr", "nonce": "n6"}}
 {"at": 46000, "frame": {"t": "gitChecks", "project": "work-copy"}}
 {"at": 46000, "frame": {"t": "mergedCopies", "fresh": "work-copy"}}
+{"at": 46500, "frame": {"t": "in", "id": "demo-work-copy-1", "d": "rm .git/HEAD\r"}}
+{"at": 46600, "frame": {"t": "git", "project": "work-copy"}}
+{"at": 46600, "frame": {"t": "mergedCopies"}}
 {"at": 47000, "frame": {"t": "status", "project": "storefront"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}
 {"at": 47000, "frame": {"t": "clearStatus", "project": "storefront", "paneId": "demo-storefront-claude", "value": "Waiting"}}
@@ -662,6 +679,11 @@
 {"at": 64000, "frame": {"t": "historyDeleteFolder", "id": "folder-1"}}
 {"at": 64000, "frame": {"t": "historyDelete", "id": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyAdd", "project": "storefront", "text": "Sent text"}}
+{"at": 64000, "frame": {"t": "historyDelete", "id": "hm-3"}}
+{"at": 64000, "frame": {"t": "historyRestore", "message": {"id": "hm-3", "text": "Back again", "images": {}, "timestamp": 1790033400123, "favorite": true, "folder": "folder-1", "kind": "draft", "project": "blog", "at": 1790033400123, "seq": 3}}}
+{"at": 64000, "frame": {"t": "historyRestore", "message": {}}}
+{"at": 64000, "frame": {"t": "historySaveDraft", "project": "blog", "message": "Saved again", "draft": "hm-3"}}
+{"at": 64000, "frame": {"t": "historyAdd", "project": "blog", "text": "Sent at last", "draft": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyFolders"}}
 {"at": 64100, "frame": {"t": "historyQuery", "favoritesOnly": true}}
 {"at": 64100, "frame": {"t": "historyQuery", "folder": "folder-1"}}
@@ -692,6 +714,11 @@
 {"at": 65220, "frame": {"t": "switchTerminalAccount", "project": "storefront", "id": "demo-storefront-1", "account": "work"}}
 {"at": 65250, "frame": {"t": "terminals", "project": "storefront"}}
 {"at": 65260, "frame": {"t": "terminals", "project": "design-system"}}
+{"at": 65262, "frame": {"t": "continueAtReset", "project": "design-system", "id": "demo-design-system-claude"}}
+{"at": 65262, "frame": {"t": "continueAtReset", "project": "design-system", "id": "demo-design-system-claude"}}
+{"at": 65264, "frame": {"t": "queuedRemove", "id": "demo-continue-demo-design-system-claude"}}
+{"at": 65266, "frame": {"t": "continueWithModel", "project": "design-system", "id": "demo-design-system-claude"}}
+{"at": 65268, "frame": {"t": "continueWithModel", "project": "design-system", "id": "demo-design-system-claude-2"}}
 {"at": 65270, "frame": {"t": "dismissLimitStop", "project": "design-system", "id": "demo-design-system-claude"}}
 {"at": 65270, "frame": {"t": "dismissLimitStop", "project": "design-system", "id": "nope"}}
 {"at": 65280, "frame": {"t": "terminals", "project": "design-system"}}
@@ -728,6 +755,7 @@
 {"at": 68500, "frame": {"t": "setClaudeAccount", "project": "storefront-2", "choice": {"kind": "main"}}}
 {"at": 68500, "frame": {"t": "setClaudeAccount", "project": "blog", "choice": {"kind": "pin", "id": "work"}}}
 {"at": 68500, "frame": {"t": "setClaudeAccount", "project": "blog", "choice": {"kind": "bogus"}}}
+{"at": 68500, "frame": {"t": "setClaudeAccount", "project": "design-system", "choice": {"kind": "list", "ids": ["client", "work"]}, "confirm": ["client"], "allow": ["client", "laptop"]}}
 {"at": 68800, "frame": {"t": "claudeAccounts"}}
 {"at": 68900, "frame": {"t": "setCodexAccount", "project": "blog", "account": "team"}}
 {"at": 68900, "frame": {"t": "setCodexAccount", "project": "mobile-app", "account": ""}}
@@ -1145,8 +1173,10 @@
 {"at": 108100, "frame": {"t": "readConfig", "project": "storefront", "layer": "project"}}
 {"at": 108500, "frame": {"t": "startFromIssue", "project": "blog", "number": 45, "title": "Cart badge", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #45", "reqId": "si1", "closeIssue": true, "where": "worktree"}}
 {"at": 108500, "frame": {"t": "startFromIssue", "project": "storefront", "number": 9, "title": "Nope", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #9", "reqId": "si2", "closeIssue": true, "where": "worktree"}}
-{"at": 108600, "frame": {"t": "startFromIssue", "project": "storefront", "number": 45, "title": "Cart badge keeps the old count after checkout", "agent": "claude", "model": "sonnet", "effort": "high", "prompt": "Work on issue #45: Cart badge keeps the old count after checkout", "reqId": "si3", "closeIssue": true, "where": "worktree"}}
+{"at": 108600, "frame": {"t": "startFromIssue", "project": "storefront", "number": 45, "title": "Cart badge keeps the old count after checkout", "agent": "claude", "model": "sonnet", "effort": "high", "prompt": "Work on issue #45: Cart badge keeps the old count after checkout", "reqId": "si3", "closeIssue": true, "where": "worktree", "url": "https://github.com/example/storefront/issues/45"}}
 {"at": 108600, "frame": {"t": "startFromIssue", "project": "storefront", "number": 38, "title": "Split checkout into two steps", "agent": "codex", "model": "", "effort": "", "prompt": "Work on issue #38", "reqId": "si4", "closeIssue": false, "where": "here"}}
+{"at": 108700, "frame": {"t": "startFromIssue", "project": "storefront", "number": 45, "title": "Cart badge", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #45", "reqId": "si5", "closeIssue": true, "where": "worktree", "from": "gone"}}
+{"at": 108700, "frame": {"t": "startFromIssue", "project": "storefront", "number": 45, "title": "Cart badge", "agent": "claude", "model": "", "effort": "", "prompt": "Work on issue #45", "reqId": "si6", "closeIssue": true, "where": "worktree", "url": "https://github.com/example/storefront/issues/45", "from": "origin/main"}}
 {"at": 109500, "frame": {"t": "todos"}}
 {"at": 109500, "frame": {"t": "projects"}}
 {"at": 109600, "frame": {"t": "newTerminal", "project": "blog", "typed": "npm run lint &&\n  npm test"}}

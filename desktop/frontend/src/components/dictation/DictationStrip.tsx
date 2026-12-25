@@ -2,6 +2,7 @@ import { useDictationStore } from "../../store/dictation";
 import { useDelayedFlag } from "../../hooks/useDelayedFlag";
 import { AlertCircleIcon, XIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
+import { DictationDiscardAsk } from "./DictationDiscardAsk";
 import { DictationTimer } from "./DictationTimer";
 import { DictationWaveform } from "./DictationWaveform";
 import "./dictation.css";
@@ -28,7 +29,8 @@ export function DictationStrip() {
   const live = useDictationStore((s) => s.live);
   const error = useDictationStore((s) => s.error);
   const target = useDictationStore((s) => s.target);
-  const { start, cancel } = useDictationStore.getState();
+  const discardAsked = useDictationStore((s) => s.discardAsked);
+  const { start, cancel, discard } = useDictationStore.getState();
 
   const waiting = phase === "connecting" || phase === "preparing";
   const showWait = useDelayedFlag(waiting, PREPARING_REVEAL_MS);
@@ -70,13 +72,17 @@ export function DictationStrip() {
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>
-      <Tooltip content="Cancel · Esc" delay={400}>
-        <button type="button" onClick={cancel} aria-label="Cancel dictation" className={ghostButton}>
-          <XIcon />
-        </button>
-      </Tooltip>
+      {discardAsked === null && (
+        <Tooltip content="Cancel · Esc" delay={400}>
+          <button type="button" onClick={discard} aria-label="Cancel dictation" className={ghostButton}>
+            <XIcon />
+          </button>
+        </Tooltip>
+      )}
 
-      {waiting && showWait ? (
+      {discardAsked !== null ? (
+        <DictationDiscardAsk length={discardAsked} />
+      ) : waiting && showWait ? (
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 pr-1">
           <div className="flex items-baseline justify-between gap-2 text-[11.5px] leading-none">
             <span className="truncate text-[var(--dictation-muted)]">
@@ -102,7 +108,11 @@ export function DictationStrip() {
         <DictationWaveform frozen={transcribing} />
       )}
 
-      {!(waiting && showWait) && <DictationTimer startedAt={startedAt} running={recording} />}
+      {!(waiting && showWait) && (
+        <span className={discardAsked !== null ? "contents @max-[26rem]:hidden" : "contents"}>
+          <DictationTimer startedAt={startedAt} running={recording} />
+        </span>
+      )}
     </div>
   );
 }

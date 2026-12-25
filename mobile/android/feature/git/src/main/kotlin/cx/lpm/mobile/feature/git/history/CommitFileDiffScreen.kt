@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.ui.diff.rememberDiffColors
 import cx.lpm.mobile.core.ui.picture.ChangedPictureView
 import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.R
+import cx.lpm.mobile.feature.git.review.DiffLoadFailed
 import cx.lpm.mobile.feature.git.review.FileNote
 import cx.lpm.mobile.feature.git.review.FileNoteRow
 
@@ -122,7 +123,7 @@ private fun LazyListScope.patchRows(
             }
         }
 
-        error != null -> item(key = "note") { FileNoteRow(FileNote.Failed(error), onRetry) }
+        error != null -> item(key = "note") { DiffLoadFailed(error, onRetry) }
 
         else -> item(key = "note") { FileNoteRow(FileNote.Loading, onRetry) }
     }

@@ -235,12 +235,13 @@ fn model_name(limit: &str) -> Option<String> {
 pub(crate) fn record(account: &str, stop: &Stop) {
     let account = account.to_string();
     let result = store::update(|f| match stop {
-        Stop::Limit { until, .. } if *until > 0 => {
+        Stop::Limit { window, until } if *until > 0 => {
             f.blocked.insert(
                 account.clone(),
                 Block {
                     kind: "limit".into(),
                     until: *until,
+                    window: Some(*window),
                 },
             );
         }
@@ -251,6 +252,7 @@ pub(crate) fn record(account: &str, stop: &Stop) {
                 Block {
                     kind: "hold".into(),
                     until: 0,
+                    window: None,
                 },
             );
             f.held = Some(account.clone());
@@ -258,6 +260,9 @@ pub(crate) fn record(account: &str, stop: &Stop) {
     });
     if matches!(result, Ok((_, true))) {
         crate::claude_pool::refresh();
+    }
+    if let Stop::Limit { window, until } = stop {
+        crate::claude_limit_reading::file(&account, *window, *until);
     }
 }
 

@@ -112,6 +112,10 @@ class WireConfigNotesTest {
             """{ "t": "memoryDelete", "project": "a", "name": "auth" }""",
             Wire.memoryDelete("a", "auth")
         )
+        assertFrame(
+            """{ "t": "memorySearch", "project": "a", "query": "cold run" }""",
+            Wire.memorySearch("a", "cold run")
+        )
     }
 
     @Test

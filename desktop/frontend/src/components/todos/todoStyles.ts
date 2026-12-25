@@ -24,6 +24,10 @@ export const TODO_CHIP_OFF =
 // The card of a to-do that has run: still working, or waiting for review.
 export const TODO_CARD = "flex flex-col rounded-lg border border-[var(--accent-blue)]/40 bg-[var(--accent-blue)]/10 p-3";
 
+// The same card while its agent waits for an answer.
+export const TODO_CARD_ASKS =
+  "flex flex-col rounded-lg border border-[var(--accent-amber)]/50 bg-[var(--accent-amber)]/10 p-3";
+
 export const TODO_RUN = `${BTN_PRIMARY} inline-flex h-7 shrink-0 items-center gap-1.5`;
 
 export const TODO_SMALL = `${BTN_SECONDARY_SM} inline-flex h-7 shrink-0 items-center gap-1.5`;

@@ -73,7 +73,7 @@ function SortableComposerTab({
   activeRef,
 }: SortableComposerTabProps) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id });
-  const label = tab.label || "New input";
+  const label = tab.label || "New prompt";
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -82,11 +82,11 @@ function SortableComposerTab({
   };
   return (
     <Fragment>
-      <div ref={setNodeRef} style={style} {...listeners} className="flex items-center">
+      <div ref={setNodeRef} style={style} {...listeners} className="flex w-[160px] min-w-[52px] shrink items-center">
         {showLeadingIndicator && !isDragging && <LeadingDropIndicator />}
         <div
           ref={active ? activeRef : undefined}
-          className={`group flex h-6 w-[160px] min-w-[52px] shrink items-center rounded-t-lg text-[11px] font-medium transition-colors ${
+          className={`group flex h-6 w-full min-w-0 items-center rounded-t-lg text-[11px] font-medium transition-colors ${
             active
               ? "composer-tab-active text-[var(--composer-fg)]"
               : "text-[var(--terminal-header-text)] hover:bg-[var(--terminal-header-hover)] hover:text-[var(--terminal-tab-active)]"
@@ -104,8 +104,8 @@ function SortableComposerTab({
           <button
             type="button"
             onClick={(e) => onClose(e, tab.id)}
-            aria-label="Close input"
-            title="Close input"
+            aria-label="Close prompt"
+            title="Close prompt"
             className={`mr-1.5 flex h-4 w-4 shrink-0 items-center justify-center rounded outline-none transition-opacity hover:text-[var(--accent-red)] focus-visible:text-[var(--accent-red)] focus-visible:opacity-100 [&>svg]:h-3 [&>svg]:w-3 ${
               active ? "opacity-60 hover:opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
@@ -195,8 +195,8 @@ export function ComposerTabStrip({ tabs, activeId, onSelect, onClose, onAdd, onR
             <button
               type="button"
               onClick={onAdd}
-              aria-label="New input"
-              title="New input"
+              aria-label="New prompt"
+              title="New prompt"
               className="ml-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--composer-fg-muted)] outline-none transition-colors hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] [&>svg]:h-3.5 [&>svg]:w-3.5"
             >
               <PlusIcon />

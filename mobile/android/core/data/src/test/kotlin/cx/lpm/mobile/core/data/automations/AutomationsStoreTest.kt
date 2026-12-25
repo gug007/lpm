@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.data.automations
 
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.AutomationCopyHold
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,6 +81,22 @@ class AutomationsStoreTest {
         assertEquals(
             setOf(automationKey("api-gateway", "weekly"), automationKey("storefront", "weekly")),
             h.store.state.value.pending
+        )
+    }
+
+    @Test
+    fun `a stop can be for one project, and a run leaves out the held ones`() = runTest {
+        val (h, socket) = ready()
+        h.store.stop(h.job("weekly"), "storefront")
+        val held = AutomationCopyHold("api-gateway", "api-gateway-2", "api-gateway-2", null)
+        h.store.run(h.job("weekly").copy(holds = listOf(held)))
+        h.store.takeOver(h.job("weekly"), "api-gateway")
+        testScheduler.runCurrent()
+        assertEquals(listOf("storefront"), socket.sentOf("stopJob").map { it.string("project") })
+        assertEquals(listOf("storefront"), socket.sentOf("runJob").map { it.string("project") })
+        assertEquals(
+            listOf("api-gateway"),
+            socket.sentOf("takeOverJob").map { it.string("project") }
         )
     }
 

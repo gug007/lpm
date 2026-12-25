@@ -1,0 +1,30 @@
+appId: cx.lpm.mobile
+name: 261-enter-code-line
+tags: [pairing]
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Pair for this Wi-Fi only"
+    timeout: 15000
+- tapOn: "Pair for this Wi-Fi only"
+- tapOn: "Enter a code"
+- extendedWaitUntil:
+    visible: "Enter a Code"
+    timeout: 5000
+# The whole line lpm shows, typed where the code goes.
+- inputText: "AB12-CD34 100.64.1.2:9000"
+- tapOn: "192.168.1.20"
+- extendedWaitUntil:
+    visible: "100.64.1.2"
+    timeout: 5000
+- assertVisible: "AB12-CD34"
+- assertVisible: "9000"
+- assertVisible: "Tailscale address — works from anywhere."
+- takeScreenshot: 1-sorted
+- eraseText: 20
+- inputText: "100.64.1.2:70000"
+- extendedWaitUntil:
+    visible: "\"70000\" isn't a port. Use a number from 1 to 65535."
+    timeout: 5000
+- takeScreenshot: 2-bad-port

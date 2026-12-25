@@ -53,20 +53,28 @@ fun EntryProviderScope<NavKey>.gitEntries(navigator: Navigator, slots: GitSlots 
         GitBranchRoute(key = key, onDismiss = { navigator.dismiss(key) })
     }
     entry<GitPullRequestKey>(metadata = SheetPresentation.metadata) { key ->
-        GitPrRoute(key = key, onDismiss = { navigator.dismiss(key) }, createdMerge = { url ->
-            slots.createdMerge(key.session, key.project, url) {
+        GitPrRoute(
+            key = key,
+            onDismiss = { navigator.dismiss(key) },
+            slots = slots,
+            onNavigate = navigator::navigate,
+            onSpawnedTerminal = {
                 navigator.dismiss(key)
                 navigator.navigate(TerminalKey(key.project, it.id, key.session))
             }
-        })
+        )
     }
     entry<GitAutoKey>(metadata = SheetPresentation.mediumMetadata) { key ->
-        GitAutoRoute(key = key, onDismiss = { navigator.dismiss(key) }, createdMerge = { url ->
-            slots.createdMerge(key.session, key.project, url) {
-                navigator.dismiss(key)
-                navigator.navigate(TerminalKey(key.project, it.id, key.session))
+        GitAutoRoute(
+            key = key,
+            onDismiss = { navigator.dismiss(key) },
+            createdMerge = { url, offersSwitch ->
+                slots.createdMerge(key.session, key.project, url, offersSwitch) {
+                    navigator.dismiss(key)
+                    navigator.navigate(TerminalKey(key.project, it.id, key.session))
+                }
             }
-        })
+        )
     }
     entry<GitIssuesKey> { key ->
         RepoIssuesRoute(

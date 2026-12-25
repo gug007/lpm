@@ -13,14 +13,15 @@ extension GitReviewStore {
         model?.client?.hostFeatures.contains(LpmClient.gitDiscardFilesFeature) == true
     }
 
-    func discardFile(_ project: String, path: String) {
-        startDiscard(project) { $0.gitDiscardFiles(project: project, paths: [path]) }
+    func discardFile(_ project: String, _ prompt: DiscardFilePrompt) {
+        startDiscard(project, file: prompt) { $0.gitDiscardFiles(project: project, paths: [prompt.path]) }
     }
 
     func finishDiscardFiles(_ project: String, paths: [String], undo: String?, error: String?) {
+        let file = discardingFile[project]
         guard endDiscard(project, error: error) else { return }
         let name = paths.count == 1 ? (paths[0] as NSString).lastPathComponent : "\(paths.count) files"
-        announce(project, "Discarded changes to \(name)", discardedCopy: undo)
+        announce(project, file?.done ?? "Discarded changes to \(name)", discardedCopy: undo)
         load(project)
     }
 
@@ -30,9 +31,10 @@ extension GitReviewStore {
         load(project)
     }
 
-    private func startDiscard(_ project: String, send: (LpmClient) -> Void) {
+    private func startDiscard(_ project: String, file: DiscardFilePrompt? = nil, send: (LpmClient) -> Void) {
         guard !discarding.contains(project) else { return }
         discarding.insert(project)
+        discardingFile[project] = file
         opError[project] = nil
         if let client = model?.client { send(client) }
         armTimeout("discard", project, seconds: 60) { [weak self] in
@@ -45,6 +47,7 @@ extension GitReviewStore {
     private func endDiscard(_ project: String, error: String?) -> Bool {
         clearTimeout("discard", project)
         discarding.remove(project)
+        discardingFile[project] = nil
         guard let error else { return true }
         opError[project] = GitOpError(title: "Couldn't discard changes", message: error)
         return false

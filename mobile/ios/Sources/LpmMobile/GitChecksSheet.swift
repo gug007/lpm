@@ -29,7 +29,7 @@ struct GitChecksSheet: View {
                 if let checks {
                     list(checks)
                 } else if let merged = model.gitChecks.merged[name] {
-                    List { GitMergedSection(merged: merged) }
+                    List { GitMergedSection(project: project, merged: merged) }
                 } else {
                     ContentUnavailableView("No checks", systemImage: "checkmark.circle",
                                            description: Text("GitHub has no checks for this branch."))
@@ -45,6 +45,7 @@ struct GitChecksSheet: View {
             if model.canLaunchAgents { model.agentLaunch.loadOptions() }
             model.gitExtras.forgetCheckLogs(name)
         }
+        .closesOnSwitch(name)
         .onDisappear { model.gitChecks.forgetMerge(name) }
         .onChange(of: model.gitChecks.merged[name]) { _, merged in
             if merged != nil { Haptics.success() }
@@ -57,7 +58,7 @@ struct GitChecksSheet: View {
     private func list(_ checks: GitChecks) -> some View {
         List {
             if let merged = model.gitChecks.merged[name] {
-                GitMergedSection(merged: merged)
+                GitMergedSection(project: project, merged: merged)
             }
             GitMergeSection(project: name, checks: checks)
             if checks.conflicts, let prompt = checks.resolvePrompt, model.canLaunchAgents, checks.verdict != .fail {

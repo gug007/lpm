@@ -4,6 +4,8 @@ import { ZapIcon } from "../icons";
 import { ALL_SERVICES, filesTabLabel, terminalDisplayLabel, type TerminalInstance } from "../../paneTree";
 import type { RailView } from "../../store/filesView";
 import { STRIP_TAB_ATTR, useHiddenTabs } from "../../hooks/useHiddenTabs";
+import { serviceCrashed } from "../../serviceExit";
+import { HiddenServiceState, type HiddenService } from "./HiddenServiceState";
 import type { StripEntry } from "./TabOverflowChip";
 
 // How far the overflow chip reaches in from a strip edge; a tab inside it is
@@ -17,7 +19,7 @@ export const terminalStripKey = (id: string) => `tab:${id}`;
 interface PaneStripOverflowOptions {
   scrollRef: RefObject<HTMLDivElement | null>;
   edges: { left: boolean; right: boolean };
-  services: { name: string; ports?: number[] }[];
+  services: HiddenService[];
   tabs: TerminalInstance[];
   filesViews: Record<string, RailView>;
   tabIcon: (tab: TerminalInstance) => ReactNode;
@@ -48,12 +50,12 @@ export function usePaneStripOverflow({
     if (key === ALL_STRIP_KEY) return { key, label: "All", icon: <Columns2 size={14} /> };
     const svc = services.find((s) => serviceStripKey(s.name) === key);
     if (svc) {
-      const ports = svc.ports ?? [];
       return {
         key,
         label: svc.name,
         icon: <ZapIcon />,
-        trailing: ports.length > 0 ? ports.map((p) => `:${p}`).join(" ") : undefined,
+        trailing: <HiddenServiceState service={svc} />,
+        crashed: serviceCrashed(svc) && !svc.restarting,
       };
     }
     const tab = tabs.find((t) => terminalStripKey(t.id) === key);

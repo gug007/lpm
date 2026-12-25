@@ -52,6 +52,7 @@ import { useBranchPr } from "../../store/branchPr";
 import { useCiFixLoops } from "../../store/ciFixLoop";
 import { useMergedCopies } from "../../store/mergedCopies";
 import { useOriginStatus } from "../../store/originStatus";
+import { useGitRequest } from "../../store/gitRequest";
 import { usePrMergeWatch } from "../../store/prMergeWatch";
 import { useRowStats } from "../../store/rowStats";
 import type { CiFixLoop, PrCheck, ProjectInfo } from "../../types";
@@ -112,11 +113,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function show(lane: BoardLane) {
+function show(lane: BoardLane, conflict = false) {
   act(() =>
     root.render(
       <div onClick={() => opened++}>
-        <BoardLaneActions lane={lane} cardKey="api-2:1" project={copy} projectLabel="api copy" />
+        <BoardLaneActions lane={lane} cardKey="api-2:1" project={copy} projectLabel="api copy" conflict={conflict} />
       </div>,
     ),
   );
@@ -127,6 +128,17 @@ const press = (label: string) =>
   act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
 
 describe("BoardLaneActions", () => {
+  it("says a branch is stuck on a merge conflict and opens the window that settles it", () => {
+    show("needs-you", true);
+    expect(host.textContent).toContain("Merge conflict");
+    expect(host.textContent).toContain("The last pull or merge stopped on conflicts");
+    press("Resolve");
+    expect(useGitRequest.getState().take()).toEqual({ name: copy.name, path: copy.root, kind: "merge" });
+    expect(opened).toBe(0);
+    show("needs-you");
+    expect(buttons()).toEqual([]);
+  });
+
   it("offers nothing where the card itself is the next step", () => {
     show("needs-you");
     show("working");

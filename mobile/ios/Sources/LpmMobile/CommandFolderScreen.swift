@@ -58,7 +58,9 @@ struct CommandFolderScreen: View {
         .navigationTitle(folder.map(LpmFolderPath.label) ?? "No folder")
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
-            if commands.isEmpty && others.isEmpty && subfolders.isEmpty {
+            if store.lists[project] == nil {
+                SkillsUnread(project: project)
+            } else if commands.isEmpty && others.isEmpty && subfolders.isEmpty {
                 ContentUnavailableView {
                     Label("No skills", systemImage: "text.badge.plus")
                 } description: {

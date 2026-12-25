@@ -1,4 +1,4 @@
-import { busyPlaceState, busyTitle } from "../busyPlaceState";
+import { busyPlaceState, quitTitle } from "../busyPlaceState";
 import { busyTotal, type BusyAgentPlace } from "../updateBusyAgents";
 import { BusyAgentPlaceList } from "./BusyAgentPlaceList";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -26,10 +26,12 @@ export function QuitBusyAgentsDialog({
   return (
     <ConfirmDialog
       open={places !== null}
-      title={busyTitle(total)}
-      secondaryLabel={canKeep ? "Stop everything" : "Quit now"}
-      onSecondary={canKeep ? onStopEverything : onQuitNow}
-      confirmLabel={canKeep ? "Keep agents running" : "Quit when done"}
+      title={quitTitle(total)}
+      widthClassName="w-[484px] max-w-[calc(100vw-32px)]"
+      secondaryLabel="Stop all and quit"
+      secondaryVariant="destructive"
+      onSecondary={onStopEverything}
+      confirmLabel={canKeep ? `Quit, keep ${one ? "it" : "them"} running` : "Quit when done"}
       body={
         <>
           {canKeep

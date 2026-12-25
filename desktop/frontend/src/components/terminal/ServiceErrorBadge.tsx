@@ -1,6 +1,7 @@
 import { count } from "../../count";
 import { useServiceLogs } from "../../store/serviceLogs";
 import { Tooltip } from "../ui/Tooltip";
+import { ServiceErrorCount } from "./ServiceErrorCount";
 
 /** How many errors a service has logged since it started, on its tab. A click
  *  shows just those errors. */
@@ -16,9 +17,8 @@ export function ServiceErrorBadge({ sessionKey, onShow }: { sessionKey: string; 
           e.stopPropagation();
           onShow();
         }}
-        className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent-red)]/15 px-1 font-sans text-[10px] font-semibold tabular-nums text-[var(--accent-red-text)] transition-colors hover:bg-[var(--accent-red)]/25"
       >
-        {errors > 99 ? "99+" : errors}
+        <ServiceErrorCount errors={errors} className="transition-colors hover:bg-[var(--accent-red)]/25" />
       </span>
     </Tooltip>
   );

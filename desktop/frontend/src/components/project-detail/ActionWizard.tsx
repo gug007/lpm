@@ -53,6 +53,8 @@ import {
   unmanagedFieldsChanged,
   yamlToActionInfo,
 } from "./actionYaml";
+import { ActionPortField } from "./ActionPortField";
+import { parsePorts, portsProblem, PORT_RULE } from "./actionPorts";
 import { AdvancedDisclosure } from "./AdvancedDisclosure";
 import { AlsoConfiguredChip } from "./AlsoConfiguredChip";
 import { DisplayPicker } from "./DisplayPicker";
@@ -65,7 +67,7 @@ import { slugify } from "../../slugify";
 import { uniqueKey } from "../../uniqueKey";
 import { withEmoji } from "../../withEmoji";
 import { ActionColorButton } from "../ActionColorButton";
-import { AI_CLI_OPTIONS, type ActionInfo, type ZoneDisplay, type ZoneInfo, zoneDisplayOf } from "../../types";
+import { AI_CLI_OPTIONS, type ActionInfo, type ZoneInfo, zoneDisplayOf } from "../../types";
 import { CLAUDE_ULTRACODE_FLAG } from "../../agentLaunchModel";
 import { detectAICLI } from "../../slashCommands";
 import { InputComposer } from "../InputComposer";
@@ -90,20 +92,15 @@ import {
 } from "../../shortcutParse";
 import { shortcutRequirementHint } from "../../shortcutRecord";
 import { AIActionModal } from "./AIActionModal";
+import { CommandField } from "./CommandField";
 import { ConfigLayerMenu } from "./ConfigLayerMenu";
 import { ModeButton } from "./ModeButton";
-import {
-  ActionPreviewPanel,
-  SHAPE_PREVIEW_BUTTON_CLASS,
-  type PreviewHint,
-  type Shape,
-} from "./ActionPreviewPanel";
+import { ActionPreview } from "./ActionPreview";
+import type { PreviewHint } from "./ActionPreviewPanel";
+import type { Shape } from "./actionShape";
+import { ShapePreviewButton } from "./ShapePreviewButton";
 import { WizardStep } from "./WizardStep";
-import {
-  PortConflictPicker,
-  isExplicitPolicy,
-  toPickerValue,
-} from "./PortConflictPicker";
+import { isExplicitPolicy, toPickerValue } from "./PortConflictPicker";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -127,7 +124,7 @@ import { Switch } from "../ui/Switch";
 import { EmojiSlotButton } from "../EmojiPickerButton";
 import { EmojiLabel } from "../EmojiLabel";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
-import { useOutsideClick } from "../../hooks/useOutsideClick";
+import { useButtonMenu } from "../../hooks/useButtonMenu";
 import { enterHint } from "../../shortcutHints";
 
 const NEW_ACTION_KEY = "new-action";
@@ -329,7 +326,7 @@ interface ActionWizardProps {
   // The project's zones, offered as placements next to header and footer.
   zones?: ZoneInfo[];
   // Create-only: the row the form opens on, e.g. Footer from the footer's menu.
-  initialDisplay?: ZoneDisplay;
+  initialDisplay?: string;
   onClose: () => void;
   onSaved: () => void;
   // Create-only: the new action's key, once it's written.
@@ -427,7 +424,7 @@ function getMissingHint(
   if (draft.shape === "split" && !hasMenuOption) {
     return "Add at least one menu option";
   }
-  return firstInputProblem(draft.inputs);
+  return firstInputProblem(draft.inputs) ?? (portsProblem(draft.port) && PORT_RULE);
 }
 
 interface FormDraft {
@@ -461,16 +458,6 @@ interface FormDraft {
   // True once the user picks a placement; until then a save leaves `display`
   // and `layer` alone.
   displayTouched: boolean;
-}
-
-// Ports may be entered as a single value or a space/comma-separated list.
-function parsePorts(raw: string): number[] {
-  return raw
-    .split(/[\s,]+/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => Number.parseInt(part, 10))
-    .filter((n) => Number.isFinite(n) && n >= 1 && n <= 65535);
 }
 
 function buildChildMap(children: ChildDraft[]): Record<string, unknown> {
@@ -776,6 +763,7 @@ export function ActionWizard({
     editing: isEditing,
     isRemote,
     projectRoot,
+    actions,
   });
   const [draft, setDraft] = useState<FormDraft>(defaultDraft);
   // Keys the prompt composer. Its editor is seeded once on mount, so bump this
@@ -1376,7 +1364,7 @@ export function ActionWizard({
               )}
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col border-t border-[var(--border)] lg:flex-row">
+            <div className="relative flex min-h-0 flex-1 flex-col border-t border-[var(--border)] lg:flex-row">
               <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-7 py-6">
                 {!isEditing &&
                   (!nameFilled && !cmdFilled ? (
@@ -1591,7 +1579,7 @@ export function ActionWizard({
                           onEnter={() => void submit()}
                           placeholder="./backend"
                         />
-                        <PortField
+                        <ActionPortField
                           port={port}
                           portConflict={portConflict}
                           onPort={(value) => updateField("port", value)}
@@ -1625,7 +1613,7 @@ export function ActionWizard({
                 )}
               </div>
 
-              <ActionPreviewPanel
+              <ActionPreview
                 name={name}
                 emoji={emoji}
                 color={color}
@@ -2004,8 +1992,7 @@ function ShapeMenu({
   preview: ReactNode;
   onChange: (next: Shape) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutsideClick<HTMLDivElement>(() => setOpen(false), open);
+  const { open, setOpen, menuRef, buttonRef } = useButtonMenu();
   const current = options.find((opt) => opt.shape === shape) ?? options[0];
 
   const choose = (next: Shape) => {
@@ -2014,8 +2001,9 @@ function ShapeMenu({
   };
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={menuRef} className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={previewLabel}
@@ -2069,141 +2057,6 @@ function ShapeMenu({
             );
           })}
         </div>
-      )}
-    </div>
-  );
-}
-
-function ShapePreviewButton({ shape, label }: { shape: Shape; label: ReactNode }) {
-  if (shape === "button") {
-    return (
-      <span
-        className={`inline-flex whitespace-nowrap rounded-lg border bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs font-medium ${SHAPE_PREVIEW_BUTTON_CLASS}`}
-      >
-        {label}
-      </span>
-    );
-  }
-
-  if (shape === "split") {
-    return (
-      <span
-        className={`inline-flex items-stretch rounded-lg border bg-[var(--bg-primary)] text-xs font-medium ${SHAPE_PREVIEW_BUTTON_CLASS}`}
-      >
-        <span className="whitespace-nowrap rounded-l-lg px-3.5 py-1.5">
-          {label}
-        </span>
-        <span className="flex items-center rounded-r-lg border-l border-[var(--border)] px-1.5">
-          <ChevronDownIcon />
-        </span>
-      </span>
-    );
-  }
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border bg-[var(--bg-primary)] px-3.5 py-1.5 text-xs font-medium ${SHAPE_PREVIEW_BUTTON_CLASS}`}
-    >
-      {label}
-      <ChevronDownIcon />
-    </span>
-  );
-}
-
-// Commands routinely outgrow one line (long CLI invocations with flags), so
-// the field is an auto-growing textarea rather than a truncating input. Enter
-// still submits; Shift+Enter inserts a newline when `multiline` allows it.
-function CommandField({
-  inputRef,
-  label,
-  hint,
-  value,
-  onChange,
-  onEnter,
-  placeholder,
-  multiline = false,
-}: {
-  inputRef?: Ref<HTMLTextAreaElement>;
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (value: string) => void;
-  onEnter?: () => void;
-  placeholder: string;
-  multiline?: boolean;
-}) {
-  const innerRef = useRef<HTMLTextAreaElement | null>(null);
-
-  useLayoutEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-    el.style.height = "0";
-    el.style.height = `${el.scrollHeight + 2}px`;
-  }, [value]);
-
-  const setRefs = (el: HTMLTextAreaElement | null) => {
-    innerRef.current = el;
-    if (typeof inputRef === "function") inputRef(el);
-    else if (inputRef) inputRef.current = el;
-  };
-
-  return (
-    <label className="block">
-      <span className="mb-2 flex items-center justify-between gap-3 text-[12px] font-medium text-[var(--text-secondary)]">
-        <span>{label}</span>
-        {hint && (
-          <span className="text-[12px] font-normal text-[var(--text-muted)]">
-            {hint}
-          </span>
-        )}
-      </span>
-      <textarea
-        ref={setRefs}
-        value={value}
-        rows={1}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          if (multiline && e.shiftKey) return;
-          e.preventDefault();
-          if (onEnter && !e.shiftKey) {
-            e.stopPropagation();
-            onEnter();
-          }
-        }}
-        placeholder={placeholder}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        className="block max-h-40 w-full resize-none overflow-y-auto rounded-lg border border-transparent bg-[var(--bg-secondary)] px-4 py-3 font-mono text-[13px] leading-5 text-[var(--text-primary)] outline-none transition placeholder:font-sans placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-cyan)_15%,transparent)]"
-      />
-    </label>
-  );
-}
-
-function PortField({
-  port,
-  portConflict,
-  onPort,
-  onPortConflict,
-}: {
-  port: string;
-  portConflict: string;
-  onPort: (value: string) => void;
-  onPortConflict: (value: string) => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <CommandField
-        label="Port"
-        hint="Optional. Separate several with spaces or commas."
-        value={port}
-        onChange={onPort}
-        placeholder="3000"
-      />
-      {port.trim() && (
-        <PortConflictPicker value={portConflict} onChange={onPortConflict} />
       )}
     </div>
   );
@@ -2369,8 +2222,7 @@ function RunModePicker({
   onRunMode: (mode: RunMode) => void;
   onReuse: (value: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutsideClick<HTMLDivElement>(() => setOpen(false), open);
+  const { open, setOpen, menuRef, buttonRef } = useButtonMenu();
   const current =
     RUN_MODE_OPTIONS.find((opt) => opt.value === runMode) ?? RUN_MODE_OPTIONS[0];
 
@@ -2389,8 +2241,9 @@ function RunModePicker({
           {runModeHint(runMode, reuse)}
         </span>
       </div>
-      <div ref={ref} className="relative">
+      <div ref={menuRef} className="relative">
         <button
+          ref={buttonRef}
           type="button"
           onClick={() => setOpen((v) => !v)}
           className={`flex w-full items-center gap-2.5 rounded-lg border py-2.5 pl-4 pr-3.5 text-left transition ${

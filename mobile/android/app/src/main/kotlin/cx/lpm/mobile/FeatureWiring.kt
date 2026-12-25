@@ -34,13 +34,16 @@ import cx.lpm.mobile.feature.mac.signin.SignInStopMenuRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateBarRoute
 import cx.lpm.mobile.feature.mac.update.MacUpdateMenuItemRoute
 import cx.lpm.mobile.feature.mac.update.liveMacVersion
+import cx.lpm.mobile.feature.memory.MemorySlots
 import cx.lpm.mobile.feature.memory.composer.ComposerMemorySheet
 import cx.lpm.mobile.feature.pairing.IssueCardSlot
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.ci.AgentFixRows
 import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
 import cx.lpm.mobile.feature.projects.ci.GitCreatedMergeSections
+import cx.lpm.mobile.feature.projects.ci.MemoryContinueBar
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
+import cx.lpm.mobile.feature.projects.list.RemoveCopyQuestion
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.services.ServiceEditorSheet
 import cx.lpm.mobile.feature.settings.SettingsPage
@@ -60,6 +63,7 @@ import cx.lpm.mobile.feature.terminal.keys.KeyBarEditor
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsControls
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsSheet
 import cx.lpm.mobile.feature.todos.ProjectTodosSection
+import cx.lpm.mobile.feature.todos.ProjectTodosUndo
 import cx.lpm.mobile.feature.usage.rows.UsageRowsRoute
 
 // Features never depend on each other: each exposes slots, and the app fills them
@@ -91,6 +95,7 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
             onSeeAll = { navigator.navigate(TodosKey(session, project)) }
         )
     },
+    projectTodosUndo = { session, project -> ProjectTodosUndo(session, project) },
     backgroundRuns = { session, project ->
         BackgroundRunsSection(session, project, onOpenFile = navigator::navigate)
     },
@@ -150,12 +155,11 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             onDismiss = onDismiss
         )
     },
-    duplicateSheet = { project, prompt, copies, onDuplicated, onDismiss ->
+    duplicateSheet = { project, run, onDuplicated, onDismiss ->
         DuplicateProjectSheet(
             project = project,
             onDismiss = onDismiss,
-            seedPrompt = prompt,
-            seedCount = copies,
+            run = run,
             onDuplicate = onDuplicated
         )
     },
@@ -182,6 +186,9 @@ internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
     speechBar = { SpeechBarRoute() },
     blockReading = { sourceId -> rememberBlockReading(sourceId) },
     readingFollow = { rememberReadingFollow() },
+    removeCopyQuestion = { session, copy, onDismiss ->
+        RemoveCopyQuestion(session = session, copy = copy, onDismiss = onDismiss)
+    },
     followupComposer = { reply ->
         FollowupComposer(
             target = ComposerTarget(reply.composerId, reply.project, reply.label, reply.session),
@@ -223,7 +230,7 @@ internal val gitSlots = GitSlots(
             }
         )
     },
-    createdMerge = { session, project, url, onSpawned ->
+    createdMerge = { session, project, url, offersSwitch, onSpawned ->
         GitCreatedMergeSections(
             session = session,
             project = project,
@@ -231,7 +238,8 @@ internal val gitSlots = GitSlots(
             onSpawnedTerminal = onSpawned,
             actionInputs = { action, onSubmit, onDismiss ->
                 ActionInputsSheet(action, onSubmit, onDismiss)
-            }
+            },
+            offersSwitch = offersSwitch
         )
     },
     checks = { session, project, onSpawned, onDismissChecks ->
@@ -243,6 +251,21 @@ internal val gitSlots = GitSlots(
                 ActionInputsSheet(action, onSubmit, onDismiss)
             },
             onDismiss = onDismissChecks
+        )
+    }
+)
+
+internal val memorySlots = MemorySlots(
+    continueBar = { session, project, enabled, prompt, onSpawned ->
+        MemoryContinueBar(
+            session = session,
+            project = project,
+            enabled = enabled,
+            prompt = prompt,
+            onSpawnedTerminal = onSpawned,
+            actionInputs = { action, onSubmit, onDismiss ->
+                ActionInputsSheet(action, onSubmit, onDismiss)
+            }
         )
     }
 )

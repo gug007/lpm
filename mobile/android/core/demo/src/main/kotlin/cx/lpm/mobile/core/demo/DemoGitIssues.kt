@@ -88,11 +88,29 @@ internal fun DemoServer.registerGitIssueHandlers() {
             )
             return@register
         }
+        val from = o.string("from").orEmpty().trim()
+        val known = world.git[project]?.branches.orEmpty()
+            .map { if (it.remote.isEmpty()) it.name else "${it.remote}/${it.name}" }
+        if (from.isNotEmpty() && from !in known) {
+            pushAfter(
+                0.5,
+                reply + mapOf(
+                    "ok" to false,
+                    "error" to "This project has no branch called $from."
+                )
+            )
+            return@register
+        }
         after(0.7) {
             val target = if (o.string("where") == "here") {
                 project
             } else {
-                issueWorktree(project, issue, closes = o.bool("closeIssue") != false)
+                issueWorktree(
+                    project,
+                    issue,
+                    closes = o.bool("closeIssue") != false,
+                    url = o.string("url").orEmpty()
+                )
             }
             demoOpenTab(o, target)
             push(world.terminalsPayload(target))
@@ -102,15 +120,21 @@ internal fun DemoServer.registerGitIssueHandlers() {
 }
 
 /**
- * A worktree of [project] on the issue's own branch, linked to the issue when its pull
- * request is to close it.
+ * A worktree of [project] on the issue's own branch, named after the issue with its link
+ * in the About, and linked to it when its pull request is to close it.
  */
-private fun DemoServer.issueWorktree(project: String, issue: DemoIssue, closes: Boolean): String {
+private fun DemoServer.issueWorktree(
+    project: String,
+    issue: DemoIssue,
+    closes: Boolean,
+    url: String
+): String {
     val copy = duplicateName(project, "")
     createDuplicate(
         source = project,
         copyName = copy,
-        label = "",
+        label = issueLabel(issue),
+        about = url,
         excludeUncommitted = true,
         pullLatest = true,
         groupName = null,
@@ -124,6 +148,13 @@ private fun DemoServer.issueWorktree(project: String, issue: DemoIssue, closes: 
     }
     push(mapOf("t" to "projects-changed"))
     return copy
+}
+
+private fun DemoServer.issueLabel(issue: DemoIssue): String {
+    val label = "#${issue.number} ${issue.title}"
+    val taken = world.projects.map { it.label }
+    if (label !in taken) return label
+    return generateSequence(2) { it + 1 }.map { "$label $it" }.first { it !in taken }
 }
 
 private val demoIssues = listOf(

@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -16,10 +15,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
+import cx.lpm.mobile.core.designsystem.component.AsksToSave
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
-import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
+import cx.lpm.mobile.core.designsystem.component.SaveGuard
+import cx.lpm.mobile.core.designsystem.component.UnsavedEdit
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberSaveGuard
 import cx.lpm.mobile.core.navigation.CommandEditorKey
 import cx.lpm.mobile.core.navigation.InteractiveDismissDisabled
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -37,18 +39,15 @@ fun CommandEditorSheet(
 ) {
     PresentationScope {
         val sheet = rememberModalSheetState()
-        var held by remember { mutableStateOf(false) }
+        val guard = rememberSaveGuard()
         ModalSheet(
             onDismissRequest = onDismiss,
             modifier = modifier,
             state = sheet,
-            dismissible = !held
+            dismissible = guard.free,
+            onDismissAttempt = guard::leave
         ) {
-            CommandEditor(
-                key = key,
-                onClose = { sheet.dismiss(onDismiss) },
-                onHold = { held = it }
-            )
+            CommandEditor(key, guard, onClose = { sheet.dismiss(onDismiss) })
         }
     }
 }
@@ -60,16 +59,16 @@ fun CommandEditorRoute(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var held by remember { mutableStateOf(false) }
-    InteractiveDismissDisabled(held)
-    CommandEditor(key, onClose = onDismiss, onHold = { held = it }, modifier = modifier)
+    val guard = rememberSaveGuard()
+    InteractiveDismissDisabled(!guard.free, onAttempt = guard::leave)
+    CommandEditor(key, guard, onClose = onDismiss, modifier = modifier)
 }
 
 @Composable
 private fun CommandEditor(
     key: CommandEditorKey,
+    guard: SaveGuard,
     onClose: () -> Unit,
-    onHold: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CommandEditorViewModel =
         hiltViewModel<CommandEditorViewModel, CommandEditorViewModel.Factory>(
@@ -79,11 +78,19 @@ private fun CommandEditor(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val close by rememberUpdatedState(onClose)
-    val reportHold by rememberUpdatedState(onHold)
-    val held = state.saving || state.unsaved
-    val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = onClose)
+    val edit = UnsavedEdit(
+        name = state.draft.original?.let { "/${it.name}" },
+        noun = stringResource(R.string.command_editor_noun),
+        blocked = state.problem?.let { problemText(it) }
+    )
+    AsksToSave(
+        guard = guard,
+        edit = edit.takeIf { state.unsaved },
+        saving = state.saving,
+        onSave = { viewModel.save() },
+        onClose = onClose
+    )
     WatchCommands(viewModel.watch)
-    LaunchedEffect(held) { reportHold(held) }
     LaunchedEffect(state.done) { if (state.done) close() }
     HapticEffect(state.feedback)
 
@@ -96,11 +103,12 @@ private fun CommandEditor(
                     R.string.command_editor_edit_title
                 }
             ),
-            onCancel = { guard(onClose) },
+            onCancel = guard::leave,
             confirmLabel = stringResource(R.string.command_editor_save),
-            onConfirm = viewModel::save,
+            onConfirm = { viewModel.save() },
             confirmEnabled = state.canSave,
-            busy = state.saving
+            busy = state.saving,
+            cancelEnabled = !state.saving
         )
         CommandEditorForm(
             state = state,
@@ -110,7 +118,12 @@ private fun CommandEditor(
                 setDescription = viewModel::setDescription,
                 setBody = viewModel::setBody,
                 place = viewModel::place,
-                convert = viewModel::convert.takeIf { viewModel.canConvert },
+                convert = {
+                    guard.before(
+                        save = { viewModel.save(thenConvert = true) },
+                        go = viewModel::convert
+                    )
+                }.takeIf { viewModel.canConvert },
                 delete = { confirmingDelete = true }
             )
         )
@@ -131,4 +144,17 @@ private fun CommandEditor(
             onDismissRequest = { confirmingDelete = false }
         )
     }
+}
+
+@Composable
+private fun problemText(problem: CommandProblem): String = when (problem) {
+    CommandProblem.NoName -> stringResource(R.string.command_issue_no_name)
+
+    CommandProblem.NameChars -> stringResource(R.string.command_issue_name_chars)
+
+    CommandProblem.NoPrompt -> stringResource(R.string.command_issue_no_prompt)
+
+    is CommandProblem.Taken -> problem.folder?.let {
+        stringResource(R.string.command_issue_taken, problem.name, it)
+    } ?: stringResource(R.string.command_issue_taken_no_folder, problem.name)
 }

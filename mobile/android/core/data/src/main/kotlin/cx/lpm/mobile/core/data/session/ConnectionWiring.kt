@@ -100,8 +100,8 @@ internal class ConnectionWiring(private val s: MacSession) {
         c.requestSidebar()
         c.requestDuplicateDefaults()
         c.requestJobs()
-        // Demo Mode has no push identity and no machines; a visit adds nothing here.
-        if (!s.state.value.demoMode && !s.isVisit) c.requestMachines()
+        // A visit adds nothing here.
+        if (!s.isVisit) c.requestMachines()
         s.stores.forEach { it.onReady(c) }
     }
 }

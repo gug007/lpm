@@ -53,6 +53,26 @@ describe("adding a server", () => {
     expect(useAppStore.getState().sshModalOpen).toBe(true);
   });
 
+  it("opens the SSH project form on a server lpm can't be installed on, once", () => {
+    const server = { host: "build-box", user: "deploy", port: 2222, key: "" };
+    useAppStore.setState({ sshModalOpen: false, addProjectPickerOpen: true, addProjectStart: "linux-host" });
+
+    useAppStore.getState().openSSHProjectFor(server);
+
+    expect(useAppStore.getState()).toMatchObject({
+      sshModalOpen: true,
+      sshPrefill: server,
+      addProjectPickerOpen: false,
+      addProjectStart: null,
+    });
+    useAppStore.getState().closeSSHModal();
+    expect(useAppStore.getState().sshPrefill).toBeNull();
+
+    useAppStore.getState().openSSHProjectFor(server);
+    useAppStore.getState().openSSHProject();
+    expect(useAppStore.getState().sshPrefill).toBeNull();
+  });
+
   it("swaps the picker for the SSH project form when Connections is shown inside it", () => {
     useAppStore.setState({ sshModalOpen: false, addProjectPickerOpen: true, addProjectTarget: null, addProjectStart: null });
 

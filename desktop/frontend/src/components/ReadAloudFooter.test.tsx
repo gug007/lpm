@@ -125,7 +125,7 @@ it("reads a selection without a chat to go back to", () => {
 it("stays away while a composer shows the reading, and while nothing is read", () => {
   show(
     <>
-      <ComposerReadAloudBar docked />
+      <ComposerReadAloudBar docked terminalId="t1" projectName="app" />
       <Footer />
     </>,
   );
@@ -133,7 +133,7 @@ it("stays away while a composer shows the reading, and while nothing is read", (
 
   show(
     <>
-      <ComposerReadAloudBar docked={false} />
+      <ComposerReadAloudBar docked={false} terminalId="t1" projectName="app" />
       <Footer />
     </>,
   );

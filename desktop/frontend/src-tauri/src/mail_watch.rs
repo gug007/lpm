@@ -10,6 +10,7 @@ use crate::jobs::event_runs;
 use crate::mail_accounts::{self, Account};
 use crate::mail_imap::{self, Imap, Tls, WAIT};
 use crate::mail_message;
+use crate::mail_stopped::{self, Failing, Why};
 use crate::rt::AppHandle;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -34,7 +35,14 @@ const MAX_PAUSE: Duration = Duration::from_secs(10 * 60);
 enum State {
     Connecting,
     Listening,
-    Problem(String),
+    Problem(Trouble),
+}
+
+/// Why an account can't be listened to.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Trouble {
+    pub(crate) text: String,
+    pub(crate) why: Why,
 }
 
 /// Each listened-to account's state, with the listener it is from.
@@ -44,12 +52,12 @@ fn states() -> &'static Mutex<HashMap<String, (u64, State)>> {
 }
 
 /// "off" while no automation here wants the account.
-pub(crate) fn state(id: &str) -> (&'static str, Option<String>) {
+pub(crate) fn state(id: &str) -> (&'static str, Option<Trouble>) {
     match states().lock().unwrap().get(id).map(|(_, s)| s.clone()) {
         None => ("off", None),
         Some(State::Connecting) => ("connecting", None),
         Some(State::Listening) => ("listening", None),
-        Some(State::Problem(text)) => ("problem", Some(text)),
+        Some(State::Problem(trouble)) => ("problem", Some(trouble)),
     }
 }
 
@@ -71,6 +79,15 @@ pub(crate) fn nudge() {
     if let Some(tx) = nudger().lock().unwrap().as_ref() {
         let _ = tx.send(());
     }
+}
+
+/// Signs in again now with the account's new app password. What the old one
+/// failed with stops counting at once, rather than when the listener restarts.
+pub(crate) fn signed_in_again(id: &str) {
+    if let Some(entry) = states().lock().unwrap().get_mut(id) {
+        entry.1 = State::Connecting;
+    }
+    nudge();
 }
 
 struct Listener {
@@ -113,7 +130,8 @@ fn keep_up(app: &AppHandle, listeners: &mut HashMap<String, Listener>, wanted: &
             *l.searches.lock().unwrap() = searches;
             continue;
         }
-        if let Some(old) = listeners.remove(&account.id) {
+        let replaced = listeners.remove(&account.id);
+        if let Some(old) = &replaced {
             old.stop.store(true, Ordering::Relaxed);
         }
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
@@ -121,6 +139,9 @@ fn keep_up(app: &AppHandle, listeners: &mut HashMap<String, Listener>, wanted: &
             .lock()
             .unwrap()
             .insert(account.id.clone(), (generation, State::Connecting));
+        if replaced.is_some() {
+            mail_stopped::over(app, &account.id);
+        }
         let listener = Listener {
             stamp,
             searches: Arc::new(Mutex::new(searches)),
@@ -145,6 +166,7 @@ fn keep_up(app: &AppHandle, listeners: &mut HashMap<String, Listener>, wanted: &
         if !keep {
             l.stop.store(true, Ordering::Relaxed);
             states().lock().unwrap().remove(id);
+            mail_stopped::over(app, id);
         }
         keep
     });
@@ -165,16 +187,25 @@ struct Recheck {
 
 enum Ended {
     Slept,
-    Failed(String, Duration),
+    Failed(Trouble, Duration),
 }
 
 impl From<mail_imap::Error> for Ended {
     fn from(e: mail_imap::Error) -> Self {
+        use mail_imap::Error::{Broken, Refused, Said, WrongPassword};
         let pause = match e {
-            mail_imap::Error::Refused(_) => REFUSED_PAUSE,
+            WrongPassword | Refused(_) => REFUSED_PAUSE,
             _ => Duration::ZERO,
         };
-        Ended::Failed(e.text(), pause)
+        let trouble = Trouble {
+            text: e.text(),
+            why: match e {
+                WrongPassword => Why::Password,
+                Refused(_) | Said(_) => Why::Refused,
+                Broken(_) => Why::Unreachable,
+            },
+        };
+        Ended::Failed(trouble, pause)
     }
 }
 
@@ -195,25 +226,49 @@ impl Session {
 
     fn run(mut self) {
         let mut failures: u32 = 0;
+        let mut failing = Failing::default();
         while !self.stopped() {
             set(&self.account.id, self.generation, State::Connecting);
             match self.listen(&mut failures) {
                 Ok(()) | Err(Ended::Slept) => {}
-                Err(Ended::Failed(text, pause)) => {
+                Err(Ended::Failed(trouble, pause)) => {
                     failures += 1;
-                    set(&self.account.id, self.generation, State::Problem(text));
+                    if failures == 1 {
+                        failing = Failing::default();
+                    }
+                    set(
+                        &self.account.id,
+                        self.generation,
+                        State::Problem(trouble.clone()),
+                    );
+                    let online = crate::netif::lan_ip().is_some();
+                    if !self.stopped() && failing.lasted(trouble.why, online) {
+                        mail_stopped::note(&self.app, &self.account, &trouble);
+                    }
                     let backoff = Duration::from_secs(30 << (failures - 1).min(5)).min(MAX_PAUSE);
-                    self.pause(pause.max(backoff));
+                    let (awake, slept) = self.pause(pause.max(backoff));
+                    failing.waited(awake, slept);
                 }
             }
         }
     }
 
-    fn pause(&self, wait: Duration) {
+    /// How long the computer was awake for, since it slept if it did.
+    fn pause(&self, wait: Duration) -> (Duration, bool) {
+        const STEP: Duration = Duration::from_secs(1);
         let until = Instant::now() + wait;
+        let (mut awake, mut slept) = (Duration::ZERO, false);
+        let mut clock = SystemTime::now();
         while !self.stopped() && Instant::now() < until {
-            std::thread::sleep(Duration::from_secs(1));
+            std::thread::sleep(STEP);
+            let now = SystemTime::now();
+            if now.duration_since(clock).unwrap_or_default() > SLEPT {
+                (awake, slept) = (Duration::ZERO, true);
+            }
+            clock = now;
+            awake += STEP;
         }
+        (awake, slept)
     }
 
     /// Ok once asked to stop.
@@ -221,7 +276,7 @@ impl Session {
         let password = self
             .account
             .password()
-            .map_err(|text| Ended::Failed(text, REFUSED_PAUSE))?;
+            .map_err(|trouble| Ended::Failed(trouble, REFUSED_PAUSE))?;
         let mut imap = mail_imap::connect(&self.account.address, &password)?;
         let inbox = imap.examine_inbox()?;
         let last = match self.seen {
@@ -234,6 +289,9 @@ impl Session {
         });
         *failures = 0;
         set(&self.account.id, self.generation, State::Listening);
+        if !self.stopped() {
+            mail_stopped::over(&self.app, &self.account.id);
+        }
         self.look(&mut imap)?;
         loop {
             imap.idle()?;
@@ -368,3 +426,7 @@ impl Session {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "mail_watch_tests.rs"]
+mod tests;

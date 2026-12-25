@@ -71,7 +71,12 @@ fn owner(s: &Style, row: &Value) -> String {
     }
     let project = text(row, "project");
     if project.is_empty() {
-        return s.yellow(&format!("outside lpm · PID {}", num(row, "pid")));
+        let mut out = s.yellow(&format!("outside lpm · PID {}", num(row, "pid")));
+        let folder = text(row, "folder");
+        if !folder.is_empty() {
+            out.push_str(&format!("  {folder}"));
+        }
+        return out;
     }
     let label = text(row, "projectLabel");
     let mut out = if label.is_empty() { project } else { label }.to_string();
@@ -142,6 +147,7 @@ mod tests {
                 { "port": 3001, "pid": 7, "process": "node", "project": "shop-2",
                   "projectLabel": "shop", "parent": "shop", "service": "web", "startedAt": 1000 },
                 { "port": 5432, "pid": 812, "process": "postgres", "startedAt": 0 },
+                { "port": 4321, "pid": 77, "process": "node", "folder": "~/code/old-blog" },
                 { "port": 8080, "pid": 9, "process": "node", "project": "shop", "terminal": "npm run dev" },
                 { "port": 57893, "pid": 1, "process": "lpm-desktop", "own": true },
             ],
@@ -152,9 +158,10 @@ mod tests {
         assert!(lines[0].contains(" 3001  web") && lines[0].contains("shop (copy)"), "{}", lines[0]);
         assert!(lines[0].ends_with("up 2h"), "{}", lines[0]);
         assert!(lines[1].contains("postgres") && lines[1].contains("outside lpm · PID 812"), "{}", lines[1]);
-        assert!(lines[2].contains("npm run dev"), "{}", lines[2]);
-        assert!(lines[3].contains("lpm itself"), "{}", lines[3]);
-        assert_eq!(lines[4], "mac-mini: not connected");
+        assert!(lines[2].ends_with("outside lpm · PID 77  ~/code/old-blog"), "{}", lines[2]);
+        assert!(lines[3].contains("npm run dev"), "{}", lines[3]);
+        assert!(lines[4].contains("lpm itself"), "{}", lines[4]);
+        assert_eq!(lines[5], "mac-mini: not connected");
     }
 
     #[test]

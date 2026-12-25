@@ -84,8 +84,21 @@ pub(super) fn note_agent(clis: &mut HashMap<String, String>, id: &str, item: &Va
     };
 }
 
+/// Records the project action each reported tab was opened by.
+pub(super) fn note_actions(hub: &RemoteHub, labels: &[Value]) {
+    let mut actions = hub.inner.tab_actions.lock().unwrap();
+    for item in labels {
+        let text = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or("");
+        match (text("id"), text("action")) {
+            ("", _) => continue,
+            (id, "") => actions.remove(id),
+            (id, action) => actions.insert(id.to_string(), action.to_string()),
+        };
+    }
+}
+
 /// Records the tab list the frontend just reported and says whether anything a
-/// remote shows — which tabs, their order, names, agents and whether they quit, pins, icons,
+/// remote shows — which tabs, their order, names, agents and whether they quit, actions, pins, icons,
 /// menu, a close that waits for an agent, a move to another Claude account or where forks split
 /// off — changed.
 pub(super) fn note_tree(
@@ -107,6 +120,7 @@ pub(super) fn note_tree(
                 item.get("label"),
                 item.get("cli"),
                 item.get("agentEnded"),
+                item.get("action"),
                 item.get("pinned"),
                 item.get("emoji"),
                 item.get("canFork"),
@@ -350,6 +364,20 @@ mod tests {
         assert!(note_tree(&hub, "p", ids(), &[tab(true)]));
         assert!(!note_tree(&hub, "p", ids(), &[tab(true)]));
         assert!(note_tree(&hub, "p", ids(), &[tab(false)]));
+    }
+
+    #[test]
+    fn a_tab_names_the_action_that_opened_it_until_it_runs_another() {
+        let hub = RemoteHub::default();
+        let tab = |action: &str| json!({ "id": "p-1", "label": "Review", "action": action });
+        let named = || hub.inner.tab_actions.lock().unwrap().get("p-1").cloned();
+        note_actions(&hub, &[tab("review"), json!({ "id": "" })]);
+        assert_eq!(named().as_deref(), Some("review"));
+        note_actions(&hub, &[tab("")]);
+        assert_eq!(named(), None);
+        let ids = || vec!["p-1".to_string()];
+        assert!(note_tree(&hub, "p", ids(), &[tab("")]));
+        assert!(note_tree(&hub, "p", ids(), &[tab("review")]));
     }
 
     #[test]

@@ -23,6 +23,7 @@ export function ConversationPart({
   path,
   commentable = false,
   tail = false,
+  foldLines = FOLD_LINES,
 }: {
   id?: string;
   part: Part;
@@ -30,12 +31,14 @@ export function ConversationPart({
   path?: string;
   commentable?: boolean;
   tail?: boolean;
+  /** How many lines show before it folds. */
+  foldLines?: number;
 }) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const lines = part.text.replace(/\n+$/, "").split("\n");
-  const folds = part.style !== "markdown" && lines.length > FOLD_LINES && !whole;
-  const shown = !folds ? lines : tail ? lines.slice(-FOLD_LINES) : lines.slice(0, FOLD_LINES);
-  const earlier = lines.length - FOLD_LINES;
+  const folds = part.style !== "markdown" && lines.length > foldLines && !whole;
+  const shown = !folds ? lines : tail ? lines.slice(-foldLines) : lines.slice(0, foldLines);
+  const earlier = lines.length - foldLines;
   const text = shown.join("\n");
   const contents = !!path && part.style === "code" && part.label === "Contents";
   const rows = useMemo(() => (contents ? fileRows(text) : undefined), [contents, text]);
@@ -63,6 +66,7 @@ export function ConversationPart({
           )}
           {folds && (
             <div
+              data-folded-lines={earlier}
               className={`absolute inset-x-0 flex justify-center from-[var(--terminal-bg)] to-transparent ${tail ? "top-0 bg-gradient-to-b pb-6 pt-1.5" : "bottom-0 bg-gradient-to-t pb-1.5 pt-6"}`}
             >
               <button type="button" onClick={() => setWhole(true)} className={PILL_BUTTON}>

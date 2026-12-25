@@ -1,6 +1,5 @@
 import { firstLine } from "./autoPR";
 import { toast } from "./notifications/toast";
-import { GitPushRebasing } from "../bridge/commands";
 import { commitChecked } from "./commitHook";
 import { leavesSome, lostTicksText, rereadPicks, toPickedParts, type FilePick } from "./commitParts";
 import { showCommitHookToast } from "./commitHookToast";
@@ -8,7 +7,7 @@ import { getSettings } from "./store/settings";
 import { useAppStore } from "./store/app";
 import { displayNameForProjectName } from "./components/ProjectNameDisplay";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "./gitOptions";
-import { announcePush } from "./pushNextSteps";
+import { pushCommitted } from "./gitPushErrors";
 import { aiLimitStop, type AIRetry } from "./aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "./aiLimitToast";
 import type { ToastId } from "./notifications/types";
@@ -28,15 +27,18 @@ interface AutoCommitOptions {
   skipHooks?: boolean;
   // The agents installed where it runs, for the way on after a limit.
   installed?: Record<string, boolean>;
-  // A retry: its toast, and the way it runs.
+  // The toast it reports in, when there is one already, and the way a retry runs.
   id?: ToastId;
   retry?: AIRetry;
 }
 
+export const autoCommitTitle = (shown: string, andPush: boolean) =>
+  `${andPush ? "Committing and pushing" : "Committing"} ${shown}`;
+
 export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
   const { projectName, projectPath, paths, picks = [], andPush, generate } = opts;
   const shown = displayNameForProjectName(projectName, useAppStore.getState().projects);
-  const title = `${andPush ? "Committing and pushing" : "Committing"} ${shown}`;
+  const title = autoCommitTitle(shown, andPush);
   const steps = andPush ? 3 : 2;
   const by = opts.retry && `${opts.retry.account ? "on" : "with"} ${opts.retry.by}`;
   const writing = by ? `Writing the commit message ${by}` : "Writing the commit message";
@@ -55,7 +57,7 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
     if (failure) {
       const partial = new Set(picks.filter(leavesSome).map((pick) => pick.path));
       const all = [...paths, ...picks.map((pick) => pick.path)];
-      showCommitHookToast(id, { projectName, message: msg, paths: all, partial, failure }, async (skipHooks) => {
+      showCommitHookToast(id, { projectName, projectPath, message: msg, paths: all, partial, failure }, async (skipHooks) => {
         // The files the hook rewrote are read again, and their ticks go along.
         const again = await rereadPicks(projectPath, picks, "place");
         if (again.lost.length > 0) toast.error(`Couldn't commit ${shown}: ${lostTicksText(again.lost)}`);
@@ -76,15 +78,8 @@ export async function runAutoCommit(opts: AutoCommitOptions): Promise<void> {
       return;
     }
     toast.loading(title, { id, description: "Pushing", progress: { step: 2, steps } });
-    const cfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
-    const rebased = (await GitPushRebasing(projectPath, pushFlags(cfg))) as boolean;
-    void announcePush(
-      rebased
-        ? `${shown}: committed, rebased onto new remote commits, and pushed`
-        : `${shown}: committed and pushed`,
-      projectPath,
-      { id, description: firstLine(msg) },
-    );
+    const flags = pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG);
+    await pushCommitted({ projectPath, committed: `${shown}: committed`, flags, id, rebase: true, description: firstLine(msg) });
   } catch (err) {
     const stop = aiLimitStop(err);
     const again = (retry: AIRetry) => void runAutoCommit({ ...opts, id, retry });

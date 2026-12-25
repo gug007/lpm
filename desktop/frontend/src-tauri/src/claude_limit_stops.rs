@@ -29,6 +29,10 @@ pub fn init(app: &AppHandle) {
     let _ = APP.set(app.clone());
 }
 
+pub(crate) fn app() -> Option<&'static AppHandle> {
+    APP.get()
+}
+
 /// Phones, paired Macs and the tab itself list terminals again on this. Off the
 /// caller's thread: the listing runs in the event's listeners, and the callers
 /// answer an agent's hook or move a tab.
@@ -76,6 +80,13 @@ pub fn on_running(key: &str) {
     };
     if let Some(gone) = remove(|s| s.session == sid) {
         changed(&gone.project);
+    }
+}
+
+/// What a stop in `project` lists beside itself changed.
+pub(crate) fn relist(project: &str) {
+    if stops().iter().any(|s| s.project == project) {
+        changed(project);
     }
 }
 
@@ -287,7 +298,7 @@ fn sentence(v: &StopView, now: i64, open: &str) -> String {
     let what = headline(v);
     match v.kind {
         Kind::Hold => format!("{what}. Account switching is paused."),
-        Kind::Model => format!("{what}. Type /model to switch models."),
+        Kind::Model => format!("{what}. {open} to switch models."),
         Kind::Limit => match (&v.offer, &v.first_free) {
             (Some(offer), _) => format!("{what}. {open} to continue on {}.", offer.label),
             (None, Some(first)) => match span(first.resets_at, now) {
@@ -512,7 +523,7 @@ mod tests {
         };
         assert_eq!(
             sentence(&model, NOW, "Tap"),
-            "Main login hit its weekly Opus limit. Type /model to switch models."
+            "Main login hit its weekly Opus limit. Tap to switch models."
         );
     }
 

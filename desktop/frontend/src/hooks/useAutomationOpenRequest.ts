@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "../notifications/toast";
 import { jobTargets } from "../jobsFormat";
-import { useAutomationOpen, type AutomationOpenRequest } from "../store/automationOpen";
+import { useAutomationOpen, type AutomationEditSpot, type AutomationOpenRequest } from "../store/automationOpen";
 import type { ScheduledJob } from "./useJobs";
 
 function matches(job: ScheduledJob, request: AutomationOpenRequest): boolean {
@@ -19,7 +19,7 @@ export function useAutomationOpenRequest(
   visible: boolean,
   rows: ScheduledJob[] | null,
   refetch: () => Promise<void>,
-  onOpen: (job: ScheduledJob, project: string | null) => void,
+  onOpen: (job: ScheduledJob, project: string | null, edit?: AutomationEditSpot) => void,
 ) {
   const request = useAutomationOpen((s) => s.request);
   const refetched = useRef<{
@@ -39,7 +39,7 @@ export function useAutomationOpenRequest(
       if (refetched.current.rows === rows) return;
     }
     useAutomationOpen.getState().clear();
-    if (job) onOpen(job, request.project);
+    if (job) onOpen(job, request.project, request.edit);
     else toast.error(`Couldn't find the automation "${request.id}".`);
   }, [host, visible, request, rows, refetch, onOpen]);
 }

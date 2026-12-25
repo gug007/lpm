@@ -43,6 +43,7 @@ import cx.lpm.mobile.feature.pairing.AddMacSheetHost
 import cx.lpm.mobile.feature.pairing.IssueCardSlot
 import cx.lpm.mobile.feature.pairing.pairingEntries
 import cx.lpm.mobile.feature.projects.ProjectsSlots
+import cx.lpm.mobile.feature.projects.duplicate.CopiesStoppedRoute
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.projectsEntries
@@ -100,6 +101,7 @@ fun LpmApp(
             modifier = modifier,
             overlay = { navigator ->
                 VisitHost(session, navigator)
+                RemovedCopyHost(session, navigator)
                 StartCheckSheetRoute(onOpenFile = navigator::navigate)
                 NotificationOpenHost(session, opens, projectOpens, navigator)
             }
@@ -116,7 +118,7 @@ fun LpmApp(
             settingsEntries(navigator, settingsSlots)
             speechEntries(navigator)
             notesEntries(navigator)
-            memoryEntries(navigator)
+            memoryEntries(navigator, memorySlots)
             commandsEntries(navigator)
             configEntries(navigator, configSlots)
         }
@@ -133,6 +135,7 @@ fun LpmApp(
         GenerateSheetRoute()
         SignInSheetRoute()
         ShareKnockRoute()
+        CopiesStoppedRoute()
         ClaudeOrgQuestionRoute()
     }
 }

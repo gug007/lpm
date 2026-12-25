@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
+import { listPhrase } from "../../cronDescribe";
 import { ChevronLeftIcon, ChevronRightIcon } from "../icons";
+import { StateGlyph } from "../StateGlyph";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 
@@ -8,6 +10,8 @@ export interface StripEntry {
   label: string;
   icon?: ReactNode;
   trailing?: ReactNode;
+  // A service that ended with a failure and stays down.
+  crashed?: boolean;
 }
 
 interface TabOverflowChipProps {
@@ -24,6 +28,8 @@ export function TabOverflowChip({ side, entries, onSelect }: TabOverflowChipProp
   if (entries.length === 0) return null;
   const left = side === "left";
   const count = entries.length;
+  const crashed = entries.filter((entry) => entry.crashed).map((entry) => entry.label);
+  const crash = crashed.length > 0 ? `${listPhrase(crashed)} crashed` : null;
   return (
     <div
       className={`absolute inset-y-0 z-20 flex items-center from-[var(--terminal-header)] from-60% to-transparent ${
@@ -39,7 +45,7 @@ export function TabOverflowChip({ side, entries, onSelect }: TabOverflowChipProp
           const box = e.currentTarget.getBoundingClientRect();
           setMenu(menu ? null : { x: left ? box.left : box.right, y: box.bottom + 4 });
         }}
-        aria-label={`${count} more ${count === 1 ? "tab" : "tabs"} to the ${side}`}
+        aria-label={`${count} more ${count === 1 ? "tab" : "tabs"} to the ${side}${crash ? `, ${crash}` : ""}`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         className={`flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-[var(--terminal-header-hover)] px-1.5 font-mono text-[11px] font-medium tabular-nums text-[var(--terminal-header-text)] transition-colors hover:bg-[var(--terminal-header-active)] hover:text-[var(--terminal-tab-active)] [&_svg]:h-3 [&_svg]:w-3 ${
@@ -47,6 +53,7 @@ export function TabOverflowChip({ side, entries, onSelect }: TabOverflowChipProp
         }`}
       >
         {left && <ChevronLeftIcon />}
+        {crash && <StateGlyph state="crashed" size="sm" title={crash} className="mx-0.5" />}
         {count}
         {!left && <ChevronRightIcon />}
       </button>

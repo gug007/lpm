@@ -46,13 +46,10 @@ extension AppModel {
     func archiveAgent(_ row: ProjectAgentRow, project: String) {
         guard canArchiveAgents, row.state.isFinished else { return }
         Haptics.tap()
-        pendingAgentArchiveWork?.cancel()
         var pending = pendingAgentArchive ?? PendingAgentArchive(agents: [])
         pending.agents.append(.init(project: project, keys: row.keys, title: row.title))
         pendingAgentArchive = pending
-        let work = DispatchWorkItem { [weak self] in self?.finishPendingAgentArchive() }
-        pendingAgentArchiveWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoCloseSeconds, execute: work)
+        agentArchiveWindow.restart { [weak self] in self?.finishPendingAgentArchive() }
     }
 
     func undoAgentArchive() {
@@ -121,8 +118,7 @@ extension AppModel {
 
     @discardableResult
     private func takePendingAgentArchive() -> PendingAgentArchive? {
-        pendingAgentArchiveWork?.cancel()
-        pendingAgentArchiveWork = nil
+        agentArchiveWindow.cancel()
         defer { pendingAgentArchive = nil }
         return pendingAgentArchive
     }

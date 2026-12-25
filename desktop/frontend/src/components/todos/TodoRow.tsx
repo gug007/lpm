@@ -1,5 +1,6 @@
 import type { MouseEvent, PointerEvent } from "react";
 import { GripVertical, Pencil } from "lucide-react";
+import { useTodoNeedsYou } from "../../hooks/useTodoNeedsYou";
 import { relativeTime } from "../../relativeTime";
 import { openTodoTab, setTodoStatus } from "../../todoRun";
 import { todoDay } from "../../todoDay";
@@ -29,7 +30,8 @@ interface TodoRowProps {
 
 const ago = (ms: number) => relativeTime(Math.floor(ms / 1000));
 
-function meta(todo: Todo): { text: string; tone: string } {
+function meta(todo: Todo, asks: boolean): { text: string; tone: string } {
+  if (asks) return { text: `${shortAgent(todo.agent)} needs you`, tone: "font-medium text-[var(--accent-amber-text)]" };
   if (todo.status === "review") return { text: `${shortAgent(todo.agent)} finished`, tone: "text-[var(--accent-blue)]" };
   if (todo.status === "running") return { text: `${shortAgent(todo.agent)} · ${ago(todo.runAt)}`, tone: "text-[var(--text-secondary)]" };
   if (todo.status === "done") return { text: ago(todo.doneAt), tone: "text-[var(--text-muted)]" };
@@ -47,7 +49,8 @@ const TAIL =
 // One to-do, the same wherever it's listed: its box, its title, its project,
 // how it stands, and what can be done with it from here.
 export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, onGrab, dragging, line }: TodoRowProps) {
-  const { text, tone } = meta(todo);
+  const asks = useTodoNeedsYou(todo);
+  const { text, tone } = meta(todo, asks);
   const day = todoDay(todo);
   const done = todo.status === "done";
   const tint = picked
@@ -73,7 +76,7 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
       ) : (
         <span className="w-3.5 shrink-0" aria-hidden />
       )}
-      <TodoMark todo={todo} onToggle={() => void setTodoStatus(todo, done ? "todo" : "done")} />
+      <TodoMark todo={todo} asks={asks} onToggle={() => void setTodoStatus(todo, done ? "todo" : "done")} />
       <button
         type="button"
         data-todo-focus

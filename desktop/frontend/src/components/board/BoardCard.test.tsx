@@ -8,16 +8,22 @@ vi.mock("./BoardCardReply", () => ({ BoardCardReply: () => null }));
 vi.mock("./BoardCardLines", () => ({ BoardCardLines: () => null }));
 vi.mock("./BoardCardChat", () => ({ BoardCardChat: () => null }));
 vi.mock("../../hooks/useMiniViewScreen", () => ({ useMiniViewScreen: () => ({ lines: [], alive: false }) }));
+const action = vi.hoisted(() => vi.fn());
+vi.mock("../../agentTabAction", () => ({ runAgentTabAction: action }));
+vi.mock("./BoardLaneActions", () => ({
+  BoardLaneActions: ({ conflict }: { conflict: boolean }) => (conflict ? <p>Merge conflict</p> : null),
+}));
 vi.mock("../../windowFocus", () => ({ focusDetachedTerminal: () => {} }));
 vi.mock("../../store/app", async () => {
   const { create } = await import("zustand");
-  return { useAppStore: create(() => ({ view: "board", projects: [] })) };
+  return { useAppStore: create(() => ({ view: "board", projects: [], removingNames: new Set() })) };
 });
 
 import { cardView, normalizeCardLayout } from "../../boardCardLayout";
 import type { BoardCard as Card } from "../../boardModel";
 import { normalizeRowLayout } from "../../sidebarRowLayout";
 import { useBoard } from "../../store/board";
+import { useOriginStatus } from "../../store/originStatus";
 import type { ProjectInfo } from "../../types";
 import { BoardCard } from "./BoardCard";
 import { previewHeight } from "./BoardCardPreview";
@@ -103,5 +109,49 @@ describe("a card's title", () => {
     const parts = [...host.querySelector("button")!.querySelectorAll("span span")].map((s) => s.textContent);
     expect(parts.join("")).toBe(name);
     expect(parts.at(-1)).toBe("1-UAI-6002");
+  });
+});
+
+describe("a finished card stuck on a merge conflict", () => {
+  const conflicted = (on: boolean) =>
+    useOriginStatus.setState({ entries: { [project.root]: { status: { conflicted: on } } } } as never);
+  const render = (card: Card) =>
+    act(() =>
+      root.render(<BoardCard card={card} projectLabel="web" view={byProject} scroller={null} lane="needs-you" />),
+    );
+
+  it("has the lane's border and says why", () => {
+    conflicted(true);
+    render(closed);
+    expect((host.firstElementChild as HTMLElement).className).toContain("border-[var(--accent-amber)]/60");
+    expect(host.textContent).toContain("Merge conflict");
+  });
+
+  it("leaves the word to an agent that asks", () => {
+    conflicted(true);
+    render({ ...closed, group: "needs-you", agent: { ...closed.agent, state: "needs-you" } });
+    expect(host.textContent).not.toContain("Merge conflict");
+  });
+});
+
+describe("a card's right-click menu", () => {
+  const open: Card = { ...closed, agent: { ...closed.agent, terminalId: "t-1" } };
+  const rightClick = (el: Element) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 });
+    act(() => void el.dispatchEvent(event));
+    return event;
+  };
+  const item = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(".menu-pop button")].find((b) => b.textContent?.startsWith(label));
+
+  it("is the agent's own, out of the card", () => {
+    act(() => root.render(<BoardCard card={open} projectLabel="web" view={byProject} scroller={null} />));
+    expect(rightClick(host.querySelector("button")!).defaultPrevented).toBe(true);
+    expect(host.querySelector(".menu-pop")).toBeNull();
+    for (const label of ["Open", "Copy last answer", "Fork session", "Mark as seen", "Archive", "Close tab"])
+      expect(item(label), label).toBeTruthy();
+    act(() => item("Close tab")!.click());
+    expect(action).toHaveBeenCalledWith("web", open.agent, "close", { x: 20, y: 30 });
+    expect(document.querySelector(".menu-pop")).toBeNull();
   });
 });

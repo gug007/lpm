@@ -61,6 +61,8 @@ fun AddProjectRoute(
             onMode = viewModel::selectMode,
             onBrowse = { navigator.push(AddProjectPage.Folder(it)) },
             onCloneUrl = viewModel::editCloneUrl,
+            onLeaveCloneUrl = viewModel::leaveCloneUrl,
+            onAddTakenFolder = viewModel::addTakenFolder,
             onBranch = viewModel::editBranch,
             onHostPick = viewModel::pickHost,
             onHost = viewModel::editHost,
@@ -68,7 +70,8 @@ fun AddProjectRoute(
             onPort = viewModel::editPort,
             onIdentityFile = viewModel::editIdentityFile,
             onRemoteDir = viewModel::editRemoteDir,
-            onName = viewModel::editName
+            onName = viewModel::editName,
+            onLeaveName = viewModel::leaveName
         )
     }
     SheetStack(navigator, modifier) { page ->
@@ -104,7 +107,15 @@ fun AddProjectRoute(
     state.mutationError?.let { error ->
         LpmAlert(
             title = stringResource(R.string.config_add_failed),
-            message = error,
+            message = when (NameProblem.of(error)) {
+                NameProblem.Exists ->
+                    stringResource(R.string.config_name_exists, slugify(state.draft.name))
+
+                NameProblem.Invalid ->
+                    stringResource(R.string.config_name_invalid, slugify(state.draft.name))
+
+                null -> error
+            },
             buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
             onDismissRequest = { viewModel.dismissMutationError() }
         )

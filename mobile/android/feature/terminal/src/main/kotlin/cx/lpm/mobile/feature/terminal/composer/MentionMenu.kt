@@ -179,15 +179,7 @@ private fun PathRow(entry: MentionEntry, actions: MentionActions) {
                 if (entry.dir) DesignR.drawable.ic_folder else DesignR.drawable.ic_description,
                 colors.secondaryLabel
             )
-            Text(
-                text = entry.path,
-                fontSize = 14.sp,
-                fontFamily = FontFamily.Monospace,
-                color = colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.StartEllipsis,
-                modifier = Modifier.weight(1f)
-            )
+            MentionPathName(entry.path, Modifier.weight(1f))
             if (entry.changed) {
                 Text(
                     stringResource(R.string.mention_changed),

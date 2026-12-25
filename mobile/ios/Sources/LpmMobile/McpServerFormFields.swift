@@ -11,8 +11,9 @@ struct McpServerFormFields: View {
     @FocusState private var nameFocused: Bool
 
     var body: some View {
-        let shown = draft.isDirty ? draft.issue(in: list) : nil
+        let shown = draft.isDirty || draft.missingAccounts(in: list) ? draft.issue(in: list) : nil
         Form {
+            if let note = draft.note(in: list) { warning(note) }
             if pasting {
                 McpPasteBox(onUse: { server in
                     withAnimation { pasting = false }
@@ -74,15 +75,17 @@ struct McpServerFormFields: View {
             }
             McpPlaceSection(draft: $draft, hasProject: list?.hasProject == true, projectLabel: projectLabel)
             McpAgentsSection(draft: $draft, invalid: shown?.field == .agents)
-            if let shown {
-                Section {
-                    Label(shown.text, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(Color.orange)
-                }
-            }
+            if let shown { warning(shown.text) }
         }
         .onAppear { if draft.isNew { nameFocused = true } }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Section {
+            Label(text, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(Color.orange)
+        }
     }
 
     private func label(_ text: String, invalid: Bool) -> some View {

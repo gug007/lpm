@@ -52,6 +52,15 @@ function afterSignIn(step: SignInStep, outcome: SignInOutcome, ctx: ReplyContext
       },
     ];
   }
+  if (outcome === "timeout") {
+    return [
+      ran(`Error: nobody answered the sign-in for ${site} in time`),
+      {
+        kind: "text",
+        text: `Nobody answered the sign-in to ${site}, so I haven't read ACME-142 yet. Tell me when you're around and I'll ask again.`,
+      },
+    ];
+  }
   return [
     ran(`Signed in to ${site}. Reload the page and carry on.`),
     { kind: "tool", label: NAVIGATE, arg: `url: "${step.signin.url}"`, result: "Page Title: ACME-142 · Checkout fails on saved cards" },

@@ -1,17 +1,22 @@
 import Foundation
 
 /// A copy whose pull request has merged with every commit it holds. `clean`: no
-/// uncommitted or untracked files, so removing it loses nothing.
+/// uncommitted or untracked files and no stash, so removing it loses nothing.
 struct MergedCopy: Equatable {
     let project: String
     let number: Int
     let clean: Bool
+    let isGitLab: Bool
+
+    /// "Pull request #41", to start a sentence.
+    var named: String { isGitLab ? "Merge request !\(number)" : "Pull request #\(number)" }
 
     init?(_ o: [String: Any]) {
         guard let project = o["project"] as? String, !project.isEmpty else { return nil }
         self.project = project
         number = o["number"] as? Int ?? 0
         clean = o["clean"] as? Bool ?? false
+        isGitLab = o["host"] as? String == "gitlab"
     }
 }
 

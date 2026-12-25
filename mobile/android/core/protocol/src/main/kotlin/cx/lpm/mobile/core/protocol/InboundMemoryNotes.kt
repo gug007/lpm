@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.MemoryList
+import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
@@ -33,6 +34,14 @@ internal val memoryNotesParsers = parsers {
             o.str("project"),
             o.str("name"),
             o.failure("Couldn't delete the session.")
+        )
+    }
+    put("memorySearch") { o ->
+        Inbound.MemorySearch(
+            project = o.str("project"),
+            query = o.str("query"),
+            hits = if (o.ok) o.list("hits", MemorySearchHit::parse) else null,
+            error = o.failure("Search failed.")
         )
     }
     put("memory-changed") { o -> Inbound.MemoryChanged(o.str("project")) }

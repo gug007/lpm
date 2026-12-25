@@ -9,6 +9,8 @@ final class MergedCopiesStore {
     private(set) var copies: [MergedCopy] = []
     /// "Not now", by copy: the pull request it was said about.
     private(set) var dismissed: [String: Int] = [:]
+    /// How many times the Mac has answered.
+    private(set) var answers = 0
     @ObservationIgnored private var dismissedOn: UUID?
     @ObservationIgnored private var answeredAt = Date.distantPast
 
@@ -30,9 +32,20 @@ final class MergedCopiesStore {
         client.requestMergedCopies(fresh: fresh)
     }
 
+    /// Asks at once about copies about to be removed. False when the Mac can't tell.
+    func lookAgain(at names: [String]) -> Bool {
+        guard let client = model?.client, client.hostFeatures.contains(LpmClient.mergedCopiesFeature) else {
+            return false
+        }
+        // Merged ones are read again every time; only one of the others can be named.
+        client.requestMergedCopies(fresh: names.first { name in !copies.contains { $0.project == name } } ?? names.first)
+        return true
+    }
+
     func apply(_ list: [MergedCopy]) {
         loadDismissed()
         answeredAt = Date()
+        answers += 1
         copies = list
     }
 
@@ -48,6 +61,7 @@ final class MergedCopiesStore {
 
     func remove(_ projects: [Project]) {
         let names = projects.map(\.name)
+        model?.noteRemoving(projects)
         copies.removeAll { names.contains($0.project) }
         if names.count == 1 {
             model?.client?.removeProject(names[0])

@@ -56,6 +56,9 @@ const show = (focused: boolean) =>
         markdown={null}
         onChange={() => {}}
         onSave={() => {}}
+        wordWrap={false}
+        onFind={() => {}}
+        onClose={() => {}}
       />,
     ),
   );

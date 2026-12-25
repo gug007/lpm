@@ -17,9 +17,15 @@ export interface FollowState {
 }
 
 // The first sync is the one that carries the whole project, and it is recorded as
-// a follow before it starts — so a copy with no last sync yet is one still arriving.
+// a follow before it starts — so a copy with no last sync yet is only part of one,
+// whether it is arriving, waiting for its machine, or stopped on something.
+export function isUnfinished(follow: FollowState): boolean {
+  return !follow.lastSyncedAt;
+}
+
+// Arriving, or about to go on by itself: `lastError` is what it waits for.
 export function isFirstSync(follow: FollowState): boolean {
-  return !follow.lastSyncedAt && !follow.paused && !follow.lastError;
+  return isUnfinished(follow) && !follow.paused;
 }
 
 export interface FollowPaused {
@@ -27,12 +33,35 @@ export interface FollowPaused {
   reason: string;
 }
 
+// Local contents a sync replaced, saved under an id that is the time it did. The
+// first few of the files, out of how many.
+export interface SavedEdits {
+  id: string;
+  files: string[];
+  count: number;
+}
+
 // A sync replaced local contents. Not a question — a mirror always takes the other
-// Mac's version — but the user has to be told where what was there went.
+// Mac's version — but the user has to be told, and can have theirs back.
 export interface FollowReplaced {
   project: string;
-  ref: string;
+  slug: string;
+  replaced: SavedEdits;
 }
+
+export type PutBackAnswer = { paused: boolean } & (
+  | {
+      status: "done";
+      // What was here instead, saved in turn.
+      swapped?: SavedEdits;
+      // The branch they were on has moved on, so they are on none.
+      offBranch?: string;
+    }
+  // Something was done here since, and nothing was touched. Files Git ignores
+  // can't be saved, so those only the user can move.
+  | { status: "inTheWay"; files: string[]; count: number; commits: boolean; ignored: boolean }
+  | { status: "gone" }
+);
 
 // Same presence check as the one-shot transfer: an app shell built before these
 // commands existed still loads this UI, and gets a hidden control rather than a
@@ -42,6 +71,7 @@ const bridge = commands as unknown as Partial<{
   FollowStop(project: string): Promise<void>;
   FollowPause(project: string): Promise<void>;
   FollowResume(project: string): Promise<void>;
+  FollowPutBack(project: string, id: string, swap: boolean): Promise<PutBackAnswer>;
 }>;
 
 const UNSUPPORTED = `Following a ${MACHINE.noun} isn't available in this version of lpm`;
@@ -68,4 +98,11 @@ export async function followStop(project: string): Promise<void> {
 export async function followResume(project: string): Promise<void> {
   if (!bridge.FollowResume) throw new Error(UNSUPPORTED);
   await bridge.FollowResume(project);
+}
+
+/// Pauses the sync and has the saved edits back in the folder. `swap` saves what
+/// was done there since the same way first; without it, that stops it.
+export async function followPutBack(project: string, id: string, swap: boolean): Promise<PutBackAnswer> {
+  if (!bridge.FollowPutBack) throw new Error(UNSUPPORTED);
+  return bridge.FollowPutBack(project, id, swap);
 }

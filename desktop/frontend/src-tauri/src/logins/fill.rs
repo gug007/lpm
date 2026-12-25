@@ -5,11 +5,10 @@
 // pages and a code asked for after the password, waits while the site waits for
 // the person to approve the sign-in, and then gives the sign-in to the project's
 // browser: the agent's tabs share it once they reload.
-use super::{Code, Login, Secret};
+use super::{Login, Secret};
 use crate::agentbrowser::{self, Signin, Tab};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
-use zeroize::Zeroizing;
 
 const SCRIPT: &str = include_str!("fill.js");
 const FORM_WAIT: Duration = Duration::from_secs(20);
@@ -18,52 +17,30 @@ const ENTER_WAIT: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(300);
 /// For a page that draws its sign-in form after it loads.
 const SETTLE: Duration = Duration::from_secs(2);
-const RETYPE_WAIT: Duration = Duration::from_millis(300);
-const STEPS: usize = 8;
+/// Room for every step of a sign-in, and a code typed three times.
+const STEPS: usize = 12;
 /// A page that's still mid sign-in for this long, past settling, waits on the
 /// person rather than on a slow redirect.
 const QUIET_WAIT: Duration = Duration::from_secs(3);
 /// For them to approve it: a push prompt lasts a few minutes at most.
 const APPROVE_WAIT: Duration = Duration::from_secs(5 * 60);
-/// The person's answer when the site asks for a code lpm can't make.
-pub enum CodeAnswer {
-    Code(Zeroizing<String>),
-    SignInMyself,
-    Gone,
-}
-
-pub enum Failure {
-    /// Why lpm couldn't, in words for the card.
-    Reason(String),
-    SignInMyself,
-    Gone,
-}
-
-/// What lpm needs from the person while it signs in.
-pub trait Person {
-    /// A code the site asks for that lpm can't make.
-    fn code(&mut self) -> CodeAnswer;
-    /// The site waits for them to approve the sign-in: a prompt on their
-    /// phone, a security key. Err hands the sign-in to them, or stops it.
-    fn approve(&mut self) -> Result<(), Failure>;
-    /// Asked while lpm waits on that approval: Err once they've stopped it.
-    fn still_waiting(&mut self) -> Result<(), Failure>;
-}
 
 fn reason(text: impl Into<String>) -> Failure {
     Failure::Reason(text.into())
 }
 
 /// Sign in at `url` with `login`, asking `person` for what lpm can't do itself.
+/// `stop` ends it from another thread, up to the person's `commit`.
 pub fn sign_in(
     project: &str,
     url: &str,
     login: &Login,
     secret: &Secret,
     person: &mut dyn Person,
+    stop: &Stop,
 ) -> Result<(), Failure> {
     let signin = agentbrowser::open_signin(project, url).map_err(Failure::Reason)?;
-    sign_in_on(signin, login, secret, person)
+    sign_in_on(signin, login, secret, person, stop)
 }
 
 fn sign_in_on(
@@ -71,12 +48,20 @@ fn sign_in_on(
     login: &Login,
     secret: &Secret,
     person: &mut dyn Person,
+    stop: &Stop,
 ) -> Result<(), Failure> {
-    match run(signin.tab(), login, secret, person) {
+    let closes = signin.closer().map(|close| stop.closes(close));
+    let mut tab = Stoppable {
+        tab: signin.tab(),
+        stop,
+    };
+    let result = run(&mut tab, login, secret, person).and_then(|()| person.commit());
+    drop(closes);
+    match result {
         Ok(()) => hand_to_agents(signin).map_err(Failure::Reason),
         Err(why) => {
             signin.discard();
-            Err(why)
+            Err(if stop.stopped() { Failure::Gone } else { why })
         }
     }
 }
@@ -104,7 +89,7 @@ fn hand_to_agents(mut signin: Signin) -> Result<(), String> {
 struct AtTheTab;
 
 impl Person for AtTheTab {
-    fn code(&mut self) -> CodeAnswer {
+    fn code(&mut self, _site: &str, _refused: usize) -> CodeAnswer {
         CodeAnswer::SignInMyself
     }
 
@@ -158,7 +143,10 @@ pub fn asks_to_sign_in(tab: &mut dyn Tab, site: &str) -> Option<bool> {
 /// The page once it has loaded and drawn what it draws after.
 fn settled(tab: &mut dyn Tab, limit: Duration) -> Option<Page> {
     wait_for(tab, limit, |page| page.ready == "complete")?;
-    std::thread::sleep(SETTLE);
+    let until = Instant::now() + SETTLE;
+    while Instant::now() < until && !tab.stopped() {
+        std::thread::sleep(POLL.min(until.saturating_duration_since(Instant::now())));
+    }
     probe(tab)
 }
 
@@ -183,22 +171,25 @@ pub(super) fn run(
             }))
         }
     };
-    let (mut typed_user, mut typed_pass, mut typed_code) = (false, false, false);
+    let (mut typed_user, mut typed_pass, mut codes) = (false, false, Codes::default());
     let (mut approved, mut through, mut picked) = (false, false, false);
     for _ in 0..STEPS {
+        if tab.stopped() {
+            return Err(Failure::Gone);
+        }
         refused(&page)?;
         if let Some(p) = provider.filter(|_| !through && page.host != login.site) {
-            if let Some(next) = p.go_through(tab, &page, &login.site)? {
+            if let Some(next) = p.go_through(tab, person, &page, &login.site)? {
                 (page, through) = (next, true);
                 continue;
             }
         }
-        let typed = typed_user || typed_pass || typed_code;
+        let typed = typed_user || typed_pass || codes.typed();
         if !page.any_field() && (typed || through) {
             page = settled(tab, STEP_WAIT).unwrap_or(page);
             refused(&page)?;
             if !page.any_field() && through && !typed && !picked && page.host == login.site {
-                if let Some(next) = provider::pick_account(tab, &login.username, &page) {
+                if let Some(next) = provider::pick_account(tab, person, &login.username, &page)? {
                     (page, picked) = (next, true);
                     continue;
                 }
@@ -209,13 +200,14 @@ pub(super) fn run(
             }
         }
         if !page.any_field() {
-            if let Some(p) = provider.filter(|_| through && !(typed_pass || typed_code || approved))
+            if let Some(p) =
+                provider.filter(|_| through && !(typed_pass || codes.typed() || approved))
             {
                 if page.host != login.site && p.offered(tab) {
                     return Err(p.stayed(&page.host));
                 }
             }
-            return if typed_pass || typed_code || approved || through {
+            return if typed_pass || codes.typed() || approved || through {
                 Ok(())
             } else {
                 Err(reason(
@@ -240,6 +232,9 @@ pub(super) fn run(
             if page.user && !login.username.is_empty() && page.filled != login.username {
                 type_into(tab, "user", &login.username)?;
             }
+            if tab.lets_agents_in() {
+                person.commit()?;
+            }
             type_into(tab, "pass", &secret.password)?;
             submit(tab, "pass", &before);
             typed_pass = true;
@@ -247,20 +242,13 @@ pub(super) fn run(
             type_into(tab, "user", &login.username)?;
             submit(tab, "user", &before);
             typed_user = true;
-        } else if page.code && !typed_code {
-            let code = match (login.code, &secret.totp) {
-                (Code::Key, Some(totp)) => Zeroizing::new(totp.now().map_err(Failure::Reason)?),
-                _ => match person.code() {
-                    CodeAnswer::Code(code) => code,
-                    CodeAnswer::SignInMyself => return Err(Failure::SignInMyself),
-                    CodeAnswer::Gone => return Err(Failure::Gone),
-                },
-            };
-            type_into(tab, "code", &code)?;
-            submit(tab, "code", &before);
-            typed_code = true;
+        } else if page.code {
+            page = codes.enter(tab, login, secret, person, &page)?;
+            continue;
+        } else if codes.typed() && (page.pass || page.sign_in_path()) {
+            return Err(reason(code::started_over(&page)));
         } else {
-            return Err(reason(stuck(&page, typed_code)));
+            return Err(reason(stuck(&page)));
         }
         page = wait_for(tab, STEP_WAIT, |now| now.moved_on_from(&before)).unwrap_or(before);
     }
@@ -291,6 +279,9 @@ fn await_person(
                 "{} waited for the sign-in to be approved, and nobody did",
                 page.host
             )));
+        }
+        if tab.stopped() {
+            return Err(Failure::Gone);
         }
         std::thread::sleep(POLL);
         if let Some(now) = probe(tab) {
@@ -347,7 +338,7 @@ fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Opt
                 }
             }
         }
-        if Instant::now() >= deadline {
+        if Instant::now() >= deadline || tab.stopped() {
             return None;
         }
         std::thread::sleep(POLL);
@@ -366,10 +357,8 @@ fn refused(page: &Page) -> Result<(), Failure> {
     Ok(())
 }
 
-fn stuck(page: &Page, typed_code: bool) -> String {
-    let mut why = if page.code && typed_code {
-        "the site didn't take the code".to_string()
-    } else if page.pass {
+fn stuck(page: &Page) -> String {
+    let mut why = if page.pass {
         "the site didn't take the password; it may have changed".to_string()
     } else {
         "the site didn't move on after lpm typed the username".to_string()
@@ -384,7 +373,11 @@ fn probe(tab: &mut dyn Tab) -> Option<Page> {
     serde_json::from_value(script(tab, "probe", "").ok()?).ok()
 }
 
-fn wait_for(tab: &mut dyn Tab, limit: Duration, done: impl Fn(&Page) -> bool) -> Option<Page> {
+fn wait_for(
+    tab: &mut dyn Tab,
+    limit: Duration,
+    mut done: impl FnMut(&Page) -> bool,
+) -> Option<Page> {
     let deadline = Instant::now() + limit;
     let mut last = None;
     loop {
@@ -394,7 +387,7 @@ fn wait_for(tab: &mut dyn Tab, limit: Duration, done: impl Fn(&Page) -> bool) ->
             }
             last = Some(page);
         }
-        if Instant::now() >= deadline {
+        if Instant::now() >= deadline || tab.stopped() {
             return last;
         }
         std::thread::sleep(POLL);
@@ -407,60 +400,27 @@ fn script(tab: &mut dyn Tab, action: &str, kind: &str) -> Result<Value, String> 
     agentbrowser::evaluate(tab, &expression)
 }
 
-fn type_into(tab: &mut dyn Tab, kind: &str, text: &str) -> Result<(), Failure> {
-    match type_once(tab, kind, text) {
-        // In the person's own Chrome, another extension's frame in the page (a
-        // password manager's fill menu) cuts lpm off it for a moment.
-        Err(Failure::Reason(why)) if cut_off(&why) => {
-            std::thread::sleep(RETYPE_WAIT);
-            type_once(tab, kind, text)
-        }
-        typed => typed,
-    }
-}
-
-fn cut_off(why: &str) -> bool {
-    why.contains("Detached while handling command") || why.contains("Debugger is not attached")
-}
-
-/// Focusing the field selects what's in it, so typing again replaces it.
-fn type_once(tab: &mut dyn Tab, kind: &str, text: &str) -> Result<(), Failure> {
-    let focused = script(tab, "focus", kind).map_err(Failure::Reason)?;
-    if focused != Value::Bool(true) {
-        return Err(reason("the sign-in form changed while lpm was typing"));
-    }
-    tab.call("Input.insertText", json!({ "text": text }))
-        .map(|_| ())
-        .map_err(Failure::Reason)
-}
-
-/// Enter, as a person would; the form's button when Enter does nothing.
-fn submit(tab: &mut dyn Tab, kind: &str, before: &Page) {
-    for (kind_of_event, text) in [("keyDown", Some("\r")), ("keyUp", None)] {
-        let mut event = json!({
-            "type": kind_of_event, "key": "Enter", "code": "Enter",
-            "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13,
-        });
-        if let Some(text) = text {
-            event["text"] = json!(text);
-        }
-        let _ = tab.call("Input.dispatchKeyEvent", event);
-    }
-    if wait_for(tab, ENTER_WAIT, |now| now.moved_on_from(before))
-        .is_some_and(|now| !now.moved_on_from(before))
-    {
-        let _ = script(tab, "click", kind);
-    }
-}
-
+#[path = "fill_code.rs"]
+mod code;
 #[path = "fill_door.rs"]
 mod door;
 #[path = "fill_page.rs"]
 mod page;
+#[path = "fill_person.rs"]
+mod person;
 #[path = "fill_provider.rs"]
 mod provider;
+#[path = "fill_stop.rs"]
+mod stop;
+#[path = "fill_typing.rs"]
+mod typing;
+use code::Codes;
 use page::Page;
+pub use person::{CodeAnswer, Failure, Person};
 use provider::Provider;
+pub use stop::Stop;
+use stop::Stoppable;
+use typing::{press_enter, submit, type_into};
 
 #[cfg(test)]
 #[path = "fill_apart_tests.rs"]

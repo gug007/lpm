@@ -1,18 +1,22 @@
-import { useEffect, useState } from "react";
-import { TriangleAlert } from "lucide-react";
-import { toast } from "../../notifications/toast";
-import { ExportConfig, ImportConfig, VaultExportKey, VaultImportKey } from "../../../bridge/commands";
+import { useCallback, useEffect, useState } from "react";
+import { ExportConfig, ImportConfig, VaultBackedUpAt, VaultExportKey } from "../../../bridge/commands";
 import type { main } from "../../../bridge/models";
+import { EXPORT_LEAVES_OUT, EXPORT_LEFT_OUT } from "../../configExport";
 import { MACHINE } from "../../machineWords";
-import { isMac } from "../../platform";
+import { toast } from "../../notifications/toast";
 import { rowProps } from "../../settings-registry";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ImportConfigDialog } from "./ImportConfigDialog";
 import { ImportReportModal } from "./ImportReportModal";
+import { KeyBackupNote } from "./KeyBackupNote";
 import { PassphraseModal } from "./PassphraseModal";
+import { RestoreKeyDialog } from "./RestoreKeyDialog";
 import { Spinner } from "./Spinner";
+
+// Long enough to read the list before the old computer is put away.
+const EXPORTED_MS = 20_000;
 
 export function BackupPane() {
   const [exporting, setExporting] = useState(false);
@@ -20,19 +24,25 @@ export function BackupPane() {
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [showVaultExport, setShowVaultExport] = useState(false);
   const [showVaultImport, setShowVaultImport] = useState(false);
-  const [importOverwrite, setImportOverwrite] = useState(false);
   const [importReport, setImportReport] = useState<main.ImportReport | null>(null);
 
-  useEffect(() => {
-    if (showImportOptions) setImportOverwrite(false);
-  }, [showImportOptions]);
+  const [backedUpAt, setBackedUpAt] = useState<number | null>();
+
+  // No answer reads as no backup, so the warning stays.
+  const readBackup = useCallback(() => {
+    VaultBackedUpAt().then(
+      (at) => setBackedUpAt(at),
+      () => setBackedUpAt(null),
+    );
+  }, []);
+  useEffect(readBackup, [readBackup]);
 
   const handleExport = async () => {
     if (exporting) return;
     setExporting(true);
     try {
       const path = await ExportConfig();
-      if (path) toast.success(`Exported to ${path}`);
+      if (path) toast.success(`Exported to ${path}`, { description: EXPORT_LEFT_OUT, duration: EXPORTED_MS });
     } catch (err) {
       toast.error(`Export failed: ${err}`);
     } finally {
@@ -59,24 +69,19 @@ export function BackupPane() {
     try {
       const path = await VaultExportKey(passphrase);
       if (path) toast.success(`Vault key exported to ${path}`);
+      readBackup();
     } catch (err) {
       toast.error(`Vault export failed: ${err}`);
-    }
-  };
-
-  const handleVaultImport = async (passphrase: string) => {
-    setShowVaultImport(false);
-    try {
-      if (await VaultImportKey(passphrase)) toast.success("Vault key imported");
-    } catch (err) {
-      toast.error(`Vault import failed: ${err}`);
     }
   };
 
   return (
     <>
       <SettingsSection title="Projects and settings">
-        <SettingsRow {...rowProps("backup.export")}>
+        <SettingsRow
+          {...rowProps("backup.export")}
+          below={<p className="mt-1 text-[11px] text-[var(--text-secondary)]">{EXPORT_LEAVES_OUT}</p>}
+        >
           <button onClick={handleExport} disabled={exporting} className={BTN_SECONDARY}>
             {exporting ? <Spinner /> : "Export…"}
           </button>
@@ -88,13 +93,10 @@ export function BackupPane() {
         </SettingsRow>
       </SettingsSection>
       <SettingsSection title="Notes encryption key">
-        <p className="flex items-start gap-2 bg-[var(--accent-amber)]/10 px-4 py-2.5 text-[12px] leading-relaxed text-[var(--accent-amber-text)]">
-          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
-          Notes are encrypted with this key. Without a backup, they can't be restored on {MACHINE.anotherMachine}.
-        </p>
+        <KeyBackupNote backedUpAt={backedUpAt} />
         <SettingsRow {...rowProps("backup.vaultExport")}>
-          <button onClick={() => setShowVaultExport(true)} className={BTN_PRIMARY}>
-            Back up…
+          <button onClick={() => setShowVaultExport(true)} className={backedUpAt ? BTN_SECONDARY : BTN_PRIMARY}>
+            {backedUpAt ? "Back up again…" : "Back up…"}
           </button>
         </SettingsRow>
         <SettingsRow {...rowProps("backup.vaultImport")}>
@@ -104,46 +106,28 @@ export function BackupPane() {
         </SettingsRow>
       </SettingsSection>
 
-      <ConfirmDialog
-        open={showImportOptions}
-        title="Import config"
-        body={
-          <>
-            <p>Your current configuration will be backed up before any changes are applied.</p>
-            <label className="mt-4 flex cursor-pointer items-start gap-2 text-[var(--text-primary)]">
-              <input type="checkbox" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} className="mt-0.5" />
-              <span>
-                Overwrite existing projects and templates
-                <span className="block text-[11px] text-[var(--text-muted)]">When off, ones with the same name are skipped.</span>
-              </span>
-            </label>
-          </>
-        }
-        confirmLabel="Choose file…"
-        onCancel={() => setShowImportOptions(false)}
-        onConfirm={() => handleImport(importOverwrite)}
-      />
+      {showImportOptions && (
+        <ImportConfigDialog onCancel={() => setShowImportOptions(false)} onConfirm={(overwrite) => void handleImport(overwrite)} />
+      )}
 
       <ImportReportModal report={importReport} onClose={() => setImportReport(null)} />
 
       <PassphraseModal
         open={showVaultExport}
-        title="Back up your encryption key"
         body={`Choose a password to protect the backup file. You'll need this password later to restore your key on ${MACHINE.anotherMachine} — write it down or save it in a password manager. Anyone who has both the file and this password can read your notes.`}
-        submitLabel="Back up"
-        confirm
         onCancel={() => setShowVaultExport(false)}
         onSubmit={handleVaultExport}
       />
 
-      <PassphraseModal
-        open={showVaultImport}
-        title="Restore your encryption key"
-        body={`Enter the password you chose when you created the backup, then pick its file. If ${MACHINE.thisMachine} already has a different key stored, remove it${isMac ? " from the Keychain" : ""} first.`}
-        submitLabel="Restore"
-        onCancel={() => setShowVaultImport(false)}
-        onSubmit={handleVaultImport}
-      />
+      {showVaultImport && (
+        <RestoreKeyDialog
+          onClose={() => setShowVaultImport(false)}
+          onRestored={() => {
+            setShowVaultImport(false);
+            readBackup();
+          }}
+        />
+      )}
     </>
   );
 }

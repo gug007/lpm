@@ -31,6 +31,8 @@ internal data class DemoMcpServer(
     val env: List<Pair<String, DemoMcpValue>> = emptyList(),
     val headers: List<Pair<String, DemoMcpValue>> = emptyList(),
     val agents: List<String> = listOf("claude", "codex"),
+    /** Every Claude Code account has it, as a save leaves it. */
+    val everyAccount: Boolean = true,
     /** Codex's own `enabled`, which covers every project. */
     val codexOn: Boolean = true,
     val version: Int = 1
@@ -48,7 +50,8 @@ internal val MCP_GLOBAL_SEED = listOf(
         group = "global",
         transport = "http",
         url = "https://mcp.figma.com/mcp",
-        headers = listOf("Authorization" to DemoMcpValue(text = "Bearer \${FIGMA_TOKEN}"))
+        headers = listOf("Authorization" to DemoMcpValue(text = "Bearer \${FIGMA_TOKEN}")),
+        everyAccount = false
     ),
     DemoMcpServer(
         name = "playwright",
@@ -73,6 +76,8 @@ internal val MCP_PROJECT_SEED = DemoMcpServer(
 
 private val MCP_VERBS =
     listOf("mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled")
+private const val SOME_ACCOUNTS =
+    "Only in some of your Claude Code accounts. Save it to add it to all of them."
 private val SECRET_KEY = Regex("key|token|secret|pass|auth", RegexOption.IGNORE_CASE)
 
 internal fun DemoServer.registerMcpServerHandlers() {
@@ -213,15 +218,16 @@ private fun DemoServer.mcpRow(p: String, s: DemoMcpServer): Dict {
             )
         },
         "sources" to mcpSources(p, s),
-        "problem" to (
-            literal?.let {
-                mapOf(
-                    "kind" to "secret",
-                    "text" to "${it.first} is written in the file as plain text."
-                )
-            }
-                ?: JsonNull
-            ),
+        "problem" to when {
+            !s.everyAccount -> mapOf("kind" to "accounts", "text" to SOME_ACCOUNTS)
+
+            literal != null -> mapOf(
+                "kind" to "secret",
+                "text" to "${literal.first} is written in the file as plain text."
+            )
+
+            else -> JsonNull
+        },
         "editable" to true
     )
 }

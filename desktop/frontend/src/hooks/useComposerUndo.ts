@@ -34,7 +34,7 @@ const COALESCE_MS = 350;
 const LIMIT = 200;
 
 function sameState(a: UndoSnapshot, b: UndoSnapshot): boolean {
-  if (a.text !== b.text || a.todoId !== b.todoId || a.edited !== b.edited) return false;
+  if (a.text !== b.text || a.todoId !== b.todoId || a.edited !== b.edited || a.draftId !== b.draftId) return false;
   const keys = Object.keys(a.images);
   return keys.length === Object.keys(b.images).length && keys.every((k) => a.images[k] === b.images[k]);
 }

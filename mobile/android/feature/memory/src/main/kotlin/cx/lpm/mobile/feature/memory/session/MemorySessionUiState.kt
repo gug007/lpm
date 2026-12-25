@@ -2,9 +2,12 @@ package cx.lpm.mobile.feature.memory.session
 
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.feature.memory.data.MemoryState
 import cx.lpm.mobile.feature.memory.data.memoryKey
+import cx.lpm.mobile.feature.memory.format.MemorySharing
 import cx.lpm.mobile.feature.memory.format.memoryLastAgent
+import cx.lpm.mobile.feature.memory.format.memorySharing
 import cx.lpm.mobile.feature.memory.format.relativeMemoryTime
 import java.time.Instant
 
@@ -15,6 +18,8 @@ data class MemorySessionUiState(
     val title: String,
     /** The full markdown, or null until the first fetch answers. */
     val content: String? = null,
+    /** Where the Mac keeps it, for an agent told to go on from it. */
+    val path: String = "",
     /** When it was last written ("2 hours ago"). */
     val updated: String = "",
     /** The agent named by the newest timeline entry, or "". */
@@ -22,6 +27,8 @@ data class MemorySessionUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val deleting: Boolean = false,
+    /** Who else loses the session if it's deleted. */
+    val sharing: MemorySharing? = null,
     val conflictNotice: String? = null,
     val deleteError: String? = null,
     /** The session was deleted while this page showed: it closes. */
@@ -36,7 +43,8 @@ internal fun MemoryState.sessionState(
     name: String,
     fallbackTitle: String,
     deletedTickAtOpen: Int?,
-    now: Instant
+    now: Instant,
+    projects: List<Project> = emptyList()
 ): MemorySessionUiState {
     val k = memoryKey(project, name)
     val doc = documents[k]
@@ -44,11 +52,13 @@ internal fun MemoryState.sessionState(
         name = name,
         title = doc?.title ?: fallbackTitle,
         content = doc?.content,
+        path = doc?.path.orEmpty(),
         updated = doc?.let { relativeMemoryTime(it.updatedAt, now) }.orEmpty(),
         agent = doc?.let { memoryLastAgent(it.content) }.orEmpty(),
         loading = k in documentLoading,
         error = documentError[k],
         deleting = k in deleting,
+        sharing = memorySharing(project, projects),
         conflictNotice = conflictNotice[k],
         deleteError = deleteError[k],
         deleted = deletedTick[k] != deletedTickAtOpen,

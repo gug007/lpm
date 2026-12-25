@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -29,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
@@ -138,10 +137,62 @@ internal fun UsageRowView(
     }
 }
 
+/**
+ * One line while the whole name fits; then the numbers move under it, so they never cut
+ * an account's name. A limit that is used up reads "5h back in 1h 12m", or "5h 1h 12m"
+ * where that keeps it to one line.
+ */
 @Composable
 private fun RowHeader(row: UsageRow, mark: UsageAccountMark?, expanded: Boolean) {
-    val colors = LpmTheme.colors
-    val type = LpmTheme.typography
+    val back = row.reached && row.detail.isNotEmpty()
+    Layout(
+        content = {
+            Identity(row, mark)
+            Chevron(expanded)
+            if (back) Numbers(row, stringResource(R.string.rows_back_in, row.detail))
+            Numbers(row, row.detail)
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) { measurables, constraints ->
+        val (identity, chevron) = measurables
+        val numbers = measurables.drop(2)
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        val gap = 8.dp.roundToPx()
+        val arrow = chevron.measure(loose)
+        val room = width - arrow.width - NameGap.roundToPx()
+        val nameWidth = identity.maxIntrinsicWidth(constraints.maxHeight)
+        val fitting = numbers.firstOrNull {
+            nameWidth <= room - gap - it.maxIntrinsicWidth(constraints.maxHeight)
+        }
+        val oneLine = fitting != null
+        val figures = (fitting ?: numbers.first()).measure(loose)
+        val beside = room - gap - figures.width
+        val name = identity.measure(loose.copy(maxWidth = if (oneLine) beside else room))
+        if (oneLine) {
+            val height = maxOf(name.height, figures.height, arrow.height)
+            layout(width, height) {
+                name.placeRelative(0, (height - name.height) / 2)
+                arrow.placeRelative(width - arrow.width, (height - arrow.height) / 2)
+                figures.placeRelative(
+                    width - arrow.width - gap - figures.width,
+                    (height - figures.height) / 2
+                )
+            }
+        } else {
+            val top = maxOf(name.height, arrow.height)
+            val spacing = 4.dp.roundToPx()
+            layout(width, top + spacing + figures.height) {
+                name.placeRelative(0, (top - name.height) / 2)
+                arrow.placeRelative(width - arrow.width, (top - arrow.height) / 2)
+                figures.placeRelative(NameInset.roundToPx(), top + spacing)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Identity(row: UsageRow, mark: UsageAccountMark?) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -150,26 +201,28 @@ private fun RowHeader(row: UsageRow, mark: UsageAccountMark?, expanded: Boolean)
             providerMeta(row.provider).tint,
             Modifier.alpha(if (row.stale) 0.5f else 1f)
         )
-        Row(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                row.label,
-                style = type.subheadline.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (mark != null) UsageAccountTag(mark)
-        }
-        Spacer(Modifier.width(4.dp))
+        Text(
+            row.label,
+            style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.Medium),
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (mark != null) UsageAccountTag(mark)
+    }
+}
+
+@Composable
+private fun Numbers(row: UsageRow, detail: String) {
+    val colors = LpmTheme.colors
+    val type = LpmTheme.typography
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         val detailStyle = type.footnote.copy(fontFeatureSettings = "tnum")
         if (row.windowShort.isNotEmpty()) {
             Text(row.windowShort, style = detailStyle, color = colors.secondaryLabel)
         }
-        Text(row.detail, style = detailStyle, color = colors.secondaryLabel, maxLines = 1)
+        Text(detail, style = detailStyle, color = colors.secondaryLabel, maxLines = 1)
         if (row.percentText.isNotEmpty()) {
             Text(
                 row.percentText,
@@ -186,20 +239,24 @@ private fun RowHeader(row: UsageRow, mark: UsageAccountMark?, expanded: Boolean)
                 modifier = Modifier.widthIn(min = 40.dp)
             )
         }
-        Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(
-                    if (expanded) {
-                        DesignR.drawable.ic_keyboard_arrow_down
-                    } else {
-                        DesignR.drawable.ic_chevron_right
-                    }
-                ),
-                contentDescription = null,
-                tint = colors.tertiaryLabel,
-                modifier = Modifier.requiredSize(ChevronSize)
-            )
-        }
+    }
+}
+
+@Composable
+private fun Chevron(expanded: Boolean) {
+    Box(Modifier.width(12.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(
+                if (expanded) {
+                    DesignR.drawable.ic_keyboard_arrow_down
+                } else {
+                    DesignR.drawable.ic_chevron_right
+                }
+            ),
+            contentDescription = null,
+            tint = LpmTheme.colors.tertiaryLabel,
+            modifier = Modifier.requiredSize(ChevronSize)
+        )
     }
 }
 
@@ -257,7 +314,11 @@ private fun accessibilityLabel(row: UsageRow, mark: UsageAccountMark?): String {
 @Composable
 private fun accessibilityValue(row: UsageRow): String {
     if (row.percentText.isEmpty()) return row.detail
-    val main = stringResource(R.string.rows_value, row.percentText, row.windowLabel, row.detail)
+    val main = if (row.detail.isEmpty()) {
+        stringResource(R.string.rows_value_no_reset, row.percentText, row.windowLabel)
+    } else {
+        stringResource(R.string.rows_value, row.percentText, row.windowLabel, row.detail)
+    }
     return if (row.laneText.isEmpty()) {
         main
     } else {
@@ -271,6 +332,12 @@ private fun accessibilityValue(row: UsageRow): String {
 
 /** Above and below a row's own padding, as an inset-grouped list row leaves it. */
 private val RowInset = 14.dp
+
+/** The least space after a name, as iOS leaves it. */
+private val NameGap = 20.dp
+
+/** The numbers under a name start where the name does, past the dot. */
+private val NameInset = 16.dp
 
 /** A caption-sized chevron, as `.font(.caption2.weight(.semibold))` draws it. */
 private val ChevronSize = 17.dp

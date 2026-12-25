@@ -33,11 +33,12 @@ export function useWorktreeIssue(root: string, onPrompt: (text: string) => void)
     [root],
   );
 
-  const clear = useCallback(() => {
+  // Puts an issue back whose text was read before, or none.
+  const restore = useCallback((next: OpenIssue | null) => {
     asked.current += 1;
-    setIssue(null);
+    setIssue(next);
     setReading(false);
   }, []);
 
-  return { issue, reading, pick, clear };
+  return { issue, reading, pick, restore };
 }

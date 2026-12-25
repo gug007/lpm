@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.ComposerAction
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.TerminalInfo
 
 /**
  * What a composer writes to: a terminal, or — without [terminalTools] — a reply
@@ -23,8 +24,10 @@ data class ComposerTarget(
 )
 
 /** The agent CLI running in [target]'s terminal, "" when none is known. */
-internal fun TerminalsState?.cli(target: ComposerTarget): String =
-    this?.terminals?.get(target.project)?.firstOrNull { it.id == target.termId }?.cli.orEmpty()
+internal fun TerminalsState?.cli(target: ComposerTarget): String = terminal(target)?.cli.orEmpty()
+
+internal fun TerminalsState?.terminal(target: ComposerTarget): TerminalInfo? =
+    this?.terminals?.get(target.project)?.firstOrNull { it.id == target.termId }
 
 /** The commands the agent in [target]'s terminal lists. */
 internal fun TerminalsState?.slashRows(target: ComposerTarget): List<SlashCommand> =
@@ -120,6 +123,13 @@ data class ComposerUiState(
     /** Nothing to send while the agent works: Stop has the seat, as on desktop. */
     fun stopInSendSeat(enabled: Boolean): Boolean =
         enabled && composer.sendState == SendState.Empty && !videoIdle
+
+    /**
+     * With something typed Stop keeps a small seat beside Send while the agent works: what's
+     * being written may be why it should stop.
+     */
+    fun stopBesideSend(enabled: Boolean): Boolean =
+        enabled && !stripShown && !stopInSendSeat(enabled = true)
 
     fun micBesideSend(enabled: Boolean): Boolean =
         enabled && !stripShown && !micInSendSeat(enabled = true)

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { toast } from "../notifications/toast";
 import { Play, RefreshCw } from "lucide-react";
 import { BarButton } from "./BarButton";
+import { ProjectBar } from "./ProjectBar";
 import { RemoveSyncedCopyDialog } from "./RemoveSyncedCopyDialog";
 import { SyncGlyph } from "./SyncGlyph";
-import { followPause, followResume, followStop, isFirstSync, type FollowState } from "../followApi";
+import { UnfinishedCopyBar } from "./UnfinishedCopyBar";
+import { followPause, followResume, followStop, isUnfinished, type FollowState } from "../followApi";
 
 // Relative time only needs to be roughly right, and the row re-renders on every
 // real sync anyway; this keeps it honest in between.
@@ -21,6 +23,7 @@ interface SyncedBarProps {
 export function SyncedBar({ follow, macName }: SyncedBarProps) {
   useTick(TICK_MS);
   const [removing, setRemoving] = useState(false);
+  if (isUnfinished(follow)) return <UnfinishedCopyBar follow={follow} macName={macName} />;
 
   const fail = (err: unknown) => toast.error(String(err));
   const paused = Boolean(follow.paused);
@@ -29,7 +32,7 @@ export function SyncedBar({ follow, macName }: SyncedBarProps) {
   const stuck = !paused && Boolean(follow.lastError) && !follow.syncing;
 
   return (
-    <div className="mt-1 flex items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]/40 px-3 py-1.5 text-[12px]">
+    <ProjectBar>
       <SyncGlyph follow={follow} />
 
       <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
@@ -78,7 +81,7 @@ export function SyncedBar({ follow, macName }: SyncedBarProps) {
         macName={macName}
         onClose={() => setRemoving(false)}
       />
-    </div>
+    </ProjectBar>
   );
 }
 
@@ -87,7 +90,6 @@ function Dot() {
 }
 
 function statusLabel(follow: FollowState): string {
-  if (isFirstSync(follow)) return "first sync running";
   if (follow.syncing) return "syncing now";
   if (follow.lastError) return follow.lastError;
   return `${sinceLabel(follow.lastSyncedAt)}${follow.files ? ` · ${follow.files} files` : ""}`;

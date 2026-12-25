@@ -19,6 +19,7 @@ struct TodoListRow: View {
                 todo: todo,
                 projectLabel: projectLabel,
                 agentLabel: { providerMeta($0).short },
+                asks: model.todoNeedsYou(todo),
                 onTick: { store.setDone(todo, todo.status != .done) },
                 onRun: onOpen
             )

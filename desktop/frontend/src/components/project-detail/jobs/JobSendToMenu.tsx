@@ -26,11 +26,13 @@ export function JobSendToMenu({
   onChange,
   links,
   onConnect,
+  startOpen,
 }: {
   value: string[];
   onChange: (value: string[]) => void;
   links: SendToLinks;
   onConnect: (service: string, intent: ConnectIntent) => void;
+  startOpen?: boolean;
 }) {
   const picked = normalizeSendTo(value, links);
   const summary = sendToSummary(picked, links);
@@ -41,6 +43,7 @@ export function JobSendToMenu({
   return (
     <RowMenu
       variant="pill"
+      startOpen={startOpen}
       icon={<Send size={13} />}
       tone={warn ? "warn" : "normal"}
       label={summary}

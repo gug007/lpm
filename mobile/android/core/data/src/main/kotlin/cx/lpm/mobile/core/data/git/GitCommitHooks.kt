@@ -32,7 +32,8 @@ internal class GitCommitHooks(private val mutable: MutableStateFlow<GitState>) {
     fun stopped(project: String, hook: CommitHookFailure) = mutable.update {
         it.copy(
             commitPushing = it.commitPushing - project,
-            hookFailures = it.hookFailures + (project to hook),
+            hookFailures = it.hookFailures +
+                (project to hook.copy(files = it.stoppedCommits[project]?.paths.orEmpty())),
             commitStops = it.stopsPlus(project)
         )
     }

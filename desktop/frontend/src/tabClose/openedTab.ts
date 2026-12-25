@@ -9,6 +9,8 @@ export interface OpenedTab {
   /** The command it runs, and whether a prompt goes with it. */
   cmd?: string;
   prompted?: boolean;
+  /** Said by `lpm run` though the task started. */
+  warning?: string | null;
   error?: string;
 }
 
@@ -21,11 +23,12 @@ export function startsTurn(cmd: string | undefined, prompted = false): boolean {
 }
 
 /** Tells `lpm run`, waiting under `request`, which tab its task opened. */
-export function reportOpenedTab(request: number, { tab, cmd, prompted, error }: OpenedTab): void {
+export function reportOpenedTab(request: number, { tab, cmd, prompted, warning, error }: OpenedTab): void {
   void AnswerTabRequest(request, {
     tab: tab?.id ?? null,
     reused: tab?.reused ?? false,
     startsTurn: startsTurn(cmd, prompted),
+    ...(warning ? { warning } : {}),
     ...(error ? { error } : {}),
   }).catch(() => {});
 }

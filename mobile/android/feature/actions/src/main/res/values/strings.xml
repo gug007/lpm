@@ -36,7 +36,6 @@
     <string name="run_after_failed">Couldn\'t set it to wait</string>
 
     <!-- Running one -->
-    <string name="actions_run_confirm">Run %1$s?</string>
 
     <!-- A background run -->
     <string name="actions_run_close">Close</string>

@@ -13,13 +13,15 @@ sealed interface WireQueued {
         terminalId: String,
         text: String,
         todo: String? = null,
-        at: Long? = null
+        at: Long? = null,
+        draft: String? = null
     ): String = frame("queuePrompt") {
         put("project", project)
         put("terminalId", terminalId)
         put("text", text)
         if (todo != null) put("todo", todo)
         if (at != null) put("at", at)
+        if (draft != null) put("draft", draft)
     }
 
     /**
@@ -33,9 +35,12 @@ sealed interface WireQueued {
         put("tabKey", prompt.tab)
         put("id", prompt.id)
         put("reqId", reqId)
+        prompt.draft?.let { put("draft", it) }
     }
 
     fun queuedSendNow(id: String): String = frame("queuedSendNow") { put("id", id) }
 
     fun queuedRemove(id: String): String = frame("queuedRemove") { put("id", id) }
+
+    fun queuedResume(tabKey: String): String = frame("queuedResume") { put("tabKey", tabKey) }
 }

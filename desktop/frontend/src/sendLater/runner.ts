@@ -8,16 +8,19 @@ import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
 import { onStatusEntriesChange, projectStatusEntries } from "../projectStatusEntries";
 import { useAppStore } from "../store/app";
 import { recordMessage } from "../store/messageHistory";
-import { isWhenDone, markPromptSent, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
-import { sendToTerminal, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
+import { onStopKey } from "../stopKeyEvent";
+import { isWhenDone, markPromptSent, pauseQueue, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import { sendToTerminal, targetProject, terminalTarget, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { todoSentIn } from "../todoTab";
 import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
+import { inSendOrder, isQueued, queuedIn } from "./queue";
 import { afterReadiness, foregroundKind, readiness } from "./readiness";
 import { watchQueuedTodos } from "./queuedTodos";
 import { createClosedTabReconciler } from "./reconcile";
 import { createSentLog } from "./sentLog";
+import { createStopKeys } from "./stopKeys";
 import { createStoppedLog } from "./stoppedLog";
 
 // A terminal that refuses a prompt (a paste still going in, a session that
@@ -68,6 +71,9 @@ export function startSendLaterRunner(): () => void {
   const sent = new Set<string>();
   const sentLog = createSentLog();
   const stoppedLog = createStoppedLog();
+  const stopKeys = createStopKeys();
+  // Tabs whose queue is being held, until the schedule says it is.
+  const pausing = new Set<string>();
   // Refused by its terminal: tried again after a growing pause.
   const retryAfter = new Map<string, number>();
   // Not ready yet: left alone until its time to look again, or until its
@@ -120,6 +126,25 @@ export function startSendLaterRunner(): () => void {
     if (item.after) stoppedLog.note(item.after.projectName, item.after.historyKey, watchedOf(item).agent);
   };
 
+  const agentOf = (projectName: string, historyKey: string) => {
+    const tab = findTab(projectName, historyKey);
+    return tab ? paneAgentOf(projectName, tab.id) : undefined;
+  };
+
+  // A turn you stopped didn't finish: what was queued to follow it waits for you.
+  const holdStopped = (items: readonly ScheduledPrompt[]) => {
+    for (const historyKey of stopKeys.stopped(agentOf, Date.now())) {
+      if (queuedIn(items, historyKey).every((item) => item.force || item.paused)) continue;
+      pausing.add(historyKey);
+      pauseQueue(historyKey).catch(() => {});
+    }
+    for (const historyKey of pausing) {
+      if (queuedIn(items, historyKey).every((item) => item.force || item.paused)) pausing.delete(historyKey);
+    }
+  };
+
+  const heldByStop = (item: ScheduledPrompt) => isQueued(item) && (!!item.paused || pausing.has(item.historyKey));
+
   const attempt = async (item: ScheduledPrompt, target: TerminalTargetInfo) => {
     inFlight.add(item.id);
     busyTerminals.add(item.historyKey);
@@ -146,6 +171,7 @@ export function startSendLaterRunner(): () => void {
           return;
         }
       }
+      holdStopped(useSendLater.getState().items);
       const outputAt = interactivePaneOutputAt(target.id);
       const agent = paneAgentOf(due.projectName, target.id);
       const verdict = readiness({
@@ -159,6 +185,7 @@ export function startSendLaterRunner(): () => void {
         panelOpen: openPanelEsc(target.id, due.agent) !== null,
         lastSentAt: sentLog.sentAt(due.historyKey),
         stoppedOnProblem: isWhenDone(due) && stoppedLog.stoppedSince(due.historyKey, due.createdAt),
+        paused: heldByStop(due),
       });
       if (!verdict.ready) {
         setHold(due.id, verdict.hold);
@@ -188,6 +215,7 @@ export function startSendLaterRunner(): () => void {
         terminalId: still.historyKey,
         terminalLabel: target.label || still.terminalLabel,
         images: still.images,
+        draftId: still.draftId,
       });
       announceSent(still, target);
       dropSent(still.id);
@@ -207,15 +235,12 @@ export function startSendLaterRunner(): () => void {
     const live = new Set(items.map((i) => i.id));
     for (const id of sent) if (!live.has(id)) sent.delete(id);
     for (const id of sawBusy) if (!live.has(id)) sawBusy.delete(id);
-    const agentOf = (projectName: string, historyKey: string) => {
-      const tab = findTab(projectName, historyKey);
-      return tab ? paneAgentOf(projectName, tab.id) : undefined;
-    };
     sentLog.look((projectName, historyKey) => agentOf(projectName, historyKey)?.state);
     stoppedLog.look(agentOf);
+    holdStopped(items);
     for (const item of items) if (item.state === "due" && isWhenDone(item)) noteProblems(item);
     let soonest = reconcile(items, now);
-    for (const item of items) {
+    for (const item of inSendOrder(items)) {
       if (item.state !== "due" || sent.has(item.id) || inFlight.has(item.id)) continue;
       if (busyTerminals.has(item.historyKey)) continue;
       const retry = retryAfter.get(item.id);
@@ -268,6 +293,12 @@ export function startSendLaterRunner(): () => void {
       pumpSoon();
     }),
     onStatusEntriesChange(pumpSoon),
+    onStopKey((terminalId) => {
+      const project = targetProject(terminalId);
+      const historyKey = terminalTarget(terminalId)?.historyKey;
+      if (!project || !historyKey || paneAgentOf(project, terminalId)?.state !== "working") return;
+      stopKeys.press(project, historyKey, Date.now());
+    }),
     useTerminalTargets.subscribe((s, prev) => {
       if (s.byProject !== prev.byProject) pumpSoon();
     }),

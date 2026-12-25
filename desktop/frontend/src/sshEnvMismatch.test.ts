@@ -1,51 +1,35 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseSshEnvMismatch,
-  parseSshUndeliverable,
-  sshEnvMismatchMessage,
-  sshStatusUndeliverableMessage,
-} from "./sshEnvMismatch";
+import { parseSshEnvMismatch, parseSshUndeliverable, sshHostOf, sshStatusWarningText } from "./sshEnvMismatch";
 
-describe("parseSshEnvMismatch", () => {
-  it("accepts a complete payload", () => {
-    const m = parseSshEnvMismatch({
-      hostLabel: "dev@gateway",
-      execHome: "/home/dev",
-      ptyHome: "/root",
+describe("an SSH server whose agents can't show their status", () => {
+  it("is named, with what is wrong with it", () => {
+    const server = { host: "dev@box:2222", hostLabel: "dev@box" };
+    expect(parseSshEnvMismatch({ ...server, execHome: "/home/dev", ptyHome: "/root" })).toEqual({
+      host: "dev@box:2222",
+      label: "dev@box",
+      problem: "environment",
     });
-    expect(m).toEqual({ hostLabel: "dev@gateway", execHome: "/home/dev", ptyHome: "/root" });
+    expect(parseSshUndeliverable({ ...server, reason: "tools" })?.problem).toBe("tools");
+    expect(parseSshUndeliverable({ hostLabel: "dev@box", reason: "forwarding" })?.host).toBe("dev@box");
+    expect(sshHostOf(server)).toBe("dev@box:2222");
   });
 
-  it("rejects null, missing fields, and empty host", () => {
+  it("is ignored when the event doesn't say", () => {
     expect(parseSshEnvMismatch(null)).toBeNull();
-    expect(parseSshEnvMismatch({})).toBeNull();
-    expect(parseSshEnvMismatch({ hostLabel: "dev@gateway" })).toBeNull();
-    expect(
-      parseSshEnvMismatch({ hostLabel: "", execHome: "/a", ptyHome: "/b" }),
-    ).toBeNull();
-    expect(
-      parseSshEnvMismatch({ hostLabel: "dev@gateway", execHome: 1, ptyHome: "/b" }),
-    ).toBeNull();
-  });
-
-  it("names the host in the message without internals", () => {
-    const msg = sshEnvMismatchMessage({
-      hostLabel: "dev@gateway",
-      execHome: "/home/dev",
-      ptyHome: "/root",
-    });
-    expect(msg).toContain("dev@gateway");
-    expect(msg).not.toMatch(/socket|pty|exec|\$HOME/i);
-  });
-});
-
-describe("ssh status undeliverable", () => {
-  it("names the host and what to change for each reason", () => {
-    const tools = parseSshUndeliverable({ hostLabel: "dev@box", reason: "tools" });
-    expect(tools && sshStatusUndeliverableMessage(tools)).toContain("python3, perl");
-    const fwd = parseSshUndeliverable({ hostLabel: "dev@box", reason: "forwarding" });
-    expect(fwd && sshStatusUndeliverableMessage(fwd)).toContain("StreamLocalForwarding");
+    expect(parseSshEnvMismatch({ hostLabel: "" })).toBeNull();
     expect(parseSshUndeliverable({ hostLabel: "dev@box", reason: "other" })).toBeNull();
     expect(parseSshUndeliverable("dev@box")).toBeNull();
+    expect(sshHostOf({ host: 1 })).toBeNull();
+  });
+
+  it("says what to do, without internals", () => {
+    const text = (problem: "tools" | "forwarding" | "environment") =>
+      sshStatusWarningText({ host: "h", label: "deploy@staging", problem });
+    expect(text("tools")).toEqual({
+      title: "Agents on deploy@staging can't show their status here",
+      description: "Install python3 or perl on the server to see when they are working, waiting or done.",
+    });
+    expect(text("forwarding").description).toContain("StreamLocalForwarding");
+    expect(text("environment").description).not.toMatch(/socket|pty|exec|\$HOME/i);
   });
 });

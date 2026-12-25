@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { itemAspect, thumbPath, type GallerySection } from "../../gallery/galleryModel";
+import { itemAspect, thumbPath, type GalleryItem, type GallerySection } from "../../gallery/galleryModel";
 import { GalleryTile } from "./GalleryTile";
 
 interface GalleryGridProps {
@@ -8,9 +8,10 @@ interface GalleryGridProps {
   // Names each tile's project, when tiles from every project share the page.
   projectName: ((project: string) => string) | null;
   onOpen: (path: string) => void;
+  onMenu: (item: GalleryItem, at: { x: number; y: number }) => void;
 }
 
-export function GalleryGrid({ sections, src, projectName, onOpen }: GalleryGridProps) {
+export function GalleryGrid({ sections, src, projectName, onOpen, onMenu }: GalleryGridProps) {
   // Shapes the log doesn't record, once each picture has loaded.
   const [measured, setMeasured] = useState<Record<string, number>>({});
   const onMeasured = useCallback(
@@ -39,6 +40,7 @@ export function GalleryGrid({ sections, src, projectName, onOpen }: GalleryGridP
                   ratio={itemAspect(item, measured[item.path])}
                   project={projectName && item.project ? projectName(item.project) : null}
                   onOpen={onOpen}
+                  onMenu={onMenu}
                   onMeasured={onMeasured}
                 />
               );

@@ -74,6 +74,13 @@ export function mergeMemoryRef(
   return current?.session === session ? current : { session };
 }
 
+/** The mark of a tab whose agent starts on `prompt`: folded into the launch
+ *  command, it never passes the terminal's own scan. */
+export function memoryOfPrompt(prompt: string | string[] | undefined): TerminalMemoryRef | undefined {
+  const found = prompt === undefined ? null : scanMemoryInvocation(prompt);
+  return found ? mergeMemoryRef(undefined, found.session) : undefined;
+}
+
 export function isMemoryPending(ref: TerminalMemoryRef | undefined): boolean {
   return ref !== undefined && ref.session === undefined;
 }

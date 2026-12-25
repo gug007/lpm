@@ -1,10 +1,13 @@
 package cx.lpm.mobile.feature.notes.list
 
+import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NotesKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
+import cx.lpm.mobile.feature.notes.data.noteDraftKey
 import cx.lpm.mobile.feature.notes.demoSession
+import cx.lpm.mobile.feature.notes.notes
 import cx.lpm.mobile.feature.notes.settle
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -66,6 +69,32 @@ class NotesViewModelTest {
         state = vm.uiState.value
         assertFalse(state.searching)
         assertEquals(3, state.chats.size)
+    }
+
+    @Test
+    fun `a chat with something unsent is marked, and a deleted note leaves the hits`() = runTest {
+        val t = demoSession()
+        val vm = notebook(t)
+        t.settle()
+        val ideas = vm.uiState.value.chats.first { it.title == "Ideas" }.chat.id
+        t.notes.drafts.edit(t.session.noteDraftKey("storefront", ideas)) { it.copy(text = "hi") }
+        t.settle(0)
+        assertEquals(listOf("Ideas"), vm.uiState.value.chats.filter { it.draft }.map { it.title })
+
+        vm.setSearch("payment mock")
+        vm.runSearch()
+        t.settle()
+        val hit = vm.uiState.value.hits.single().hit
+        t.notes.deletes.remove(
+            "storefront",
+            NoteMessage(hit.id, hit.chatId, hit.ts, "", editedAt = null, attachments = null)
+        )
+        t.settle(0)
+        assertTrue(vm.uiState.value.hits.isEmpty())
+        assertEquals(1, vm.uiState.value.deleting)
+        vm.undoDelete()
+        t.settle(0)
+        assertEquals(hit.id, vm.uiState.value.hits.single().hit.id)
     }
 
     @Test

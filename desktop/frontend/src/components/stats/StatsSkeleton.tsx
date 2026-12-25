@@ -24,7 +24,7 @@ export function StatsSkeleton({ days }: StatsSkeletonProps) {
 
   return (
     <div className={`flex min-h-full flex-col space-y-4 pb-2 ${pulse}`}>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 @min-[640px]/stats:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <div
             key={index}
@@ -37,10 +37,10 @@ export function StatsSkeleton({ days }: StatsSkeletonProps) {
         ))}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)] gap-4">
+      <div className="grid gap-4 @min-[800px]/stats:grid-cols-[minmax(0,1.55fr)_minmax(332px,0.9fr)]">
         <div className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] p-4">
           <div className={`h-4 w-32 ${block}`} />
-          <div className="mt-4 flex min-h-0 flex-1 gap-2">
+          <div className="mt-4 flex min-h-[140px] flex-1 gap-2 @min-[800px]/stats:min-h-0">
             <div className="w-11 shrink-0" />
             <div className="relative flex-1">
               {[0, 0.5, 1].map((frac) => (
@@ -78,7 +78,7 @@ export function StatsSkeleton({ days }: StatsSkeletonProps) {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-2 gap-4">
+      <div className="grid min-h-0 flex-1 gap-4 @min-[800px]/stats:grid-cols-2">
         {Array.from({ length: 2 }).map((_, panel) => (
           <div
             key={panel}

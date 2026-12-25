@@ -67,6 +67,15 @@ describe("isReservedShortcut", () => {
     expect(isReservedShortcut(parseShortcut("alt+enter")!)).toBe(true);
   });
 
+  it("keeps the recent tab switcher's keys, by the names each platform gives them", () => {
+    for (const raw of ["ctrl+tab", "ctrl+shift+tab"]) {
+      expect(isReservedShortcut(parseShortcut(raw)!, undefined, true)).toBe(true);
+      expect(isReservedShortcut(parseShortcut(raw)!, undefined, false)).toBe(true);
+    }
+    expect(reservedShortcutMessage(parseShortcut("ctrl+tab")!, undefined, true)).toBe("⌃⇥ is reserved by lpm");
+    expect(reservedShortcutMessage(parseShortcut("ctrl+tab")!, undefined, false)).toBe("Ctrl+Tab is reserved by lpm");
+  });
+
   it("allows free combos", () => {
     expect(isReservedShortcut(parseShortcut("cmd+shift+g")!)).toBe(false);
     expect(isReservedShortcut(parseShortcut("alt+r")!)).toBe(false);

@@ -202,6 +202,12 @@ internal fun DemoWorld.seedProjects() {
             services = listOf(
                 Svc(name = "storybook", cmd = "npm run storybook", port = 6006, running = false)
             )
+        ),
+        Project(
+            name = "photo-sorter-sync",
+            label = "photo-sorter-sync",
+            running = false,
+            unfinishedSync = mapOf("from" to "Mac mini", "state" to "waiting")
         )
     )
 }
@@ -215,7 +221,13 @@ internal fun DemoWorld.seedSidebar() {
             members = listOf("blog", "design-system")
         )
     )
-    sidebarOrder = mutableListOf("storefront", "api-gateway", "mobile-app", "group:client-work")
+    sidebarOrder = mutableListOf(
+        "storefront",
+        "api-gateway",
+        "mobile-app",
+        "group:client-work",
+        "photo-sorter-sync"
+    )
 }
 
 internal fun DemoWorld.seedTerminals() {

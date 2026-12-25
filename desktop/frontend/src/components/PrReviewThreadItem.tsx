@@ -6,6 +6,7 @@ import { isMac } from "../platform";
 import { relativeTime } from "../relativeTime";
 import { openRepoFile } from "../repoFileOpen";
 import type { ReviewThread } from "../types";
+import { PrCommentText } from "./PrCommentText";
 
 const ACTION =
   "rounded px-1.5 py-0.5 text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50";
@@ -90,18 +91,27 @@ export function PrReviewThreadItem({
         )}
       </div>
       {thread.outdated && <div className="mt-0.5 text-[10.5px] text-[var(--text-muted)]">On lines that have changed since</div>}
-      <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-[11.5px] leading-snug text-[var(--text-secondary)]">
-        {first.body}
-      </p>
+      <PrCommentText
+        author={first.author}
+        clamp="line-clamp-4"
+        className="mt-1 text-[11.5px] leading-snug text-[var(--text-secondary)]"
+        body={first.body}
+      />
       {replies.map((reply, i) => (
-        <p
-          key={i}
-          className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-[var(--border)] pl-2 text-[11px] leading-snug text-[var(--text-secondary)]"
-        >
-          <span className="font-medium text-[var(--text-primary)]">{reply.author}</span>{" "}
-          <span className="text-[var(--text-muted)]">{relativeTime(Date.parse(reply.createdAt) / 1000)}</span>{" "}
-          {reply.body}
-        </p>
+        <div key={i} className="mt-1.5 border-l-2 border-[var(--border)] pl-2">
+          <PrCommentText
+            author={reply.author}
+            clamp="line-clamp-3"
+            className="text-[11px] leading-snug text-[var(--text-secondary)]"
+            lead={
+              <>
+                <span className="font-medium text-[var(--text-primary)]">{reply.author}</span>{" "}
+                <span className="text-[var(--text-muted)]">{relativeTime(Date.parse(reply.createdAt) / 1000)}</span>{" "}
+              </>
+            }
+            body={reply.body}
+          />
+        </div>
       ))}
       {replying ? (
         <div className="mt-2">

@@ -35,6 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class LpmCommandsState(
     val lists: Map<String, LpmCommandLists> = emptyMap(),
     val loading: Set<String> = emptySet(),
+    /** Why a project's lists couldn't be read, while none were. */
     val loadError: Map<String, String> = emptyMap(),
     /** Bumped on every change push, so a `/` menu asks for its rows again. */
     val revision: Int = 0,
@@ -120,22 +121,25 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
 
     fun load(project: String) {
         if (project in state.value.loading) return
-        mutable.update { it.copy(loading = it.loading + project) }
+        mutable.update {
+            it.copy(loading = it.loading + project, loadError = it.loadError - project)
+        }
         session.scope.launch {
             val outcome = request { c, reqId -> c.requestLpmCommands(project, reqId) }
             mutable.update { s ->
                 val done = s.copy(loading = s.loading - project)
                 when (outcome) {
                     is CommandOutcome.Done -> done.copy(
-                        lists = outcome.value.lists?.let { s.lists + (project to it) } ?: s.lists,
-                        loadError = s.loadError - project
+                        lists = outcome.value.lists?.let { s.lists + (project to it) } ?: s.lists
                     )
 
                     is CommandOutcome.Failed ->
                         if (project in s.lists) {
                             done
                         } else {
-                            done.copy(loadError = s.loadError + (project to outcome.error))
+                            done.copy(
+                                loadError = s.loadError + (project to readFailure(outcome.error))
+                            )
                         }
                 }
             }
@@ -325,5 +329,17 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
 
         // An update runs the source's own tool, which can take minutes.
         private const val UPDATE_TIMEOUT_MS = 10 * 60_000L
+
+        private val REFUSED = Regex(
+            "permission denied|access is denied|operation not permitted",
+            RegexOption.IGNORE_CASE
+        )
+
+        /** Why the skills couldn't be read, as one plain sentence: never the Mac's raw error. */
+        fun readFailure(error: String): String = when {
+            error == TIMED_OUT || error == DISCONNECTED -> error
+            REFUSED.containsMatchIn(error) -> "lpm isn't allowed to open the folder they're in."
+            else -> "Something went wrong while opening their files."
+        }
     }
 }

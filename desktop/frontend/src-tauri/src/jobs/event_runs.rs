@@ -270,7 +270,7 @@ fn listeners(h: &Happening) -> Vec<(String, JobResolved)> {
 }
 
 /// A job that names its computers reacts only on one of them.
-fn runs_here(job: &JobResolved) -> bool {
+pub(super) fn runs_here(job: &JobResolved) -> bool {
     match &job.machines {
         None => true,
         Some(m) => machines::ahead_of(m, &machines::Names::load().me, &[]).is_some(),

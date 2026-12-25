@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useEventListener } from "../hooks/useEventListener";
 import { ChevronLeftIcon, XIcon } from "./icons";
 import { DrillCrumb } from "./DrillCrumb";
@@ -15,6 +15,8 @@ export interface DrillScreen {
   path?: string;
   // Overrides the DrillMenu panel width while this screen is shown.
   width?: string;
+  // Stays in place while what `render` returns scrolls under it.
+  heading?: ReactNode;
   render: (api: DrillApi) => ReactNode;
   // When true on a drilled screen, DrillMenu auto-pops up a level (e.g. the
   // menu's last item was dragged out and the submenu no longer exists).
@@ -38,6 +40,7 @@ export function DrillMenu({
 }) {
   const [stack, setStack] = useState<DrillScreen[]>(initialStack ?? []);
   const panelRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const api: DrillApi = {
     push: (screen) => setStack((s) => [...s, screen]),
     pop: () => setStack((s) => s.slice(0, -1)),
@@ -71,6 +74,10 @@ export function DrillMenu({
     if (stack.length > 0 && screen.isEmpty?.()) setStack((s) => s.slice(0, -1));
   }, [root, stack, screen]);
 
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [stack.length]);
+
   const levels = [root, ...stack];
   const lastIndex = levels.length - 1;
   const crumbs = levels.flatMap((level, index) =>
@@ -89,7 +96,7 @@ export function DrillMenu({
   return (
     <div
       ref={panelRef}
-      className={`relative ${screen.width ?? widthClassName} overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] py-1.5 shadow-2xl`}
+      className={`relative flex max-h-[calc(100vh-2rem)] flex-col ${screen.width ?? widthClassName} overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] py-1.5 shadow-2xl`}
     >
       {showClose && (
         <button
@@ -105,7 +112,7 @@ export function DrillMenu({
         (crumbs.length <= 1 ? (
           <button
             onClick={api.pop}
-            className="mx-2 mb-1 flex items-center gap-1 rounded-lg py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-[var(--bg-hover)]"
+            className="mx-2 mb-1 flex shrink-0 items-center gap-1 self-start rounded-lg py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-[var(--bg-hover)]"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[var(--text-secondary)]">
               <ChevronLeftIcon />
@@ -115,7 +122,7 @@ export function DrillMenu({
             </span>
           </button>
         ) : (
-          <div className="mb-1 flex items-center gap-1 border-b border-[var(--border)] px-2 pb-1.5">
+          <div className="mb-1 flex shrink-0 items-center gap-1 border-b border-[var(--border)] px-2 pb-1.5">
             <button
               onClick={api.pop}
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
@@ -155,7 +162,10 @@ export function DrillMenu({
             </div>
           </div>
         ))}
-      {screen.render(api)}
+      {screen.heading}
+      <div ref={scrollRef} className="min-h-0 overflow-y-auto overflow-x-hidden">
+        {screen.render(api)}
+      </div>
     </div>
   );
 }

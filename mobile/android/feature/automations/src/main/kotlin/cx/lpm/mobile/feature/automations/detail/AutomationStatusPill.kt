@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.isStopping
 import cx.lpm.mobile.feature.automations.R
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.format.automationElapsedText
@@ -38,11 +39,11 @@ fun AutomationStatusPill(
     job: AutomationJob,
     text: String,
     tone: AutomationTone,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    since: Long? = job.runningSince
 ) {
-    val since = job.runningSince
     val running = job.running && job.ask == null
-    val shown = if (running && since != null) runningText(since) else text
+    val shown = if (running && !job.isStopping && since != null) runningText(since) else text
     val tint = tone.color()
     Row(
         modifier = modifier

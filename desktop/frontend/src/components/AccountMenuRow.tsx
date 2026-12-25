@@ -1,6 +1,7 @@
 import type { AccountTool } from "../accountTools";
 import { providerMeta } from "../agentStatus";
 import type { AccountUsage } from "../sidebarUsage";
+import { AccountLimitLine } from "./AccountLimitLine";
 import { AccountUsageBar } from "./AccountUsageBar";
 import { AccountUsageNumbers } from "./AccountUsageNumbers";
 import { SelectedMark } from "./ui/SelectedMark";
@@ -17,13 +18,16 @@ interface AccountMenuRowProps {
   currentTag?: string;
   // The account it shares a login with, by name.
   sameAsName?: string;
+  // Keeps the height of a row with usage and a limit line, for readings that
+  // may arrive while the menu is open.
+  reserve?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }
 
 /** One account in an account menu: its name, then its limits drawn the
- *  way the sidebar draws them, so the account with room left can be picked at
- *  a glance. */
+ *  way the sidebar draws them, with a line about one it has reached or is close
+ *  to, so the account with room left can be picked at a glance. */
 export function AccountMenuRow({
   tool,
   label,
@@ -32,6 +36,7 @@ export function AccountMenuRow({
   current,
   currentTag,
   sameAsName,
+  reserve = false,
   disabled,
   onClick,
 }: AccountMenuRowProps) {
@@ -80,7 +85,14 @@ export function AccountMenuRow({
           Same login as {sameAsName}
         </span>
       )}
-      {signedIn && usage && <AccountUsageBar usage={usage} className="pl-[22px]" />}
+      {signedIn && (usage?.limit || reserve) && (
+        <span className="block min-h-[15px] pl-[22px]">{usage?.limit && <AccountLimitLine limit={usage.limit} />}</span>
+      )}
+      {signedIn && (usage || reserve) && (
+        <span className="block min-h-[5px] w-full">
+          {usage && <AccountUsageBar usage={usage} className="pl-[22px]" />}
+        </span>
+      )}
     </button>
   );
 }

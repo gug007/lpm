@@ -25,6 +25,10 @@ class InboundAutomationsTest {
         assertNull(job.lastRunAt)
         assertEquals(1_760_000_000L, job.runningSince)
         assertNull(f.error)
+        assertNull(f.defaultAgent)
+        val named = decode<Inbound.Jobs>("""{ "t": "jobs", "ok": true, "defaultAgent": "codex" }""")
+        assertEquals("codex", named.defaultAgent)
+
         val failed = decode<Inbound.Jobs>("""{ "t": "jobs", "jobs": [{ "id": "x" }] }""")
         assertTrue(failed.jobs.isEmpty())
         assertEquals("Couldn't load automations.", failed.error)

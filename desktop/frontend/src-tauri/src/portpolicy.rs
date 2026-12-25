@@ -1,6 +1,6 @@
 //! A service's `portConflict` at a start that has no dialog to ask in:
-//! `lpm start` and the phone's Start. The desktop's own Start applies it in
-//! the page, where `ask` has its dialog.
+//! `lpm start`, `lpm service … start` and the phone. The desktop's own Start
+//! applies it in the page, where `ask` has its dialog.
 use crate::ports::{self, PortConflictInfo};
 use crate::rt::AppHandle;
 use crate::services::{self, ServiceState};
@@ -9,19 +9,58 @@ use tauri::Manager;
 /// Refuses when a `fail` service's port is held and frees the port of a
 /// `free` one, then starts. An `ask` port is left to the start check's words.
 pub fn start_project(app: &AppHandle, name: &str, profile: &str) -> Result<(), String> {
-    let conflicts = ports::check_port_conflicts(name.into(), profile.into()).unwrap_or_default();
-    if let Some(held) = refusal(&conflicts) {
-        return Err(held);
-    }
-    for c in conflicts.iter().filter(|c| frees(c)) {
-        ports::resolve_port_conflict(app.clone(), app.state::<ServiceState>(), c.clone())?;
-    }
+    settle(
+        app,
+        &ports::check_port_conflicts(name.into(), profile.into()).unwrap_or_default(),
+    )?;
     services::start_project(
         app.clone(),
         app.state::<ServiceState>(),
         name.into(),
         profile.into(),
     )
+}
+
+/// The same for one service and the ones it depends on.
+pub fn start_service(app: &AppHandle, name: &str, service: &str) -> Result<(), String> {
+    let state = app.state::<ServiceState>();
+    if !services::service_up(&state, name, service)? {
+        settle(app, &service_conflicts(app, name, service))?;
+    }
+    services::set_service_running(app, &state, name, service, true)
+}
+
+/// The phone's tap on a service: stops one that runs, starts any other.
+pub fn toggle_service(app: &AppHandle, name: &str, service: &str) -> Result<(), String> {
+    let state = app.state::<ServiceState>();
+    if services::service_up(&state, name, service)? {
+        return services::set_service_running(app, &state, name, service, false);
+    }
+    start_service(app, name, service)
+}
+
+/// The taken ports of a service about to start and of what starts with it.
+pub(crate) fn service_conflicts(
+    app: &AppHandle,
+    name: &str,
+    service: &str,
+) -> Vec<PortConflictInfo> {
+    ports::check_port_conflicts_for_services(
+        app.state::<ServiceState>(),
+        name.into(),
+        vec![service.into()],
+    )
+    .unwrap_or_default()
+}
+
+fn settle(app: &AppHandle, conflicts: &[PortConflictInfo]) -> Result<(), String> {
+    if let Some(held) = refusal(conflicts) {
+        return Err(held);
+    }
+    for c in conflicts.iter().filter(|c| frees(c)) {
+        ports::resolve_port_conflict(app.clone(), app.state::<ServiceState>(), c.clone())?;
+    }
+    Ok(())
 }
 
 pub(crate) fn frees(c: &PortConflictInfo) -> bool {

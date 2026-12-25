@@ -31,7 +31,7 @@ tags: [demo, terminal, composer, memory]
 - extendedWaitUntil:
     visible: "Checkout redesign"
     timeout: 5000
-- assertVisible: "Continue a session"
+- assertVisible: "Search sessions"
 - assertVisible: "Payments module"
 - waitForAnimationToEnd:
     timeout: 3000

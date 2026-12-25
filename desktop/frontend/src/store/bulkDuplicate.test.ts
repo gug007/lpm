@@ -28,7 +28,7 @@ const h = vi.hoisted(() => {
     DuplicateOntoPullRequest: vi.fn(),
     StartDuplicateOntoPullRequest: vi.fn(),
     DuplicateStatus: vi.fn(async () => "running" as unknown),
-    PeerState: vi.fn(async () => ({ peers: [] })),
+    PeerState: vi.fn(async () => ({ peers: [] as object[] })),
   };
 });
 
@@ -129,6 +129,7 @@ describe("bulkDuplicate per-copy targets", () => {
   });
 
   it("uses the worktree commands locally and on peers", async () => {
+    h.PeerState.mockResolvedValue({ peers: [{ slug: SLUG, connected: true, supportsWorktreeFrom: true }] });
     h.DuplicateWorktreeProject.mockResolvedValue("app-worktree-1");
     h.StartDuplicateWorktreeProject.mockImplementation(async () => {
       h.emit("duplicate-done", { name: `${peerApp}-w1`, ok: true, error: null });
@@ -142,9 +143,18 @@ describe("bulkDuplicate per-copy targets", () => {
       folderIds: ["iCTt8J", "Qx7pL2"],
       reinstallDeps: true,
       targetsPerCopy: ["app", peerApp],
+      from: "origin/main",
     });
 
-    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "Local", undefined, true, "iCTt8J", undefined);
+    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith(
+      "app",
+      "Local",
+      undefined,
+      true,
+      "iCTt8J",
+      undefined,
+      "origin/main",
+    );
     expect(h.StartDuplicateWorktreeProject).toHaveBeenCalledWith(
       peerApp,
       "Remote",
@@ -152,6 +162,7 @@ describe("bulkDuplicate per-copy targets", () => {
       true,
       "Qx7pL2",
       undefined,
+      "origin/main",
     );
     expect(h.DuplicateProject).not.toHaveBeenCalled();
     expect(h.StartDuplicateProject).not.toHaveBeenCalled();
@@ -163,7 +174,7 @@ describe("bulkDuplicate per-copy targets", () => {
 
     await useAppStore.getState().bulkDuplicate("app", 1, { mode: "worktree", folderIds: ["iCTt8J"], issue });
 
-    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "", undefined, false, "iCTt8J", issue);
+    expect(h.DuplicateWorktreeProject).toHaveBeenCalledWith("app", "", undefined, false, "iCTt8J", issue, undefined);
   });
 
   it("duplicates onto a pull request here and on a paired computer", async () => {

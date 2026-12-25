@@ -41,8 +41,9 @@ import kotlinx.coroutines.delay
  * Merging the pull request at [url] a create sheet just opened (iOS
  * `GitCreatedMergeSections`, the desktop's merge panel under "Pull request #N created"):
  * how its checks stand, opening the CI sheet, then that sheet's merge controls. Once
- * merged it keeps saying so until the sheet closes. [onSpawnedTerminal] gets the tab a
- * fix opened.
+ * merged it keeps saying so until the sheet closes, with a way back to the base branch
+ * when [offersSwitch]: that sheet closes once it's there, or says why the folder stayed.
+ * [onSpawnedTerminal] gets the tab a fix opened.
  */
 @Composable
 fun GitCreatedMergeSections(
@@ -51,6 +52,7 @@ fun GitCreatedMergeSections(
     url: String,
     onSpawnedTerminal: (TerminalInfo) -> Unit,
     actionInputs: ActionInputsSlot,
+    offersSwitch: Boolean = true,
     viewModel: GitChecksViewModel =
         hiltViewModel<GitChecksViewModel, GitChecksViewModel.Factory>(
             key = gitChecksKey(project, session),
@@ -68,6 +70,7 @@ fun GitCreatedMergeSections(
         state = state,
         url = url,
         merge = viewModel.mergeActions(),
+        offersSwitch = offersSwitch,
         onShowChecks = { showChecks = true }
     )
     if (showChecks) {
@@ -76,7 +79,8 @@ fun GitCreatedMergeSections(
             session = session,
             onSpawnedTerminal = onSpawnedTerminal,
             actionInputs = actionInputs,
-            onDismiss = { showChecks = false }
+            onDismiss = { showChecks = false },
+            nested = true
         )
     }
 }
@@ -90,6 +94,7 @@ internal fun GitCreatedMerge(
     state: GitChecksUiState,
     url: String,
     merge: CiMergeActions,
+    offersSwitch: Boolean = true,
     onShowChecks: () -> Unit
 ) {
     if (!state.canMerge) return
@@ -127,7 +132,8 @@ internal fun GitCreatedMerge(
 
     val done = merged
     when {
-        done != null -> GitMergedSection(done)
+        done != null ->
+            GitMergedSection(done, state.baseSwitch, offersSwitch, merge.switchToBase)
 
         checks != null && verdict != null -> {
             ChecksSection(checks, verdict, onShowChecks)

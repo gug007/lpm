@@ -3,6 +3,16 @@
     <string name="unsaved_title">Discard changes?</string>
     <string name="unsaved_confirm">Discard</string>
     <string name="unsaved_keep">Keep Editing</string>
+    <string name="unsaved_save">Save</string>
+    <string name="unsaved_cancel">Cancel</string>
+    <string name="unsaved_save_changes">Save your changes to %1$s?</string>
+    <string name="unsaved_save_new">Save the new %1$s?</string>
+    <string name="unsaved_discard_changes">Discard your changes to %1$s?</string>
+    <string name="unsaved_discard_new">Discard the new %1$s?</string>
+    <string name="unsaved_lost">If you don\'t, they\'re lost.</string>
+    <string name="unsaved_lost_new">If you don\'t, it\'s lost.</string>
+    <string name="unsaved_blocked">They can\'t be saved yet. %1$s</string>
+    <string name="unsaved_blocked_new">It can\'t be saved yet. %1$s</string>
     <string name="markdown_code_copy">Copy</string>
     <string name="markdown_code_copied">Copied</string>
     <string name="markdown_code_run">Run in Terminal</string>

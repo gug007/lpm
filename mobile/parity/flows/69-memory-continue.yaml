@@ -1,0 +1,33 @@
+# Continuing a memory session: its page starts an agent in a new tab that goes on from it,
+# with the project's other agents behind the arrow.
+appId: cx.lpm.mobile
+name: 69-memory-continue
+tags: [demo, memory]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Memory"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Memory"
+      - extendedWaitUntil:
+          visible: "Checkout redesign"
+          timeout: 5000
+- tapOn: "Checkout redesign"
+- extendedWaitUntil:
+    visible: "Continue in .*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-continue
+- tapOn: "Continue in another agent"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-continue-agents

@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.MachineTrouble
+import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.bool
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -153,7 +155,10 @@ class PairedMachineFeedsTest {
         val s = twoMacs()
         s.feeds.toggle(s.other.localId)
         settle()
-        assertEquals(MachineFeedNote.NotAnswering, s.feeds.listedSections.first().single().note)
+        val section = s.feeds.listedSections.first().single()
+        assertTrue(section.isAway)
+        assertEquals("lpm isn't answering", section.trouble?.text)
+        assertEquals(MachineTrouble.Step.Reconnect, section.step)
         val probes = { s.h.prober.probed.count { it == "192.168.1.30" } }
         // 5 s, then 15 s, each give or take 15 %.
         assertEquals(1, probes())
@@ -173,6 +178,62 @@ class PairedMachineFeedsTest {
         s.h.session.setInForeground(true)
         settle()
         assertEquals(4, probes())
+    }
+
+    @Test
+    fun `its projects stay as last seen until it answers again`() = runTest {
+        val s = twoMacs()
+        s.h.prober.reachable += "192.168.1.30"
+        s.feeds.toggle(s.other.localId)
+        settle()
+        val socket = s.h.transport.last
+        socket.ready()
+        socket.receive("""{"t":"projects","projects":[{"name":"api","running":true}]}""")
+        settle()
+        val live = s.feeds.listedSections.first().single()
+        assertTrue(live.canOpen)
+
+        s.h.prober.reachable -= "192.168.1.30"
+        socket.receive("""{"t":"error","error":"revoked"}""")
+        settle()
+        val away = s.feeds.section(live.id)!!
+        assertEquals("No longer authorized", away.trouble?.text)
+        assertEquals(MachineTrouble.Step.PairAgain, away.step)
+        assertEquals(false, away.canOpen)
+        assertEquals(listOf("api"), away.rows.map { it.project.name })
+        assertEquals(false, away.rows.single().project.running)
+        assertEquals(s.h.clock.millis(), away.lastSeen)
+
+        s.feeds.take(away.id)
+        assertEquals(s.other.localId, s.h.session.link.state.value.repairMacId)
+    }
+
+    @Test
+    fun `Reconnect tries at once, and Wake keeps trying for a minute`() = runTest {
+        // Documentation addresses: waking sends real packets.
+        val attic = record("203.0.113.30", "srv-4", "Attic")
+        val s = twoMacs(attic)
+        s.h.credentials.save("dev-4", "tok-4", attic.localId)
+        s.h.prober.silent += "203.0.113.30"
+        s.feeds.toggle(attic.localId)
+        settle()
+        val probes = { s.h.prober.probed.count { it == "203.0.113.30" } }
+        val id = savedSection(attic.localId)
+        s.feeds.take(id)
+        settle()
+        assertEquals(2, probes())
+        assertEquals("Not responding", s.feeds.section(id)?.trouble?.text)
+
+        s.h.session.updateMac(attic.localId) {
+            it.copy(wake = listOf(WakeTarget("", "192.0.2.1", "192.0.2.255")))
+        }
+        settle()
+        assertEquals(MachineTrouble.Step.Wake, s.feeds.section(id)?.step)
+        s.feeds.take(id)
+        settle(30_000)
+        assertEquals(MachineTrouble.Waking, s.feeds.section(id)?.trouble)
+        settle(31_000)
+        assertEquals(MachineTrouble.DidntWake, s.feeds.section(id)?.trouble)
     }
 
     @Test
@@ -243,7 +304,10 @@ class PairedMachineFeedsTest {
             settle()
             val listed = s.feeds.listedSections.first().single()
             assertEquals("saved:" + s.other.localId, listed.id)
+            // Not reached from here yet: the live Mac's word for its projects stands in.
+            assertTrue(listed.isAway)
             assertEquals(listOf("api"), listed.rows.map { it.project.name })
+            assertNull(listed.lastSeen)
             assertEquals(setOf(s.other.localId), s.feeds.feeds.value.keys)
 
             s.feeds.toggle(s.other.localId)

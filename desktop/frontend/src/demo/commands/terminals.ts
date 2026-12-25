@@ -166,6 +166,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
               }
               last = status?.value;
             },
+            stopped: () => emitEvent("agent-stop-key", { terminalId: id }),
             exit: () => {
               t.agent = undefined;
               exit();

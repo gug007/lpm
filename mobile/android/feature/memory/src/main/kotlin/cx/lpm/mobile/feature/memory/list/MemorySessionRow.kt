@@ -31,10 +31,12 @@ import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.plainListSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
+import cx.lpm.mobile.feature.memory.search.MemoryFoundLine
 
 /**
- * One session: title and stamp on a line, the goal under them; Delete swiped from the
- * right. The [first] row carries the list's top separator.
+ * One session: title and stamp on a line, the goal under them, and where its text says
+ * what the [query] asks; Delete swiped from the right. The [first] row carries the
+ * list's top separator.
  */
 @Composable
 internal fun MemorySessionRow(
@@ -42,7 +44,8 @@ internal fun MemorySessionRow(
     first: Boolean,
     onOpen: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    query: String = ""
 ) {
     val colors = LpmTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -102,6 +105,7 @@ internal fun MemorySessionRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (row.found.isNotEmpty()) MemoryFoundLine(row.found, query)
             }
             Spacer(Modifier.width(8.dp))
             DisclosureChevron()

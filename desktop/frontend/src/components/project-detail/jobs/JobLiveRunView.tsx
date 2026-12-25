@@ -2,18 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { JobHistory } from "../../../../bridge/commands";
 import type { ContentZoom } from "../../../hooks/useContentZoom";
 import { useNow } from "../../../hooks/useNow";
+import { runsCommand } from "../../../jobCommandLog";
 import { runningRunAsks } from "../../../jobLive";
+import { stoppingNote, type JobHere } from "../../../jobLiveRuns";
 import {
   formatRunningFor,
   groupJobThreads,
   jobRunStep,
   jobThreadTail,
   type JobHistoryEntry,
-  type JobInfo,
 } from "../../../jobsFormat";
 import { clockLabel } from "../../../sendLater/time";
 import { JobAskCards } from "./JobAskCards";
 import { JobLiveConversation } from "./JobLiveConversation";
+import { JobLiveLog } from "./JobLiveLog";
 import { JobRunPageHeader } from "./JobRunPageHeader";
 import { JobStopButton } from "./JobStopButton";
 import { JobTakeOverButton } from "./JobTakeOverButton";
@@ -21,7 +23,7 @@ import { useFollowBottom } from "./useFollowBottom";
 
 interface JobLiveRunViewProps {
   project: string;
-  job: JobInfo;
+  job: JobHere;
   zoom: ContentZoom;
   onBack: () => void;
   onStop: () => void;
@@ -41,6 +43,9 @@ export function JobLiveRunView({ project, job, zoom, onBack, onStop, onLanded }:
   leave.current = { onLanded, onBack };
   const page = useFollowBottom(zoom.surfaceRef);
   const step = jobRunStep(job);
+  const stopping = job.run?.stopping === true;
+  const note = stopping ? stoppingNote(job) : step && `${step}…`;
+  const Live = runsCommand(job) ? JobLiveLog : JobLiveConversation;
 
   useEffect(() => {
     if (job.running) return;
@@ -64,7 +69,7 @@ export function JobLiveRunView({ project, job, zoom, onBack, onStop, onLanded }:
 
   const meta = [
     startedAt ? `Run started ${clockLabel(startedAt * 1000)}` : "",
-    job.running ? formatRunningFor(job.runningSince, now) : "Finished",
+    !job.running ? "Finished" : stopping ? "Stopping…" : formatRunningFor(job.runningSince, now),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -72,14 +77,14 @@ export function JobLiveRunView({ project, job, zoom, onBack, onStop, onLanded }:
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <JobRunPageHeader job={job} meta={meta} zoom={zoom} onBack={onBack}>
-        {job.running && job.takeOverIn && (
+        {job.running && job.takeOverIn && !stopping && (
           <JobTakeOverButton
             project={job.takeOverIn}
             jobId={job.id}
             className="flex shrink-0 items-center rounded-md px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
           />
         )}
-        {job.running && <JobStopButton onStop={onStop} />}
+        {job.running && <JobStopButton onStop={onStop} disabled={stopping} />}
       </JobRunPageHeader>
 
       <div
@@ -88,8 +93,8 @@ export function JobLiveRunView({ project, job, zoom, onBack, onStop, onLanded }:
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-6 pt-5"
       >
         <div className="flex flex-col gap-3" style={{ zoom: zoom.zoom }}>
-          {step && <p className="text-[12.5px] text-[var(--text-muted)]">{step}…</p>}
-          <JobLiveConversation
+          {note && <p className="text-[12.5px] text-[var(--text-muted)]">{note}</p>}
+          <Live
             project={project}
             jobId={job.id}
             running={job.running === true && !step}

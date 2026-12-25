@@ -18,6 +18,7 @@ class StartCheckStoreTest {
         val store: StartCheckStore = h.session.store()
         val held get() = store.state.value.held
         val starts get() = socket.sentOf("start").size
+        val toggles get() = socket.sentOf("toggleService").size
 
         fun receive(frame: String) {
             socket.receive(frame)
@@ -66,6 +67,35 @@ class StartCheckStoreTest {
         assertNull(f.held)
         assertEquals(1, f.starts)
     }
+
+    @Test
+    fun `one service starts once its ports are free, or as it is`() = runTest {
+        val f = ready(features = listOf(LpmClient.START_CHECK_SERVICE_FEATURE), project = API)
+        f.h.projects.toggleService("portal", "api")
+        f.advance(0)
+        val asked = f.socket.sentOf("startCheck").single()
+        assertEquals("api", asked.string("service"))
+        assertEquals(0, f.toggles)
+        f.receive(serviceCheck(PORT))
+        assertEquals("api", f.held?.name)
+        assertEquals(0, f.toggles)
+        f.store.start()
+        f.advance(0)
+        assertEquals("api", f.socket.sentOf("toggleService").single().string("service"))
+        assertEquals(0, f.starts)
+    }
+
+    @Test
+    fun `an older Mac isn't asked about one service`() = runTest {
+        val f = ready(project = API)
+        f.h.projects.toggleService("portal", "api")
+        f.advance(0)
+        assertEquals(0, f.socket.sentOf("startCheck").size)
+        assertEquals(1, f.toggles)
+    }
+
+    private fun serviceCheck(item: String) =
+        """{"t":"startCheck","project":"portal","profile":"","service":"api","items":[$item]}"""
 
     @Test
     fun `an older Mac, a running project and one on another computer aren't asked about`() =
@@ -160,6 +190,9 @@ class StartCheckStoreTest {
     private companion object {
         const val PACKAGES =
             """{"id":"packages:","title":"Packages aren't installed","action":"Install"}"""
+        const val API =
+            """{"name":"portal","label":"Portal","running":true,"allServices":[{"name":"api"}]}"""
+        const val PORT = """{"id":"port:4000","title":"Port 4000 is taken"}"""
         const val ENV =
             """{"id":"env:.env","title":"There's no .env file","action":"Create .env"}"""
     }

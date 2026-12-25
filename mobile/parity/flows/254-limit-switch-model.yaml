@@ -1,0 +1,39 @@
+# A Claude tab that ran out of one model's weekly limit still has its others: the bar
+# above the composer switches to one and goes on; the agents are all in its menu.
+appId: cx.lpm.mobile
+name: 254-limit-switch-model
+tags: [demo, terminal, claude]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "design-system"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Dark theme tokens.*"
+- extendedWaitUntil:
+    visible: "Work hit its weekly Opus limit.*"
+    timeout: 5000
+- assertVisible: "This account still works with other models."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-model-limit
+- tapOn: "Other agent"
+- assertVisible: "Continue in Codex"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-other-agent
+- tapOn:
+    point: "50%,30%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Switch to Sonnet"
+- extendedWaitUntil:
+    notVisible: "Work hit its weekly Opus limit.*"
+    timeout: 8000
+# The conversation goes on.
+- extendedWaitUntil:
+    visible: "Noted — I'll fold that into the checkout work.*"
+    timeout: 8000
+- takeScreenshot: 3-carried-on

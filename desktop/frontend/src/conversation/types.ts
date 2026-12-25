@@ -118,6 +118,8 @@ export interface ToolItem extends Entry {
   state: ToolState;
   /** On a failed call: a later run of the same step in its turn passed. */
   retried?: true;
+  /** On an edit: its turn edited another file of the same name. */
+  sharesName?: true;
   /** On a failed call that wasn't: another step of its turn worked after it. */
   gotPast?: true;
   /** On a to-do update: the whole list after it. */

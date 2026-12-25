@@ -20,7 +20,7 @@ export function ConfigSaveBar({ dirty, saving, invalid, notice, onDiscard, onSav
   if (!dirty && !notice) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10">
-      <div className={`${SUBPAGE_COLUMN} flex items-end justify-end gap-2 [&>*]:pointer-events-auto`}>
+      <div data-toast-floors className={`${SUBPAGE_COLUMN} flex items-end justify-end gap-2 [&>*]:pointer-events-auto`}>
         {notice}
         {dirty && (
           <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-1.5 pl-3.5 shadow-xl">

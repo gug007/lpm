@@ -30,7 +30,7 @@ pub fn window_attended(app: &AppHandle) -> bool {
 
 /// Linux banners go over D-Bus to the desktop's notification daemon; a headless
 /// host has none, and its paired Mac and phone get the news instead.
-fn can_show_banners() -> bool {
+pub(crate) fn can_show_banners() -> bool {
     !cfg!(all(unix, not(target_os = "macos"))) || !crate::sys::headless()
 }
 

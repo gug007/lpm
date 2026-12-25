@@ -1,6 +1,7 @@
-import { askStatusLabel, displayAnswer, type JobAsk } from "../../../jobAsk";
+import { askParts, askStatusLabel, displayAnswer, type JobAsk } from "../../../jobAsk";
 import { TONE_DOT_CLASS } from "../../../jobsFormat";
 import { relativeAgo } from "../../../relativeTime";
+import { JobAskDetails } from "./JobAskDetails";
 
 // A closed question: how it ended, and what it was answered — or just the
 // question, when the answer came as a plain reply (shown as the message after
@@ -20,18 +21,22 @@ export function JobAskSummary({ ask }: { ask: JobAsk }) {
       <div className="mt-2 flex flex-col gap-1.5">
         {ask.questions.map((q) => {
           const answer = displayAnswer(q, ask.answers?.[q.id]);
+          const { headline, details } = askParts(q.text);
           return (
-            <p key={q.id} className="whitespace-pre-wrap text-[13px] leading-snug">
-              <span className={answer ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"}>
-                {q.text}
-              </span>
-              {answer && (
-                <span className="font-medium text-[var(--text-primary)]">
-                  {" → "}
-                  {answer}
+            <div key={q.id}>
+              <p className="whitespace-pre-wrap text-[13px] leading-snug">
+                <span className={answer ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]"}>
+                  {headline}
                 </span>
-              )}
-            </p>
+                {answer && (
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {" → "}
+                    {answer}
+                  </span>
+                )}
+              </p>
+              {details && <JobAskDetails text={details} />}
+            </div>
           );
         })}
       </div>

@@ -147,8 +147,10 @@ enum Wire {
     static func history(project: String, q: String) -> String {
         json(["t": "history", "project": project, "q": q])
     }
-    static func historyAdd(project: String, id: String, label: String, text: String) -> String {
-        json(["t": "historyAdd", "project": project, "id": id, "label": label, "text": text])
+    static func historyAdd(project: String, id: String, label: String, text: String, draft: String? = nil) -> String {
+        var o: [String: Any] = ["t": "historyAdd", "project": project, "id": id, "label": label, "text": text]
+        if let draft { o["draft"] = draft }
+        return json(o)
     }
     static func status(project: String) -> String { json(["t": "status", "project": project]) }
     /// Dismiss a finished agent status. Clears every entry on `paneId` holding
@@ -366,14 +368,23 @@ enum Wire {
     static func dismissLimitStop(project: String, id: String) -> String {
         json(["t": "dismissLimitStop", "project": project, "id": id])
     }
+    /// Carry a stopped Claude tab on with its `limitStop.switchTo`, or once its limit
+    /// resets; only when `features` has "limitWays".
+    static func continueWithModel(project: String, id: String) -> String {
+        json(["t": "continueWithModel", "project": project, "id": id])
+    }
+    static func continueAtReset(project: String, id: String) -> String {
+        json(["t": "continueAtReset", "project": project, "id": id])
+    }
     static func reorderTerminals(project: String, order: [String]) -> String {
         json(["t": "reorderTerminals", "project": project, "order": order])
     }
-    static func duplicate(name: String, options: DuplicateOptions) -> String {
+    static func duplicate(name: String, options: DuplicateOptions, reqId: String) -> String {
         let trim = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines) }
         var obj: [String: Any] = [
             "t": "duplicate",
             "name": name,
+            "reqId": reqId,
             "count": options.count,
             "labels": options.labels.prefix(options.count).map(trim),
             "abouts": options.abouts.prefix(options.count).map(trim),
@@ -447,10 +458,13 @@ enum Wire {
         json(["t": "setAutoPull", "project": project, "value": value ?? NSNull()])
     }
     static func claudeAccounts() -> String { json(["t": "claudeAccounts"]) }
-    /// Set a project's Claude account, first confirming `confirm` as the person's own.
-    static func setClaudeAccount(project: String, choice: ClaudeAccountChoice, confirm: [String]) -> String {
+    /// Set a project's Claude account, first confirming `confirm` as the person's own
+    /// and letting the organizations' accounts in `allow` take turns, only for a Mac
+    /// whose `features` has "allowClaudeAccount".
+    static func setClaudeAccount(project: String, choice: ClaudeAccountChoice, confirm: [String], allow: [String]) -> String {
         var o: [String: Any] = ["t": "setClaudeAccount", "project": project, "choice": choice.wire]
         if !confirm.isEmpty { o["confirm"] = confirm }
+        if !allow.isEmpty { o["allow"] = allow }
         return json(o)
     }
     static func codexAccounts() -> String { json(["t": "codexAccounts"]) }
@@ -892,20 +906,24 @@ enum Wire {
 
     static func queued() -> String { json(["t": "queued"]) }
     static func queuePrompt(project: String, terminalId: String, text: String, todo: String? = nil,
-                            at: Double? = nil) -> String {
+                            at: Double? = nil, draft: String? = nil) -> String {
         var o: [String: Any] = ["t": "queuePrompt", "project": project, "terminalId": terminalId, "text": text]
         if let todo { o["todo"] = todo }
         if let at { o["at"] = Int64(at) }
+        if let draft { o["draft"] = draft }
         return json(o)
     }
     /// One kept while the Mac was away: `tabKey` finds its tab after a restart, and `id`
     /// has a prompt sent twice taken once.
     static func queuePrompt(_ prompt: KeptPrompt, reqId: String) -> String {
-        json(["t": "queuePrompt", "project": prompt.project, "terminalId": prompt.terminal, "text": prompt.text,
-              "tabKey": prompt.tab, "id": prompt.id.uuidString, "reqId": reqId])
+        var o: [String: Any] = ["t": "queuePrompt", "project": prompt.project, "terminalId": prompt.terminal,
+                                "text": prompt.text, "tabKey": prompt.tab, "id": prompt.id.uuidString, "reqId": reqId]
+        if let draft = prompt.draft { o["draft"] = draft }
+        return json(o)
     }
     static func queuedSendNow(id: String) -> String { json(["t": "queuedSendNow", "id": id]) }
     static func queuedRemove(id: String) -> String { json(["t": "queuedRemove", "id": id]) }
+    static func queuedResume(tabKey: String) -> String { json(["t": "queuedResume", "tabKey": tabKey]) }
     static func todoRun(id: String, agent: String, place: String) -> String {
         json(["t": "todoRun", "id": id, "agent": agent, "where": place])
     }
@@ -965,12 +983,13 @@ enum Wire {
         return json(obj)
     }
     static func historySaveDraft(message: String, project: String?, id: String?,
-                                 label: String?, images: [String: String]?) -> String {
+                                 label: String?, images: [String: String]?, draft: String? = nil) -> String {
         var obj: [String: Any] = ["t": "historySaveDraft", "message": message]
         if let project, !project.isEmpty { obj["project"] = project }
         if let id, !id.isEmpty { obj["id"] = id }
         if let label, !label.isEmpty { obj["label"] = label }
         if let images, !images.isEmpty { obj["images"] = images }
+        if let draft { obj["draft"] = draft }
         return json(obj)
     }
     static func historyToggleFavorite(id: String) -> String {
@@ -982,6 +1001,9 @@ enum Wire {
         return json(obj)
     }
     static func historyDelete(id: String) -> String { json(["t": "historyDelete", "id": id]) }
+    static func historyRestore(_ message: [String: Any]) -> String {
+        json(["t": "historyRestore", "message": message])
+    }
     static func historyFolders() -> String { json(["t": "historyFolders"]) }
     static func historyCreateFolder(name: String) -> String {
         json(["t": "historyCreateFolder", "name": name])
@@ -1005,6 +1027,10 @@ enum Wire {
     static func machines() -> String { json(["t": "machines"]) }
     /// Ask the Mac to have one of its machines arm a pairing code for this phone.
     static func machinePair(slug: String) -> String { json(["t": "machinePair", "slug": slug]) }
+    /// Take the step a machine's `trouble` offered. No reply; `machines` pushes follow.
+    static func machineStep(slug: String, step: String) -> String {
+        json(["t": "machineStep", "slug": slug, "step": step])
+    }
     /// Create a new empty project (or adopt an existing folder) rooted at `root`.
     static func createProject(name: String, root: String) -> String {
         json(["t": "createProject", "name": name, "root": root])
@@ -1171,7 +1197,7 @@ enum Wire {
         case uploadStep(UploadStep)
         case dictation(DictationEvent)
         case status(project: String, [StatusEntry], seen: [StatusEntry])
-        case jobs([AutomationJob], machines: [AutomationMachine], error: String?)
+        case jobs([AutomationJob], machines: [AutomationMachine], defaultAgent: String?, error: String?)
         case jobHistory(project: String, jobId: String, entries: [AutomationHistoryEntry], error: String?)
         case jobLiveOutput(project: String, jobId: String, live: AutomationLiveOutput?, error: String?)
         case automationMutation(project: String, jobId: String, error: String?)
@@ -1200,7 +1226,7 @@ enum Wire {
         case duplicateProgress(done: Int, total: Int, name: String)
         // The final duplicate result. `error` is nil on success; `warning` is a
         // non-fatal note (e.g. copies made but the run task needs the Mac app open).
-        case duplicate(name: String, error: String?, warning: String?)
+        case duplicate(DuplicateReply)
         // The desktop's persisted duplicate-modal toggle defaults.
         case duplicateDefaults(excludeUncommitted: Bool, reinstallDeps: Bool, pullLatest: Bool)
         // `warning` says what went wrong in the copy's cleanup script; it's gone all the same.
@@ -1240,6 +1266,8 @@ enum Wire {
         case actionFailed(project: String, error: String)
         // A Show on <computer> the Mac couldn't do; one it did carries nothing.
         case revealTerminal(error: String?)
+        // A limit bar's Switch to or Continue at the Mac couldn't do.
+        case limitWayFailed(error: String)
         // The Mac's Open on <phone>: open this tab here.
         case openTab(project: String, id: String)
         // The agents a new tab can start, past conversations to resume, one
@@ -1341,7 +1369,7 @@ enum Wire {
         // brings back the files lpm put back, when it did.
         case rewindAgent(reqId: String, error: String?, undo: String?)
         // What a start would miss, nil when there's no telling; and after a fix.
-        case startCheck(project: String, profile: String, items: [StartItem]?)
+        case startCheck(project: String, profile: String, service: String, items: [StartItem]?)
         case startFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?)
         // A stop sent from a chat: whether the agent handed the prompt back.
         case stopAgent(reqId: String, back: Bool?, error: String?)
@@ -1387,9 +1415,12 @@ enum Wire {
         case historyQuery(items: [HistoryItem], hasMore: Bool)
         case historySaveDraft(ok: Bool)
         case historyToggleFavorite(id: String, favorite: Bool, error: String?)
-        // setFolder / delete / deleteFolder acks don't echo an id, so the UI updates
+        // setFolder / deleteFolder acks don't echo an id, so the UI updates
         // optimistically and treats these as confirm-or-refresh signals.
         case historyMutated(ok: Bool, error: String?)
+        // A delete's message as it was; nil when it can't be put back.
+        case historyDeleted(message: [String: Any]?, error: String?)
+        case historyRestored(error: String?)
         case historyFolders([HistoryFolder])
         case historyCreateFolder(folder: HistoryFolder?, error: String?)
         // Project creation / discovery + config editing replies. Reads carry their
@@ -1425,6 +1456,7 @@ enum Wire {
         // Server push: a session-memory file changed on disk. `project` is the
         // OWNER folder name, which for a duplicate is its original's.
         case memoryChanged(project: String)
+        case memorySearch(project: String, query: String, hits: [MemorySearchHit]?, error: String?)
         // Any `lpmCommand*` reply, matched to its request by reqId; and the push
         // when a command or folder changed ("" = the global list only).
         case lpmCommandReply(LpmCommandReply)
@@ -1626,6 +1658,7 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .jobs(ok ? (obj["jobs"] as? [[String: Any]] ?? []).map(AutomationJob.init) : [],
                              machines: (obj["machines"] as? [[String: Any]] ?? []).map(AutomationMachine.init),
+                             defaultAgent: (obj["defaultAgent"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                              error: ok ? nil : (obj["error"] as? String ?? "Couldn't load automations."))
             case "jobHistory":
                 let ok = obj["ok"] as? Bool ?? false
@@ -1701,10 +1734,7 @@ enum Wire {
                                           total: obj["total"] as? Int ?? 0,
                                           name: obj["name"] as? String ?? "")
             case "duplicate":
-                let ok = obj["ok"] as? Bool ?? false
-                return .duplicate(name: obj["name"] as? String ?? "",
-                                  error: ok ? nil : (obj["error"] as? String ?? "Couldn't duplicate the project."),
-                                  warning: obj["warning"] as? String)
+                return .duplicate(DuplicateReply(obj))
             case "duplicateDefaults":
                 return .duplicateDefaults(
                     excludeUncommitted: obj["excludeUncommitted"] as? Bool ?? false,
@@ -1778,6 +1808,9 @@ enum Wire {
             case "revealTerminal":
                 if obj["ok"] as? Bool ?? true { return .unknown }
                 return .revealTerminal(error: obj["error"] as? String ?? "Couldn't reach the lpm app on your Mac.")
+            case "continueWithModel", "continueAtReset":
+                if obj["ok"] as? Bool ?? true { return .unknown }
+                return .limitWayFailed(error: obj["error"] as? String ?? "Couldn't reach the lpm app on your Mac.")
             case "openTab":
                 guard let project = obj["project"] as? String, !project.isEmpty,
                       let id = obj["id"] as? String, !id.isEmpty else { return .unknown }
@@ -2018,6 +2051,7 @@ enum Wire {
                                     undo: ok ? obj["undo"] as? String : nil)
             case "startCheck":
                 return .startCheck(project: obj["project"] as? String ?? "", profile: obj["profile"] as? String ?? "",
+                                   service: obj["service"] as? String ?? "",
                                    items: StartItem.list(obj["items"]))
             case "startFix":
                 let ok = obj["ok"] as? Bool ?? false
@@ -2116,7 +2150,14 @@ enum Wire {
                 return .historyToggleFavorite(id: obj["id"] as? String ?? "",
                                               favorite: obj["favorite"] as? Bool ?? false,
                                               error: ok ? nil : (obj["error"] as? String ?? "Couldn't update favorite."))
-            case "historySetFolder", "historyDelete", "historyDeleteFolder":
+            case "historyDelete":
+                let ok = obj["ok"] as? Bool ?? false
+                return .historyDeleted(message: ok ? obj["deleted"] as? [String: Any] : nil,
+                                       error: ok ? nil : (obj["error"] as? String ?? "The history couldn't be read."))
+            case "historyRestore":
+                let ok = obj["ok"] as? Bool ?? false
+                return .historyRestored(error: ok ? nil : (obj["error"] as? String ?? "The history couldn't be read."))
+            case "historySetFolder", "historyDeleteFolder":
                 let ok = obj["ok"] as? Bool ?? false
                 return .historyMutated(ok: ok, error: ok ? nil : (obj["error"] as? String ?? "Couldn't update history."))
             case "historyFolders":
@@ -2235,6 +2276,12 @@ enum Wire {
                 return .memoryDelete(project: obj["project"] as? String ?? "",
                                      name: obj["name"] as? String ?? "",
                                      error: ok ? nil : (obj["error"] as? String ?? "Couldn't delete the session."))
+            case "memorySearch":
+                let ok = obj["ok"] as? Bool ?? false
+                return .memorySearch(project: obj["project"] as? String ?? "",
+                                     query: obj["query"] as? String ?? "",
+                                     hits: ok ? (obj["hits"] as? [[String: Any]] ?? []).map(MemorySearchHit.init) : nil,
+                                     error: ok ? nil : (obj["error"] as? String ?? "Search failed."))
             case "memory-changed": return .memoryChanged(project: obj["project"] as? String ?? "")
             case "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
                  "lpmCommandOtherFolder", "lpmCommandConvert", "lpmCommandExpand",
@@ -2400,6 +2447,10 @@ struct AutomationJob: Identifiable {
     /// its output) and how long it ran. Older Macs omit both.
     let lastNote: String?
     let lastDurationSecs: Int?
+    /// Whether the last run passed the job's own check, and the command that checked
+    /// it. Absent for a run without one, and from older Macs.
+    let lastVerified: Bool?
+    let lastVerifyCommand: String
     let nextFireAt: Int?
     let running: Bool
     let runningSince: Int?
@@ -2409,6 +2460,11 @@ struct AutomationJob: Identifiable {
     let runningStep: String
     let runningInName: String
     let takeOverIn: String
+    /// Each run going now, one per project. Nil when none is, and from older Macs.
+    let liveRuns: [AutomationLiveRun]?
+    /// Where the copy the last run left holds the next one up, until it's removed.
+    /// Nil from older Macs, empty when nothing is held.
+    let holds: [AutomationCopyHold]?
     let agent: String
     let model: String
     let effort: String
@@ -2416,6 +2472,8 @@ struct AutomationJob: Identifiable {
     // owning project; a global-layer job collapses to a single row whose `targets`
     // are every project it covers ([] when it is standalone).
     let targets: [String]
+    /// The `targets` it is paused in because their project is archived.
+    let archivedTargets: [String]
     let targetCount: Int
     let runningCount: Int
     let standalone: Bool
@@ -2477,17 +2535,22 @@ struct AutomationJob: Identifiable {
         lastResult = o["lastResult"] as? String ?? ""
         lastNote = (o["lastNote"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         lastDurationSecs = o["lastDurationSecs"] as? Int
+        lastVerified = o["lastVerified"] as? Bool
+        lastVerifyCommand = o["lastVerifyCommand"] as? String ?? ""
         nextFireAt = o["nextFireAt"] as? Int
         running = o["running"] as? Bool ?? false
         runningSince = o["runningSince"] as? Int
         runningStep = o["runningStep"] as? String ?? ""
         runningInName = o["runningInName"] as? String ?? ""
         takeOverIn = o["takeOverIn"] as? String ?? ""
+        liveRuns = (o["liveRuns"] as? [[String: Any]])?.map(AutomationLiveRun.init)
+        holds = (o["holds"] as? [[String: Any]])?.map(AutomationCopyHold.init)
         agent = o["agent"] as? String ?? ""
         model = o["model"] as? String ?? ""
         effort = o["effort"] as? String ?? ""
         unread = o["unread"] as? Int ?? 0
         targets = o["targets"] as? [String] ?? []
+        archivedTargets = o["archivedTargets"] as? [String] ?? []
         targetCount = o["targetCount"] as? Int ?? 0
         runningCount = o["runningCount"] as? Int ?? 0
         standalone = o["standalone"] as? Bool ?? false
@@ -2526,17 +2589,21 @@ struct AutomationMachine: Identifiable, Equatable {
     let id: String
     let name: String
     let here: Bool
+    /// Whose clock its automations run by. Nil until it has said, and from older Macs.
+    let timeZone: AutomationZone?
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
         name = o["name"] as? String ?? ""
         here = o["here"] as? Bool ?? false
+        timeZone = AutomationZone(o["timeZone"])
     }
 
-    init(id: String, name: String, here: Bool) {
+    init(id: String, name: String, here: Bool, timeZone: AutomationZone? = nil) {
         self.id = id
         self.name = name
         self.here = here
+        self.timeZone = timeZone
     }
 }
 
@@ -2644,6 +2711,11 @@ struct Project: Identifiable {
     private(set) var about: String
     let running: Bool
     let isRemote: Bool
+    /// The server an SSH project runs on, as its config names it; nil for any other
+    /// project, and from an older Mac.
+    let sshHost: String?
+    /// Only part of a project yet: a synced copy whose first sync isn't through.
+    let unfinishedSync: UnfinishedSync?
     // The project this is a duplicate of; empty for originals. Drives whether the
     // phone offers "Remove" (only duplicates, whose folders are deleted on remove).
     let parentName: String
@@ -2681,6 +2753,8 @@ struct Project: Identifiable {
     let actions: [Action]
     /// Actions the Mac left out for a config problem, each naming its problem.
     let actionErrors: [String]
+    /// Why the repo's .lpm.yml doesn't load; nil while it does, or from an older Mac.
+    let repoConfigError: RepoConfigError?
     let zones: [Zone]
     /// Why the Mac couldn't read the project's YAML; nil while it parses. The rest
     /// of the entry is then empty, so the phone shows the error instead.
@@ -2699,6 +2773,8 @@ struct Project: Identifiable {
         about = (o["about"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         running = o["running"] as? Bool ?? false
         isRemote = o["isRemote"] as? Bool ?? false
+        sshHost = o["sshHost"] as? String
+        unfinishedSync = UnfinishedSync(o["unfinishedSync"] as? [String: Any])
         parentName = o["parentName"] as? String ?? ""
         worktree = o["worktree"] as? Bool ?? false
         worktreeBranch = o["worktreeBranch"] as? String
@@ -2717,6 +2793,7 @@ struct Project: Identifiable {
         lastProfile = o["lastProfile"] as? String ?? ""
         actions = (o["actions"] as? [[String: Any]] ?? []).map(Action.init)
         actionErrors = o["actionErrors"] as? [String] ?? []
+        repoConfigError = RepoConfigError(o["repoConfigError"] as? [String: Any])
         zones = (o["zones"] as? [[String: Any]] ?? []).map(Zone.init)
         configError = (o["configError"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
@@ -3060,6 +3137,8 @@ struct TerminalInfo: Identifiable, Hashable {
     let cli: String
     // That agent quit or crashed, and the tab is back at its shell.
     let agentEnded: Bool
+    // The project action that opened the tab; empty for any other and from an older server.
+    let action: String
     // What the desktop's tab menu offers for this tab; false from an older server.
     let canFork: Bool
     let canForkCopy: Bool
@@ -3098,6 +3177,7 @@ struct TerminalInfo: Identifiable, Hashable {
         emoji = o["emoji"] as? String ?? ""
         cli = o["cli"] as? String ?? ""
         agentEnded = o["agentEnded"] as? Bool ?? false
+        action = o["action"] as? String ?? ""
         canFork = o["canFork"] as? Bool ?? false
         canForkCopy = o["canForkCopy"] as? Bool ?? false
         canContinueIn = o["canContinueIn"] as? Bool ?? false
@@ -3260,11 +3340,19 @@ struct GitFile: Identifiable, Hashable {
 struct OnlyHere {
     let commits: Int
     let offHead: Int
+    let stashes: Int
+    /// The commit checked out; nil from a Mac that doesn't count stashes either.
+    let head: String?
+
+    /// The ones a merged pull request can answer for.
+    var headCommits: Int { commits - offHead }
 
     init?(_ value: Any?) {
         guard let o = value as? [String: Any], let commits = o["commits"] as? Int else { return nil }
         self.commits = commits
         offHead = o["offHead"] as? Int ?? 0
+        stashes = o["stashes"] as? Int ?? 0
+        head = (o["head"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 
@@ -3273,6 +3361,8 @@ struct OnlyHere {
 /// `isRepo` false is a valid snapshot (the project just isn't a git repo).
 struct GitSnapshot {
     let isRepo: Bool
+    // Git failed on a folder that has a repository, sent with `isRepo` false.
+    let unreadable: Bool
     let branch: String
     let detached: Bool
     let hasUpstream: Bool
@@ -3300,6 +3390,7 @@ struct GitSnapshot {
 
     init(_ o: [String: Any]) {
         isRepo = o["isRepo"] as? Bool ?? false
+        unreadable = o["unreadable"] as? Bool ?? false
         branch = o["branch"] as? String ?? ""
         detached = o["detached"] as? Bool ?? false
         hasUpstream = o["hasUpstream"] as? Bool ?? false
@@ -3354,14 +3445,22 @@ struct GitBranch: Identifiable, Hashable {
     let name: String
     let committerDate: String
     let remote: String
+    /// How many commits origin's branch of this name has that this one lacks, told for
+    /// the default branch.
+    let behind: Int
 
     var id: String { remote.isEmpty ? name : remote + "/" + name }
     var isRemote: Bool { !remote.isEmpty }
 
     init(_ o: [String: Any]) {
         name = o["name"] as? String ?? ""
-        committerDate = o["committerDate"] as? String ?? ""
+        committerDate = o["committerDate"] as? String ?? (o["committerDate"] as? Int).map(String.init) ?? ""
         remote = o["remote"] as? String ?? ""
+        behind = o["behind"] as? Int ?? 0
+    }
+
+    init(name: String, remote: String) {
+        self.init(["name": name, "remote": remote])
     }
 }
 

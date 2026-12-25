@@ -95,8 +95,8 @@ fn ensure_running() {
                 FATAL.store(true, Ordering::SeqCst);
                 if let Some(app) = APP.get() {
                     let _ = app.emit(
-                        "send-to-failed",
-                        json!({ "destination": "Telegram", "title": "Answering questions in Telegram stopped.", "error": error }),
+                        crate::sendto::FAILED_EVENT,
+                        json!({ "destination": "Telegram", "title": "Answering questions in Telegram stopped.", "error": error, "project": "" }),
                     );
                 }
             }

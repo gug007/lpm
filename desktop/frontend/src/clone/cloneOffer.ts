@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { CloneInput } from "./cloneInput";
 
 // Repos copied to the clipboard that the user waved off ("Not now") or already
 // cloned, so the offer to clone them doesn't come back.
@@ -26,14 +27,16 @@ interface CloneOfferState {
   dismissed: string[];
   // The URL the clone dialog opens with, taken once when it opens.
   prefillUrl: string | null;
+  prefillBranch: string;
   dismiss: (url: string) => void;
-  prefill: (url: string) => void;
-  takePrefill: () => string | null;
+  prefill: (url: string, branch?: string) => void;
+  takePrefill: () => CloneInput | null;
 }
 
 export const useCloneOffer = create<CloneOfferState>((set, get) => ({
   dismissed: readDismissed(),
   prefillUrl: null,
+  prefillBranch: "",
 
   dismiss: (url) =>
     set((s) => {
@@ -43,11 +46,12 @@ export const useCloneOffer = create<CloneOfferState>((set, get) => ({
       return { dismissed };
     }),
 
-  prefill: (url) => set({ prefillUrl: url }),
+  prefill: (url, branch = "") => set({ prefillUrl: url, prefillBranch: branch }),
 
   takePrefill: () => {
-    const url = get().prefillUrl;
-    if (url) set({ prefillUrl: null });
-    return url;
+    const { prefillUrl: url, prefillBranch: branch } = get();
+    if (!url) return null;
+    set({ prefillUrl: null, prefillBranch: "" });
+    return { url, branch };
   },
 }));

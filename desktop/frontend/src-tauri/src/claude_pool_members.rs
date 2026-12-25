@@ -153,6 +153,7 @@ pub fn members(
                 five_hour: reading.and_then(|r| window(&r.five_hour)),
                 weekly: reading.and_then(|r| window(&r.weekly)),
                 stopped_until: block.filter(|b| b.kind == "limit").map_or(0, |b| b.until),
+                stopped_window: block.and_then(|b| b.window),
                 on_hold: file.held.as_deref() == Some(id)
                     || block.is_some_and(|b| b.kind == "hold"),
             }

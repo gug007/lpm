@@ -2,7 +2,6 @@ package cx.lpm.mobile.core.data.projects
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.clearStatus
-import cx.lpm.mobile.core.data.client.duplicateProject
 import cx.lpm.mobile.core.data.client.removeProject
 import cx.lpm.mobile.core.data.client.renameProject
 import cx.lpm.mobile.core.data.client.requestJobs
@@ -25,7 +24,10 @@ import cx.lpm.mobile.core.data.client.toggleService
 import cx.lpm.mobile.core.data.mac.ProjectSnapshots
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.session.UndoWindow
 import cx.lpm.mobile.core.data.startcheck.StartCheckStore
+import cx.lpm.mobile.core.model.CopiesLeft
+import cx.lpm.mobile.core.model.CopiesRequest
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -53,9 +55,10 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     val state: StateFlow<ProjectsState> = mutable.asStateFlow()
 
     internal val client: LpmClient? get() = session.client
+    private val copies = ProjectCopies(session, mutable)
 
-    // The undo window of [PendingAgentArchive], running out.
-    internal var pendingAgentArchiveJob: Job? = null
+    /** The undo window of [PendingAgentArchive]. */
+    internal val agentArchiveWindow = UndoWindow(session.scope)
 
     /** A project's status landed: the project with it, and the entries it had before. */
     internal var onStatusApplied: ((project: Project, before: List<StatusEntry>) -> Unit)? = null
@@ -147,13 +150,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
                 it.copy(duplicateProgress = progress)
             }
         }
-        c.onDuplicateDone = { error, warning ->
-            mutable.update { it.copy(duplicateProgress = null) }
-            when {
-                error != null -> session.alerts.showError(error)
-                warning != null -> session.alerts.showNotice(warning)
-            }
-        }
+        c.onDuplicateDone = copies::done
         c.onServices = { project, running, services, error ->
             if (error == null) {
                 mutable.update {
@@ -167,8 +164,8 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     }
 
     override fun reset() {
-        pendingAgentArchiveJob?.cancel()
-        pendingAgentArchiveJob = null
+        agentArchiveWindow.cancel()
+        copies.reset()
         mutable.value = ProjectsState()
     }
 
@@ -259,9 +256,28 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         }
     }
 
-    /** Start/stop one service; the row spins until the projects push confirms it. */
+    /** Start/stop one service. A start waits, in a sheet, while a port it needs is taken. */
     fun toggleService(project: String, service: String) {
-        val desired = !state.value.serviceRunning(project, service)
+        if (state.value.serviceRunning(project, service)) {
+            moveService(project, service, desired = false)
+            return
+        }
+        session.whenConnected("Start $service", project) {
+            val known = state.value.project(project)
+            if (known == null) {
+                launchService(project, service)
+            } else {
+                session.store<StartCheckStore>().beginService(known, service)
+            }
+        }
+    }
+
+    /** Starts it as it is. */
+    internal fun launchService(project: String, service: String) =
+        moveService(project, service, desired = true)
+
+    /** The row spins until the projects push confirms it. */
+    private fun moveService(project: String, service: String, desired: Boolean) {
         val verb = (if (desired) "Start" else "Stop") + " " + service
         session.whenConnected(verb, project) { c ->
             // A wait for the Mac can outlast the list it was tapped on; the wire verb
@@ -312,6 +328,10 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     val canRestartServices: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.SERVICE_RESTART_FEATURE) == true
 
+    /** Deleting a running service stops it first; an older Mac leaves it running. */
+    val stopsDeletedServices: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.START_CHECK_SERVICE_FEATURE) == true
+
     private fun markServicePending(project: String, service: String, desired: Boolean) {
         setServiceToggle(project, service, desired)
         session.scope.launch {
@@ -333,16 +353,23 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
      * Clone a project with the chosen options. Each copy streams in through the
      * projects-changed push; a failure surfaces as an alert.
      */
-    fun duplicateProject(project: Project, options: DuplicateOptions) {
-        mutable.update {
-            it.copy(duplicateProgress = DuplicateProgress(project.label, 0, options.count))
-        }
-        client?.duplicateProject(project.name, options)
-    }
+    fun duplicateProject(project: Project, options: DuplicateOptions, runsHere: Boolean = false) =
+        copies.make(CopiesRequest(project, options, runsHere))
+
+    fun resumeCopies(left: CopiesLeft) = copies.resume(left)
+
+    fun dismissCopiesStopped() = mutable.update { it.copy(copiesStopped = null) }
+
+    fun closeCopiesAgain() = mutable.update { it.copy(copiesAgain = null) }
 
     /** Remove a duplicate, whose folder is deleted on the Mac. */
     fun removeProject(project: Project) {
+        noteRemoving(listOf(project))
         client?.removeProject(project.name)
+    }
+
+    internal fun noteRemoving(copies: List<Project>) = mutable.update { s ->
+        s.copy(removedHere = s.removedHere + copies.associate { it.name to it.parentName })
     }
 
     /** Rename a project's label; an empty name clears it back to the id. */

@@ -50,21 +50,28 @@ data class MacKeepAwake(
         }
     }
 
+    /** On, but the Mac isn't held: on battery, at the battery limit, or the system refused. */
+    val paused: Boolean
+        get() = mode != Mode.Off &&
+            (power == Power.Battery || power == Power.Low || power == Power.Failed)
+
     /** Holding now. */
-    val isOn: Boolean get() = mode != Mode.Off && active
+    val isOn: Boolean get() = mode != Mode.Off && active && !paused
 
-    /** The short text beside the Mac's name: "2 agents", "4:32", "On". */
-    fun badge(leftSeconds: Double?): String? = when (mode) {
-        Mode.Off -> null
+    /** The short text beside the Mac's name: "2 agents", "4:32", "On", "Paused". */
+    fun badge(leftSeconds: Double?): String? = when {
+        paused -> "Paused"
 
-        Mode.Agents -> when {
+        mode == Mode.Off -> null
+
+        mode == Mode.Agents -> when {
             agents > 0 -> if (agents == 1) "1 agent" else "$agents agents"
             else -> leftSeconds?.let(::shortLeft) ?: "Agents"
         }
 
-        Mode.Timed -> shortLeft(leftSeconds ?: 0.0)
+        mode == Mode.Timed -> shortLeft(leftSeconds ?: 0.0)
 
-        Mode.Always -> "On"
+        else -> "On"
     }
 
     /** What holds and until when. */
@@ -97,20 +104,28 @@ data class MacKeepAwake(
         Mode.Always -> "Awake until you turn it off."
     }
 
-    /** Why it isn't held right now although a mode is on. */
-    fun powerNote(macName: String, noun: String = "Mac"): String? {
-        if (mode == Mode.Off) return null
-        return when (power) {
-            Power.Battery ->
-                "On battery, so $macName can sleep. Turn on “On battery too” on the $noun to keep it awake."
-
-            Power.Low -> "Battery at $floor% or less, so $macName can sleep."
-
-            Power.Failed -> "Couldn't keep $macName awake. Turn it off and on to try again."
-
-            else -> null
+    /**
+     * Why a mode that is on isn't holding, and what that leaves at risk; null while it
+     * holds.
+     */
+    fun pausedNote(macName: String): String? {
+        if (!paused) return null
+        if (power == Power.Failed) {
+            return "Couldn't keep $macName awake. Turn it off and on to try again."
         }
+        val why = if (power == Power.Low) "Battery at $floor% or less" else "On battery"
+        val working = when (agents) {
+            0 -> ""
+            1 -> " while 1 agent is working"
+            else -> " while $agents agents are working"
+        }
+        return "$why, so $macName can sleep$working."
     }
+
+    /** The way out while it's paused on battery: a setting only the Mac changes. */
+    fun batteryHint(noun: String): String? =
+        "Turn on “On battery too” on the $noun to keep it awake."
+            .takeIf { paused && power == Power.Battery }
 
     companion object {
         val PRESETS = listOf(30, 60, 120, 240, 480)

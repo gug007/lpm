@@ -1,0 +1,61 @@
+appId: cx.lpm.mobile
+name: 45-automation-save-rules
+tags: [demo, automations]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- tapOn: "New automation"
+- extendedWaitUntil:
+    visible: "New Automation"
+    timeout: 5000
+# An action belongs to one project, so it asks for it before offering any.
+- scrollUntilVisible:
+    element: "AI prompt"
+    centerElement: true
+- tapOn: "AI prompt"
+- tapOn: "Action"
+- extendedWaitUntil:
+    visible: "An action belongs to one project. Pick the project, then the action."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-action-asks-project
+- tapOn: "Choose a project"
+- tapOn:
+    text: "storefront"
+    index: -1
+- extendedWaitUntil:
+    visible: "Select an action"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-pick-an-action
+# OpenCode can't be held to read only: the form says so and offers the way out.
+- tapOn: "Action"
+- tapOn: "AI prompt"
+- extendedWaitUntil:
+    visible: "Default · Claude"
+    timeout: 5000
+- tapOn: "Default · Claude"
+- tapOn: "OpenCode"
+- scrollUntilVisible:
+    element: "Full access"
+    centerElement: true
+- tapOn: "Full access"
+- tapOn: "Read only"
+- extendedWaitUntil:
+    visible: "OpenCode always runs with full access, so it can't run read only."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-read-only-ignored
+- tapOn: "Use Full access"
+- extendedWaitUntil:
+    notVisible: "OpenCode always runs with full access, so it can't run read only."
+    timeout: 5000

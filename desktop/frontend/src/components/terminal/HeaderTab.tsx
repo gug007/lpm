@@ -1,5 +1,5 @@
 import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
-import { Pin } from "lucide-react";
+import { PinnedTabMark } from "./PinnedTabMark";
 import { XIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { TabTooltipCard, tabCardHasDetails } from "./TabTooltipCard";
@@ -34,6 +34,7 @@ export function HeaderTab({
   stripKey,
   account,
   popup,
+  wideLabel = false,
 }: {
   label: string;
   icon?: ReactNode;
@@ -66,19 +67,19 @@ export function HeaderTab({
   account?: ReactNode;
   // The popup of the action that launched the tab, under the card's rows.
   popup?: { node: ReactNode; width: number };
+  // More room for a name nothing else on the tab stands in for (a service's).
+  wideLabel?: boolean;
 }) {
   const closable = !!onClose && !pinned;
-  const hasHoverIcon = closable || !!pinned;
   const { ref: labelRef, truncated } = useIsTruncated(label);
 
   // A turn stopped beside a background shell is still running underneath, but
-  // nothing in it moves: the label holds still and names what it waits on, in
-  // room of its own so the name keeps the width it had.
+  // nothing in it moves: the label holds still and names what it waits on.
   const pause = shimmer && !waiting && !error ? agentStatus?.pause : undefined;
   const statusClassName = waiting
     ? "sidebar-waiting"
     : error
-    ? "text-red-400"
+    ? "text-[var(--accent-red-text)]"
     : pause
     ? PAUSED_TONE
     : shimmer
@@ -88,7 +89,7 @@ export function HeaderTab({
   const running = !!shimmer && !waiting && !error && !pause;
   const statusStyle =
     done && !hasStatus
-      ? { color: "var(--accent-blue)" }
+      ? { color: "var(--accent-blue-text)" }
       : !done && !hasStatus && color
         ? { color: actionTextColor(color) }
         : undefined;
@@ -111,8 +112,10 @@ export function HeaderTab({
         } as CSSProperties)
       : undefined;
 
+  // Only the name is held to a width. What trails it, a port or a state, has
+  // room of its own, so it never pushes the name out.
   const labelNode = (
-    <span ref={labelRef} className={`min-w-0 truncate ${statusClassName}`} style={statusStyle}>
+    <span ref={labelRef} className={`min-w-0 ${wideLabel ? "max-w-[150px]" : "max-w-[114px]"} truncate ${statusClassName}`} style={statusStyle}>
       {label}
     </span>
   );
@@ -150,7 +153,7 @@ export function HeaderTab({
       data-active-tab={active || undefined}
       data-strip-tab={stripKey}
       style={accentStyle}
-      className={`group relative flex h-6 ${pause ? "max-w-[212px]" : "max-w-[150px]"} shrink-0 select-none items-center gap-1.5 overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium transition-colors duration-150 ${
+      className={`terminal-accents group relative flex h-6 shrink-0 select-none items-center gap-1.5 overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium transition-colors duration-150 ${
         active
           ? "bg-[var(--tab-accent-bg,var(--terminal-tab-active-bg))] text-[var(--terminal-tab-active)] shadow-[var(--tab-accent-ring,var(--terminal-tab-shadow))]"
           : "text-[var(--terminal-header-text)] hover:bg-[var(--tab-accent-hover,var(--terminal-header-hover))] hover:text-[var(--terminal-tab-active)]"
@@ -159,18 +162,12 @@ export function HeaderTab({
       {icon && (
         <span className="flex shrink-0 items-center">
           <span
-            className={`flex items-center transition-opacity ${running ? "opacity-100" : active ? "opacity-90" : "opacity-60 group-hover:opacity-80"} [&>svg]:h-3.5 [&>svg]:w-3.5 ${hasHoverIcon ? "group-hover:hidden" : ""}`}
+            className={`flex items-center transition-opacity ${running ? "opacity-100" : active ? "opacity-90" : "opacity-60 group-hover:opacity-80"} [&>svg]:h-3.5 [&>svg]:w-3.5 ${closable ? "group-hover:hidden" : ""}`}
             style={statusStyle}
           >
             {running ? <ShimmerIcon className="[&_svg]:h-3.5 [&_svg]:w-3.5">{icon}</ShimmerIcon> : icon}
           </span>
-          {pinned ? (
-            <Tooltip content="Pinned (right-click to unpin)" side="bottom" triggerClassName="hidden group-hover:inline-flex">
-              <span className="flex items-center opacity-80 [&>svg]:h-3.5 [&>svg]:w-3.5">
-                <Pin size={14} />
-              </span>
-            </Tooltip>
-          ) : closable ? (
+          {closable && (
             <Tooltip content={`Close  ·  ${chordLabel({ key: "w", meta: true })}`} side="bottom" triggerClassName="hidden group-hover:inline-flex">
               <span
                 onClick={(e) => {
@@ -182,7 +179,7 @@ export function HeaderTab({
                 <XIcon />
               </span>
             </Tooltip>
-          ) : null}
+          )}
         </span>
       )}
       {truncated || card ? (
@@ -200,6 +197,7 @@ export function HeaderTab({
       ) : (
         labelNode
       )}
+      {pinned && <PinnedTabMark />}
       {pause && <AgentShellChip pause={pause} glyph={false} />}
       {trailing}
     </button>

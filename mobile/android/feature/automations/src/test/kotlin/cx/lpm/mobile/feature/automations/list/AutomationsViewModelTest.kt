@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
 import cx.lpm.mobile.feature.automations.demoSession
+import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.format.AutomationRowChip
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.settle
@@ -33,7 +34,8 @@ class AutomationsViewModelTest {
         val state = list(t).uiState.value
         assertTrue(state.loaded)
         // The job waiting on an answer leads, ahead of last night's run.
-        val (release, nightly) = state.unread
+        val release = state.pressing.single()
+        val nightly = state.unread.single()
         assertEquals("Release notes", release.job.displayName)
         assertEquals(
             "1 new message · Waiting for your answer · Publish the v2.4 release notes to the blog?",
@@ -44,11 +46,12 @@ class AutomationsViewModelTest {
             AutomationRowChip(
                 "Needs you",
                 AutomationTone.Orange,
-                "Publish the v2.4 release notes to the blog?",
-                answering = true
+                "Publish the v2.4 release notes to the blog?"
             ),
             release.chip
         )
+        assertEquals(AutomationRowAction.Answer, release.action)
+        assertEquals("On hold until you answer", release.hold)
         assertEquals(null, nightly.chip)
         assertEquals("Nightly tests", nightly.job.displayName)
         assertEquals("storefront", nightly.scope)
@@ -67,19 +70,31 @@ class AutomationsViewModelTest {
         vm.markAllRead()
         t.settle()
         assertTrue(vm.uiState.value.unread.isEmpty())
-        assertEquals(3, vm.uiState.value.read.size)
+        assertEquals(false, vm.uiState.value.anyUnread)
+        assertEquals(3, vm.uiState.value.rows.size)
     }
 
     @Test
     fun `a project's page lists only its own jobs, without the scope tag`() = runTest {
         val t = demoSession()
         val vm = list(t, project = "storefront")
-        val rows = vm.uiState.value.unread + vm.uiState.value.read
+        val rows = vm.uiState.value.rows
         assertEquals(listOf("nightly-tests"), rows.map { it.job.id })
         assertEquals("", rows.single().scope)
         vm.markAllRead()
         t.settle()
         assertTrue(vm.uiState.value.unread.isEmpty())
+    }
+
+    @Test
+    fun `mark all read on a project's page reads the question that leads it too`() = runTest {
+        val t = demoSession()
+        val vm = list(t, project = "blog")
+        assertTrue(vm.uiState.value.anyUnread)
+        assertEquals(listOf("release-notes"), vm.uiState.value.pressing.map { it.job.id })
+        vm.markAllRead()
+        t.settle()
+        assertEquals(false, vm.uiState.value.anyUnread)
     }
 
     @Test
@@ -91,7 +106,7 @@ class AutomationsViewModelTest {
             vm.selectFilter(AutomationListFilter.Failed)
             t.settle()
             assertEquals(AutomationListFilter.All, vm.uiState.value.filter)
-            assertEquals(3, (vm.uiState.value.unread + vm.uiState.value.read).size)
+            assertEquals(3, vm.uiState.value.rows.size)
 
             assertEquals(1, vm.uiState.value.needsCount)
             vm.selectFilter(AutomationListFilter.NeedsYou)
@@ -99,7 +114,7 @@ class AutomationsViewModelTest {
             assertEquals(AutomationListFilter.NeedsYou, vm.uiState.value.filter)
             assertEquals(
                 listOf("Release notes"),
-                (vm.uiState.value.unread + vm.uiState.value.read).map { it.job.displayName }
+                vm.uiState.value.rows.map { it.job.displayName }
             )
         }
 
@@ -128,4 +143,6 @@ class AutomationsViewModelTest {
     }
 }
 
-private fun AutomationsUiState.row(id: String) = (unread + read).single { it.job.id == id }
+private val AutomationsUiState.rows get() = pressing + unread + read
+
+private fun AutomationsUiState.row(id: String) = rows.single { it.job.id == id }

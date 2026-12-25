@@ -11,6 +11,7 @@ package cx.lpm.mobile.core.demo
  */
 internal fun DemoServer.registerMemoryHandlers() {
     seedMemoryFixtures()
+    registerMemorySearchHandler()
 
     register("memory") { o ->
         val project = o.string("project") ?: return@register
@@ -78,7 +79,7 @@ internal fun DemoServer.registerMemoryHandlers() {
 // state
 
 /** The folder a project's sessions live in: its original's when it is a duplicate. */
-private fun DemoServer.memoryOwner(project: String): String {
+internal fun DemoServer.memoryOwner(project: String): String {
     val parent = world.project(project)?.parentName ?: ""
     return parent.ifEmpty { project }
 }
@@ -87,17 +88,20 @@ private fun memoryDir(owner: String): String = "~/.lpm/memory/$owner"
 
 private fun DemoServer.memoryListPayload(project: String): Dict {
     val owner = memoryOwner(project)
-    val docs = (world.memoryDocs[owner] ?: emptyList())
-        .sortedWith(compareByDescending<DemoWorld.MemoryDoc> { it.updatedAt }.thenBy { it.name })
     return mapOf(
         "t" to "memory",
         "project" to project,
         "ok" to true,
         "exists" to (world.memoryDocs[owner] != null),
         "dir" to memoryDir(owner),
-        "sessions" to docs.map { memorySessionDict(it, owner, preview = true) }
+        "sessions" to sortedMemoryDocs(owner).map { memorySessionDict(it, owner, preview = true) }
     )
 }
+
+/** Newest first, as the Mac lists them. */
+internal fun DemoServer.sortedMemoryDocs(owner: String): List<DemoWorld.MemoryDoc> =
+    world.memoryDocs[owner].orEmpty()
+        .sortedWith(compareByDescending<DemoWorld.MemoryDoc> { it.updatedAt }.thenBy { it.name })
 
 /**
  * One session as the wire carries it. On a list `content` is the first 1200 characters;

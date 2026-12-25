@@ -2,12 +2,16 @@ import { create } from "zustand";
 import {
   SendLaterAdd,
   SendLaterList,
+  SendLaterPauseQueue,
   SendLaterRemove,
+  SendLaterReorderQueue,
   SendLaterReschedule,
+  SendLaterResumeQueue,
   SendLaterSendNow,
   SendLaterSent,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
+import { queuedIn, reordered } from "../sendLater/queue";
 
 // Prompts waiting to be sent later. The backend owns the list and its clock (it
 // marks each one due or missed); every window mirrors it here for display, and
@@ -34,6 +38,8 @@ export interface ScheduledPrompt {
   kind: ScheduledPromptKind;
   // Send now: it goes out without waiting for the agent to finish.
   force: boolean;
+  // The agent was stopped with this prompt queued: held until the queue resumes.
+  paused?: boolean;
   // Sent again this long after each time it goes out; 0 (or absent, from an
   // older backend) sends it once.
   repeatMs?: number;
@@ -42,6 +48,9 @@ export interface ScheduledPrompt {
   after?: AfterTab;
   // The to-do the prompt is: it shows Running once it goes out.
   todoId?: string;
+  // The saved draft it was opened from: it stays a draft until the prompt goes
+  // out, and is the sent message from then on.
+  draftId?: string;
 }
 
 export interface AfterTab {
@@ -56,7 +65,7 @@ export function isWhenDone(item: Pick<ScheduledPrompt, "kind">): boolean {
 
 export type NewScheduledPrompt = Pick<
   ScheduledPrompt,
-  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs" | "after" | "todoId"
+  "projectName" | "historyKey" | "terminalLabel" | "agent" | "text" | "images" | "dueAt" | "kind" | "repeatMs" | "after" | "todoId" | "draftId"
 > & {
   // Since when a prompt put back on the schedule has waited, which is its place
   // in the queue; one that is new joins the end.
@@ -72,7 +81,7 @@ interface Snapshot {
 // Why a due prompt hasn't gone out yet. Known only to the window that sends.
 // "starting": no agent runs in the tab, only its shell; "settling": one does and
 // is still drawing its screen. "after" waits on the other tab's agent, "gone" on
-// one whose tab was closed. "upload": an image didn't reach the tab's server.
+// one whose tab was closed. "stopped": you stopped the agent. "upload": an image didn't reach the tab's server.
 export type SendLaterHold =
   | "busy"
   | "asking"
@@ -81,6 +90,7 @@ export type SendLaterHold =
   | "settling"
   | "away"
   | "problem"
+  | "stopped"
   | "after"
   | "gone"
   | "upload";
@@ -155,6 +165,32 @@ export async function removePrompt(id: string): Promise<ScheduledPrompt | null> 
 // It went out: off the list, or on to its next time when it repeats.
 export function markPromptSent(id: string): Promise<unknown> {
   return SendLaterSent(id);
+}
+
+export function pauseQueue(historyKey: string): Promise<void> {
+  return SendLaterPauseQueue(historyKey);
+}
+
+export function resumeQueue(historyKey: string): Promise<void> {
+  return SendLaterResumeQueue(historyKey);
+}
+
+// The new order shows at once; the snapshot that follows confirms it, or puts
+// the old one back when the backend refused.
+export async function reorderQueue(historyKey: string, ids: string[]): Promise<void> {
+  const before = useSendLater.getState().items;
+  const places = reordered(queuedIn(before, historyKey), ids);
+  const items = before.map((item) => {
+    const createdAt = places.get(item.id);
+    return createdAt === undefined || createdAt === item.createdAt ? item : { ...item, createdAt };
+  });
+  useSendLater.setState({ items });
+  try {
+    await SendLaterReorderQueue(historyKey, ids);
+  } catch (err) {
+    useSendLater.setState((s) => (s.items === items ? { items: before } : s));
+    throw err;
+  }
 }
 
 export function setHold(id: string, hold: SendLaterHold | null): void {

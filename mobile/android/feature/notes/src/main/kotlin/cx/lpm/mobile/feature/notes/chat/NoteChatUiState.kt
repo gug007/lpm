@@ -2,8 +2,7 @@ package cx.lpm.mobile.feature.notes.chat
 
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.model.NoteMessage
-import cx.lpm.mobile.core.model.trimmingWhitespace
-import cx.lpm.mobile.feature.notes.composer.PendingNoteAttachment
+import cx.lpm.mobile.feature.notes.composer.NoteDraft
 import cx.lpm.mobile.feature.notes.data.NoteAttachmentsState
 import cx.lpm.mobile.feature.notes.data.NotesState
 import cx.lpm.mobile.feature.notes.data.notesKey
@@ -26,18 +25,6 @@ sealed interface NoteChatItem {
 /** What covers an empty transcript. */
 enum class NoteChatOverlay { None, Loading, Empty }
 
-/** What the composer holds: the text and the files queued with it. */
-@Immutable
-data class NoteDraft(
-    val text: String = "",
-    val pending: List<PendingNoteAttachment> = emptyList(),
-    /** A file refused for its size, shown in a toast. */
-    val warning: String? = null
-) {
-    val hasContent: Boolean get() = text.trimmingWhitespace().isNotEmpty() || pending.isNotEmpty()
-    val encoding: Boolean get() = pending.any { !it.ready }
-}
-
 @Immutable
 data class NoteChatUiState(
     val title: String,
@@ -50,6 +37,8 @@ data class NoteChatUiState(
     val sending: Boolean = false,
     val attachments: NoteAttachmentsState = NoteAttachmentsState(),
     val draft: NoteDraft = NoteDraft(),
+    /** How many deleted notes Undo would bring back. */
+    val deleting: Int = 0,
     val errorTick: Int = 0
 ) {
     val canSend: Boolean get() = draft.hasContent && !sending && !draft.encoding
@@ -85,6 +74,7 @@ internal fun noteChatUiState(
         sending = key in notes.sending,
         attachments = attachments,
         draft = draft,
+        deleting = notes.deleting.size,
         errorTick = notes.errorTick
     )
 }

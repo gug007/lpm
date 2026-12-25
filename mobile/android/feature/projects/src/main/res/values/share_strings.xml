@@ -25,7 +25,8 @@
     <string name="share_stop_offline">Not connected to %1$s, so the tab is still shared. Keep lpm Link open and sharing stops once it\'s connected again.</string>
     <string name="share_wants_join">%1$s wants to join</string>
     <string name="share_from">From %1$s</string>
-    <string name="share_from_status">From %1$s · %2$s</string>
+    <string name="share_status_from_browser">%1$s · browser</string>
+    <string name="share_status_from_lpm">%1$s · lpm</string>
     <string name="share_they_see">They see %1$s</string>
     <string name="share_deny">Deny</string>
     <string name="share_let_in">Let In</string>
@@ -34,9 +35,11 @@
     <string name="share_remove">Remove %1$s</string>
     <string name="share_asks_type">Asks to type</string>
     <string name="share_not_now">Not Now</string>
+    <string name="share_allow">Allow</string>
     <string name="share_let_type">Let %1$s Type</string>
     <string name="share_knock_place">From %1$s · %2$s</string>
     <string name="share_knock_same_four">%1$s sees the same four. Ask which ones if you\'re unsure.</string>
+    <string name="share_let_in_types">Let In gives %1$s the keyboard in this tab</string>
     <string name="share_let_in_watch">Let In to Watch</string>
     <string name="share_let_in_type">Let In, Can Type</string>
     <string name="share_asks_title">%1$s asks to type</string>

@@ -51,6 +51,11 @@ struct ShareKnockSheet: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if share.canType {
+                Label("Let In gives \(waiting.name) the keyboard in this tab", systemImage: "keyboard")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
             VStack(spacing: 10) {
                 Button {
                     store.respond(share, waiting, allow: true)

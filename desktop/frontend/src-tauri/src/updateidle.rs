@@ -243,9 +243,10 @@ pub(crate) fn install(
     Err("This lpm doesn't update itself.".into())
 }
 
-/// How long since anyone used the keyboard, mouse or trackpad.
+/// How long since anyone used the keyboard, mouse or trackpad. Zero where that
+/// can't be told, as on Linux.
 #[cfg(target_os = "macos")]
-fn away_for() -> Duration {
+pub(crate) fn away_for() -> Duration {
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
         fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
@@ -262,7 +263,7 @@ fn away_for() -> Duration {
 }
 
 #[cfg(windows)]
-fn away_for() -> Duration {
+pub(crate) fn away_for() -> Duration {
     use windows_sys::Win32::System::SystemInformation::GetTickCount;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     let mut last = LASTINPUTINFO {
@@ -278,6 +279,6 @@ fn away_for() -> Duration {
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
-fn away_for() -> Duration {
+pub(crate) fn away_for() -> Duration {
     Duration::ZERO
 }

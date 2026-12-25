@@ -113,7 +113,7 @@ class ComposerQueueTest {
         socket.receive(
             """{"t":"queued","rev":2,"ok":true,"items":[{"id":"q1","project":"storefront",""" +
                 """"tabKey":"k1","text":"Also bump the version","agent":"claude","at":7,""" +
-                """"todo":"d1"}]}"""
+                """"todo":"d1","draft":"h1"}]}"""
         )
         testScheduler.runCurrent()
         vm.editQueued(vm.uiState.value.queue.prompts.single())
@@ -123,6 +123,7 @@ class ComposerQueueTest {
         testScheduler.runCurrent()
         val again = socket.sentOf("queuePrompt").last()
         assertEquals("d1" to 7L, again.string("todo") to again.numberLong("at"))
+        assertEquals("h1", again.string("draft"))
 
         socket.receive(
             """{"t":"queued","rev":3,"ok":true,"items":[{"id":"q2","project":"storefront",""" +

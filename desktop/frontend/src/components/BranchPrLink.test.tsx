@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   whenReady: vi.fn(),
   cancel: vi.fn(),
   watch: vi.fn(),
+  update: vi.fn(),
 }));
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => mocks.open(url) }));
 vi.mock("../../bridge/commands", async (original) => ({
@@ -23,6 +24,7 @@ vi.mock("../../bridge/commands", async (original) => ({
   MergePullRequestWhenReady: mocks.whenReady,
   CancelPullRequestMerge: mocks.cancel,
   PullRequestMergeWatch: mocks.watch,
+  UpdatePullRequestBranch: mocks.update,
 }));
 vi.mock("../ciFix", () => ({ startFix: mocks.ask }));
 vi.mock("../notifications/toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
@@ -54,6 +56,7 @@ afterEach(() => {
   container.remove();
   for (const mock of Object.values(mocks)) mock.mockReset();
   localStorage.clear();
+  vi.useRealTimers();
   usePrMergeWatch.setState({ watches: {} });
 });
 
@@ -199,6 +202,8 @@ describe("BranchPrLink", () => {
       expect(mocks.merge).toHaveBeenCalledWith("/p", 128, "rebase", "9e7d031", true, false);
       expect(mocks.success).toHaveBeenCalledWith("Merged #128", {
         description: "Its branch was deleted on GitHub. This checkout stays on feat/labels.",
+        action: { label: "Switch to main", onClick: expect.any(Function) },
+        duration: 10_000,
       });
       expect(text()).not.toContain("No conflicts with main");
       expect(useBranchPr.getState().entries["/p"].pr?.state).toBe("MERGED");
@@ -221,8 +226,79 @@ describe("BranchPrLink", () => {
 
     it("holds the merge back and says why", async () => {
       await openCard(offer({ state: "BEHIND" }));
-      expect(text()).toContain("This branch is behind main. Update it before merging.");
+      expect(text()).toContain("This branch is behind main.");
       expect(buttonByText("Squash and merge")!.disabled).toBe(true);
+    });
+
+    describe("bringing the base branch in", () => {
+      const rerunning = [{ name: "test", workflow: "CI", state: "pending" as const, url: "" }];
+
+      it("updates the branch, then offers to merge once its new checks are listed", async () => {
+        vi.useFakeTimers();
+        let done: (update: unknown) => void = () => {};
+        mocks.update.mockReturnValue(new Promise((resolve) => (done = resolve)));
+        await openCard(offer({ state: "BEHIND" }));
+        act(() => buttonByText("Update branch")!.click());
+        expect(mocks.update).toHaveBeenCalledWith("/p", 128);
+        expect(buttonByText("Updating…")!.disabled).toBe(true);
+
+        // GitHub still answers for the old commit, then for the new one before its checks.
+        await act(async () => done({ upToDate: false, pulled: "here" }));
+        expect(mocks.success).toHaveBeenCalledWith("Updated feat/labels with main", {
+          description: "The new commit is in this folder too.",
+        });
+        expect(buttonByText("Updating…")).toBeDefined();
+        mocks.offer.mockResolvedValue(offer({ state: "BLOCKED", head: "1a2b3c4" }, { checks: [] }));
+        await act(async () => vi.advanceTimersByTimeAsync(3_000));
+        expect(buttonByText("Updating…")).toBeDefined();
+
+        mocks.offer.mockResolvedValue(offer({ state: "BLOCKED", head: "1a2b3c4" }, { checks: rerunning }));
+        await act(async () => vi.advanceTimersByTimeAsync(3_000));
+        expect(text()).not.toContain("This branch is behind main.");
+        expect(buttonByText("Merge when checks pass")!.disabled).toBe(false);
+      });
+
+      it("says in the note why it can't, and that the folder's own changes kept the commit out", async () => {
+        const conflict = "This branch conflicts with main, so GitHub can't update it.";
+        mocks.update.mockRejectedValueOnce(conflict);
+        await openCard(offer({ state: "BEHIND" }));
+        mocks.offer.mockResolvedValue(offer({ mergeable: "CONFLICTING", state: "DIRTY" }));
+        await act(async () => buttonByText("Update branch")!.click());
+        expect(document.querySelector('[role="alert"]')!.textContent).toBe(conflict);
+        expect(buttonByText("Update branch")).toBeUndefined();
+        expect(text()).toContain("Conflicts with main");
+
+        act(() => root.unmount());
+        root = createRoot(container);
+        mocks.update.mockResolvedValue({ upToDate: false, pulled: "changes" });
+        await openCard(offer({ state: "BEHIND" }));
+        await act(async () => buttonByText("Update branch")!.click());
+        expect(mocks.success.mock.calls[0][1].description).toContain("This folder has uncommitted changes");
+      });
+
+      it("asks for a newer lpm on a connected computer that can't, and says so after the card closed", async () => {
+        mocks.update.mockRejectedValue("Command update_pull_request_branch not found");
+        mocks.offer.mockResolvedValue(offer({ state: "BEHIND" }));
+        mocks.watch.mockResolvedValue(null);
+        act(() =>
+          root.render(<BranchPrLink pr={PR} branch="feat/labels" projectName="api" projectPath="/@peer-0a1b2c3d/p" />),
+        );
+        await act(async () => container.querySelector("button")!.click());
+        await act(async () => buttonByText("Update branch")!.click());
+        expect(document.querySelector('[role="alert"]')!.textContent).toContain("Update lpm on the other");
+
+        act(() => buttonByText("Update branch")!.click());
+        await act(async () => root.unmount());
+        expect(mocks.error).toHaveBeenCalledWith("Couldn't update feat/labels", {
+          description: expect.stringContaining("Update lpm on the other"),
+        });
+      });
+
+      it("leaves a GitLab branch to GitLab", async () => {
+        await openCard(offer({ state: "BEHIND" }, { host: "gitlab" }));
+        expect(text()).toContain("This branch is behind main. Update it before merging.");
+        expect(buttonByText("Update branch")).toBeUndefined();
+      });
     });
 
     it("hands a conflict to the agent picked", async () => {

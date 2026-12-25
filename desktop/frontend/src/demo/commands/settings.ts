@@ -1,5 +1,6 @@
 import { recapWeekStart } from "../../components/recap/weeklyRecapModel";
 import type { CommandMap } from "../backend";
+import { wait } from "../wait";
 
 let settings: Record<string, unknown> = {};
 
@@ -43,6 +44,11 @@ let openAtLogin = true;
 const loginItem = () => ({ supported: true, enabled: openAtLogin, needsApproval: false });
 
 export const settingsCommands: CommandMap = {
+  // A web page has no banners of lpm's to show, and is in front itself.
+  test_banner: async () => {
+    await wait(5000);
+    return "inFront";
+  },
   load_settings: () => ({ ...settings }),
   list_system_sounds: () => [...SYSTEM_SOUNDS],
   save_settings: ({ s }) => {

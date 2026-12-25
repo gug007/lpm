@@ -9,13 +9,17 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.accountLimits
 import cx.lpm.mobile.core.model.claudeUsageLine
+import cx.lpm.mobile.core.model.needsAllowing
+import cx.lpm.mobile.core.model.toConfirm
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -38,7 +42,9 @@ import kotlinx.coroutines.flow.stateIn
 data class ClaudeConsentRequest(
     val project: String,
     val ids: List<String>,
-    val accounts: List<ClaudeAccountInfo>
+    val accounts: List<ClaudeAccountInfo>,
+    /** The organizations' accounts among them that a yes also allows to take turns. */
+    val allow: List<String> = emptyList()
 )
 
 data class ClaudeAccountMenuUiState(
@@ -49,6 +55,10 @@ data class ClaudeAccountMenuUiState(
     val parentChoice: ClaudeOwnChoice = ClaudeOwnChoice(),
     /** Each account's "5h 72% · 7d 41%", for those with a current reading. */
     val usage: Map<String, String> = emptyMap(),
+    /** The limit an account has reached or is close to. */
+    val limits: Map<String, AccountLimit> = emptyMap(),
+    /** The Mac lets the phone allow an organization's account. */
+    val canAllow: Boolean = false,
     val consent: ClaudeConsentRequest? = null
 ) {
     /** The menu appears once an account beyond the main login is added, as on the desktop. */
@@ -82,12 +92,13 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
         s.store<UsageStore>().state,
         consent
     ) { accounts, projects, usage, request ->
-        uiState(accounts.accounts, projects, usage, request)
+        uiState(s, accounts.accounts, projects, usage, request)
     }
 
     private fun current(): ClaudeAccountMenuUiState {
         val s = sessions[sessionKey] ?: return ClaudeAccountMenuUiState()
         return uiState(
+            s,
             s.store<ClaudeAccountsStore>().state.value.accounts,
             s.store<ProjectsStore>().state.value,
             s.store<UsageStore>().state.value,
@@ -96,6 +107,7 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
     }
 
     private fun uiState(
+        s: MacSession,
         accounts: ClaudeAccounts?,
         projects: ProjectsState,
         usage: UsageState,
@@ -110,6 +122,8 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
             usage = accounts?.accounts.orEmpty().mapNotNull { a ->
                 claudeUsageLine(usage.snapshot, a.id, now)?.let { a.id to it }
             }.toMap(),
+            limits = accountLimits(usage.snapshot, "claude", accounts?.accounts.orEmpty(), now),
+            canAllow = s.store<ClaudeAccountsStore>().canAllowClaudeAccounts,
             consent = request
         )
     }
@@ -125,14 +139,16 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
 
     /**
      * Saves the project's list of accounts to take turns on, once any signed-in account
-     * joining it is confirmed as the person's own, as on the desktop; true when it was
-     * sent rather than held for that.
+     * joining it is confirmed as the person's own, and an organization's allowed with the
+     * same answer, as on the desktop; true when it was sent rather than held for that.
      */
     fun setList(ids: List<String>): Boolean {
-        val accounts = uiState.value.accounts ?: return false
-        val unconfirmed = ids.mapNotNull(accounts::account).filter { it.signedIn && !it.confirmed }
-        if (unconfirmed.isEmpty()) return pick(ClaudeAccountChoice.AccountList(ids))
-        consent.value = ClaudeConsentRequest(project, ids, unconfirmed)
+        val state = uiState.value
+        val accounts = state.accounts ?: return false
+        val asked = accounts.toConfirm(ids, state.canAllow)
+        if (asked.isEmpty()) return pick(ClaudeAccountChoice.AccountList(ids))
+        val allow = if (state.canAllow) asked.filter(accounts::needsAllowing) else emptyList()
+        consent.value = ClaudeConsentRequest(project, ids, asked, allow.map { it.id })
         return false
     }
 
@@ -142,7 +158,8 @@ class ClaudeAccountMenuViewModel @AssistedInject constructor(
         store?.setClaudeAccount(
             request.project,
             ClaudeAccountChoice.AccountList(request.ids),
-            confirm = request.accounts.map { it.id }
+            confirm = request.accounts.map { it.id },
+            allow = request.allow
         )
     }
 

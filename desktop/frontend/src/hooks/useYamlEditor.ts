@@ -154,6 +154,7 @@ export function useYamlEditor(
 
   return {
     content,
+    original,
     setContent,
     loaded,
     dirty,

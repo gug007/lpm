@@ -37,6 +37,9 @@ class Navigator(
             it.session == SessionKey.Live
         }
 
+    /** A copy removed while it was beside the list, and its original that took its place. */
+    private var left: Pair<String, String>? = null
+
     fun stack(tab: HomeTab): NavBackStack<NavKey> = stacks.getValue(tab)
 
     /** A tap in the bottom bar: the tab as it was left, or back to its root when it's up. */
@@ -46,6 +49,7 @@ class Navigator(
 
     /** A pick in the list beside two panes: the tab's screen, from its root. */
     fun pick(tab: HomeTab) {
+        left = null
         startAfresh(tab)
         this.tab = tab
     }
@@ -81,6 +85,28 @@ class Navigator(
         }
     }
 
+    /**
+     * The Mac's projects changed. It takes a copy off the list as it starts removing it,
+     * and lists it again when it couldn't. One in [removedHere], by its name, open beside
+     * the list gives way to its original, on whichever tab is up.
+     */
+    fun projectsChanged(names: List<String>, removedHere: Map<String, String>) {
+        left?.takeIf { it.first in names }?.let { (copy, original) ->
+            val untouched = stack(HomeTab.Projects).drop(1) == listOf(ProjectKey(original))
+            if (tab == HomeTab.Projects && untouched) open(copy)
+            left = null
+        }
+        val gone = openProject?.project?.takeIf { it !in names && it in removedHere } ?: return
+        val original = removedHere[gone]?.takeIf { it in names }
+        left = original?.let { gone to it }
+        open(original)
+    }
+
+    private fun open(project: String?) = stack(HomeTab.Projects).run {
+        clearAboveRoot()
+        project?.let { add(ProjectKey(it)) }
+    }
+
     /** Pops the first key above a root that matches, and everything above it. */
     fun popFrom(matches: (NavKey) -> Boolean) {
         stacks.values.forEach { stack ->
@@ -95,6 +121,7 @@ class Navigator(
      * another tab, as on iOS.
      */
     fun reset(vararg path: NavKey, tab: HomeTab = HomeTab.Projects) {
+        left = null
         if (tab != this.tab && current is TerminalKey) startAfresh(this.tab)
         stack(tab).run {
             clearAboveRoot()

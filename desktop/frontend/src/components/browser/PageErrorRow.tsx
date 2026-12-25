@@ -1,5 +1,5 @@
 import { ChevronRight, CircleX, Unplug } from "lucide-react";
-import { errorPlace, KIND_LABEL, type PageError } from "./pageErrors";
+import { errorPlace, KIND_LABEL, shortRequest, type PageError } from "./pageErrors";
 
 interface PageErrorRowProps {
   error: PageError;
@@ -24,6 +24,7 @@ export function PageErrorRow({ error, open, onToggle }: PageErrorRowProps) {
         <Icon size={12} className="mt-0.5 shrink-0 text-[var(--accent-red)]" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 break-words">{error.message}</span>
+          {error.request && <span className="truncate">{shortRequest(error)}</span>}
           <span className="truncate text-[10px] text-[var(--text-muted)]">
             {[KIND_LABEL[error.kind], place].filter(Boolean).join(" · ")}
           </span>
@@ -35,7 +36,7 @@ export function PageErrorRow({ error, open, onToggle }: PageErrorRowProps) {
       </button>
       {open && (
         <pre className="mx-3 mb-2 max-h-48 select-text overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--bg-secondary)] px-2 py-1.5 font-mono text-[10px] leading-relaxed text-[var(--text-secondary)]">
-          {[error.message, errorPlace(error), error.stack].filter(Boolean).join("\n\n")}
+          {[error.message, error.request, errorPlace(error), error.stack].filter(Boolean).join("\n\n")}
         </pre>
       )}
     </div>

@@ -60,7 +60,7 @@ export function ConversationDiff({
   };
 
   return (
-    <div onClick={onClick} className="select-text overflow-x-auto py-1 font-mono text-[12px] leading-[1.6]">
+    <div data-code-rows="" onClick={onClick} className="select-text overflow-x-auto py-1 font-mono text-[12px] leading-[1.6]">
       {entries.map((entry) =>
         entry.kind === "row" ? (
           line(entry.row, entry.index, words.get(entry.index))

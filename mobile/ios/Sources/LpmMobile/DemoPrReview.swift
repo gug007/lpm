@@ -224,7 +224,9 @@ extension DemoServer {
             guard let self else { return }
             var reply = self.prReply("prUpdateBranch", o, found: self.ownPr(o))
             if self.ownPr(o) {
-                reply["upToDate"] = self.world.prBranchUpdated
+                let current = self.world.prBranchUpdated
+                reply["upToDate"] = current
+                reply["pulled"] = current ? NSNull() as Any : self.demoPulled("storefront")
                 self.world.prBranchUpdated = true
             }
             self.pushAfter(1.2, reply)
@@ -238,6 +240,14 @@ extension DemoServer {
                                     "number": o["number"] as? Int ?? 0, "ok": found]
         if !found { reply["error"] = error }
         return reply
+    }
+
+    /// What the Mac says of pulling the updated branch: it leaves a folder with
+    /// uncommitted changes or unpushed commits alone.
+    private func demoPulled(_ project: String) -> String {
+        guard let repo = world.git[project] else { return "failed" }
+        if !repo.files.isEmpty { return "changes" }
+        return repo.ahead > 0 ? "unpushed" : "here"
     }
 
     private func waitingPr(_ o: [String: Any]) -> DemoWaitingPr? {

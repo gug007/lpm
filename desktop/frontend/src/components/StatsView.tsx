@@ -15,7 +15,7 @@ import { StatsPeriodPicker } from "./stats/StatsPeriodPicker";
 import { StatsScroll } from "./stats/StatsScroll";
 import { StatsEmpty } from "./stats/StatsEmpty";
 import { GlobalPageHeader } from "./GlobalPageHeader";
-import { distinctModelCount } from "./stats/statsDerive";
+import { modelRows } from "./stats/modelRows";
 import {
   ALL_MACHINES,
   LOCAL_MACHINE,
@@ -65,10 +65,15 @@ export function StatsView() {
   const allProjects = useAppStore((s) => s.projects);
   const view = useStatsScope(stats, days);
   const { scope, scoped } = view;
+  const models = useMemo(() => modelRows(scoped?.models ?? []), [scoped]);
   // A new period or computer starts from a blank page and an unfocused view.
   const startOver = () => {
     setStats(null);
     view.reset();
+  };
+  const showPeriod = (next: number) => {
+    startOver();
+    setDays(next);
   };
   const totalFiles = stats?.sources.reduce((sum, source) => sum + source.files, 0) ?? 0;
   const names = useMemo(() => machineNames(machines), [machines]);
@@ -126,13 +131,7 @@ export function StatsView() {
                 }}
               />
             )}
-            <StatsPeriodPicker
-              days={days}
-              onChange={(next) => {
-                startOver();
-                setDays(next);
-              }}
-            />
+            <StatsPeriodPicker days={days} onChange={showPeriod} />
             <button
               onClick={() => void load(true)}
               disabled={loading}
@@ -172,7 +171,7 @@ export function StatsView() {
               daily={view.tileDays}
               models={scoped.models}
               projectCount={scoped.projects.length}
-              modelCount={distinctModelCount(scoped.models)}
+              modelCount={models.length}
               days={view.tileDayCount}
               singleDayCaption={view.singleDayCaption}
               previous={scope.project || scope.range ? undefined : stats.previous}
@@ -180,19 +179,29 @@ export function StatsView() {
             />
 
             {stats.totals.totalTokens === 0 ? (
-              <StatsEmpty />
+              <StatsEmpty
+                days={days}
+                machine={machine}
+                machines={machines}
+                before={stats.previous?.totals.totalTokens}
+                onPeriod={showPeriod}
+              />
             ) : (
               <>
-                <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)] gap-4">
+                <div className="grid gap-4 @min-[800px]/stats:grid-cols-[minmax(0,1.55fr)_minmax(332px,0.9fr)]">
                   <TokenActivityChart
                     daily={view.chartDaily}
                     pinned={scope.range}
                     onPin={view.pin}
                   />
-                  <BreakdownPanel providers={scoped.providers} totals={scoped.totals} />
+                  <BreakdownPanel
+                    providers={scoped.providers}
+                    models={models}
+                    totals={scoped.totals}
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-4 @min-[800px]/stats:grid-cols-2">
                   <ProjectsPanel
                     days={view.rangeDays}
                     periodDays={view.periodDays}

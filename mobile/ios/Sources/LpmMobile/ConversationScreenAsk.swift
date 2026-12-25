@@ -14,8 +14,7 @@ struct ConversationScreenAsk: View {
             let name = providerMeta(model.conversationProvider(source)).short
             AgentAskCard(read: read, dialog: dialog, agent: name, open: onShowTerminal,
                          header: AnyView(ConversationAskHeader(agent: name, asking: true, since: nil,
-                                                               open: onShowTerminal)),
-                         clampDetails: false)
+                                                               open: onShowTerminal)))
         }
     }
 }

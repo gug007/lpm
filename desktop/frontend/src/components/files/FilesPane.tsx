@@ -19,6 +19,7 @@ import { ReviewCommentsBar } from "../review/ReviewCommentsBar";
 import { canDownload, downloadFile } from "./downloadFile";
 import { copyAbsolutePath, copyText, revealInFinder } from "./fileActions";
 import { FilesAllChanges } from "./FilesAllChanges";
+import { FilesAllCommitted } from "./FilesAllCommitted";
 import { FilesDiscardDialog } from "./FilesDiscardDialog";
 import { headImages } from "./headImages";
 import { FilesEditor, type FileJump } from "./FilesEditor";
@@ -47,9 +48,11 @@ import {
 import { useChangesView } from "./useChangesView";
 import { useCommitReview, type CommitReview } from "./useCommitReview";
 import { useDirListings } from "./useDirListings";
+import { reviewScopeCounts } from "./reviewScopeCounts";
 import { useFileBuffer } from "./useFileBuffer";
 import { useFileIndex } from "./useFileIndex";
 import { useFileView } from "./useFileView";
+import { useFileWrap } from "./useFileWrap";
 import { useFilesPaneRequests } from "./useFilesPaneRequests";
 import { useFilesChords } from "./useFilesChords";
 import { CHANGES_ZOOM_KEY } from "./useDiffLayout";
@@ -114,6 +117,7 @@ export function FilesPane({
   });
   const fileView = useFileView(selectedPath, git.diff, active && focused);
   const { showSource } = fileView;
+  const fileWrap = useFileWrap(buffer.file, fileView.view, !!git.diff.diff?.deleted);
   const images = useMemo(
     () => headImages(projectRoot, git.files, selectedPath, fileView.view),
     [projectRoot, git.files, selectedPath, fileView.view],
@@ -130,7 +134,7 @@ export function FilesPane({
     git.showChangesOnly(view === "changes");
   };
   const seedSearch = useCallback(() => showSearch(selectedText(rootRef.current)), [showSearch]);
-  const { treeOpen, showTree, filterFocusRequest } = useFilesPaneRequests(tabId, paneId, git, {
+  const { treeOpen, showTree, focusFilter, filterFocusRequest } = useFilesPaneRequests(tabId, paneId, git, {
     view: railView,
     onSearch: seedSearch,
     onLeaveSearch: hideSearch,
@@ -156,6 +160,12 @@ export function FilesPane({
   const folderRows = useMemo(() => flattenTree(listings, expanded), [listings, expanded]);
   const rows = changesOnly ? changeRows : folderRows;
   const startShown = !buffer.file && !git.allChanges && git.files.length > 0;
+  const allCommitted =
+    railView === "changes" &&
+    !git.readOnlyScope &&
+    !buffer.file &&
+    git.changes.status === "ready" &&
+    git.files.length === 0;
   const startLines = useSelectedLineCounts(projectRoot, startShown ? git.files : NO_CHANGES, NO_SELECTION).byPath;
   const ignoredPaths = useMemo(() => ignoredPathsOf(listings), [listings]);
   // Which file the diff stack is scrolled to, so the rail follows the reading.
@@ -186,6 +196,13 @@ export function FilesPane({
     },
     [openBuffer, changesOnly, setDiffWanted, showSource, showAllChanges, expandDirs, uncollapse],
   );
+
+  const findOpenFile = () => {
+    if (!selectedPath) return;
+    if (!review) git.showChangesOnly(false);
+    setQuery(basename(selectedPath));
+    focusFilter();
+  };
 
   // The match comes selected; only Enter moves on to the editor.
   const openMatch = useCallback(
@@ -419,6 +436,8 @@ export function FilesPane({
         onSideBySide={git.showSideBySide}
         wordWrap={git.wordWrap}
         onWordWrap={git.showWordWrap}
+        fileWrap={fileWrap}
+        noFileLabel={allCommitted ? "Changes" : undefined}
         dirty={buffer.draft !== null}
         saving={buffer.saving}
         readOnly={buffer.readOnly}
@@ -485,7 +504,13 @@ export function FilesPane({
               }}
             />
           )}
-          {!git.allChanges && !startShown && !git.readOnlyScope && (
+          {allCommitted && (
+            <FilesAllCommitted
+              counts={reviewScopeCounts(git.scope, git.turn, git.branch)}
+              onShow={git.showScope}
+            />
+          )}
+          {!git.allChanges && !startShown && !allCommitted && !git.readOnlyScope && (
             <FilesEditor
               focused={active && focused}
               file={buffer.file}
@@ -501,6 +526,9 @@ export function FilesPane({
               }
               onChange={buffer.setDraft}
               onSave={() => void buffer.save()}
+              wordWrap={fileWrap.on}
+              onFind={findOpenFile}
+              onClose={buffer.close}
               jump={jump}
             />
           )}

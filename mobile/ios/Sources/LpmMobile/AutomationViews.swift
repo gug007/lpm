@@ -23,6 +23,11 @@ struct AutomationsView: View {
                         .listRowInsets(EdgeInsets())
                 }
             }
+            if !list.listedPressing.isEmpty {
+                Section {
+                    ForEach(list.listedPressing, id: \.key) { row($0) }
+                }
+            }
             if !list.listedUnread.isEmpty {
                 Section("New") {
                     ForEach(list.listedUnread, id: \.key) { row($0) }
@@ -121,12 +126,18 @@ struct AutomationsView: View {
             NavigationLink {
                 AutomationDetailView(project: project, jobId: job.id)
             } label: {
-                AutomationRow(job: job, scope: scopeText(job))
+                rowLabel(job)
             }
         } else {
             NavigationLink(value: NotificationRoute.automation(project: job.runProject, id: job.id)) {
-                AutomationRow(job: job, scope: scopeText(job))
+                rowLabel(job)
             }
+        }
+    }
+
+    private func rowLabel(_ job: AutomationJob) -> some View {
+        AutomationRow(job: job, scope: scopeText(job), hold: automationRowHold(job, project: project)) {
+            editor = .edit(job)
         }
     }
 
@@ -159,7 +170,7 @@ struct AutomationsView: View {
                 } label: {
                     Label("Stop", systemImage: "stop.fill")
                 }
-            } else if job.enabled {
+            } else if job.enabled, job.canRunNow {
                 let retry = automationLastRunFailed(job)
                 Button {
                     model.runAutomation(job)
@@ -211,8 +222,17 @@ private struct AutomationRow: View {
     /// Which projects the automation runs in — the list is flat, so the row has
     /// to say so itself.
     let scope: String
+    /// What its next run waits for, in place of when it is.
+    let hold: String?
+    /// Opens the settings of one that can't run.
+    let onFix: () -> Void
+
+    /// The least a line needs beside the button; with less, on a narrow phone or in
+    /// large type, the button goes under it.
+    @ScaledMetric(relativeTo: .body) private var textRoom: CGFloat = 160
 
     private var unread: Bool { job.unread > 0 }
+    private var off: Bool { job.valid && !job.enabled }
 
     var body: some View {
         let chip = AutomationRowChip(job)
@@ -224,86 +244,62 @@ private struct AutomationRow: View {
             Text(job.emoji.isEmpty ? "⏱️" : job.emoji)
                 .font(.title3)
                 .frame(width: 28)
-                .opacity(job.enabled ? 1 : 0.6)
+                .opacity(off ? 0.6 : 1)
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(job.displayName)
-                        .font(.body.weight(unread ? .semibold : .medium))
-                        .foregroundStyle(job.enabled ? Color.primary : Color.secondary)
-                        .lineLimit(1)
-                    if !scope.isEmpty {
-                        Text(scope)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.secondary.opacity(0.14), in: Capsule())
-                    }
-                    if job.source == "repo" {
-                        Text("in repo")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-
-                if let chip {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(chip.label)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(chip.color)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(chip.color.opacity(0.15), in: Capsule())
-                            .fixedSize()
-                        Text(chip.text)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Circle()
-                            .fill(job.running ? Color.green : automationStatusColor(job))
-                            .frame(width: 6, height: 6)
-                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-                        Text(statusText)
-                            .font(.caption)
-                            .foregroundStyle(job.enabled ? Color.secondary : Color(.tertiaryLabel))
-                            .lineLimit(1)
-                    }
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            if job.running {
-                ProgressView().controlSize(.small)
-            } else if chip?.answering == true {
-                Text("Answer")
-                    .modifier(RowCapsule())
-                    .accessibilityHidden(true)
-            } else if automationLastRunFailed(job) {
-                Button {
-                    Haptics.tap()
+            if let action = AutomationRowAction(job), !job.running {
+                let button = AutomationRowButton(action: action, canRun: job.canRunNow, onFix: onFix) {
                     model.runAutomation(job)
-                } label: {
-                    Label("Retry", systemImage: "arrow.clockwise")
-                        .modifier(RowCapsule())
                 }
-                .buttonStyle(.borderless)
-                .tint(.primary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        lines(chip).frame(idealWidth: textRoom, maxWidth: .infinity, alignment: .leading)
+                        button
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        lines(chip).frame(maxWidth: .infinity, alignment: .leading)
+                        button
+                    }
+                }
+            } else {
+                lines(chip).frame(maxWidth: .infinity, alignment: .leading)
+                if job.running { ProgressView().controlSize(.small) }
             }
         }
         .padding(.vertical, 3)
     }
 
+    private func lines(_ chip: AutomationRowChip?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            AutomationRowTitle(job: job, scope: scope)
+
+            if let chip {
+                AutomationChipLine(chip: chip)
+                if let hold {
+                    Text(hold)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Circle()
+                        .fill(job.running ? Color.green : hold == nil ? automationStatusColor(job) : .orange)
+                        .frame(width: 6, height: 6)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundStyle(job.enabled ? Color.secondary : Color(.tertiaryLabel))
+                        .lineLimit(hold == nil ? 2 : 3)
+                }
+            }
+        }
+    }
+
     /// What the row says under the name — with the count of what's waiting in
     /// front of it, since that is why the row is at the top of the list.
     private var statusText: String {
-        let status = automationStatusText(job)
+        if let hold { return hold }
+        let status = automationStatusText(job, machines: model.automationMachines)
         guard unread, !job.running else { return status }
         let count = job.unread > 9 ? "9+" : "\(job.unread)"
         let noun = job.unread == 1 ? "message" : "messages"
@@ -311,27 +307,18 @@ private struct AutomationRow: View {
     }
 }
 
-/// The outlined capsule a row's own button sits in.
-private struct RowCapsule: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .font(.footnote.weight(.semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .overlay(Capsule().strokeBorder(Color(.separator)))
-    }
-}
-
 /// The list as one pass of `body` works it out: sorted once, then counted and
-/// filtered by the desktop's All / Needs you / Failed filter. Everything unread
-/// comes first, newest activity first inside each half, and a filter with
-/// nothing left in it lets go.
-private struct AutomationListSnapshot {
+/// filtered by the desktop's All / Needs you / Failed filter. The ones waiting on
+/// the user lead, then everything unread, newest activity first inside each part,
+/// and a filter with nothing left in it lets go.
+struct AutomationListSnapshot {
     let sorted: [AutomationJob]
     let unread: [AutomationJob]
     let waitingCount: Int
     let failedCount: Int
     let active: AutomationListFilter
+    /// A question to answer, or a setup that can't run.
+    let listedPressing: [AutomationJob]
     let listedUnread: [AutomationJob]
     let listedRead: [AutomationJob]
 
@@ -339,11 +326,13 @@ private struct AutomationListSnapshot {
         sorted = automationsSortedForList(jobs)
         unread = sorted.filter { $0.unread > 0 }
         waitingCount = sorted.lazy.filter(automationNeedsAnswer).count
-        failedCount = sorted.lazy.filter(automationLastRunFailed).count
+        failedCount = sorted.lazy.filter(automationFailed).count
         let pickedCount = picked == .needsYou ? waitingCount : failedCount
         active = picked == .all || pickedCount == 0 ? .all : picked
         let listed = sorted.filter(active.keeps)
-        listedUnread = listed.filter { $0.unread > 0 }
-        listedRead = listed.filter { $0.unread == 0 }
+        listedPressing = listed.filter { automationPressing($0) < 2 }
+        let rest = listed.dropFirst(listedPressing.count)
+        listedUnread = rest.filter { $0.unread > 0 }
+        listedRead = rest.filter { $0.unread == 0 }
     }
 }

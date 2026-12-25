@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
@@ -19,8 +20,13 @@ class SheetDismissal(internal val expand: suspend () -> Unit = {}) {
     var disabled: Boolean by mutableStateOf(false)
         private set
 
-    internal fun update(value: Boolean) {
+    /** Hears of a swipe or a tap outside that [disabled] kept from closing the sheet. */
+    var onAttempt: (() -> Unit)? by mutableStateOf(null)
+        private set
+
+    internal fun update(value: Boolean, onAttempt: (() -> Unit)?) {
         disabled = value
+        this.onAttempt = onAttempt
     }
 }
 
@@ -34,14 +40,16 @@ fun SheetDismissalScope(dismissal: SheetDismissal, content: @Composable () -> Un
 
 /**
  * SwiftUI's `interactiveDismissDisabled`: while [disabled], the sheet this destination
- * is drawn in stays put on a swipe down or a tap outside it.
+ * is drawn in stays put on a swipe down or a tap outside it, which calls [onAttempt].
  */
 @Composable
-fun InteractiveDismissDisabled(disabled: Boolean) {
+fun InteractiveDismissDisabled(disabled: Boolean, onAttempt: (() -> Unit)? = null) {
     val dismissal = LocalSheetDismissal.current ?: return
-    DisposableEffect(dismissal, disabled) {
-        dismissal.update(disabled)
-        onDispose { dismissal.update(false) }
+    val attempt by rememberUpdatedState(onAttempt)
+    val hears = onAttempt != null
+    DisposableEffect(dismissal, disabled, hears) {
+        dismissal.update(disabled, if (hears) ({ attempt?.invoke() }) else null)
+        onDispose { dismissal.update(false, null) }
     }
 }
 

@@ -9,6 +9,7 @@ import { Check, CircleDot, MessagesSquare, Pencil } from "lucide-react";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { GetPlatform, GetVersion } from "../../bridge/commands";
 import { useAppStore } from "../store/app";
+import { clearSupportDraft, editSupportDraft, useSupportDraft } from "../support/supportDraft";
 import { FeedbackBotMessage } from "./FeedbackBotMessage";
 import { FeedbackChatHeader } from "./FeedbackChatHeader";
 import { FeedbackComposer } from "./FeedbackComposer";
@@ -39,8 +40,16 @@ export function FeedbackModal() {
   const [version, setVersion] = useState("");
   const [platform, setPlatform] = useState("");
   const thread = useRef<HTMLDivElement>(null);
+  // Opened with the support window's unsent words, which then follow the edits
+  // made here, so going back there doesn't bring older words back.
+  const fromDraft = useRef(false);
 
   const onClose = () => setFeedbackOpen(false);
+
+  const edit = (next: string) => {
+    setText(next);
+    if (fromDraft.current) editSupportDraft({ ...useSupportDraft.getState().value, text: next });
+  };
 
   const startOver = () => {
     setText("");
@@ -55,6 +64,7 @@ export function FeedbackModal() {
       return;
     }
     const seed = useAppStore.getState().feedbackSeed;
+    fromDraft.current = seed === useSupportDraft.getState().value.text;
     if (seed) {
       setText(seed);
       useAppStore.setState({ feedbackSeed: "" });
@@ -97,6 +107,7 @@ export function FeedbackModal() {
   const handleSubmit = () => {
     if (!review || !title) return;
     BrowserOpenURL(review.url(title, signedFeedback(text, meta)));
+    if (fromDraft.current) clearSupportDraft();
     setOpened(true);
   };
 
@@ -124,7 +135,14 @@ export function FeedbackModal() {
         className="flex h-[min(720px,calc(100vh-48px))] flex-col"
       >
         <FeedbackChatHeader
-          onStartOver={text || sentForReview ? startOver : undefined}
+          onStartOver={
+            text || sentForReview
+              ? () => {
+                  edit("");
+                  startOver();
+                }
+              : undefined
+          }
           onClose={onClose}
         />
 
@@ -199,7 +217,7 @@ export function FeedbackModal() {
             </div>
           </div>
         ) : (
-          <FeedbackComposer text={text} onText={setText} onSend={send} />
+          <FeedbackComposer text={text} onText={edit} onSend={send} />
         )}
       </form>
     </Modal>

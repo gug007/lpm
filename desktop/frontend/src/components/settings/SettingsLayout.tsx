@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useSettingsEscape } from "../../hooks/useSettingsEscape";
 import {
   buildSearchEntries,
@@ -10,10 +10,13 @@ import {
 } from "../../settings-registry";
 import type { SettingsMachine } from "../../settingsMachine";
 import { searchHints } from "../../settingsSearchHits";
+import { settingShortcutKeys } from "../../settingsShortcutKeys";
 import { shortcutRequirementHint } from "../../shortcutRecord";
 import { useAppStore, type SettingsTab, type View } from "../../store/app";
 import { settingsReturnLabel, useSettingsReturn } from "../../store/settingsReturn";
+import { NO_SETTINGS_SEARCH } from "../../store/settingsSearch";
 import { GlobalConfigEditor } from "../GlobalConfigEditor";
+import { SettingsSearch } from "../SettingsSearch";
 import { NAV_ICONS } from "./navIcons";
 import { revealSettingsRow } from "./revealSettingsRow";
 import { SettingsNav } from "./SettingsNav";
@@ -63,7 +66,10 @@ export function SettingsLayout({
   const onGlobalConfig = view === "global-config";
   const subpageParent = settingsSubpageParent(view);
   const returnView = useSettingsReturn((s) => s.from);
-  const [query, setQuery] = useState("");
+  const { query, opened } = useAppStore((s) => s.settingsSearch);
+  const setSearch = useAppStore((s) => s.setSettingsSearch);
+  const searching = query.trim() !== "";
+  const layout = useRef<HTMLDivElement>(null);
 
   const experimentalTTS = Boolean(target?.settings.experimentalTTS);
   const navGroups = useMemo(
@@ -76,7 +82,14 @@ export function SettingsLayout({
   );
   const searchResults = useMemo(() => matchSettings(searchEntries, query), [searchEntries, query]);
   const hints = useMemo(() => searchHints(searchEntries), [searchEntries]);
+  const settings = target?.settings;
+  const keysOf = useCallback((entry: SettingsSearchEntry) => settingShortcutKeys(entry.id, settings), [settings]);
   const tab = shownTab(navGroups, activeTab);
+  const openedEntry = searchEntries.find((entry) => entry.id === opened);
+  const openedShows =
+    openedEntry?.kind === "view"
+      ? openedEntry.view === view
+      : !onGlobalConfig && openedEntry?.tab === (subpageParent ?? tab);
 
   const selectTab = (next: SettingsTab) => {
     setActiveTab(next);
@@ -84,20 +97,23 @@ export function SettingsLayout({
   };
 
   const activateEntry = (entry: SettingsSearchEntry) => {
-    setQuery("");
+    setSearch({ query, opened: entry.id });
     if (entry.kind === "view") {
       onNavigate(entry.view);
     } else {
       selectTab(entry.tab);
-      revealSettingsRow(entry.id);
+      // The nav widens as a search starts, which moves every row on the page: a
+      // scroll begun before it is done stops at the wrong one.
+      const widening = layout.current?.querySelector("nav")?.getAnimations?.() ?? [];
+      void Promise.allSettled(widening.map((a) => a.finished)).then(() => revealSettingsRow(entry.id));
     }
   };
 
   const leave = () => setView(returnView);
-  useSettingsEscape(leave);
+  useSettingsEscape(searching ? () => setSearch(NO_SETTINGS_SEARCH) : leave);
 
   return (
-    <div className="-mx-6 -mb-6 flex flex-1 overflow-hidden">
+    <div ref={layout} className="-mx-6 -mb-6 flex flex-1 overflow-hidden">
       <SettingsNav
         backLabel={settingsReturnLabel(returnView)}
         onBack={leave}
@@ -105,11 +121,18 @@ export function SettingsLayout({
         groups={navGroups}
         activeTab={subpageParent ?? tab}
         activeView={onGlobalConfig ? view : undefined}
-        query={query}
-        results={searchResults}
-        hints={hints}
-        onQueryChange={setQuery}
-        onActivate={activateEntry}
+        searching={searching}
+        search={
+          <SettingsSearch
+            query={query}
+            onQueryChange={(next) => setSearch(next ? { query: next, opened } : NO_SETTINGS_SEARCH)}
+            results={searchResults}
+            hints={hints}
+            openedId={openedShows ? opened : null}
+            keysOf={keysOf}
+            onActivate={activateEntry}
+          />
+        }
         onSelectTab={selectTab}
         onNavigate={onNavigate}
       />

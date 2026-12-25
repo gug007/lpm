@@ -43,6 +43,9 @@ class GitAutoStore(private val session: MacSession) : SessionStore {
     // Projects whose run sheet is on screen; a run that fails while its sheet is
     // closed surfaces through the project screen's Git alert instead.
     private val presented = mutableSetOf<String>()
+
+    // The base each switch asked for: a failure's reply doesn't name it.
+    private val askedBase = mutableMapOf<String, String>()
     private val timeout = GenerationTimeout<String>(session.scope)
 
     private val client: LpmClient? get() = session.client
@@ -56,6 +59,7 @@ class GitAutoStore(private val session: MacSession) : SessionStore {
     override fun reset() {
         timeout.cancelAll()
         presented.clear()
+        askedBase.clear()
         mutable.value = GitAutoState()
     }
 
@@ -101,6 +105,7 @@ class GitAutoStore(private val session: MacSession) : SessionStore {
         mutable.update {
             it.copy(switching = it.switching + project, switchError = it.switchError - project)
         }
+        askedBase[project] = base
         client?.gitAutoSwitchBase(project, base)
         timeout.arm(switchKey(project), SWITCH_TIMEOUT_MS) {
             if (project !in state.value.switching) return@arm
@@ -202,13 +207,16 @@ class GitAutoStore(private val session: MacSession) : SessionStore {
         timeout.cancel(switchKey(project))
         mutable.update { it.copy(switching = it.switching - project) }
         if (error != null) {
-            mutable.update { it.copy(switchError = it.switchError + (project to error)) }
+            val said = "Switch to ${askedBase[project] ?: base}: $error"
+            mutable.update { it.copy(switchError = it.switchError + (project to said)) }
             return
         }
-        if (pullError != null) {
+        if (pullError == null) {
+            git.announce(project, "Switched to $base and pulled the latest changes")
+        } else {
             git.showOpError(
                 project,
-                GitOpError("Pull failed", "Switched to $base, but the pull failed: $pullError")
+                GitOpError("Pull failed", "Switched to $base, but pull failed: $pullError")
             )
         }
         mutable.update {

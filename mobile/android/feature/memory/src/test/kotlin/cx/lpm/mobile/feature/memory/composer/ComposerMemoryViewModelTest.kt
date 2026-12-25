@@ -30,7 +30,7 @@ class ComposerMemoryViewModelTest {
     }
 
     @Test
-    fun `three sessions list under a heading, four or more are searchable`() = runTest {
+    fun `sessions are searched by title, id and text`() = runTest {
         val t = demoSession()
         val vm =
             ComposerMemoryViewModel("storefront", "claude", SessionKey.Live, t.sessions, t.clock)
@@ -41,23 +41,36 @@ class ComposerMemoryViewModelTest {
         val state = vm.uiState.value
         assertFalse(state.loading)
         assertEquals(
-            listOf("Checkout redesign", "Payments module", "Cart badge not updating"),
+            listOf(
+                "Checkout redesign",
+                "Payments module",
+                "Cart badge not updating",
+                "Product search"
+            ),
             state.visible.map {
                 it.title
             }
         )
         assertEquals("2 hours ago", state.visible.first().updated)
-        assertFalse(state.searchable)
-
-        t.memory.create("storefront", "release-notes", "# Release notes\n")
-        t.settle()
-        assertTrue(vm.uiState.value.searchable)
-        vm.setQuery("  PAY ")
+        assertTrue(state.searchable)
+        vm.setQuery("  PAYMENTS-mod ")
         assertEquals(listOf("payments-module"), vm.uiState.value.visible.map { it.name })
         vm.setQuery("cart-badge")
         assertEquals(listOf("cart-badge-bug"), vm.uiState.value.visible.map { it.name })
+        vm.setQuery("cold run")
+        t.settle()
+        assertEquals(listOf("checkout-redesign"), vm.uiState.value.visible.map { it.name })
+        assertTrue("cold run" in vm.uiState.value.visible.single().found)
         vm.setQuery("zzz")
+        assertTrue(vm.uiState.value.searching)
+        t.settle()
+        assertFalse(vm.uiState.value.searching)
         assertTrue(vm.uiState.value.visible.isEmpty())
+
+        vm.setQuery("")
+        t.memory.delete("storefront", "cart-badge-bug")
+        t.settle()
+        assertFalse("three fit on the sheet", vm.uiState.value.searchable)
     }
 
     @Test
@@ -71,7 +84,7 @@ class ComposerMemoryViewModelTest {
         vm.delete("payments-module")
         t.settle()
         assertEquals(
-            listOf("checkout-redesign", "cart-badge-bug"),
+            listOf("checkout-redesign", "cart-badge-bug", "product-search"),
             vm.uiState.value.sessions.map {
                 it.name
             }

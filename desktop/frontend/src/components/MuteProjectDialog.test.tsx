@@ -63,4 +63,11 @@ describe("MuteProjectDialog", () => {
     expect(button(/^Pick a time at least 5 min ahead/).disabled).toBe(true);
     expect(muteProject).not.toHaveBeenCalled();
   });
+
+  it("mutes for nothing while the typed time can't be read", async () => {
+    await typeTime("tomorow 9am");
+    expect(button(/^Fix the time first/).disabled).toBe(true);
+    expect(document.querySelector<HTMLInputElement>("#send-later-when")!.value).toBe("tomorow 9am");
+    expect(muteProject).not.toHaveBeenCalled();
+  });
 });

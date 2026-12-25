@@ -90,6 +90,7 @@ internal fun uncommittedReviewState(
         removed = review.removed,
         message = draft.message,
         drafted = draft.drafted != null && draft.message == draft.drafted,
+        replacedTyped = draft.replaced != null,
         selectedCount = selected,
         branch = snapshot?.takeUnless { it.detached || it.branch.isEmpty() }?.branch,
         generating = project in g.generatingMessage,

@@ -13,60 +13,67 @@ struct AutomationConversationView: View {
     static let liveRun = -1
 
     @State private var composerRoom: CGFloat = 0
-    @State private var pendingMessage: String?
-    @State private var pendingBaseCount = 0
+    @State private var watch = AutomationReplyWatch()
     /// When the run opened on `liveRun` started; the run it lands in ends after it.
     @State private var liveSince: Int?
+    /// The run going now, opened from the page of another one.
+    @State private var watching: Int?
 
     private var isLive: Bool { rootAt == Self.liveRun }
     private var key: String { model.automationKey(project, jobId) }
     private var job: AutomationJob? { automationMatching(model.automations, project, jobId) }
-    private var thread: AutomationThread? {
-        let threads = automationThreads(model.automationHistory[key] ?? [])
-        guard isLive else { return threads.first { $0.root.at == rootAt } }
-        guard job?.running != true, let since = liveSince else { return nil }
-        return threads.filter { $0.tail.at >= since }.max { $0.tail.at < $1.tail.at }
+    private var here: AutomationRunHere {
+        job?.runHere(project) ?? AutomationRunHere(running: false, since: nil, step: "", inName: "",
+                                                   takeOverIn: "", run: nil)
     }
-    private var entries: [AutomationHistoryEntry] { thread?.entries ?? [] }
+    /// The run opened on `liveRun` is still the one going.
+    private var liveRunGoes: Bool {
+        isLive && here.running && (here.run == nil || liveSince == nil || here.since == liveSince)
+    }
+    private var threads: [AutomationThread] { automationThreads(model.automationHistory[key] ?? []) }
     private var composerId: String { "automation:\(project):\(jobId):\(rootAt)" }
-    private var isSending: Bool {
-        pendingMessage != nil || job?.running == true || model.automationPending.contains(key)
+
+    private func thread(in threads: [AutomationThread]) -> AutomationThread? {
+        guard isLive else { return threads.first { $0.root.at == rootAt } }
+        guard !liveRunGoes, let since = liveSince else { return nil }
+        return threads.filter { $0.tail.at >= since }.max { $0.tail.at < $1.tail.at }
     }
 
     var body: some View {
-        let rootAt = thread?.root.at
+        let here = self.here
+        let threads = self.threads
+        let thread = self.thread(in: threads)
+        let entries = thread?.entries ?? []
+        let live = model.automationLiveOutput[key]?.text ?? ""
+        let scene = AutomationReplyScene(thread: thread, here: here,
+                                         historyReads: model.automationHistoryReads[key] ?? 0)
+        let reply = watch.reply(in: scene)
+        // An older Mac doesn't say that the run going now is another one's.
+        let otherRun = thread != nil && scene.live == nil && reply == nil ? here.run : nil
+        let sending = reply != nil || here.running || model.automationPending.contains(key)
         FollowingScrollView(follow: AutomationProgress(entries: entries.count,
-                                                      live: model.automationLiveOutput[key]?.text),
-                            returnToEnd: pendingMessage != nil) {
+                                                      live: otherRun == nil ? live : nil),
+                            returnToEnd: reply != nil) {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(entries) { entry in
-                    AutomationMessage(entry: entry, isRoot: entry.at == rootAt,
+                    AutomationMessage(entry: entry, isRoot: entry.at == thread?.root.at,
                                       sourceID: "\(key):\(entry.at)",
                                       title: job?.displayName ?? "Automation",
                                       subtitle: model.projectLabel(project),
                                       project: project,
                                       jobId: jobId,
+                                      runKind: job?.runKind ?? "",
                                       agent: automationAgentAddressed(job?.agent ?? ""),
-                                      sending: isSending,
-                                      onSendCheck: checkSend(entry))
+                                      sending: sending,
+                                      onSendCheck: checkSend(entry, last: thread?.tail.at, waiting: reply != nil))
                 }
-                if let pendingMessage {
-                    AutomationPendingMessage(message: pendingMessage,
-                                             live: model.automationLiveOutput[key]?.text ?? "")
-                } else if job?.running == true,
-                          let live = model.automationLiveOutput[key]?.text,
-                          !live.isEmpty {
-                    AutomationLiveMessage(text: live)
-                } else if isLive, job?.running == true {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Nothing said yet — it's starting.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                if let reply {
+                    AutomationReplyUnderWay(text: reply.text, here: here, live: live)
+                } else if liveRunGoes || (here.running && here.run == nil && !live.isEmpty) {
+                    AutomationLiveRunBody(here: here, runKind: job?.runKind ?? "", live: live)
                 }
-                if let job, isLive || pendingMessage != nil {
-                    ForEach(job.runningRunAsks) { ask in
+                if let job, liveRunGoes || reply != nil {
+                    ForEach(job.runningRunAsks(in: project)) { ask in
                         AutomationAskCard(ask: ask, project: ask.project, jobId: job.id)
                     }
                 }
@@ -76,6 +83,13 @@ struct AutomationConversationView: View {
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .modifier(SpeechBarInset(store: model.speech, background: Color(.systemGroupedBackground)))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let otherRun {
+                AutomationOtherRunBar(run: otherRun) {
+                    watching = automationThread(answeredBy: otherRun, in: threads)?.root.at ?? Self.liveRun
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if job?.runKind == "prompt" {
                 TerminalComposer(
@@ -83,10 +97,11 @@ struct AutomationConversationView: View {
                                                label: job?.displayName ?? jobId),
                     onSend: sendFollowup,
                     terminalTools: false,
-                    disabled: isSending,
-                    placeholder: isSending ? "Automation is running…"
-                        : entries.contains(where: \.waiting) ? "Answer above, or reply in your own words"
-                        : "Reply to this run",
+                    disabled: sending,
+                    placeholder: otherRun.map(automationOtherRunHint)
+                        ?? (sending ? "Automation is running…"
+                            : entries.contains(where: \.waiting) ? "Answer above, or reply in your own words"
+                            : "Reply to this run"),
                     fullHeight: composerRoom
                 )
             }
@@ -95,8 +110,24 @@ struct AutomationConversationView: View {
         .ownsBottomEdge()
         .navigationTitle(job?.displayName ?? "Automation chat")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let job, here.run != nil, liveRunGoes || scene.live != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Stop") {
+                        Haptics.tap()
+                        model.stopAutomation(job, in: project)
+                    }
+                    .tint(.red)
+                    .disabled(here.stopping || model.automationPending.contains(key))
+                }
+            }
+        }
+        .navigationDestination(item: $watching) { rootAt in
+            AutomationConversationView(project: project, jobId: jobId, rootAt: rootAt)
+                .environment(model)
+        }
         .task {
-            if isLive, liveSince == nil { liveSince = job?.runningSince ?? 0 }
+            if isLive, liveSince == nil { liveSince = here.since ?? 0 }
             // Opening a run reads it, and everything under it. Arriving on the
             // automation's page reads nothing, so its list keeps pointing at what
             // still hasn't been looked at.
@@ -106,23 +137,20 @@ struct AutomationConversationView: View {
             model.loadAutomationHistory(project: project, jobId: jobId)
             model.loadAutomationLiveOutput(project: project, jobId: jobId)
         }
-        .task(id: job?.running) {
-            guard job?.running == true else { return }
+        // Another run's output isn't shown here, so nothing asks for it.
+        .task(id: here.running && otherRun == nil) {
+            guard here.running, otherRun == nil else { return }
             while !Task.isCancelled {
                 model.loadAutomationLiveOutput(project: project, jobId: jobId)
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
-        .onChange(of: job?.running) { old, new in
-            if old == true, new == false {
-                model.loadAutomationHistory(project: project, jobId: jobId)
-            }
+        .onChange(of: here.running ? here.since ?? 0 : nil) { old, _ in
+            if old != nil { model.loadAutomationHistory(project: project, jobId: jobId) }
         }
-        .onChange(of: entries.count) { _, count in
-            if pendingMessage != nil, count > pendingBaseCount { pendingMessage = nil }
-        }
+        .onChange(of: scene, initial: true) { _, scene in watch.see(scene) }
         .onChange(of: model.automationFollowupError[key]) { _, error in
-            if error != nil { pendingMessage = nil }
+            if error != nil { watch.fail() }
         }
         .alert("Couldn't send message", isPresented: followupErrorPresented) {
             Button("OK", role: .cancel) { model.automationFollowupError[key] = nil }
@@ -140,17 +168,15 @@ struct AutomationConversationView: View {
 
     /// A failed check goes back to the agent while it's the last word: once
     /// something followed it, what it said may no longer be so.
-    private func checkSend(_ entry: AutomationHistoryEntry) -> (() -> Void)? {
-        guard entry.checkFailed, job?.runKind == "prompt", pendingMessage == nil,
-              thread?.tail.at == entry.at else { return nil }
+    private func checkSend(_ entry: AutomationHistoryEntry, last: Int?, waiting: Bool) -> (() -> Void)? {
+        guard entry.checkFailed, job?.runKind == "prompt", !waiting, last == entry.at else { return nil }
         return { sendFollowup(automationCheckPrompt(entry)) }
     }
 
     private func sendFollowup(_ message: String) {
-        guard let job, let tail = thread?.tail else { return }
-        pendingBaseCount = entries.count
-        pendingMessage = message
-        model.sendAutomationFollowup(project: project, jobId: jobId, at: tail.at, message: message,
+        guard let job, let thread = thread(in: threads) else { return }
+        watch.send(message, after: thread)
+        model.sendAutomationFollowup(project: project, jobId: jobId, at: thread.tail.at, message: message,
                                      agent: job.agent, model: job.model, effort: job.effort)
     }
 }
@@ -173,6 +199,7 @@ private struct AutomationMessage: View {
     let subtitle: String
     let project: String
     let jobId: String
+    let runKind: String
     let agent: String
     let sending: Bool
     let onSendCheck: (() -> Void)?
@@ -188,18 +215,12 @@ private struct AutomationMessage: View {
         VStack(alignment: .leading, spacing: 10) {
             // An answer to a question shows on the question itself.
             if !entry.question.isEmpty, entry.answerTo.isEmpty {
-                HStack {
-                    Spacer(minLength: 48)
-                    Text(entry.question)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Color(.secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .textSelection(.enabled)
-                }
+                AutomationMessageBubble(text: entry.question)
             }
             if !quiet { AutomationMessageMeta(entry: entry) }
-            if !entry.output.isEmpty {
+            if automationIsCommandOutput(entry, runKind: runKind) {
+                AutomationCommandOutput(raw: entry.output)
+            } else if !entry.output.isEmpty {
                 MarkdownText(entry.output, speakingBlock: isReading ? model.speech.speakingBlock : nil,
                              follow: isReading ? model.speech.follow.token : nil,
                              onTapRead: isReading ? { model.speech.jump(block: $0, offset: 0) } : nil,
@@ -252,56 +273,5 @@ private struct AutomationMessageMeta: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-    }
-}
-
-private struct AutomationPendingMessage: View {
-    let message: String
-    let live: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Spacer(minLength: 48)
-                Text(message)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(Color(.secondarySystemGroupedBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            }
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(live.isEmpty ? "Waiting for reply…" : "Replying…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if !live.isEmpty { AutomationLiveMessage(text: live) }
-        }
-    }
-}
-
-/// What a running agent has said so far, read like its finished messages: its
-/// words in full, and each burst of tool calls folded onto one line.
-private struct AutomationLiveMessage: View {
-    let text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(automationLiveParts(text).enumerated()), id: \.offset) { _, part in
-                switch part {
-                case .text(let said):
-                    MarkdownText(said)
-                case .steps(let names):
-                    Text("→ " + automationStepsLabel(names) + (names.count > 1 ? " · \(names.count) steps" : ""))
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(Color(.separator)))
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

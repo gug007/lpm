@@ -38,10 +38,19 @@ vi.mock("../../../../bridge/commands", () => ({
     sendTest();
     return Promise.resolve();
   },
-  TelegramDisconnect: () => Promise.resolve(),
+  TelegramDisconnect: () => {
+    link.hasToken = false;
+    link.chats = [];
+    return Promise.resolve();
+  },
+  ListAllJobs: () => Promise.resolve([]),
+  PeerState: () => Promise.resolve({ peers: [] }),
 }));
 const opened = vi.fn();
-vi.mock("../../../../bridge/runtime", () => ({ BrowserOpenURL: (url: string) => opened(url) }));
+vi.mock("../../../../bridge/runtime", () => ({
+  BrowserOpenURL: (url: string) => opened(url),
+  EventsOn: () => () => {},
+}));
 vi.mock("../../../notifications/toast", () => ({ toast: Object.assign(() => {}, { success: () => {}, error: () => {} }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -152,5 +161,21 @@ describe("SendToConnectModal", () => {
   it("shows nothing for a destination it has no way to connect", () => {
     act(() => root.render(<SendToConnectModal host={null} destination="lpm" onClose={onClose} />));
     expect(document.body.textContent).not.toContain("Connect");
+  });
+
+  it("asks before another bot takes the place of this one", async () => {
+    link.hasToken = true;
+    link.chats = [{ key: "ada", name: "Ada", kind: "private" }];
+    await act(async () => root.render(<SendToConnectModal host={null} destination="telegram" onClose={onClose} />));
+    await settle();
+    await act(async () => button("Use another bot")!.click());
+    await settle();
+    expect(document.body.textContent).toContain("Disconnect Telegram?");
+    expect(document.body.textContent).toContain("lpm forgets @lpm_bot and its chat.");
+    expect(link.hasToken).toBe(true);
+    await act(async () => button("Disconnect")!.click());
+    await settle();
+    expect(link.hasToken).toBe(false);
+    expect(button("Create a bot in Telegram")).toBeTruthy();
   });
 });

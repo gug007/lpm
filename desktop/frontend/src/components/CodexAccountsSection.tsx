@@ -107,7 +107,7 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
           <SameLoginNotice key={ids[0]} tool="codex" names={ids.map(nameOf)} />
         ))}
         <div>{logins.map(row)}</div>
-        <SettingsRow label="Add account" description="Another ChatGPT login, like Work or Personal, for some projects">
+        <SettingsRow {...rowProps("ai.addCodexAccount")}>
           <button onClick={() => setAdding(true)} className={`${BTN_SECONDARY} flex items-center gap-1.5`}>
             <PlusIcon />
             Add…

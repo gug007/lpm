@@ -67,5 +67,5 @@ export function useFilesPaneRequests(tabId: string, paneId: string, git: Changes
     } else showView(request.kind);
   }, [request, paneId, focusFilter, showTree, onSearch, showView]);
 
-  return { treeOpen, showTree, filterFocusRequest };
+  return { treeOpen, showTree, focusFilter, filterFocusRequest };
 }

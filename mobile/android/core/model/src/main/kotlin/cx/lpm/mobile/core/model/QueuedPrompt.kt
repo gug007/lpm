@@ -15,7 +15,11 @@ data class QueuedPrompt(
     /** The agent it was written for; empty for a shell's, or from an older Mac. */
     val agent: String = "",
     /** The to-do it is, if it is one. */
-    val todo: String? = null
+    val todo: String? = null,
+    /** The saved draft it was opened from, if any. */
+    val draft: String? = null,
+    /** Held since its tab's agent was stopped, until Resume. */
+    val paused: Boolean = false
 ) {
     companion object {
         fun parse(o: JsonObject): QueuedPrompt? {
@@ -27,7 +31,9 @@ data class QueuedPrompt(
                 text = o.string("text").orEmpty(),
                 at = o.numberLong("at") ?: 0,
                 agent = o.string("agent").orEmpty(),
-                todo = o.string("todo")
+                todo = o.string("todo"),
+                draft = o.string("draft"),
+                paused = o.bool("paused") ?: false
             )
         }
     }

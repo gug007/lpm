@@ -201,7 +201,7 @@ struct LpmCommandRef: Hashable {
 /// saved `original`, which a changed name, folder or list moves.
 struct LpmCommandDraft: Identifiable, Equatable {
     let id = UUID()
-    let original: LpmCommandRef?
+    var original: LpmCommandRef?
     var scope: LpmCommandScope
     var folder: String?
     var name: String
@@ -221,6 +221,17 @@ struct LpmCommandDraft: Identifiable, Equatable {
     var place: LpmCommandRef { LpmCommandRef(scope: scope, folder: folder, name: name) }
     var isValid: Bool {
         LpmCommandRules.isValidName(name) && !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Why it can't be saved yet, as the desktop's draftIssue words it.
+    func problem(in lists: LpmCommandLists?) -> String? {
+        if name.isEmpty { return "Give it a name." }
+        if !LpmCommandRules.isValidName(name) { return LpmCommandRules.nameRule }
+        if !isValid { return "Write the prompt." }
+        let clash = lists?.list(scope)?.commands.first { $0.ref != original && $0.name.lowercased() == name }
+        return clash.map { c in
+            "/\(c.name) already exists in \(c.folder.map { "the \($0) folder" } ?? "No folder")."
+        }
     }
 }
 
@@ -258,6 +269,7 @@ enum LpmFolderOp: String {
 
 enum LpmCommandRules {
     static let autoVariables = ["branch", "project", "dir"]
+    static let nameRule = "Lowercase letters, numbers and single hyphens."
 
     static func isValidName(_ name: String) -> Bool {
         name.range(of: "^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$", options: .regularExpression) != nil

@@ -396,7 +396,7 @@ class ComposerAskAnswerTest {
             prefill = {},
             warn = {},
             settle = {},
-            onSent = {}
+            onSent = { _, _ -> }
         )
         helper.composerShown(true)
         s.socket.plan()

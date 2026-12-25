@@ -9,15 +9,27 @@ interface PortsProjectCellProps {
 }
 
 // Who the port belongs to: one of your projects, lpm itself, or something
-// outside lpm — named when it's a system service or a known server.
+// outside lpm — named when it's a system service or a known server, and told
+// apart by the folder it runs in.
 export function PortsProjectCell({ port: p, onSelectProject }: PortsProjectCellProps) {
   if (p.own) return <span className="truncate text-[var(--text-secondary)]">lpm itself</span>;
   if (isOutside(p)) {
-    const known = systemHolder(p)?.label ?? portProtocol(p.port, p.process)?.name;
+    const system = systemHolder(p);
+    const known = system?.label ?? portProtocol(p.port, p.process)?.name;
     return (
       <span className="flex min-w-0 items-center gap-2" title={p.pid > 0 ? `PID ${p.pid}` : undefined}>
         {known && <span className="truncate text-[var(--text-secondary)]">{known}</span>}
         <StatusChip>Outside lpm</StatusChip>
+        {p.folder && !system && (
+          // Cut at the start: the last folder is what tells it apart.
+          <span
+            dir="rtl"
+            title={`Runs in ${p.folder}`}
+            className="min-w-0 truncate font-mono text-[11.5px] text-[var(--text-secondary)]"
+          >
+            <bdi>{p.folder}</bdi>
+          </span>
+        )}
       </span>
     );
   }

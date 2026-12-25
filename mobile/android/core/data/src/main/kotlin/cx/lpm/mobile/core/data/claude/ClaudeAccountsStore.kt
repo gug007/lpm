@@ -55,6 +55,14 @@ class ClaudeAccountsStore(private val session: MacSession) : SessionStore {
     }
 
     /**
+     * The Mac takes the answer that lets an organization's account take turns
+     * (`allowClaudeAccount`).
+     */
+    val canAllowClaudeAccounts: Boolean
+        get() = session.client?.hostFeatures
+            ?.contains(LpmClient.ALLOW_CLAUDE_ACCOUNT_FEATURE) == true
+
+    /**
      * Read the accounts the Claude Account menu lists, and the usage readings its rows
      * show when none have arrived yet.
      */
@@ -95,33 +103,36 @@ class ClaudeAccountsStore(private val session: MacSession) : SessionStore {
 
     /**
      * Set which login new Claude sessions in a project use, first confirming `confirm`
-     * as the person's own, and asking before pinning one an organization may pay for.
-     * The menu shows it at once; the projects-changed push replaces it with what the Mac
-     * wrote. True when it was sent rather than held for the answer.
+     * as the person's own and letting those of them in `allow` take turns, and asking
+     * before pinning one an organization may pay for. The menu shows it at once; the
+     * projects-changed push replaces it with what the Mac wrote. True when it was sent
+     * rather than held for the answer.
      */
     fun setClaudeAccount(
         project: String,
         choice: ClaudeAccountChoice,
-        confirm: List<String> = emptyList()
+        confirm: List<String> = emptyList(),
+        allow: List<String> = emptyList()
     ): Boolean {
         if (choice !is ClaudeAccountChoice.Pin) {
-            sendClaudeAccount(project, choice, confirm)
+            sendClaudeAccount(project, choice, confirm, allow)
             return true
         }
         val live = session.store<ProjectsStore>().state.value.project(project)
         val use = ClaudeOrgQuestion.Use.Project(live?.label ?: project)
         return askingFirst(choice.id.ifEmpty { CLAUDE_MAIN_LOGIN }, live, use) {
-            sendClaudeAccount(project, choice, confirm)
+            sendClaudeAccount(project, choice, confirm, allow)
         }
     }
 
     private fun sendClaudeAccount(
         project: String,
         choice: ClaudeAccountChoice,
-        confirm: List<String>
+        confirm: List<String>,
+        allow: List<String>
     ) {
         val projects = session.store<ProjectsStore>()
         projects.updateProject(project) { it.withClaude(choice.own(isCopy = it.isDuplicate)) }
-        session.client?.setClaudeAccount(project, choice, confirm)
+        session.client?.setClaudeAccount(project, choice, confirm, allow)
     }
 }

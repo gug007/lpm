@@ -23,6 +23,7 @@ internal fun ComposerRoute(
     onManageCommands: (() -> Unit)? = null,
     onSaveAsCommand: ((String) -> Unit)? = null,
     onStop: (() -> Unit)? = null,
+    stopping: Boolean = false,
     view: TerminalViewChoice? = null,
     replies: Boolean = true
 ) {
@@ -39,14 +40,15 @@ internal fun ComposerRoute(
             onPreviewFile = onPreviewFile,
             onHideTerminalKeyboard = onHideTerminalKeyboard,
             onStop = onStop,
+            stopping = stopping,
             onManageCommands = onManageCommands,
             onSaveAsCommand = onSaveAsCommand,
             view = view,
             replies = replies,
             memorySheet = slots.memorySheet,
             duplicateSheet = duplicates?.let { sheet ->
-                { prompt, copies, onDuplicated, onDismiss ->
-                    sheet(project, prompt, copies, onDuplicated, onDismiss)
+                { run, onDuplicated, onDismiss ->
+                    sheet(project, run, onDuplicated, onDismiss)
                 }
             }
         )

@@ -22,6 +22,7 @@ const base: ReadinessInput = {
   panelOpen: false,
   lastSentAt: null,
   stoppedOnProblem: false,
+  paused: false,
 };
 
 describe("readiness", () => {
@@ -30,6 +31,11 @@ describe("readiness", () => {
     expect(readiness({ ...base, agent: "error" }).ready).toBe(true);
     expect(readiness(base).ready).toBe(true);
     expect(readiness({ ...base, foreground: "unknown" }).ready).toBe(true);
+  });
+
+  it("holds a queue the user stopped until Send now", () => {
+    expect(readiness({ ...base, agent: "done", paused: true })).toMatchObject({ ready: false, hold: "stopped" });
+    expect(readiness({ ...base, agent: "done", paused: true, force: true }).ready).toBe(true);
   });
 
   it("never types an agent's prompt into a bare shell, not even for Send now", () => {

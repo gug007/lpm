@@ -11,10 +11,10 @@ tags: [demo, projects, claude]
     visible: "New tab"
     timeout: 5000
 - scrollUntilVisible:
-    element: "5 more accounts"
+    element: "4 more accounts"
     direction: DOWN
 - scroll
-- tapOn: "5 more accounts"
+- tapOn: "4 more accounts"
 - scrollUntilVisible:
     element: "Client.*"
     direction: DOWN

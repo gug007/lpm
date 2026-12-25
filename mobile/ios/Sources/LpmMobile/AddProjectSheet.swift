@@ -31,6 +31,8 @@ private struct AddProjectDraft {
 
     var cloneUrl = ""
     var cloneParent = ""
+    // The folders in cloneParent when it was picked, to tell a taken name.
+    var cloneSiblings: [String] = []
     var branch = ""
 
     var hostPick = ""               // "" = nothing picked; MANUAL_PICK = manual entry
@@ -57,6 +59,8 @@ struct AddProjectSheet: View {
     @State private var mode: AddProjectMode = .local
     @State private var draft = AddProjectDraft()
     @State private var pendingToken: Int?
+    @FocusState private var cloneUrlFocused: Bool
+    @FocusState private var nameFocused: Bool
 
     private var validationError: String? {
         switch mode {
@@ -69,7 +73,7 @@ struct AddProjectSheet: View {
             if draft.host.trimmed.isEmpty { return "Enter a host to connect to." }
             if draft.user.trimmed.isEmpty { return "Enter a user to connect as." }
         }
-        if slugify(draft.name).isEmpty { return "Give this project a name." }
+        if ProjectNames.slugify(draft.name).isEmpty { return "Give this project a name." }
         return nil
     }
 
@@ -125,7 +129,7 @@ struct AddProjectSheet: View {
         .alert("Couldn't add project", isPresented: mutationErrorPresented) {
             Button("OK", role: .cancel) { model.configMutationError = nil }
         } message: {
-            Text(model.configMutationError ?? "")
+            Text(ProjectNames.problem(model.configMutationError ?? "", name: ProjectNames.slugify(draft.name)))
         }
         .task(id: mode) {
             if mode == .ssh { model.loadSshHosts() }
@@ -155,10 +159,16 @@ struct AddProjectSheet: View {
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .onChange(of: draft.cloneUrl) { _, _ in rederiveName() }
+                .focused($cloneUrlFocused)
+                .onChange(of: draft.cloneUrl) { old, new in
+                    if pastedText(from: old, to: new) != nil { tidyCloneUrl() }
+                    rederiveName()
+                }
+                .onChange(of: cloneUrlFocused) { _, focused in if !focused { tidyCloneUrl() } }
             NavigationLink {
                 DirBrowserView(title: "Clone into") { path in
                     draft.cloneParent = path
+                    draft.cloneSiblings = model.dirListing?.dirs ?? []
                 }
             } label: {
                 folderRow(label: "Clone into", value: draft.cloneParent)
@@ -167,7 +177,7 @@ struct AddProjectSheet: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         } footer: {
-            Text("Downloads a copy of the repository onto your Mac. A large repository can take a little while.")
+            Text("An address or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.")
         }
     }
 
@@ -225,6 +235,7 @@ struct AddProjectSheet: View {
                 TextField("Project folder on the server (optional)", text: $draft.remoteDir)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onChange(of: draft.remoteDir) { _, _ in rederiveName() }
             } footer: {
                 Text("Leave the identity file blank to use your existing connection defaults. Terminals open in the project folder, or the home folder if it's blank. For another folder on this server, add another SSH project.")
             }
@@ -236,9 +247,44 @@ struct AddProjectSheet: View {
             TextField("Project name", text: nameBinding)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .focused($nameFocused)
+                .onChange(of: nameFocused) { _, focused in
+                    // Left empty, the field goes back to the suggestion.
+                    guard !focused, mode == .ssh, draft.name.trimmed.isEmpty else { return }
+                    draft.nameEdited = false
+                    rederiveName()
+                }
+            if let taken = cloneDestination?.taken {
+                Button("Add That Folder as a Project") {
+                    draft.localRoot = taken
+                    mode = .local
+                }
+            }
         } footer: {
-            Text("Used to label the project. Filled in from your choice above — edit it if you like.")
+            if let taken = cloneDestination?.taken {
+                Text("\(taken) already exists. Change the name, or add that folder as a project.")
+                    .foregroundStyle(.red)
+            } else if let path = cloneDestination?.path {
+                Text("Clones into \(path)")
+            } else if mode == .ssh, !draft.nameEdited, let hint = sshName.hint {
+                Text(hint)
+            } else {
+                Text("Used to label the project. Filled in from your choice above — edit it if you like.")
+            }
         }
+    }
+
+    private var cloneDestination: CloneDestination? {
+        mode == .clone
+            ? CloneDestination(parent: draft.cloneParent.trimmed, siblings: draft.cloneSiblings, name: ProjectNames.slugify(draft.name))
+            : nil
+    }
+
+    /// Turns a pasted git clone command or a plain address into the repository's URL.
+    private func tidyCloneUrl() {
+        let input = CloneInput(draft.cloneUrl)
+        if input.url != draft.cloneUrl { draft.cloneUrl = input.url }
+        if !input.branch.isEmpty { draft.branch = input.branch }
     }
 
     // MARK: SSH picker helpers
@@ -312,15 +358,16 @@ struct AddProjectSheet: View {
     private var suggestedName: String {
         switch mode {
         case .local:
-            return slugify(lastPathComponent(draft.localRoot))
+            return ProjectNames.slugify(ProjectNames.lastPathComponent(draft.localRoot))
         case .clone:
-            return slugify(repoName(from: draft.cloneUrl))
+            return ProjectNames.slugify(ProjectNames.repoName(from: CloneInput(draft.cloneUrl).url))
         case .ssh:
-            let u = draft.user.trimmed
-            let h = draft.host.trimmed
-            if u.isEmpty && h.isEmpty { return "" }
-            return slugify(u.isEmpty || h.isEmpty ? u + h : "\(u)-\(h)")
+            return sshName.name
         }
+    }
+
+    private var sshName: SshProjectName {
+        SshProjectName(dir: draft.remoteDir, user: draft.user, host: draft.host, taken: Set(model.projects.map(\.name)))
     }
 
     // MARK: shared rows & submit
@@ -345,13 +392,15 @@ struct AddProjectSheet: View {
         guard canCreate else { return }
         Haptics.tap()
         pendingToken = model.configMutationDoneToken
-        let name = slugify(draft.name)
+        let name = ProjectNames.slugify(draft.name)
         switch mode {
         case .local:
             model.createProject(name: name, root: draft.localRoot.trimmed)
         case .clone:
-            model.cloneProject(name: name, url: draft.cloneUrl.trimmed,
-                               branch: draft.branch.trimmed, destParent: draft.cloneParent.trimmed)
+            let input = CloneInput(draft.cloneUrl)
+            let branch = draft.branch.trimmed
+            model.cloneProject(name: name, url: input.url, branch: branch.isEmpty ? input.branch : branch,
+                               destParent: draft.cloneParent.trimmed)
         case .ssh:
             let ssh: [String: Any] = [
                 "host": draft.host.trimmed,
@@ -363,47 +412,6 @@ struct AddProjectSheet: View {
             model.createSshProject(name: name, ssh: ssh)
         }
     }
-}
-
-// MARK: helpers
-
-/// Lower-cases and collapses non-alphanumeric runs to single hyphens, trimming
-/// them from both ends — mirrors the desktop `slugify` so the Mac's name
-/// validation accepts what this produces.
-private func slugify(_ s: String) -> String {
-    let lowered = s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    var mapped = ""
-    var inGap = false
-    for ch in lowered {
-        let allowed = (ch.isASCII && (ch.isLetter || ch.isNumber)) || ch == "_" || ch == "." || ch == "-"
-        if allowed {
-            mapped.append(ch)
-            inGap = false
-        } else if !inGap {
-            mapped.append("-")
-            inGap = true
-        }
-    }
-    return mapped.split(separator: "-", omittingEmptySubsequences: true).joined(separator: "-")
-}
-
-private func lastPathComponent(_ path: String) -> String {
-    let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
-    return trimmed.split(separator: "/").last.map(String.init) ?? trimmed
-}
-
-/// The repo name from a git URL: drop a trailing slash and `.git`, then take the
-/// last path segment (handling both URL and scp-like `git@host:group/repo` forms).
-private func repoName(from url: String) -> String {
-    var s = url.trimmingCharacters(in: .whitespacesAndNewlines)
-    if s.hasSuffix("/") { s.removeLast() }
-    if s.hasSuffix(".git") { s.removeLast(4) }
-    if let slash = s.lastIndex(of: "/") {
-        s = String(s[s.index(after: slash)...])
-    } else if let colon = s.lastIndex(of: ":") {
-        s = String(s[s.index(after: colon)...])
-    }
-    return s
 }
 
 private extension String {

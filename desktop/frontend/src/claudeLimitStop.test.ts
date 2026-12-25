@@ -38,14 +38,14 @@ describe("limit stop wording", () => {
     expect(limitStopDetail({ ...weekly, offer: undefined }, NOW)).toBe("No other account in your list has room.");
   });
 
-  it("points a hold to settings and a model limit to /model", () => {
+  it("points a hold to settings and a model limit to other models", () => {
     const hold: LimitStop = { kind: "hold", account: "default", accountLabel: "Main login", resetsAt: 0 };
     expect(limitStopHeadline(hold)).toBe("Main login was put on hold");
     expect(limitStopReset(hold, NOW)).toBe("");
     expect(limitStopDetail(hold, NOW)).toMatch(/^Account switching is paused\./);
     const opus: LimitStop = { ...hold, kind: "model", model: "Opus", resetsAt: AT + 3 * 86400 };
     expect(limitStopHeadline(opus)).toBe("Main login hit its weekly Opus limit");
-    expect(limitStopDetail(opus, NOW)).toBe("This account still works with other models. Type /model to switch.");
+    expect(limitStopDetail(opus, NOW)).toBe("This account still works with other models.");
   });
 
   it("is over once the limit resets", () => {

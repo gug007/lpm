@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { TokenUsage } from "../../types";
 import {
   cacheShare,
-  distinctModelCount,
   providerMeta,
   reasoningShare,
   tokenTypeSegments,
@@ -57,27 +56,6 @@ describe("cacheShare", () => {
         totalTokens: 0,
       }),
     ).toBe(0);
-  });
-});
-
-describe("distinctModelCount", () => {
-  it("counts a model once however many agents or speeds it was used with", () => {
-    const model = (key: string, provider: string, fast?: boolean) => ({
-      key,
-      label: key,
-      sessions: 1,
-      tokens: claudeTotals,
-      provider,
-      fast,
-    });
-    expect(
-      distinctModelCount([
-        model("claude-opus-5-5", "claude"),
-        model("claude-opus-5-5", "claude", true),
-        model("claude-haiku-5", "claude"),
-        model("gpt-6-astra", "codex"),
-      ]),
-    ).toBe(3);
   });
 });
 

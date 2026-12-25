@@ -93,15 +93,20 @@ private val rateTable: List<Pair<List<String>, Rate>> = listOf(
     listOf("o3") to openai(2.0, 0.5, 8.0, fast = 1.75)
 )
 
+private fun listedRate(modelId: String): Rate? {
+    val id = modelId.lowercase()
+    return rateTable.firstOrNull { (tokens, _) -> tokens.any { it in id } }?.second
+}
+
+/** Whether the table prices the model itself, rather than a stand-in for it. */
+fun hasListedRate(modelId: String): Boolean = listedRate(modelId) != null
+
 /**
  * The first rate whose token appears (case-insensitive) in the model id, else the
  * provider's default (`pickRate` in statsCost.ts).
  */
-fun pickRate(modelId: String, provider: String? = null): Rate {
-    val id = modelId.lowercase()
-    rateTable.firstOrNull { (tokens, _) -> tokens.any { it in id } }?.let { return it.second }
-    return if (provider == "codex") codexRate else opusRate
-}
+fun pickRate(modelId: String, provider: String? = null): Rate =
+    listedRate(modelId) ?: if (provider == "codex") codexRate else opusRate
 
 /**
  * Estimated USD cost for one model's token usage. Fresh input is the input that was

@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.model.GitMergeStatus
 import cx.lpm.mobile.core.model.MergedPullRequest
 import cx.lpm.mobile.core.model.mergeStatus
 import cx.lpm.mobile.core.model.waitText
+import cx.lpm.mobile.core.ui.SwitchToBaseRow
 import cx.lpm.mobile.feature.projects.R
 import kotlinx.coroutines.delay
 
@@ -54,7 +55,9 @@ internal class CiMergeActions(
     val pickMethod: (GitMergeMethod) -> Unit = {},
     val reload: () -> Unit = {},
     /** Brings the base branch's new commits into the pull request. */
-    val updateBranch: () -> Unit = {}
+    val updateBranch: () -> Unit = {},
+    /** Puts the folder back on the base branch, with its latest commits. */
+    val switchToBase: (base: String) -> Unit = {}
 )
 
 /**
@@ -273,9 +276,17 @@ private fun MergeStatusRow(status: GitMergeStatus) {
     )
 }
 
-/** The pull request this phone just merged (iOS `GitMergedSection`). */
+/**
+ * The pull request this phone just merged (iOS `GitMergedSection`), and going back to its
+ * base branch unless the sheet has its own way there ([offersSwitch]).
+ */
 @Composable
-internal fun GitMergedSection(merged: MergedPullRequest) {
+internal fun GitMergedSection(
+    merged: MergedPullRequest,
+    baseSwitch: BaseSwitch = BaseSwitch(),
+    offersSwitch: Boolean = true,
+    onSwitch: (base: String) -> Unit = {}
+) {
     ListSection(
         footer = if (merged.deletedBranch) {
             stringResource(R.string.ci_merged_branch_deleted, merged.site)
@@ -288,6 +299,25 @@ internal fun GitMergedSection(merged: MergedPullRequest) {
             detail = merged.title.takeIf { it.isNotEmpty() },
             leading = { StatusIcon(DesignR.drawable.ic_verified_fill, LpmTheme.colors.green) }
         )
+        baseSwitch.baseAfter(merged)?.takeIf { offersSwitch }?.let { base ->
+            val haptics = LocalHapticFeedback.current
+            SwitchToBaseRow(
+                text = stringResource(
+                    if (baseSwitch.switching) {
+                        R.string.ci_merged_switching
+                    } else {
+                        R.string.ci_merged_switch
+                    },
+                    base
+                ),
+                switching = baseSwitch.switching,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onSwitch(base)
+                },
+                leadingSlot = ListLeadingSlot(width = 22.dp, spacing = 10.dp)
+            )
+        }
     }
 }
 

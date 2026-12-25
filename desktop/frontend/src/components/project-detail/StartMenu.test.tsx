@@ -35,6 +35,8 @@ const show = (props: Partial<Parameters<typeof StartMenu>[0]> = {}) =>
         runningServiceNames={null}
         exited={new Map()}
         onRestart={noop}
+        onStop={noop}
+        onClose={noop}
         onPickProfile={pick}
         onToggleService={noop}
         onAddService={noop}
@@ -63,5 +65,46 @@ describe("StartMenu", () => {
     expect(pick).toHaveBeenCalledWith("default");
     show({ offersEveryService: false });
     expect(row("All services")).toBeUndefined();
+  });
+
+  it("stops a running profile from its square, and only closes from its row", () => {
+    const stop = vi.fn();
+    const close = vi.fn();
+    show({ running: true, activeProfile: "backend", onStop: stop, onClose: close });
+    const running = row("backend")!;
+    act(() => running.click());
+    expect(close).toHaveBeenCalledTimes(1);
+    act(() => running.parentElement!.querySelector<HTMLElement>('[aria-label="Stop"]')!.click());
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(pick).not.toHaveBeenCalled();
+
+    act(() => row("frontend")!.parentElement!.querySelector<HTMLElement>('[aria-label="Start"]')!.click());
+    expect(pick).toHaveBeenCalledWith("frontend");
+  });
+
+  it("says how a crashed service ended in few letters, in full on hover", () => {
+    show({
+      running: true,
+      exited: new Map([["api", { name: "api", port: 0, exited: true, exitCode: 1 } as unknown as ServiceInfo]]),
+    });
+    const state = host.querySelector('[title="api exited with code 1"]')!;
+    expect(state.textContent).toBe("exit 1");
+    expect(state.previousElementSibling?.textContent).toBe("api");
+  });
+
+  it("stays inside the window", () => {
+    const wrapper = document.createElement("div");
+    document.body.appendChild(wrapper);
+    wrapper.getBoundingClientRect = () => ({ bottom: 100 }) as DOMRect;
+    act(() => root.unmount());
+    root = createRoot(wrapper);
+    window.innerHeight = 500;
+    show();
+    const menu = wrapper.firstElementChild as HTMLElement;
+    expect(menu.style.maxHeight).toBe("380px");
+    window.innerHeight = 300;
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(menu.style.maxHeight).toBe("180px");
+    wrapper.remove();
   });
 });

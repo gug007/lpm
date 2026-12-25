@@ -17,7 +17,9 @@ import { ImageDiff, type ChangedImage } from "../review/ImageDiff";
 import { EmptyState } from "../ui/EmptyState";
 import { FileOpenActions } from "./FileOpenActions";
 import { FilesDiffEditor } from "./FilesDiffEditor";
+import { FilesMissing } from "./FilesMissing";
 import { FilesMarkdownPreview, type MarkdownPreviewOptions } from "./FilesMarkdownPreview";
+import { isMissingFile } from "./missingFile";
 import type { DiffSource } from "./useDiffView";
 import type { OpenFile } from "./useFileBuffer";
 
@@ -36,6 +38,10 @@ interface FilesEditorProps {
   markdown: MarkdownPreviewOptions | null;
   onChange: (text: string) => void;
   onSave: () => void;
+  wordWrap: boolean;
+  // Looks the open file up by name, once it is gone from where it was.
+  onFind: () => void;
+  onClose: () => void;
   // A spot to put the cursor on, in the file at `path`.
   jump?: FileJump | null;
 }
@@ -66,6 +72,9 @@ export function FilesEditor({
   markdown,
   onChange,
   onSave,
+  wordWrap,
+  onFind,
+  onClose,
   jump = null,
 }: FilesEditorProps) {
   const media = mediaOf(file?.path ?? null);
@@ -105,9 +114,13 @@ export function FilesEditor({
           onChange={onChange}
           onSave={onSave}
           readOnly={deleted || !file.writable}
+          wordWrap={wordWrap}
         />
       );
     }
+  }
+  if (file.error && isMissingFile(file.error)) {
+    return <FilesMissing path={file.path} onFind={onFind} onClose={onClose} />;
   }
   if (file.error) return <BinaryFilePlaceholder path={file.path} message={file.error} />;
   if (media === "video") return <VideoFileView video={playback} />;
@@ -161,6 +174,7 @@ export function FilesEditor({
       perInstance
       onSave={onSave}
       readOnly={!file.writable}
+      wordWrap={wordWrap}
       reveal={at}
       jumpTo={at}
     />

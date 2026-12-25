@@ -127,6 +127,13 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
     [read],
   );
 
+  // Leaves no file open; its unsaved draft, if it has one, stays held.
+  const close = useCallback(() => {
+    reqRef.current++;
+    setConflict(null);
+    setFile(null);
+  }, []);
+
   const setDraft = useCallback(
     (text: string) => {
       const f = fileRef.current;
@@ -288,6 +295,7 @@ export function useFileBuffer(root: string, active: boolean, tabId?: string) {
     conflict,
     saving,
     open,
+    close,
     setDraft,
     save,
     resolveConflict,

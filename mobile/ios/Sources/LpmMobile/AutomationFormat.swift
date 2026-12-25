@@ -68,12 +68,13 @@ func automationScopeLabel(_ job: AutomationJob, projectCount: Int) -> String {
     return "\(targets.count) projects"
 }
 
-/// Newest activity first, with everything unread ahead of everything read — the
-/// list is a feed of what the automations did, not a directory of what exists.
+/// The ones waiting on the user lead, then newest activity first, with everything
+/// unread ahead of everything read — the list is a feed of what the automations did,
+/// not a directory of what exists.
 func automationsSortedForList(_ jobs: [AutomationJob]) -> [AutomationJob] {
     jobs.sorted { a, b in
-        // One waiting on the user's answer leads the list.
-        if (a.ask != nil) != (b.ask != nil) { return a.ask != nil }
+        let pressing = (automationPressing(a), automationPressing(b))
+        if pressing.0 != pressing.1 { return pressing.0 < pressing.1 }
         if (a.unread > 0) != (b.unread > 0) { return a.unread > 0 }
         if a.running != b.running { return a.running }
         let lastA = a.lastRunAt ?? 0
@@ -105,15 +106,6 @@ func automationAskParts(_ text: String) -> (headline: String, details: String) {
             text[end...].trimmingCharacters(in: .whitespacesAndNewlines))
 }
 
-/// What a live run is doing or where it is, above what it has said so far.
-func automationRunPlaceText(_ job: AutomationJob) -> String? {
-    switch job.runningStep {
-    case "check": return "Checking for work…"
-    case "copy": return "Copying the project…"
-    default: return job.runningInName.isEmpty ? nil : "Working in \(job.runningInName)"
-    }
-}
-
 /// Which agent answers the prompt, at what model and effort — "Claude · opus ·
 /// high effort". An unpinned job says "Default", which is what the app picks.
 func automationAgentText(_ job: AutomationJob) -> String {
@@ -129,14 +121,9 @@ func automationAgentAddressed(_ agent: String) -> String {
 }
 
 private func automationAgentName(_ agent: String) -> String {
-    switch agent {
-    case "": return "Default"
-    case "claude": return "Claude"
-    case "codex": return "Codex"
-    case "gemini": return "Gemini"
-    case "opencode": return "OpenCode"
-    default: return agent.prefix(1).uppercased() + agent.dropFirst()
-    }
+    if agent.isEmpty { return "Default" }
+    return AutomationRunRules.agents.first { $0.id == agent }?.label
+        ?? agent.prefix(1).uppercased() + agent.dropFirst()
 }
 
 // MARK: - Schedule prose
@@ -168,7 +155,8 @@ private func ordinalText(_ n: Int) -> String {
     return "\(n)\(suffix)"
 }
 
-private func joinedWords(_ words: [String]) -> String {
+/// "a, b and c".
+func joinedWords(_ words: [String]) -> String {
     guard words.count > 1 else { return words.first ?? "" }
     return words.dropLast().joined(separator: ", ") + " and " + words[words.count - 1]
 }
@@ -315,7 +303,7 @@ func automationInvalidText(_ job: AutomationJob) -> String {
     job.error.isEmpty ? "Invalid automation" : job.error
 }
 
-func automationStatusText(_ job: AutomationJob) -> String {
+func automationStatusText(_ job: AutomationJob, machines: [AutomationMachine] = []) -> String {
     if !job.valid { return automationInvalidText(job) }
     if let ask = job.asks.first {
         let waiting = job.asks.count > 1 ? "\(job.asks.count) questions waiting" : automationWaitingLabel
@@ -324,7 +312,7 @@ func automationStatusText(_ job: AutomationJob) -> String {
     if job.running { return "Running" }
     if !job.enabled { return "Off · \(automationScheduleText(job))" }
     if automationLastRunFailed(job) { return automationFailureText(job) }
-    if let next = job.nextFireAt { return "\(automationScheduleText(job)) · \(automationNextRunText(next))" }
+    if let next = AutomationNextRun(job, known: machines) { return "\(automationScheduleText(job)) · \(next.inList())" }
     return automationScheduleText(job)
 }
 
@@ -332,8 +320,8 @@ func automationStatusColor(_ job: AutomationJob) -> Color {
     if !job.valid { return .red }
     if job.ask != nil { return .orange }
     if job.running { return .blue }
-    if !job.enabled { return .secondary }
-    return automationResultColor(job.lastResult)
+    if !job.enabled || job.lastRunWasTurnedAway { return .secondary }
+    return automationLastRunColor(job)
 }
 
 let automationWaitingLabel = "Waiting for your answer"
@@ -344,6 +332,16 @@ func automationEntryColor(_ entry: AutomationHistoryEntry) -> Color {
     if entry.waiting { return .orange }
     if entry.checkFailed { return .red }
     return automationResultColor(entry.result)
+}
+
+/// How the last run ended, once its own check has had a say.
+func automationLastRunLabel(_ job: AutomationJob) -> String {
+    automationLastRunTrouble(job) == .checksFailed
+        ? automationChecksFailedLabel : automationResultLabel(job.lastResult)
+}
+
+func automationLastRunColor(_ job: AutomationJob) -> Color {
+    automationLastRunTrouble(job) == nil ? automationResultColor(job.lastResult) : .red
 }
 
 func automationResultColor(_ result: String) -> Color {
@@ -367,7 +365,7 @@ func automationResultLabel(_ result: String) -> String {
     case "timed-out": return "Stopped — ran too long"
     case "context-full": return "Conversation full"
     case "skipped-overlap": return "Skipped — still running"
-    case "skipped-pending-copy": return "Waiting for the previous copy"
+    case "skipped-pending-copy": return "Skipped — the last run's copy was still there"
     case "skipped-capacity": return "Waiting — other automations were running"
     case "skipped-ci-rounds": return "Skipped — CI still fails"
     case "skipped-review-rounds": return "Skipped — only bots reviewed"
@@ -387,18 +385,17 @@ func automationEntryLabel(_ entry: AutomationHistoryEntry) -> String {
 }
 
 /// The opening line of a run's answer or a job's prompt, for the rows that stand
-/// in for them. Markdown bullets and headings lose their markers — the marker is
-/// layout, not words.
+/// in for them. Markdown marks and the bullet go — they are layout, not words.
 func automationFirstLine(_ text: String) -> String? {
     for raw in text.split(separator: "\n", omittingEmptySubsequences: true) {
-        var line = raw.trimmingCharacters(in: .whitespaces)
-        while let first = line.first, "#>-*•".contains(first) {
-            line = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
-        }
-        line = line.replacingOccurrences(of: "**", with: "")
+        let line = withoutBullet(automationPlainText(withoutBullet(String(raw)), read: 1400))
         if line.count > 1 { return String(line.prefix(140)) }
     }
     return nil
+}
+
+private func withoutBullet(_ line: String) -> String {
+    line.replacingOccurrences(of: "^\\s*[-•*]+(\\s+|$)", with: "", options: .regularExpression)
 }
 
 // MARK: - Dates

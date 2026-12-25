@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventListener } from "../../hooks/useEventListener";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
+import { stepMenuFocus } from "./menuArrowKeys";
 import { SubmenuCoordinator } from "./submenuCoordinator";
 
 type ContextMenuShellProps = {
@@ -70,20 +71,7 @@ export function ContextMenuShell({
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     // A field in the menu keeps its own arrow keys.
     if ((e.target as Element | null)?.closest?.("input, select, textarea, [contenteditable]")) return;
-    const items = Array.from(
-      ref.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled):not([data-menu-aux])") ?? [],
-    );
-    if (items.length === 0) return;
-    e.preventDefault();
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    const delta = e.key === "ArrowDown" ? 1 : -1;
-    const next =
-      index === -1
-        ? delta === 1
-          ? 0
-          : items.length - 1
-        : (index + delta + items.length) % items.length;
-    items[next].focus();
+    if (stepMenuFocus(ref.current, e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
   }, document);
 
   // Shift the menu up/left when the click lands too close to the bottom or

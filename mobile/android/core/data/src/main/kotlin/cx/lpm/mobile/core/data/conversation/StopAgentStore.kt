@@ -8,6 +8,10 @@ import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.typeKey
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -17,14 +21,17 @@ import kotlinx.coroutines.launch
  */
 class StopAgentStore(private val session: MacSession) : SessionStore {
     private val stops = MacRequests<Boolean>(STOP_TIMEOUT_MS)
-    private val stopping = mutableSetOf<String>()
+    private val mutableStopping = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The tabs told to stop a moment ago, whose agent may not have yet. */
+    val stopping: StateFlow<Set<String>> = mutableStopping.asStateFlow()
 
     override fun wire(client: LpmClient) {
         client.onStopAgent = { reqId, back -> stops.deliver(reqId, back) }
     }
 
     override fun reset() {
-        stopping.clear()
+        mutableStopping.value = emptySet()
         stops.failAll()
     }
 
@@ -41,10 +48,11 @@ class StopAgentStore(private val session: MacSession) : SessionStore {
         claudeChat: Boolean,
         onBack: (UnansweredPrompt) -> Unit
     ) {
-        if (!stopping.add(terminal)) return
+        if (terminal in stopping.value) return
+        mutableStopping.update { it + terminal }
         session.scope.launch {
             delay(STOP_LANDS_MS)
-            stopping -= terminal
+            stopped(terminal)
         }
         val conversations = session.store<ConversationStore>()
         val client = session.client?.takeIf { LpmClient.STOP_AGENT_FEATURE in it.hostFeatures }
@@ -78,10 +86,11 @@ class StopAgentStore(private val session: MacSession) : SessionStore {
         }
     }
 
-    /** A message went to [terminal]'s agent, so the next tap stops what it started. */
-    fun sent(terminal: String) {
-        stopping -= terminal
-    }
+    /**
+     * The agent of [terminal] has stopped, or a message went to it, so the next tap stops
+     * what that started.
+     */
+    fun stopped(terminal: String) = mutableStopping.update { it - terminal }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

@@ -21,7 +21,7 @@ export function ComposerNewInputButton({ variant = "button", onClick }: Composer
   }
   return (
     <Tooltip content={`New prompt  ·  ${SHORTCUT}`} delay={COMPOSER_TOOLTIP_DELAY_MS}>
-      <button type="button" onClick={onClick} aria-label="New input" className={COMPOSER_TOOL_BUTTON_CLASS}>
+      <button type="button" onClick={onClick} aria-label="New prompt" className={COMPOSER_TOOL_BUTTON_CLASS}>
         <PlusIcon />
       </button>
     </Tooltip>

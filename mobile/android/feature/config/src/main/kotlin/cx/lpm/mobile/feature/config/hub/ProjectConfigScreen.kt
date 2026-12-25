@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.ActionErrorsNotice
 import cx.lpm.mobile.core.ui.EmojiLabel
+import cx.lpm.mobile.core.ui.RepoConfigErrorSection
 import cx.lpm.mobile.feature.config.R
 
 /** Which editor the configuration sheet has open over it. */
@@ -49,6 +50,9 @@ sealed interface ConfigEditor {
     data class EditAction(val key: String) : ConfigEditor
 
     data object Yaml : ConfigEditor
+
+    /** The repo's own .lpm.yml. */
+    data object SharedYaml : ConfigEditor
 }
 
 /**
@@ -76,6 +80,9 @@ fun ProjectConfigScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
+            state.repoConfigError?.let { problem ->
+                RepoConfigErrorSection(problem, onOpen = { onOpen(ConfigEditor.SharedYaml) })
+            }
             ConfigListSection(
                 header = stringResource(R.string.config_services),
                 addTitle = stringResource(R.string.config_add_service),

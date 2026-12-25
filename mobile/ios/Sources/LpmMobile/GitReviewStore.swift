@@ -22,6 +22,8 @@ final class GitReviewStore {
     var snapshots: [String: GitSnapshot] = [:]
     var loadError: [String: String] = [:]
     var loading: Set<String> = []
+    /// Projects whose last load got no snapshot: the one held, if any, is from before it.
+    private(set) var loadFailed: Set<String> = []
     // Long ops in flight, so each affordance can show its own spinner and
     // conflicting ops can be serialized.
     var pushing: Set<String> = []
@@ -29,6 +31,9 @@ final class GitReviewStore {
     // Commits that push once they land (the commit sheet's Commit and Push), kept
     // until that push finishes: the commit's draft clears and its sheet closes then.
     var commitPushing: Set<String> = []
+    // Pushes going out again after one that failed under its commit, with what to say
+    // once they're through (see GitReviewStore+Push).
+    @ObservationIgnored var repushes: [String: String] = [:]
     var generatingMessage: Set<String> = []
     var generatingPr: Set<String> = []
     var creatingPr: Set<String> = []
@@ -85,6 +90,8 @@ final class GitReviewStore {
     var pulling: Set<String> = []
     var fetching: Set<String> = []
     var discarding: Set<String> = []
+    // The one file a running discard is of, for its notice.
+    @ObservationIgnored var discardingFile: [String: DiscardFilePrompt] = [:]
     var restoringDiscard: Set<String> = []
     // The merge-conflicts panel: what was asked of the Mac, what the AI working
     // through a project's conflicts is doing, and the sides picked from here.
@@ -180,13 +187,17 @@ final class GitReviewStore {
     func load(_ project: String) {
         guard !loading.contains(project) else { return }
         loading.insert(project)
+        loadFailed.remove(project)
         loadError[project] = nil
         client?.requestGit(project: project)
-        armTimeout("git", project, seconds: 25) { [weak self] in
-            guard let self, self.loading.remove(project) != nil else { return }
-            if self.snapshots[project] == nil {
-                self.loadError[project] = "Couldn't reach your Mac. Pull to refresh."
-            }
+        armTimeout("git", project, seconds: 25) { [weak self] in self?.giveUpLoading(project) }
+    }
+
+    func giveUpLoading(_ project: String) {
+        guard loading.remove(project) != nil else { return }
+        loadFailed.insert(project)
+        if snapshots[project] == nil {
+            loadError[project] = "Couldn't reach your Mac. Pull to refresh."
         }
     }
 
@@ -219,7 +230,7 @@ final class GitReviewStore {
                 refreshGaps(project, path: path, diff: result.diff)
             }
         } else {
-            diffError[key] = error ?? "Couldn't load the diff."
+            diffError[key] = error ?? "Your Mac didn't say why."
         }
     }
 
@@ -238,7 +249,7 @@ final class GitReviewStore {
         armTimeout("diff\n" + path, project, seconds: 30) { [weak self] in
             guard let self, self.diffLoading.remove(key) != nil else { return }
             if self.diffs[key] == nil {
-                self.diffError[key] = "Couldn't load the diff. Try again."
+                self.diffError[key] = "Your Mac didn't answer."
             }
         }
     }
@@ -399,8 +410,12 @@ final class GitReviewStore {
     /// Already-loaded or in-flight files are skipped; each row's onAppear stays as a
     /// fallback for any file whose diff didn't come back.
     private func prefetchDiffs(_ project: String) {
-        guard watching.contains(project), let files = snapshots[project]?.files else { return }
-        for file in files {
+        if watching.contains(project) { loadMissingDiffs(project) }
+    }
+
+    /// Fetches the changed files' diffs that aren't here or on their way.
+    func loadMissingDiffs(_ project: String) {
+        for file in snapshots[project]?.files ?? [] {
             let key = diffKey(project, file.path)
             if diffs[key] == nil && !diffLoading.contains(key) {
                 loadDiff(project, path: file.path)
@@ -457,6 +472,7 @@ final class GitReviewStore {
         client?.gitPull(project: project)
         armTimeout("pull", project, seconds: 120) { [weak self] in
             guard let self, self.pulling.remove(project) != nil else { return }
+            _ = self.pushAfterPull(project, pulled: false)
             self.opError[project] = GitOpError(title: "Pull failed", message: "Pull timed out. Check your Mac and try again.")
         }
     }
@@ -529,6 +545,7 @@ final class GitReviewStore {
         loading.remove(project)
         if let snapshot {
             snapshots[project] = snapshot
+            loadFailed.remove(project)
             loadError[project] = nil
             applyMerge(project, snapshot.merge)
             if pendingWatchRefresh.remove(project) != nil {
@@ -536,6 +553,7 @@ final class GitReviewStore {
             }
             prefetchDiffs(project)
         } else {
+            loadFailed.insert(project)
             loadError[project] = error ?? "Couldn't read the repository."
         }
     }
@@ -547,7 +565,7 @@ final class GitReviewStore {
         // A hook that stopped it gets the commit sheet's panel, not an alert.
         if let hook {
             commitPushing.remove(project)
-            hookFailures[project] = hook
+            hookFailures[project] = hook.about(stoppedCommits[project]?.paths ?? [])
             Haptics.error()
         } else if let error {
             commitPushing.remove(project)
@@ -567,10 +585,11 @@ final class GitReviewStore {
         clearTimeout("push", project)
         pushing.remove(project)
         let afterCommit = commitPushing.remove(project) != nil
+        let done = endPushAgain(project) ?? (afterCommit ? "Committed and pushed" : nil)
         if let error {
-            opError[project] = GitOpError(title: afterCommit ? "Committed, but not pushed" : "Push failed", message: error)
+            opError[project] = done == nil ? GitOpError(title: "Push failed", message: error) : .unpushed(error)
         } else {
-            announce(project, afterCommit ? "Committed and pushed" : "Pushed", next: model?.gitChecks.stepAfterPush(project))
+            announce(project, done ?? "Pushed", next: model?.gitChecks.stepAfterPush(project))
             model?.noteWin()
             load(project)
         }
@@ -630,13 +649,14 @@ final class GitReviewStore {
     func finishPull(_ project: String, error: String?) {
         clearTimeout("pull", project)
         pulling.remove(project)
+        let pushes = pushAfterPull(project, pulled: error == nil)
         // A pull that went through but left conflicts says so itself ("Pulled,
         // but…"), so it isn't called a failure and the new state is fetched.
         if let error, error.hasPrefix("Pulled") {
             opError[project] = GitOpError(title: "Pulled with conflicts", message: error)
         } else if let error {
             opError[project] = GitOpError(title: "Pull failed", message: error)
-        } else {
+        } else if !pushes {
             announce(project, "Pulled")
         }
         // A failed one too: one that stopped on conflicts left them to work through.
@@ -656,15 +676,16 @@ final class GitReviewStore {
 
     /// Show a finished op's notice. One with a button stays up for 10s, as the
     /// desktop's toast does, so there's time to reach it.
-    func announce(_ project: String, _ text: String, discardedCopy: String? = nil, next: GitNextStep? = nil) {
+    func announce(_ project: String, _ text: String, detail: String? = nil, discardedCopy: String? = nil,
+                  next: GitNextStep? = nil) {
         Haptics.success()
-        AccessibilityNotification.Announcement(text).post()
-        let shown = GitNotice(text: text, discardedCopy: discardedCopy, next: next)
+        AccessibilityNotification.Announcement([text, detail].compactMap { $0 }.joined(separator: ". ")).post()
+        let shown = GitNotice(text: text, detail: detail, discardedCopy: discardedCopy, next: next)
         notice[project] = shown
         noticeExpiry[project]?.cancel()
         let expiry = DispatchWorkItem { [weak self] in self?.notice[project] = nil }
         noticeExpiry[project] = expiry
-        DispatchQueue.main.asyncAfter(deadline: .now() + (shown.hasButton ? 10 : 2), execute: expiry)
+        DispatchQueue.main.asyncAfter(deadline: .now() + shown.seconds, execute: expiry)
     }
 
     func dismissNotice(_ project: String) {

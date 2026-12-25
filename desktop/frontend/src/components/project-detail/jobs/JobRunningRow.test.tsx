@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JobRunningRow } from "./JobRunningRow";
-import type { JobInfo } from "../../../jobsFormat";
+import type { JobHere } from "../../../jobLiveRuns";
 
 const bridge = vi.hoisted(() => ({
   JobLiveOutput: vi.fn(async () => null as unknown),
@@ -13,6 +13,8 @@ const bridge = vi.hoisted(() => ({
 const store = vi.hoisted(() => ({ selectProject: vi.fn(), queueSpawnTask: vi.fn() }));
 
 vi.mock("../../../../bridge/commands", () => bridge);
+vi.mock("../../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
+vi.mock("../../../highlight", () => ({ ensureLang: vi.fn(async () => false), tokenizeLines: vi.fn() }));
 vi.mock("../../../store/app", () => ({ useAppStore: { getState: () => store } }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,7 +22,7 @@ vi.mock("../../../store/app", () => ({ useAppStore: { getState: () => store } })
 let host: HTMLDivElement;
 let root: Root;
 
-const job = (fields: Partial<JobInfo>): JobInfo => ({
+const job = (fields: Partial<JobHere>): JobHere => ({
   id: "triage",
   valid: true,
   enabled: true,
@@ -31,14 +33,16 @@ const job = (fields: Partial<JobInfo>): JobInfo => ({
 
 const onOpen = vi.fn();
 
-const show = (fields: Partial<JobInfo>, onOpenCopy: (project: string) => void = () => {}) =>
+const onStop = vi.fn();
+
+const show = (fields: Partial<JobHere>, onOpenCopy: (project: string) => void = () => {}) =>
   act(async () => {
     root.render(
       <JobRunningRow
         project="app"
         job={job(fields)}
-        now={1_000_000}
-        onStop={() => {}}
+        title="Running"
+        onStop={onStop}
         onOpenCopy={onOpenCopy}
         onOpen={onOpen}
       />,
@@ -105,6 +109,25 @@ describe("JobRunningRow", () => {
     };
     await show({ asks: [ask] });
     expect(host.textContent).toContain("Send the draft to customer #482?");
+  });
+
+  it("waits quietly once Stop is pressed, and says the agent won't start", async () => {
+    await show({
+      runningStep: "copy",
+      takeOverIn: "app",
+      run: { project: "app", runningStep: "copy", stopping: true },
+    });
+    expect(host.textContent).toContain("It ends as soon as the project is copied. The agent won't start.");
+    expect(host.textContent).not.toContain("Take over in terminal");
+    expect(host.querySelector(".animate-pulse")).toBeNull();
+    await click("Stop");
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it("shows a command's output as it prints it", async () => {
+    bridge.JobLiveOutput.mockResolvedValueOnce({ text: "db        rows\naccounts  1204" });
+    await show({ runKind: "cmd" });
+    expect(host.textContent).toContain("db        rows\naccounts  1204");
   });
 
   it("opens the tab the run carries on in, where the app says it goes", async () => {

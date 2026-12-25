@@ -19,7 +19,7 @@ import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHea
 import { PORT_ACTION } from "../ports/portsStyles";
 import { CAPS_LABEL } from "../settings/sectionStyles";
 import { CARD_CLASS } from "../ui/fields";
-import { ARCHIVE_GRID, ARCHIVE_PRIMARY } from "./archiveStyles";
+import { ARCHIVE_GRID, ARCHIVE_PRIMARY, ARCHIVE_WIDE_ONLY } from "./archiveStyles";
 import { ArchiveFreeDialog } from "./ArchiveFreeDialog";
 import { ArchiveRemoveDialog, type ArchiveRemoval } from "./ArchiveRemoveDialog";
 import { ArchiveRow } from "./ArchiveRow";
@@ -153,7 +153,7 @@ export function ArchiveView() {
               </p>
             </div>
           ) : (
-            <div className={`min-w-[49rem] overflow-hidden ${CARD_CLASS}`}>
+            <div className={`@container/archive overflow-hidden ${CARD_CLASS}`}>
               {picked.length > 0 ? (
                 <div className="sticky top-0 z-[1] flex h-10 items-center gap-3 border-b border-[var(--border)] bg-[var(--accent-cyan)]/10 px-4 text-[12px]">
                   <input
@@ -165,9 +165,9 @@ export function ArchiveView() {
                     aria-label="Select every project shown"
                     className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
                   />
-                  <span className="font-medium text-[var(--text-primary)]">{picked.length} selected</span>
+                  <span className="whitespace-nowrap font-medium text-[var(--text-primary)]">{picked.length} selected</span>
                   {pickedBytes > 0 && (
-                    <span className="tabular-nums text-[var(--text-muted)]">{formatBytes(pickedBytes)}</span>
+                    <span className="truncate tabular-nums text-[var(--text-muted)]">{formatBytes(pickedBytes)}</span>
                   )}
                   <span className="flex-1" />
                   <button type="button" onClick={() => setSelected(new Set())} className={PORT_ACTION}>
@@ -188,10 +188,12 @@ export function ArchiveView() {
                     aria-label="Select every project shown"
                     className="h-3.5 w-3.5 accent-[var(--accent-cyan)]"
                   />
-                  <ArchiveSortHeader id="name" label="Project" sort={sort} onSort={setSort} />
-                  <ArchiveSortHeader id="archived" label="Archived" sort={sort} onSort={setSort} />
+                  <span className="contents @max-[49rem]/archive:flex @max-[49rem]/archive:min-w-0 @max-[49rem]/archive:gap-4">
+                    <ArchiveSortHeader id="name" label="Project" sort={sort} onSort={setSort} />
+                    <ArchiveSortHeader id="archived" label="Archived" sort={sort} onSort={setSort} />
+                  </span>
                   <ArchiveSortHeader id="size" label="Size" sort={sort} onSort={setSort} />
-                  <span>Automations</span>
+                  <span className={ARCHIVE_WIDE_ONLY}>Automations</span>
                   <span />
                 </div>
               )}

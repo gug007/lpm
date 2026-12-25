@@ -92,11 +92,13 @@ internal fun NoteMessageRow(
                 onClick = { menu.edit(message) },
                 icon = painterResource(DesignR.drawable.ic_edit)
             )
-            ContextMenuItem(
-                title = stringResource(R.string.notes_note_copy),
-                onClick = { menu.copy(message) },
-                icon = painterResource(DesignR.drawable.ic_content_copy)
-            )
+            if (message.text.isNotBlank()) {
+                ContextMenuItem(
+                    title = stringResource(R.string.notes_note_copy),
+                    onClick = { menu.copy(message) },
+                    icon = painterResource(DesignR.drawable.ic_content_copy)
+                )
+            }
             ContextMenuItem(
                 title = stringResource(R.string.notes_delete),
                 onClick = { menu.delete(message) },

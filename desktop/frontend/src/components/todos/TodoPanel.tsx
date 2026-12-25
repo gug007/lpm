@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
-import { ChevronDown, Loader2, Play, Trash2, X } from "lucide-react";
+import { ChevronDown, Play, Trash2, X } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import type { ComposerValue } from "../../composerValue";
 import { toast } from "../../notifications/toast";
 import { relativeAgo } from "../../relativeTime";
 import { useAppStore } from "../../store/app";
-import { removeTodo, updateTodo } from "../../store/todos";
+import { updateTodo } from "../../store/todos";
+import { deleteTodo } from "../../todoDelete";
 import { editedImages, todoEditable, todoFromEditable } from "../../todoImages";
 import {
   errorText,
   lastTodoAgent,
-  openTodoTab,
   rememberTodoAgent,
   runTodoIn,
   setTodoStatus,
   type TodoPlace,
 } from "../../todoRun";
-import { todoHasTab, type Todo } from "../../todos";
+import type { Todo } from "../../todos";
 import { pickedDay } from "../../todoDay";
 import { AI_CLI_OPTIONS } from "../../types";
 import { ForwardIcon } from "../icons";
@@ -27,9 +27,10 @@ import { SegmentedControl } from "../ui/SegmentedControl";
 import { TodoDayPicker } from "./TodoDayPicker";
 import { TodoImageStrip } from "./TodoImageStrip";
 import { TodoResultCard } from "./TodoResultCard";
+import { TodoRunningCard } from "./TodoRunningCard";
 import { TodoTabPicker } from "./TodoTabPicker";
 import { TodoWaitingNote } from "./TodoWaitingNote";
-import { TODO_CARD, TODO_SMALL } from "./todoStyles";
+import { TODO_SMALL } from "./todoStyles";
 import type { TodoProjectOption } from "./useTodoProjects";
 
 interface TodoPanelProps {
@@ -104,7 +105,7 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
       <div className="app-drag flex items-center gap-1 pt-1.5">
         <span className="text-[12px] text-[var(--text-muted)]">Added {relativeAgo(Math.floor(todo.createdAt / 1000))}</span>
         <span className="flex-1" />
-        <button type="button" onClick={() => void removeTodo(todo.id).catch(failed("Couldn't delete the to-do"))} aria-label="Delete to-do" title="Delete" className={ICON_ACTION_DANGER}>
+        <button type="button" onClick={() => void deleteTodo(edited())} aria-label="Delete to-do" title="Delete" className={ICON_ACTION_DANGER}>
           <Trash2 size={14} />
         </button>
         <button type="button" onClick={onClose} aria-label="Close" className={ICON_ACTION}>
@@ -184,20 +185,7 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
         </div>
       )}
 
-      {todo.status === "running" && (
-        <div className={`${TODO_CARD} gap-2`}>
-          <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
-            <Loader2 size={13} className="animate-spin" />
-            {agentName(todo.agent)} is working
-          </p>
-          <p className="text-[12px] text-[var(--text-secondary)]">When its turn ends, this waits for your review.</p>
-          {todoHasTab(todo) && (
-            <button type="button" onClick={() => openTodoTab(todo)} className={`${TODO_SMALL} self-start`}>
-              Open tab
-            </button>
-          )}
-        </div>
-      )}
+      {todo.status === "running" && <TodoRunningCard todo={todo} />}
 
       {todo.status === "review" && <TodoResultCard todo={todo} projectLabel={projectLabel} />}
 

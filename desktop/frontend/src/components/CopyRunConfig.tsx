@@ -1,10 +1,12 @@
 import { ActionPicker } from "./ActionPicker";
 import { ShellCommandInput } from "./ShellCommandInput";
-import { InputComposer, type ComposerHistory } from "./InputComposer";
+import { CopyPromptField } from "./CopyPromptField";
+import type { ComposerHistory, ComposerValue } from "./InputComposer";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { HELPER_TEXT } from "./ui/fields";
 import { flattenRunnableActions } from "../actionTree";
-import type { ActionInfo, CopyOverride, CopyRunMode } from "../types";
+import { runAgent, standIn, standInNote } from "../copyRuns";
+import type { ActionInfo, AICLI, CopyOverride, CopyRunMode } from "../types";
 
 const OPTIONS: { value: CopyRunMode; label: string }[] = [
   { value: "default", label: "Default" },
@@ -15,7 +17,14 @@ const OPTIONS: { value: CopyRunMode; label: string }[] = [
 
 interface CopyRunConfigProps {
   actions: ActionInfo[];
+  // The agent in the terminal the prompt was typed for, if it was.
+  tabAgent: AICLI | null;
   override: CopyOverride | null;
+  sharedPrompt: ComposerValue;
+  // What the dialog makes: "copy" or "worktree".
+  item: string;
+  // Who else gets the shared prompt, in words: "the other copies".
+  others: string;
   onChangeMode: (mode: CopyRunMode) => void;
   onPatchOverride: (patch: Partial<CopyOverride>) => void;
   // Same prompt affordances as the shared default's composer (history recall,
@@ -26,7 +35,11 @@ interface CopyRunConfigProps {
 
 export function CopyRunConfig({
   actions,
+  tabAgent,
   override,
+  sharedPrompt,
+  item,
+  others,
   onChangeMode,
   onPatchOverride,
   history,
@@ -34,6 +47,7 @@ export function CopyRunConfig({
 }: CopyRunConfigProps) {
   const active: CopyRunMode = override ? override.mode : "default";
   const noActions = flattenRunnableActions(actions).length === 0;
+  const instead = override && standIn(override, override.prompt ?? sharedPrompt, actions, tabAgent);
   const options = OPTIONS.map((o) =>
     o.value === "action" ? { ...o, disabled: noActions } : o,
   );
@@ -65,20 +79,34 @@ export function CopyRunConfig({
         </div>
       )}
 
+      {override && instead && (
+        <p className={`mt-1.5 ${HELPER_TEXT}`}>
+          {standInNote(override, instead.name, actions, `this ${item}`)}
+        </p>
+      )}
+
       {!override ? (
         <p className={`mt-2 ${HELPER_TEXT}`}>
-          Inherits the shared default above.
+          Inherits the shared default.
         </p>
       ) : override.mode === "none" ? (
-        <p className={`mt-2 ${HELPER_TEXT}`}>Nothing runs on this copy.</p>
-      ) : (
-        <InputComposer
-          defaultValue={override.prompt}
-          onChange={(value) => onPatchOverride({ prompt: value })}
-          placeholder="Prompt for an AI agent (optional)…"
+        <p className={`mt-2 ${HELPER_TEXT}`}>Nothing runs on this {item}.</p>
+      ) : runAgent(override, actions, tabAgent) ? (
+        <CopyPromptField
+          own={override.prompt}
+          shared={sharedPrompt}
+          onChange={(prompt) => onPatchOverride({ prompt })}
+          item={item}
+          others={others}
           history={history}
           aiCwd={aiCwd}
         />
+      ) : (
+        <p className={`mt-1.5 ${HELPER_TEXT}`}>
+          {override.mode === "command"
+            ? `Runs in a terminal on this ${item} as soon as it's created.`
+            : `Starts on this ${item} in the background as soon as it's created.`}
+        </p>
       )}
     </div>
   );

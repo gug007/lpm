@@ -10,8 +10,9 @@ struct HistoryScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     let project: String
-    let onLoad: (String) -> Void
-    let onSendNow: (String) -> Void
+    /// A prompt's words, and its id when it's a saved draft.
+    let onLoad: (String, String?) -> Void
+    let onSendNow: (String, String?) -> Void
 
     enum Filter: Equatable {
         case all, favorites, drafts, folder(String)
@@ -24,8 +25,8 @@ struct HistoryScreen: View {
     @State private var newFolderName = ""
     @State private var movingItem: HistoryItem?
 
-    init(project: String, initialFilter: Filter = .all, onLoad: @escaping (String) -> Void,
-         onSendNow: @escaping (String) -> Void) {
+    init(project: String, initialFilter: Filter = .all, onLoad: @escaping (String, String?) -> Void,
+         onSendNow: @escaping (String, String?) -> Void) {
         self.project = project
         self.onLoad = onLoad
         self.onSendNow = onSendNow
@@ -62,6 +63,12 @@ struct HistoryScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             }
             .safeAreaInset(edge: .top, spacing: 0) { filterBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                @Bindable var deletes = model.historyDeletes
+                SwiftUI.Color.clear
+                    .frame(height: 0)
+                    .composerToast($deletes.toast) { _ in deletes.undo() }
+            }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: allProjects ? "Search" : "Search \(projectTitle)")
         }
@@ -103,10 +110,11 @@ struct HistoryScreen: View {
         List {
             ForEach(items) { item in
                 HStack(spacing: 10) {
-                    HistoryRowView(item: item, relativeTime: relativeTime(item.timestamp), showProject: allProjects)
+                    HistoryRowView(item: item, relativeTime: relativeTime(item.timestamp), search: searched,
+                                   showProject: allProjects)
                         .contentShape(Rectangle())
-                        .onTapGesture { onLoad(displayText(item)); dismiss() }
-                    Button { onSendNow(displayText(item)); dismiss() } label: {
+                        .onTapGesture { load(item) }
+                    Button { sendNow(item) } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 28))
                             .symbolRenderingMode(.palette)
@@ -138,10 +146,10 @@ struct HistoryScreen: View {
                     }
                 }
                 .contextMenu {
-                    Button { onSendNow(displayText(item)); dismiss() } label: {
+                    Button { sendNow(item) } label: {
                         Label("Send now", systemImage: "paperplane")
                     }
-                    Button { onLoad(displayText(item)); dismiss() } label: {
+                    Button { load(item) } label: {
                         Label("Add to Composer", systemImage: "square.and.pencil")
                     }
                     Button { model.historyToggleFavorite(item.id) } label: {
@@ -249,8 +257,10 @@ struct HistoryScreen: View {
         Group {
             if model.historyLoading {
                 ProgressView()
-            } else if !search.isEmpty {
-                ContentUnavailableView.search(text: search)
+            } else if !searched.isEmpty {
+                HistoryNoMatches(search: searched, inProject: !allProjects,
+                                 elsewhere: model.historyElsewhere.flatMap { $0.search == searched ? $0 : nil },
+                                 onShowAll: { allProjects = true })
             } else {
                 ContentUnavailableView("No messages", systemImage: "clock",
                                        description: Text("Prompts you send and drafts you save appear here."))
@@ -258,17 +268,27 @@ struct HistoryScreen: View {
         }
     }
 
+    private var searched: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private func reload() {
-        let searchText = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let scope = allProjects ? nil : project
+        var query = HistoryQuery(project: allProjects ? nil : project, search: searched)
         switch filter {
-        case .all, .drafts:
-            model.loadHistoryFirst(project: scope, search: searchText, favoritesOnly: false, folder: nil)
-        case .favorites:
-            model.loadHistoryFirst(project: scope, search: searchText, favoritesOnly: true, folder: nil)
-        case .folder(let id):
-            model.loadHistoryFirst(project: scope, search: searchText, favoritesOnly: false, folder: id)
+        case .all: break
+        case .drafts: query.draftsOnly = true
+        case .favorites: query.favoritesOnly = true
+        case .folder(let id): query.folder = id
         }
+        model.loadHistoryFirst(query)
+    }
+
+    private func load(_ item: HistoryItem) {
+        onLoad(displayText(item), item.isDraft ? item.id : nil)
+        dismiss()
+    }
+
+    private func sendNow(_ item: HistoryItem) {
+        onSendNow(displayText(item), item.isDraft ? item.id : nil)
+        dismiss()
     }
 
     /// The text to load/send: the message plus any image paths it carries appended.
@@ -296,11 +316,17 @@ private struct HistoryRowView: View {
     @Environment(AppModel.self) private var model
     let item: HistoryItem
     let relativeTime: String
+    let search: String
     var showProject = true
+
+    private var words: Text {
+        if item.text.isEmpty { return Text("(empty)") }
+        return search.isEmpty ? Text(item.text) : Text(HistoryExcerpt(item.text, search: search).attributed)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(item.text.isEmpty ? "(empty)" : item.text)
+            words
                 .font(.system(size: 15))
                 .foregroundStyle(.primary)
                 .lineLimit(3)

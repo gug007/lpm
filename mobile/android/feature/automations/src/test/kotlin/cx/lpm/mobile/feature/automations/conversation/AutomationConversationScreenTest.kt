@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.feature.automations.FollowupComposer
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.job
@@ -45,11 +46,18 @@ class AutomationConversationScreenTest {
         check = check
     )
 
+    private val runs = mutableListOf<Long>()
+
+    private fun going(run: String) =
+        job(""""runKind":"prompt","running":true,"liveRuns":[{"project":"storefront",$run}]""")
+
     private fun show(state: AutomationConversationUiState) = compose.setContent {
         LpmTheme {
             AutomationConversationScreen(
                 state = state,
                 onBack = {},
+                onStop = { sent += "stop" },
+                onWatch = { runs += it },
                 onSendCheck = { sent += it },
                 composer = {
                     ReplyBar(
@@ -154,6 +162,58 @@ class AutomationConversationScreenTest {
         )
         compose.onNodeWithText("Send to Claude").assertDoesNotExist()
         compose.onNodeWithText("Copy").assertExists()
+    }
+
+    @Test
+    fun aReplyUnderWayShowsItsTimeAndStops() {
+        val job = going(""""since":1,"follows":1,"question":"And now?"""")
+        show(
+            AutomationConversationUiState(
+                job = job,
+                messages = listOf(message(1)),
+                pendingMessage = "And now?",
+                here = job.runHere("storefront"),
+                live = "Looking at the lockfile.",
+                canStop = true,
+                sending = true
+            )
+        )
+        compose.onNodeWithText("And now?").assertExists()
+        compose.onNodeWithText("Running — ", substring = true).assertExists()
+        compose.onNodeWithText("Looking at the lockfile.").assertExists()
+        compose.onNodeWithText("Replying…").assertDoesNotExist()
+        compose.onNodeWithText("Stop").performClick()
+        assertEquals(listOf("stop"), sent)
+    }
+
+    @Test
+    fun anotherRunGoingIsWatchedOnItsOwnPage() {
+        val job = going(""""since":1""")
+        show(
+            AutomationConversationUiState(
+                job = job,
+                messages = listOf(message(1)),
+                here = job.runHere("storefront"),
+                otherRun = job.liveRuns!!.single(),
+                sending = true
+            )
+        )
+        compose.onNodeWithText("A newer run is going.", substring = true).assertExists()
+        compose.onNodeWithText("Stop").assertDoesNotExist()
+        compose.onNodeWithText("Watch it").performClick()
+        assertEquals(listOf(AUTOMATION_LIVE_RUN), runs)
+    }
+
+    @Test
+    fun aCommandsOutputKeepsItsLines() {
+        show(
+            AutomationConversationUiState(
+                job = job(""""runKind":"cmd""""),
+                messages = listOf(message(1, output = "a  b\n  c\n").copy(command = true))
+            )
+        )
+        compose.onNodeWithText("a  b\n  c").assertExists()
+        compose.onNodeWithContentDescription("Copy output").assertExists()
     }
 
     @Test

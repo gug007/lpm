@@ -4,7 +4,7 @@ import { GetVersion, PeerRemove } from "../../../bridge/commands";
 import type { PeerClient } from "../../peer/usePeerState";
 import { MACHINE } from "../../machineWords";
 import { useAppStore } from "../../store/app";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { DisconnectPeerDialog } from "./DisconnectPeerDialog";
 import { TEXT_ACTION } from "../ui/buttons";
 import { Group, GroupHeader } from "./GroupedList";
 import { PeerRow } from "./PeerRow";
@@ -26,6 +26,7 @@ export function LinuxHostsSection({
 }) {
   const [removePeer, setRemovePeer] = useState<PeerClient | null>(null);
   const openSSHProject = useAppStore((s) => s.openSSHProject);
+  const connectComputer = useAppStore((s) => s.connectComputer);
 
   // This Mac's version, to tell whether a host has fallen behind it.
   const [appVersion, setAppVersion] = useState("");
@@ -50,6 +51,7 @@ export function LinuxHostsSection({
             onRemove={setRemovePeer}
             refresh={refresh}
             appVersion={appVersion}
+            onPairAgain={connectComputer}
           />
         ))}
         {adding && <AddLinuxHost refresh={refresh} />}
@@ -65,21 +67,10 @@ export function LinuxHostsSection({
         </div>
       )}
 
-      <ConfirmDialog
+      <DisconnectPeerDialog
         open={removePeer !== null}
-        title="Disconnect Linux host"
-        variant="destructive"
-        confirmLabel="Disconnect"
-        body={
-          <>
-            Disconnect from{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {removePeer?.alias || removePeer?.host}
-            </span>
-            ? Its projects will no longer appear here, and {MACHINE.thisMachine} is removed there
-            too. Anything running on it keeps running.
-          </>
-        }
+        name={removePeer?.alias || removePeer?.host || ""}
+        noun="server"
         onCancel={() => setRemovePeer(null)}
         onConfirm={() => {
           if (removePeer) void PeerRemove(removePeer.slug).then(refresh);

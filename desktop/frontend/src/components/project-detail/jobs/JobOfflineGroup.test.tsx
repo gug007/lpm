@@ -60,11 +60,11 @@ describe("JobOfflineGroup", () => {
     expect(bridge.PeerReconnect).toHaveBeenCalledWith("aaaaaaaa");
   });
 
-  it("turns on a computer turned off here instead of reconnecting", async () => {
+  it("resumes a computer paused here instead of reconnecting", async () => {
     await show({ enabled: false });
-    expect(host.textContent).toContain("taucloud is turned off on this");
+    expect(host.textContent).toContain("taucloud is paused on this");
     const labels = [...host.querySelectorAll("button")].map((b) => b.textContent);
-    expect(labels).toEqual(["Turn on taucloud", "Connection settings"]);
+    expect(labels).toEqual(["Resume taucloud", "Connection settings"]);
     await act(async () => [...host.querySelectorAll("button")][0].click());
     expect(bridge.PeerSetEnabled).toHaveBeenCalledWith("aaaaaaaa", true);
     expect(bridge.PeerReconnect).not.toHaveBeenCalled();

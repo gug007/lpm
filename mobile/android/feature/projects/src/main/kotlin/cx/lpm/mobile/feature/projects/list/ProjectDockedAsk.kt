@@ -51,6 +51,7 @@ import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.ui.AgentAskCard
+import cx.lpm.mobile.core.ui.AskListRoom
 import cx.lpm.mobile.core.ui.ElapsedText
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.core.ui.tint
@@ -124,16 +125,18 @@ internal fun ProjectDockedAsk(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             ) {
-                AgentAskCard(
-                    ask = asked,
-                    onPick = { if (settled) actions.pick(asked.read, it) },
-                    onOpen = { if (settled) actions.open(ask) },
-                    agent = providerMeta(ask.agent.provider).short,
-                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                    onWrite = { option, text, approve ->
-                        actions.write(asked.read, option, text, approve)
-                    }
-                )
+                AskListRoom {
+                    AgentAskCard(
+                        ask = asked,
+                        onPick = { if (settled) actions.pick(asked.read, it) },
+                        onOpen = { if (settled) actions.open(ask) },
+                        agent = providerMeta(ask.agent.provider).short,
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                        onWrite = { option, text, approve ->
+                            actions.write(asked.read, option, text, approve)
+                        }
+                    )
+                }
             }
         }
     }

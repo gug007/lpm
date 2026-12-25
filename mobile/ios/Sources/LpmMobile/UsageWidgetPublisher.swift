@@ -17,7 +17,7 @@ extension AppModel {
                 label: row.label,
                 mark: marks.of(row).map(UsageWidgetMark.init),
                 weekly: row.data?.weekly.map(UsageWidgetWindow.init),
-                fiveHour: row.data?.fiveHour.map(UsageWidgetWindow.init),
+                fiveHour: row.data?.noFiveHour == true ? nil : row.data?.fiveHour.map(UsageWidgetWindow.init),
                 tokens: row.tokens,
                 // The Mac stamped it; the widget only has the phone's clock.
                 updatedAt: row.data.map { Int(Double($0.updatedAt) - offset) }

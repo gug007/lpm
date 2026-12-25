@@ -106,6 +106,12 @@ class ProjectFilesViewModel @AssistedInject constructor(
         s.store<TerminalsStore>().loadMentions(key.project)
     }
 
+    /** Go to File alone, starting from [name]. */
+    fun find(name: String) {
+        setQuery(name)
+        session?.store<TerminalsStore>()?.loadMentions(key.project)
+    }
+
     fun retry() {
         session?.store<ProjectFilesStore>()?.load(key.project, key.dir)
     }

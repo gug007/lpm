@@ -1,8 +1,9 @@
-import { activityLine, activityTime, type SiteActivity } from "../../sites";
+import { clockLabel } from "../../sendLater/time";
+import { activityDays, activityLine, type SiteActivity } from "../../sites";
 import { CARD_CLASS } from "../ui/fields";
 import { SitesSectionTitle } from "./SitesSectionTitle";
 
-// What the project's agents and lpm did with its sites, newest first.
+// What the project's agents and lpm did with its sites, day by day, newest first.
 export function SitesActivity({
   name,
   activity,
@@ -17,26 +18,39 @@ export function SitesActivity({
         title="Activity"
         caption="Passwords and codes are never written here."
       />
-      <ol className={`${CARD_CLASS} flex flex-col py-1`}>
-        {activity.map((act, i) => (
-          <li
-            key={`${act.ts}-${i}`}
-            className="flex gap-3 px-3 py-1.5 text-[12.5px]"
+      <div className={`${CARD_CLASS} flex flex-col`}>
+        {activityDays(activity).map((day) => (
+          <section
+            key={day.start}
+            aria-label={day.label}
+            className="border-t border-[var(--border)] pb-1 pt-2 first:border-t-0"
           >
-            <span className="w-24 shrink-0 tabular-nums text-[var(--text-muted)]">
-              {activityTime(act.ts)}
-            </span>
-            <span className="min-w-0 text-[var(--text-secondary)]">
-              {activityLine(act, name)}
-            </span>
-          </li>
+            <h3 className="px-3 pb-0.5 text-[11px] font-medium text-[var(--text-muted)]">
+              {day.label}
+            </h3>
+            <ol className="flex flex-col">
+              {day.acts.map((act, i) => (
+                <li
+                  key={`${act.ts}-${i}`}
+                  className="flex gap-3 px-3 py-1.5 text-[12.5px]"
+                >
+                  <span className="w-16 shrink-0 whitespace-nowrap tabular-nums text-[var(--text-muted)]">
+                    {clockLabel(act.ts * 1000)}
+                  </span>
+                  <span className="min-w-0 text-[var(--text-secondary)]">
+                    {activityLine(act, name)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
         ))}
         {activity.length === 0 && (
-          <li className="px-3 py-4 text-center text-[12.5px] text-[var(--text-muted)]">
+          <p className="px-3 py-5 text-center text-[12.5px] text-[var(--text-muted)]">
             Nothing yet.
-          </li>
+          </p>
         )}
-      </ol>
+      </div>
     </section>
   );
 }

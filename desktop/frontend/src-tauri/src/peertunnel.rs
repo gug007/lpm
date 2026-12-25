@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::peersshidentity::{Identity, SshError};
 use serde::{Deserialize, Serialize};
 
 /// Where a peer's SSH forward goes. Deliberately not `config::SshSettings`: that
@@ -225,7 +226,7 @@ struct Inner {
     remote_port: u16,
     local_port: AtomicU16,
     state: Mutex<TunnelState>,
-    last_error: Mutex<String>,
+    failure: Mutex<SshError>,
     enabled: AtomicBool,
     child: Mutex<Option<Child>>,
 }
@@ -244,7 +245,7 @@ impl Tunnel {
                 remote_port,
                 local_port: AtomicU16::new(0),
                 state: Mutex::new(TunnelState::Down),
-                last_error: Mutex::new(String::new()),
+                failure: Mutex::default(),
                 enabled: AtomicBool::new(false),
                 child: Mutex::new(None),
             }),
@@ -256,7 +257,13 @@ impl Tunnel {
     }
 
     pub fn last_error(&self) -> String {
-        self.inner.last_error.lock().unwrap().clone()
+        self.inner.failure.lock().unwrap().words.clone()
+    }
+
+    /// What is wrong with the server's SSH identity, while that is what keeps
+    /// the forward down.
+    pub fn refused_identity(&self) -> Option<Identity> {
+        self.inner.failure.lock().unwrap().identity.clone()
     }
 
     /// The local endpoint to dial, or None while there is no live forward.
@@ -287,14 +294,15 @@ impl Tunnel {
     /// only just started, so callers wait rather than failing instantly — a peer
     /// reported offline while its tunnel is two seconds from ready is wrong in
     /// the most confusing way. On timeout the supervisor's own error wins over
-    /// `fallback`: "host key verification failed" beats "it didn't come up".
+    /// `fallback`: "host key verification failed" beats "it didn't come up". A
+    /// refused identity isn't waited on, as only the person can settle it.
     pub fn wait_until_up(&self, timeout: Duration, fallback: &str) -> Result<u16, String> {
         let deadline = Instant::now() + timeout;
         loop {
             if let Some(port) = self.local_port() {
                 return Ok(port);
             }
-            if Instant::now() >= deadline {
+            if Instant::now() >= deadline || self.refused_identity().is_some() {
                 let err = self.last_error();
                 return Err(if err.is_empty() {
                     fallback.to_string()
@@ -344,11 +352,11 @@ fn supervise(inner: Arc<Inner>) {
                 // same from here, and both mean the forward is gone.
                 wait_for_exit(&inner);
                 if inner.enabled.load(Ordering::SeqCst) {
-                    set_down(&inner, "the connection to the host dropped");
+                    set_down(&inner, "the connection to the host dropped".into());
                 }
             }
             Err(e) => {
-                set_down(&inner, &e);
+                set_down(&inner, e);
                 backoff = (backoff * 2).min(BACKOFF_MAX);
             }
         }
@@ -360,13 +368,13 @@ fn supervise(inner: Arc<Inner>) {
     *inner.state.lock().unwrap() = TunnelState::Down;
 }
 
-fn set_down(inner: &Inner, err: &str) {
+fn set_down(inner: &Inner, failure: SshError) {
     *inner.state.lock().unwrap() = TunnelState::Down;
     inner.local_port.store(0, Ordering::SeqCst);
-    *inner.last_error.lock().unwrap() = err.to_string();
+    *inner.failure.lock().unwrap() = failure;
 }
 
-fn spawn_forward(inner: &Inner) -> Result<(), String> {
+fn spawn_forward(inner: &Inner) -> Result<(), SshError> {
     let local = free_local_port()?;
     let args = ssh_forward_args(&inner.target, local, inner.remote_port);
     let mut child = crate::osproc::command("ssh")
@@ -391,24 +399,29 @@ fn spawn_forward(inner: &Inner) -> Result<(), String> {
         // host unknown, forward rejected. Report that rather than a timeout.
         if let Some(status) = child_exited(inner) {
             let said = stderr.map_or_else(Vec::new, |t| t.collect(crate::peersshrun::PIPE_GRACE));
-            return Err(
-                crate::peersshexplain::tunnel_words(&inner.target, &said.join("\n"))
-                    .unwrap_or_else(|| match status {
-                        Some(code) => format!("ssh exited with code {code}"),
-                        None => "ssh exited".to_string(),
-                    }),
-            );
+            return Err(gave_up(&inner.target, &said.join("\n"), status));
         }
         if port_accepts(local) {
             inner.local_port.store(local, Ordering::SeqCst);
             *inner.state.lock().unwrap() = TunnelState::Up;
-            inner.last_error.lock().unwrap().clear();
+            *inner.failure.lock().unwrap() = SshError::default();
             return Ok(());
         }
         std::thread::sleep(READY_POLL);
     }
     kill_child(inner);
     Err("the SSH forward did not come up".into())
+}
+
+fn gave_up(target: &SshTarget, stderr: &str, status: Option<i32>) -> SshError {
+    use crate::peersshexplain::{classify, tunnel_words};
+    SshError {
+        words: tunnel_words(target, stderr).unwrap_or_else(|| match status {
+            Some(code) => format!("ssh exited with code {code}"),
+            None => "ssh exited".to_string(),
+        }),
+        identity: crate::peersshidentity::refused(target, &classify(stderr), stderr),
+    }
 }
 
 /// `Some(exit code)` once ssh is gone, `None` while it's still running.
@@ -504,6 +517,32 @@ mod tests {
         let mut t = target();
         t.port = 22;
         assert!(!ssh_forward_args(&t, 1, 2).contains(&"-p".to_string()));
+    }
+
+    #[test]
+    fn a_changed_identity_is_told_apart_and_names_the_entry_to_remove() {
+        let stderr = "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n\
+                      Host key for [example.test]:2222 has changed and you have requested strict checking.\n\
+                      Host key verification failed.";
+        let failure = gave_up(&target(), stderr, Some(255));
+        let Some(Identity::Changed {
+            command: Some(command),
+        }) = failure.identity
+        else {
+            panic!("no identity");
+        };
+        assert!(command.contains("[example.test]:2222"), "{command}");
+        assert!(failure.words.contains(&command), "{}", failure.words);
+
+        let unknown = gave_up(&target(), "Host key verification failed.", Some(255));
+        assert_eq!(unknown.identity, Some(Identity::Unknown));
+        let away = gave_up(
+            &target(),
+            "ssh: connect to host example.test port 22: Operation timed out",
+            Some(255),
+        );
+        assert_eq!(away.identity, None);
+        assert_eq!(gave_up(&target(), "", None).words, "ssh exited");
     }
 
     // The marker is what separates our leftovers from a forward someone set up by

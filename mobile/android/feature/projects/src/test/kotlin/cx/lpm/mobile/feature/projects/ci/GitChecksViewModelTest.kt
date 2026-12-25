@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
@@ -66,7 +67,8 @@ class GitChecksViewModelTest {
             """"pr":{"number":42,"url":"https://github.com/o/r/pull/42","title":"Checkout",""" +
             """"checks":[{"name":"test","workflow":"CI","state":"pass","url":""}],""" +
             """"merge":{"mergeable":"MERGEABLE","state":"CLEAN","review":"APPROVED",""" +
-            """"head":"4b8e2f1","methods":["merge","rebase"],"deletesBranch":false}}}"""
+            """"head":"4b8e2f1","base":"main","methods":["merge","rebase"],""" +
+            """"deletesBranch":false}}}"""
 
     private fun TestScope.connected(
         actions: String = "[]",
@@ -78,6 +80,7 @@ class GitChecksViewModelTest {
                 SessionStore.Factory(::AgentLaunchStore),
                 SessionStore.Factory(::ActionsStore),
                 SessionStore.Factory(::GitChecksStore),
+                SessionStore.Factory(::GitAutoStore),
                 SessionStore.Factory(::MergedCopiesStore),
                 SessionStore.Factory(::GitStore),
                 SessionStore.Factory(::GitExtrasStore),
@@ -208,11 +211,68 @@ class GitChecksViewModelTest {
         val merged = vm.uiState.value
         assertFalse(merged.merging)
         assertNull(merged.checks)
-        assertEquals(MergedPullRequest(42, "Checkout", deletedBranch = true), merged.merged)
+        assertEquals(
+            MergedPullRequest(42, "Checkout", true, branch = "feat/x", base = "main"),
+            merged.merged
+        )
 
         vm.forgetMerge()
         testScheduler.runCurrent()
         assertNull(vm.uiState.value.merged)
+    }
+
+    @Test
+    fun `going back to the base after a merge closes the sheet, or says why not`() = runTest {
+        val (t, socket) = connected()
+        val vm = subscribed(t, socket)
+        var closed = 0
+        backgroundScope.launch { vm.switched.collect { closed++ } }
+        socket.receive(
+            """{"t":"git","project":"storefront","ok":true,"isRepo":true,"branch":"feat/x",""" +
+                """"files":[]}"""
+        )
+        testScheduler.runCurrent()
+        val merged = MergedPullRequest(42, "Checkout", true, branch = "feat/x", base = "main")
+        assertEquals("main", vm.uiState.value.baseSwitch.baseAfter(merged))
+
+        vm.switchToBase("main")
+        testScheduler.runCurrent()
+        assertTrue(vm.uiState.value.baseSwitch.switching)
+        assertEquals(
+            JsonPrimitive("main"),
+            socket.sentOf("gitAutoSwitchBase").single()["base"]
+        )
+        socket.receive(
+            """{"t":"gitAutoSwitchBase","ok":false,"project":"storefront","error":"dirty"}"""
+        )
+        testScheduler.runCurrent()
+        assertEquals("Switch to main: dirty", vm.uiState.value.baseSwitch.error)
+        assertEquals(0, closed)
+
+        vm.dismissSwitchError()
+        vm.switchToBase("main")
+        socket.receive(
+            """{"t":"gitAutoSwitchBase","ok":true,"project":"storefront","base":"main"}"""
+        )
+        testScheduler.runCurrent()
+        assertNull(vm.uiState.value.baseSwitch.error)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `a worktree isn't offered the base its original has checked out`() = runTest {
+        val (t, socket) = connected()
+        val vm = subscribed(t, socket)
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"storefront","worktree":true}]}"""
+        )
+        socket.receive(
+            """{"t":"git","project":"storefront","ok":true,"isRepo":true,"branch":"feat/x",""" +
+                """"files":[]}"""
+        )
+        testScheduler.runCurrent()
+        val merged = MergedPullRequest(42, "Checkout", true, branch = "feat/x", base = "main")
+        assertNull(vm.uiState.value.baseSwitch.baseAfter(merged))
     }
 
     @Test

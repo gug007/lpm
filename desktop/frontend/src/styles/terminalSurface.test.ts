@@ -7,7 +7,7 @@ const accents = (block: string) => [...block.matchAll(/--accent-(\w+)-text:/g)].
 describe("what's drawn on the terminal background", () => {
   it("has a colour of its own for every accent text", () => {
     const root = css.slice(css.indexOf(":root"), css.indexOf('[data-theme="dark"]'));
-    const surface = /\.conversation-surface,\s+\.composer-terminal-surface \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const surface = /\.conversation-surface,\s+\.composer-terminal-surface(?:,\s+\.[\w-]+)* \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(accents(root).length).toBeGreaterThan(0);
     expect(accents(surface)).toEqual(accents(root));
   });

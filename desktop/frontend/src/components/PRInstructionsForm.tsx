@@ -6,8 +6,7 @@ import {
 } from "../aiInstructions";
 import { hasPrimaryMod } from "../keyEvents";
 import { InstructionsCard } from "./InstructionsCard";
-import { EditorSaveBar } from "./EditorSaveBar";
-import { CARD_CLASS } from "./ui/fields";
+import { InstructionsFields } from "./InstructionsFields";
 
 interface PRInstructionsFormProps {
   titleLoad: () => Promise<string>;
@@ -50,36 +49,31 @@ export function PRInstructionsForm({
   };
 
   return (
-    <div className="-mx-1 mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-4">
-      <div className={`${CARD_CLASS} divide-y divide-[var(--border)]`}>
-        <InstructionsCard
-          bare
-          label="Title"
-          content={title.content}
-          defaultText={DEFAULT_PR_TITLE_INSTRUCTIONS}
-          resetClears={resetClears}
-          minRows={2}
-          onChange={title.setContent}
-          onKeyDown={handleSaveKey}
-        />
-        <InstructionsCard
-          bare
-          label="Description"
-          content={desc.content}
-          defaultText={DEFAULT_PR_DESCRIPTION_INSTRUCTIONS}
-          resetClears={resetClears}
-          minRows={2}
-          onChange={desc.setContent}
-          onKeyDown={handleSaveKey}
-        />
-      </div>
-      <EditorSaveBar
-        dirty={title.dirty || desc.dirty}
-        saving={title.saving || desc.saving}
-        error={title.error || desc.error}
-        onDiscard={discard}
-        onSave={handleSave}
+    <InstructionsFields
+      dirty={title.dirty || desc.dirty}
+      saving={title.saving || desc.saving}
+      error={title.error || desc.error}
+      onDiscard={discard}
+      onSave={handleSave}
+    >
+      <InstructionsCard
+        label="Title"
+        content={title.content}
+        defaultText={DEFAULT_PR_TITLE_INSTRUCTIONS}
+        resetClears={resetClears}
+        minRows={2}
+        onChange={title.setContent}
+        onKeyDown={handleSaveKey}
       />
-    </div>
+      <InstructionsCard
+        label="Description"
+        content={desc.content}
+        defaultText={DEFAULT_PR_DESCRIPTION_INSTRUCTIONS}
+        resetClears={resetClears}
+        minRows={2}
+        onChange={desc.setContent}
+        onKeyDown={handleSaveKey}
+      />
+    </InstructionsFields>
   );
 }

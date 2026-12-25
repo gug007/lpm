@@ -240,11 +240,7 @@ private struct UsageErrorCard: View {
             .buttonBorderShape(.capsule)
             .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .messageCard()
     }
 }
 

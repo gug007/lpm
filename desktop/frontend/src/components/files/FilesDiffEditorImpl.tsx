@@ -9,6 +9,7 @@ import {
   observeMonacoTheme,
 } from "../../monaco-theme";
 import { useSettingsStore } from "../../store/settings";
+import { wrapOptions } from "../review/diffEditorOptions";
 import { disposeDiffEditor } from "../review/disposeDiffEditor";
 import { syncModelText } from "../review/modelText";
 import { makeDiffModels, type DiffModels } from "../review/reviewSource";
@@ -21,6 +22,7 @@ interface FilesDiffEditorProps {
   onChange: (text: string) => void;
   onSave: () => void;
   readOnly: boolean;
+  wordWrap?: boolean;
 }
 
 // The open file against HEAD, the way the git view opens it. The right side
@@ -33,6 +35,7 @@ export function FilesDiffEditor({
   onChange,
   onSave,
   readOnly,
+  wordWrap = false,
 }: FilesDiffEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monacoNs.editor.IStandaloneDiffEditor | null>(null);
@@ -66,6 +69,7 @@ export function FilesDiffEditor({
       originalEditable: false,
       readOnly,
       renderSideBySide: true,
+      ...wrapOptions(wordWrap),
       ignoreTrimWhitespace: false,
       hideUnchangedRegions: { enabled: true },
       minimap: { enabled: false },
@@ -155,6 +159,10 @@ export function FilesDiffEditor({
     if (!ready) return;
     editorRef.current?.updateOptions({ readOnly });
   }, [readOnly, ready]);
+
+  useEffect(() => {
+    if (ready) editorRef.current?.updateOptions(wrapOptions(wordWrap));
+  }, [wordWrap, ready]);
 
   useEffect(() => {
     if (ready) editorRef.current?.updateOptions({ fontSize });

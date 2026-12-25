@@ -6,7 +6,7 @@ use crate::keepawake_hold::{screen_supported, supported};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-const MINUTE: i64 = 60_000;
+pub(crate) const MINUTE: i64 = 60_000;
 pub(crate) const MAX_MINUTES: u64 = 99 * 60 + 59;
 const MAX_TAIL_MINUTES: u32 = 120;
 
@@ -56,6 +56,9 @@ pub(crate) struct PrefsPatch {
 pub(crate) struct Saved {
     pub(crate) mode: Mode,
     pub(crate) prefs: Prefs,
+    /// A set time that took over from following agents goes back to it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) agents_after: bool,
 }
 
 #[derive(Default, Debug)]
@@ -91,7 +94,21 @@ impl Session {
 
     pub(crate) fn set_mode(&mut self, mode: Mode) {
         self.saved.mode = mode;
+        self.saved.agents_after = false;
         self.idle_since = None;
+    }
+
+    /// Awake at least until `at`, on top of the mode that is on: a later end
+    /// stands, and following agents goes on once the time is up.
+    pub(crate) fn hold_until(&mut self, at: i64) {
+        match self.saved.mode {
+            Mode::Always => {}
+            Mode::Until { at: end } => self.saved.mode = Mode::Until { at: end.max(at) },
+            before => {
+                self.set_mode(Mode::Until { at });
+                self.saved.agents_after = before == Mode::Agents;
+            }
+        }
     }
 
     pub(crate) fn set_prefs(&mut self, patch: &PrefsPatch) {
@@ -137,7 +154,11 @@ impl Session {
     /// Ends a set time that ran out and a countdown that finished.
     pub(crate) fn expire(&mut self, now: i64) {
         if matches!(self.saved.mode, Mode::Until { at } if at <= now) {
-            self.saved.mode = Mode::Off;
+            self.set_mode(if self.saved.agents_after {
+                Mode::Agents
+            } else {
+                Mode::Off
+            });
         }
         if self.tail_until().is_some_and(|until| until <= now) {
             self.idle_since = None;
@@ -160,6 +181,13 @@ impl Session {
             Mode::Agents if self.agents == 0 => self.tail_until(),
             _ => None,
         }
+    }
+
+    /// When the machine may sleep: not at a set time's end that agents at work
+    /// carry on from.
+    pub(crate) fn lets_go_at(&self) -> Option<i64> {
+        self.ends_at()
+            .filter(|_| !(self.saved.agents_after && self.agents > 0))
     }
 
     pub(crate) fn hold(&self, now: i64) -> Option<SessionHold> {

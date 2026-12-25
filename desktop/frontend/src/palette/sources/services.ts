@@ -1,6 +1,7 @@
 import { findParentProject, projectDisplayName } from "../../components/ProjectNameDisplay";
 import type { ProjectInfo, ServiceInfo } from "../../types";
 import type { PaletteItem, PaletteTone } from "../types";
+import { whereDetail, type Machines } from "./where";
 
 export interface ServiceActs {
   show: (project: string, service: string) => void;
@@ -25,11 +26,16 @@ function serviceState(live: ServiceInfo | undefined): { status: string; tone: Pa
 // one's output and starts a stopped one; ⌘Return restarts. A running one also
 // has a Stop row. The services of the project on screen show before anything
 // is typed.
-export function serviceItems(projects: ProjectInfo[], selected: string | null, acts: ServiceActs): PaletteItem[] {
+export function serviceItems(
+  projects: ProjectInfo[],
+  selected: string | null,
+  acts: ServiceActs,
+  machines: Machines = {},
+): PaletteItem[] {
   const items: PaletteItem[] = [];
   for (const project of projects) {
     if (project.archived) continue;
-    const home = projectDisplayName(project, findParentProject(project, projects));
+    const home = whereDetail(projectDisplayName(project, findParentProject(project, projects)), project.name, machines);
     const onScreen = project.name === selected;
     for (const service of project.allServices ?? []) {
       const live = project.running ? project.services.find((s) => s.name === service.name) : undefined;

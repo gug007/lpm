@@ -273,6 +273,7 @@ export interface RecentRun {
   key: string;
   at: number;
   result?: string;
+  verified?: boolean;
   unread: number;
 }
 
@@ -290,6 +291,7 @@ export function recentRuns(
       key: keyOf(job),
       at: job.lastRunAt as number,
       result: job.lastResult,
+      verified: job.lastVerified,
       unread: job.unread ?? 0,
     }))
     .sort((a, b) => b.at - a.at)

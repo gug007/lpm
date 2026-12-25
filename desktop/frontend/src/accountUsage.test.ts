@@ -30,6 +30,19 @@ describe("accountUsage", () => {
     expect(accountUsage(limits, "work", NOW, "fiveHour", "claude")?.percentText).toBe("41%");
   });
 
+  it("leads with a used-up window, or keeps the chosen one beside words about it", () => {
+    const out = {
+      "claude:work": { ...limits["claude:work"], fiveHour: { usedPercent: 100, resetsAt: at(1.75) } },
+    } as unknown as AgentLimitsMap;
+    expect(accountUsage(out, "work", NOW, "weekly", "claude")).toMatchObject({ windowShort: "5h", reached: true });
+    expect(accountUsage(out, "work", NOW, "weekly", "claude", { asChosen: true })).toMatchObject({
+      windowShort: "",
+      percentText: "96%",
+      reached: false,
+      limit: { text: "5-hour limit hit, resets in 1h 45m", tone: "red" },
+    });
+  });
+
   it("is nothing for an account without a reading", () => {
     expect(accountUsage(limits, "side", NOW, "weekly", "claude")).toBeNull();
   });

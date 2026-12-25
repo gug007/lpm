@@ -11,15 +11,18 @@ import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
 import cx.lpm.mobile.feature.automations.format.automationScheduleText
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,21 @@ import kotlinx.coroutines.flow.update
 /** A project the job can run in, or an action it can run. */
 @Immutable
 data class EditorChoice(val name: String, val label: String)
+
+/** What the rows under "Action" go by (iOS `AutomationActionRows`). */
+@Immutable
+data class ActionField(
+    /** The project it runs in, as it's shown; null while it has none or several. */
+    val project: String? = null,
+    /** It already runs this action in several projects, which only the Mac can set. */
+    val shared: Boolean = false,
+    /** What it can run there; null while the project's actions can't be read. */
+    val choices: List<EditorChoice>? = emptyList(),
+    /** The action picked that the project doesn't have. */
+    val missing: String? = null,
+    /** The automation as saved ran that action in this project. */
+    val ranIt: Boolean = false
+)
 
 @Immutable
 data class AutomationEditorUiState(
@@ -48,7 +66,13 @@ data class AutomationEditorUiState(
     /** What a fixed scope reads as ("Every project", the project's name). */
     val scopeLabel: String = "",
     val projects: List<EditorChoice> = emptyList(),
-    val actions: List<EditorChoice> = emptyList(),
+    /** "Action" can be picked: not for a job whose every project can't be changed here. */
+    val offersAction: Boolean = true,
+    val action: ActionField = ActionField(),
+    /** The agent "Default" stands for; null while that isn't known. */
+    val defaultAgent: String? = null,
+    /** The agent that would run this read-only prompt with full access anyway. */
+    val ignoresReadOnly: String? = null,
     /** A schedule set on the Mac: the form says what it is rather than offer controls. */
     val keptSchedule: Boolean = false,
     /** That schedule in words; null says only that it was set on the Mac. */
@@ -68,7 +92,9 @@ data class AutomationEditorUiState(
     /** Like the desktop, "Runs on" shows once there's another computer to name. */
     val showsMachines: Boolean = false,
     /** The Mac's agents with each model's levels; null until it answers. */
-    val agents: List<AgentOption>? = null
+    val agents: List<AgentOption>? = null,
+    /** Whose clock the times are, once that isn't this phone's. */
+    val clockNote: String? = null
 )
 
 /**
@@ -79,7 +105,8 @@ data class AutomationEditorUiState(
 class AutomationEditorViewModel @AssistedInject constructor(
     @Assisted private val target: AutomationEditorTarget,
     @Assisted private val sessionKey: SessionKey,
-    sessions: MacSessions
+    sessions: MacSessions,
+    private val clock: Clock
 ) : ViewModel() {
     private val session: MacSession? = sessions[sessionKey]
     private val store: AutomationsStore? = session?.store()
@@ -111,6 +138,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
     init {
         agentLaunch?.takeIf { it.canLaunchAgents && it.state.value.options == null }?.loadOptions()
         val s = store
+        s?.load()
         when (target) {
             is AutomationEditorTarget.Create -> {
                 s?.clearJobConfig()
@@ -147,7 +175,19 @@ class AutomationEditorViewModel @AssistedInject constructor(
     ): AutomationEditorUiState {
         val scopeEditable = editingJob == null || (source == "global" && d.hasProjectsKey)
         val loading = opened == null && a.jobConfigError == null
-        val error = d.validationError(standalone = editingJob == null && d.targets.isEmpty())
+        val runProject = runProject(d)
+        val everyProject = !scopeEditable && source == "global"
+        val shared = d.keepsSharedAction(opened, everyProject)
+        val facts = JobRunFacts(
+            defaultAgent = defaultAgentFor(
+                a.defaultAgent,
+                d.machines,
+                a.machines.firstOrNull { it.here }?.id
+            ),
+            actions = knownActions(runProject?.let(p::project)),
+            needsProject = d.runMode == RunMode.Action && runProject == null && !shared
+        )
+        val error = d.validationError(facts)
         return AutomationEditorUiState(
             editing = editingJob != null,
             draft = d,
@@ -160,7 +200,10 @@ class AutomationEditorViewModel @AssistedInject constructor(
             projects = p.projects.filterNot { it.isRemote }.map {
                 EditorChoice(it.name, it.label)
             },
-            actions = availableActions(d, p),
+            offersAction = !everyProject || opened?.runMode == RunMode.Action,
+            action = actionField(d, opened, facts, p).copy(shared = shared),
+            defaultAgent = facts.defaultAgent,
+            ignoresReadOnly = d.agentIgnoringReadOnly(facts.defaultAgent),
             keptSchedule = d.keptSchedule != null,
             keptScheduleText = editingJob?.let(::automationScheduleText),
             deletable = editingJob != null && source != "repo",
@@ -177,7 +220,13 @@ class AutomationEditorViewModel @AssistedInject constructor(
                         it.id == id &&
                             it.here
                     }
-                }
+                },
+            clockNote = editorClockNote(
+                d,
+                editingJob,
+                a.machines,
+                AutomationClock(clock.instant(), clock.zone)
+            )
         )
     }
 
@@ -188,36 +237,46 @@ class AutomationEditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * The actions of the one project the job runs against: its own project when editing
-     * a project job, or the single target of a new one (JobEditorModal.runProject).
+     * The one project the job runs in, whose actions it can run: a project job's own, or
+     * the single one picked for it (JobEditorModal.runProject).
      */
-    private fun availableActions(d: JobEditorDraft, p: ProjectsState): List<EditorChoice> {
-        val runProject = if (editingJob != null) {
-            editingJob.project.takeIf { source != "global" }
-        } else {
-            d.targets.singleOrNull()
-        }
-        val project = runProject?.let(p::project) ?: return emptyList()
-        return project.actions.flatMap { it.runnableLeaves }.filter { it.app == null }.map {
+    private fun runProject(d: JobEditorDraft): String? =
+        if (source != "global") editingJob?.project else d.targets.singleOrNull()
+
+    private fun actionField(
+        d: JobEditorDraft,
+        opened: JobEditorDraft?,
+        facts: JobRunFacts,
+        p: ProjectsState
+    ): ActionField {
+        val name = runProject(d) ?: return ActionField()
+        val missing = d.missingAction(facts.actions)
+        return ActionField(
+            project = p.project(name)?.label ?: name,
+            choices = facts.actions?.let { actionChoices(it, d.action) },
+            missing = missing,
+            ranIt = missing != null && opened?.runMode == RunMode.Action &&
+                opened.action == d.action && runProject(opened) == name
+        )
+    }
+
+    /** What it can run, and the split button it already runs, which isn't a choice here. */
+    private fun actionChoices(actions: List<Action>, picked: String): List<EditorChoice> {
+        val leaves = actions.flatMap { it.runnableLeaves }.filter { it.app == null }
+        val other = findAction(picked, actions).takeIf { leaves.none { it.name == picked } }
+        return (listOfNotNull(other) + leaves).map {
             EditorChoice(it.name, if (it.emoji.isEmpty()) it.label else "${it.emoji} ${it.label}")
         }
     }
 
-    /**
-     * Change the form. A new agent or model can rule out the effort, and switching to
-     * an action picks the first one there is.
-     */
+    /** Change the form. A new agent or model can rule out the effort. */
     fun edit(change: (JobEditorDraft) -> JobEditorDraft) = draft.update { old ->
-        var next = change(old)
+        val next = change(old)
         if (next.agent != old.agent || next.model != old.model) {
-            next = next.clampedEffort(agentLaunch?.state?.value?.options)
+            next.clampedEffort(agentLaunch?.state?.value?.options)
+        } else {
+            next
         }
-        val toAction = next.runMode == RunMode.Action && old.runMode != RunMode.Action
-        if (toAction && next.action.isEmpty()) {
-            val actions = availableActions(next, projects?.state?.value ?: ProjectsState())
-            next = next.copy(action = actions.firstOrNull()?.name.orEmpty())
-        }
-        next
     }
 
     fun save() {

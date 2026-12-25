@@ -79,7 +79,7 @@ struct AgentAskSheet: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .truncationMode(.middle)
+                        .truncationMode(.head)
                     ScrollView(.horizontal, showsIndicators: false) {
                         Text(previewDiff)
                             .font(.system(size: 12, design: .monospaced))

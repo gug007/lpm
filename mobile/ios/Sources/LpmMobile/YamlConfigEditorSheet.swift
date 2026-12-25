@@ -25,7 +25,7 @@ struct YamlConfigEditorSheet: View {
     let project: Project
 
     @State private var projectName = ""
-    @State private var layer: ConfigLayer = .project
+    @State private var layer: ConfigLayer
     @State private var editedText = ""
     @State private var originalText = ""
     @State private var loaded = false
@@ -33,6 +33,12 @@ struct YamlConfigEditorSheet: View {
     @State private var discarding = false
     /// The file waiting for its turn while the edits to this one are asked about.
     @State private var nextLayer: ConfigLayer?
+
+    /// `shared` opens the repo's own .lpm.yml.
+    init(project: Project, shared: Bool = false) {
+        self.project = project
+        _layer = State(initialValue: shared ? .repo : .project)
+    }
 
     private var dirty: Bool { loaded && model.configAvailable && editedText != originalText }
 

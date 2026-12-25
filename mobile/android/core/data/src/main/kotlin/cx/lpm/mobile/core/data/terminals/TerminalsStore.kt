@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.client.sendInput
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.session.UndoWindow
 import cx.lpm.mobile.core.data.todos.TodosStore
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -128,8 +129,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     }
 
     override fun reset() {
-        pendingTabCloseJob?.cancel()
-        pendingTabCloseJob = null
+        tabCloseWindow.cancel()
         mutable.value = TerminalsState()
         creatingBaseline.clear()
         creatingTimeout.cancelAll()
@@ -422,8 +422,8 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         reloadTerminalsSoon(project)
     }
 
-    // The undo window of [PendingTabClose], running out.
-    internal var pendingTabCloseJob: Job? = null
+    /** The undo window of [PendingTabClose]. */
+    internal val tabCloseWindow = UndoWindow(session.scope)
 
     internal fun setPendingTabClose(pending: PendingTabClose?) {
         mutable.update { it.copy(pendingTabClose = pending) }
@@ -516,8 +516,15 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         client?.requestHistory(project, q)
     }
 
-    fun recordHistory(project: String, id: String, label: String, text: String) {
-        client?.recordHistory(project, id, label, text)
+    /** [draft] is the saved draft the prompt was opened from, which this message then is. */
+    fun recordHistory(
+        project: String,
+        id: String,
+        label: String,
+        text: String,
+        draft: String? = null
+    ) {
+        client?.recordHistory(project, id, label, text, draft)
     }
 
     private class QueuedPrompt(val text: String, val onTaken: () -> Unit)

@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { CheckState } from "../ChangedFilesTree";
 import { matchesChord } from "../../keys";
 import { TRASH_CHORD } from "./fileActions";
 import { FilesAllChangesRow } from "./FilesAllChangesRow";
 import { FilesFilterBox } from "./FilesFilterBox";
+import { FilesNewFileButton, NEW_FILE_ATTR } from "./FilesNewFileButton";
 import { FilesNote } from "./FilesNote";
 import { FILES_ROW_PX, type RowTarget } from "./FilesRow";
 import { FilesRows } from "./FilesRows";
 import type { IndexEntry } from "./filesFilter";
-import { createTreeCursorStore } from "./treeCursor";
+import { createTreeCursorStore, opensOnEnter } from "./treeCursor";
 import { firstRow, type FolderList } from "./typedFolder";
 import type { EnterOptions } from "./useTypedPathRow";
 import { isUnder, withDraftRow, withoutPending } from "./treeEdits";
+import { useFilterCursor } from "./useFilterCursor";
 import { useVirtualList } from "./useVirtualList";
 import { buildMatchTree, parentPath, type Item, type Listing, type TreeRow } from "./treeModel";
 import type { Changes } from "./useChangedFiles";
@@ -124,7 +126,8 @@ export function FilesTree({
     () => outside?.rows ?? withoutPending(withDraftRow(filtering ? matchRows : rows, edit), pending),
     [outside, filtering, matchRows, rows, edit, pending],
   );
-  const [cursorStore] = useState(createTreeCursorStore);
+  const enterRowId = useId();
+  const [cursorStore] = useState(() => createTreeCursorStore(enterRowId));
   const setCursorPath = useCallback(
     (cursorPath: string | null) => cursorStore.setState({ cursorPath }),
     [cursorStore],
@@ -156,6 +159,17 @@ export function FilesTree({
       if (s.listFocused && s.cursorPath !== prev.cursorPath) ensureVisible(indexOf(s.cursorPath));
     });
   }, [items, listKind, cursorStore, ensureVisible]);
+
+  useFilterCursor({
+    cursorStore,
+    filtering: filtering && !outside,
+    naming: !!edit,
+    query,
+    results,
+    items,
+    pathTyped: !!pathRow,
+    ensureVisible,
+  });
 
   // Going from one listed folder to the next starts at its top, and the keyboard
   // on its first entry; going up, on the folder it came from.
@@ -290,17 +304,19 @@ export function FilesTree({
     e.preventDefault();
   };
 
-  const focusList = () => {
+  // `step` moves on from the cursor's row, when it is marked already.
+  const focusList = (step = 0) => {
     const { cursorPath } = cursorStore.getState();
     const at = items.findIndex((it) => it.path === cursorPath);
-    moveCursor(at >= 0 ? at : outside ? firstRow(items) : 0);
     listRef.current?.focus();
+    moveCursor(at >= 0 ? at + step : outside ? firstRow(items) : 0);
   };
 
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      focusList();
+      const { cursorPath } = cursorStore.getState();
+      focusList(cursorPath && opensOnEnter(cursorStore.getState(), cursorPath) ? 1 : 0);
     } else if (e.key === "Enter") {
       // The cursor's row, else the best-ranked match rather than the tree's
       // first row, which is whichever folder sorts first.
@@ -309,7 +325,7 @@ export function FilesTree({
       const openBest = () => {
         if (filtering && target) activate(target, { focusEditor: true });
       };
-      if (!onEnter?.({ openBest, focusList })) openBest();
+      if (!onEnter?.({ openBest, focusList: () => focusList() })) openBest();
     } else if (e.key === "Escape" && query) {
       e.preventDefault();
       e.stopPropagation();
@@ -379,14 +395,19 @@ export function FilesTree({
         query={query}
         onQueryChange={onQueryChange}
         onKeyDown={onInputKeyDown}
+        onFocusChange={(filterFocused) => cursorStore.setState({ filterFocused })}
+        enterRowId={filtering && !outside && !pathRow && items.length > 0 ? enterRowId : undefined}
         changesOnly={changesOnly}
-        newFile={
-          edits && {
-            blocked: edits.blocked,
-            onCreate: () => edits.create(selectedPath ? parentPath(selectedPath) : "", false),
-          }
-        }
-      />
+      >
+        {edits && (
+          <FilesNewFileButton
+            blocked={edits.blocked}
+            cursorStore={cursorStore}
+            rows={outside ? NO_ROWS : items}
+            onCreate={(folder) => edits.create(folder, false)}
+          />
+        )}
+      </FilesFilterBox>
       {onAllChangesChange && changesOnly && !filtering && changes.status === "ready" && changes.files.length > 0 && (
         <FilesAllChangesRow
           count={changes.files.length}
@@ -402,7 +423,10 @@ export function FilesTree({
         tabIndex={0}
         onKeyDown={onListKeyDown}
         onFocus={() => cursorStore.setState({ listFocused: true })}
-        onBlur={() => cursorStore.setState({ listFocused: false })}
+        onBlur={(e) => {
+          if (e.relatedTarget?.hasAttribute(NEW_FILE_ATTR)) return;
+          cursorStore.setState({ listFocused: false });
+        }}
         className="min-h-0 flex-1 overflow-y-auto py-1 outline-none"
       >
         {renderList()}

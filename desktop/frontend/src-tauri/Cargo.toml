@@ -83,6 +83,7 @@ getrandom = "0.4"       # key / salt / nonce CSPRNG
 zeroize = "1"           # wipe key buffers
 tempfile = "3"          # atomic blob temp-then-rename
 chrono = { version = "0.4", features = ["serde"] }  # vault-export filename timestamp; dailyping.rs stamp
+iana-time-zone = "0.1"  # the time zone's name, as chrono reads it (hosttimezone.rs)
 mime_guess = "2"       # attachment MIME from extension
 tar = "0.4"            # config export/import archive
 flate2 = "1"           # gzip for the config archive

@@ -14,6 +14,7 @@ import {
   type HostFolderOp,
   type HostFolders,
 } from "./hostFolders";
+import { rememberPeerFolders } from "./awayProjects";
 import { peerSlugOf } from "./markers";
 import { parseCollapsedMap } from "./peerSectionCollapse";
 import { movePeerRow } from "../components/peerRowOrder";
@@ -65,14 +66,12 @@ function begin(slug: string): number {
   return seq;
 }
 
-function adopt(slug: string, seq: number, folders: HostFolders) {
+function adopt(slug: string, seq: number, answer: HostFolders) {
   if (latest.get(slug) !== seq) return;
-  useHostFolders.setState((s) => ({
-    bySlug: {
-      ...s.bySlug,
-      [slug]: foldingHosts.has(slug) ? folders : withFolds(folders, foldedHere(s.collapsed, slug)),
-    },
-  }));
+  const { collapsed } = useHostFolders.getState();
+  const folders = foldingHosts.has(slug) ? answer : withFolds(answer, foldedHere(collapsed, slug));
+  useHostFolders.setState((s) => ({ bySlug: { ...s.bySlug, [slug]: folders } }));
+  rememberPeerFolders(slug, folders);
 }
 
 async function reload(slug: string) {
@@ -170,7 +169,9 @@ export function toggleHostFolder(slug: string, groupId: string) {
   if (fold) folded.add(groupId);
   else folded.delete(groupId);
   // Shown at once; a host that keeps folds answers with the same layout.
-  useHostFolders.setState((s) => ({ bySlug: { ...s.bySlug, [slug]: withFolds(folders, folded) } }));
+  const shown = withFolds(folders, folded);
+  useHostFolders.setState((s) => ({ bySlug: { ...s.bySlug, [slug]: shown } }));
+  rememberPeerFolders(slug, shown);
   if (foldingHosts.has(slug)) {
     void applyHostFolderOp(slug, { op: "fold", id: groupId, collapsed: fold });
     return;

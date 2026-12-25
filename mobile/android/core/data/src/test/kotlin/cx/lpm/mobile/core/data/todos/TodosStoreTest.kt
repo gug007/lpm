@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.todos
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.session.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.TodoScope
@@ -138,5 +139,34 @@ class TodosStoreTest {
         f.receive(list(1, todo("a", 0)))
         f.store.setNextOn(f.state.items.single(), "2026-12-29")
         assertTrue(f.socket.sentOf("todoUpdate").isEmpty())
+    }
+
+    @Test
+    fun `a deleted to-do is back in its place on Undo and the Mac never hears`() = runTest {
+        val f = ready()
+        f.receive(list(1, todo("a", 0), todo("b", 1), todo("c", 2)))
+        f.store.remove(f.state.items[1])
+        assertEquals(listOf("a", "c"), f.state.items.map { it.id })
+        f.receive(list(2, todo("a", 0), todo("b", 1), todo("c", 2), todo("d", 3)))
+        assertEquals(listOf("a", "c", "d"), f.state.items.map { it.id })
+        f.store.undoRemove()
+        assertEquals(listOf("a", "b", "c", "d"), f.state.items.map { it.id })
+        f.h.scheduler.advanceTimeBy(UNDO_CLOSE_MS * 2)
+        assertTrue(f.socket.sentOf("todoRemove").isEmpty())
+    }
+
+    @Test
+    fun `deletes in a row go together once their Undo passes`() = runTest {
+        val f = ready()
+        f.receive(list(1, todo("a", 0), todo("b", 1), todo("c", 2)))
+        f.store.remove(f.state.items[0])
+        f.h.scheduler.advanceTimeBy(UNDO_CLOSE_MS - 1)
+        f.store.remove(f.state.items[0])
+        f.h.scheduler.advanceTimeBy(UNDO_CLOSE_MS - 1)
+        assertTrue(f.socket.sentOf("todoRemove").isEmpty())
+        f.h.scheduler.advanceTimeBy(2)
+        assertEquals(listOf("a", "b"), f.socket.sentOf("todoRemove").map { it.string("id") })
+        assertEquals(listOf("c"), f.state.items.map { it.id })
+        assertTrue(f.state.removing.isEmpty())
     }
 }

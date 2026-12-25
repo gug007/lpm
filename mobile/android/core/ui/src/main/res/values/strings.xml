@@ -7,6 +7,29 @@
     <string name="ui_fork_copy_confirm">Create Copy</string>
     <string name="ui_action_error_title">An action couldn\'t be loaded</string>
     <string name="ui_action_errors_title">Some actions couldn\'t be loaded</string>
+    <string name="ui_repo_config_error">This repo\'s .lpm.yml doesn\'t load, so its services and actions are missing.</string>
+    <string name="ui_repo_config_error_services">This repo\'s .lpm.yml doesn\'t load, so its services and profiles are missing.</string>
+    <string name="ui_repo_config_open">Open the File</string>
+    <string name="ui_ssh_badge">SSH</string>
+    <string name="ui_ssh_badge_host">SSH · %1$s</string>
+    <string name="ui_ssh_badge_label">Runs on %1$s over SSH</string>
+    <string name="ui_ssh_badge_label_unnamed">Runs on a server over SSH</string>
+    <string name="ui_names_and">%1$s and %2$s</string>
+    <string name="ui_service_delete_title">Delete %1$s?</string>
+    <string name="ui_service_stop_delete_title">Stop and delete %1$s?</string>
+    <string name="ui_service_delete_message">Remove it from this project\'s config.</string>
+    <string name="ui_service_stop_delete_message">%1$s is running. This stops it and removes it from this project\'s config.</string>
+    <plurals name="ui_service_delete_shortened">
+        <item quantity="one">The %1$s profile will start without it.</item>
+        <item quantity="other">The %1$s profiles will start without it.</item>
+    </plurals>
+    <plurals name="ui_service_delete_emptied">
+        <item quantity="one">The %1$s profile will have no services left.</item>
+        <item quantity="other">The %1$s profiles will have no services left.</item>
+    </plurals>
+    <string name="ui_service_delete_confirm">Delete</string>
+    <string name="ui_service_stop_delete_confirm">Stop and Delete</string>
+    <string name="ui_service_delete_cancel">Cancel</string>
     <string name="ui_git_status_added">Added</string>
     <string name="ui_git_status_untracked">Untracked</string>
     <string name="ui_git_status_deleted">Deleted</string>
@@ -27,6 +50,11 @@
     <string name="ui_picture_unreadable">%1$s can\'t be shown here.</string>
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
+    <plurals name="ui_agent_ask_more_lines">
+        <item quantity="one">%1$d more line below</item>
+        <item quantity="other">%1$d more lines below</item>
+    </plurals>
+    <string name="ui_undo">Undo</string>
     <string name="ui_remind_later">Remind me later</string>
     <string name="ui_remind_hour">Remind me in 1 hour</string>
     <string name="ui_remind_tonight">Remind me tonight</string>
@@ -109,6 +137,9 @@
     <string name="ui_dictation_recording">Recording</string>
     <string name="ui_dictation_cancel">Cancel dictation</string>
     <string name="ui_dictation_dismiss">Dismiss</string>
+    <string name="ui_dictation_discard_title">Discard %1$s of dictation?</string>
+    <string name="ui_dictation_discard">Discard</string>
+    <string name="ui_dictation_keep">Keep recording</string>
     <string name="ui_dictation_record_again">Record again</string>
     <string name="ui_dictation_try_again">Try again</string>
     <string name="ui_dictation_open_settings">Open Settings</string>
@@ -162,7 +193,14 @@
     <string name="line_note_save">Save</string>
     <string name="line_note_placeholder">What should change here?</string>
 
+    <!-- Before an action that asks first runs -->
+    <string name="ui_run_confirm">Run %1$s?</string>
+    <string name="ui_run">Run</string>
+    <string name="ui_run_cancel">Cancel</string>
+
     <!-- A capsule that turns on and off, "Wrap" or "Viewed" -->
     <string name="toggle_on">On</string>
     <string name="toggle_off">Off</string>
+
+    <string name="ui_warning">warning</string>
 </resources>

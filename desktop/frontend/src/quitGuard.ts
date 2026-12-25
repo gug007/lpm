@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { QuitApp } from "../bridge/commands";
 import { toast } from "./notifications/toast";
+import { answerLabel, askingAgents, askingText, openAsking } from "./quitAsking";
 import { useAppStore } from "./store/app";
 import { useGlobalAgentStatus } from "./store/globalAgentStatus";
 import {
@@ -11,6 +12,10 @@ import {
 } from "./updateBusyAgents";
 
 const WAITING_TOAST_ID = "quit-when-agents-finish";
+
+/** What the waiting notice last said, so it's shown again only with news: agents
+ *  change state far more often than its words do, and it may have been closed. */
+let told = "";
 
 interface QuitGuardState {
   /** Where agents are mid-task, while the dialog asks whether to end them. */
@@ -50,20 +55,26 @@ export function requestQuit(): void {
 
 /** Quit at once, leaving agents running where they can be. */
 export function quitNow(): void {
-  toast.dismiss(WAITING_TOAST_ID);
   const keep = useQuitGuard.getState().canKeep;
-  useQuitGuard.setState({ asking: null, waiting: false });
+  stopWaitingToQuit();
+  useQuitGuard.setState({ asking: null });
   quit(keep);
 }
 
 /** Quit and end every terminal, agents included. */
 export function quitStoppingEverything(): void {
+  stopWaitingToQuit();
   useQuitGuard.setState({ asking: null });
   quit(false);
 }
 
+/** Leaves lpm open. A quit still waiting for agents says so again, since its
+ *  notice, where that is called off, may have been closed. */
 export function cancelQuit(): void {
   useQuitGuard.setState({ asking: null });
+  told = "";
+  const places = busyPlacesNow();
+  if (useQuitGuard.getState().waiting && places.length > 0) showWaiting(places);
 }
 
 export function quitWhenAgentsFinish(): void {
@@ -72,6 +83,7 @@ export function quitWhenAgentsFinish(): void {
 }
 
 export function stopWaitingToQuit(): void {
+  told = "";
   toast.dismiss(WAITING_TOAST_ID);
   useQuitGuard.setState({ waiting: false });
 }
@@ -85,12 +97,21 @@ export function checkWaitingToQuit(): void {
 }
 
 function showWaiting(places: BusyAgentPlace[]): void {
-  const asking = places.some((place) => place.asking > 0);
-  toast.loading(waitingText(places), {
+  const asking = askingAgents(useAppStore.getState().projects, useGlobalAgentStatus.getState().entries);
+  const title = waitingText(places);
+  const description = askingText(asking);
+  const [first] = asking;
+  const news = JSON.stringify([title, description, first?.project, first?.name, first?.terminalId]);
+  if (news === told) return;
+  told = news;
+  const now = { label: "Quit now", onClick: quitNow };
+  toast.loading(title, {
     id: WAITING_TOAST_ID,
     duration: Infinity,
-    description: asking ? "An agent is waiting for your answer." : undefined,
-    action: { label: "Quit now", onClick: quitNow },
+    description,
+    ...(first
+      ? { action: { label: answerLabel(first), onClick: () => void openAsking(first), staysOpen: true }, actions: [now] }
+      : { action: now }),
     cancel: { label: "Don't quit", onClick: stopWaitingToQuit },
   });
 }

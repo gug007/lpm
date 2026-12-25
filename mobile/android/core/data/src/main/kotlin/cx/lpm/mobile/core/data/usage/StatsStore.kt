@@ -26,7 +26,9 @@ data class StatsState(
     /** Whose usage: "all", "local" or a paired computer's slug. */
     val machine: String = ALL_MACHINES,
     /** The computers [machine] is picked from, this Mac first. */
-    val machines: List<UsageMachine> = emptyList()
+    val machines: List<UsageMachine> = emptyList(),
+    /** Which longer period to offer when this one has no usage. */
+    val earlier: EarlierUsage = EarlierUsage()
 )
 
 const val ALL_MACHINES = "all"
@@ -92,6 +94,7 @@ class StatsStore(private val session: MacSession) : SessionStore {
                 days = days,
                 machine = machine ?: it.machine,
                 stats = if (switched) null else it.stats,
+                earlier = if (switched) EarlierUsage() else it.earlier,
                 loading = true,
                 error = null
             )
@@ -131,6 +134,13 @@ class StatsStore(private val session: MacSession) : SessionStore {
     /** The Stats screen closed: a straggler reply or a reconnect stops refetching. */
     fun screenDidClose() {
         active = false
+        mutable.update { it.copy(earlier = it.earlier.stopped()) }
+    }
+
+    private fun lookEarlier(step: (EarlierUsage) -> EarlierUsage) {
+        val next = step(state.value.earlier)
+        mutable.update { it.copy(earlier = next) }
+        if (active) next.asked?.let { session.client?.requestStats(it, state.value.machine, false) }
     }
 
     private fun receive(stats: AgentStats?, error: String?) {
@@ -143,16 +153,23 @@ class StatsStore(private val session: MacSession) : SessionStore {
             }
             // Only the current period and computer may land; a superseded one is stale.
             // A Mac that predates picking echoes no computer.
-            if (stats.days != state.value.days) return
-            if (stats.machine != null && stats.machine != state.value.machine) return
+            if (stats.days != state.value.days ||
+                (stats.machine != null && stats.machine != state.value.machine)
+            ) {
+                if (state.value.earlier.awaits(stats)) lookEarlier { it.received(stats) }
+                return
+            }
             timeout.cancel(STATS)
             mutable.update {
                 it.copy(stats = stats, machines = stats.machines, error = null, loading = false)
             }
+            lookEarlier { it.shown(stats) }
         } else if (state.value.loading) {
             // A failure echoes no period; only a screen waiting on one claims it.
             timeout.cancel(STATS)
             mutable.update { it.copy(loading = false, error = error ?: "Couldn't load stats.") }
+        } else {
+            mutable.update { it.copy(earlier = it.earlier.stopped()) }
         }
     }
 

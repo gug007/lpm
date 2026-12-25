@@ -159,4 +159,15 @@ describe("ConversationStep", () => {
     show({ id: "b", kind: "tool", what: "other", verb: "Used", subject: "read_file", state: "done" }, true);
     expect(container.querySelector("a")).toBeNull();
   });
+
+  it("says the folder of an edit whose turn edited another file of its name", () => {
+    const edit = {
+      kind: "tool", id: "e", what: "edit", verb: "Edited", subject: "page.tsx", path: "app/blog/page.tsx",
+      added: 1, removed: 0, state: "done",
+    } as unknown as ToolItem;
+    show(edit, false);
+    expect(container.textContent).not.toContain("app/blog/");
+    show({ ...edit, sharesName: true }, false);
+    expect(container.textContent).toContain("app/blog/");
+  });
 });

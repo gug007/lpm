@@ -152,10 +152,25 @@ export function draftInput(d: McpDraft): McpServerInput {
   };
 }
 
+// The same edit over the server as its files hold it now, so another save knows
+// what it replaces. Gone from them, it's a new server. A value it kept that isn't
+// written there any more has to be typed again.
+export function rebased(d: McpDraft, now: McpServerForm | null): McpDraft {
+  const kept = (list: McpEntryDraft[], there: McpFormEntry[] = []) =>
+    list.map((e) =>
+      e.hidden && !there.some((t) => t.hidden && t.key === e.was) ? { ...e, hidden: false, was: null } : e,
+    );
+  return { ...d, original: now, env: kept(d.env, now?.env), headers: kept(d.headers, now?.headers) };
+}
+
+// Whether two drafts would save the same server, whatever it replaces.
+export function sameEdit(a: McpDraft, b: McpDraft): boolean {
+  const plain = (d: McpDraft) => JSON.stringify({ ...draftInput(d), base: null, previous: null });
+  return plain(a) === plain(b);
+}
+
 export function isDirty(d: McpDraft): boolean {
-  const from = d.original ? draftOf(d.original) : newDraft(d.group === "project");
-  const plain = (x: McpDraft) => JSON.stringify({ ...draftInput(x), base: null, previous: null });
-  return plain(d) !== plain({ ...from, original: d.original });
+  return !sameEdit(d, d.original ? draftOf(d.original) : newDraft(d.group === "project"));
 }
 
 // Why an agent can't be picked for what the form holds, else null.

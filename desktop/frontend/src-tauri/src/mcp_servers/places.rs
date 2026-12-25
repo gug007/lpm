@@ -1,11 +1,14 @@
 // The files each agent keeps its MCP servers in, for one project (or none):
 // every Claude Code account's `.claude.json`, the project's `.mcp.json` and
 // Claude settings, and Codex's own `config.toml` and the project's.
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub struct Places {
     /// Each Claude Code account lpm knows, by login id, with its `.claude.json`.
     pub claude_accounts: Vec<(String, PathBuf)>,
+    /// The names given to accounts in Settings, by login id.
+    pub account_names: HashMap<String, String>,
     /// Where Claude Code reads its user settings (`settings.json`).
     pub claude_config_dir: Option<PathBuf>,
     pub codex_home: Option<PathBuf>,
@@ -18,6 +21,21 @@ pub struct Places {
 }
 
 impl Places {
+    /// What a message calls an account: its name in Settings, else its file.
+    pub fn account_name(&self, id: &str) -> String {
+        if id == crate::claude_dirs::MAIN_LOGIN {
+            return "Main login".into();
+        }
+        if let Some(name) = self.account_names.get(id).filter(|n| !n.trim().is_empty()) {
+            return name.clone();
+        }
+        self.claude_accounts
+            .iter()
+            .find(|(account, _)| account == id)
+            .map(|(_, file)| shown(file))
+            .unwrap_or_default()
+    }
+
     pub fn mcp_json(&self) -> Option<PathBuf> {
         self.root.as_ref().map(|r| r.join(".mcp.json"))
     }
@@ -105,6 +123,7 @@ pub fn for_root(root: Option<PathBuf>) -> Places {
     let keys = root.as_deref().map(keys_of).unwrap_or_default();
     Places {
         claude_accounts: claude_accounts(),
+        account_names: crate::remote_claude::labels(),
         claude_config_dir: crate::agentdirs::claude_config_dir()
             .map(Path::to_path_buf)
             .or_else(|| dirs::home_dir().map(|h| h.join(".claude"))),

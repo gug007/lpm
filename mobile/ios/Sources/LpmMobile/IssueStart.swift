@@ -24,6 +24,8 @@ struct IssueStartRequest {
     let place: IssueStartPlace
     /// The worktree's branch is linked to the issue, so its pull request closes it.
     let closesIssue: Bool
+    /// The branch the worktree starts from; nil for the commit the project is on.
+    var from: GitBranch?
 }
 
 /// The project the agent started in, or why it didn't start.
@@ -42,10 +44,13 @@ struct IssueStartReply {
 
 extension Wire {
     static func startFromIssue(_ r: IssueStartRequest, reqId: String) -> String {
-        json([
+        var o: [String: Any] = [
             "t": "startFromIssue", "project": r.project, "number": r.issue.number, "title": r.issue.title,
             "agent": r.launch.agent, "model": r.launch.model, "effort": r.launch.effort,
             "prompt": r.launch.prompt, "where": r.place.rawValue, "closeIssue": r.closesIssue, "reqId": reqId,
-        ])
+        ]
+        if !r.issue.url.isEmpty { o["url"] = r.issue.url }
+        if let from = r.from { o["from"] = from.id }
+        return json(o)
     }
 }

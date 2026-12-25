@@ -40,6 +40,8 @@ class AddProjectScreenTest {
                         onMode = { state = state.copy(mode = it) },
                         onBrowse = { events += "browse $it" },
                         onCloneUrl = {},
+                        onLeaveCloneUrl = {},
+                        onAddTakenFolder = { events += "add folder" },
                         onBranch = {},
                         onHostPick = {
                             state = state.copy(draft = state.draft.pickingHost(it, hosts))
@@ -71,6 +73,25 @@ class AddProjectScreenTest {
         compose.onNodeWithText("SSH").performClick()
         compose.onNodeWithText("Add").assertExists()
         assertEquals(listOf("browse ProjectFolder", "browse CloneInto"), events)
+    }
+
+    @Test
+    fun theCloneSaysWhereItGoesAndWhenThatIsTaken() {
+        val draft = AddProjectDraft(cloneParent = "/Users/ana", cloneSiblings = listOf("shop"))
+        show(AddProjectUiState(AddProjectMode.Clone, draft.copy(name = "store")))
+        compose.onNodeWithText("Clones into /Users/ana/store").assertExists()
+        compose.onNodeWithText("Add That Folder as a Project").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTakenCloneFolderCanBeAddedInstead() {
+        val draft = AddProjectDraft(cloneParent = "/Users/ana", cloneSiblings = listOf("shop"))
+        show(AddProjectUiState(AddProjectMode.Clone, draft.copy(name = "shop")))
+        compose.onNodeWithText(
+            "/Users/ana/shop already exists. Change the name, or add that folder as a project."
+        ).assertExists()
+        compose.onNodeWithText("Add That Folder as a Project").performClick()
+        assertEquals(listOf("add folder"), events)
     }
 
     @Test

@@ -7,11 +7,14 @@ import type { CSSProperties } from "react";
 
 export const SEND_SHELL_CLASS = "flex items-center rounded-lg transition-colors duration-150";
 
-// The width of Stop with its words and keys, or without them (the split button's
-// own) where the row is short. Send keeps to it too while the agent works, so
-// the row holds still as typing swaps one for the other.
+// The seat Stop fills while the agent works and nothing is typed, its keys left
+// out where the row is short. Typing splits it between a square Stop (28px), a
+// 6px gap and Send, so the row holds still.
 export const stopSeatClass = (keys: string) =>
-  `${keys.includes(" ") ? "min-w-[104px]" : "min-w-[84px]"} @max-[26rem]:min-w-[59px]`;
+  keys.includes(" ") ? "min-w-[104px] @max-[26rem]:min-w-[93px]" : "min-w-[93px]";
+
+export const sendBesideStopClass = (keys: string) =>
+  keys.includes(" ") ? "min-w-[70px] @max-[26rem]:min-w-[59px]" : "min-w-[59px]";
 
 export const ANSWER_ACCENT = "var(--accent-violet)";
 

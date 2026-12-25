@@ -8,8 +8,7 @@ import { filterLines, stripAnsi } from "./filterLines";
 import { foldRepeats, type FoldRow } from "./foldRepeats";
 import { toggleLink, writtenCells, type ToggleHit } from "./foldToggle";
 import { severityLines, type LogSeverity } from "./logSeverity";
-import { MATCH_DECORATIONS } from "./terminalFind";
-
+import { findColors } from "./findColors";
 
 const LIVE_INTERVAL_MS = 200;
 const RESIZE_DEBOUNCE_MS = 200;
@@ -117,7 +116,10 @@ export class FilterMirror {
   }
 
   setTheme(theme: ITheme): void {
-    if (this.mirror) this.mirror.options.theme = theme;
+    if (!this.mirror) return;
+    this.mirror.options.theme = theme;
+    this.lastOutput = null;
+    this.refresh();
   }
 
   setFontSize(size: number): void {
@@ -279,7 +281,7 @@ export class FilterMirror {
       this.toggles = new Map(rows.flatMap((row, i) => (row.toggle ? [[i, row.toggle] as const] : [])));
       if (!lines.length) return;
       try {
-        if (typeof query === "string" && query) this.search?.findNext(query, { decorations: MATCH_DECORATIONS });
+        if (typeof query === "string" && query) this.search?.findNext(query, { decorations: findColors(this.mirror?.options.theme) });
       } catch {}
       // Follow the newest lines, like `tail -f | grep`, unless scrolled up to read.
       if (atBottom) mirror.scrollToBottom();

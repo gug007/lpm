@@ -29,5 +29,6 @@ extension DemoServer {
         world.answeredDialogs.insert(id)
         emit(id, "\r\n  \(dim)⎿  Interrupted by user\(reset)\r\n\r\n\(bold)>\(reset) ")
         demoSetAgentStatus(project: term.project, entries: [statusEntry(id, "Waiting", 30)])
+        pauseQueued(id)
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// given and what came back. Equatable, so a call that changed leaves the card's
 /// other lines as they are.
 struct ConversationToolRow: View, Equatable {
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.detailedChat) private var detailed
     let source: AnswerSource
@@ -49,6 +50,15 @@ struct ConversationToolRow: View, Equatable {
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
                 .truncationMode(.tail)
+            let folder = folder
+            if !folder.isEmpty {
+                Text(folder)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(expanded ? nil : 1)
+                    .truncationMode(.head)
+                    .layoutPriority(-1)
+            }
             if let added = tool.added, let removed = tool.removed {
                 DiffStat(added: added, removed: removed)
                     .font(.footnote)
@@ -71,6 +81,13 @@ struct ConversationToolRow: View, Equatable {
         }
     }
 
+    /// "app/blog/", on an edit whose turn edited another file of its name.
+    private var folder: String {
+        guard tool.sharesName else { return "" }
+        let path = model.projectPath(of: tool.path, in: source.project) ?? tool.path
+        return String(path.dropLast((path as NSString).lastPathComponent.count))
+    }
+
     private var link: ConversationStepLink? {
         URL(string: tool.link).map { ConversationStepLink(url: $0, name: tool.subject) }
     }
@@ -88,7 +105,8 @@ struct ConversationToolRow: View, Equatable {
         let changes = tool.added.flatMap { added in
             tool.removed.map { "\(added) added, \($0) removed" }
         }
-        return [tool.subject.isEmpty ? verb : "\(verb) \(tool.subject)", note.isEmpty ? nil : note,
+        return [tool.subject.isEmpty ? verb : "\(verb) \(tool.subject)", folder.isEmpty ? nil : "in \(folder)",
+                note.isEmpty ? nil : note,
                 changes]
             .compactMap { $0 }
             .joined(separator: ", ")

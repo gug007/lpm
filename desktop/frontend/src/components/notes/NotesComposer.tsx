@@ -1,65 +1,53 @@
-import { useState, type ClipboardEvent, type RefObject } from "react";
+import type { ClipboardEvent, RefObject } from "react";
 import { useAutoGrowTextarea } from "../../hooks/useAutoGrowTextarea";
 import { isImeComposing } from "../../imeComposing";
 import { enterHint } from "../../shortcutHints";
+import { removeNoteDraftFile, setNoteDraftText, useNoteDraft, useSendingNote } from "../../store/noteDrafts";
 import { PaperclipIcon, SendIcon } from "../icons";
 import { BTN_PRIMARY, ICON_ACTION } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
 import { Tooltip } from "../ui/Tooltip";
 import { TEXTAREA_MAX_HEIGHT_PX, formatSize } from "./notesFormat";
 
-export interface PendingAttachment {
-  id: string;
-  name: string;
-  mimeType: string;
-  size: number;
-  data: Uint8Array;
-}
-
 interface NotesComposerProps {
+  projectName: string;
+  // The chat written in; null while there is none.
+  chatID: string | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
-  pending: PendingAttachment[];
-  onRemovePending: (id: string) => void;
   onAddFiles: (files: FileList) => void;
   onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => void;
-  // Sends the note; `sent` takes its text out of the field once it has landed.
-  onSend: (text: string, sent: () => void) => void;
+  onSend: () => void;
   placeholder: string;
-  // No chat to write into yet.
-  disabled: boolean;
-  // A chat to send to and no send already under way.
-  ready: boolean;
 }
 
 // The box under the notes: attachments waiting to go, the field, and its
-// attach and send buttons. It keeps the draft's text itself, so typing
+// attach and send buttons. It reads the chat's draft itself, so typing
 // re-renders only this box.
 export function NotesComposer({
+  projectName,
+  chatID,
   textareaRef,
   fileInputRef,
-  pending,
-  onRemovePending,
   onAddFiles,
   onPaste,
   onSend,
   placeholder,
-  disabled,
-  ready,
 }: NotesComposerProps) {
-  const [text, setText] = useState("");
+  const { text, files } = useNoteDraft(projectName, chatID);
+  const sending = useSendingNote(projectName, chatID);
   useAutoGrowTextarea(textareaRef, text, TEXTAREA_MAX_HEIGHT_PX);
-  const canSend = ready && (text.trim().length > 0 || pending.length > 0);
+  const disabled = !chatID;
+  const canSend = !disabled && !sending && (text.trim().length > 0 || files.length > 0);
   const send = () => {
-    // Typing goes on while a big attachment is on its way: only what was sent goes.
-    if (canSend) onSend(text, () => setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now)));
+    if (canSend) onSend();
   };
 
   return (
-    <div className={`${CARD_CLASS} transition-colors focus-within:border-[var(--text-muted)]`}>
-      {pending.length > 0 && (
+    <div data-toast-floor className={`${CARD_CLASS} transition-colors focus-within:border-[var(--text-muted)]`}>
+      {chatID && files.length > 0 && (
         <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
-          {pending.map((p) => (
+          {files.map((p) => (
             <div
               key={p.id}
               className="flex items-center gap-1.5 rounded-md bg-[var(--bg-hover)] px-2 py-1 text-[12px] text-[var(--text-secondary)]"
@@ -68,7 +56,7 @@ export function NotesComposer({
               <span className="max-w-[160px] truncate">{p.name}</span>
               <span className="text-[11px] text-[var(--text-muted)]">{formatSize(p.size)}</span>
               <button
-                onClick={() => onRemovePending(p.id)}
+                onClick={() => removeNoteDraftFile(projectName, chatID, p.id)}
                 className="ml-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 aria-label={`Remove ${p.name}`}
               >
@@ -81,7 +69,7 @@ export function NotesComposer({
       <textarea
         ref={textareaRef}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => chatID && setNoteDraftText(projectName, chatID, e.target.value)}
         onKeyDown={(e) => {
           if (isImeComposing(e)) return;
           if (e.key === "Enter" && !e.shiftKey) {

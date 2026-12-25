@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.notes.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -14,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.feature.notes.attachment.NoteAttachmentActions
+import cx.lpm.mobile.feature.notes.composer.NoteDraft
 import cx.lpm.mobile.feature.notes.composer.NotesComposerActions
 import cx.lpm.mobile.feature.notes.composer.PendingNoteAttachment
 import cx.lpm.mobile.feature.notes.data.NoteAttachmentsState
@@ -177,6 +181,42 @@ class NoteChatScreenTest {
         )
         compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
         assertEquals(listOf("send"), events)
+    }
+
+    @Test
+    fun aNoteWithOnlyFilesHasNothingToCopy() {
+        show(
+            transcript().copy(
+                items = listOf(
+                    NoteChatItem.Note(withFile.copy(text = " "), "3:40 PM", busy = false)
+                )
+            )
+        )
+        compose.onNodeWithText("3:40 PM").performTouchInput { longClick() }
+        compose.onNodeWithText("Edit").assertExists()
+        compose.onNodeWithText("Copy").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDeletedNoteCanBeUndone() {
+        var state by mutableStateOf(transcript().copy(deleting = 1))
+        compose.setContent {
+            LpmTheme {
+                NoteChatScreen(
+                    state = state,
+                    refreshing = false,
+                    onRefresh = {},
+                    actions = NoteChatActions(undoDelete = { events += "undo" })
+                )
+            }
+        }
+        compose.onNodeWithText("Note deleted").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf("undo"), events)
+        state = transcript().copy(deleting = 2)
+        compose.onNodeWithText("2 notes deleted").assertExists()
+        state = transcript()
+        compose.onNodeWithText("Undo").assertDoesNotExist()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.memory.session
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,25 @@ class MemorySessionScreenTest {
         updated = "2 hours ago",
         agent = "claude"
     )
+
+    @Test
+    fun continueWaitsForTheDocument() {
+        var state by mutableStateOf(loaded.copy(content = null))
+        compose.setContent {
+            LpmTheme {
+                MemorySessionScreen(
+                    state = state,
+                    refreshing = false,
+                    onRefresh = {},
+                    editing = false,
+                    continueBar = { Text("Continue ${it.name}") }
+                )
+            }
+        }
+        compose.onNodeWithText("Continue checkout-redesign").assertDoesNotExist()
+        state = loaded
+        compose.onNodeWithText("Continue checkout-redesign").assertExists()
+    }
 
     private fun show(state: MemorySessionUiState, editing: Boolean = false) = compose.setContent {
         LpmTheme {

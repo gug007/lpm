@@ -11,6 +11,8 @@ const SUGGESTED_EMOJIS = [
 
 const COLUMNS = 8;
 
+export const EMOJI_PANEL_HEIGHT_PX = 300;
+
 interface EmojiPickerPanelProps {
   onSelect: (emoji: string) => void;
   // Offer the agents' marks (Claude, Codex…) first, for actions and tabs.
@@ -23,7 +25,8 @@ export function EmojiPickerPanel({ onSelect, agents = false }: EmojiPickerPanelP
 
   return (
     <EmojiPicker.Root
-      className="isolate flex h-[300px] w-full flex-col"
+      className="isolate flex min-h-0 w-full flex-col"
+      style={{ height: EMOJI_PANEL_HEIGHT_PX }}
       columns={COLUMNS}
       onEmojiSelect={({ emoji }) => onSelect(emoji)}
     >
@@ -33,7 +36,7 @@ export function EmojiPickerPanel({ onSelect, agents = false }: EmojiPickerPanelP
         onChange={(e) => setSearch(e.target.value)}
         className="mx-2 mt-2 appearance-none rounded-md border border-transparent bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]"
       />
-      <EmojiPicker.Viewport className="relative flex-1 outline-none">
+      <EmojiPicker.Viewport className="relative min-h-0 flex-1 outline-none">
         {agents && <EmojiAgentRow search={search} columns={COLUMNS} onSelect={onSelect} />}
         {search === "" && <SuggestedRow onSelect={onSelect} />}
         <EmojiPicker.Loading className="absolute inset-0 flex items-center justify-center text-[11px] text-[var(--text-muted)]">

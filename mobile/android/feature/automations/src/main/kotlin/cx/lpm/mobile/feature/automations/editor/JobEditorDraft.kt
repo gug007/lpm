@@ -121,12 +121,8 @@ data class JobEditorDraft(
     /** A single emoji only, like the desktop's slot. */
     fun withEmoji(value: String): JobEditorDraft = copy(emoji = firstGrapheme(value))
 
-    /** An action needs one project to run in; leaving that drops back to a prompt. */
-    fun toggleTarget(name: String): JobEditorDraft {
-        val next = if (name in targets) targets - name else targets + name
-        val mode = if (next.size != 1 && runMode == RunMode.Action) RunMode.Prompt else runMode
-        return copy(targets = next, runMode = mode)
-    }
+    fun toggleTarget(name: String): JobEditorDraft =
+        copy(targets = if (name in targets) targets - name else targets + name)
 
     /** Only Claude and Codex take a reasoning effort (the default agent is Claude). */
     val effortAvailable: Boolean get() = agent.isEmpty() || agent == "claude" || agent == "codex"
@@ -167,19 +163,11 @@ data class JobEditorDraft(
     }
 
     /** Why Save is off, or null when the job can be saved. */
-    fun validationError(standalone: Boolean): String? {
+    fun validationError(facts: JobRunFacts = JobRunFacts()): String? {
         if (label.trimmingWhitespace().isEmpty()) return "Give this automation a name."
-        if (standalone &&
-            runMode == RunMode.Action
-        ) {
-            return "Standalone automations can't run an action."
-        }
+        if (facts.needsProject) return "Choose the project the action belongs to."
         if (keptSchedule == null) scheduleError()?.let { return it }
-        return when (runMode) {
-            RunMode.Action -> "Choose an action to run.".takeIf { action.isBlankTrimmed() }
-            RunMode.Cmd -> "Enter a command to run.".takeIf { cmd.isBlankTrimmed() }
-            RunMode.Prompt -> "Enter a prompt to run.".takeIf { prompt.isBlankTrimmed() }
-        }
+        return runProblem(facts)
     }
 
     private fun scheduleError(): String? {
@@ -211,8 +199,6 @@ data class JobEditorDraft(
 
     companion object
 }
-
-private fun String.isBlankTrimmed(): Boolean = trimmingWhitespace().isEmpty()
 
 val WEEKDAYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 

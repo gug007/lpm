@@ -141,11 +141,12 @@ struct ProjectMenuHost: ViewModifier {
             .alert(
                 model.git.opError[project.name]?.title ?? "",
                 isPresented: Binding(
-                    get: { isVisible && !git.changes && !showAutoSheet && model.git.opError[project.name] != nil },
+                    get: { isVisible && !git.changes && !git.checks && !showPrSheet && !showAutoSheet
+                        && model.git.opError[project.name] != nil },
                     set: { if !$0 { model.git.opError[project.name] = nil } }
                 )
             ) {
-                Button("OK", role: .cancel) { model.git.opError[project.name] = nil }
+                GitOpErrorButtons(git: model.git, project: project.name)
             } message: {
                 Text(model.git.opError[project.name]?.message ?? "")
             }

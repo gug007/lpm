@@ -22,6 +22,15 @@ interface Output {
 }
 
 const outputs = new Map<string, Map<string, Output>>();
+// When each service's server answers, by "project/service": a while after its
+// start, once its output says it's ready.
+const answersAt = new Map<string, number>();
+const LEAST_BOOT_MS = 1500;
+
+export function serviceAnswers(project: string, service: string): boolean {
+  return Date.now() >= (answersAt.get(`${project}/${service}`) ?? 0);
+}
+
 // Projects whose logs a pane is showing; the others play on unseen.
 const streamed = new Set<string>();
 
@@ -63,6 +72,7 @@ function play(p: Project, svc: SeedService): void {
   const echoed = svc.log[0]?.text.startsWith("$ ");
   const log = echoed ? svc.log : [{ text: `$ ${svc.cmd}`, color: "green" as const, at: 0 }, ...svc.log];
   const onPort = movePortText(p, svc);
+  answersAt.set(`${p.name}/${svc.name}`, Date.now() + Math.max(LEAST_BOOT_MS, ...log.map((l) => l.at)));
   for (const line of log) out.boot.push(setTimeout(() => push(lineText({ ...line, text: onPort(line.text) })), line.at));
   const loop = svc.loop;
   if (!loop) return;
@@ -98,7 +108,7 @@ function profileServices(p: Project, profile: string): string[] {
 }
 
 // The services these need first, ahead of them, as lpm starts a dependsOn chain.
-function withDeps(p: Project, names: string[]): string[] {
+export function withDeps(p: Project, names: string[]): string[] {
   const out: string[] = [];
   const visit = (name: string, path: string[]) => {
     if (out.includes(name) || path.includes(name)) return;

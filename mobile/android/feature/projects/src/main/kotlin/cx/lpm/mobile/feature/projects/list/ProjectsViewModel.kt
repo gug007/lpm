@@ -89,7 +89,7 @@ class ProjectsViewModel @Inject constructor(
     private val icons: LinkIconStore = session.store()
     private val merged: MergedCopiesStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    private val removing = MutableStateFlow<Set<String>>(emptySet())
+    private val removalChecks = RemovalChecks(git, merged, viewModelScope)
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
 
@@ -132,10 +132,8 @@ class ProjectsViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectsUiState())
 
     /** The copies whose Remove is being confirmed: their git status, for the work only they have. */
-    val removals: StateFlow<Map<String, CopyRemovalCheck>> =
-        combine(removing, git.state) { names, g ->
-            names.associateWith { CopyRemovalCheck(g.snapshots[it], checking = it in g.loading) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val removals: StateFlow<Map<String, CopyRemovalCheck>> = removalChecks.checks
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** The merged copies the list offers to remove. */
     val mergedOffer: StateFlow<MergedOffer?> =
@@ -182,6 +180,9 @@ class ProjectsViewModel @Inject constructor(
             now = clock.millis(),
             machines = sections,
             activeMacId = s.activeMacId,
+            macName = s.activeRecord?.displayName,
+            macNoun = view.noun,
+            linkReady = ready,
             archivable = projects.canArchiveAgents,
             finishesPaused = projects.canFinishPausedAgents,
             canPin = projects.canPinProjects,
@@ -203,7 +204,8 @@ class ProjectsViewModel @Inject constructor(
 
                     else -> null
                 },
-                shownCount = 1 + sections.size
+                // Demo Mode is one Mac, whatever that Mac connects to.
+                shownCount = if (s.demoMode) 1 else 1 + sections.size
             ),
             macs = s.macs.map { macChoice(it, s, link, view, extras.shownMachines) },
             demoMode = s.demoMode,
@@ -305,12 +307,15 @@ class ProjectsViewModel @Inject constructor(
         feeds.section(slug)?.let(machines::switchTo)
     }
 
+    /** Press the step a machine's trouble offers. */
+    fun takeStep(slug: String) = feeds.take(slug)
+
     /**
      * Open a machine's project, or one of its terminals, in a session of its own while
      * this Mac stays connected; null when it can't be opened from here.
      */
     fun visit(slug: String, project: String, terminal: String? = null): MachineVisit? {
-        val section = feeds.section(slug) ?: return null
+        val section = feeds.section(slug)?.takeIf { it.canOpen } ?: return null
         return session.beginVisit(section.machine, section.record, project, terminal)
     }
 
@@ -341,16 +346,11 @@ class ProjectsViewModel @Inject constructor(
 
     /** Remove was asked for: read each copy's git status for what only it holds. */
     fun checkRemoval(copies: List<Project>) {
-        removing.value = copies.map { it.name }.toSet()
-        copies.forEach {
-            git.load(it.name)
-            projects.loadCopyScripts(it)
-        }
+        removalChecks.start(copies.map { it.name })
+        copies.forEach(projects::loadCopyScripts)
     }
 
-    fun endRemovalCheck() {
-        removing.value = emptySet()
-    }
+    fun endRemovalCheck() = removalChecks.end()
 
     fun askMergedCopies() = merged.ask()
 

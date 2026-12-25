@@ -125,6 +125,16 @@ internal fun FileNoteRow(note: FileNote, onRetry: () -> Unit, modifier: Modifier
     }
 }
 
+/** [FileNoteRow] where the note stands in for one file's diff. */
+@Composable
+internal fun DiffNoteRow(note: FileNote, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    if (note is FileNote.Failed) {
+        DiffLoadFailed(note.message, onRetry, modifier)
+    } else {
+        FileNoteRow(note, onRetry, modifier)
+    }
+}
+
 /** "↓ Show all N lines" under a file cut at the soft cap. */
 @Composable
 internal fun ShowAllRow(

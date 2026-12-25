@@ -41,9 +41,11 @@ class MachinesMenuViewModel @Inject constructor(private val session: MacSession)
             macName = s.activeRecord?.displayName,
             pending = imports.rows(s.macs),
             pairDirectly = sections.filter {
-                it.pending == MachineImportStatus.Removed ||
-                    it.pending == MachineImportStatus.Revoked ||
-                    it.pending is MachineImportStatus.Failed
+                !it.isAway && (
+                    it.pending == MachineImportStatus.Removed ||
+                        it.pending == MachineImportStatus.Revoked ||
+                        it.pending is MachineImportStatus.Failed
+                    )
             }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MachinesMenuUiState())

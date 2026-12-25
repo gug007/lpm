@@ -291,7 +291,13 @@ internal fun Context.macNoticeNotification(
     notice.title,
     notice.body,
     when (notice.target) {
-        PushMacNotice.KEEP_AWAKE -> KEEP_AWAKE_CHANNEL
+        // A mail account that stopped is sent under the switch for automation errors.
+        PushMacNotice.KEEP_AWAKE ->
+            if (notice.key.startsWith("mail:")) {
+                PushKind.AutomationError.channelId
+            } else {
+                KEEP_AWAKE_CHANNEL
+            }
 
         PushMacNotice.CI -> CI_CHANNEL
 

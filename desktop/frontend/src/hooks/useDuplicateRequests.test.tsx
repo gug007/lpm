@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DuplicateDraft } from "../duplicateDraft";
 import { useDuplicateRequest } from "../store/duplicateRequest";
 import { useDuplicateRequests } from "./useDuplicateRequests";
 
@@ -32,6 +33,13 @@ describe("useDuplicateRequests", () => {
     expect(open).not.toHaveBeenCalled();
     expect(useDuplicateRequest.getState().request).toBeNull();
     act(() => vi.runAllTimers());
-    expect(open).toHaveBeenCalledExactlyOnceWith("web", "worktree");
+    expect(open).toHaveBeenCalledExactlyOnceWith("web", "worktree", undefined);
+  });
+
+  it("hands back the dialog of a request that made nothing", () => {
+    const draft = { count: 3 } as DuplicateDraft;
+    act(() => useDuplicateRequest.getState().ask("web", "copy", draft));
+    act(() => vi.runAllTimers());
+    expect(open).toHaveBeenCalledExactlyOnceWith("web", "copy", draft);
   });
 });

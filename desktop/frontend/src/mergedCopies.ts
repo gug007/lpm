@@ -12,7 +12,8 @@ export async function readMergedCopy(root: string): Promise<MergedCopy | null> {
     const pr = (await BranchPullRequest(root)) as PullRequestInfo | null;
     if (pr?.state !== "MERGED" || !pr.headMerged) return null;
     const files = (await GitChangedFiles(root)) as unknown[] | null;
-    const clean = (files ?? []).length === 0 && !(await loadOnlyHere(root))?.offHead;
+    const onlyHere = await loadOnlyHere(root);
+    const clean = (files ?? []).length === 0 && !onlyHere?.offHead && !onlyHere?.stashes;
     return { number: pr.number, title: pr.title, clean };
   } catch {
     return null;

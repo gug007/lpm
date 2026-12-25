@@ -175,7 +175,7 @@ private val demoNotes = listOf(
     ),
     note(
         "line",
-        "Disable the button while the payment intent is being created, or a double tap charges twice.",
+        DEMO_DOUBLE_TAP,
         "",
         "components/CheckoutForm.tsx",
         42,
@@ -221,7 +221,7 @@ private val DEMO_REVIEW_PROMPT = """
 
     Discussion:
     - samlee commented: A couple of things before this goes in.
-    - samlee on components/CheckoutForm.tsx:42: Disable the button while the payment intent is being created, or a double tap charges twice.
+    - samlee on components/CheckoutForm.tsx:42: $DEMO_DOUBLE_TAP
     - samlee on lib/payments.ts:18: This swallows the error. Return it so the form can show it.
     - priyan: Can the old one-page flow stay behind a flag for a week?
     - samlee approved

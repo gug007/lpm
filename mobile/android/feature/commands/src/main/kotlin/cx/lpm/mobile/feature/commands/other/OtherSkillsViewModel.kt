@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.model.OtherSpot
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.next
 import cx.lpm.mobile.feature.commands.CommandsWatch
+import cx.lpm.mobile.feature.commands.ui.SkillsReading
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -40,6 +41,8 @@ class OtherSkillsViewModel @AssistedInject constructor(
 ) : ViewModel() {
     internal val watch = CommandsWatch(sessions, session, project)
 
+    val reading: StateFlow<SkillsReading> = watch.reading(viewModelScope)
+
     val list: StateFlow<LpmCommandList> = sessions.session(session)
         .flatMapLatest { s ->
             s?.store<LpmCommandsStore>()?.state?.map { state ->
@@ -66,6 +69,10 @@ class OtherSkillsViewModel @AssistedInject constructor(
     /** A global one can be shared with the person's other computers and updated. */
     val canShare: Boolean
         get() = scope == CommandScope.Global && watch.store?.skillUpdatesAvailable == true
+
+    fun retry() {
+        watch.store?.load(project)
+    }
 
     fun dismissError() {
         mutableError.value = null

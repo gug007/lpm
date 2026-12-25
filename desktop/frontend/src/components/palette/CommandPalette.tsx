@@ -8,6 +8,7 @@ import { PALETTE_CHORD } from "../../palette/chord";
 import type { Scored } from "../../palette/match";
 import { flatRows, searchPalette, type PaletteGroup } from "../../palette/search";
 import { chatItems } from "../../palette/sources/chats";
+import type { Machines } from "../../palette/sources/where";
 import { KIND_TITLES, nextScope, scopeDef, type PaletteItem, type PaletteScope } from "../../palette/types";
 import { usePaletteChats } from "../../palette/usePaletteChats";
 import { usePalette } from "../../store/palette";
@@ -38,12 +39,12 @@ function chatSearchRow(query: string, toChats: () => void): PaletteGroup {
   };
 }
 
-export function CommandPalette({ onClose }: { onClose: () => void }) {
+export function CommandPalette({ machines, onClose }: { machines: Machines; onClose: () => void }) {
   const scope = usePalette((s) => s.scope);
   const setScope = usePalette((s) => s.setScope);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const { items, projects } = usePaletteItems();
+  const { items, projects } = usePaletteItems(machines);
   const inChats = scope === "chats";
   const chats = usePaletteChats(projects, query, inChats);
 
@@ -57,7 +58,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const groups = useMemo(() => {
     if (inChats) {
-      const rows = chatItems(chats.hits, projects, query, chatActs).map(asRow);
+      const rows = chatItems(chats.hits, projects, query, chatActs, machines).map(asRow);
       return rows.length ? [{ kind: "chat" as const, title: KIND_TITLES.chat, rows }] : [];
     }
     const found = searchPalette(items, query, scope);
@@ -65,7 +66,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       found.push(chatSearchRow(query, () => pickScope("chats")));
     }
     return found;
-  }, [inChats, chats.hits, projects, query, items, scope, pickScope]);
+  }, [inChats, chats.hits, projects, query, items, scope, pickScope, machines]);
   const rows = useMemo(() => flatRows(groups), [groups]);
   const at = Math.min(index, rows.length - 1);
   const current = at >= 0 ? rows[at] : undefined;

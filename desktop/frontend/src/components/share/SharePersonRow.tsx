@@ -2,7 +2,7 @@ import { Globe, Keyboard, Laptop, X } from "lucide-react";
 import { Switch } from "../ui/Switch";
 import { Tooltip } from "../ui/Tooltip";
 import { PersonAvatar } from "./PersonAvatar";
-import { viaName, type ShareGuest } from "../../store/tabShares";
+import type { ShareGuest } from "../../store/tabShares";
 
 export function SharePersonRow({
   guest,
@@ -38,7 +38,7 @@ export function SharePersonRow({
           <div className="mt-px flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
             <Source size={11} className="shrink-0" />
             <span className="truncate">
-              From {viaName(guest.via)} · {status}
+              {status} · {guest.via === "browser" ? "browser" : "lpm"}
             </span>
           </div>
         </div>
@@ -81,9 +81,10 @@ export function SharePersonRow({
             type="button"
             onClick={() => onSetCanType(true)}
             disabled={busy}
+            aria-label={`Let ${guest.name} type`}
             className="rounded-md bg-[var(--text-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            Let {guest.name} type
+            Allow
           </button>
         </div>
       )}

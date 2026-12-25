@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="back">Back</string>
     <string name="try_again">Try Again</string>
 
@@ -13,7 +13,7 @@
     <string name="stats_input">Input</string>
     <string name="stats_output">Output</string>
     <string name="stats_sessions">Sessions</string>
-    <string name="stats_cost">≈ %1$s</string>
+    <string name="stats_cost">≈ %1$s API cost</string>
     <string name="stats_so_far_today">so far today</string>
     <string name="stats_peak">Peak %1$s on %2$s</string>
     <string name="stats_from_cache">%1$s read from cache</string>
@@ -70,8 +70,27 @@
         <item quantity="one">%1$d computer</item>
         <item quantity="other">%1$d computers</item>
     </plurals>
-    <string name="stats_empty_title">No local agent usage found</string>
-    <string name="stats_empty_text">lpm reads token usage from Claude Code and Codex session histories. Usage appears here after an agent runs inside a local project.</string>
+    <string name="stats_models_title">Models</string>
+    <string name="stats_models_name">%1$s, %2$s</string>
+    <string name="stats_models_no_price">No known price</string>
+    <string name="stats_models_all" tools:ignore="PluralsCandidate">Show all (%1$d)</string>
+    <string name="stats_models_less">Show less</string>
+    <string name="stats_empty_title">No local agent usage yet</string>
+    <string name="stats_empty_never_title">No agent usage yet</string>
+    <string name="stats_empty_text">lpm reads token counts from Claude Code and Codex session histories. Usage shows up here after an agent runs %1$s.</string>
+    <string name="stats_empty_one_local">in one of your local projects</string>
+    <string name="stats_empty_today">No agent usage today</string>
+    <string name="stats_empty_days" tools:ignore="PluralsCandidate">No agent usage in the last %1$d days</string>
+    <string name="stats_empty_since">Claude Code and Codex haven\'t run %1$s since %2$s.</string>
+    <string name="stats_empty_midnight">midnight</string>
+    <string name="stats_empty_earlier">%1$s Earlier days are still here.</string>
+    <string name="stats_empty_see_days" tools:ignore="PluralsCandidate">See the last %1$d days</string>
+    <string name="stats_empty_see_all">See all time</string>
+    <string name="stats_empty_local_projects">in your local projects</string>
+    <string name="stats_empty_projects_on">in your projects on %1$s</string>
+    <string name="stats_empty_projects_at">in the projects on %1$s</string>
+    <string name="stats_empty_some_of">%1$d of your %2$s</string>
+    <string name="stats_empty_that_computer">that computer</string>
     <string name="stats_error_title">Couldn\'t load stats</string>
     <string name="stats_weekly_recap">Weekly recap</string>
 
@@ -145,6 +164,8 @@
     <string name="rows_hint_hide">Hides the details</string>
     <string name="rows_hint_show">Shows both windows</string>
     <string name="rows_value">%1$s of the %2$s window used, resets in %3$s</string>
+    <string name="rows_value_no_reset">%1$s of the %2$s window used</string>
+    <string name="rows_back_in">back in %1$s</string>
     <string name="rows_value_lane">%1$s; %2$s</string>
     <string name="rows_switch_to">Switch to %1$s</string>
     <string name="rows_always_use">Always use %1$s</string>

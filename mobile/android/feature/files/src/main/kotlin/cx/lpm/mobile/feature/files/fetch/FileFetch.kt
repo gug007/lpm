@@ -54,7 +54,9 @@ class FileFetch internal constructor(
          */
         val projectPath: String? = null,
         /** The file's absolute path as the Mac resolved it; null until the file arrives. */
-        val absolutePath: String? = null
+        val absolutePath: String? = null,
+        /** The Mac has no such file, or no such version of it. */
+        val missing: Boolean = false
     )
 
     private val mutable = MutableStateFlow(State(candidates.firstOrNull().orEmpty()))
@@ -70,9 +72,7 @@ class FileFetch internal constructor(
     internal var mtime = 0L
         private set
 
-    /** The Mac has no such file, or no such version of it. */
-    internal var missing = false
-        private set
+    internal val missing: Boolean get() = mutable.value.missing
     private var kind = FilePreviewKind.Document
     private var nextOffset = 0L
 
@@ -132,8 +132,7 @@ class FileFetch internal constructor(
             if (chunk.missing && total == null && next < candidates.size) {
                 restart(candidates[next])
             } else {
-                missing = chunk.missing
-                fail(error)
+                fail(error, missing = chunk.missing)
             }
             return
         }
@@ -160,7 +159,6 @@ class FileFetch internal constructor(
         close()
         token = router.newToken()
         mutable.value = State(path)
-        missing = false
         nextOffset = 0
         stalls = 0
         start()
@@ -219,10 +217,10 @@ class FileFetch internal constructor(
         }
     }
 
-    private fun fail(message: String) {
+    private fun fail(message: String, missing: Boolean = false) {
         close()
         val failed = Phase.Failed(message)
-        mutable.update { it.copy(phase = failed) }
+        mutable.update { it.copy(phase = failed, missing = missing) }
         onDone?.invoke(failed)
     }
 

@@ -79,6 +79,9 @@ class AutomationTest {
         assertEquals("storefront\nnightly-tests", job.key)
         assertEquals("", job.lastNote)
         assertNull(job.lastDurationSecs)
+        assertNull(job.lastVerified)
+        assertEquals("", job.lastVerifyCommand)
+        assertEquals(emptyList<String>(), job.archivedTargets)
     }
 
     @Test
@@ -87,12 +90,17 @@ class AutomationTest {
             obj(
                 """
                 {"id": "nightly-tests", "valid": true, "lastResult": "error",
-                 "lastNote": "The check couldn't run: npm not found", "lastDurationSecs": 270}
+                 "lastNote": "The check couldn't run: npm not found", "lastDurationSecs": 270,
+                 "lastVerified": false, "lastVerifyCommand": "npm test",
+                 "targets": ["web", "api"], "archivedTargets": ["api"]}
                 """
             )
         )
         assertEquals("The check couldn't run: npm not found", job.lastNote)
         assertEquals(270, job.lastDurationSecs)
+        assertEquals(false, job.lastVerified)
+        assertEquals("npm test", job.lastVerifyCommand)
+        assertEquals(listOf("api"), job.archivedTargets)
         val cleared = AutomationJob.parse(
             obj("""{"id": "a", "lastNote": null, "lastDurationSecs": null}""")
         )

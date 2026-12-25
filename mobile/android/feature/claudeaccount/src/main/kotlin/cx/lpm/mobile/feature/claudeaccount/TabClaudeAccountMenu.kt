@@ -101,10 +101,11 @@ fun ColumnScope.TabClaudeAccountChoices(
     ContextMenuSectionHeader(stringResource(heading))
     accounts.accounts.forEach { a ->
         val current = a.id == term.claudeAccount
-        Choice(
+        AccountChoice(
             title = a.label,
             subtitle = accounts.detail(a, state.usage[a.id]),
             on = current,
+            limit = state.limits[a.id],
             enabled = a.signedIn || current,
             onClick = { onPick(a) }
         )

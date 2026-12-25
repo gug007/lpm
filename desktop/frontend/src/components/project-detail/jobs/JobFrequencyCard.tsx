@@ -6,6 +6,8 @@ import { MonthlyRows } from "./MonthlyRows";
 import { IntervalRows } from "./IntervalRows";
 import { TimeOfDayRows } from "./TimeOfDayRows";
 import { NextRunsPreview } from "./NextRunsPreview";
+import { HostClockLine } from "./HostClockLine";
+import { THIS_COMPUTER, type JobComputer } from "./useJobComputer";
 import { CronScheduleEditor } from "./cron/CronScheduleEditor";
 import { EventScheduleRows } from "./EventScheduleRows";
 import type { CronAIContext } from "./cron/CronDescribeBox";
@@ -42,6 +44,7 @@ export function JobFrequencyCard({
   problem,
   ai,
   event,
+  computer = THIS_COMPUTER,
   saved,
 }: {
   draft: JobDraft;
@@ -51,6 +54,8 @@ export function JobFrequencyCard({
   // The one project the job runs in, the paired computer it lives on, and
   // whether its runs can work in a copy, for the event's pickers.
   event: { project?: string; host?: string; canDuplicate: boolean };
+  // The computer that runs the job, by whose clock its times are.
+  computer?: JobComputer;
   /** The job being edited, as saved. */
   saved?: JobInfo;
 }) {
@@ -99,7 +104,7 @@ export function JobFrequencyCard({
     return (
       <div>
         <GroupLabel aside={kindToggle}>When</GroupLabel>
-        <EventScheduleRows draft={draft} patch={patch} problem={problem} {...event} />
+        <EventScheduleRows draft={draft} patch={patch} problem={problem} computer={computer} {...event} />
       </div>
     );
   }
@@ -112,6 +117,8 @@ export function JobFrequencyCard({
           value={draft.cron}
           onChange={(cron) => patch({ cron })}
           ai={ai}
+          clock={computer.clock}
+          note={<HostClockLine draft={draft} clock={computer.clock} saved={saved} />}
         />
       </div>
     );
@@ -174,7 +181,10 @@ export function JobFrequencyCard({
           {problem}
         </p>
       )}
-      {repeat !== "manual" && <NextRunsPreview draft={draft} saved={saved} />}
+      <HostClockLine draft={draft} clock={computer.clock} saved={saved} />
+      {repeat !== "manual" && (
+        <NextRunsPreview draft={draft} saved={saved} otherZone={computer.clock?.zone} />
+      )}
     </div>
   );
 }

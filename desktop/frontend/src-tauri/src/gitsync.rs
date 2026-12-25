@@ -7,15 +7,18 @@
 // in step, so the last thing this does on success is record the follow.
 //
 // Nothing is left half-made: a setup that fails at any point removes the folder
-// and the project it created.
-use crate::gitbring::{self, Done, Follow, Request};
+// and the project it created. One that lpm quit in the middle of is finished the
+// next time it runs, and until then its record says it isn't whole.
+use crate::gitbring::{self, Done, Follow, Request, Source};
 use crate::gitbringrun::progress;
+use crate::gitfirstsync::{self as firstsync, Claim};
 use crate::gitfollowstore::{self as store, Follow as FollowRecord};
+use crate::gitsyncend::{folder_name, report};
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use std::path::{Path, PathBuf};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 /// Tried in order when this Mac has no projects to take a hint from.
 const FALLBACK_PARENTS: [&str; 2] = ["Projects", "Developer"];
@@ -25,15 +28,15 @@ const SYNC_SUFFIX: &str = "sync";
 /// Begin syncing a paired Mac's project here. Everything cheap enough to fail
 /// fast is checked before returning, so the UI gets a real error rather than an
 /// event; the transfer itself runs on a thread and reports through
-/// `sync-progress`, ending in one `sync-done`, both carrying `id`.
+/// `sync-progress`, ending in one `sync-done`. Asked for one that is already under
+/// way, it answers with that run, and how far it is.
 #[tauri::command(async)]
 pub fn sync_project_start(
     app: AppHandle,
-    id: String,
     slug: String,
     source_root: String,
     remote_name: String,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let source_root = gitbring::unmark(source_root.trim()).to_string();
     let remote_name = gitbring::unmark(remote_name.trim()).to_string();
     if source_root.is_empty() {
@@ -41,13 +44,28 @@ pub fn sync_project_start(
             "the other {MACHINE} did not report a project folder"
         ));
     }
+    let claim = match firstsync::claim(&slug, &source_root) {
+        Ok(claim) => claim,
+        Err(running) => {
+            if let Some(step) = firstsync::last_step(&running) {
+                progress(&app, &running, &step.phase, step.received, step.total);
+            }
+            return Ok(running);
+        }
+    };
+    let id = claim.id.clone();
     let hub = app.state::<PeerClientHub>().inner().clone();
+    let existing = store::load()
+        .into_iter()
+        .find(|f| f.slug == slug && f.source_root == source_root);
+    if let Some(unfinished) = existing.as_ref().filter(|f| f.never_synced()) {
+        store::update(&unfinished.project, |f| f.clear_pause())?;
+        finish(app, hub, unfinished.clone(), claim);
+        return Ok(id);
+    }
     hub.require_git_bring(&slug)?;
     hub.require_git_follow(&slug)?;
-    if let Some(existing) = store::load()
-        .into_iter()
-        .find(|f| f.slug == slug && f.source_root == source_root)
-    {
+    if let Some(existing) = existing {
         return Err(format!(
             "already syncing to {} — stop that first to start again",
             existing.project
@@ -55,70 +73,111 @@ pub fn sync_project_start(
     }
 
     let (project, root) = plan_local_copy(&remote_name)?;
+    claim.set_project(&project);
     make_folder(&root)?;
-    let thread_app = app.clone();
     std::thread::spawn(move || {
         let plan = SetUp {
             slug: &slug,
             source_root: &source_root,
-            remote_name: &remote_name,
             project: &project,
             root: &root,
-            id: &id,
+            id: &claim.id,
         };
-        let outcome = set_up(&thread_app, &hub, &plan);
-        gitbring::forget_cancel(&id);
-        let done = match outcome {
-            Ok(done) => done,
-            Err(error) => {
-                discard_partial(&project, &root);
-                Done {
-                    id,
-                    ok: false,
-                    // A transfer the user stopped is not a failure to report back.
-                    error: Some(error).filter(|e| !gitbring::was_cancelled(e)),
-                    ..Default::default()
-                }
-            }
+        let outcome = set_up(&app, &hub, &plan, &remote_name);
+        let source = Source {
+            slug: slug.clone(),
+            source_root: source_root.clone(),
+            remote_name: remote_name.clone(),
         };
-        let _ = thread_app.emit("sync-done", done);
-        let _ = thread_app.emit("projects-changed", ());
+        report(&app, claim, &project, Some(&root), source, false, outcome);
         // Whether it landed or was undone, what this Mac follows just changed.
-        crate::gitfollow::follows_changed(&thread_app);
+        crate::gitfollow::follows_changed(&app);
     });
-    Ok(())
+    Ok(id)
 }
 
 #[tauri::command(async)]
 pub fn sync_project_cancel(id: String) -> Result<(), String> {
     gitbring::cancel(&id);
+    firstsync::wake();
     Ok(())
+}
+
+/// Go on with a first sync that lpm quit in the middle of, or that stopped on
+/// something the user has since dealt with. Nothing when it is already running.
+pub(crate) fn finish_first_sync(app: &AppHandle, hub: &PeerClientHub, follow: &FollowRecord) {
+    if let Ok(claim) = firstsync::claim(&follow.slug, &follow.source_root) {
+        finish(app.clone(), hub.clone(), follow.clone(), claim);
+    }
+}
+
+fn finish(app: AppHandle, hub: PeerClientHub, follow: FollowRecord, claim: Claim) {
+    claim.set_project(&follow.project);
+    std::thread::spawn(move || {
+        let root = gitbring::local_root(&follow.project).map(PathBuf::from);
+        let outcome = root.as_ref().map_err(String::clone).and_then(|root| {
+            let _lock = lock(&follow.project)?;
+            let plan = SetUp {
+                slug: &follow.slug,
+                source_root: &follow.source_root,
+                project: &follow.project,
+                root,
+                id: &claim.id,
+            };
+            let twin = crate::config::peek_parent(&follow.project);
+            bring_over(&app, &hub, &plan, twin)
+        });
+        let root = root.ok();
+        let source = Source {
+            slug: follow.slug.clone(),
+            remote_name: folder_name(&follow.source_root).to_string(),
+            source_root: follow.source_root.clone(),
+        };
+        report(
+            &app,
+            claim,
+            &follow.project,
+            root.as_deref(),
+            source,
+            true,
+            outcome,
+        );
+        // Not a nudge: one that failed would be started again at once.
+        crate::gitfollow::announce(&app);
+    });
 }
 
 struct SetUp<'a> {
     slug: &'a str,
     source_root: &'a str,
-    /// The project's name on the other Mac, which names the local twin to look for.
-    remote_name: &'a str,
     project: &'a str,
     root: &'a Path,
     id: &'a str,
 }
 
-fn set_up(app: &AppHandle, hub: &PeerClientHub, plan: &SetUp) -> Result<Done, String> {
-    let (project, root, id) = (plan.project, plan.root, plan.id);
-    progress(app, id, "creating", 0, 0);
+fn lock(project: &str) -> Result<gitbring::LandingLock, String> {
+    gitbring::lock_landing(project).ok_or_else(|| format!("{project} is already receiving changes"))
+}
+
+/// `remote_name` is the project's name on the other Mac, which names the local
+/// twin to look for.
+fn set_up(
+    app: &AppHandle,
+    hub: &PeerClientHub,
+    plan: &SetUp,
+    remote_name: &str,
+) -> Result<Done, String> {
+    let (project, root) = (plan.project, plan.root);
+    progress(app, plan.id, "creating", 0, 0);
     init_repo(root)?;
-    let twin = local_twin(plan.remote_name);
+    let twin = local_twin(remote_name);
     crate::projects_crud::register_synced_project(
         project,
         &root.to_string_lossy(),
         twin.as_deref(),
     )?;
-    // Claimed for the same reason every other transfer claims it, and before the
-    // follow record exists so the scheduler cannot race this first run.
-    let _lock = gitbring::lock_landing(project)
-        .ok_or_else(|| format!("{project} is already receiving changes"))?;
+    // Claimed for the same reason every other transfer claims it.
+    let _lock = lock(project)?;
     // Recorded before a single byte moves. The record is what says this folder
     // belongs to the other Mac, so writing it only on success leaves the copy
     // looking like a project of its own for the whole of a first sync — which for a
@@ -131,24 +190,51 @@ fn set_up(app: &AppHandle, hub: &PeerClientHub, plan: &SetUp) -> Result<Done, St
         plan.source_root.to_string(),
     ))?;
     crate::gitfollow::follows_changed(app);
+    bring_over(app, hub, plan, twin)
+}
 
-    let req = Request {
-        source_slug: plan.slug.to_string(),
-        source_root: plan.source_root.to_string(),
-        project: project.to_string(),
-        follow: Some(Follow {
-            previous_head: None,
-        }),
+/// The transfer and what follows it, for a folder that is there and recorded.
+fn bring_over(
+    app: &AppHandle,
+    hub: &PeerClientHub,
+    plan: &SetUp,
+    twin: Option<String>,
+) -> Result<Done, String> {
+    let id = plan.id;
+    let root = plan.root.to_string_lossy().to_string();
+    let transfer = || {
+        let req = Request {
+            source_slug: plan.slug.to_string(),
+            source_root: plan.source_root.to_string(),
+            project: plan.project.to_string(),
+            follow: Some(Follow {
+                previous_head: landed_head(&root, plan.slug),
+            }),
+        };
+        crate::gitbringrun::run(app, hub, &req, id, &root, |_| {})
     };
-    let root_str = root.to_string_lossy().to_string();
-    let mut done = crate::gitbringrun::run(app, hub, &req, id, &root_str)?;
-    if let Some(twin) = &twin {
+    let mut done = firstsync::see_through(
+        id,
+        || hub.require_git_follow(plan.slug),
+        || progress(app, id, "waiting", 0, 0),
+        transfer,
+    )?;
+    if let Some(twin) = twin {
         progress(app, id, "seeding", 0, 0);
-        done.seeded = seed_from_twin(twin, root);
-        done.twin = Some(twin.clone());
+        done.seeded = seed_from_twin(&twin, plan.root, id);
+        done.twin = Some(twin);
     }
-    start_following(project, &root_str, &done)?;
+    gitbring::check_cancelled(id)?;
+    start_following(plan.project, &root, &done)?;
     Ok(done)
+}
+
+/// Where an earlier go at this first sync left the branch, when it got that far.
+/// It is that go's to move on, and the commits on it nobody's own.
+fn landed_head(root: &str, slug: &str) -> Option<String> {
+    let head = crate::gitworkstate::head_sha(root).ok()?;
+    let landed = crate::gitkept::landed_commits(root, slug);
+    landed.contains(&head).then_some(head)
 }
 
 /// A local project of the same name: the folder this one is a copy of, holding the
@@ -169,13 +255,16 @@ fn local_twin(remote_name: &str) -> Option<String> {
 /// folder cannot be run. Build caches are left behind, matching what duplicating a
 /// project does. Best effort throughout: a folder that ends up needing `install` is
 /// still a working mirror, so nothing here fails the sync.
-fn seed_from_twin(twin: &str, root: &Path) -> u64 {
+fn seed_from_twin(twin: &str, root: &Path, id: &str) -> u64 {
     let Ok((twin_root, false)) = crate::config::project_root(twin) else {
         return 0;
     };
     let twin_root = Path::new(&twin_root);
     let mut seeded = 0;
     for name in seedable(twin_root, root) {
+        if gitbring::check_cancelled(id).is_err() {
+            break;
+        }
         let (from, to) = (twin_root.join(&name), root.join(&name));
         if crate::projects_crud::clone_entry(&from, &to, (twin_root, root)).is_ok() {
             seeded += 1;
@@ -263,6 +352,7 @@ fn start_following(project: &str, root: &str, done: &Done) -> Result<(), String>
         f.last_branch = branch;
         f.files = files;
         f.last_synced_at = crate::status::now_millis();
+        f.last_error = None;
     })
 }
 
@@ -277,14 +367,6 @@ fn init_repo(root: &Path) -> Result<(), String> {
     crate::git::git_out(&root.to_string_lossy(), &["init", "-q"])
         .map(|_| ())
         .map_err(|e| format!("could not create the folder's repository: {e}"))
-}
-
-/// Undo a failed setup. Only ever called for a folder this run created and never
-/// once it has synced, so there is nothing of the user's to lose.
-fn discard_partial(project: &str, root: &Path) {
-    let _ = store::remove(project);
-    let _ = crate::projects_crud::forget_project_config(project);
-    let _ = std::fs::remove_dir_all(root);
 }
 
 /// Where a new synced copy goes: a free name based on the other Mac's, in the
@@ -367,6 +449,10 @@ fn free_name(base: &str, parent: &Path, taken: impl Fn(&str) -> bool) -> Result<
         "too many folders here are already synced from {base}"
     ))
 }
+
+#[cfg(test)]
+#[path = "gitsync_unfinished_tests.rs"]
+mod unfinished_tests;
 
 #[cfg(test)]
 mod tests {

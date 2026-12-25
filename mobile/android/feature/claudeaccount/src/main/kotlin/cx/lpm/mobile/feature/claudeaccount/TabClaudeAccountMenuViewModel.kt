@@ -10,10 +10,12 @@ import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.accountLimits
 import cx.lpm.mobile.core.model.claudeUsageLine
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -34,6 +36,8 @@ data class TabClaudeAccountMenuUiState(
     val accounts: ClaudeAccounts? = null,
     /** Each account's "5h 72% · 7d 41%", for those with a current reading. */
     val usage: Map<String, String> = emptyMap(),
+    /** The limit an account has reached or is close to. */
+    val limits: Map<String, AccountLimit> = emptyMap(),
     /** The Mac moves tabs between accounts (`tabAccount`). */
     val canSwitch: Boolean = false
 )
@@ -79,6 +83,7 @@ class TabClaudeAccountMenuViewModel @AssistedInject constructor(
             usage = accounts?.accounts.orEmpty().mapNotNull { a ->
                 claudeUsageLine(usage.snapshot, a.id, now)?.let { a.id to it }
             }.toMap(),
+            limits = accountLimits(usage.snapshot, "claude", accounts?.accounts.orEmpty(), now),
             canSwitch = s.store<TerminalsStore>().canSwitchTabAccounts
         )
     }

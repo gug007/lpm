@@ -3,7 +3,9 @@ import type { ProjectInfo } from "../types";
 import { queryTokens, scoreItem, titleParts } from "./match";
 import { flatRows, searchPalette } from "./search";
 import { projectItems } from "./sources/projects";
+import { actionItems } from "./sources/actions";
 import { serviceItems } from "./sources/services";
+import { tabItems } from "./sources/tabs";
 import type { PaletteItem } from "./types";
 
 const noop = { label: "Open", run: () => {} };
@@ -102,6 +104,50 @@ describe("projectItems", () => {
     expect(copy.alt?.label).toBe("Stop");
     copy.alt?.run();
     expect(toggle).toHaveBeenCalledWith("web-2");
+  });
+});
+
+describe("a project on another computer", () => {
+  const machines = { aaaaaaaa: "Mac Studio" };
+  const over = {
+    running: true,
+    services: [{ name: "web", cmd: "pnpm dev", port: 0 }],
+    allServices: [{ name: "web", cmd: "pnpm dev", port: 0 }],
+    actions: [{ name: "test", label: "Run Tests", cmd: "pnpm test" }],
+    statusEntries: [{ key: "claude_code_a", value: "Running", priority: 0, timestamp: 0, paneID: "t1" }],
+  } as unknown as Partial<ProjectInfo>;
+  const projects = [project("saas-app", over), project("peer-aaaaaaaa-saas-app", { ...over, label: "saas-app" })];
+  const acts = { open: vi.fn(), toggle: vi.fn() };
+  const service = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn() };
+
+  it("says which one, in every kind of row", () => {
+    expect(projectItems(projects, null, [], acts, machines).map((r) => r.detail)).toEqual([undefined, "on Mac Studio"]);
+    expect(serviceItems(projects, null, service, machines).map((r) => `${r.title}: ${r.detail}`)).toEqual([
+      "web: saas-app",
+      "Stop web: saas-app",
+      "web: saas-app on Mac Studio",
+      "Stop web: saas-app on Mac Studio",
+    ]);
+    expect(actionItems(projects, null, { run: vi.fn() }, machines).map((r) => r.detail)).toEqual([
+      "saas-app",
+      "saas-app on Mac Studio",
+    ]);
+    const tabs = tabItems(
+      { projects, targets: {}, titles: {}, global: { key: "terminals", entries: [] }, now: 0, machines },
+      { reveal: vi.fn(), openProject: vi.fn() },
+    );
+    expect(tabs.map((r) => r.detail)).toEqual(["saas-app", "saas-app on Mac Studio"]);
+  });
+
+  it("is found by the computer's name, with the title's match still marked", () => {
+    const rows = projectItems(projects, null, [], acts, machines);
+    const found = flatRows(searchPalette(rows, "saas studio", "all"));
+    expect(found.map((r) => r.item.id)).toEqual(["project:peer-aaaaaaaa-saas-app"]);
+    expect(titleParts(found[0].item.title, found[0].ranges).some((part) => part.match && part.text === "saas")).toBe(true);
+  });
+
+  it("names one of a computer no longer known plainly", () => {
+    expect(projectItems(projects, null, [], acts)[1].detail).toMatch(/^on another /);
   });
 });
 

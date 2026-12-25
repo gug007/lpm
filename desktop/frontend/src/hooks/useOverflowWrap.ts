@@ -7,13 +7,18 @@ import { type DependencyList, useCallback, useEffect, useLayoutEffect, useRef, u
 // While paused (a drag is moving buttons between rows), changes are only
 // noted and measured once the pause ends: flipping `wrapped` mid-drag would
 // move the actions to another parent and remount every sortable in them.
-export function useOverflowWrap(deps: DependencyList, paused = false) {
+//
+// `slack` is added to the measured overflow: more for what the row should keep
+// room for, less for what comes and goes and must not wrap it.
+export function useOverflowWrap(deps: DependencyList, paused = false, slack?: (row: HTMLElement) => number) {
   const rowRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const inlineMinWidthRef = useRef(0);
   const pendingMeasureRef = useRef(false);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  const slackRef = useRef(slack);
+  slackRef.current = slack;
   const staleRef = useRef(false);
   const [wrapped, setWrapped] = useState(false);
 
@@ -30,7 +35,7 @@ export function useOverflowWrap(deps: DependencyList, paused = false) {
       // scrollWidth only reports end-side overflow; with justify-end the
       // overflow lands on the start side, so measure child rects directly.
       const innerRect = inner.getBoundingClientRect();
-      let minLeft = innerRect.left;
+      let minLeft = innerRect.right;
       let maxRight = innerRect.right;
       for (let i = 0; i < inner.children.length; i++) {
         const r = inner.children[i].getBoundingClientRect();
@@ -38,7 +43,7 @@ export function useOverflowWrap(deps: DependencyList, paused = false) {
         if (r.left < minLeft) minLeft = r.left;
         if (r.right > maxRight) maxRight = r.right;
       }
-      const overflow = Math.max(0, maxRight - minLeft - innerRect.width);
+      const overflow = Math.max(0, maxRight - minLeft - innerRect.width + (slackRef.current?.(row) ?? 0));
       if (overflow === 0) return false;
       inlineMinWidthRef.current = row.clientWidth + overflow;
       return true;

@@ -6,7 +6,9 @@
 import { WEEKDAYS, type JobInfo, type JobSchedule, type Weekday } from "./jobsFormat";
 import { dateRuleMatches, hasDateRule } from "./jobsScheduleRules";
 import { cronRunsBetween, parseCron } from "./cronExpr";
-import { clockAt, clockTimes } from "./jobsClock";
+import type { HostZone } from "./hostZone";
+import { clockAt, clockTimes, dayAt } from "./jobsClock";
+import { jobRuns } from "./jobRunsUnread";
 
 export type OccurrenceState =
   | "ran"
@@ -29,6 +31,10 @@ export interface JobOccurrence {
   // How many runs the slot stands for — a calendar schedule's `times`.
   count: number;
   result?: string;
+  // Whether that run passed the job's own check, when it had one.
+  verified?: boolean;
+  // Messages the slot's own run holds that nobody has read.
+  unread: number;
 }
 
 export interface Window {
@@ -76,6 +82,7 @@ function runsOnDay(days: Weekday[], day: Weekday): boolean {
 function expandCalendar(
   schedule: Extract<JobSchedule, { mode: "calendar" }>,
   window: Window,
+  zone?: HostZone,
 ): ExpandResult {
   const slots: RawSlot[] = [];
   // A window drawn from a range, or a random pick of the listed days, means the
@@ -87,19 +94,19 @@ function expandCalendar(
   const byDate = hasDateRule(schedule);
   const minutes = [schedule.atMinutes, ...(schedule.alsoAtMinutes ?? [])];
 
-  let day = startOfDay(window.from * 1000);
-  const end = window.to * 1000;
+  let day = dayAt(window.from, zone).getTime();
+  const end = dayAt(window.to, zone).getTime();
   while (day <= end && slots.length < MAX_SLOTS) {
     const runs = byDate
       ? dateRuleMatches(schedule, new Date(day))
       : runsOnDay(schedule.days, weekdayOf(day));
     if (runs) {
-      const start = clockAt(day, schedule.atMinutes);
-      const close = clockAt(day, schedule.untilMinutes ?? schedule.atMinutes);
+      const start = clockAt(day, schedule.atMinutes, zone);
+      const close = clockAt(day, schedule.untilMinutes ?? schedule.atMinutes, zone);
       // An `until` before `at` would draw a backwards block; treat it as absent
       // rather than inventing a wrap into the next day.
       const until = close > start ? close : undefined;
-      for (const at of until === undefined ? clockTimes(day, minutes) : [start]) {
+      for (const at of until === undefined ? clockTimes(day, minutes, zone) : [start]) {
         if ((until ?? at) >= window.from && at <= window.to) {
           slots.push({ at, untilAt: until, approximate, count });
         }
@@ -110,10 +117,10 @@ function expandCalendar(
   return { slots, truncated: slots.length >= MAX_SLOTS };
 }
 
-function expandCron(cron: string, window: Window): ExpandResult {
+function expandCron(cron: string, window: Window, zone?: HostZone): ExpandResult {
   const parsed = parseCron(cron);
   if (!parsed.ok) return { slots: [], truncated: false };
-  const runs = cronRunsBetween(parsed.spec, window.from, window.to, MAX_SLOTS);
+  const runs = cronRunsBetween(parsed.spec, window.from, window.to, MAX_SLOTS, zone);
   return {
     slots: runs.map((at) => ({ at, approximate: false, count: 1 })),
     truncated: runs.length >= MAX_SLOTS,
@@ -127,16 +134,18 @@ function expandLimitedInterval(
   window: Window,
   step: number,
   approximate: boolean,
+  zone?: HostZone,
 ): ExpandResult {
   const from = schedule.fromMinutes ?? 0;
   const until = schedule.untilMinutes ?? 24 * 60 - 1;
   const days = schedule.days ?? [];
   const slots: RawSlot[] = [];
-  let day = startOfDay(window.from * 1000);
-  while (day <= window.to * 1000 && slots.length < MAX_SLOTS) {
+  let day = dayAt(window.from, zone).getTime();
+  const end = dayAt(window.to, zone).getTime();
+  while (day <= end && slots.length < MAX_SLOTS) {
     if (runsOnDay(days, weekdayOf(day))) {
-      const open = clockAt(day, from);
-      const close = clockAt(day, until);
+      const open = clockAt(day, from, zone);
+      const close = clockAt(day, until, zone);
       for (let at = open; at <= close && slots.length < MAX_SLOTS; at += step) {
         if (at >= window.from && at <= window.to) slots.push({ at, approximate, count: 1 });
       }
@@ -150,6 +159,7 @@ function expandInterval(
   schedule: Extract<JobSchedule, { mode: "interval" }>,
   window: Window,
   anchors: ScheduleAnchors,
+  zone?: HostZone,
 ): ExpandResult {
   const step = Math.max(60, Math.round(schedule.everySecs));
 
@@ -158,7 +168,7 @@ function expandInterval(
   const approximate =
     schedule.everyMaxSecs !== undefined && schedule.everyMaxSecs > step;
   if (schedule.fromMinutes !== undefined || (schedule.days?.length ?? 0) > 0) {
-    return expandLimitedInterval(schedule, window, step, approximate);
+    return expandLimitedInterval(schedule, window, step, approximate, zone);
   }
 
   // Without a fire point there is nothing to hang the cadence on — the backend
@@ -176,19 +186,21 @@ function expandInterval(
   return { slots, truncated: slots.length >= MAX_SLOTS };
 }
 
-// Every run a schedule puts inside `window`, oldest first.
+// Every run a schedule puts inside `window`, oldest first; by the clock of
+// `zone` for one that runs on a computer in another time zone.
 export function expandSchedule(
   schedule: JobSchedule | undefined,
   window: Window,
   anchors: ScheduleAnchors = {},
+  zone?: HostZone,
 ): ExpandResult {
   if (!schedule || schedule.mode === "manual" || schedule.mode === "event" || window.to <= window.from) {
     return { slots: [], truncated: false };
   }
-  if (schedule.mode === "cron") return expandCron(schedule.cron, window);
+  if (schedule.mode === "cron") return expandCron(schedule.cron, window, zone);
   return schedule.mode === "calendar"
-    ? expandCalendar(schedule, window)
-    : expandInterval(schedule, window, anchors);
+    ? expandCalendar(schedule, window, zone)
+    : expandInterval(schedule, window, anchors, zone);
 }
 
 // How far from a scheduled slot a recorded run still counts as that slot. A
@@ -260,6 +272,7 @@ export function jobOccurrences(
       state: slotState(slot, job, now),
       approximate: slot.approximate,
       count: slot.count,
+      unread: 0,
     }));
 
   const upcoming = slotOfNextRun(occurrences, job);
@@ -268,19 +281,18 @@ export function jobOccurrences(
   // Each run we have an outcome for takes over the slot it belongs to, so a day
   // shows what happened rather than what was planned. A machine too old to list
   // its runs gives only the last one.
-  const runs =
-    job.recentRuns ??
-    (job.lastRunAt != null ? [{ at: job.lastRunAt, result: job.lastResult }] : []);
-  for (const run of runs) {
+  for (const run of jobRuns(job)) {
     if (run.at < window.from || run.at > window.to) continue;
     const hit = nearestSlot(occurrences, run.at, upcoming);
     if (hit) {
       hit.state = "ran";
       hit.result = run.result;
+      hit.verified = run.verified;
       hit.approximate = false;
       hit.at = run.at;
       hit.untilAt = undefined;
       hit.count = 1;
+      hit.unread = run.unread;
     } else {
       if (upcoming && run.at >= upcoming.at && upcoming.count > 1) upcoming.count -= 1;
       occurrences.push({
@@ -291,6 +303,8 @@ export function jobOccurrences(
         approximate: false,
         count: 1,
         result: run.result,
+        verified: run.verified,
+        unread: run.unread,
       });
     }
   }
@@ -313,6 +327,7 @@ export function jobOccurrences(
         state: "running",
         approximate: false,
         count: 1,
+        unread: 0,
       });
     }
   }

@@ -1,9 +1,10 @@
 // A project's Browser & sign-ins page: the sites its agents can sign in to,
 // what lpm last saw of each, and what happened lately.
+import { dayLabel } from "./conversation/rowLabels";
 import { MACHINE } from "./machineWords";
 import { isPeerName, peerSlugOf, prefixName } from "./peer/markers";
-import { relativeAgo, shortStamp } from "./relativeTime";
-import { clockLabel } from "./sendLater/time";
+import { relativeAgo } from "./relativeTime";
+import { startOfDay } from "./sendLater/time";
 import type { SignInCode, SignInRule, SignInShare } from "./signin";
 
 export const SITES_EVENT = "sites-changed";
@@ -85,6 +86,12 @@ export interface LoginInput {
   rule: SignInRule;
 }
 
+/** What's wrong with a typed login's fields, in words to show under each. */
+export interface LoginProblems {
+  site?: string;
+  key?: string;
+}
+
 export type AgentBrowserAction =
   "open" | "stop" | "use" | "extension" | "clear";
 
@@ -138,6 +145,22 @@ export function siteOfAddress(address: string): string {
   const rest = address.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
   const host = rest.split(/[/?#]/)[0];
   return host.slice(host.lastIndexOf("@") + 1).toLowerCase();
+}
+
+/** The saved login a save under this site and username would replace, as lpm
+ * decides it (logins/mod.rs): one this project saved, shared or not, and never
+ * one another project shares with it. */
+export function replacedLogin(
+  rows: SiteRow[],
+  site: string,
+  username: string,
+): SiteRow | undefined {
+  const host = siteOfAddress(site);
+  const name = username.trim();
+  return rows.find(
+    (row) =>
+      row.loginId && row.mine && row.site === host && row.username === name,
+  );
 }
 
 export function siteStatus(row: SiteRow): string {
@@ -219,8 +242,24 @@ export function activityLine(act: SiteActivity, name: string): string {
   return `${subject} signed in to ${act.site}${login}${how ? ` · ${how}` : ""}`;
 }
 
-export function activityTime(ts: number, now = Date.now()): string {
-  const at = ts * 1000;
-  const today = new Date(now).toDateString() === new Date(at).toDateString();
-  return today ? clockLabel(at) : shortStamp(at);
+export interface ActivityDay {
+  start: number;
+  /** "Today", "Yesterday", or the date. */
+  label: string;
+  acts: SiteActivity[];
+}
+
+/** The activity, newest first, under the day each line happened on. */
+export function activityDays(
+  activity: SiteActivity[],
+  now = Date.now(),
+): ActivityDay[] {
+  const days: ActivityDay[] = [];
+  for (const act of activity) {
+    const start = startOfDay(act.ts * 1000);
+    const last = days[days.length - 1];
+    if (last?.start === start) last.acts.push(act);
+    else days.push({ start, label: dayLabel(start, now), acts: [act] });
+  }
+  return days;
 }

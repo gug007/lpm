@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
 import { composerValueToText } from "../composerValue";
 import { EMPTY_COMPOSER, type ComposerValue } from "../components/InputComposer";
 import { attachesImages } from "../components/composerEditor";
 import { inGroupColor, noteChildRun } from "../components/splitPrimary";
 import { launchpadHistoryKey, launchpadInputId } from "../composerLaunch";
-import { launchpadTabs, loadLaunchpadAction, saveLaunchpadAction } from "../launchpadAgentActions";
+import { launchpadTabs, loadLaunchpadAction, saveLaunchpadAction, takesPrompt } from "../launchpadAgentActions";
 import { launchpadCommand } from "../launchpadCommand";
 import { loadNewTabMemory, saveNewTabMemory, type NewTabMemory, type NewTabPick } from "../newTabPick";
 import { peerSlugOf } from "../peer/markers";
 import type { RemoteAgentLaunch } from "../remoteAgentTabs";
 import { promptWithImagePaths } from "../sendToNewTab";
-import { insertComposerText } from "../store/composerDrafts";
+import { applyRemoteDraft, composerTextOf, hasComposerText, insertComposerText } from "../store/composerDrafts";
 import { AI_CLI_OPTIONS, type ActionInfo } from "../types";
 import type { RunActionOpts } from "./useProjectActions";
 import { MACHINE } from "../machineWords";
@@ -54,11 +54,15 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
   const seed = useLaunchpadSeed((s) => (s.seed?.projectName === project.name ? s.seed : null));
   useEffect(() => {
     if (!seed || !takeLaunchpadSeed(project.name)) return;
-    const wanted = options.find((o) => o.agent === seed.agent);
-    const target = wanted ?? options[0];
+    const wanted = options.find((o) => o.agent === seed.agent && takesPrompt(o));
+    const target = wanted ?? options.find(takesPrompt) ?? options[0];
     if (!target) {
       setValue({ ...EMPTY_COMPOSER, text: seed.text });
       setSeedKey(seed.nonce);
+      return;
+    }
+    if (!takesPrompt(target)) {
+      toast(`No agent in ${project.label}'s new tab can take a prompt, so the link's wasn't used.`);
       return;
     }
     setPicked(target.id);
@@ -71,6 +75,33 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
   const option = useMemo(() => options.find((o) => o.id === picked) ?? null, [options, picked]);
   const pick = option && !option.action ? memory[option.agent] : null;
   const command = composerValueToText(value);
+
+  // Picking an agent after typing for a terminal takes the text and pictures
+  // along when the agent's own input is empty. The terminal keeps its copy, for
+  // a pick made to look; whichever starts, the other's copy goes. Nothing comes
+  // the other way: a task written for an agent isn't a command to run. An action
+  // that takes no prompt is passed over, on the way to one that does.
+  const carried = useRef<string | null>(null);
+  const passing = useRef(false);
+  const inputId = launchpadInputId(project.name);
+  const inputKey = launchpadHistoryKey(project.name);
+  const select = (id: string) => {
+    const next = options.find((o) => o.id === id);
+    const fromTerminal = !option || passing.current;
+    const toAgent = fromTerminal && !!next && takesPrompt(next);
+    passing.current = fromTerminal && !!next && !toAgent;
+    if (toAgent && value.text.trim() && !value.pending && !hasComposerText(inputId, inputKey)) {
+      insertComposerText(inputId, inputKey, value.text, false, Object.fromEntries(value.images.map((im) => [im.token, im.path])));
+      carried.current = composerTextOf(inputId, inputKey);
+    }
+    setPicked(id);
+  };
+  const dropCarried = (from: "terminal" | "agent") => {
+    if (carried.current === null) return;
+    if (from === "terminal") setValue(EMPTY_COMPOSER);
+    else if (composerTextOf(inputId, inputKey) === carried.current) applyRemoteDraft(inputId, "", inputKey);
+    carried.current = null;
+  };
 
   const changePick = (next: NewTabPick) => {
     const updated = { ...memory, [next.agent]: next };
@@ -98,6 +129,7 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     if (value.pending || refusesAttachments(value.images.length > 0)) return false;
     saveLaunchpadAction("terminal");
     runInTerminal(command);
+    dropCarried("agent");
     return true;
   };
 
@@ -107,6 +139,7 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     if (!option) return false;
     if (refusesAttachments(attachesImages(text, images))) return false;
     saveLaunchpadAction(option.id);
+    dropCarried("terminal");
     const line = launchpadCommand(text);
     if (line !== null) {
       runInTerminal(line);
@@ -132,7 +165,7 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     pick,
     value,
     setValue,
-    select: setPicked,
+    select,
     changePick,
     start,
     startAgent,

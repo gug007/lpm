@@ -1,17 +1,15 @@
 import { useCallback, type RefObject } from "react";
-import { HoldPaneStatus, ReleasePaneStatus } from "../../../bridge/commands";
 import { agentStates } from "../../closeGuard";
 import { hasUnsavedFiles } from "../../components/files/fileDrafts";
-import { showUndoCloseToast } from "../../components/UndoCloseToast";
 import { count } from "../../count";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { toast } from "../../notifications/toast";
 import { collectTerminals, isTerminalTab, type PaneNode, type TerminalInstance } from "../../paneTree";
-import { UNDO_CLOSE_DURATION_MS, registerPendingClose, takePendingClose } from "../../pendingClose";
 import { knownStatusEntries, refreshStatusEntries, scheduledPanesOf } from "../../projectStatusEntries";
 import { hasComposerText } from "../../store/composerDrafts";
 import { useSendLater } from "../../store/sendLater";
 import { focusAfter, putTabsBack, takeTabs } from "../../tabTake";
+import { holdTabs } from "./heldTabs";
 
 interface UseCloseIdleTabsProps {
   projectName: string;
@@ -64,32 +62,17 @@ export function useCloseIdleTabs({
       }
 
       const { next, taken } = takeTabs(current, new Set(closing.map((t) => t.id)));
-      const toastId = `close-idle-${closing[0].id}`;
-      for (const { pane, tabs: from } of taken) {
-        for (const { tab, idx } of from) {
-          registerPendingClose({ tab, paneId: pane.id, tabIdx: idx, projectName, toastId, finalized: false });
-          HoldPaneStatus(projectName, tab.id).catch(() => {});
-        }
-      }
-      const claim = () => closing.flatMap((t) => takePendingClose(t.id)?.tab ?? []);
-      showUndoCloseToast({
-        toastId,
+      holdTabs({
+        projectName,
+        taken,
+        toastId: `close-idle-${closing[0].id}`,
         title: closing.length === 1 ? "Idle agent closed" : `${closing.length} idle agents closed`,
         detail: kept > 0 ? `${kept} kept` : undefined,
-        durationMs: UNDO_CLOSE_DURATION_MS,
-        endsHidden: true,
         onUndo: () => {
-          const back = claim();
-          toast.dismiss(toastId);
-          if (back.length === 0) return;
-          for (const t of back) ReleasePaneStatus(projectName, t.id).catch(() => {});
           const tree = putTabsBack(treeRef.current, taken);
           applyTree(tree, focusAfter(tree, focusedRef.current));
         },
-        onFinalize: () => {
-          const gone = claim();
-          if (gone.length > 0) endTabs(gone, toastId);
-        },
+        onEnd: endTabs,
       });
       applyTree(next, focusAfter(next, focusedRef.current));
     },

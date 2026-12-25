@@ -7,6 +7,18 @@ internal data class SentDraft(val tab: String, val text: String, val attachments
         tab.text,
         tab.attachments.mapTo(mutableSetOf()) { it.id }
     )
+
+    companion object {
+        /**
+         * [tab]'s message with only the files that reached the Mac: one whose upload failed
+         * wasn't sent, so it stays.
+         */
+        fun uploaded(tab: ComposerTab) = SentDraft(
+            tab.id,
+            tab.text,
+            tab.attachments.filter { it.macPath != null }.mapTo(mutableSetOf()) { it.id }
+        )
+    }
 }
 
 /**

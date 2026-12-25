@@ -22,7 +22,7 @@ export function windowName(window: "fiveHour" | "weekly" | null): string {
   return "usage limit";
 }
 
-function withReset(text: string, resetsAt: number, now: number): string {
+export function withReset(text: string, resetsAt: number, now: number): string {
   const reset = resetText(resetsAt, now);
   return reset ? `${text}, ${reset}` : text;
 }

@@ -5,6 +5,8 @@
 
 import type { IntervalUnit, JobDraft, JobSchedule } from "./jobsFormat";
 import { normalizeCron, parseCron } from "./cronExpr";
+import type { HostZone } from "./hostZone";
+import { clockAt } from "./jobsClock";
 import {
   draftToEventSchedule,
   eventBlockFromDraft,
@@ -300,7 +302,7 @@ export function readScheduleIntoDraft(draft: JobDraft, s: Record<string, unknown
   }
 }
 
-function validateTimeOfDay(draft: JobDraft, now: Date): string | null {
+function validateTimeOfDay(draft: JobDraft, now: Date, zone?: HostZone): string | null {
   const at = parseTimeToMinutes(draft.time);
   if (at === null) return "Pick a valid time.";
   if (draft.randomWindow) {
@@ -330,21 +332,25 @@ function validateTimeOfDay(draft: JobDraft, now: Date): string | null {
     const day = parseIsoDate(draft.onceDate);
     if (!day) return "Pick a date.";
     const lastTime = Math.max(...(draftTimes(draft) ?? [at]));
-    day.setMinutes(lastTime);
-    if (day.getTime() < now.getTime()) return "That date has already passed.";
+    if (clockAt(day.getTime(), lastTime, zone) * 1000 < now.getTime()) return "That date has already passed.";
   }
   return null;
 }
 
 // Mirrors the backend validation so save is blocked before a write the
-// scheduler would reject, and the message reads in product terms.
-export function validateDraftSchedule(draft: JobDraft, now: Date = new Date()): string | null {
+// scheduler would reject, and the message reads in product terms. `zone` is that
+// of a computer on another clock, whose dates pass at another moment.
+export function validateDraftSchedule(
+  draft: JobDraft,
+  now: Date = new Date(),
+  zone?: HostZone,
+): string | null {
   if (draft.scheduleKind === "event") return validateEventDraft(draft);
   if (draft.scheduleKind === "cron") {
     const parsed = parseCron(draft.cron);
     return parsed.ok ? null : parsed.error;
   }
-  if (draft.scheduleMode === "time") return validateTimeOfDay(draft, now);
+  if (draft.scheduleMode === "time") return validateTimeOfDay(draft, now, zone);
   if (draft.scheduleMode !== "interval") return null;
   if (!Number.isFinite(draft.intervalValue) || draft.intervalValue < 1) {
     return "The interval must be at least 1.";

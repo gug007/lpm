@@ -1,4 +1,5 @@
 import { getSettings, type Settings } from "../store/settings";
+import { AGENT_ALERT_NAMES } from "./agentAlertNames";
 import type { NotificationEvent } from "./types";
 
 // Phones keep their own per-event switches in lpm Link, so there is no phone
@@ -20,9 +21,9 @@ export interface NotificationEventSpec {
 // The rows of Settings → Notifications. A channel an event leaves out isn't
 // offered for it. Keep in step with NOTIFICATION_EVENTS in notifychannels.rs.
 export const NOTIFICATION_EVENTS: NotificationEventSpec[] = [
-  { id: "agentWaiting", label: "Agent needs you", defaults: { inApp: true, sound: true, banner: true } },
-  { id: "agentDone", label: "Agent finished", defaults: { inApp: false, sound: true, banner: true } },
-  { id: "agentError", label: "Agent hit a problem", defaults: { inApp: false, sound: true, banner: true } },
+  { id: "agentWaiting", label: AGENT_ALERT_NAMES.agentWaiting, defaults: { inApp: true, sound: true, banner: true } },
+  { id: "agentDone", label: AGENT_ALERT_NAMES.agentDone, defaults: { inApp: false, sound: true, banner: true } },
+  { id: "agentError", label: AGENT_ALERT_NAMES.agentError, defaults: { inApp: false, sound: true, banner: true } },
   {
     id: "automation",
     label: "Automation results",

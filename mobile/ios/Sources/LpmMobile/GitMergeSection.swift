@@ -257,9 +257,20 @@ private struct MergeStatusRow: View {
     }
 }
 
-/// The pull request this phone just merged.
+/// The pull request this phone just merged, and the way back to its base branch while
+/// the folder on the Mac is still on the merged one.
 struct GitMergedSection: View {
+    @Environment(AppModel.self) private var model
+    let project: Project
     let merged: MergedPullRequest
+    var offersSwitch = true
+
+    /// Kept while it switches, though the branch is already another one.
+    private var base: String? {
+        guard offersSwitch else { return nil }
+        return model.gitChecks.baseToSwitch(project, after: merged)
+            ?? (model.gitAuto.switching.contains(project.name) && !merged.base.isEmpty ? merged.base : nil)
+    }
 
     var body: some View {
         Section {
@@ -274,6 +285,7 @@ struct GitMergedSection: View {
             }
             .padding(.vertical, 2)
             .accessibilityElement(children: .combine)
+            if let base { GitSwitchToBaseRow(project: project.name, base: base) }
         } footer: {
             if merged.deletedBranch {
                 Text("Its branch was deleted on \(merged.site). The branch on your Mac is still checked out.")

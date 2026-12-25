@@ -1,4 +1,5 @@
 import { hookHeadline, retryLabel, type HookFailure } from "../commitHook";
+import type { HookPlace } from "../hookPreview";
 import type { LaunchpadOption } from "../launchpadAgentActions";
 import { CommitHookOutput } from "./CommitHookOutput";
 import { AlertCircleIcon, XIcon } from "./icons";
@@ -6,9 +7,14 @@ import { LaunchpadMark } from "./LaunchpadMark";
 
 interface CommitHookPanelProps {
   failure: HookFailure;
+  place: HookPlace;
+  /** Which commit it stopped, when the dialog has several: "commit 2". */
+  commit?: string;
   busy: boolean;
   /** The agent Fix with … starts; none hides the button. */
   fix: LaunchpadOption | null;
+  /** The agent already fixing it, in place of the button. */
+  fixing?: string;
   onFix: () => void;
   onRetry: () => void;
   onSkipHooks: () => void;
@@ -22,8 +28,11 @@ const BUTTON =
  *  an agent fixes what it found, try again, or commit without the hooks. */
 export function CommitHookPanel({
   failure,
+  place,
+  commit,
   busy,
   fix,
+  fixing,
   onFix,
   onRetry,
   onSkipHooks,
@@ -40,7 +49,7 @@ export function CommitHookPanel({
           <span className="flex shrink-0 text-[var(--accent-red)] [&>svg]:h-3.5 [&>svg]:w-3.5">
             <AlertCircleIcon />
           </span>
-          {hookHeadline(failure)}
+          {hookHeadline(failure, commit)}
           <button
             type="button"
             onClick={onDismiss}
@@ -54,7 +63,7 @@ export function CommitHookPanel({
           <p className="ml-[22px] mt-0.5 text-[12px] text-[var(--text-secondary)]">{failure.summary}</p>
         )}
       </div>
-      <CommitHookOutput output={failure.output} />
+      <CommitHookOutput output={failure.output} place={place} />
       {changed > 0 && (
         <p className="text-[11.5px] text-[var(--text-muted)]">
           It rewrote{" "}
@@ -64,8 +73,13 @@ export function CommitHookPanel({
           and left {changed === 1 ? "the change" : "the changes"} out of the commit.
         </p>
       )}
+      {fixing && (
+        <p role="status" className="text-[11.5px] text-[var(--text-muted)]">
+          Handed to {fixing} in a new tab. Try again once it's fixed.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
-        {fix && (
+        {fix && !fixing && (
           <button type="button" disabled={busy} onClick={onFix} className={BUTTON}>
             <LaunchpadMark agent={fix.agent} emoji={fix.emoji} size={12} />
             Fix with {fix.label}

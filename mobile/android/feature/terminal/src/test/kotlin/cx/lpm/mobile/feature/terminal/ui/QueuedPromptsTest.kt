@@ -56,6 +56,23 @@ class QueuedPromptsTest {
     }
 
     @Test
+    fun `a stopped agent pauses them until Resume`() {
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                QueuedPrompts(
+                    prompts.map { it.copy(paused = true) },
+                    "Claude",
+                    QueuedPromptActions(onResume = { events += "resume:$it" }),
+                    AgentState.Error
+                )
+            }
+        }
+        compose.onNodeWithText("2 queued · Paused · You stopped Claude").assertExists()
+        compose.onNodeWithText("Resume", useUnmergedTree = true).performClick()
+        assertEquals(listOf("resume:k1"), events)
+    }
+
+    @Test
     fun `a failed turn or a question says what holds them`() {
         var agent by mutableStateOf(AgentState.Error)
         var gone by mutableStateOf(false)

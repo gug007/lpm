@@ -1,15 +1,7 @@
 import type { SearchAddon } from "@xterm/addon-search";
 import type { Terminal } from "@xterm/xterm";
+import { findColors } from "./findColors";
 import { dropStaleHighlights } from "./staleHighlights";
-
-export const MATCH_DECORATIONS = {
-  matchBackground: "#5c4a00",
-  matchBorder: "#7a6400",
-  matchOverviewRuler: "#7a6400",
-  activeMatchBackground: "#9e6a03",
-  activeMatchBorder: "#c98a08",
-  activeMatchColorOverviewRuler: "#c98a08",
-};
 
 // The search add-on's default highlight limit; it stops counting there too.
 export const FIND_RESULT_LIMIT = 1000;
@@ -45,7 +37,7 @@ export function runFind(
   const search = target?.search;
   if (!target || !search) return "none";
   try {
-    return find(search, query, direction, options);
+    return find(search, query, direction, options, findColors(target.term.options?.theme));
   } finally {
     dropStaleHighlights(target.term);
   }
@@ -57,13 +49,20 @@ export function clearFind(target: FindTarget | null | undefined): void {
   dropStaleHighlights(target.term);
 }
 
-function find(search: SearchAddon, query: string, direction: FindDirection, options: FindOptions): FindOutcome {
+function find(
+  search: SearchAddon,
+  query: string,
+  direction: FindDirection,
+  options: FindOptions,
+  decorations: ReturnType<typeof findColors>,
+): FindOutcome {
   // The add-on records new options before comparing them with the last ones, so
-  // turning on match case alone would keep the old highlights and count.
-  const optionsKey = `${options.caseSensitive}:${options.regex}`;
+  // turning on match case alone would keep the old highlights and count. It
+  // doesn't compare the colors at all.
+  const optionsKey = `${options.caseSensitive}:${options.regex}:${decorations.matchBackground}`;
   if (lastOptions.has(search) && lastOptions.get(search) !== optionsKey) search.clearDecorations();
   lastOptions.set(search, optionsKey);
-  const searchOptions = { ...options, decorations: MATCH_DECORATIONS };
+  const searchOptions = { ...options, decorations };
   try {
     const found =
       direction === "next"

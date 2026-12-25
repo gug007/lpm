@@ -14,7 +14,14 @@ final class PairedMachineFeeds {
     struct Feed {
         var projects: [Project]?
         var state: State = .connecting
+        /// Didn't answer the last time it was tried, and hasn't since.
+        var away = false
+        /// Why, as the link put it.
+        var failure: String?
     }
+
+    /// Keeps what each machine last listed, for while it is away.
+    @ObservationIgnored weak var awayComputers: AwayComputers?
 
     private static let showedAllKey = "lpm.allMachines"
     private static let shownKey = "lpm.shownMachines"
@@ -89,7 +96,9 @@ final class PairedMachineFeeds {
         }
         for (id, record) in live where links[id] == nil {
             guard let credential = Keychain.load(for: id) else { continue }
-            feeds[id] = Feed(projects: feeds[id]?.projects)
+            var feed = feeds[id] ?? Feed()
+            feed.state = .connecting
+            feeds[id] = feed
             let link = FeedLink(record: record, credential: credential) { [weak self] update in
                 self?.apply(id, update)
             }
@@ -103,15 +112,33 @@ final class PairedMachineFeeds {
         for link in links.values { link.retryNow() }
     }
 
+    /// Reconnect was pressed on one machine.
+    func redial(_ id: UUID) { links[id]?.retryNow() }
+
     private func apply(_ id: UUID, _ update: FeedLink.Update) {
         guard links[id] != nil else { return }
         var feed = feeds[id] ?? Feed()
+        let key = id.uuidString, section = RemoteMachine.savedSlug(id)
+        func answered() {
+            (feed.away, feed.failure) = (false, nil)
+            awayComputers?.settle(section)
+        }
         switch update {
-        case .state(let state):
-            feed.state = state
+        case .connecting:
+            feed.state = .connecting
+        case .ready:
+            // One without a list yet stays as last seen until it has sent it.
+            feed.state = .ready
+            if feed.projects != nil { answered() }
         case .projects(let projects):
             feed.projects = projects
             feed.state = .ready
+            answered()
+            awayComputers?.saw(projects, on: key)
+        case .failed(let reason):
+            if feed.state == .ready { awayComputers?.left(key) }
+            if awayComputers?.isTrying(.connecting, on: section) == true { awayComputers?.settle(section) }
+            (feed.state, feed.away, feed.failure) = (.offline, true, reason)
         }
         feeds[id] = feed
     }
@@ -122,8 +149,10 @@ final class PairedMachineFeeds {
 @MainActor
 private final class FeedLink {
     enum Update {
-        case state(PairedMachineFeeds.State)
+        case connecting
+        case ready
         case projects([Project])
+        case failed(String)
     }
 
     private static let probeTimeout: TimeInterval = 6
@@ -149,14 +178,17 @@ private final class FeedLink {
     func start() {
         guard !stopped, !dialing else { return }
         dialing = true
-        onUpdate(.state(.connecting))
+        onUpdate(.connecting)
         let port = Int(record.port)
         let hosts = record.hosts
         Task { [weak self] in
-            let host = await HostProbe.firstReachable(hosts, port: port, timeout: Self.probeTimeout)
+            let (host, outcomes) = await HostProbe.race(hosts, port: port, timeout: Self.probeTimeout)
             guard let self, !self.stopped else { return }
             self.dialing = false
-            guard let host else { return self.failed() }
+            guard let host else {
+                let refused = outcomes.contains { $0.detail == "refused" }
+                return self.failed(refused ? LpmClient.refusedError : LpmClient.offlineHint)
+            }
             self.connect(host: host, port: port)
         }
     }
@@ -189,9 +221,9 @@ private final class FeedLink {
             switch state {
             case .ready:
                 self.failures = 0
-                self.onUpdate(.state(.ready))
+                self.onUpdate(.ready)
                 c.requestProjects()
-            case .failed: self.failed()
+            case .failed(let reason): self.failed(reason)
             case .idle, .connecting: break
             }
         }
@@ -211,10 +243,10 @@ private final class FeedLink {
 
     /// Hang up and look for the machine again after a wait that grows, since it
     /// may have moved to another network meanwhile.
-    private func failed() {
+    private func failed(_ reason: String) {
         teardown()
         guard !stopped else { return }
-        onUpdate(.state(.offline))
+        onUpdate(.failed(reason))
         let delay = Self.retryDelays[min(failures, Self.retryDelays.count - 1)] * .random(in: 0.85...1.15)
         failures += 1
         let work = DispatchWorkItem { [weak self] in

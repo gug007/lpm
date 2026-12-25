@@ -83,8 +83,9 @@ struct ProjectGitSection: View {
     }
 }
 
-/// A row of the section. At the largest text sizes the value goes under the
-/// title, each on lines of its own, so neither is cut to an ellipsis.
+/// A row of the section. At the largest text sizes, or when they don't fit beside each
+/// other, the value goes under the title, each on lines of its own, so neither is cut to
+/// an ellipsis. A long branch name is cut in its middle instead.
 private struct GitSectionRow<Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var symbol = ""
@@ -109,24 +110,14 @@ private struct GitSectionRow<Trailing: View>: View {
                 .font(.system(size: 15))
                 .frame(width: 24)
                 if stacked {
-                    VStack(alignment: .leading, spacing: 2) {
-                        titleText.lineLimit(3)
-                        trailing
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .lineLimit(2)
-                    }
-                    Spacer(minLength: 8)
+                    column
+                } else if monospaced {
+                    line
                 } else {
-                    titleText
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Spacer(minLength: 8)
-                    trailing
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .layoutPriority(1)
+                    ViewThatFits(in: .horizontal) {
+                        line
+                        column
+                    }
                 }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
@@ -137,6 +128,33 @@ private struct GitSectionRow<Trailing: View>: View {
         }
         .buttonStyle(.plain)
         .compactRow()
+    }
+
+    private var line: some View {
+        HStack(spacing: 12) {
+            titleText
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            trailing
+                .font(.subheadline)
+                .monospacedDigit()
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+    }
+
+    private var column: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                titleText.lineLimit(3)
+                trailing
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+        }
     }
 
     private var titleText: some View {

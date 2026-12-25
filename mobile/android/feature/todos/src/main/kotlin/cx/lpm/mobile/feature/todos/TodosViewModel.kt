@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.TodoSection
 import cx.lpm.mobile.core.model.agentTabs
+import cx.lpm.mobile.core.model.tabsNeedingYou
 import cx.lpm.mobile.core.navigation.TodosKey
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import dagger.assisted.Assisted
@@ -53,6 +54,10 @@ data class TodosUiState(
     val chips: List<TodoChip> = emptyList(),
     val sections: List<TodoSection> = emptyList(),
     val done: List<Todo> = emptyList(),
+    /** Just deleted, and still there for Undo. */
+    val removing: List<Todo> = emptyList(),
+    /** The tabs whose agent waits for an answer, as (project, terminal). */
+    val asking: Set<Pair<String, String>> = emptySet(),
     /** Project name to the name the list shows it by. */
     val projectTitles: Map<String, String> = emptyMap(),
     /** What the Mac can start, in its order; null until it answers. */
@@ -113,7 +118,8 @@ class TodosViewModel @AssistedInject constructor(
         val ready: Boolean,
         val macLabel: String,
         val order: List<String>,
-        val titles: Map<String, String>
+        val titles: Map<String, String>,
+        val asking: Set<Pair<String, String>>
     )
 
     private fun macFacts(s: MacSession): Flow<MacFacts> = combine(
@@ -125,7 +131,8 @@ class TodosViewModel @AssistedInject constructor(
             ready = session.isReady || session.demoMode,
             macLabel = view.macLabel,
             order = projects.projects.map { it.name },
-            titles = projects.projects.associate { it.name to it.label.ifEmpty { it.name } }
+            titles = projects.projects.associate { it.name to it.label.ifEmpty { it.name } },
+            asking = projects.projects.tabsNeedingYou()
         )
     }.distinctUntilChanged()
 
@@ -146,6 +153,8 @@ class TodosViewModel @AssistedInject constructor(
             chips = chips(todo.items, mac.order, mac.titles),
             sections = TodoListing.sections(todo.items, shown),
             done = TodoListing.recentlyDone(todo.items, shown, clock.millis()),
+            removing = todo.removing,
+            asking = mac.asking,
             projectTitles = mac.titles,
             agents = agents,
             macLabel = mac.macLabel,
@@ -199,6 +208,10 @@ class TodosViewModel @AssistedInject constructor(
 
     fun remove(todo: Todo) {
         todos?.remove(todo)
+    }
+
+    fun undoRemove() {
+        todos?.undoRemove()
     }
 
     fun moveToTop(todo: Todo) {

@@ -143,9 +143,12 @@ final class GitChecksStore {
             results[project]?.mergeWatch = watch
         case "merged":
             results[project]?.mergeWatch = nil
+            let known = own(project, watch.number)
             merged[project] = MergedPullRequest(number: watch.number, title: watch.title,
                                                 deletedBranch: watch.deletedBranch,
-                                                isGitLab: results[project]?.pr?.isGitLab ?? false)
+                                                isGitLab: results[project]?.pr?.isGitLab ?? false,
+                                                branch: known?.branch ?? "",
+                                                base: watch.base.isEmpty ? known?.pr?.merge?.base ?? "" : watch.base)
             reloadMerged(project)
         case "stopped":
             results[project]?.mergeWatch = nil
@@ -164,10 +167,26 @@ final class GitChecksStore {
             mergeErrors[project] = error
             return
         }
-        let pr = results[project]?.pr.flatMap { $0.number == number ? $0 : nil }
-        merged[project] = MergedPullRequest(number: number, title: pr?.title ?? "", deletedBranch: deletedBranch,
-                                            isGitLab: pr?.isGitLab ?? false)
+        let known = own(project, number)
+        merged[project] = MergedPullRequest(number: number, title: known?.pr?.title ?? "", deletedBranch: deletedBranch,
+                                            isGitLab: known?.pr?.isGitLab ?? false, branch: known?.branch ?? "",
+                                            base: known?.pr?.merge?.base ?? "")
         reloadMerged(project)
+    }
+
+    /// The checks of the branch checked out, when `number` is its pull request.
+    private func own(_ project: String, _ number: Int) -> GitChecks? {
+        results[project].flatMap { $0.pr?.number == number ? $0 : nil }
+    }
+
+    /// The branch to go back to after `merged`, while the folder is still on the branch
+    /// it merged. A worktree can't switch to a branch that is checked out in another
+    /// one, as its base usually is.
+    func baseToSwitch(_ project: Project, after merged: MergedPullRequest) -> String? {
+        guard !merged.base.isEmpty, !merged.branch.isEmpty, merged.base != merged.branch, !project.worktree,
+              let now = model?.git.snapshots[project.name], !now.detached, now.branch == merged.branch
+        else { return nil }
+        return merged.base
     }
 
     /// A merge went through: the branch loads again, and the checks if this

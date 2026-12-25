@@ -6,7 +6,7 @@ const TONES: Record<StatusTone, string> = {
   neutral: "bg-[var(--bg-active)] text-[var(--text-secondary)]",
   accent: "bg-[var(--accent-cyan)]/15 text-[var(--accent-cyan)]",
   success: "bg-[var(--accent-green)]/12 text-[var(--accent-green)]",
-  attention: "bg-[var(--accent-amber)]/14 text-[var(--accent-amber)]",
+  attention: "bg-[var(--accent-amber)]/14 text-[var(--accent-amber-text)]",
   danger: "bg-[var(--accent-red)]/12 text-[var(--accent-red)]",
 };
 

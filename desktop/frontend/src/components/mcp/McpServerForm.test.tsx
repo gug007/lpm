@@ -38,13 +38,13 @@ let root: Root;
 let latest: McpDraft;
 const onSave = vi.fn();
 
-function Harness({ start }: { start: McpDraft }) {
+function Harness({ start, list = LIST }: { start: McpDraft; list?: McpServerList }) {
   const [draft, setDraft] = useState(start);
   latest = draft;
   return (
     <McpServerForm
       draft={draft}
-      list={LIST}
+      list={list}
       projectLabel="web"
       saving={false}
       onChange={setDraft}
@@ -100,6 +100,25 @@ describe("McpServerForm", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("Type the command that starts the server.");
     expect(save().disabled).toBe(true);
     expect(container.textContent).toContain("Saved in .mcp.json and .codex/config.toml");
+  });
+
+  it("saves a server only some accounts have with nothing changed, unless Claude Code is dropped", () => {
+    const text = "Only in some of your Claude Code accounts. Save it to add it to all of them.";
+    const list = { ...LIST, servers: [{ key: FORM.key, name: FORM.name, group: FORM.group, problem: { kind: "accounts", text } }] };
+    act(() => root.render(<Harness start={{ ...draftOf(FORM), agents: ["claude", "codex"] }} list={list as McpServerList} />));
+    expect(container.textContent).toContain(text);
+    expect(save().disabled).toBe(false);
+    const agents = container.querySelectorAll<HTMLButtonElement>('[aria-labelledby="mcp-agents-label"] button');
+    act(() => [...agents].find((b) => b.textContent === "Claude Code")!.click());
+    expect(container.textContent).not.toContain(text);
+  });
+
+  it("says where else a save changes a server set up differently, and has nothing to save yet", () => {
+    const problem = { kind: "differs", text: "Set up differently in the Claude Code account Work." };
+    const list = { ...LIST, servers: [{ key: FORM.key, name: FORM.name, group: FORM.group, problem }] };
+    act(() => root.render(<Harness start={draftOf(FORM)} list={list as McpServerList} />));
+    expect(container.textContent).toContain(`${problem.text} Saving here changes it there too.`);
+    expect(save().disabled).toBe(true);
   });
 
   it("switches a variable to come from the shell, named after its key", () => {

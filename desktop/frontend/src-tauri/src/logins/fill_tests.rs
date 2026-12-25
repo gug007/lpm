@@ -10,14 +10,15 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use zeroize::Zeroizing;
 
 const SECRET: &str = "JBSWY3DPEHPK3PXP";
 
-fn totp() -> Totp {
+pub(super) fn totp() -> Totp {
     Totp::parse(SECRET).unwrap()
 }
 
-fn page(body: &str) -> String {
+pub(super) fn page(body: &str) -> String {
     format!("<!doctype html><html><head><meta charset=\"utf-8\"></head><body>{body}</body></html>")
 }
 
@@ -186,7 +187,7 @@ fn answer(stream: TcpStream, site: &Site) {
     let _ = stream.write_all(html.as_bytes());
 }
 
-struct Chrome {
+pub(super) struct Chrome {
     child: Child,
     port: u16,
     _profile: tempfile::TempDir,
@@ -212,7 +213,7 @@ fn binary() -> PathBuf {
     testing.unwrap_or_else(|| "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome".into())
 }
 
-fn chrome() -> Chrome {
+pub(super) fn chrome() -> Chrome {
     let profile = tempfile::tempdir().unwrap();
     let child = Command::new(binary())
         .arg(format!("--user-data-dir={}", profile.path().display()))
@@ -244,7 +245,7 @@ fn chrome() -> Chrome {
     panic!("Chrome didn't open its debugging port");
 }
 
-fn tab(chrome: &Chrome, url: &str) -> Box<dyn Tab> {
+pub(super) fn tab(chrome: &Chrome, url: &str) -> Box<dyn Tab> {
     crate::agentbrowser::attach_tab_for_tests(chrome.port, &target(chrome, url)).unwrap()
 }
 
@@ -291,36 +292,46 @@ pub(super) fn secret(password: &str, with_key: bool) -> Secret {
     }
 }
 
-fn href(tab: &mut dyn Tab) -> String {
+pub(super) fn href(tab: &mut dyn Tab) -> String {
     let path = agentbrowser::evaluate(tab, "location.pathname").unwrap();
     path.as_str().unwrap_or_default().to_string()
 }
 
 /// The person, as each test needs them.
 pub(super) struct Tester {
-    code: Box<dyn FnMut() -> CodeAnswer>,
-    asked: usize,
+    /// Their code, after so many the site refused.
+    pub code: Box<dyn FnMut(usize) -> CodeAnswer>,
+    pub asked: usize,
+    /// The site named each time.
+    pub sites: Vec<String>,
     /// What approving on their phone does.
     approve: Box<dyn FnMut()>,
     approvals: usize,
     /// They stop the sign-in once asked to approve it.
     stops: bool,
+    /// They cancelled before the sign-in reached the agents.
+    pub cancelled: bool,
+    pub commits: usize,
 }
 
 pub(super) fn tester() -> Tester {
     Tester {
-        code: Box::new(|| CodeAnswer::Gone),
+        code: Box::new(|_| CodeAnswer::Gone),
         asked: 0,
+        sites: vec![],
         approve: Box::new(|| {}),
         approvals: 0,
         stops: false,
+        cancelled: false,
+        commits: 0,
     }
 }
 
 impl Person for Tester {
-    fn code(&mut self) -> CodeAnswer {
+    fn code(&mut self, site: &str, refused: usize) -> CodeAnswer {
         self.asked += 1;
-        (self.code)()
+        self.sites.push(site.into());
+        (self.code)(refused)
     }
 
     fn approve(&mut self) -> Result<(), Failure> {
@@ -336,9 +347,17 @@ impl Person for Tester {
             Ok(())
         }
     }
+
+    fn commit(&mut self) -> Result<(), Failure> {
+        self.commits += 1;
+        match self.cancelled {
+            true => Err(Failure::Gone),
+            false => Ok(()),
+        }
+    }
 }
 
-fn why(result: Result<(), Failure>) -> String {
+pub(super) fn why(result: Result<(), Failure>) -> String {
     match result {
         Err(Failure::Reason(why)) => why,
         Err(_) => "gave up".into(),
@@ -415,7 +434,7 @@ fn asks_the_person_for_a_code_it_cant_make() {
     let (site, chrome) = (format!("127.0.0.1:{}", serve()), chrome());
     let mut tab = tab(&chrome, &format!("http://{site}/two"));
     let mut person = Tester {
-        code: Box::new(|| CodeAnswer::Code(Zeroizing::new(totp().now().unwrap()))),
+        code: Box::new(|_| CodeAnswer::Code(Zeroizing::new(totp().now().unwrap()))),
         ..tester()
     };
     let result = run(
@@ -520,7 +539,10 @@ fn a_browser_signed_in_already_is_signed_in() {
 #[ignore = "drives a real Chrome"]
 fn a_site_that_cant_be_reached_isnt_signed_in() {
     let chrome = chrome();
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+    let closed = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
     let mut tab = tab(&chrome, &format!("http://{closed}/home"));
     let result = run(
         tab.as_mut(),

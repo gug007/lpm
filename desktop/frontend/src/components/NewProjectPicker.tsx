@@ -77,11 +77,13 @@ export function NewProjectPicker() {
     const sources = target ? remoteSources(target.alias) : NEW_PROJECT_SOURCES;
     const heading = target ? `Add a project on ${target.alias}` : "Add a project";
     const root: DrillScreen = {
+      heading: (
+        <h3 className="shrink-0 px-6 pb-1 pt-3.5 text-[13px] font-medium text-[var(--text-primary)]">{heading}</h3>
+      ),
       render: (api) => (
-        <div className="px-2 pb-1 pt-3.5">
-          <h3 className="px-4 text-[13px] font-medium text-[var(--text-primary)]">{heading}</h3>
+        <div className="px-2 pb-1">
           {target?.connected && (
-            <p className="mx-4 mt-2.5 flex items-start gap-2 rounded-lg bg-[color-mix(in_srgb,var(--accent-green)_8%,transparent)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--accent-green-text)]">
+            <p className="mx-4 mt-1.5 flex items-start gap-2 rounded-lg bg-[color-mix(in_srgb,var(--accent-green)_8%,transparent)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--accent-green-text)]">
               <span className="mt-[3px] flex shrink-0">
                 <CheckIcon />
               </span>
@@ -90,8 +92,8 @@ export function NewProjectPicker() {
               </span>
             </p>
           )}
-          <ClipboardCloneCard className="mx-2 mt-3" />
-          <div className={target ? "mt-3 flex flex-col" : "mt-1 flex flex-col"}>
+          <ClipboardCloneCard className="mx-2 mt-2" />
+          <div className={target ? "mt-2 flex flex-col" : "flex flex-col"}>
             {!target && <h4 className={SECTION_LABEL}>On {MACHINE.thisMachine}</h4>}
             {sources.map((s) => (
               <button

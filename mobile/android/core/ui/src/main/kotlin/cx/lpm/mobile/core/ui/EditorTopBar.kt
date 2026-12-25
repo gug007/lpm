@@ -27,14 +27,19 @@ fun EditorTopBar(
     onConfirm: () -> Unit,
     confirmEnabled: Boolean,
     busy: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cancelEnabled: Boolean = true
 ) {
     LpmTopBar(
         title = title,
         modifier = modifier.padding(top = 16.dp),
         windowInsets = WindowInsets(0),
         leading = {
-            GlassCapsuleButton(text = stringResource(R.string.ui_cancel), onClick = onCancel)
+            GlassCapsuleButton(
+                text = stringResource(R.string.ui_cancel),
+                onClick = onCancel,
+                enabled = cancelEnabled
+            )
         },
         trailing = {
             if (busy) {

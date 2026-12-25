@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.UsageDaily
 import cx.lpm.mobile.core.model.UsageMachine
 import cx.lpm.mobile.core.model.UsageSession
+import cx.lpm.mobile.core.model.usageModelName
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.core.ui.tint
 import cx.lpm.mobile.feature.usage.R
@@ -180,12 +181,12 @@ private fun SessionRow(
                 if (machineName != null) {
                     stringResource(
                         R.string.stats_session_meta_machine,
-                        shortModelName(session.model),
+                        usageModelName(session.model),
                         machineName,
                         ago
                     )
                 } else {
-                    stringResource(R.string.stats_session_meta, shortModelName(session.model), ago)
+                    stringResource(R.string.stats_session_meta, usageModelName(session.model), ago)
                 },
                 maxLines = 1
             )

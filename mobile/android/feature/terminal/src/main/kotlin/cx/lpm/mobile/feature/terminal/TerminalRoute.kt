@@ -69,6 +69,9 @@ internal fun TerminalRoute(
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val stopping by viewModel.stopping.collectAsStateWithLifecycle()
+    val agentWorking = state.agent?.state == AgentState.Working
+    LaunchedEffect(agentWorking) { if (!agentWorking) viewModel.agentStopped() }
     val terminal = state.terminal
     val project = state.project
     // Asked again after a Mac switch or a reconnect, which clear the list this waits on.
@@ -264,6 +267,18 @@ internal fun TerminalRoute(
                             onContinueIn = { agent ->
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 viewModel.continueInAgent(agent, openSpawned)
+                            },
+                            onSwitchModel = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                viewModel.continueWithModel()
+                            },
+                            onContinueAtReset = {
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                viewModel.continueAtReset()
+                            },
+                            onCancelContinue = { continues ->
+                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                viewModel.cancelContinue(continues)
                             }
                         )
                     }
@@ -338,11 +353,12 @@ internal fun TerminalRoute(
                         background = if (light) Color.White else state.look.theme.backgroundColor,
                         slots = slots,
                         onHideTerminalKeyboard = controller::hideKeyboard,
-                        onStop = if (state.agent?.state == AgentState.Working) {
+                        onStop = if (agentWorking) {
                             viewModel::stopAgent
                         } else {
                             null
                         },
+                        stopping = terminal.id in stopping,
                         view = views,
                         // Return in an asking agent's menu picks whichever option is
                         // highlighted, so its question's card answers it.

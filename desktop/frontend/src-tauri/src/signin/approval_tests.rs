@@ -1,4 +1,5 @@
 use super::*;
+use crate::logins::Code;
 
 pub(crate) fn request(id: &str) -> Request {
     Request {
@@ -7,20 +8,30 @@ pub(crate) fn request(id: &str) -> Request {
         project: "storefront".into(),
         site: "console.acme.dev".into(),
         url: "https://console.acme.dev".into(),
+        address: "console.acme.dev".into(),
         reason: "Publish the 2.4 release notes".into(),
         browser: "lpm",
         stage: ASKING,
-        login: None,
-        note: String::new(),
-        machine: String::new(),
-        sign_in_there: false,
+        ..Request::default()
     }
 }
 
 fn listed(req: Request) -> Receiver<Answer> {
-    let (tx, rx) = sync_channel(4);
-    list().push(Pending { req, answer: tx });
+    listed_with(req, None)
+}
+
+fn listed_with(req: Request, stop: Option<Stop>) -> Receiver<Answer> {
+    let (tx, rx) = channel();
+    list().push(Pending {
+        req,
+        answer: tx,
+        stop,
+    });
     rx
+}
+
+fn shown(id: &str) -> Request {
+    signin_requests().into_iter().find(|r| r.id == id).unwrap()
 }
 
 fn mac(decision: Decision) -> Answer {
@@ -139,6 +150,103 @@ fn a_sign_in_to_approve_can_be_cancelled_or_taken_over_but_not_answered_with_a_c
 }
 
 #[test]
+fn cancel_stops_lpm_typing_until_its_too_late() {
+    let stop = Stop::default();
+    let rx = listed_with(with_login("t-stop", true), Some(stop.clone()));
+    take_answer("t-stop", mac(Decision::Allow { always: false })).unwrap();
+    assert!(shown("t-stop").can_cancel);
+    take_answer("t-stop", mac(Decision::Cancel)).unwrap();
+    assert!(stop.stopped());
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::Allow { .. }
+    ));
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Cancel));
+    assert_eq!(stage_of("t-stop"), None);
+    assert_eq!(past_cancel("t-stop"), None, "the sign-in ends there");
+}
+
+#[test]
+fn a_cancel_after_the_sign_in_went_through_is_refused() {
+    let stop = Stop::default();
+    let _rx = listed_with(with_login("t-late", true), Some(stop.clone()));
+    take_answer("t-late", mac(Decision::Allow { always: false })).unwrap();
+    assert_eq!(past_cancel("t-late"), Some(true));
+    assert!(!shown("t-late").can_cancel);
+    assert!(take_answer("t-late", mac(Decision::Cancel)).is_err());
+    assert!(!stop.stopped());
+    assert_eq!(past_cancel("t-late"), Some(false), "said once");
+}
+
+#[test]
+fn a_cancel_and_the_end_of_a_sign_in_never_both_win() {
+    for i in 0..200 {
+        let id = format!("t-race-{i}");
+        let stop = Stop::default();
+        let _rx = listed_with(with_login(&id, true), Some(stop.clone()));
+        take_answer(&id, mac(Decision::Allow { always: false })).unwrap();
+        let other = id.clone();
+        let cancel = std::thread::spawn(move || take_answer(&other, mac(Decision::Cancel)).is_ok());
+        let committed = past_cancel(&id).is_some();
+        let cancelled = cancel.join().unwrap();
+        assert_ne!(committed, cancelled);
+        assert_eq!(cancelled, stop.stopped());
+        list().retain(|p| p.req.id != id);
+    }
+}
+
+#[test]
+fn a_fill_nothing_can_stop_offers_no_cancel() {
+    let _rx = listed(with_login("t-old", true));
+    take_answer("t-old", mac(Decision::Allow { always: false })).unwrap();
+    assert!(!shown("t-old").can_cancel);
+    assert!(take_answer("t-old", mac(Decision::Cancel)).is_err());
+    assert_eq!(stage_of("t-old"), Some(FILLING));
+}
+
+#[test]
+fn show_leaves_the_person_signing_in_however_often_its_pressed() {
+    let rx = listed(request("t-show"));
+    assert!(
+        take_answer("t-show", mac(Decision::Show)).is_err(),
+        "no browser open yet"
+    );
+    take_answer("t-show", mac(Decision::SignInMyself)).unwrap();
+    for _ in 0..20 {
+        take_answer("t-show", mac(Decision::Show)).unwrap();
+    }
+    assert_eq!(stage_of("t-show"), Some(SIGNING_IN));
+    take_answer("t-show", mac(Decision::Done)).unwrap();
+    assert!(matches!(
+        rx.try_iter().last().unwrap().decision,
+        Decision::Done
+    ));
+}
+
+#[test]
+fn a_new_code_clears_what_the_card_said_of_the_last() {
+    let mut req = with_login("t-again", true);
+    (req.stage, req.refused_codes) = (CODE, 1);
+    req.note = "linear.app didn’t take that code. Type the newest one to try again.".into();
+    let (_, line) = notice_words(&req);
+    assert_eq!(
+        line,
+        "Codex in storefront is signing in: linear.app didn’t take that code. Type the newest one to try again"
+    );
+    let _rx = listed_with(req, Some(Stop::default()));
+    take_answer(
+        "t-again",
+        mac(Decision::Code(Zeroizing::new("482913".into()))),
+    )
+    .unwrap();
+    let now = shown("t-again");
+    assert_eq!(
+        (now.stage, now.note.as_str(), now.can_cancel),
+        (FILLING, "", true)
+    );
+}
+
+#[test]
 fn the_notice_names_the_site_the_agent_and_why() {
     let (title, line) = notice_words(&request("t-words"));
     assert_eq!(title, "Sign-in needed · console.acme.dev");
@@ -222,7 +330,7 @@ fn a_login_another_project_shared_is_named_shared_and_isnt_its_to_change() {
 
 #[test]
 fn waiting_stops_once_whoever_asked_has_gone() {
-    let (tx, rx) = sync_channel(4);
+    let (tx, rx) = channel();
     let tick = Duration::from_millis(20);
     let mut asked = 0;
     let gone = answer_while(&rx, Duration::from_secs(60), tick, || {

@@ -41,6 +41,7 @@ import cx.lpm.mobile.feature.commands.other.SkillRow
 import cx.lpm.mobile.feature.commands.other.SkillSourcesUi
 import cx.lpm.mobile.feature.commands.ui.BackButton
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.SkillsUnread
 import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
@@ -90,6 +91,7 @@ internal fun CommandFolderHost(
     val others by viewModel.others.collectAsStateWithLifecycle()
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val subfolders by viewModel.subfolders.collectAsStateWithLifecycle()
+    val reading by viewModel.reading.collectAsStateWithLifecycle()
     val changeError by viewModel.changeError.collectAsStateWithLifecycle()
     val page = rememberCommandsPage(viewModel.watch)
     var dialog by remember { mutableStateOf<FolderDialog?>(null) }
@@ -119,7 +121,10 @@ internal fun CommandFolderHost(
                 edit = { page.editing = it.editorKey(project, session) }
             )
         )
-        if (commands.isEmpty() && others.isEmpty() && subfolders.isEmpty()) EmptyFolder()
+        when {
+            !reading.read -> SkillsUnread(reading.failure, viewModel::retry)
+            commands.isEmpty() && others.isEmpty() && subfolders.isEmpty() -> EmptyFolder()
+        }
     }
     FolderDialogs(
         dialog = dialog,

@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.CheckLog
@@ -31,10 +33,13 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -90,7 +95,9 @@ data class GitChecksUiState(
     val updatingBranch: Boolean = false,
     val updateError: String? = null,
     /** What the last Update Branch did. */
-    val updated: String? = null
+    val updated: String? = null,
+    /** Going back to the base branch once the pull request is merged. */
+    val baseSwitch: BaseSwitch = BaseSwitch()
 ) {
     /** The pull request conflicts with its base and an agent can be told to resolve it. */
     val canResolve: Boolean
@@ -150,7 +157,7 @@ class GitChecksViewModel @AssistedInject constructor(
     private fun checksState(s: MacSession) = combine(
         s.store<GitChecksStore>().state,
         s.store<GitStore>().state,
-        combine(s.state, s.store<PrReviewStore>().state) { _, pr -> pr },
+        combine(s.state, s.store<PrReviewStore>().state, baseSwitch(s)) { _, pr, to -> pr to to },
         fixTabs(s, project, actionMemory),
         combine(
             fixer.step,
@@ -160,7 +167,7 @@ class GitChecksViewModel @AssistedInject constructor(
                 .distinctUntilChanged(),
             ::Triple
         )
-    ) { ci, git, review, tabs, (step, method, logs) ->
+    ) { ci, git, (review, baseSwitch), tabs, (step, method, logs) ->
         val snapshot = git.snapshots[project]
         val store = s.store<GitChecksStore>()
         val pr = ci.results[project]?.pr?.let { PrKey(project, it.number) }
@@ -191,8 +198,32 @@ class GitChecksViewModel @AssistedInject constructor(
             canUpdateBranch = s.store<PrReviewStore>().available,
             updatingBranch = pr != null && pr in review.updating,
             updateError = pr?.let { review.updateErrors[it] },
-            updated = review.updated[project]
+            updated = review.updated[project],
+            baseSwitch = baseSwitch
         )
+    }
+
+    private fun baseSwitch(s: MacSession) = combine(
+        s.store<GitStore>().state.map { it.snapshots[project] },
+        s.store<ProjectsStore>().state.map { p ->
+            p.projects.any { it.name == project && it.worktree }
+        },
+        s.store<GitAutoStore>().state
+    ) { snapshot, worktree, auto -> BaseSwitch.of(project, snapshot, worktree, auto) }
+        .distinctUntilChanged()
+
+    /** Each time the folder went back to the base branch: the sheet offering it closes. */
+    val switched: Flow<Unit> = sessions.session(sessionKey).flatMapLatest { s ->
+        s?.store<GitAutoStore>()?.state?.map { it.switchedTick[project] }
+            ?.distinctUntilChanged()?.drop(1)?.map { } ?: emptyFlow()
+    }
+
+    fun switchToBase(base: String) {
+        session?.store<GitAutoStore>()?.switchToBase(project, base)
+    }
+
+    fun dismissSwitchError() {
+        session?.store<GitAutoStore>()?.dismissSwitchError(project)
     }
 
     /** Bring the base branch's new commits into the pull request; the answer shows under it. */

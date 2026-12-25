@@ -29,3 +29,12 @@ export function paneClosedMessage(
   const agents = running > 0 ? `, ${count(running, "agent", "agents")} running` : "";
   return { title: "Pane closed", detail: `${count(tabs.length, "tab", "tabs")}${agents}` };
 }
+
+// The undo toast for several tabs of a pane closed at once.
+export function tabsClosedMessage(tabs: TerminalInstance[], running: number): { title: string; detail?: string } {
+  if (tabs.length === 1) return paneClosedMessage(tabs, running);
+  return {
+    title: `${tabs.length} tabs closed`,
+    detail: running > 0 ? `${count(running, "agent", "agents")} running` : undefined,
+  };
+}

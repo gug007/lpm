@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildSearchEntries,
   matchSettings,
   ROWS,
+  rowParent,
+  SOUND_EVENTS,
   visibleNavGroups,
   type SettingsSearchEntry,
 } from "./settings-registry";
 import type { PeerMachine } from "./settingsMachine";
+import { NOTIFICATION_EVENTS, offersChannel } from "./notifications/channels";
 
 const withTTS = buildSearchEntries({ experimentalTTS: true });
 const withoutTTS = buildSearchEntries({ experimentalTTS: false });
@@ -40,6 +43,23 @@ describe("buildSearchEntries", () => {
   });
 });
 
+describe("the sounds", () => {
+  it("are called what their alerts are, in the table's order", () => {
+    const heard = NOTIFICATION_EVENTS.filter((e) => offersChannel(e.id, "sound"));
+    expect(SOUND_EVENTS.map((s) => s.label)).toEqual(heard.map((e) => e.label));
+  });
+
+  it("are still found by their old names", () => {
+    expect(ids(matchSettings(withTTS, "needs approval sound"))[0]).toBe("sound.waiting");
+    expect(ids(matchSettings(withTTS, "finished sound"))[0]).toBe("sound.done");
+  });
+
+  it("lead to the table that turned them off while they're hidden", () => {
+    expect(rowParent("sound.waiting")).toBe("notifications.channels");
+    expect(rowParent("general.theme")).toBeUndefined();
+  });
+});
+
 describe("a row's parent", () => {
   it("is another row of the same page, with no way round in a circle", () => {
     const rows: Record<string, { tab: string; parent?: string }> = ROWS;
@@ -68,6 +88,15 @@ describe("matchSettings", () => {
     // only matches "theme" via its description.
     expect(results[0].label).toBe("Theme");
     expect(results[1].label).toBe("Theme");
+  });
+
+  it("finds the add account rows by their own name and by words people try", () => {
+    expect(ids(matchSettings(withTTS, "add account")).slice(0, 2)).toEqual(["ai.addClaudeAccount", "ai.addCodexAccount"]);
+    for (const query of ["second login", "new account", "another account"]) {
+      expect(ids(matchSettings(withTTS, query)), query).toEqual(
+        expect.arrayContaining(["ai.addClaudeAccount", "ai.addCodexAccount"]),
+      );
+    }
   });
 
   it("matches on keywords that are absent from the label and description", () => {
@@ -105,6 +134,7 @@ describe("matchSettings", () => {
     expect(ids(matchSettings(withTTS, "keep awake"))).toEqual(
       expect.arrayContaining(["general.keepAwakeBattery", "general.keepAwakeTail"]),
     );
+    expect(ids(matchSettings(withTTS, "keep awake"))[0]).toBe("general.keepAwake");
   });
 
   it("ranks a label that is the word above one that only holds it", () => {
@@ -211,5 +241,48 @@ describe("a connected machine's settings", () => {
     expect(onServer).not.toContain("shortcut.renameProject");
     expect(onServer).not.toContain("tts.key");
     expect(onServer).toContain("generate.geminiKey");
+  });
+});
+
+describe("the machine a row names", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  const on = async (platform: string) => {
+    vi.stubGlobal("window", { __LPM_PLATFORM__: platform });
+    vi.resetModules();
+    return import("./settings-registry");
+  };
+
+  it.each([
+    ["macos", "this Mac"],
+    ["windows", "this computer"],
+    ["linux", "this computer"],
+  ])("is this one in its own words on %s", async (platform, words) => {
+    const registry = await on(platform);
+    const text = (id: keyof typeof ROWS) => registry.rowProps(id);
+    expect(text("general.theme").description).toBe(`System follows ${words}'s light or dark mode`);
+    expect(text("mobile.keepAwake").label).toBe(`Keep ${words} awake`);
+    expect(text("tts.engine").description).toBe("Kokoro on this computer, or OpenAI's or Google's voices");
+    expect(text("tts.key").description).toBe(
+      platform === "macos"
+        ? "The key the cloud voice bills, in the macOS Keychain"
+        : "The key the cloud voice bills, stored on this computer",
+    );
+    const theme = registry
+      .buildSearchEntries({ experimentalTTS: true })
+      .find((e) => e.kind === "row" && e.id === "general.theme");
+    expect(theme?.description).toBe(`System follows ${words}'s light or dark mode`);
+  });
+
+  it.each(["macos", "windows", "linux"])("is the connected one in its search results on %s", async (platform) => {
+    const registry = await on(platform);
+    const pc: PeerMachine = { ...studio, name: "Dana's PC", mac: false };
+    const entries = registry.buildSearchEntries({ experimentalTTS: true, machine: pc });
+    for (const entry of entries) expect(`${entry.label} ${entry.description ?? ""}`).not.toMatch(/this (mac|computer)\b/i);
+    expect(ids(registry.matchSettings(entries, "dana light mode"))).toContain("general.theme");
+    expect(entries.find((e) => e.id === "mobile.keepAwake")?.label).toBe("Keep Dana's PC awake");
   });
 });

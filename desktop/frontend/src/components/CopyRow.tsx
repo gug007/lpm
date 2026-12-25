@@ -1,22 +1,11 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import { AboutField } from "./AboutField";
 import { CopyRunConfig } from "./CopyRunConfig";
 import { CopyMacSelect, type CopyTargetOption } from "./CopyMacSelect";
-import type { ComposerHistory } from "./InputComposer";
+import type { ComposerHistory, ComposerValue } from "./InputComposer";
 import { FIELD_CLASS } from "./ui/fields";
-import type { ActionInfo, CopyOverride, CopyRunMode } from "../types";
-
-// Focus a label input pre-filled with an auto-name (`<project>-<id6>`),
-// selecting the random suffix so typing replaces just that part while keeping
-// the project prefix — e.g. `lpm-ewr7we` → `lpm-task-name`. Module-level so
-// its identity is stable when used directly as a ref.
-export function focusLabelSuffix(el: HTMLInputElement | null) {
-  if (!el) return;
-  el.focus();
-  const n = el.value.length;
-  if (/-[A-Za-z0-9]{6}$/.test(el.value)) el.setSelectionRange(n - 6, n);
-}
+import type { ActionInfo, AICLI, CopyOverride, CopyRunMode } from "../types";
 
 interface CopyRowProps {
   index: number;
@@ -24,11 +13,20 @@ interface CopyRowProps {
   onLabelChange: (value: string) => void;
   about: string;
   onAboutChange: (value: string) => void;
+  labelRef?: Ref<HTMLInputElement>;
   override: CopyOverride | null;
+  // What a copy with its own agent is told until it has a prompt of its own.
+  sharedPrompt: ComposerValue;
+  // What the dialog makes: "copy" or "worktree".
+  item: string;
+  // Who else gets the shared prompt, in words: "the other copies".
+  others: string;
   summary: string;
   expanded: boolean;
   onToggleExpand: () => void;
   actions: ActionInfo[];
+  // The agent in the terminal the prompt was typed for, if it was.
+  tabAgent: AICLI | null;
   onChangeMode: (mode: CopyRunMode) => void;
   onPatchOverride: (patch: Partial<CopyOverride>) => void;
   targets?: CopyTargetOption[];
@@ -36,7 +34,6 @@ interface CopyRowProps {
   onTargetChange?: (name: string) => void;
   history?: ComposerHistory;
   aiCwd?: string;
-  autoFocus?: boolean;
   // Sits beside the label: the model this copy's agent starts with.
   modelSelect?: ReactNode;
 }
@@ -47,11 +44,16 @@ export function CopyRow({
   onLabelChange,
   about,
   onAboutChange,
+  labelRef,
   override,
+  sharedPrompt,
+  item,
+  others,
   summary,
   expanded,
   onToggleExpand,
   actions,
+  tabAgent,
   onChangeMode,
   onPatchOverride,
   targets,
@@ -59,7 +61,6 @@ export function CopyRow({
   onTargetChange,
   history,
   aiCwd,
-  autoFocus,
   modelSelect,
 }: CopyRowProps) {
   const showTargets = targets !== undefined && targets.length > 1 && onTargetChange !== undefined;
@@ -72,7 +73,8 @@ export function CopyRow({
         <input
           value={label}
           onChange={(e) => onLabelChange(e.target.value)}
-          ref={autoFocus ? focusLabelSuffix : undefined}
+          ref={labelRef}
+          aria-label={`Label of ${item} ${index + 1}`}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -113,7 +115,11 @@ export function CopyRow({
         <div className="col-span-3 ml-[1.625rem] mb-1 mt-2">
           <CopyRunConfig
             actions={actions}
+            tabAgent={tabAgent}
             override={override}
+            sharedPrompt={sharedPrompt}
+            item={item}
+            others={others}
             onChangeMode={onChangeMode}
             onPatchOverride={onPatchOverride}
             history={history}

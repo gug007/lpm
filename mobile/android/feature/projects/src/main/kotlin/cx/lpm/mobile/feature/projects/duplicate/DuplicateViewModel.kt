@@ -90,8 +90,8 @@ class DuplicateViewModel @AssistedInject constructor(
             )
         }
 
-    fun duplicate(project: Project, options: DuplicateOptions) {
-        projects?.duplicateProject(project, options)
+    fun duplicate(project: Project, options: DuplicateOptions, runsHere: Boolean) {
+        projects?.duplicateProject(project, options, runsHere)
     }
 
     @AssistedFactory

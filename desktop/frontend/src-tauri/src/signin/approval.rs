@@ -3,10 +3,12 @@
 // A request moves through its stages here (asking, filling, a code to type, a
 // sign-in to approve, signing in themselves) while signin/flow.rs waits on the
 // person's answers.
-use crate::logins::{Code, Rule};
+pub(crate) use super::notice::{notice_words, tell_person, who};
+pub(crate) use super::request::{LoginCard, Request};
+use crate::logins::fill::Stop;
+use crate::logins::Rule;
 use crate::rt::AppHandle;
-use serde::Serialize;
-use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::Emitter;
@@ -22,78 +24,14 @@ pub(crate) const CODE: &str = "code";
 pub(crate) const APPROVING: &str = "approving";
 pub(crate) const SIGNING_IN: &str = "signingIn";
 
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct Request {
-    pub id: String,
-    /// The agent asking ("Codex"), when lpm could tell.
-    pub agent: String,
-    pub project: String,
-    /// The site's host, as the card names it: "console.acme.dev".
-    pub site: String,
-    pub url: String,
-    /// The agent's words for why, possibly empty.
-    pub reason: String,
-    /// "lpm" for the agent browser, "my-chrome" for the person's own Chrome.
-    pub browser: &'static str,
-    pub stage: &'static str,
-    /// The saved login lpm would sign in with, if any.
-    pub login: Option<LoginCard>,
-    /// Why lpm couldn't sign in by itself, when it tried.
-    pub note: String,
-    /// The paired computer whose agent asks: a server this Mac signs in from
-    /// afar, or a Mac it drives (signin/peers.rs). Empty for this computer's
-    /// own agents.
-    pub machine: String,
-    /// The person can sign in themselves on `machine` (a Mac with a screen),
-    /// though not from here.
-    pub sign_in_there: bool,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct LoginCard {
-    pub username: String,
-    pub rule: Rule,
-    pub code: Code,
-    /// Another project's login, shared with this one: the card can't set it
-    /// to Always.
-    pub shared: bool,
-    /// lpm can type it: it keeps a password, and its last try didn't fail.
-    pub can_fill: bool,
-    /// Email, banking and the like: the card warns before Always.
-    pub sensitive: bool,
-    /// The paired Mac that keeps it, when not this computer.
-    pub kept_on: String,
-    /// The site it signs in through when that isn't the one asked for: the
-    /// Google or GitHub sign-in behind an app's "Continue with …".
-    pub via: String,
-}
-
-impl LoginCard {
-    /// The saved login lpm found for `site`, as the card shows it.
-    pub fn of(f: &crate::logins::Found, site: &str) -> LoginCard {
-        LoginCard {
-            username: f.login.username.clone(),
-            rule: f.login.rule,
-            code: f.login.code,
-            shared: !f.mine(),
-            can_fill: f.login.rule != Rule::Myself,
-            sensitive: crate::logins::sensitive(&f.login.site),
-            kept_on: String::new(),
-            via: if f.login.site == site {
-                String::new()
-            } else {
-                f.login.site.clone()
-            },
-        }
-    }
-}
-
 pub(crate) enum Decision {
     Deny,
     SignInMyself,
-    Allow { always: bool },
+    Allow {
+        always: bool,
+    },
+    /// Bring the site they sign in on to the front again.
+    Show,
     Done,
     Cancel,
     Code(Zeroizing<String>),
@@ -118,7 +56,9 @@ pub(crate) struct Answer {
 
 struct Pending {
     req: Request,
-    answer: SyncSender<Answer>,
+    answer: Sender<Answer>,
+    /// Stops lpm typing, where that can be stopped.
+    stop: Option<Stop>,
 }
 
 static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
@@ -135,12 +75,13 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    pub fn open(app: &AppHandle, req: Request) -> Session {
-        let (tx, rx) = sync_channel(4);
+    pub fn open(app: &AppHandle, req: Request, stop: Option<Stop>) -> Session {
+        let (tx, rx) = channel();
         let id = req.id.clone();
         list().push(Pending {
             req: req.clone(),
             answer: tx,
+            stop,
         });
         let _ = app.emit(REQUEST_EVENT, &req);
         tell_person(app, &req);
@@ -163,25 +104,68 @@ impl Session {
 
     /// Move the request on, with lpm's note on why when it couldn't sign in.
     pub fn set(&self, stage: &'static str, note: Option<String>, can_fill: Option<bool>) {
+        self.update(|req| {
+            req.stage = stage;
+            if let Some(note) = note {
+                req.note = note;
+            }
+            if let (Some(can_fill), Some(login)) = (can_fill, req.login.as_mut()) {
+                login.can_fill = can_fill;
+            }
+        });
+    }
+
+    /// Ask for a code, after `refused` the site didn't take.
+    pub fn ask_code(&self, refused: usize, note: String) {
+        self.update(|req| {
+            req.stage = CODE;
+            req.refused_codes = refused;
+            req.note = note;
+        });
+    }
+
+    fn update(&self, change: impl FnOnce(&mut Request)) {
         let req = {
             let mut list = list();
             let Some(p) = list.iter_mut().find(|p| p.req.id == self.id) else {
                 return;
             };
-            p.req.stage = stage;
-            if let Some(note) = note {
-                p.req.note = note;
-            }
-            if let (Some(can_fill), Some(login)) = (can_fill, p.req.login.as_mut()) {
-                login.can_fill = can_fill;
-            }
+            change(&mut p.req);
+            p.req.can_cancel = false;
             p.req.clone()
         };
         let _ = self.app.emit(REQUEST_EVENT, ());
-        if stage == CODE || stage == APPROVING {
+        if req.stage == CODE || req.stage == APPROVING {
             tell_person(&self.app, &req);
         }
     }
+
+    /// Too late to cancel from here on: false when the person was first, or
+    /// took the sign-in over.
+    pub fn commit(&self) -> bool {
+        let changed = match past_cancel(&self.id) {
+            Some(changed) => changed,
+            None => return false,
+        };
+        if changed {
+            let _ = self.app.emit(REQUEST_EVENT, ());
+        }
+        true
+    }
+}
+
+/// Under the list's lock, as answers are: a cancel is either in before this or
+/// refused. Whether the request changed, None when it's gone or theirs.
+fn past_cancel(id: &str) -> Option<bool> {
+    let mut list = list();
+    let req = &mut list.iter_mut().find(|p| p.req.id == id)?.req;
+    if req.stage == SIGNING_IN {
+        return None;
+    }
+    let changed = req.can_cancel || req.stage != FILLING;
+    req.stage = FILLING;
+    req.can_cancel = false;
+    Some(changed)
 }
 
 fn answer_while(
@@ -213,63 +197,6 @@ impl Drop for Session {
     }
 }
 
-/// A notification when the person isn't looking at lpm, here and on the phone.
-pub(crate) fn tell_person(app: &AppHandle, req: &Request) {
-    if !crate::statusnotify::window_attended(app) {
-        let (title, line) = notice_words(req);
-        crate::statusnotify::notify_now(app, &title, &format!("{line}. Open lpm to answer."));
-    }
-    crate::remote::push_signin_request(app, req);
-}
-
-pub(crate) fn who(req: &Request) -> &str {
-    if req.agent.is_empty() {
-        "An agent"
-    } else {
-        &req.agent
-    }
-}
-
-/// (title, line) of a notification about a request: "Sign-in needed ·
-/// github.com" and who asks in which project, and why.
-pub(crate) fn notice_words(req: &Request) -> (String, String) {
-    let place = match (req.project.is_empty(), req.machine.is_empty()) {
-        (true, _) => String::new(),
-        (false, true) => format!(" in {}", crate::config::project_display_name(&req.project)),
-        (false, false) => format!(" in {} on {}", req.project, req.machine),
-    };
-    if req.stage == CODE {
-        return (
-            format!("Sign-in code needed · {}", req.site),
-            format!(
-                "{}{place} is signing in: type the code {} asks for",
-                who(req),
-                req.site
-            ),
-        );
-    }
-    if req.stage == APPROVING {
-        return (
-            format!("Approve the sign-in · {}", req.site),
-            format!(
-                "{}{place} is signing in: {} waits for you to approve it",
-                who(req),
-                req.site
-            ),
-        );
-    }
-    let mut reason: String = req.reason.chars().take(80).collect();
-    if req.reason.chars().nth(80).is_some() {
-        reason.push('…');
-    }
-    let line = if reason.is_empty() {
-        format!("{}{place} needs you to sign in", who(req))
-    } else {
-        format!("{}{place}: “{reason}”", who(req))
-    };
-    (format!("Sign-in needed · {}", req.site), line)
-}
-
 /// The requests waiting on the person, oldest first, then the ones of the
 /// paired Macs this one drives.
 #[tauri::command]
@@ -284,8 +211,9 @@ pub(crate) fn own_requests() -> Vec<Request> {
 
 /// Answer request `id`: "deny", "self" or "allow" while it asks ("always" sets
 /// its login to Always), "code" with the code the site asks for, "self" or
-/// "cancel" while the site waits for them to approve it, "done" or "cancel"
-/// while the person signs in themselves.
+/// "cancel" while the site waits for them to approve it, "cancel" while lpm
+/// types the login in, "done", "show" (bring the site forward again) or
+/// "cancel" while the person signs in themselves.
 #[tauri::command(async)]
 pub fn signin_answer(
     app: AppHandle,
@@ -334,6 +262,7 @@ pub(crate) fn answer(
     let decision = match decision {
         "self" => Decision::SignInMyself,
         "allow" => Decision::Allow { always },
+        "show" => Decision::Show,
         "done" => Decision::Done,
         "cancel" => Decision::Cancel,
         "code" => Decision::Code(Zeroizing::new(code.unwrap_or_default().trim().to_string())),
@@ -356,11 +285,22 @@ fn ended(id: &str) -> bool {
     let Some(i) = list.iter().position(|p| p.req.id == id) else {
         return false;
     };
-    let _ = list.remove(i).answer.try_send(Answer {
-        decision: Decision::Cancel,
-        from: From::Asker,
-    });
+    end_with(
+        list.remove(i),
+        Answer {
+            decision: Decision::Cancel,
+            from: From::Asker,
+        },
+    );
     true
+}
+
+/// The last answer to a request: a cancel stops lpm typing for it at once.
+fn end_with(request: Pending, answer: Answer) {
+    if let (Decision::Cancel, Some(stop)) = (&answer.decision, &request.stop) {
+        stop.stop();
+    }
+    let _ = request.answer.send(answer);
 }
 
 /// Hands the answer to the waiting side under the list's lock, so the list
@@ -381,20 +321,21 @@ fn take_answer(id: &str, answer: Answer) -> Result<(), String> {
         (Decision::SignInMyself, ASKING | CODE | APPROVING) => Some(SIGNING_IN),
         (Decision::Allow { .. }, ASKING) if can_fill => Some(FILLING),
         (Decision::Code(code), CODE) if !code.is_empty() => Some(FILLING),
+        (Decision::Show, SIGNING_IN) => Some(SIGNING_IN),
+        (Decision::Cancel, FILLING) if req.can_cancel => None,
         (Decision::Cancel, CODE | APPROVING | SIGNING_IN) | (Decision::Done, SIGNING_IN) => None,
         _ => return Err("that answer doesn't fit the request any more".into()),
     };
     match next {
         Some(stage) => {
-            list[i].req.stage = stage;
-            if stage == SIGNING_IN {
-                list[i].req.note.clear();
-            }
-            let _ = list[i].answer.try_send(answer);
+            let can_stop = list[i].stop.is_some();
+            let req = &mut list[i].req;
+            req.stage = stage;
+            req.can_cancel = stage == FILLING && can_stop;
+            req.note.clear();
+            let _ = list[i].answer.send(answer);
         }
-        None => {
-            let _ = list.remove(i).answer.try_send(answer);
-        }
+        None => end_with(list.remove(i), answer),
     }
     Ok(())
 }

@@ -1,8 +1,8 @@
 //! Reviewing other people's pull requests from the phone (pr_inbox.rs,
 //! pr_review_submit.rs): the ones waiting on you, one with its files and
 //! discussion, and the review sent back with notes on lines; on your own, who
-//! reviews it and bringing its base branch in. Each asks GitHub, so it answers
-//! on a worker through the out-queue.
+//! reviews it and bringing its base branch in (pr_branch_update.rs). Each asks
+//! GitHub, so it answers on a worker through the out-queue.
 use super::review::strings;
 use crate::pr_review_submit::LineNote;
 use serde_json::{json, Value};
@@ -88,7 +88,8 @@ fn answer(verb: &str, root: &str, number: u64, v: &Value) -> Result<Value, Strin
             json!({ "ok": true })
         }
         _ => {
-            json!({ "ok": true, "upToDate": crate::pr_review_submit::update_branch(root, number)? })
+            let update = crate::pr_branch_update::update(root, number)?;
+            json!({ "ok": true, "upToDate": update.up_to_date, "pulled": update.pulled })
         }
     })
 }

@@ -7,6 +7,7 @@ import { MachineRowShell } from "./MachineRowShell";
 import { AgentsBothLine } from "./AgentsBothLine";
 import { ConfigSyncLine } from "./ConfigSyncLine";
 import { DetailLine } from "./DetailLine";
+import { DeviceStatus } from "./DeviceStatus";
 import { KeepAwakeLink } from "./KeepAwakeLink";
 import { MoreLink } from "./MoreLink";
 import { RowLink } from "./RowLink";
@@ -31,6 +32,7 @@ export function PeerMachineRow({
   onDisconnect,
   onRemoveAccess,
   onAllow,
+  onPairAgain,
 }: {
   peer: PeerClient;
   device: PeerHostDevice | null;
@@ -47,13 +49,17 @@ export function PeerMachineRow({
   onDisconnect: (peer: PeerClient) => void;
   onRemoveAccess: (device: PeerHostDevice) => void;
   onAllow: () => void;
+  onPairAgain: () => void;
 }) {
-  const { name, live, status, quickAction, upkeep, rename, disconnect, removal, dialogs } = usePeerRowActions({
-    peer,
-    onRemove: onDisconnect,
-    refresh,
-  });
   const setEnabled = (on: boolean) => void PeerSetEnabled(peer.slug, on).then(refresh);
+  const { name, live, status, quickAction, upkeep, rename, address, disconnect, removal, warning, dialogs } =
+    usePeerRowActions({
+      peer,
+      onRemove: onDisconnect,
+      refresh,
+      onResume: () => setEnabled(true),
+      onPairAgain,
+    });
   const syncsItself = !!peer.autoSync && !autoSyncHint(peer);
 
   const more: RowMenuItem[] = [
@@ -65,6 +71,7 @@ export function PeerMachineRow({
     ...(device
       ? [{ label: `Stop it opening ${M.thisMachine}…`, destructive: true, onClick: () => onRemoveAccess(device) }]
       : []),
+    ...address,
     ...upkeep,
     ...removal,
   ];
@@ -75,7 +82,13 @@ export function PeerMachineRow({
         name={name}
         badge={device ? "Both ways" : undefined}
         live={live}
-        status={status}
+        alignTop={warning}
+        status={
+          <>
+            {status}
+            {device?.connected && !live && <DeviceStatus hostEnabled={hostEnabled} connected nearby={false} />}
+          </>
+        }
         action={quickAction}
         open={open}
         onToggle={onToggle}

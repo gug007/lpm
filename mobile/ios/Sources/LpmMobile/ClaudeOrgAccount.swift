@@ -30,13 +30,30 @@ enum ClaudeOrgQuestion {
     }
 }
 
+extension ClaudeAccountInfo {
+    /// What the row that allows an organization's account says under its name.
+    var allowDetail: String {
+        [email, "Can be billed to its organization"].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
 extension ClaudeAccounts {
+    /// An organization's account that isn't allowed to take turns yet.
+    func needsAllowing(_ account: ClaudeAccountInfo) -> Bool {
+        account.signedIn && !account.personal && !switching.allowed.contains(account.id)
+    }
+
+    /// The accounts among `ids` to ask about before they take turns: not confirmed as
+    /// the person's own yet or, where the phone can allow one, an organization's.
+    func toConfirm(_ ids: [String], canAllow: Bool) -> [ClaudeAccountInfo] {
+        ids.compactMap(account).filter { $0.signedIn && (!$0.confirmed || (canAllow && needsAllowing($0))) }
+    }
+
     /// Whether using `id` in the project is asked about first. An account already
     /// allowed to take turns, or the one the project's sessions run on anyway, is
     /// no news.
     func asksFirst(_ id: String, project: Project?, parent: Project?) -> Bool {
-        guard askOrgAccount, let picked = account(id), picked.signedIn, !picked.personal,
-              !switching.allowed.contains(id) else { return false }
+        guard askOrgAccount, let picked = account(id), needsAllowing(picked) else { return false }
         return inUse(project, parent: parent)?.current != id
     }
 

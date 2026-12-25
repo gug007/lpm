@@ -11,9 +11,11 @@ struct CommitHookFailure: Equatable {
     let output: String
     /// The picked files the hook rewrote (a formatter) and left unstaged.
     let changed: [String]
-    /// The lines the folded output shows: the ones that report something, else
-    /// the last few (the desktop's `outputPreview`).
-    let preview: [String]
+    /// The project's folder on the Mac, which the paths it printed start with; empty
+    /// from a Mac that doesn't say.
+    let root: String
+    /// The lines the folded output shows (the desktop's `outputPreview`).
+    private(set) var preview: [CommitHookPreview.Line]
     let lineCount: Int
 
     init?(_ o: [String: Any]?) {
@@ -22,11 +24,16 @@ struct CommitHookFailure: Equatable {
         summary = (o["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         output = o["output"] as? String ?? ""
         changed = o["changed"] as? [String] ?? []
-        let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        lineCount = output.isEmpty ? 0 : lines.count
-        let shown = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !Self.isNoise($0) }
-        let findings = shown.filter(Self.reportsSomething)
-        preview = findings.isEmpty ? Array(shown.suffix(Self.previewLines)) : Array(findings.prefix(Self.previewLines))
+        root = o["root"] as? String ?? ""
+        lineCount = output.isEmpty ? 0 : output.components(separatedBy: "\n").count
+        preview = CommitHookPreview.lines(output, root: root, files: [])
+    }
+
+    /// Reads the output against the commit's files, by which its preview names them.
+    func about(_ files: [String]) -> CommitHookFailure {
+        var failure = self
+        failure.preview = CommitHookPreview.lines(output, root: root, files: files)
+        return failure
     }
 
     var headline: String { "The \(hook) hook stopped this commit" }
@@ -47,22 +54,8 @@ struct CommitHookFailure: Equatable {
         return "It rewrote \(files) and left \(changed.count == 1 ? "the change" : "the changes") out of the commit."
     }
 
-    private static let previewLines = 6
     private static let promptFiles = 30
     private static let promptLines = 120
-    // lint-staged's and listr's progress rows, and a hook manager's own exit line.
-    private static let noise = ["[STARTED]", "[COMPLETED]", "[SKIPPED]", "[SUCCESS]", "[TITLE]", "husky - ", "hint: "]
-
-    private static func isNoise(_ line: String) -> Bool {
-        let trimmed = line.drop { $0 == " " || $0 == "\t" }
-        return noise.contains { trimmed.hasPrefix($0) }
-    }
-
-    private static func reportsSomething(_ line: String) -> Bool {
-        let lower = line.lowercased()
-        return ["error", "warning", "failed", "✖", "×"].contains { lower.contains($0) }
-            || line.range(of: #"\d+:\d+"#, options: .regularExpression) != nil
-    }
 
     /// What an agent asked to fix the hook's findings is told: the commit it
     /// stopped, what it printed, and to commit again with the hook running (the

@@ -24,6 +24,9 @@ struct GitFileStatus {
 extension GitFile {
     var name: String { (path as NSString).lastPathComponent }
     var directory: String { (path as NSString).deletingLastPathComponent }
+    /// The last commit doesn't have it, so discarding it deletes it. A rename's old
+    /// file comes back, so that's no delete.
+    var isNew: Bool { status == "added" || status == "untracked" }
 }
 
 /// The status letter on a tinted rounded square, in front of a file's name.

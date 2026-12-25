@@ -10,6 +10,7 @@ use crate::send_later_model::{
     check_due_at, check_repeat, first_state, next_wait, settle, settle_after_launch, waiting_since,
     NewPrompt, PromptState, ScheduledPrompt, Snapshot, KIND_DONE,
 };
+use crate::send_later_queue::{paused, queued};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -65,7 +66,7 @@ impl SendLaterStore {
     /// lock so snapshots leave in the order the changes happened. A change that
     /// can't be saved is rolled back, so nothing is promised that a restart
     /// would lose.
-    fn mutate<T>(
+    pub(crate) fn mutate<T>(
         &self,
         app: &AppHandle,
         change: impl FnOnce(&mut Vec<ScheduledPrompt>) -> Result<T, String>,
@@ -275,15 +276,18 @@ pub fn send_later_add(
             prompt.kind
         },
         force: prompt.force,
+        paused: false,
         repeat_ms: prompt.repeat_ms,
         after,
         todo_id: prompt.todo_id,
+        draft_id: prompt.draft_id,
     };
     store.mutate(&app, |items| {
+        let mut item = item;
+        item.paused = !item.force && queued(&item) && paused(items, &item.history_key);
         items.push(item.clone());
-        Ok(())
-    })?;
-    Ok(item)
+        Ok(item)
+    })
 }
 
 #[tauri::command(async)]
@@ -307,6 +311,7 @@ pub fn send_later_reschedule(
         item.due_at = due_at;
         item.state = PromptState::Scheduled;
         item.force = false;
+        item.paused = false;
         if kind != KIND_DONE {
             item.after = None;
         }
@@ -355,6 +360,7 @@ pub fn send_later_send_now(
             .ok_or_else(|| GONE.to_string())?;
         item.state = PromptState::Due;
         item.force = true;
+        item.paused = false;
         Ok(())
     })
 }

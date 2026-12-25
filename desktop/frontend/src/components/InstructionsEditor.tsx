@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import { useYamlEditor } from "../hooks/useYamlEditor";
 import { InstructionsCard } from "./InstructionsCard";
+import { InstructionsFields } from "./InstructionsFields";
 import { PageHeader } from "./ui/PageHeader";
-import { EditorSaveBar } from "./EditorSaveBar";
 
 interface InstructionsEditorProps {
   title: string;
@@ -40,7 +40,13 @@ export function InstructionsEditor({
         description={description}
         back={{ label: backTitle, onClick: onBack }}
       />
-      <div className="-mx-1 mt-4 min-h-0 flex-1 overflow-y-auto px-1 pb-4">
+      <InstructionsFields
+        dirty={dirty}
+        saving={saving}
+        error={error}
+        onDiscard={discard}
+        onSave={handleSave}
+      >
         <InstructionsCard
           label="Instructions"
           content={content}
@@ -50,8 +56,7 @@ export function InstructionsEditor({
           onChange={setContent}
           onKeyDown={handleSaveKey}
         />
-        <EditorSaveBar dirty={dirty} saving={saving} error={error} onDiscard={discard} onSave={handleSave} />
-      </div>
+      </InstructionsFields>
     </div>
   );
 }

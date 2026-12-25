@@ -12,7 +12,9 @@ struct CommandEditorSheet: View {
 
     @State private var draft: LpmCommandDraft
     @State private var base: LpmCommandDraft
-    @State private var discarding = false
+    @State private var asking = false
+    /// What the question is asked before: closing the sheet, or converting the skill.
+    @State private var next = Next.close
     @State private var saving = false
     @State private var error: String?
     @State private var confirmingDelete = false
@@ -23,6 +25,10 @@ struct CommandEditorSheet: View {
         _base = State(initialValue: draft)
     }
 
+    private enum Next {
+        case close, convert
+    }
+
     private struct Place: Hashable {
         let scope: LpmCommandScope
         let folder: String?
@@ -31,7 +37,10 @@ struct CommandEditorSheet: View {
     private var store: LpmCommandsStore { model.lpmCommands }
     private var lists: LpmCommandLists? { store.lists[project] }
     private var isNew: Bool { draft.original == nil }
-    private var unsaved: Bool { draft != base }
+    private var unsaved: UnsavedEdit? {
+        guard draft != base else { return nil }
+        return UnsavedEdit(name: draft.original.map { "/\($0.name)" }, noun: "skill", blocked: draft.problem(in: lists))
+    }
 
     private var scopes: [LpmCommandScope] {
         lists?.scopes ?? (draft.scope == .project ? LpmCommandScope.allCases : [.global])
@@ -125,7 +134,7 @@ struct CommandEditorSheet: View {
                 if !isNew {
                     Section {
                         if model.lpmOtherSkillsAvailable {
-                            Button("Convert to other skill") { convert() }
+                            Button("Convert to other skill") { leave(.convert) }
                                 .disabled(saving)
                         }
                         Button("Delete skill", role: .destructive) { confirmingDelete = true }
@@ -136,12 +145,15 @@ struct CommandEditorSheet: View {
             .navigationTitle(isNew ? "New skill" : "Edit skill")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                UnsavedCancel(unsaved: unsaved, busy: saving, asking: $discarding) { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { leave(.close) }
+                        .disabled(saving)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Save", action: save)
+                        Button("Save") { save(then: .close) }
                             .disabled(!draft.isValid)
                     }
                 }
@@ -152,7 +164,8 @@ struct CommandEditorSheet: View {
             } message: {
                 Text("Its file is deleted.")
             }
-            .keepsUnsaved(unsaved, busy: saving, asking: $discarding) { dismiss() }
+            .asksToSave(unsaved, busy: saving, asking: $asking, onSwipe: { leave(.close) }, onDiscard: { go(next) },
+                        onSave: { save(then: next) })
             .onAppear { store.open(project) }
             .onDisappear { store.close(project) }
             // A project without its own list, or whose list can't be read, leaves
@@ -168,13 +181,28 @@ struct CommandEditorSheet: View {
         }
     }
 
-    private func save() {
+    private func leave(_ next: Next) {
+        guard unsaved != nil else { return go(next) }
+        self.next = next
+        asking = true
+    }
+
+    private func go(_ next: Next) {
+        if next == .convert { convert() } else { dismiss() }
+    }
+
+    private func save(then next: Next) {
         let d = draft
         let keepOutOfGit = canKeepOutOfGit ? d.keepOutOfGit : nil
         commit {
             try await store.save(project, place: d.place,
                                  description: d.description.trimmingCharacters(in: .whitespacesAndNewlines),
                                  body: d.body, keepOutOfGit: keepOutOfGit, previous: d.original)
+            guard next == .convert else { return }
+            base = d
+            base.original = d.place
+            draft.original = d.place
+            try await store.convert(project, scope: d.scope, name: d.name, toLpm: false)
         }
     }
 

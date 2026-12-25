@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import {
   replaceService,
   type ServicePatch,
 } from "../../serviceConfig";
+import { ENV_PASTE_HINT, parseEnvLines, withPastedEnv } from "../../envPaste";
 import { computeDesiredKey } from "../../forms/keys";
 import { portInputSchema, slugifiedNameSchema } from "../../forms/schemas";
 import { modalErrorInputClass, modalInputDefaults } from "../../forms/styles";
@@ -252,6 +253,7 @@ export function ServiceForm({
     fields: envFields,
     append: envAppend,
     remove: envRemove,
+    replace: envReplace,
   } = useFieldArray({ control, name: "env" });
 
   useEffect(() => {
@@ -305,6 +307,14 @@ export function ServiceForm({
   const watchedDependsOn = watch("dependsOn");
   const watchedReady = watch("ready");
   const watchedRestart = watch("restart");
+
+  const pasteEnv = (e: ClipboardEvent, at: number) => {
+    const pasted = parseEnvLines(e.clipboardData.getData("text"));
+    if (pasted.length === 0) return;
+    e.preventDefault();
+    const rows = withPastedEnv(watchedEnv.map(({ key, value }) => [key, value]), at, pasted);
+    envReplace(rows.map(([key, value]) => ({ key, value })));
+  };
 
   const otherServiceNames = useMemo(
     () => services.filter((s) => s.name !== (editing?.name ?? replaces)).map((s) => s.name),
@@ -593,7 +603,8 @@ export function ServiceForm({
                       </div>
                       {envFields.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-[var(--border)] px-4 py-3 text-[12px] text-[var(--text-muted)]">
-                          No env vars set. Click <span className="font-medium">Add</span> to define one.
+                          No env vars set. Click <span className="font-medium">Add</span> to define one.{" "}
+                          {ENV_PASTE_HINT}
                         </div>
                       ) : (
                         <div className="space-y-2">
@@ -604,6 +615,7 @@ export function ServiceForm({
                                 className={`${envInputClass} w-[40%]`}
                                 {...modalInputDefaults}
                                 {...register(`env.${idx}.key` as const)}
+                                onPaste={(e) => pasteEnv(e, idx)}
                               />
                               <EnvValueField
                                 projectName={projectName}
@@ -622,6 +634,7 @@ export function ServiceForm({
                               </button>
                             </div>
                           ))}
+                          <p className="text-[12px] text-[var(--text-muted)]">{ENV_PASTE_HINT}</p>
                         </div>
                       )}
                     </div>

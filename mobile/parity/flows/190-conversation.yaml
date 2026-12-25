@@ -74,7 +74,7 @@ tags: [demo, terminal, conversation]
 # answered from there. The card takes the middle of the screen, so the chat is dragged
 # from above it.
 - repeat:
-    times: 2
+    times: 3
     commands:
       - swipe:
           start: "50%,22%"

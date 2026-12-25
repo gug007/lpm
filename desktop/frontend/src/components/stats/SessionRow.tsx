@@ -5,7 +5,8 @@ import { formatDuration, formatTokenCount } from "../../agentUsageFormat";
 import { relativeTime } from "../../relativeTime";
 import { useAppStore } from "../../store/app";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
-import { providerMeta, shortModelName } from "./statsDerive";
+import { providerMeta } from "./statsDerive";
+import { usageModelName } from "./modelRows";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 const fullTimestamp = (ms: number) =>
@@ -56,7 +57,7 @@ export function SessionRow({ session, machineName, local }: SessionRowProps) {
             className="max-w-full truncate rounded bg-[var(--bg-active)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]"
             title={session.model}
           >
-            {shortModelName(session.model)}
+            {usageModelName(session.model)}
           </span>
         </span>
         <span className="w-11 shrink-0 text-right tabular-nums text-[var(--text-secondary)]">

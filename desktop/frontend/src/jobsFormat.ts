@@ -2,9 +2,12 @@
 // React and the bridge so the schedule <-> human-string mapping and the YAML
 // jobs-block round-trip can be unit tested directly.
 
+import type { HostZone } from "./hostZone";
 import { composerValueToText, EMPTY_COMPOSER, textToPrompt } from "./composerValue";
 import type { ComposerValue } from "./composerValue";
 import { isOpenAsk, WAITING_LABEL, type JobAsk } from "./jobAsk";
+import type { JobCopyHold } from "./jobHolds";
+import type { JobLiveRun } from "./jobLiveRuns";
 import { describeCronText } from "./cronDescribe";
 import {
   formatEvent,
@@ -31,6 +34,13 @@ import {
 } from "./jobsScheduleDraft";
 import { WEEKDAYS, type Weekday } from "./weekdays";
 import { cleanLive, foldSteps } from "./jobLive";
+import {
+  agentIgnoringReadOnly,
+  missingAction,
+  needsActionProject,
+  type JobRunFacts,
+} from "./jobRunProblems";
+import { markdownToPlain } from "./markdownPlain";
 
 export { WEEKDAYS, type Weekday };
 
@@ -109,6 +119,8 @@ export interface JobInfo {
   duplicate?: boolean;
   runKind?: JobRunKind;
   schedule?: JobSchedule;
+  // Where its results go (sendTo.ts). Absent from older machines.
+  sendTo?: string[];
   // Null (or absent) for a job that never ran.
   lastRunAt?: number | null;
   lastResult?: string;
@@ -116,10 +128,16 @@ export interface JobInfo {
   // output), and how long it ran. Absent from older machines.
   lastNote?: string;
   lastDurationSecs?: number;
+  // Whether the last run passed the job's own check, and the command that
+  // checked it. Absent when it had none, and from older machines.
+  lastVerified?: boolean;
+  lastVerifyCommand?: string;
   // Every run the history still holds (`at` is when it started), and from when
   // runs are known at all; a calendar marks those slots and leaves earlier ones
-  // alone. Absent from older machines.
-  recentRuns?: { at: number; result: string }[];
+  // alone. `verified` is the job's own check of that run, when it had one, and
+  // `unread` counts what the run and its replies have said since it was last
+  // read. Absent from older machines, those two from a few more.
+  recentRuns?: { at: number; result: string; verified?: boolean; unread?: number }[];
   runsSince?: number;
   // Null (or absent) when nothing is scheduled.
   nextFireAt?: number | null;
@@ -132,6 +150,11 @@ export interface JobInfo {
   runningIn?: string;
   runningInName?: string;
   takeOverIn?: string;
+  // Each run going now, one per project, and each copy of a last run that holds
+  // its project's next one up. Absent from older machines; `holds` is empty, not
+  // absent, when nothing is held.
+  liveRuns?: JobLiveRun[];
+  holds?: JobCopyHold[];
   agent?: string;
   model?: string;
   effort?: string;
@@ -307,7 +330,7 @@ const RESULT_META: Record<string, ResultMeta> = {
   "context-full": { label: () => "Conversation full", tone: "warning" },
   "skipped-overlap": { label: () => "Skipped — still running", tone: "warning" },
   "skipped-pending-copy": {
-    label: () => "Waiting — the copy from the last run is still open",
+    label: () => "Skipped — the last run's copy was still there",
     tone: "warning",
   },
   "skipped-capacity": {
@@ -361,8 +384,7 @@ export const TONE_DOT_CLASS: Record<JobResultTone, string> = {
   warning: "bg-[var(--accent-amber)]",
 };
 
-// A blocked-on-pending-copy job is the one loud "stuck" state worth calling out
-// on the row itself, so the list surfaces it directly.
+// A run turned away because the last one's copy was still there.
 export function isBlockedResult(result: string | undefined): boolean {
   return result === "skipped-pending-copy";
 }
@@ -380,8 +402,6 @@ export function formatRunningFor(
   return `Running — ${Math.floor(mins / 60)}h ${mins % 60}m`;
 }
 
-// One-line plain-text preview of a run's output for list rows: markdown
-// dressing stripped, whitespace collapsed, tail elided.
 // Codex wraps its web citations in private-use characters
 // (`citeturn3view0`) that only its own UI understands —
 // anywhere else they render as boxes.
@@ -391,14 +411,11 @@ export function stripCitationMarkers(text: string): string {
     .replace(/[-]/g, "");
 }
 
+// One-line plain-text preview of a run's output for list rows: markdown
+// dressing stripped, whitespace collapsed, tail elided.
 export function jobOutputSnippet(output: string | undefined, max = 160): string {
   if (!output) return "";
-  const flat = stripCitationMarkers(output)
-    .replace(/```[\s\S]*?(```|$)/g, " ")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[#*_>`|]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const flat = markdownToPlain(stripCitationMarkers(output), max * 10);
   return flat.length <= max ? flat : `${flat.slice(0, max).trimEnd()}…`;
 }
 
@@ -833,18 +850,19 @@ export function describeDraftSchedule(draft: JobDraft): string {
 
 export function validateJobDraft(
   draft: JobDraft,
-  standalone = false,
+  facts: JobRunFacts | null = null,
+  zone?: HostZone,
 ): string | null {
   if (!draft.label.trim()) return "Give this automation a name.";
-  if (standalone && draft.runMode === "action") {
-    return "A standalone automation can't run an action.";
+  if (facts && needsActionProject(draft, facts.keepsSharedAction)) {
+    return "Choose the project the action belongs to.";
   }
-  const scheduleError = validateDraftSchedule(draft);
+  const scheduleError = validateDraftSchedule(draft, new Date(), zone);
   if (scheduleError) return scheduleError;
   if (draft.verify.trim() && draft.runMode === "action") {
     return "A check after the run isn't available for actions.";
   }
-  if (draft.runMode === "action" && !draft.action.trim()) {
+  if (draft.runMode === "action" && (!draft.action.trim() || (facts && missingAction(draft, facts.actions)))) {
     return "Choose an action to run.";
   }
   if (draft.runMode === "cmd" && !draft.cmd.trim()) {
@@ -853,6 +871,8 @@ export function validateJobDraft(
   if (draft.runMode === "prompt" && !draft.prompt.text.trim()) {
     return "Enter a prompt to run.";
   }
+  const unrestrained = agentIgnoringReadOnly(draft, facts?.defaultAgent ?? null);
+  if (unrestrained) return `${unrestrained} can't run read only.`;
   if (draft.sendTo.length === 0) return "Choose where to send this automation's results.";
   return null;
 }

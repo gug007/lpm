@@ -31,10 +31,11 @@
     <string name="notify_nudge">Get a nudge on your phone when something happens while the app is closed.</string>
     <string name="notify_allow">Allow notifications</string>
     <string name="notify_agents">Agents</string>
-    <string name="notify_waiting">Waiting for you</string>
+    <string name="notify_waiting">Agent needs you</string>
+    <string name="notify_agent_finished">Agent finished</string>
     <string name="notify_finished">Finished</string>
-    <string name="notify_error">Error</string>
-    <string name="notify_agents_footer">Waiting for you: an agent needs your input or approval. Finished: a run wrapped up. Error: something went wrong.</string>
+    <string name="notify_error">Agent hit a problem</string>
+    <string name="notify_agents_footer">Agent needs you: it needs your input or approval. Agent finished: a run wrapped up. Agent hit a problem: something went wrong.</string>
     <string name="notify_not_connected">Not connected to your %1$s — changes apply the next time this phone connects.</string>
     <string name="notify_automations">Automations</string>
     <string name="notify_started">Started</string>

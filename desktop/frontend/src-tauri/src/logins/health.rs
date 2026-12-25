@@ -24,6 +24,10 @@ pub fn start(app: &AppHandle) {
     static STARTED: OnceLock<()> = OnceLock::new();
     let app = app.clone();
     STARTED.get_or_init(move || {
+        let page = app.clone();
+        agentbrowser::on_extension(move || {
+            let _ = page.emit(SITES_EVENT, json!({}));
+        });
         std::thread::spawn(move || loop {
             std::thread::sleep(POLL);
             for owner in agentbrowser::open_families() {
@@ -50,8 +54,10 @@ pub fn check(app: &AppHandle, project: &str, now: bool) {
         let Some(asks) = asks else {
             continue;
         };
+        let Some(before) = sites::checked(&owner, &site.site, !asks) else {
+            continue;
+        };
         looked = true;
-        let before = sites::mark(&owner, &site.site, !asks);
         if asks && before.status == "in" {
             signed_out(app, &owner, &site.site, "check");
         }
@@ -150,6 +156,21 @@ pub fn sign_out(app: &AppHandle, project: &str, site: &str) -> Result<(), String
     sites::mark(&owner, site, false);
     signed_out(app, &owner, site, "you");
     sites_changed(app, &owner);
+    Ok(())
+}
+
+/// "Remove from this list" on a site with no saved login: agents still signed
+/// in there are signed out first. In My Chrome mode the sign-in is the person's
+/// own, and stays.
+pub fn remove(app: &AppHandle, project: &str, site: &str) -> Result<(), String> {
+    if let Some(row) = sites::removable(project, site)? {
+        super::myself::finish(app, project, site, false);
+        if row.status == "in" && agentbrowser::kind(project) != "my-chrome" {
+            sign_out(app, project, site)?;
+        }
+        sites::forget(project, site)?;
+    }
+    sites_changed(app, &crate::session_memory_scope::memory_owner(project));
     Ok(())
 }
 

@@ -17,12 +17,19 @@ interface Message {
   editedAt?: number;
 }
 
+interface Draft {
+  chatId: string;
+  text: string;
+  files: { id: string; hash: string; name: string; mimeType: string; size: number }[];
+}
+
 const MINUTE = 60_000;
 
 let nextId = 1;
 const id = (prefix: string) => `${prefix}-${nextId++}`;
 const chats = new Map<string, Chat[]>();
 const messages = new Map<string, Message[]>();
+const drafts = new Map<string, Draft>();
 
 // A project with seeded notes starts with them in "General"; any other starts
 // with no chats, so the page creates "General" as lpm does on first open.
@@ -62,7 +69,35 @@ function findMessage(project: string, messageId: unknown): Message | undefined {
   return undefined;
 }
 
+function draftOf(chatId: string): Draft {
+  let draft = drafts.get(chatId);
+  if (!draft) {
+    draft = { chatId, text: "", files: [] };
+    drafts.set(chatId, draft);
+  }
+  return draft;
+}
+
 export const notesCommands: CommandMap = {
+  notes_list_drafts: ({ project }) =>
+    chatsOf(String(project)).flatMap((c) => {
+      const draft = drafts.get(c.id);
+      return draft && (draft.text || draft.files.length > 0) ? [draft] : [];
+    }),
+  notes_save_draft_text: ({ chatId, text }) => {
+    draftOf(String(chatId)).text = String(text);
+    return null;
+  },
+  notes_add_draft_file: ({ chatId, id: fileId, file }) => {
+    const { name, mimeType, data } = file as { name: string; mimeType: string; data: string };
+    const saved = { id: String(fileId), hash: data, name, mimeType, size: Math.floor((data.length * 3) / 4) };
+    draftOf(String(chatId)).files.push(saved);
+    return saved;
+  },
+  notes_remove_draft_files: ({ ids }) => {
+    for (const draft of drafts.values()) draft.files = draft.files.filter((f) => !(ids as string[]).includes(f.id));
+    return null;
+  },
   notes_list_chats: ({ project }) =>
     [...chatsOf(String(project))].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt),
   notes_create_chat: ({ project, title }) => {
@@ -87,6 +122,7 @@ export const notesCommands: CommandMap = {
       chatsOf(String(project)).filter((c) => c.id !== chatId),
     );
     messages.delete(String(chatId));
+    drafts.delete(String(chatId));
     return null;
   },
   notes_list_messages: ({ chatId, limit, beforeId }) => {

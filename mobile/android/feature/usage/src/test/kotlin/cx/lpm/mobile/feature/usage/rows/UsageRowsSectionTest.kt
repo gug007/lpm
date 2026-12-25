@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.usage.rows
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,10 +20,13 @@ import cx.lpm.mobile.core.model.ProviderLimits
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 class UsageRowsSectionTest {
@@ -100,6 +106,26 @@ class UsageRowsSectionTest {
     }
 
     @Test
+    fun aLimitThatIsUsedUpSaysWhenItIsBack() {
+        val out = snapshot.entries.getValue("claude:work")
+            .copy(fiveHour = window(100.0, 1.2 * hour))
+        val rows = usageRows(
+            snapshot.copy(entries = snapshot.entries + ("claude:work" to out)),
+            null,
+            accounts,
+            now,
+            now
+        )
+        show(state(null).copy(rows = rows.map { UsageRowItem(it, null) }))
+        compose.onNodeWithContentDescription("Work").assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "100% of the 5-hour window used, resets in 1h 12m; weekly 11% used"
+            )
+        )
+    }
+
+    @Test
     fun tappingARowShowsBothWindowsAndTappingAgainHidesThem() {
         show(state(ClaudeInUse("default", listOf("work"), null, pinned = false)))
         compose.onNodeWithText("USAGE").assertExists()
@@ -114,6 +140,21 @@ class UsageRowsSectionTest {
         compose.onNodeWithContentDescription("Work, pool").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("OPUS 4.6").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aLongNameKeepsItsRoomAndTheNumbersMoveUnderIt() {
+        val all = state(inUse = null)
+        val long = "Client account at Acme Studios"
+        val (first, second) = all.rows.map { it.row }
+        val rows = listOf(first.copy(label = long), second).map { UsageRowItem(it, null) }
+        show(all.copy(rows = rows))
+        val tall = compose.onNodeWithContentDescription(long).fetchSemanticsNode().size.height
+        val short = compose.onNodeWithContentDescription(second.label)
+            .fetchSemanticsNode().size.height
+        assertTrue("$tall, $short", tall > short)
     }
 
     @Test

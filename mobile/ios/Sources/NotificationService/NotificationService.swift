@@ -43,8 +43,8 @@ final class NotificationService: UNNotificationServiceExtension {
               let payload = PushPayload.open(blob: blob),
               let mutable = original.mutableCopy() as? UNMutableNotificationContent
         else { return nil }
-        if let target = payload["target"] as? String, ["recap", "usage", "keepAwake", "ci", "generate", "signin", "share", "openTab", "tellWhen"].contains(target) {
-            let notice = macNotice(payload, target: target, into: mutable)
+        if let target = MacNoticeContent.target(of: payload) {
+            let notice = MacNoticeContent.fill(mutable, from: payload, target: target) ? mutable : nil
             // A tab sent from the Mac was asked for just now: quiet hours don't hold it.
             return target == "openTab" ? notice : quieted(notice, status: "")
         }
@@ -64,32 +64,5 @@ final class NotificationService: UNNotificationServiceExtension {
             content.sound = nil
         }
         return content
-    }
-
-    /// News in the Mac's own words: Monday's weekly recap, a limit reminder, Keep
-    /// awake letting go, CI on a commit pushed from it, a command this phone asked
-    /// about ending, or a tab sent from it. A tap opens `target` on that Mac (the
-    /// recap of the week it names, or Usage), the project CI is about, with whose
-    /// other notifications it's grouped, or the tab.
-    private func macNotice(_ payload: [String: Any], target: String, into mutable: UNMutableNotificationContent) -> UNMutableNotificationContent? {
-        guard let title = payload["title"] as? String, !title.isEmpty else { return nil }
-        let project = payload["project"] as? String ?? ""
-        if ["ci", "openTab", "tellWhen"].contains(target) && project.isEmpty { return nil }
-        let tab = payload["terminalId"] as? String ?? ""
-        if target == "openTab" && tab.isEmpty { return nil }
-        mutable.title = title
-        mutable.body = payload["body"] as? String ?? ""
-        mutable.threadIdentifier = project.isEmpty ? target : project
-        if !project.isEmpty { mutable.filterCriteria = project }
-        var info = mutable.userInfo
-        let opensTab = !tab.isEmpty && ["openTab", "tellWhen"].contains(target)
-        info["target"] = opensTab ? "terminal" : target == "tellWhen" ? "project" : target
-        if opensTab { info["terminalId"] = tab }
-        if target == "tellWhen" { info["lpm.inApp"] = true }
-        for key in ["week", "serverId", "project"] {
-            if let value = payload[key] as? String, !value.isEmpty { info[key] = value }
-        }
-        mutable.userInfo = info
-        return mutable
     }
 }

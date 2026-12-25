@@ -132,6 +132,59 @@ class UsageRowsTest {
         assertEquals(UsageLane.Empty, row.lane)
     }
 
+    private fun mainRow(data: ProviderLimits) = usageRows(
+        LimitsSnapshot(mapOf("claude:default" to data), claudeEnabled = true, nowMs = null),
+        null,
+        emptyList(),
+        now,
+        now
+    ).single()
+
+    @Test
+    fun `a 5-hour limit that is used up takes the row until it resets`() {
+        val row = mainRow(claude("default", window(30.0, 10 * hour), window(100.0, 1.2 * hour)))
+        assertEquals(
+            listOf("5h", "1h 12m", "100%"),
+            listOf(row.windowShort, row.detail, row.percentText)
+        )
+        assertTrue(row.reached)
+        assertTrue(row.nearLimit)
+        assertEquals("weekly 30% used", row.laneText)
+
+        val after = mainRow(claude("default", window(30.0, 10 * hour), window(100.0, 0.0)))
+        assertEquals(
+            listOf("", "10h", "30%"),
+            listOf(after.windowShort, after.detail, after.percentText)
+        )
+        assertFalse(after.reached)
+    }
+
+    @Test
+    fun `with both used up the row waits for the later reset`() {
+        fun leads(weekly: LimitWindow, fiveHour: LimitWindow) =
+            mainRow(claude("default", weekly, fiveHour)).windowLabel
+        assertEquals("weekly", leads(window(100.0, 50 * hour), window(100.0, hour)))
+        assertEquals("5-hour", leads(window(100.0, hour / 2), window(100.0, hour)))
+        assertEquals("weekly", leads(window(100.0, hour), window(100.0, hour)))
+        assertEquals("5-hour", leads(window(100.0, hour), LimitWindow(100.0, 0)))
+    }
+
+    @Test
+    fun `close to the 5-hour limit leaves the weekly row`() {
+        val row = mainRow(claude("default", window(30.0, 10 * hour), window(99.0, hour)))
+        assertEquals("weekly", row.windowLabel)
+        assertFalse(row.reached)
+    }
+
+    @Test
+    fun `a limit that is used up never reads as old`() {
+        val old = { used: Double ->
+            mainRow(claude("default", window(30.0, 10 * hour), window(used, hour), age = hour))
+        }
+        assertFalse(old(100.0).stale)
+        assertTrue(old(99.0).stale)
+    }
+
     @Test
     fun `a plan without a 5-hour window draws its weekly one alone`() {
         val weeklyOnly = claude("default", window(60.0, 64 * hour), null).copy(noFiveHour = true)

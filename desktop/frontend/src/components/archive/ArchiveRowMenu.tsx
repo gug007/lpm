@@ -1,4 +1,4 @@
-import { ClipboardCopy, FolderOpen, HardDrive, Sparkles, Trash2 } from "lucide-react";
+import { ClipboardCopy, Eye, FolderOpen, HardDrive, Sparkles, Trash2 } from "lucide-react";
 import { RevealInFinder, SetClipboardText } from "../../../bridge/commands";
 import { revealLabel } from "../../machineWords";
 import { toast } from "../../notifications/toast";
@@ -15,6 +15,8 @@ interface ArchiveRowMenuProps {
   anchor: HTMLElement;
   // What Free space would move to the Trash; 0 hides the item.
   rebuildable: number;
+  // Only while the row has no room for its Open button.
+  onOpen?: () => void;
   onFree: () => void;
   onRemove: () => void;
   onTrash: () => void;
@@ -27,6 +29,7 @@ export function ArchiveRowMenu({
   project: p,
   anchor,
   rebuildable,
+  onOpen,
   onFree,
   onRemove,
   onTrash,
@@ -50,6 +53,7 @@ export function ArchiveRowMenu({
 
   return (
     <ContextMenuShell anchor={anchor} trigger={anchor} align="end" minWidth={210} onClose={onClose}>
+      {onOpen && <ContextMenuItem label="Open" icon={<Eye size={14} />} onClick={close(onOpen)} />}
       {here && (
         <ContextMenuItem
           label={revealLabel()}

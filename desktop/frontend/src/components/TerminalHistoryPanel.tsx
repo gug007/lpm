@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useOverlay } from "../store/overlay";
-import { TerminalHistoryPopover } from "./TerminalHistoryPopover";
+import { TerminalHistoryPopover, type HistoryPick } from "./TerminalHistoryPopover";
 
 export interface TerminalHistoryPanelProps {
   open: boolean;
@@ -9,8 +9,8 @@ export interface TerminalHistoryPanelProps {
   terminalId: string;
   projectName: string;
   terminalLabel: string;
-  onPick: (text: string, images: Record<string, string>) => void;
-  onSend?: (text: string, images: Record<string, string>) => void;
+  onPick: HistoryPick;
+  onSend?: HistoryPick;
   initialCollection?: string;
   // The composer box the popover spans. Without it the box is found by walking
   // up from the trigger.
@@ -83,7 +83,8 @@ export function TerminalHistoryPanel({
   // (data-modal-overlay) does too, so its backdrop dismisses the modal rather
   // than the popover. Escape is captured so it doesn't also close the composer,
   // but defers to an open child menu, a hosted confirm dialog, or an active
-  // folder-name input so it dismisses the topmost layer first.
+  // folder-name input so it dismisses the topmost layer first. A toast counts as
+  // inside as well: its Undo puts a deleted message back in this list.
   useEffect(() => {
     if (!open) return;
     const close = () => onCloseRef.current();
@@ -92,7 +93,8 @@ export function TerminalHistoryPanel({
       if (
         triggerRef?.current?.contains(t) ||
         t.closest?.("[data-history-overlay]") ||
-        t.closest?.("[data-modal-overlay]")
+        t.closest?.("[data-modal-overlay]") ||
+        t.closest?.("[data-sonner-toaster]")
       )
         return;
       close();
@@ -114,6 +116,17 @@ export function TerminalHistoryPanel({
     };
   }, [open]);
 
+  const latest = useRef({ onPick, onSend });
+  latest.current = { onPick, onSend };
+  const pick = useCallback<HistoryPick>((...message) => {
+    latest.current.onPick(...message);
+    onCloseRef.current();
+  }, []);
+  const send = useCallback<HistoryPick>((...message) => {
+    latest.current.onSend?.(...message);
+    onCloseRef.current();
+  }, []);
+
   if (!open || !rect) return null;
 
   const style: CSSProperties = {
@@ -134,18 +147,8 @@ export function TerminalHistoryPanel({
       initialCollection={initialCollection}
       scheduled={scheduled}
       onClose={onClose}
-      onPick={(text, images) => {
-        onPick(text, images);
-        onClose();
-      }}
-      onSend={
-        onSend
-          ? (text, images) => {
-              onSend(text, images);
-              onClose();
-            }
-          : undefined
-      }
+      onPick={pick}
+      onSend={onSend && send}
     />,
     document.body,
   );

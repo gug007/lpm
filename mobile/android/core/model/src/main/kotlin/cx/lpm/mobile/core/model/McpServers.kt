@@ -63,7 +63,23 @@ data class McpSource(
     val path: String,
     val on: Boolean,
     val fingerprint: String
-)
+) {
+    /** The file from the project's folder, or from ~. */
+    val file: String
+        get() = when {
+            scope != "project" -> path.replace(HOME, "~")
+            agent == McpAgent.Claude -> ".mcp.json"
+            else -> ".codex/config.toml"
+        }
+
+    private companion object {
+        // The folders every account on the computer shares sit beside the homes, and are nobody's.
+        val HOME = Regex(
+            "^(?:/(?:Users/(?!Shared(?:/|$))|home/)[^/]+" +
+                "|[A-Za-z]:[\\\\/]Users[\\\\/](?!Public(?:[\\\\/]|$))[^\\\\/]+)"
+        )
+    }
+}
 
 data class McpServerRow(
     val key: String,
@@ -107,6 +123,10 @@ data class McpServerRow(
                     it.agent == McpAgent.Codex
             }
         }
+
+    /** The files the server is in, each once, as their reader would find them. */
+    val files: List<String>
+        get() = sources.map { it.file }.distinct()
 
     /** Each source's fingerprint, so a remove refuses a file changed since. */
     val base: Map<String, String>

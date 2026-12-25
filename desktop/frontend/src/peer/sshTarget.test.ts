@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSshTarget } from "./sshTarget";
+import { formatSshTarget, parseSshTarget } from "./sshTarget";
 
 describe("parseSshTarget", () => {
   it("takes what people actually type", () => {
@@ -99,5 +99,14 @@ describe("parseSshTarget", () => {
       user: "me@corp.com",
       host: "bastion",
     });
+  });
+});
+
+describe("formatSshTarget", () => {
+  it("gives back text that reads as the same target", () => {
+    for (const text of ["build-box", "deploy@10.0.0.9", "deploy@10.0.0.9 -p 2222 -i ~/.ssh/deploy", "root@fe80::1 -p 22"]) {
+      expect(formatSshTarget(parseSshTarget(text)!)).toBe(text);
+    }
+    expect(formatSshTarget(parseSshTarget("ssh root@box:2200")!)).toBe("root@box -p 2200");
   });
 });

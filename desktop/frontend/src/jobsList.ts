@@ -2,7 +2,7 @@
 // first" rule and the per-row project label can be tested without React.
 
 import { jobTargets, type JobInfo } from "./jobsFormat";
-import { isOpenAsk } from "./jobAsk";
+import { jobStanding } from "./jobStanding";
 import { prefixName } from "./peer/markers";
 
 type ListJob = JobInfo & { project?: string };
@@ -30,15 +30,21 @@ export function isUnread(job: ListJob): boolean {
   return (job.unread ?? 0) > 0;
 }
 
-// Newest activity first, with everything unread ahead of everything read — the
-// list is a feed of what the jobs did, not a directory of what exists. A job
-// waiting on the user's answer leads its part of the list.
+// Jobs waiting on the user lead the list: first a question to answer, then a
+// setup that can't run and would otherwise sink for want of a last run.
+function pressing(job: ListJob): number {
+  const standing = jobStanding(job);
+  if (standing === "needs-you") return 0;
+  return standing === "cant-run" ? 1 : 2;
+}
+
+// After those, newest activity first, with everything unread ahead of everything
+// read — the list is a feed of what the jobs did, not a directory of what exists.
 export function sortJobsForList<T extends ListJob>(jobs: T[]): T[] {
-  const waiting = (job: T) => isOpenAsk(job.ask);
   return [...jobs].sort((a, b) => {
-    if (waiting(a) !== waiting(b)) return waiting(a) ? -1 : 1;
+    if (pressing(a) !== pressing(b)) return pressing(a) - pressing(b);
     if (isUnread(a) !== isUnread(b)) return isUnread(a) ? -1 : 1;
-    if (a.running !== b.running) return a.running ? -1 : 1;
+    if (Boolean(a.running) !== Boolean(b.running)) return a.running ? -1 : 1;
     const last = (b.lastRunAt ?? 0) - (a.lastRunAt ?? 0);
     if (last !== 0) return last;
     return (a.label || a.id).localeCompare(b.label || b.id);

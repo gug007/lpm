@@ -1,22 +1,31 @@
 package cx.lpm.mobile.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import kotlinx.coroutines.launch
 
 /** The most height a question pinned over the composer may take, in pixels, known as it's laid out. */
 @Stable
@@ -26,6 +35,19 @@ class AskRoom {
 
 /** The room of the question this is in; null where it scrolls with what's around it. */
 val LocalAskRoom = compositionLocalOf<AskRoom?> { null }
+
+private val LIST_ROOM = 460.dp
+
+/**
+ * Gives a question in a list of agents so much room and no more, so a long command leaves
+ * its answers a glance away.
+ */
+@Composable
+fun AskListRoom(content: @Composable () -> Unit) {
+    val height = with(LocalDensity.current) { LIST_ROOM.roundToPx() }
+    val room = remember { AskRoom() }.also { it.height = height }
+    CompositionLocalProvider(LocalAskRoom provides room, content = content)
+}
 
 /** No taller than [share] of the height there is, which it tells [room]. */
 fun Modifier.askRoom(room: AskRoom, share: Float): Modifier = layout { measurable, constraints ->
@@ -92,18 +114,35 @@ internal fun AskCardColumn(
     }
 }
 
-/** What a question is about, scrolling on its own where the card has only so much room. */
+/**
+ * What a question is about, scrolling on its own where the card has only so much room,
+ * with how much of it is still below. [folded] lines its parts fold away are below too.
+ */
 @Composable
-internal fun AskCardSubject(spacing: Dp, content: @Composable () -> Unit) {
-    val scroll = if (LocalAskRoom.current == null) {
-        Modifier
-    } else {
-        Modifier.verticalScroll(rememberScrollState())
+internal fun AskCardSubject(spacing: Dp, folded: Int = 0, content: @Composable () -> Unit) {
+    val scrolls = LocalAskRoom.current != null
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val line = LpmTheme.typography.footnote.lineHeight
+    val density = LocalDensity.current
+    val left by remember(density, line) {
+        derivedStateOf {
+            with(density) {
+                askLinesLeft(scroll.maxValue - scroll.value, AskMoreLinesBar.toPx(), line.toPx())
+            }
+        }
     }
-    Column(
-        Modifier
-            .layoutId(SUBJECT)
-            .then(scroll),
-        verticalArrangement = Arrangement.spacedBy(spacing)
-    ) { content() }
+    Box(Modifier.layoutId(SUBJECT)) {
+        Column(
+            if (scrolls) Modifier.verticalScroll(scroll) else Modifier,
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) { content() }
+        if (scrolls && left > 0) {
+            AskMoreLines(
+                count = left + folded,
+                onEnd = { scope.launch { scroll.animateScrollTo(scroll.maxValue) } },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
 }

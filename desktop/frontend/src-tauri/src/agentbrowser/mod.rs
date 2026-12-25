@@ -12,6 +12,7 @@ mod carry;
 mod chrome;
 #[cfg(unix)]
 mod devtools;
+mod forperson;
 mod gateway;
 mod lpmtab;
 mod mychrome;
@@ -22,6 +23,7 @@ mod pipe;
 mod pipetab;
 mod ports;
 mod prefs;
+mod raise;
 mod reach;
 mod signin;
 mod socket;
@@ -32,7 +34,9 @@ mod tests;
 mod wsio;
 
 pub(crate) use chrome::open_everyday;
-pub(crate) use lpmtab::{evaluate, Tab};
+pub(crate) use forperson::{open as open_for_person, ForPerson};
+pub(crate) use lpmtab::{evaluate, Closer, Tab};
+pub(crate) use mychrome::on_link as on_extension;
 pub(crate) use page::{act, clear, info, open_families, stop_everything};
 pub(crate) use signin::Signin;
 pub(crate) use socket::cmd_agent_browser;
@@ -70,7 +74,7 @@ pub fn endpoint(project: &str) -> Option<String> {
 /// browser, or their own Chrome in My Chrome mode. The tab comes back when lpm
 /// can watch it, to offer to save the login they type.
 pub fn show_for_signin(project: &str, url: &str) -> Result<Option<Box<dyn Tab>>, String> {
-    lpmtab::show_for_signin(project, url)
+    forperson::open(project, url).map(|(_, tab)| tab)
 }
 
 #[cfg(test)]
@@ -88,9 +92,13 @@ pub fn open_tab(project: &str, url: &str) -> Result<Box<dyn Tab>, String> {
 }
 
 /// A web address an agent named, with https:// assumed: never a Chrome flag or
-/// a file.
+/// a file. Written the way Chrome reads it, so the site lpm names is the one
+/// that opens: to Chrome "https://a.example\@b.example" is a.example.
 pub fn web_address(url: &str) -> Result<String, String> {
-    socket::normalize(url)?.ok_or_else(|| "name the site to sign in to".to_string())
+    let url = socket::normalize(url)?.ok_or("name the site to sign in to")?;
+    reqwest::Url::parse(&url)
+        .map(String::from)
+        .map_err(|_| format!("not a web address: {url:?}"))
 }
 
 /// Where a project's agents browse: "lpm" (the agent browser) or "my-chrome".
@@ -281,6 +289,10 @@ impl Slot {
         state.chrome = Some(running);
         state.quiet_since = Some(Instant::now());
         Ok((reach, opened))
+    }
+
+    fn pid(&self) -> Option<u32> {
+        self.state().chrome.as_ref().and_then(chrome::Running::pid)
     }
 
     /// The way to Chrome if it's running.

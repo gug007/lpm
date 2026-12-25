@@ -1,7 +1,7 @@
-# An automation run's reply read aloud: its speaker button starts the reader, whose
-# mini player appears at the foot of the screen; Pause turns into Play, the middle
-# opens the full player with the skips, and "Stop reading" ends it and gives the
-# message its "Read aloud" back. Nothing here depends on hearing the voice.
+# What an agent answered in an automation's run read aloud: its speaker button starts
+# the reader, whose mini player appears at the foot of the screen; Pause turns into
+# Play, the middle opens the full player with the skips, and "Stop reading" ends it and
+# gives the message its "Read aloud" back. Nothing here depends on hearing the voice.
 appId: cx.lpm.mobile
 name: 101-read-aloud-message
 tags: [demo, automations, speech]
@@ -12,15 +12,16 @@ tags: [demo, automations, speech]
     commands:
       - tapOn: "Automations.*"
       - extendedWaitUntil:
-          visible: "Nightly tests"
+          visible: "Release notes"
           timeout: 5000
-- tapOn: "Nightly tests"
+- tapOn: "Release notes"
 - extendedWaitUntil:
     visible: "Run history"
     timeout: 5000
 - scrollUntilVisible:
-    element: "Problem during the run"
-- tapOn: "Problem during the run"
+    element: "Published the notes for v2.3.*"
+    centerElement: true
+- tapOn: "Published the notes for v2.3.*"
 - extendedWaitUntil:
     visible: "Read aloud"
     timeout: 5000

@@ -16,6 +16,9 @@ use tauri::Manager;
 
 const SCRIPT: &str = include_str!("browser_pick.js");
 const KEY_SLOT: &str = "__LPM_PICK_KEY__";
+const AGENT_SLOT: &str = "__LPM_PICK_AGENT__";
+/// What the page's hint has room for of an agent's name.
+const MAX_AGENT: usize = 40;
 const POLL: Duration = Duration::from_millis(120);
 const READ_WAIT: Duration = Duration::from_secs(3);
 const GIVE_UP: Duration = Duration::from_secs(600);
@@ -84,41 +87,66 @@ enum Answer {
     Picked(Box<BrowserPick>),
 }
 
-fn running() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
-    static RUNNING: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+/// A pick waiting on a tab's page.
+struct Running {
+    stop: Arc<AtomicBool>,
+    /// The script's name on the page, as a JavaScript string.
+    key: String,
+    /// Who the page says it goes to, as a JavaScript string or null.
+    agent: String,
+}
+
+fn running() -> &'static Mutex<HashMap<String, Running>> {
+    static RUNNING: OnceLock<Mutex<HashMap<String, Running>>> = OnceLock::new();
     RUNNING.get_or_init(Default::default)
 }
 
 /// Ends a pick waiting on the browser tab `id`, if there is one.
 pub(crate) fn cancel_pick(id: &str) {
-    if let Some(stop) = running().lock().unwrap().remove(id) {
-        stop.store(true, Ordering::Relaxed);
+    if let Some(pick) = running().lock().unwrap().remove(id) {
+        pick.stop.store(true, Ordering::Relaxed);
     }
 }
 
-fn begin(id: &str) -> Arc<AtomicBool> {
+fn begin(id: &str, key: &str, agent: Option<&str>) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
-    if let Some(old) = running()
-        .lock()
-        .unwrap()
-        .insert(id.to_string(), stop.clone())
-    {
-        old.store(true, Ordering::Relaxed);
+    let pick = Running {
+        stop: stop.clone(),
+        key: key.to_string(),
+        agent: agent_literal(agent),
+    };
+    if let Some(old) = running().lock().unwrap().insert(id.to_string(), pick) {
+        old.stop.store(true, Ordering::Relaxed);
     }
     stop
 }
 
 fn end(id: &str, stop: &Arc<AtomicBool>) {
     let mut map = running().lock().unwrap();
-    if map.get(id).is_some_and(|s| Arc::ptr_eq(s, stop)) {
+    if map.get(id).is_some_and(|p| Arc::ptr_eq(&p.stop, stop)) {
         map.remove(id);
     }
 }
 
+/// The agent's name for the page's hint, which any site can read.
+fn agent_literal(agent: Option<&str>) -> String {
+    let name = cap(agent.map(crate::untrusted::one_line), MAX_AGENT);
+    serde_json::to_string(&name).unwrap_or_else(|_| "null".into())
+}
+
+fn script_for(key: &str, agent: &str) -> String {
+    SCRIPT.replace(KEY_SLOT, key).replace(AGENT_SLOT, agent)
+}
+
 /// Lets the user pick an element or area on the tab's page and returns it with
 /// a picture of it, or None when they cancel, leave the page or close the tab.
+/// `agent` is who the page says it goes to.
 #[tauri::command(async)]
-pub fn pick_in_browser(app: AppHandle, id: String) -> Result<Option<BrowserPick>, String> {
+pub fn pick_in_browser(
+    app: AppHandle,
+    id: String,
+    agent: Option<String>,
+) -> Result<Option<BrowserPick>, String> {
     if !EMBEDDED {
         return Err(
             "Pages open in your browser on this computer, so there's nothing to pick here.".into(),
@@ -129,11 +157,11 @@ pub fn pick_in_browser(app: AppHandle, id: String) -> Result<Option<BrowserPick>
         .ok_or("Open a page first, then pick on it.")?;
     let key = serde_json::to_string(&format!("__lpmPick_{}", uuid::Uuid::new_v4().simple()))
         .map_err(|e| e.to_string())?;
-    let stop = begin(&id);
+    let stop = begin(&id, &key, agent.as_deref());
     let picked = wait_for_pick(&app, &id, &wv, &key, &stop);
     end(&id, &stop);
     if !matches!(picked, Ok(Some(_))) {
-        stop_script(&app, &id, &key);
+        tell(&app, &id, &key, "stop()");
     }
     let Some(mut pick) = picked? else {
         return Ok(None);
@@ -149,6 +177,29 @@ pub fn cancel_browser_pick(id: String) {
     cancel_pick(&id);
 }
 
+/// The pick running on tab `id` goes to `agent` from now on, and its page says so.
+#[tauri::command(async)]
+pub fn name_browser_pick(app: AppHandle, id: String, agent: Option<String>) {
+    let name = agent_literal(agent.as_deref());
+    // Held while the page is told, so a name can't be overtaken by the script
+    // starting with the one before (see wait_for_pick).
+    let mut map = running().lock().unwrap();
+    if let Some(pick) = map.get_mut(&id) {
+        tell(&app, &id, &pick.key, &format!("name({name})"));
+        pick.agent = name;
+    }
+}
+
+/// An arrow key the app heard instead of the page: frames the box around what's
+/// framed there, or goes back in.
+#[tauri::command(async)]
+pub fn step_browser_pick(app: AppHandle, id: String, out: bool) {
+    let key = running().lock().unwrap().get(&id).map(|p| p.key.clone());
+    if let Some(key) = key {
+        tell(&app, &id, &key, if out { "widen()" } else { "narrow()" });
+    }
+}
+
 fn wait_for_pick(
     app: &AppHandle,
     id: &str,
@@ -156,8 +207,14 @@ fn wait_for_pick(
     key: &str,
     stop: &AtomicBool,
 ) -> Result<Option<BrowserPick>, String> {
-    wv.eval(SCRIPT.replace(KEY_SLOT, key))
-        .map_err(|e| e.to_string())?;
+    {
+        let map = running().lock().unwrap();
+        let Some(pick) = map.get(id).filter(|p| p.key == key) else {
+            return Ok(None);
+        };
+        wv.eval(script_for(key, &pick.agent))
+            .map_err(|e| e.to_string())?;
+    }
     let probe = format!("(function(){{var p=window[{key}];return p?p.take():\"gone\"}})()");
     let started = Instant::now();
     let mut seen = false;
@@ -191,10 +248,10 @@ fn ask(wv: &crate::rt::Webview, probe: &str) -> Answer {
         .unwrap_or(Answer::Waiting)
 }
 
-fn stop_script(app: &AppHandle, id: &str, key: &str) {
+fn tell(app: &AppHandle, id: &str, key: &str, what: &str) {
     if let Some(wv) = app.get_webview(id) {
         let _ = wv.eval(format!(
-            "(function(){{var p=window[{key}];if(p)p.stop()}})()"
+            "(function(){{var p=window[{key}];if(p)p.{what}}})()"
         ));
     }
 }

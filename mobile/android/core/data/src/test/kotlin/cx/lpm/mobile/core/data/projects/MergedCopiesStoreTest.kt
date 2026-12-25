@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,10 +102,32 @@ class MergedCopiesStoreTest {
     }
 
     @Test
+    fun `copies about to be removed are looked up at once, one not known to be merged by name`() =
+        runTest {
+            val h = SessionHarness(this)
+            val socket = h.connectReady(listOf(LpmClient.MERGED_COPIES_FEATURE))
+            socket.projects()
+            socket.merged()
+            settle()
+            val answers = h.merged.state.value.answers
+            assertTrue(h.merged.lookAgain(listOf("done", "open")))
+            settle()
+            assertEquals("open", socket.sentOf("mergedCopies").last().string("fresh"))
+            socket.merged()
+            settle()
+            assertEquals(answers + 1, h.merged.state.value.answers)
+
+            h.projects.removeProject(h.projects.state.value.project("done")!!)
+            assertEquals(mapOf("done" to "shop"), h.projects.state.value.removedHere)
+        }
+
+    @Test
     fun `a Mac that can't tell isn't asked`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady(emptyList())
         h.merged.ask()
+        settle()
+        assertFalse(h.merged.lookAgain(listOf("done")))
         settle()
         assertTrue(socket.sentOf("mergedCopies").isEmpty())
     }

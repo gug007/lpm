@@ -1,5 +1,4 @@
 import {
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -8,16 +7,16 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { SmileIcon } from "./icons";
-import { EmojiPickerPanel } from "./EmojiPickerPanel";
+import { EMOJI_PANEL_HEIGHT_PX, EmojiPickerPanel } from "./EmojiPickerPanel";
 import { EmojiMark } from "./EmojiMark";
 import { useEventListener } from "../hooks/useEventListener";
 import { useDismissOnEscape } from "../hooks/useDismissOnEscape";
+import { usePanelStyle } from "../hooks/usePanelStyle";
+import { placePanel } from "../panelPlacement";
 import { insertAtSelection } from "../insertAtSelection";
 
-const PANEL_GAP_PX = 8;
 const PANEL_MIN_WIDTH_PX = 300;
 const PANEL_MAX_WIDTH_PX = 360;
-const VIEWPORT_MARGIN_PX = 8;
 const PANEL_Z_INDEX = "z-[70]";
 
 const TOGGLE_BASE_CLASS =
@@ -25,7 +24,7 @@ const TOGGLE_BASE_CLASS =
 const TOGGLE_OPEN_CLASS = "bg-[var(--bg-hover)] text-[var(--text-primary)]";
 const TOGGLE_CLOSED_CLASS = "text-[var(--text-muted)]";
 
-const PANEL_CLASS = `${PANEL_Z_INDEX} overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] shadow-2xl`;
+const PANEL_CLASS = `${PANEL_Z_INDEX} flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)] shadow-2xl`;
 
 type Size = "sm" | "md";
 
@@ -51,6 +50,7 @@ export function EmojiPickerButton({
   // can be inserted in a row.
   const { open, setOpen, toggleRef, panelRef, panelStyle } = useEmojiPanel(
     inputRef,
+    "right",
     [inputRef],
   );
   const { button: sizeButtonClass, icon: iconSize } = SIZES[size];
@@ -100,7 +100,7 @@ export function EmojiPickerButton({
 }
 
 interface EmojiSlotButtonProps {
-  // Anchors the panel below this input and matches its width.
+  // The panel matches this input's width and gives the focus back to it.
   inputRef: RefObject<HTMLInputElement | null>;
   // The currently selected emoji, or "" when none is set yet.
   value: string;
@@ -129,7 +129,7 @@ export function EmojiSlotButton({
   fill = false,
   agents = false,
 }: EmojiSlotButtonProps) {
-  const { open, setOpen, toggleRef, panelRef, panelStyle } = useEmojiPanel(inputRef);
+  const { open, setOpen, toggleRef, panelRef, panelStyle } = useEmojiPanel(inputRef, "left");
   const { icon: iconSize } = SIZES[size];
 
   const handleSelect = (emoji: string) => {
@@ -176,15 +176,29 @@ export function EmojiSlotButton({
   );
 }
 
-// Shared open/anchor/dismiss machinery for the two emoji triggers above.
+// Shared open/anchor/dismiss machinery for the two emoji triggers above. The
+// panel lines up with its button, on the button's own side of the field.
 function useEmojiPanel(
   inputRef: RefObject<HTMLInputElement | null>,
+  align: "left" | "right",
   extraDismissRefs: ReadonlyArray<RefObject<HTMLElement | null>> = [],
 ) {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const panelStyle = useAnchorBelow(inputRef, open);
+  const panelStyle = usePanelStyle(open, () => {
+    const field = inputRef.current?.getBoundingClientRect();
+    const button = toggleRef.current?.getBoundingClientRect();
+    if (!field || !button) return null;
+    return placePanel(
+      { top: field.top, bottom: field.bottom, left: button.left, right: field.right },
+      {
+        height: EMOJI_PANEL_HEIGHT_PX,
+        width: clamp(field.width, PANEL_MIN_WIDTH_PX, PANEL_MAX_WIDTH_PX),
+        align,
+      },
+    );
+  });
 
   useDismissOnOutsideClick(open, () => setOpen(false), [
     panelRef,
@@ -219,46 +233,6 @@ function EmojiPanelPortal({
     </div>,
     document.body,
   );
-}
-
-function computePanelStyle(
-  anchorRect: DOMRect,
-  viewportWidth: number,
-): CSSProperties {
-  const width = clamp(anchorRect.width, PANEL_MIN_WIDTH_PX, PANEL_MAX_WIDTH_PX);
-  const preferredLeft = anchorRect.right - width;
-  const maxLeft = viewportWidth - VIEWPORT_MARGIN_PX - width;
-  const left = clamp(preferredLeft, VIEWPORT_MARGIN_PX, maxLeft);
-  return {
-    position: "fixed",
-    top: anchorRect.bottom + PANEL_GAP_PX,
-    left,
-    width,
-  };
-}
-
-function useAnchorBelow(
-  anchorRef: RefObject<HTMLElement | null>,
-  open: boolean,
-) {
-  const [style, setStyle] = useState<CSSProperties | null>(null);
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setStyle(null);
-      return;
-    }
-    const update = () => {
-      const el = anchorRef.current;
-      if (!el) return;
-      setStyle(computePanelStyle(el.getBoundingClientRect(), window.innerWidth));
-    };
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [open, anchorRef]);
-
-  return style;
 }
 
 function clamp(value: number, min: number, max: number) {

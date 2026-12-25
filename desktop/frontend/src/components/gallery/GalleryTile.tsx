@@ -20,6 +20,7 @@ interface GalleryTileProps {
   // The project's name, on tiles that show every project's work.
   project: string | null;
   onOpen: (path: string) => void;
+  onMenu: (item: GalleryItem, at: { x: number; y: number }) => void;
   onMeasured: (path: string, ratio: number) => void;
 }
 
@@ -32,6 +33,7 @@ export const GalleryTile = memo(function GalleryTile({
   ratio,
   project,
   onOpen,
+  onMenu,
   onMeasured,
 }: GalleryTileProps) {
   const label = itemLabel(item);
@@ -45,6 +47,10 @@ export const GalleryTile = memo(function GalleryTile({
     <button
       type="button"
       onClick={() => onOpen(item.path)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu(item, { x: e.clientX, y: e.clientY });
+      }}
       title={item.prompt || label}
       aria-label={`${item.kind === "video" ? "Play video" : "Open image"} ${label}`}
       className="group/tile relative block min-w-0 overflow-hidden rounded-lg bg-[var(--bg-secondary)] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]"

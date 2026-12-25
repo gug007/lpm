@@ -247,6 +247,51 @@ fn lists_sites_and_changes_logins_by_hand() {
 
 #[test]
 #[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn takes_a_site_with_no_login_off_the_list_until_an_agent_signs_in_again() {
+    let dir = std::env::temp_dir().join(format!("lpm-remove-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    unsafe { std::env::set_var(crate::config::DIR_ENV, &dir) };
+
+    own("shop")
+        .write_logins(vec![Login {
+            id: "a".into(),
+            site: "auth.acme.dev".into(),
+            asks: vec!["console.acme.dev".into()],
+            username: "dev".into(),
+            rule: Rule::Ask,
+            code: Code::None,
+            owner: String::new(),
+            with: Vec::new(),
+            saved: 0,
+        }])
+        .unwrap();
+    let old = "pr-412.preview.acme.dev";
+    for site in ["auth.acme.dev", "console.acme.dev", "linear.app", old] {
+        sites::note("shop", site, &format!("https://{site}/"), true);
+    }
+    let listed = || -> Vec<String> { sites::list("shop").into_iter().map(|r| r.site).collect() };
+    assert_eq!(listed(), ["auth.acme.dev", "linear.app", old]);
+
+    assert!(sites::removable("shop", "auth.acme.dev").is_err());
+    let row = sites::removable("shop", old).unwrap().expect("listed");
+    assert_eq!(row.status, "in", "agents are still signed in there");
+    sites::forget("shop", old).unwrap();
+    assert_eq!(listed(), ["auth.acme.dev", "linear.app"]);
+    assert!(sites::removable("shop", old).unwrap().is_none());
+    sites::forget("shop", old).unwrap();
+
+    assert!(sites::checked("shop", old, false).is_none());
+    assert_eq!(listed().len(), 2, "a check under way doesn't bring it back");
+    let before = sites::checked("shop", "linear.app", false).unwrap();
+    assert_eq!(before.status, "in");
+
+    sites::note("shop", old, "https://pr-412.preview.acme.dev/login", true);
+    assert_eq!(listed(), ["auth.acme.dev", "linear.app", old]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
 fn imports_logins_from_chrome() {
     let dir = std::env::temp_dir().join(format!("lpm-import-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();

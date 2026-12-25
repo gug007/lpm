@@ -116,7 +116,7 @@ export const fileCommands: CommandMap = {
     const hit = locate(absPath);
     const stored = tree(root)[String(rel)] ?? hit?.p.files[hit.rel];
     const content = stored ?? demoSkillFile(absPath);
-    if (content === undefined) throw new Error(`${rel}: No such file`);
+    if (content === undefined) throw new Error(`cannot read ${rel}: No such file or directory (os error 2)`);
     const binary = isBinary(String(rel));
     const writable = stored !== undefined && !binary;
     return { content: binary ? "" : content, binary, tooLarge: false, size: content.length, writable };

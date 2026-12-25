@@ -1,7 +1,8 @@
 import { Play } from "lucide-react";
 import { SyncGlyph } from "./SyncGlyph";
-import { isFirstSync, type FollowState } from "../followApi";
+import { isFirstSync, isUnfinished, type FollowState } from "../followApi";
 import { MACHINE } from "../machineWords";
+import { noAnswerReason } from "../peer/noAnswer";
 
 // What the sync mark says when the pointer rests on it. Written for someone meeting
 // synced copies for the first time: a headline for what is happening now, one plain
@@ -29,17 +30,23 @@ export function SyncTooltipCard({
 
       <span className="text-[12px] leading-[1.5] text-[var(--text-secondary)]">{body}</span>
 
-      <span className="flex items-start gap-2 rounded-lg bg-[var(--bg-hover)] px-2.5 py-2 text-[12px] leading-[1.45] text-[var(--text-secondary)]">
-        <Play size={11} strokeWidth={2} className="mt-[3px] shrink-0 text-[var(--accent-green)]" />
-        <span>
-          <span className="text-[var(--text-primary)]">Run it on {MACHINE.thisMachine}.</span> Start its services
-          and agents here, without touching {macName}.
+      {!isUnfinished(follow) && (
+        <span className="flex items-start gap-2 rounded-lg bg-[var(--bg-hover)] px-2.5 py-2 text-[12px] leading-[1.45] text-[var(--text-secondary)]">
+          <Play size={11} strokeWidth={2} className="mt-[3px] shrink-0 text-[var(--accent-green)]" />
+          <span>
+            <span className="text-[var(--text-primary)]">Run it on {MACHINE.thisMachine}.</span> Start its services
+            and agents here, without touching {macName}.
+          </span>
         </span>
-      </span>
+      )}
 
       <span className="flex flex-col gap-1 border-t border-[var(--border)] pt-2 text-[11px] leading-[1.45] text-[var(--text-muted)]">
         <span>{meta}</span>
-        {canOpen && <span className="text-[var(--text-secondary)]">Click to open this copy →</span>}
+        {isFirstSync(follow) ? (
+          <span className="text-[var(--text-secondary)]">Click to see how far it is →</span>
+        ) : (
+          canOpen && <span className="text-[var(--text-secondary)]">Click to open this copy →</span>
+        )}
       </span>
     </span>
   );
@@ -51,18 +58,33 @@ function summarize(
 ): { headline: string; body: string; meta: string } {
   const following = `The project itself lives on ${macName}. This copy follows along as files change over there.`;
 
+  if (isUnfinished(follow)) {
+    const missing = "Not all of the project is here yet.";
+    if (follow.paused) {
+      return {
+        headline: "Not finished",
+        body: `${missing} Open the copy to try again or remove it.`,
+        meta: noAnswerReason(follow.paused, macName),
+      };
+    }
+    if (follow.lastError) {
+      return {
+        headline: `Waiting for ${macName}`,
+        body: `${missing} Setting it up goes on by itself once ${macName} is connected again.`,
+        meta: noAnswerReason(follow.lastError, macName),
+      };
+    }
+    return {
+      headline: "Setting up the copy",
+      body: following,
+      meta: `Bringing the project over from ${macName} — the first one takes the longest.`,
+    };
+  }
   if (follow.paused) {
     return {
       headline: "Updates paused",
       body: `This copy has stopped following ${macName}, so it can fall behind. Open it to pick updates back up.`,
       meta: follow.paused,
-    };
-  }
-  if (isFirstSync(follow)) {
-    return {
-      headline: "Setting up the copy",
-      body: following,
-      meta: `Bringing the project over from ${macName} — the first one takes the longest.`,
     };
   }
   if (follow.syncing) {

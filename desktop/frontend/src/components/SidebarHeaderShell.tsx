@@ -13,13 +13,17 @@ const NEUTRAL_PLATE_CLASS = "text-[var(--text-secondary)]";
 
 export interface HeaderLine2Action {
   label: string;
-  /** `accent` for something to do, `muted` for stopping something. */
-  tone: "accent" | "muted";
+  /** Says more than the label does, for a screen reader. */
+  description?: string;
+  /** `accent` for something to do, `strong` for bringing something back,
+   *  `muted` for stopping something. */
+  tone: "accent" | "strong" | "muted";
   onClick: () => void;
 }
 
 const LINE2_ACTION_TONE = {
   accent: "text-[var(--accent-green-text)]",
+  strong: "text-[var(--text-primary)]",
   muted: "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
 };
 
@@ -130,14 +134,9 @@ export function SidebarHeaderShell({
               the full width. */}
           <span className="flex min-w-0 items-baseline pr-7">{line1}</span>
           {line2 && (
-            <span className="mt-px truncate text-[10px] leading-[13px] text-[var(--text-muted)]">
-              {line2}
-              {line2Action && (
-                <>
-                  {" "}
-                  <span className="invisible font-medium">{line2Action.label}</span>
-                </>
-              )}
+            <span className="mt-px flex min-w-0 gap-1 text-[10px] leading-[13px] text-[var(--text-muted)]">
+              <span className="min-w-0 truncate">{line2}</span>
+              {line2Action && <span className="invisible shrink-0 font-medium">{line2Action.label}</span>}
             </span>
           )}
         </span>
@@ -158,17 +157,18 @@ export function SidebarHeaderShell({
         // Line 2 laid out again over itself with only the action live: no
         // button can sit inside the header's own, so the copy in there holds
         // its place. Pinned to that line's box — the plate column and line 1
-        // above it.
-        <span className="pointer-events-none absolute left-8 right-2 top-[25px] truncate text-[10px] leading-[13px]">
-          <span className="invisible">{line2}</span>{" "}
+        // above it. The line gives way before the button does.
+        <span className="pointer-events-none absolute left-8 right-2 top-[25px] flex gap-1 text-[10px] leading-[13px]">
+          <span className="invisible min-w-0 truncate">{line2}</span>
           <button
             type="button"
+            aria-label={line2Action.description}
             onClick={(e) => {
               e.stopPropagation();
               line2Action.onClick();
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            className={`pointer-events-auto rounded-sm font-medium outline-none hover:underline focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60 ${LINE2_ACTION_TONE[line2Action.tone]}`}
+            className={`pointer-events-auto shrink-0 rounded-sm font-medium outline-none hover:underline focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60 ${LINE2_ACTION_TONE[line2Action.tone]}`}
           >
             {line2Action.label}
           </button>

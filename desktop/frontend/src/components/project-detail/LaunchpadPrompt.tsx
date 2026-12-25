@@ -4,13 +4,16 @@ import { InputComposer } from "../InputComposer";
 import { LaunchpadComposer } from "./LaunchpadComposer";
 import { LaunchpadDestinationTabs } from "./LaunchpadDestinationTabs";
 import { LaunchpadModelMenu } from "./LaunchpadModelMenu";
+import { LaunchpadPlainStart } from "./LaunchpadPlainStart";
 import { LaunchpadFoldersMenu } from "./LaunchpadFoldersMenu";
 import { LaunchpadShellMenu } from "./LaunchpadShellMenu";
 import { takesFolders } from "../../agentFolders";
+import { takesPrompt, type LaunchpadOption } from "../../launchpadAgentActions";
 
 // The launchpad's prompt: where it goes picked at the top of the box, then a
 // command for a terminal or, for an agent, the terminal input itself
-// (LaunchpadComposer). ↵ starts it in a new tab; left empty, the pick just opens.
+// (LaunchpadComposer), or nothing where its agent can't take one. ↵ starts it in
+// a new tab; left empty, the pick just opens.
 export function LaunchpadPrompt({
   project,
   launchpad,
@@ -30,11 +33,13 @@ export function LaunchpadPrompt({
 }) {
   const { tabs, option, command, pick } = launchpad;
   const boxRef = useRef<HTMLDivElement>(null);
-  // Picking between the terminal and an agent swaps the field, so one that had
-  // the keyboard hands it to the next.
+  // Picking between the terminal, an agent and one that takes no prompt swaps
+  // the field, so one that had the keyboard hands it to the next.
   const [handoff, setHandoff] = useState(0);
+  const field = (o: LaunchpadOption | null) => (!o ? "command" : takesPrompt(o) ? "prompt" : "none");
   const select = (id: string) => {
-    if ((id === "terminal") !== (option === null) && boxRef.current?.contains(document.activeElement)) {
+    const next = tabs.flatMap((t) => t.options).find((o) => o.id === id) ?? null;
+    if (field(next) !== field(option) && boxRef.current?.contains(document.activeElement)) {
       setHandoff((n) => n + 1);
     }
     onSelect(id);
@@ -45,20 +50,30 @@ export function LaunchpadPrompt({
   };
   const startTerminal = () => void started(launchpad.start());
   const header = <LaunchpadDestinationTabs tabs={tabs} value={option?.id ?? "terminal"} onChange={select} />;
+  const controls = option && (
+    <>
+      {takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
+      {pick && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
+    </>
+  );
 
   return (
     <div ref={boxRef}>
-      {option ? (
+      {option && !takesPrompt(option) ? (
+        <LaunchpadPlainStart
+          label={option.label}
+          header={header}
+          controls={controls}
+          focusRequest={focusRequest + handoff}
+          fontSize={fontSize}
+          onStart={() => void started(launchpad.startAgent("", {}))}
+        />
+      ) : option ? (
         <LaunchpadComposer
           project={project}
           option={option}
           header={header}
-          controls={
-            <>
-              {takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
-              {pick && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
-            </>
-          }
+          controls={controls}
           focusRequest={focusRequest + handoff}
           fontSize={fontSize}
           onStart={(text, images) => started(launchpad.startAgent(text, images))}

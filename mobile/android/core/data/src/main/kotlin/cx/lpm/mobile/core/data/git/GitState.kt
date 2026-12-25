@@ -10,22 +10,39 @@ import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitSnapshot
 import java.util.UUID
 
-/** A failed Git operation as the alert shows it: "Pull failed" over what Git said. */
-data class GitOpError(val title: String, val message: String)
-
 /**
  * A finished Git op's short confirmation ("Pulled", "Pushed", "Fetched"). Every
  * notice is distinct, so the same op finishing twice in a row shows again. A discard
  * the Mac kept a copy of carries that copy's id in [undo], and the notice offers Undo; a
- * push's offers what usually comes [next].
+ * push's offers what usually comes [next]. A [busy] one says what is going on, and stays
+ * until that is over.
  */
 data class GitNotice(
     val text: String,
     val undo: String? = null,
     val next: GitNextStep? = null,
+    val busy: Boolean = false,
+    /** What to know about it, on lines of its own. */
+    val detail: String? = null,
     val id: String = UUID.randomUUID().toString()
 ) {
     val hasButton: Boolean get() = undo != null || next != null
+
+    /**
+     * Long enough to read it, or to reach its button, which stays as long as the desktop's
+     * undo toast.
+     */
+    val shownMs: Long
+        get() = when {
+            hasButton -> 10_000
+            detail != null -> 6_000
+            text.length > LONG_TEXT -> 4_000
+            else -> 2_000
+        }
+
+    private companion object {
+        const val LONG_TEXT = 32
+    }
 }
 
 /** A pull request title and body the Mac drafted. */
@@ -46,6 +63,8 @@ data class GitState(
     val snapshots: Map<String, GitSnapshot> = emptyMap(),
     val loadError: Map<String, String> = emptyMap(),
     val loading: Set<String> = emptySet(),
+    /** Projects whose last load got no snapshot: the one held, if any, is from before it. */
+    val loadFailed: Set<String> = emptySet(),
     val pulling: Set<String> = emptySet(),
     val pushing: Set<String> = emptySet(),
     val fetching: Set<String> = emptySet(),

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
+import cx.lpm.mobile.core.data.git.GitState
+import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.IssueRead
 import cx.lpm.mobile.core.data.git.IssueStart
 import cx.lpm.mobile.core.data.prefs.AppPreferences
@@ -17,11 +19,14 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.AgentModelOption
 import cx.lpm.mobile.core.model.AgentOption
+import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitSnapshot
 import cx.lpm.mobile.core.model.IssueStartPlace
 import cx.lpm.mobile.core.model.IssueStartRequest
 import cx.lpm.mobile.core.model.NewTabPick
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.WorktreeStart
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -45,6 +50,8 @@ data class IssueStartFields(
     val pick: NewTabPick = NewTabPick(),
     val place: IssueStartPlace = IssueStartPlace.Worktree,
     val closesIssue: Boolean = true,
+    /** The branch the worktree starts from; null for the commit the project is on. */
+    val from: GitBranch? = null,
     val prompt: String = "",
     val reading: Boolean = true,
     val readError: String? = null,
@@ -58,8 +65,12 @@ data class IssueStartUiState(
     /** What the Mac can start; null until it answers. */
     val agents: List<AgentOption>? = null,
     val macLabel: String = "",
-    val ready: Boolean = false
+    val ready: Boolean = false,
+    val canPickStart: Boolean = false,
+    /** What the worktree can start from; null until the Mac lists the project's branches. */
+    val start: WorktreeStart? = null
 ) {
+    val picksStart: Boolean get() = canPickStart && form.place == IssueStartPlace.Worktree
     val agent: AgentOption? get() = agents?.firstOrNull { it.id == form.pick.agent }
     val model: AgentModelOption? get() = agent?.models?.firstOrNull { it.value == form.pick.model }
     val canStart: Boolean
@@ -103,18 +114,32 @@ class IssueStartViewModel @AssistedInject constructor(
         form,
         s.store<AgentLaunchStore>().state.map { it.options }.distinctUntilChanged(),
         s.state,
-        s.link.views
-    ) { f, agents, state, view ->
+        s.link.views,
+        s.store<GitStore>().state.map(::startOf).distinctUntilChanged()
+    ) { f, agents, state, view, start ->
         IssueStartUiState(
             form = f.copy(pick = fitted(f.pick, agents)),
             agents = agents,
             macLabel = view.macLabel,
-            ready = state.isReady || state.demoMode
+            ready = state.isReady || state.demoMode,
+            canPickStart = s.store<GitExtrasStore>().canPickStart,
+            start = start?.let { (git, branches) -> WorktreeStart(git, branches) }
         )
+    }
+
+    private fun startOf(git: GitState): Pair<GitSnapshot, List<GitBranch>>? {
+        val snapshot = git.snapshots[project] ?: return null
+        return git.branches[project]?.let { snapshot to it }
     }
 
     init {
         session?.store<AgentLaunchStore>()?.loadOptions()
+        if (session?.store<GitExtrasStore>()?.canPickStart == true) {
+            session?.store<GitStore>()?.run {
+                load(project)
+                loadBranches(project)
+            }
+        }
         viewModelScope.launch { read() }
     }
 
@@ -138,6 +163,8 @@ class IssueStartViewModel @AssistedInject constructor(
 
     fun setClosesIssue(closes: Boolean) = form.update { it.copy(closesIssue = closes) }
 
+    fun startFrom(branch: GitBranch?) = form.update { it.copy(from = branch) }
+
     fun setPrompt(text: String) = form.update { it.copy(prompt = text) }
 
     /**
@@ -155,7 +182,8 @@ class IssueStartViewModel @AssistedInject constructor(
             issue = issue,
             launch = AgentLaunch(f.pick.agent, f.pick.model, f.pick.effort, f.prompt.trim()),
             place = f.place,
-            closesIssue = f.closesIssue
+            closesIssue = f.closesIssue,
+            from = f.from.takeIf { state.picksStart }
         )
         form.update { it.copy(starting = true, startError = null) }
         viewModelScope.launch {

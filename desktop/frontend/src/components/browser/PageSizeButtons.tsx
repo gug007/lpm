@@ -1,24 +1,24 @@
-import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { useBrowserWidths } from "../../store/browserWidths";
+import { PageWidthLabel } from "./PageWidthLabel";
+import { PAGE_SIZES } from "./pageSizes";
 
-const SIZES: { size: number | null; Icon: typeof Monitor; title: string }[] = [
-  { size: null, Icon: Monitor, title: "Full width" },
-  { size: 768, Icon: Tablet, title: "Tablet width, 768 px" },
-  { size: 390, Icon: Smartphone, title: "Phone width, 390 px" },
-];
+interface PageSizeButtonsProps {
+  id: string;
+  disabled: boolean;
+  /** The page's real width while its pane has no room for the picked one. */
+  squeezed: number | null;
+}
 
 /** The browser toolbar's page widths. Only the width changes: the page is told
  *  nothing about a device. */
-export function PageSizeButtons({ id, disabled }: { id: string; disabled: boolean }) {
+export function PageSizeButtons({ id, disabled, squeezed }: PageSizeButtonsProps) {
   const width = useBrowserWidths((s) => s.widths[id] ?? null);
   const setWidth = useBrowserWidths((s) => s.setWidth);
 
   return (
     <div role="group" aria-label="Page width" className="flex shrink-0 items-center">
-      {width !== null && (
-        <span className="px-1 text-[10px] tabular-nums text-[var(--text-muted)]">{width}</span>
-      )}
-      {SIZES.map(({ size, Icon, title }) => (
+      {width !== null && <PageWidthLabel width={width} squeezed={squeezed} />}
+      {PAGE_SIZES.map(({ size, Icon, title }) => (
         <button
           key={title}
           type="button"

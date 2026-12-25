@@ -40,6 +40,14 @@ impl Running {
             Life::Found(port, path) => is_ours(*port, path),
         }
     }
+
+    /// None for one an earlier run of lpm started.
+    pub fn pid(&self) -> Option<u32> {
+        match &self.life {
+            Life::Started(child) => Some(child.id()),
+            Life::Found(..) => None,
+        }
+    }
 }
 
 /// The Chrome already running on `dir`, as when lpm quit without closing it.

@@ -3,25 +3,36 @@ package cx.lpm.mobile.feature.automations.format
 import cx.lpm.mobile.core.model.AutomationJob
 import java.text.BreakIterator
 
-/** The results a run ends in when it failed; their dot is red. */
-val automationFailedResults: Set<String> = setOf("error", "timed-out", "context-full")
-
 /**
- * The last run failed, and nothing about the job matters more right now: it's valid,
- * enabled, not running and not waiting on an answer. Its row says why, Run reads
- * "Retry", and the list's Failed filter keeps it.
+ * The run did its work, but the command that checks it said no: "pnpm test failed after
+ * the run · Updated zod to 4.2".
  */
-fun automationLastRunFailed(job: AutomationJob): Boolean = job.valid &&
-    job.ask == null &&
-    !job.running &&
-    job.enabled &&
-    job.lastResult in automationFailedResults
+fun automationChecksFailedText(job: AutomationJob): String {
+    val command = job.lastVerifyCommand.split(whitespace).filter(String::isNotEmpty)
+        .joinToString(" ")
+    val check = if (command.isEmpty()) "The check" else automationMiddleCut(command, COMMAND_MAX)
+    val note = automationNoteLine(job.lastNote)
+    return "$check failed after the run" + if (note.isEmpty()) "" else " · $note"
+}
+
+/** Cuts the middle out of a long command so both ends stay readable, as the desktop does. */
+fun automationMiddleCut(text: String, max: Int): String {
+    val length = text.codePointCount(0, text.length)
+    if (length <= max) return text
+    val head = ((max - 1) * HEAD_SHARE).toInt()
+    val tail = max - 1 - head
+    return text.substring(0, text.offsetByCodePoints(0, head)) + "…" +
+        text.substring(text.offsetByCodePoints(0, length - tail))
+}
 
 /**
  * A failed row says how long the run went and why it stopped, as the desktop does:
  * "Problem during the run after 1m 1s · The check couldn't run: …".
  */
 fun automationFailureText(job: AutomationJob): String {
+    if (automationLastRunTrouble(job) == AutomationStanding.ChecksFailed) {
+        return automationChecksFailedText(job)
+    }
     var text = automationResultLabel(job.lastResult)
     job.lastDurationSecs?.takeIf { it > 0 }?.let { text += " after ${automationRunLengthText(it)}" }
     val note = automationNoteLine(job.lastNote)
@@ -42,25 +53,20 @@ fun automationRunLengthText(secs: Int): String {
 }
 
 /**
- * A run's words on one line: citation markers, code blocks and markdown markers
- * dropped, links reduced to their text, whitespace collapsed, and cut at [max]
- * characters.
+ * A run's words on one line: citation markers and code blocks dropped, markdown read as
+ * the text it says, and cut at [max] characters.
  */
 fun automationNoteLine(text: String, max: Int = NOTE_MAX): String {
-    val flat = noteRules.fold(text) { acc, (pattern, replacement) ->
-        pattern.replace(acc, replacement)
-    }.trim(Char::isSwiftWhitespace)
-    return flat.truncated(max)
+    val words = citations.fold(text) { acc, mark -> mark.replace(acc, "") }
+    return automationPlainText(words, read = max * READ_AHEAD).truncated(max)
 }
 
-private val noteRules = listOf(
-    Regex("[ \\t]*\\uE200[^\\uE201]*\\uE201") to "",
-    Regex("[\\uE200-\\uE2FF]") to "",
-    Regex("```[\\s\\S]*?(```|$)") to " ",
-    Regex("\\[([^\\]]*)\\]\\([^)]*\\)") to "$1",
-    Regex("[#*_>`|]") to "",
-    Regex("[\\s\\p{Z}\\u0085]+") to " "
+private val citations = listOf(
+    Regex("[ \\t]*\\uE200[^\\uE201]*\\uE201"),
+    Regex("[\\uE200-\\uE2FF]")
 )
+
+private val whitespace = Regex("\\s+")
 
 /** Swift's `.whitespaces`: tab and Unicode space separators. */
 private fun Char.isSwiftWhitespace() =
@@ -77,40 +83,42 @@ private fun String.truncated(max: Int): String {
 }
 
 private const val NOTE_MAX = 240
+private const val READ_AHEAD = 10
+private const val COMMAND_MAX = 48
+private const val HEAD_SHARE = 0.45
 private const val SECONDS_IN_MINUTE = 60
 private const val MINUTES_IN_HOUR = 60
 
-/** A question of the job's waits for your answer: the list's "Needs you" filter keeps it. */
-fun automationNeedsAnswer(job: AutomationJob): Boolean = job.valid && job.asks.isNotEmpty()
+const val AUTOMATION_CHECKS_FAILED_LABEL = "Checks failed"
 
 /**
  * What a list row needs from you, as the desktop list marks it: a question waiting
  * ("Needs you"), a failed last run, or a job that can't run. A tinted word goes ahead
  * of the line, which stays in the body color; an automation that's off has none.
  */
-data class AutomationRowChip(
-    val label: String,
-    val tone: AutomationTone,
-    val text: String,
-    val answering: Boolean = false
-)
+data class AutomationRowChip(val label: String, val tone: AutomationTone, val text: String)
 
 fun automationRowChip(job: AutomationJob): AutomationRowChip? {
-    if (!job.valid) {
-        return AutomationRowChip("Can't run", AutomationTone.Red, automationInvalidText(job))
-    }
-    val ask = job.asks.firstOrNull()
-    return when {
-        ask != null && job.enabled -> AutomationRowChip(
+    if (job.valid && !job.enabled) return null
+    return when (automationStanding(job)) {
+        AutomationStanding.CantRun ->
+            AutomationRowChip("Can't run", AutomationTone.Red, automationInvalidText(job))
+
+        AutomationStanding.NeedsYou -> AutomationRowChip(
             label = if (job.asks.size > 1) "${job.asks.size} questions" else "Needs you",
             tone = AutomationTone.Orange,
-            text = ask.summary,
-            answering = true
+            text = job.asks.first().summary
         )
 
-        automationLastRunFailed(job) ->
+        AutomationStanding.ChecksFailed -> AutomationRowChip(
+            AUTOMATION_CHECKS_FAILED_LABEL,
+            AutomationTone.Red,
+            automationChecksFailedText(job)
+        )
+
+        AutomationStanding.Failed ->
             AutomationRowChip("Failed", AutomationTone.Red, automationFailureText(job))
 
-        else -> null
+        null -> null
     }
 }

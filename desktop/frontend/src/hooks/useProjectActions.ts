@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { toast } from "../notifications/toast";
-import { CheckActionPortConflict, RunAction } from "../../bridge/commands";
+import { CheckActionPortConflict, RunAction, StopCommand } from "../../bridge/commands";
 import type { TerminalViewHandle } from "../components/TerminalView";
 import type { ActionInfo } from "../types";
 import { substituteText } from "../components/project-detail/actionInputs";
 import { substituteCommand } from "../components/project-detail/commandInputs";
+import { confirmCommand } from "../components/project-detail/confirmCommand";
 import { promptTextToSeed } from "../composerValue";
 import { useAppStore } from "../store/app";
 import type { ModelPick } from "../agentModelSwitch";
@@ -42,7 +43,10 @@ export interface ShownRun {
 }
 
 export interface ProjectActionsModals {
-  confirm: ActionModalConfig<() => void>;
+  confirm: ActionModalConfig<() => void> & {
+    // What it is about to run, with the answers filled in.
+    command: string;
+  };
   inputs: {
     action: ActionInfo | null;
     // What the form starts with: the values a page gave.
@@ -54,6 +58,7 @@ export interface ProjectActionsModals {
     shown: ShownRun | null;
     onClose: () => void;
     onRunAgain: () => void;
+    onStop: () => void;
     onRunFailed: (rerun: string) => void;
   };
 }
@@ -158,7 +163,8 @@ export function useProjectActions({
     () => shown?.run.snapshot().done ?? null,
   );
   useEffect(() => {
-    if (shown && done) markActionRun(shown.runKey, done.success, shown.run.snapshot().endedAt);
+    if (!shown || !done || runState(done) === "stopped") return;
+    markActionRun(shown.runKey, done.success, shown.run.snapshot().endedAt);
   }, [shown, done]);
 
   // A run that resolves after the view is gone has no card to feed.
@@ -370,6 +376,9 @@ export function useProjectActions({
     modals: {
       confirm: {
         action: confirmAction,
+        command: confirmAction
+          ? (pendingOptsRef.current.failedOnly ?? confirmCommand(confirmAction, pendingInputValues ?? {}))
+          : "",
         onCancel: () => {
           setConfirmAction(null);
           setPendingInputValues(null);
@@ -397,6 +406,11 @@ export function useProjectActions({
         },
         onRunAgain: () => {
           if (shown) handleRunAction(shown.action);
+        },
+        onStop: () => {
+          if (!shown) return;
+          const { label } = shown.action;
+          void StopCommand(projectName, shown.id).catch((err) => toast.error(`Couldn't stop ${label}: ${String(err)}`));
         },
         onRunFailed: (rerun) => {
           if (shown) handleRunAction(shown.action, { failedOnly: rerun, inputValues: shown.inputValues });

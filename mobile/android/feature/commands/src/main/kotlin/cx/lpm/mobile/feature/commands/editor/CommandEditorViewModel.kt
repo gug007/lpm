@@ -63,6 +63,7 @@ class CommandEditorViewModel @AssistedInject constructor(
         CommandEditorUiState(
             draft = d,
             unsaved = d != opened,
+            problem = d.problem(l),
             places = placesFor(d, l),
             canKeepOutOfGit = canKeepOutOfGit(d, l),
             warnCommitted = warnsCommitted(d, l),
@@ -94,12 +95,13 @@ class CommandEditorViewModel @AssistedInject constructor(
 
     fun setKeepOutOfGit(keep: Boolean) = draft.update { it.copy(keepOutOfGit = keep) }
 
-    fun save() {
+    /** Writes the skill, and [thenConvert] turns it into an other skill once that worked. */
+    fun save(thenConvert: Boolean = false) {
         val d = draft.value
         if (!d.isValid) return
         val keepOutOfGit = d.keepOutOfGit.takeIf { uiState.value.canKeepOutOfGit }
         commit { store ->
-            store.save(
+            val saved = store.save(
                 project,
                 d.place,
                 d.description.trimmingWhitespace(),
@@ -107,6 +109,10 @@ class CommandEditorViewModel @AssistedInject constructor(
                 d.original,
                 keepOutOfGit
             )
+            if (!thenConvert || saved is CommandOutcome.Failed) return@commit saved
+            base.value = d.copy(original = d.place)
+            draft.update { it.copy(original = d.place) }
+            store.convert(project, d.scope, d.name, toLpm = false)
         }
     }
 

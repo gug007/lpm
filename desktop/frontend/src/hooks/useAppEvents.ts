@@ -7,12 +7,14 @@ import {
   RemoteTakeRestoreRequests,
   RemoteTakeRunActions,
 } from "../../bridge/commands";
+import { checkForUpdates } from "../checkForUpdates";
 import { starOnGithub } from "../githubStarred";
 import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs";
 import { subscribeAgentModelCatalog } from "../agentModelCatalog";
 import { loadAgentModels } from "../agentModelCatalogLoad";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
-import { useAutomationOpen } from "../store/automationOpen";
+import { useAutomationOpen, type AutomationEditSpot } from "../store/automationOpen";
+import { showSendToFailed, type SendToFailed } from "../sendToFailed";
 import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
 import { terminalTarget } from "../store/terminalTargets";
 import { closeTabAsked, type CloseTabRequest } from "../tabClose/request";
@@ -21,6 +23,9 @@ import { reportWindowReady } from "../windowReady";
 import { onFocusMainTerminal } from "../windowFocus";
 import { revealTerminal } from "../revealTerminal";
 import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
+import { useReplacedEditsEvents } from "./useReplacedEditsEvents";
+import { unusedTaskPrompt } from "../unusedPrompt";
+import type { SpawnTask } from "../types";
 import { useAccountsStore } from "../store/accounts";
 import { useClaudePoolStore } from "../store/claudePool";
 import { useCodexAccountsStore } from "../store/codexAccounts";
@@ -49,8 +54,8 @@ function shownName(name: string): string {
 }
 
 // The app-wide Automations page, on the job a toast is about.
-function openAutomationPage(id: string, project: string | null) {
-  useAutomationOpen.getState().open({ id, project, host: null });
+function openAutomationPage(id: string, project: string | null, edit?: AutomationEditSpot) {
+  useAutomationOpen.getState().open({ id, project, host: null, edit });
   useAppStore.getState().setView("scheduled");
 }
 
@@ -58,11 +63,12 @@ function openAutomationPage(id: string, project: string | null) {
 // main-window-only state (selection, settings view, modals). The main window
 // passes `openAutomation` so a toast can take the user to the job.
 export function useAmbientAppEvents(
-  openAutomation?: (id: string, project: string | null) => void,
+  openAutomation?: (id: string, project: string | null, edit?: AutomationEditSpot) => void,
 ): void {
   const { state: peerState } = usePeerState();
   const peersRef = useRef(peerState.peers);
   peersRef.current = peerState.peers;
+  useReplacedEditsEvents(peerState.peers);
   useEffect(() => {
     const cancelSyncError = EventsOn("sync-error", (msg: string) => {
       toast.error(`Sync push failed: ${msg}`);
@@ -113,11 +119,14 @@ export function useAmbientAppEvents(
     // the message it carried would vanish without a word.
     const cancelSendToFailed = EventsOn(
       "send-to-failed",
-      (payload: { destination: string; title: string; error: string }) => {
-        if (!payload?.destination) return;
-        toast.error(`Couldn't send to ${payload.destination}`, {
-          description: `${payload.title} ${payload.error}`,
-        });
+      (payload: SendToFailed) => {
+        if (payload) {
+          showSendToFailed(
+            payload,
+            (slug) => peerAlias(peersRef.current, slug),
+            openAutomation && ((id, project) => openAutomation(id, project, "sendTo")),
+          );
+        }
       },
     );
 
@@ -130,19 +139,6 @@ export function useAmbientAppEvents(
         toast.error(`Sync paused — ${shownName(payload.project)}`, {
           description: payload.reason,
           duration: 15000,
-        });
-      },
-    );
-
-    // A mirror took the other Mac's version over something that was here. It is not
-    // a failure and needs no answer, but where the old contents went is not
-    // something the user should have to work out.
-    const cancelFollowReplaced = EventsOn(
-      "follow-replaced",
-      (payload: { project: string; ref: string }) => {
-        if (!payload?.project) return;
-        toast.info(`Replaced local changes in ${shownName(payload.project)}`, {
-          description: `Recoverable with git restore --source ${payload.ref}`,
         });
       },
     );
@@ -167,7 +163,6 @@ export function useAmbientAppEvents(
       if (typeof cancelJobStatus === "function") cancelJobStatus();
       if (typeof cancelSendToFailed === "function") cancelSendToFailed();
       if (typeof cancelFollowPaused === "function") cancelFollowPaused();
-      if (typeof cancelFollowReplaced === "function") cancelFollowReplaced();
       if (typeof cancelPeerSettings === "function") cancelPeerSettings();
       if (typeof cancelImported === "function") cancelImported();
     };
@@ -292,6 +287,16 @@ export function useAppEvents(): void {
         .then((answer) => AnswerTabRequest(asked.request, answer))
         .catch(() => {});
     });
+    // `lpm duplicate` or a phone, waiting to hear whether its copies' task can use
+    // the prompt it came with.
+    const cancelUnusedPrompt = EventsOn(
+      "unused-prompt-request",
+      ({ project, task, request }: { project: string; task: SpawnTask; request: number }) => {
+        unusedTaskPrompt(project, task)
+          .then((warning) => AnswerTabRequest(request, { warning }))
+          .catch(() => {});
+      },
+    );
     const cancelUnsent = EventsOn(
       "terminal-unsent-text",
       ({ id, from, unsent }: { id: string; from: string; unsent: boolean }) => noteUnsentElsewhere(id, from, unsent),
@@ -374,6 +379,7 @@ export function useAppEvents(): void {
       setSupportOpen(true);
     });
     const cancelStar = EventsOn("menu-star-github", starOnGithub);
+    const cancelCheckUpdates = EventsOn("menu-check-updates", () => void checkForUpdates());
     const cancelFocusTerminal = onFocusMainTerminal(({ projectName, terminalId }) =>
       focusProjectTerminal(projectName, terminalId),
     );
@@ -394,6 +400,7 @@ export function useAppEvents(): void {
       if (typeof cancelReveal === "function") cancelReveal();
       if (typeof cancelCloseTab === "function") cancelCloseTab();
       if (typeof cancelWhenDone === "function") cancelWhenDone();
+      if (typeof cancelUnusedPrompt === "function") cancelUnusedPrompt();
       if (typeof cancelUnsent === "function") cancelUnsent();
       if (typeof cancelRestoreProject === "function") cancelRestoreProject();
       if (typeof cancelComposerDraft === "function") cancelComposerDraft();
@@ -404,6 +411,7 @@ export function useAppEvents(): void {
       if (typeof cancelPRInstr === "function") cancelPRInstr();
       if (typeof cancelFeedback === "function") cancelFeedback();
       if (typeof cancelStar === "function") cancelStar();
+      if (typeof cancelCheckUpdates === "function") cancelCheckUpdates();
       cancelFocusTerminal();
     };
   }, []);

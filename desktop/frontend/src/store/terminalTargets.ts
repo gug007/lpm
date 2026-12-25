@@ -65,6 +65,14 @@ export function terminalTarget(terminalId: string): TerminalTargetInfo | null {
   return null;
 }
 
+/** The project whose mounted view holds `terminalId`. */
+export function targetProject(terminalId: string): string | null {
+  const found = Object.entries(useTerminalTargets.getState().byProject).find(([, targets]) =>
+    targets.some((t) => t.id === terminalId),
+  );
+  return found?.[0] ?? null;
+}
+
 /** The tabs a prompt can go to an agent in: those with one still running. */
 export function agentTargets(targets: readonly TerminalTargetInfo[] | undefined): TerminalTargetInfo[] {
   return (targets ?? []).filter((t) => !!t.agent && !t.ended);

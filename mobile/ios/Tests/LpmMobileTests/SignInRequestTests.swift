@@ -98,6 +98,32 @@ final class SignInRequestTests: XCTestCase {
         XCTAssertEqual(request.login?.source(mac: "Laptop"), "Saved login · Studio + authenticator code")
     }
 
+    func testReadsThePageTheRefusedCodesAndWhetherItCanStillBeCancelled() {
+        let request = SignInRequest([
+            "id": "s12", "site": "github.com", "address": "github.com/acme/app/settings", "stage": "filling",
+            "canCancel": true, "refusedCodes": 1,
+        ])!
+        XCTAssertEqual(request.page, "github.com/acme/app/settings")
+        XCTAssertTrue(request.canCancel)
+        XCTAssertEqual(request.refusedCodes, 1)
+        XCTAssertEqual(SignInRequest(["id": "s13", "site": "github.com", "address": "github.com"])!.page, "")
+        let older = SignInRequest(["id": "s14", "site": "github.com", "stage": "filling"])!
+        XCTAssertEqual(older.page, "")
+        XCTAssertFalse(older.canCancel)
+    }
+
+    @MainActor
+    func testShowsASetAsideRequestAgainWhenTheSiteRefusesACode() {
+        let store = SignInStore()
+        let code: [String: Any] = ["id": "s15", "site": "github.com", "stage": "code"]
+        store.apply([SignInRequest(code)!])
+        store.setAside(store.requests[0])
+        store.apply([SignInRequest(code)!])
+        XCTAssertNil(store.shown)
+        store.apply([SignInRequest(code.merging(["refusedCodes": 1]) { $1 })!])
+        XCTAssertEqual(store.shown?.id, "s15")
+    }
+
     func testNamesFillingAndTheCodeStep() {
         XCTAssertEqual(SignInRequest(["id": "s7", "agent": "Codex", "site": "github.com", "stage": "filling"])!.title, "Signing Codex in to github.com")
         XCTAssertEqual(SignInRequest(["id": "s8", "site": "github.com", "stage": "code"])!.title, "Enter the sign-in code")

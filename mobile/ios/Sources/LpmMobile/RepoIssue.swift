@@ -7,6 +7,7 @@ struct RepoIssue: Identifiable, Equatable, Hashable {
     let title: String
     let labels: [String]
     let author: String
+    let url: String
     /// What a worktree started from it calls its branch.
     let branch: String
 
@@ -18,6 +19,7 @@ struct RepoIssue: Identifiable, Equatable, Hashable {
         title = o["title"] as? String ?? ""
         labels = o["labels"] as? [String] ?? []
         author = o["author"] as? String ?? ""
+        url = o["url"] as? String ?? ""
         branch = o["branch"] as? String ?? ""
     }
 

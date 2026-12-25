@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -55,8 +56,10 @@ internal class ComposerMode(
     val onSend: ((String) -> Unit)? = null,
     val onPreviewFile: ((String) -> Unit)? = null,
     val onHideTerminalKeyboard: () -> Unit = {},
-    /** Stops the terminal's agent; set while it works, when Stop takes an empty Send's place. */
+    /** Stops the terminal's agent; set while it works, when Stop has a seat. */
     val onStop: (() -> Unit)? = null,
+    /** Told to stop, and it hasn't yet. */
+    val stopping: Boolean = false,
     /** The project's Commands screen, from the `/` menu's "Manage commands". */
     val onManageCommands: (() -> Unit)? = null,
     /** The command editor seeded with the field's text, from Send's "Save as command". */
@@ -75,9 +78,8 @@ internal class ComposerMode(
     )? = null,
     val duplicateSheet: (
         @Composable (
-            prompt: String,
-            copies: Int,
-            onDuplicated: () -> Unit,
+            run: DuplicateRun,
+            onDuplicated: (body: String) -> Unit,
             onDismiss: () -> Unit
         ) -> Unit
     )? = null
@@ -108,7 +110,7 @@ internal fun ComposerHost(
     var showMemory by rememberSaveable { mutableStateOf(false) }
     var editingKeys by rememberSaveable { mutableStateOf(false) }
     val keyBar by keyBarViewModel.uiState.collectAsStateWithLifecycle()
-    var duplicates by remember { mutableStateOf<DuplicateSeed?>(null) }
+    var duplicates by remember { mutableStateOf<FirstCopy?>(null) }
     var focusField by remember { mutableStateOf(false) }
     var full by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = full) { full = false }
@@ -188,8 +190,10 @@ internal fun ComposerHost(
         }
     }
 
+    val stopBeside = mode.onStop != null && state.stopBesideSend(mode.look.enabled)
     Box(modifier.escapePutsAnswerAway(state.ask != null, viewModel::cancelAsk)) {
         TerminalComposer(
+            stopBeside = stopBeside,
             full = full,
             onToggleFull = { full = !full },
             view = mode.view,
@@ -254,7 +258,8 @@ internal fun ComposerHost(
                 queued = QueuedPromptActions(
                     onEdit = viewModel::editQueued,
                     onRemove = viewModel::removeQueued,
-                    onSendNow = viewModel::sendQueuedNow
+                    onSendNow = viewModel::sendQueuedNow,
+                    onResume = viewModel::resumeQueue
                 ),
                 onReply = { text: String ->
                     if (viewModel.sendReply(text)) {
@@ -292,6 +297,7 @@ internal fun ComposerHost(
             plusMenu = {
                 if (state.stripShown) {
                     DictationCancelButton(
+                        state = state.dictation,
                         active = state.takeActive,
                         color = controlColor,
                         onClick = viewModel::cancelDictation
@@ -346,7 +352,7 @@ internal fun ComposerHost(
                     )
 
                     mode.onStop != null && state.stopInSendSeat(mode.look.enabled) ->
-                        ComposerStopButton(onStop = mode.onStop)
+                        ComposerStopButton(onStop = mode.onStop, stopping = mode.stopping)
 
                     state.micInSendSeat(mode.look.enabled) -> DictationMicDisc(
                         ground = liveGround,
@@ -360,6 +366,13 @@ internal fun ComposerHost(
                                 color = controlColor,
                                 onClick = dictate,
                                 enabled = !state.composer.transforming
+                            )
+                        }
+                        if (mode.onStop != null && stopBeside) {
+                            ComposerStopButton(
+                                onStop = mode.onStop,
+                                stopping = mode.stopping,
+                                beside = true
                             )
                         }
                         ComposerSendButton(
@@ -384,10 +397,7 @@ internal fun ComposerHost(
                                 state.ask == null &&
                                 mode.duplicateSheet != null
                             ) {
-                                { copies ->
-                                    duplicates =
-                                        DuplicateSeed(copies, viewModel.input.text.toString())
-                                }
+                                { total -> duplicates = viewModel.firstCopy(total) }
                             } else {
                                 null
                             }
@@ -412,7 +422,9 @@ internal fun ComposerHost(
                     historyStart = HistoryFilter.Drafts
                     showHistory = true
                 },
-                onRestore = { viewModel.restore(it) }
+                onRestore = { viewModel.restore(it) },
+                onForgetClosed = { viewModel.forgetClosed() },
+                onReopenClosed = { viewModel.reopenPrompt() }
             ),
             modifier = Modifier.align(Alignment.TopCenter)
         )
@@ -437,11 +449,11 @@ internal fun ComposerHost(
                 session = target.session,
                 project = target.project,
                 initialFilter = historyStart,
-                onLoad = {
-                    viewModel.loadFromHistory(it)
+                onLoad = { text, draft ->
+                    viewModel.loadFromHistory(text, draft)
                     focusField = true
                 },
-                onSendNow = { viewModel.sendRaw(it, mode.onSend) },
+                onSendNow = { text, draft -> viewModel.sendRaw(text, draft, mode.onSend) },
                 onDismiss = { showHistory = false }
             )
         }
@@ -480,20 +492,16 @@ internal fun ComposerHost(
         )
     }
     val duplicateSheet = mode.duplicateSheet
-    duplicates?.let { seed ->
+    duplicates?.let { first ->
         if (duplicateSheet != null) {
             duplicateSheet(
-                seed.prompt,
-                maxOf(1, seed.count - 1),
-                { viewModel.sendFirstCopy(seed.prompt) },
+                first.run,
+                { viewModel.sendFirstCopy(first, it) },
                 { duplicates = null }
             )
         }
     }
 }
-
-/** "Run in duplicates": the prompt to run and the total copies (this terminal is the first). */
-private class DuplicateSeed(val count: Int, val prompt: String)
 
 private fun Context.clipboardHasImage(): Boolean = getSystemService(
     ClipboardManager::class.java

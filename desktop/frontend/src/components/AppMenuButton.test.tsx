@@ -24,7 +24,7 @@ vi.mock("../../bridge/commands", () => ({
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsEmit: bridge.emit, EventsOn: () => () => {} }));
 vi.mock("../notifications/toast", () => ({
-  toast: Object.assign(vi.fn(), { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock("../githubStarred", () => ({ starOnGithub: bridge.star }));
 vi.mock("../store/app", () => ({

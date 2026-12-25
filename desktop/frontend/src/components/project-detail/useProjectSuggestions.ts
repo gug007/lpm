@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CheckAICLIs, FileExists, ReadFile } from "../../../bridge/commands";
 import {
-  buildSuggestions,
+  commandsInUse,
   parseJustfileRecipes,
   parseMakefileTargets,
   parsePackageJsonScripts,
+  pickSuggestions,
+  suggestionCandidates,
   type ActionTemplate,
 } from "./projectSuggestions";
 import { joinPath } from "../../path";
+import type { ActionInfo } from "../../types";
 
 async function tryRead(path: string): Promise<string | null> {
   try {
@@ -98,7 +101,7 @@ export async function loadProjectSuggestions(
     tryExists(joinPath(root, "uv.lock")),
     detectAICLIs(),
   ]);
-  return buildSuggestions({
+  return suggestionCandidates({
     scripts: pkg ? parsePackageJsonScripts(pkg) : [],
     makeTargets: makefile ? parseMakefileTargets(makefile) : [],
     justRecipes: justfile ? parseJustfileRecipes(justfile) : [],
@@ -117,29 +120,31 @@ export async function loadProjectSuggestions(
 
 // Scans the project directory for runnable commands once per open. Skips edit
 // mode, remote/SSH projects, and rootless mounts, clearing prior results so a
-// reopened wizard never shows a stale project's scripts.
+// reopened wizard never shows a stale project's scripts. What an action already
+// runs is left out, so its place goes to the next one.
 export function useProjectSuggestions(params: {
   open: boolean;
   editing: boolean;
   isRemote: boolean;
   projectRoot?: string;
+  actions: ActionInfo[];
 }): ActionTemplate[] {
-  const { open, editing, isRemote, projectRoot } = params;
-  const [suggestions, setSuggestions] = useState<ActionTemplate[]>([]);
+  const { open, editing, isRemote, projectRoot, actions } = params;
+  const [candidates, setCandidates] = useState<ActionTemplate[]>([]);
 
   useEffect(() => {
     if (!open || editing || isRemote || !projectRoot) {
-      setSuggestions([]);
+      setCandidates([]);
       return;
     }
     let cancelled = false;
     void loadProjectSuggestions(projectRoot).then((result) => {
-      if (!cancelled) setSuggestions(result);
+      if (!cancelled) setCandidates(result);
     });
     return () => {
       cancelled = true;
     };
   }, [open, editing, isRemote, projectRoot]);
 
-  return suggestions;
+  return useMemo(() => pickSuggestions(candidates, commandsInUse(actions)), [candidates, actions]);
 }

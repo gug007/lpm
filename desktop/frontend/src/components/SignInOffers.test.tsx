@@ -183,6 +183,22 @@ describe("SignInOffers", () => {
     });
   });
 
+  it("warns before an update deletes the saved authenticator key", async () => {
+    await show(offer({ update: true, code: "key", hasKey: true }));
+    expect(document.body.textContent).not.toContain("Saving deletes");
+    await change("Two-factor code");
+    await click(segment("None"));
+    expect(document.body.textContent).toContain("Saving deletes the authenticator key lpm keeps for this login.");
+    await change("Username and password");
+    const username = document.querySelector<HTMLInputElement>('input[aria-label="Username"]')!;
+    await type(username, "ops@acme.dev");
+    expect(document.body.textContent).not.toContain("Saving deletes");
+    await type(username, "dev@acme.dev");
+    await change("When an agent needs it");
+    await click(segment("I sign in"));
+    expect(document.body.textContent).toContain("Saving deletes the password and authenticator key lpm keeps for this login.");
+  });
+
   it("opens the username for a sign-in lpm saw no username in", async () => {
     await show(offer({ username: "" }));
     expect(button("Save login")?.disabled).toBe(true);

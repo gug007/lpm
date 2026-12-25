@@ -8,6 +8,7 @@ import { onProjectsRemoved } from "../sendLater/closeout";
 import { forgetProjectTerminals } from "../terminals";
 import type { ProjectInfo } from "../types";
 import type { AppGet, AppSet } from "./app";
+import { leaveDeleted } from "./leaveDeleted";
 
 // Deleting a project can take minutes: its cleanup script runs, then its folder
 // goes. `removingNames` takes it off every list as soon as that starts, while
@@ -52,20 +53,17 @@ function forgetRemovedProjects(set: AppSet, get: AppGet, names: string[]) {
 }
 
 // `call` answers with the names it couldn't delete, or throws when none of them
-// were. Those come back, and so does the one that was open if nothing else is.
+// were. Those come back, and so does the one that was open unless the user has
+// moved on. A copy that was open gives way to its original.
 async function removeOutOfSight(
   set: AppSet,
   get: AppGet,
   names: string[],
   call: () => Promise<string[]>,
 ): Promise<string[]> {
-  const { selected, projects } = get();
-  const open = selected !== null && names.includes(selected) ? selected : null;
-  const earlier = earlierRemovals(names, projects);
-  set((s) => ({
-    removingNames: new Set([...s.removingNames, ...names]),
-    ...(open !== null && { selected: null }),
-  }));
+  const earlier = earlierRemovals(names, get().projects);
+  set((s) => ({ removingNames: new Set([...s.removingNames, ...names]) }));
+  const reopens = leaveDeleted(set, get, names);
   const removal = Promise.all(earlier).then(call);
   const over = removal.catch(() => {});
   for (const name of names) underWay.set(name, over);
@@ -78,13 +76,16 @@ async function removeOutOfSight(
   } finally {
     for (const name of names) underWay.delete(name);
     await get().refreshProjects();
+    const back = reopens();
     set((s) => ({
       removingNames: new Set([...s.removingNames].filter((n) => !names.includes(n))),
       // A listing read before the delete ended still has them, and would show
       // them again for a moment.
       ...(s.projects.some((p) => gone.has(p.name)) && { projects: s.projects.filter((p) => !gone.has(p.name)) }),
-      ...(open !== null && !gone.has(open) && s.selected === null && { selected: open }),
+      ...(back !== null && !gone.has(back) && { selected: back }),
     }));
+    // A project's own window has nothing left to show.
+    for (const name of gone) if (get().detached.has(name)) void get().attachProject(name);
   }
 }
 

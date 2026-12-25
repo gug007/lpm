@@ -26,7 +26,8 @@ struct CodexAccountMenu: View {
                     Button { pick(id) } label: {
                         ClaudeChoiceLabel(title: accounts.label(a.id),
                                           subtitle: accounts.detail(a, usage: usage(a.id)),
-                                          on: own == id || (own == nil && !isCopy && id.isEmpty))
+                                          on: own == id || (own == nil && !isCopy && id.isEmpty),
+                                          limit: model.limit(of: a, tool: "codex"))
                     }
                 }
                 if accounts.isRemoved(own) {

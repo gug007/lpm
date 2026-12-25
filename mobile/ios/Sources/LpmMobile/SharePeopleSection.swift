@@ -116,7 +116,7 @@ struct SharePersonRow: View {
                         Text(guest.name).font(.subheadline.weight(.medium)).lineLimit(1)
                         ShareTypingBadge(guest: guest)
                     }
-                    Text("From \(guest.via.name) · \(guest.status)")
+                    Text("\(guest.status) · \(guest.via == .browser ? "browser" : "lpm")")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -146,8 +146,9 @@ struct SharePersonRow: View {
                     Spacer()
                     Button("Not Now") { store.declineAsk(share, guest) }
                         .buttonStyle(.bordered)
-                    Button("Let \(guest.name) Type") { store.setGuestCanType(share, guest, true) }
+                    Button("Allow") { store.setGuestCanType(share, guest, true) }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityLabel("Let \(guest.name) Type")
                 }
                 .padding(8)
                 .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))

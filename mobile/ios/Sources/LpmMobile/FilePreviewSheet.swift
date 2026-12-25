@@ -35,6 +35,7 @@ struct FilePreviewSheet: View {
     @State private var codeView = CodeViewHandle()
     @State private var showDiff = false
     @State private var editing: URL?
+    @State private var finding = false
     /// The tapped path's line, until the sheet steps to another image.
     @State private var line: Int
 
@@ -70,11 +71,14 @@ struct FilePreviewSheet: View {
             .joined(separator: " · ")
     }
 
+    /// The project, when the Mac lists its files.
+    private var browsable: Project? {
+        model.projects.first { $0.name == target.project && model.canBrowseFiles($0) }
+    }
+
     /// The folder an image's neighbours are listed from; nil for any other file.
     private var imageFolder: String? {
-        guard ImageSteps.isImage(filename),
-              let project = model.projects.first(where: { $0.name == target.project }),
-              model.canBrowseFiles(project) else { return nil }
+        guard ImageSteps.isImage(filename), browsable != nil else { return nil }
         return ImageSteps.folder(projectPath: projectPath, absolutePath: fetch.absolutePath ?? fetch.path,
                                  outside: model.projectFiles.canLocatePaths)
     }
@@ -87,6 +91,11 @@ struct FilePreviewSheet: View {
 
     private func step(by delta: Int) {
         guard let steps, let path = delta < 0 ? steps.previous : steps.next else { return }
+        open(path)
+    }
+
+    /// Another file in this one's place.
+    private func open(_ path: String) {
         fetch.close()
         let next = FileFetch(project: target.project, candidates: [path])
         fetch = next
@@ -115,7 +124,13 @@ struct FilePreviewSheet: View {
                 case .loading:
                     loadingState
                 case .failed(let message):
-                    errorState(message)
+                    if fetch.missing {
+                        FilePreviewMissing(path: model.projectPath(of: fetch.path, in: target.project) ?? fetch.path,
+                                           onFind: browsable == nil ? nil : { finding = true },
+                                           onRetry: { fetch.retry() })
+                    } else {
+                        errorState(message)
+                    }
                 case .ready(let url, let kind, let truncated):
                     FilePreviewContent(url: url, project: target.project, path: fetch.path,
                                        kind: kind, truncated: truncated, line: line,
@@ -147,6 +162,16 @@ struct FilePreviewSheet: View {
                     FileEditScreen(project: target.project, path: projectPath, url: url) {
                         fetch.retry()
                         model.git.changed(target.project)
+                    }
+                    .environment(model)
+                }
+            }
+            .navigationDestination(isPresented: $finding) {
+                if let browsable {
+                    FindFileScreen(project: browsable, name: filename) { path in
+                        Haptics.tap()
+                        finding = false
+                        open(path)
                     }
                     .environment(model)
                 }

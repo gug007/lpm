@@ -52,39 +52,44 @@ export function ServiceExitBar({
   return (
     <div
       role="status"
-      className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[12px]"
+      className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-1.5 text-[12px]"
     >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
-      <span className={`min-w-0 flex-1 truncate ${tone.text}`}>
-        <span className="font-mono">{name}</span> {serviceExitText({ exitCode })}
-        {restarting && <span aria-live="off">. {restartingText(restarting, now)}</span>}
-        {gaveUpAfter && `. lpm started it again ${gaveUpAfter} times and it kept crashing`}
+      <span className="flex min-w-0 max-w-full flex-auto items-baseline gap-2">
+        <span className={`h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full ${tone.dot}`} />
+        <span className={`min-w-0 break-words ${tone.text}`}>
+          <span className="font-mono">{name}</span> {serviceExitText({ exitCode })}
+          {restarting && <span aria-live="off">. {restartingText(restarting, now)}</span>}
+          {gaveUpAfter && `. lpm started it again ${gaveUpAfter} times and it kept crashing`}
+        </span>
       </span>
-      {crashed && errors > 0 && !filtered && (
-        <button type="button" onClick={() => setFilter(sessionKey, "error")} className={BAR_BUTTON}>
-          Show errors
-          <span className="tabular-nums text-[var(--accent-red-text)]">{errors > 99 ? "99+" : errors}</span>
+      {/* One flex item, so the buttons move under the message together. */}
+      <span className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+        {crashed && errors > 0 && !filtered && (
+          <button type="button" onClick={() => setFilter(sessionKey, "error")} className={BAR_BUTTON}>
+            Show errors
+            <span className="tabular-nums text-[var(--accent-red-text)]">{errors > 99 ? "99+" : errors}</span>
+          </button>
+        )}
+        {crashed && (
+          <FixWithAgentButton
+            projectName={projectName}
+            prompt={() => serviceCrashPrompt(name, cmd, exitCode, paneSessionText(sessionKey))}
+            description={`Opens a new tab with ${name}'s errors`}
+            side="top"
+            className={BAR_BUTTON}
+          />
+        )}
+        {restarting && (
+          <button type="button" onClick={() => void stopRestarting(projectName, name)} className={BAR_BUTTON}>
+            <StopIcon />
+            Stop trying
+          </button>
+        )}
+        <button type="button" onClick={onRestart} className={BAR_BUTTON}>
+          {restarting ? <PlayIcon /> : <RefreshIcon />}
+          {restarting ? "Start now" : "Restart"}
         </button>
-      )}
-      {crashed && (
-        <FixWithAgentButton
-          projectName={projectName}
-          prompt={() => serviceCrashPrompt(name, cmd, exitCode, paneSessionText(sessionKey))}
-          description={`Opens a new tab with ${name}'s errors`}
-          side="top"
-          className={BAR_BUTTON}
-        />
-      )}
-      {restarting && (
-        <button type="button" onClick={() => void stopRestarting(projectName, name)} className={BAR_BUTTON}>
-          <StopIcon />
-          Stop trying
-        </button>
-      )}
-      <button type="button" onClick={onRestart} className={BAR_BUTTON}>
-        {restarting ? <PlayIcon /> : <RefreshIcon />}
-        {restarting ? "Start now" : "Restart"}
-      </button>
+      </span>
     </div>
   );
 }

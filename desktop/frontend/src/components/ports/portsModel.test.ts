@@ -19,6 +19,7 @@ const row = (over: Partial<ListeningPort> = {}): ListeningPort => ({
   terminal: "",
   own: false,
   startedAt: 0,
+  folder: "",
   machine: "local",
   machineName: "This Mac",
   ...over,
@@ -47,6 +48,7 @@ describe("matchesFilter", () => {
     expect(matchesFilter(row({ project: "", service: "", process: "postgres" }), "postgres")).toBe(true);
     expect(matchesFilter(row(), "mac")).toBe(true);
     expect(matchesFilter(row(), "redis")).toBe(false);
+    expect(matchesFilter(row({ project: "", folder: "~/code/old-blog" }), "blog")).toBe(true);
   });
 });
 

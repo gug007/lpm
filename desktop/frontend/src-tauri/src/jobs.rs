@@ -64,6 +64,7 @@ const NOTHING_TO_REPORT: &str = "NOTHING_TO_REPORT";
 const QUIET_INSTRUCTION: &str = "If you find nothing new or worth reporting, reply with exactly NOTHING_TO_REPORT and nothing else.";
 const ASK_INSTRUCTION: &str = "If you can't go on without a decision or information only the user has, ask them with `lpm ask` (yes/no: `lpm ask \"Deploy to staging?\" --confirm`; a pick from a list: `lpm ask \"Which region?\" --choice us-east --choice eu-west`; free text: `lpm ask \"What should the release be called?\" --text`; `lpm ask --help` for more), then end your turn: their answer comes back as your next message. Only the user answers it; never answer or dismiss it yourself. Don't ask about anything you can decide yourself.";
 
+mod access;
 mod action_run;
 pub(crate) mod anchor;
 pub(crate) mod ask;
@@ -76,17 +77,24 @@ pub(crate) mod event_rounds;
 pub(crate) mod event_runs;
 pub(crate) mod events;
 mod exitcode;
+pub(crate) mod holds;
 mod held_up;
 mod keyed;
+mod liverun;
 pub(crate) mod machines;
+pub(crate) mod mail_users;
+mod reason;
 mod removal;
 mod rowruns;
 mod runstep;
 mod shellline;
 mod signin;
+mod stopping;
 pub(crate) mod takeover;
 mod upcoming;
 mod verify;
+
+use stopping::{clear_active, clear_inflight, request_cancel};
 
 // ---- config parsing ---------------------------------------------------------
 
@@ -668,7 +676,7 @@ fn resolve_run(project: &str, run: &RunDef) -> Result<RunTarget, String> {
     }
     // OpenCode's non-interactive mode runs tools unconditionally — there is no
     // read-only to give, so pretending would be worse than refusing.
-    if agent == "opencode" && access == "read" {
+    if access::always_full_access(&agent) && access == "read" {
         return Err(
             "OpenCode always runs with full access — pick another agent for a read-only job."
                 .into(),
@@ -1654,10 +1662,6 @@ fn mark_inflight(key: &str) -> bool {
         .is_none()
 }
 
-fn clear_inflight(key: &str) {
-    inflight().lock().unwrap().remove(key);
-}
-
 /// Jobs with a child process currently alive (a check or a headless agent
 /// run), keyed to the spawn time. The pipeline's `running` lock is released
 /// once the agent is spawned, so this registry is what makes a long agent run
@@ -1680,19 +1684,6 @@ fn is_cancel_requested(key: &str) -> bool {
 
 fn take_canceled(key: &str) -> bool {
     canceled_keys().lock().unwrap().remove(key)
-}
-
-/// Flag a running job for cancellation. Only takes effect while the job is
-/// actually running in this process — otherwise a stray flag would mark the
-/// *next* run as stopped the moment it starts.
-fn request_cancel(key: &str) -> bool {
-    let running = inflight().lock().unwrap().contains_key(key)
-        || active_runs().lock().unwrap().contains_key(key);
-    if running {
-        canceled_keys().lock().unwrap().insert(key.to_string());
-        action_run::stop(key);
-    }
-    running
 }
 
 /// When the job started running, if it is running in this process: the pipeline
@@ -2831,7 +2822,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                 if checks.stopped {
                     result = CANCELED;
                 }
-                active_runs().lock().unwrap().remove(&key2);
+                clear_active(&key2);
                 if ended_quietly(&app2, &key2, quiet, manual, result, output.as_deref()) {
                     return;
                 }
@@ -3047,6 +3038,10 @@ fn pipeline_body(
         env
     };
 
+    if let Err(e) = access::check_default(&job.run) {
+        return err_outcome(e);
+    }
+
     if !job.check.is_empty() {
         // The check runs before any copy exists, so it always looks at the
         // project itself.
@@ -3092,6 +3087,7 @@ fn pipeline_body(
                 dup.reinstall_deps,
                 None,
                 issue.as_ref(),
+                None,
             )
         } else {
             crate::projects_crud::duplicate_one(
@@ -3126,7 +3122,9 @@ fn pipeline_body(
     };
 
     // A Stop that lands during the check or the duplicate step must not still
-    // launch the agent.
+    // launch the agent. The step ends first: a view that still sees the copy
+    // under way says the agent won't start.
+    runstep::end(key);
     if is_cancel_requested(key) {
         return Outcome {
             result: CANCELED,
@@ -3478,6 +3476,11 @@ fn emit_status_detail(
                 job_id: job_id.to_string(),
                 ask: ask.clone(),
             }),
+            job: Some(sendto::JobNews {
+                project: project.to_string(),
+                job_id: job_id.to_string(),
+                news: format!("{label}{} {verb}.", project_suffix(project)),
+            }),
         },
     );
 }
@@ -3603,6 +3606,7 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
                 },
             );
         });
+        end_pipeline(&key);
         emit_status(app, project, &job.id, SKIPPED_OVERLAP, &None);
         return;
     }
@@ -3658,6 +3662,9 @@ fn settle_run(
             }
         }
     });
+    // Before it's announced: a view that reads the job on hearing of its end
+    // would otherwise find it still running, and hear nothing more.
+    end_pipeline(key);
     if job.quiet() && outcome.result == NOTHING_TO_DO {
         emit_quiet(app, key, trigger == Trigger::Manual);
         return;
@@ -3685,11 +3692,19 @@ fn settle_run(
         result,
         &outcome.copy,
         Gist {
+            detail: reason::of(result, outcome.note.as_deref()),
             started,
             ..Gist::default()
         },
         send_out,
     );
+}
+
+/// The pipeline is over for the job, whatever it handed off.
+fn end_pipeline(key: &str) {
+    // An event the run never read (it was skipped) is done with.
+    event_runs::take(key);
+    clear_inflight(key);
 }
 
 fn spawn_pipeline(app: &AppHandle, project: &str, job: JobResolved, trigger: Trigger) {
@@ -3701,9 +3716,6 @@ fn spawn_pipeline(app: &AppHandle, project: &str, job: JobResolved, trigger: Tri
     let project2 = project.to_string();
     std::thread::spawn(move || {
         run_pipeline(&app2, &project2, &job, trigger);
-        // An event the run never read (it was skipped) is done with.
-        event_runs::take(&key);
-        clear_inflight(&key);
     });
 }
 
@@ -3799,10 +3811,8 @@ fn orphan_entry(
     } else {
         ERROR
     };
-    let output = output.or_else(|| {
-        (result == ERROR && exit_ok.is_none())
-            .then(|| "The app closed before this run finished.".to_string())
-    });
+    let output =
+        output.or_else(|| (result == ERROR && exit_ok.is_none()).then(|| APP_CLOSED.to_string()));
     HistoryEntry {
         at,
         // A run salvaged from its log after the app closed has no live child
@@ -3828,6 +3838,8 @@ fn orphan_entry(
         ran_on: None,
     }
 }
+
+const APP_CLOSED: &str = "The app closed before this run finished.";
 
 fn finish_orphan(
     app: &AppHandle,
@@ -3860,7 +3872,9 @@ fn finish_orphan(
         return;
     }
     let report = entry.output.clone();
-    close_run(app, key, entry, None, report);
+    let said = entry.output.as_deref().and_then(|o| first_line(o, 120));
+    let detail = reason::of(&entry.result, said.as_deref());
+    close_run(app, key, entry, detail, report);
 }
 
 /// Re-own a run that outlived the previous app process: register it as running
@@ -3901,7 +3915,7 @@ fn adopt_orphan(app: AppHandle, key: String, run: ActiveRun) {
             std::thread::sleep(Duration::from_millis(500));
         }
         let canceled = take_canceled(&key);
-        active_runs().lock().unwrap().remove(&key);
+        clear_active(&key);
         finish_orphan(&app, &key, &run, canceled, timed_out, Some(now_secs()));
     });
 }
@@ -3931,17 +3945,20 @@ fn reconcile_orphans(app: &AppHandle) {
                             HistoryEntry {
                                 at: now_secs(),
                                 result: ERROR.to_string(),
-                                output: Some(
-                                    "The app closed before this run finished.".to_string(),
-                                ),
+                                output: Some(APP_CLOSED.to_string()),
                                 ..HistoryEntry::default()
                             },
                         );
                     }
                 }
             });
-            let (project, job_id) = key.split_once('/').unwrap_or((key.as_str(), ""));
-            emit_status(app, project, job_id, ERROR, &None);
+            let (project, job_id) = split_key(&key);
+            let gist = Gist {
+                detail: reason::of(ERROR, Some(APP_CLOSED)),
+                ..Gist::default()
+            };
+            let report = SendOut::Report(None);
+            emit_status_detail(app, project, job_id, ERROR, &None, gist, report);
         }
     }
 }
@@ -4249,9 +4266,15 @@ fn global_job_row(
     let mut unread: u32 = 0;
     let mut latest: Option<(u64, String)> = None;
     let mut waiting: Vec<Value> = Vec::new();
+    let mut live: Vec<Value> = Vec::new();
+    let mut held: Vec<Value> = Vec::new();
     for t in &run_targets {
         let key = state_key(t, id);
         let st = load_job_state(&key);
+        live.extend(liverun::of(t, &key, &st));
+        if let Ok(job) = &resolved {
+            held.extend(holds::of(t, job, &st));
+        }
         unread += unread_count(&st);
         waiting.extend(ask::waiting_json(&st, t));
         if let Some(msg) = latest_message(&st) {
@@ -4303,6 +4326,7 @@ fn global_job_row(
                 "runKind": run_kind(&job.run),
                 "description": run_description(&job.run),
                 "schedule": schedule_json(&job.schedule),
+                "sendTo": &job.send_to,
                 "lastRunAt": max_last,
                 "lastResult": last_result,
                 "lastNote": last_entry.as_ref().and_then(last_note),
@@ -4318,7 +4342,10 @@ fn global_job_row(
                 "lastMessage": latest.map(|(_, m)| m),
             });
             rowruns::set_runs(&mut row, recent_runs, runs_since);
+            rowruns::set_last_check(&mut row, last_entry.as_ref());
             add_waiting(&mut row, waiting);
+            liverun::set(&mut row, live);
+            holds::set(&mut row, held);
             // Several live runs have no one place to name.
             if let (1, Some((key, st))) = (running_count, &running) {
                 runstep::add_row_fields(&mut row, key, st);
@@ -4466,6 +4493,7 @@ fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> V
                         "runKind": run_kind(&job.run),
                         "description": run_description(&job.run),
                         "schedule": schedule_json(&job.schedule),
+                        "sendTo": &job.send_to,
                         "lastRunAt": rowruns::last_ran_at(&st),
                         "lastResult": st.history.last().map(|h| h.result.clone()),
                         "lastNote": st.history.last().and_then(last_note),
@@ -4479,7 +4507,12 @@ fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> V
                     add_waiting(&mut row, ask::waiting_json(&st, &project));
                     let runs = rowruns::recent_runs(&st);
                     rowruns::set_runs(&mut row, runs, rowruns::runs_known_since(&st));
+                    rowruns::set_last_check(&mut row, st.history.last());
                     runstep::add_row_fields(&mut row, &key, &st);
+                    let live = liverun::of(project, &key, &st);
+                    liverun::set(&mut row, live.into_iter().collect());
+                    let held = holds::of(project, &job, &st);
+                    holds::set(&mut row, held.into_iter().collect());
                     if let RunTarget::Prompt {
                         agent,
                         model,
@@ -4540,6 +4573,7 @@ pub fn test_job_check(project: String, check: String) -> Result<Value, String> {
 #[tauri::command(async)]
 pub fn run_job_now(app: AppHandle, project: String, job_id: String) -> Result<(), String> {
     let job = resolve_one(&project, &job_id)?;
+    access::check_default(&job.run)?;
     let st = load_job_state(&state_key(&project, &job_id));
     if !st.job_on(&job) {
         return Err("This automation is off. Turn it on to run it.".into());
@@ -4557,14 +4591,20 @@ pub fn run_job_now(app: AppHandle, project: String, job_id: String) -> Result<()
 /// the run's child (check or agent), which SIGKILLs its process group and
 /// records a "canceled" entry; a no-op when nothing is running.
 #[tauri::command(async)]
-pub fn stop_job_run(project: String, job_id: String) -> Result<(), String> {
-    stop_live_run(&project, &job_id);
+pub fn stop_job_run(app: AppHandle, project: String, job_id: String) -> Result<(), String> {
+    stop_live_run(&app, &project, &job_id);
     Ok(())
 }
 
-/// Stops the job's run; false when none was going.
-pub(crate) fn stop_live_run(project: &str, job_id: &str) -> bool {
-    request_cancel(&state_key(project, job_id))
+/// Stops the job's run in one project; false when none was going there. A run
+/// can take a while to end, so the views hear of the stop at once.
+pub(crate) fn stop_live_run(app: &AppHandle, project: &str, job_id: &str) -> bool {
+    let key = state_key(project, job_id);
+    let running = request_cancel(&key);
+    if running {
+        refresh_rows(app, &key);
+    }
+    running
 }
 
 /// Ends the live Claude run and says which tab carries it on, for the window
@@ -4699,7 +4739,7 @@ fn start_followup(
     if !KNOWN_AGENTS.contains(&agent.as_str()) {
         return Err(format!("\"{agent}\" isn't an agent lpm knows how to run."));
     }
-    if agent == "opencode" && !full_access {
+    if access::always_full_access(&agent) && !full_access {
         return Err(
             "This job is read-only, and OpenCode always runs with full access — pick another agent."
                 .into(),
@@ -6435,8 +6475,8 @@ mod tests {
             "an inflight pipeline accepts a stop request"
         );
         assert!(is_cancel_requested(key));
-        clear_inflight(key);
         assert!(take_canceled(key));
+        clear_inflight(key);
     }
 
     #[test]

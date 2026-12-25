@@ -78,8 +78,8 @@ class ComposerMemoryPickerTest {
                 loading = false
             )
         )
-        compose.onNodeWithText("No Results for “zzz”").assertExists()
-        compose.onNodeWithText("Check the spelling or try a new search.").assertExists()
+        compose.onNodeWithText("No results").assertExists()
+        compose.onNodeWithText("No session matches “zzz”.").assertExists()
     }
 
     @Test

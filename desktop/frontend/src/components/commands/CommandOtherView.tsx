@@ -3,6 +3,7 @@ import type { CommandScope, LpmCommandLists, OtherSkill } from "../../lpmCommand
 import { CommandOtherShare } from "./CommandOtherShare";
 import { CommandOtherSource } from "./CommandOtherSource";
 import { CommandPlaceSelect } from "./CommandPlaceSelect";
+import { useNarrowTab } from "./narrowTab";
 import { SKILL_BUTTON } from "./skillButtons";
 import { agentReach, commandPath, scopeTitle, type OtherSpot } from "./commandsModel";
 import type { SkillFiles } from "./skillFile";
@@ -35,6 +36,7 @@ export function CommandOtherView({
   onOpenInAgentSetup,
 }: CommandOtherViewProps) {
   const saved = { ...skill, scope };
+  const narrow = useNarrowTab();
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-4 pt-3">
@@ -116,10 +118,12 @@ export function CommandOtherView({
         <button
           type="button"
           onClick={onOpenInAgentSetup}
-          className={`${SKILL_BUTTON} inline-flex items-center gap-1.5`}
+          aria-label={narrow ? "Open in Agent setup" : undefined}
+          title={narrow ? "Open in Agent setup" : undefined}
+          className={`${SKILL_BUTTON} inline-flex items-center gap-1.5 ${narrow ? "h-7" : ""}`}
         >
           <ExternalLink size={12} />
-          Open in Agent setup
+          {!narrow && "Open in Agent setup"}
         </button>
       </div>
     </div>

@@ -20,7 +20,9 @@ pub(crate) type Tls = rustls::StreamOwned<rustls::ClientConnection, TcpStream>;
 
 #[derive(Debug)]
 pub(crate) enum Error {
-    /// The server turned the sign-in down.
+    /// The app password isn't one the server takes, any more or at all.
+    WrongPassword,
+    /// The server turned the sign-in down for another reason.
     Refused(String),
     /// The server answered a command with NO or BAD.
     Said(String),
@@ -30,6 +32,9 @@ pub(crate) enum Error {
 impl Error {
     pub(crate) fn text(&self) -> String {
         match self {
+            Error::WrongPassword => {
+                "Gmail didn't accept the app password. Make a new one and sign in again.".into()
+            }
             Error::Refused(text) | Error::Said(text) => format!("Gmail said: {text}"),
             Error::Broken(text) => text.clone(),
         }
@@ -141,6 +146,21 @@ fn code(replies: &[Reply], name: &str) -> Option<u32> {
         let at = r.text.find(&key)? + key.len();
         r.text[at..].split(']').next()?.trim().parse().ok()
     })
+}
+
+/// Whether a refused sign-in is about the password, going by the response code
+/// (RFC 5530) and by what Gmail says under a plain `[ALERT]`. Too many
+/// connections or an account without IMAP are refusals a new password won't fix.
+fn about_the_password(said: &str) -> bool {
+    let said = said.to_ascii_lowercase();
+    [
+        "[authenticationfailed]",
+        "[expired]",
+        "invalid credentials",
+        "application-specific password required",
+    ]
+    .iter()
+    .any(|sign| said.contains(sign))
 }
 
 fn searched(replies: &[Reply]) -> Vec<u32> {
@@ -301,6 +321,7 @@ impl<S: Read + Write> Imap<S> {
     fn login(&mut self, user: &str, password: &str) -> Result<(), Error> {
         match self.run(&[Atom("LOGIN"), Text(user), Text(password)]) {
             Ok(_) => Ok(()),
+            Err(Error::Said(text)) if about_the_password(&text) => Err(Error::WrongPassword),
             Err(Error::Said(text)) => Err(Error::Refused(text)),
             Err(e) => Err(e),
         }

@@ -67,8 +67,10 @@ async function save() {
   await act(async () => button("Save")!.click());
 }
 
+const onNewAction = vi.fn();
+
 function open(projectName: string, z: ZoneInfo) {
-  act(() => root.render(<ZoneMenus projectName={projectName} layout={layoutFor(z)} menu={{ x: 1, y: 2, zone: z }} onClose={() => {}} />));
+  act(() => root.render(<ZoneMenus projectName={projectName} layout={layoutFor(z)} menu={{ x: 1, y: 2, zone: z }} onClose={() => {}} onNewAction={onNewAction} />));
 }
 
 function setValue(el: HTMLInputElement, value: string) {
@@ -173,7 +175,7 @@ describe("ZoneMenus", () => {
     act(() => button("Edit zone…")!.click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     act(() =>
-      root.render(<ZoneMenus projectName="web" layout={{ header: [], footer: [], zones: {} }} menu={null} onClose={() => {}} />),
+      root.render(<ZoneMenus projectName="web" layout={{ header: [], footer: [], zones: {} }} menu={null} onClose={() => {}} onNewAction={onNewAction} />),
     );
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(h.editZone).not.toHaveBeenCalled();
@@ -196,7 +198,17 @@ describe("ZoneMenus", () => {
   it("orders the zone menu", () => {
     open("web", layered());
     const labels = [...document.querySelectorAll("button")].map((b) => b.textContent?.trim());
-    expect(labels).toEqual(["New layer", "Edit zone…", "Collapse zone", "Remove layer “Dev”", "Remove zone"]);
+    expect(labels).toEqual(["New action", "New layer", "Edit zone…", "Collapse zone", "Remove layer “Dev”", "Remove zone"]);
+  });
+
+  it("asks for a new action in the zone's open layer", () => {
+    open("web", zone());
+    act(() => button("New action")!.click());
+    expect(onNewAction).toHaveBeenLastCalledWith("build");
+    useZoneLayers.getState().setOpen("web", "build", "ops");
+    open("web", layered());
+    act(() => button("New action")!.click());
+    expect(onNewAction).toHaveBeenLastCalledWith("build/ops");
   });
 
   it("collapses an expanded zone", () => {

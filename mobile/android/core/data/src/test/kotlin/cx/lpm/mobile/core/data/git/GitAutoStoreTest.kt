@@ -183,7 +183,7 @@ class GitAutoStoreTest {
         assertTrue(s.auto.state.value.switching.isEmpty())
         assertEquals(1, s.auto.state.value.switchedTick["storefront"])
         assertEquals(
-            GitOpError("Pull failed", "Switched to main, but the pull failed: diverged"),
+            GitOpError("Pull failed", "Switched to main, but pull failed: diverged"),
             s.git.state.value.opError["storefront"]
         )
 
@@ -192,7 +192,7 @@ class GitAutoStoreTest {
             """{"t":"gitAutoSwitchBase","ok":false,"project":"storefront","error":"dirty"}"""
         )
         settle()
-        assertEquals("dirty", s.auto.state.value.switchError["storefront"])
+        assertEquals("Switch to main: dirty", s.auto.state.value.switchError["storefront"])
         s.auto.dismissSwitchError("storefront")
 
         s.auto.switchToBase("storefront", "main")
@@ -220,5 +220,20 @@ class GitAutoStoreTest {
         next.receive("""{"t":"ready","serverId":"srv-1","serverName":"Studio Mac"}""")
         settle()
         assertEquals(1, next.sentOf("gitAutoState").size)
+    }
+
+    @Test
+    fun `switching to the base with its latest commits says so`() = runTest {
+        val s = started()
+        s.auto.switchToBase("storefront", "main")
+        s.socket.receive(
+            """{"t":"gitAutoSwitchBase","ok":true,"project":"storefront","base":"main"}"""
+        )
+        settle()
+        assertEquals(
+            "Switched to main and pulled the latest changes",
+            s.git.state.value.notice["storefront"]?.text
+        )
+        assertEquals(1, s.auto.state.value.switchedTick["storefront"])
     }
 }

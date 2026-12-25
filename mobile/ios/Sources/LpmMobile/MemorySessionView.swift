@@ -10,7 +10,11 @@ struct MemorySessionView: View {
     let project: String
     let name: String
     let title: String
+    /// Offers to continue the session in a new tab; not over a tab that is already
+    /// picking a session, where its composer does.
+    var continues = true
 
+    @State private var openTerminal: TerminalInfo?
     @State private var editing = false
     @State private var confirmingDelete = false
 
@@ -37,6 +41,13 @@ struct MemorySessionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .overlay { stateOverlay }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if continues, model.canLaunchAgents, let document {
+                MemoryContinueBar(project: project, session: document) { openTerminal = $0 }
+                    .disabled(deleting)
+            }
+        }
+        .modifier(MemoryContinueDestination(project: project, terminal: $openTerminal, enabled: continues))
         .onPlainGround()
         .navigationTitle(document?.title ?? title)
         .navigationBarTitleDisplayMode(.inline)
@@ -74,7 +85,8 @@ struct MemorySessionView: View {
             Button("Delete", role: .destructive) { model.memory.delete(project, name: name) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("“\(document?.title ?? title)” will be gone for good — agents won't be able to pick this work up again.")
+            Text(MemorySharing.message("“\(document?.title ?? title)” will be gone for good — agents won't be able to pick this work up again.",
+                                       deletingFrom: project, in: model.projects))
         }
         .alert("Couldn't delete session", isPresented: deleteErrorPresented) {
             Button("OK", role: .cancel) { model.memory.deleteError[key] = nil }
@@ -136,5 +148,29 @@ struct MemorySessionView: View {
     private func refresh() async {
         model.memory.openSession(project, name: name)
         try? await Task.sleep(nanoseconds: 600_000_000)
+    }
+}
+
+/// Where Continue in … lands, with the tabs making way for its bar.
+private struct MemoryContinueDestination: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    let project: String
+    @Binding var terminal: TerminalInfo?
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .ownsBottomEdge()
+                .navigationDestination(item: $terminal) { term in
+                    if let owner = model.projects.first(where: { $0.name == project }) {
+                        TerminalScreen(term: term, project: owner).environment(model)
+                    }
+                }
+        } else {
+            content
+        }
     }
 }

@@ -4,6 +4,7 @@ import { countLayoutPanes, countLayoutTabs, type SavedLayout, type SavedLayoutNo
 import {
   deleteLayout,
   replaceLayout,
+  replaceLayoutPanes,
   saveLayout,
   setDefaultLayout,
   useProjectLayouts,
@@ -96,7 +97,7 @@ export function PaneLayoutsButton({ projectName, actions, services, capture, onO
                   label="Replace with current panes"
                   icon={<RefreshIcon />}
                   disabled={!canSave}
-                  onClick={pick(() => current && replaceLayout(projectName, { ...layout, root: current }))}
+                  onClick={pick(() => current && replaceLayoutPanes(projectName, layout, current))}
                 />
                 <ContextMenuItem
                   label="Rename…"
@@ -107,7 +108,7 @@ export function PaneLayoutsButton({ projectName, actions, services, capture, onO
                   label="Delete"
                   icon={<TrashIcon />}
                   destructive
-                  onClick={pick(() => deleteLayout(projectName, layout.id))}
+                  onClick={pick(() => deleteLayout(projectName, layout))}
                 />
               </ContextMenuSubmenu>
             );
