@@ -24,7 +24,8 @@ mod tests {
         let mut seen = Vec::new();
         for line in lines.by_ref() {
             let line = line.unwrap_or_default();
-            let started = line == "first";
+            // A shell integration prints its marks in front of it.
+            let started = line.ends_with("first");
             seen.push(line);
             if started {
                 break;
@@ -33,7 +34,7 @@ mod tests {
         end(child.id() as i32);
         seen.extend(lines.map(Result::unwrap_or_default));
         child.wait().unwrap();
-        assert!(seen.iter().any(|l| l == "first"), "{seen:?}");
-        assert!(!seen.iter().any(|l| l == "after"), "{seen:?}");
+        assert!(seen.iter().any(|l| l.ends_with("first")), "{seen:?}");
+        assert!(!seen.iter().any(|l| l.ends_with("after")), "{seen:?}");
     }
 }

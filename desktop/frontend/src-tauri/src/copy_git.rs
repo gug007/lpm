@@ -4,13 +4,18 @@
 //! and Git would refuse every change there.
 use std::path::Path;
 
+/// Whether the repository at `root` is its own. A `.git` that links elsewhere is
+/// the original's, and so is a parent folder's.
+pub(crate) fn owns_git(root: &Path) -> bool {
+    std::fs::symlink_metadata(root.join(".git")).is_ok_and(|m| m.is_dir())
+}
+
 /// Has Git take in the files of a new copy. It knows a file by more than a copy
 /// keeps, so until then a reset writes every one again and each command reads them
 /// all. Not in the background: it locks the index, and a command that meets the
 /// lock fails.
 pub(crate) fn take_in(root: &Path) {
-    // Any other `.git` is shared with the original, and so is a parent folder's.
-    if std::fs::symlink_metadata(root.join(".git")).is_ok_and(|m| m.is_dir()) {
+    if owns_git(root) {
         let cwd = root.to_string_lossy();
         let _ = crate::git::git_out(&cwd, &["status", "--porcelain", "--untracked-files=no"]);
     }
@@ -25,9 +30,9 @@ pub(crate) fn settle(src: &Path, dst: &Path, repos: &[impl AsRef<Path>]) {
         let Ok(rel) = repo.as_ref().strip_prefix(src) else {
             continue;
         };
-        let git = dst.join(rel).join(".git");
-        // A `.git` that links elsewhere is the original's own.
-        if std::fs::symlink_metadata(&git).is_ok_and(|m| m.is_dir()) {
+        let repo = dst.join(rel);
+        if owns_git(&repo) {
+            let git = repo.join(".git");
             let _ = std::fs::remove_dir_all(git.join("worktrees"));
             drop_locks(&git);
         }

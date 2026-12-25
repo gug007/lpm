@@ -12,6 +12,8 @@
 // The mouse modes follow xterm.js, the emulator every viewer runs: the last
 // tracking mode set wins, and resetting any one of them turns tracking off.
 
+use std::borrow::Borrow;
+
 const MAX_PARAMS: usize = 16;
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -23,7 +25,7 @@ enum Scan {
     Private,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Modes {
     scan: Scan,
     params: Vec<u16>,
@@ -36,9 +38,9 @@ pub struct Modes {
 }
 
 impl Modes {
-    pub fn feed(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.step(b);
+    pub fn feed(&mut self, bytes: impl IntoIterator<Item = impl Borrow<u8>>) {
+        for b in bytes {
+            self.step(*b.borrow());
         }
     }
 

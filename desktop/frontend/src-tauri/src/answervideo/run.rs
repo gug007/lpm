@@ -3,15 +3,17 @@
 use super::ask::{self, Talk, SKILL};
 use super::store::{self, Kept, Run, Stage};
 use super::{progress, tell};
+use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
 use serde_json::Value;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const LOOK: Duration = Duration::from_secs(2);
-/// Videos take 5 to 20 minutes. One still at it after this long is stuck.
+/// Videos take 5 to 20 minutes. One still at it after this long is stuck. Counted
+/// with `Instant`, which stops while the Mac sleeps, as the agent does.
 const LONGEST: Duration = Duration::from_secs(90 * 60);
 const REASON_CHARS: usize = 160;
 
@@ -44,12 +46,9 @@ pub(super) fn start(
     talk: &Talk,
     root: &str,
 ) -> Result<(), String> {
-    let cli = kept
-        .session
-        .split('/')
-        .next()
-        .unwrap_or_default()
-        .to_string();
+    let cli = AgentSession::of_key(&kept.session)
+        .map(|session| session.provider)
+        .unwrap_or_default();
     if !crate::sys::which(&cli) {
         return Err(format!("{cli} isn't on this {}", crate::sys::MACHINE));
     }
@@ -67,7 +66,7 @@ pub(super) fn start(
         }
     };
     let pid = child.id();
-    kept.run = crate::osproc::start_of(pid).map(|start| Run { pid, start, cli });
+    kept.run = crate::osproc::start_of(pid).map(|start| Run { pid, start });
     if !store::change(&id, |k| k.run.clone_from(&kept.run)) {
         end(pid);
     }
@@ -144,10 +143,8 @@ pub(super) fn is_running(run: &Run) -> bool {
 fn watch(app: AppHandle, kept: Kept, child: Option<Child>, videos: PathBuf) {
     std::thread::spawn(move || {
         let id = kept.id.clone();
-        if let Some(ended) = follow(kept, child, &videos) {
-            if let Some(done) = ended {
-                tell::done(&app, &done);
-            }
+        if let Some(done) = follow(kept, child, &videos) {
+            tell::done(&app, &done);
         }
         clear(&id);
     });
@@ -155,11 +152,12 @@ fn watch(app: AppHandle, kept: Kept, child: Option<Child>, videos: PathBuf) {
 
 /// Keeps the video's step current until its agent is through, then says how it
 /// ended. None once it was stopped.
-fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Option<Kept>> {
+fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Kept> {
     let id = kept.id;
     let since = UNIX_EPOCH + Duration::from_millis(kept.started.max(0) as u64);
     let mut folder = kept.folder;
     let mut worked = None;
+    let watched = Instant::now();
     loop {
         let ended = match &mut child {
             Some(child) => match child.try_wait() {
@@ -175,7 +173,7 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Option<
         if ended {
             break;
         }
-        if since.elapsed().is_ok_and(|spent| spent > LONGEST) {
+        if watched.elapsed() > LONGEST {
             if let Some(run) = &kept.run {
                 end(run.pid);
             }
@@ -183,7 +181,7 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Option<
             break;
         }
         if folder.is_none() {
-            folder = progress::folder(videos, &read(&output(&id)), since);
+            folder = progress::folder(videos, || read(&output(&id)), since);
         }
         let step = folder.as_deref().map_or(0, progress::step);
         let there = store::change(&id, |k| {
@@ -200,13 +198,13 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Option<
         std::thread::sleep(LOOK);
     }
     let said = read(&output(&id));
-    let folder = progress::folder(videos, &said, since).or(folder);
+    let folder = progress::folder(videos, || &said, since).or(folder);
     let made = folder.and_then(|folder| finished(folder, since));
     let reason = made
         .is_none()
         .then(|| reason(worked, &said, &read(&errors(&id))))
         .flatten();
-    let there = store::change(&id, |k| {
+    store::change(&id, |k| {
         k.run = None;
         match made {
             Some((path, title)) => {
@@ -220,7 +218,7 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Option<
             }
         }
     });
-    there.then(|| store::get(&id))
+    store::get(&id)
 }
 
 /// The MP4 in `folder` and its title, with the still and the chapters a video

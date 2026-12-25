@@ -2,6 +2,7 @@
 // Rust return type. defaults.test.ts fails on a bridge command that is neither
 // handled by a demo module nor listed here.
 const NULL: string[] = [
+  "sync_project_start",
   "copy_only_here", "handoff_send", "handoff_take", "remote_open_on_phone", "fix_start_item", "prepare_support_sandbox", "support_fix",
   "support_github_status", "support_github_account", "support_pull", "support_copy_size", "delete_support_copy", "start_support_recording",
   "agent_ask_read", "agent_ask_pick", "watch_service_logs", "unwatch_service_logs",
@@ -108,7 +109,7 @@ const EMPTY_STRING: string[] = [
   "peer_update_mac", "peer_upload_file", "pick_audio_file", "pick_image_file",
   "preview_claude_statusline", "read_clipboard_text", "read_file",
   "read_template", "resolve_merge_conflicts_with_ai", "save_clipboard_image", "save_png_image",
-  "save_generator_icon", "start_ci_fix_loop", "start_claude_login", "start_codex_login", "sync_project_start", "ignored_sync_start", "terminal_foreground_command",
+  "save_generator_icon", "start_ci_fix_loop", "start_claude_login", "start_codex_login", "ignored_sync_start", "terminal_foreground_command",
   "transform_text", "upload_and_quote_for_terminal", "upload_clipboard_image_for_terminal",
   "upload_file_for_terminal", "vault_export_key", "video_voice_sample", "voice_to_text_start",
 ];

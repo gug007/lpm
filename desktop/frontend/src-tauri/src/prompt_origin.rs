@@ -76,7 +76,7 @@ fn path() -> PathBuf {
 }
 
 fn session_key(session: Option<&AgentSession>) -> String {
-    session.map_or_else(String::new, |s| format!("{}/{}", s.provider, s.session_id))
+    session.map_or_else(String::new, AgentSession::key)
 }
 
 /// A prompt's words, as the agent and lpm both write them: whitespace and

@@ -16,3 +16,9 @@ export function typedLines(term: Terminal, from: number, to: number): string[] {
     return text.trimEnd();
   });
 }
+
+/** The same for the rows on screen. */
+export function typedScreenRows(term: Terminal): string[] {
+  const top = term.buffer.active.baseY;
+  return typedLines(term, top, top + term.rows);
+}

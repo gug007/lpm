@@ -47,8 +47,6 @@ export function SyncSetupModal({
   const [error, setError] = useState("");
   const idRef = useRef<string | null>(null);
   const cancelledRef = useRef(false);
-  // A run can end before the page has its id to know it by.
-  const earlyRef = useRef<SyncDone[]>([]);
   const doneRef = useRef<(done: SyncDone) => void>(() => {});
 
   doneRef.current = (done: SyncDone) => {
@@ -77,9 +75,7 @@ export function SyncSetupModal({
       if (p?.id && p.id === idRef.current) setRun(p);
     });
     const offDone = EventsOn("sync-done", (done: SyncDone) => {
-      if (!done?.id) return;
-      if (idRef.current === null) earlyRef.current.push(done);
-      if (done.id !== idRef.current) return;
+      if (!done?.id || done.id !== idRef.current) return;
       idRef.current = null;
       doneRef.current(done);
     });
@@ -91,25 +87,14 @@ export function SyncSetupModal({
 
   useEffect(() => {
     let alive = true;
-    setRun({ id: "", phase: "creating", received: 0, total: 0 });
-    syncProjectStart(slug, sourceRoot, remoteName).then(
-      (id) => {
-        if (!alive) return;
-        const early = earlyRef.current.find((done) => done.id === id);
-        if (early) {
-          doneRef.current(early);
-          return;
-        }
-        idRef.current = id;
-        // Cancelling before the id arrived still has to take effect.
-        if (cancelledRef.current) void syncProjectCancel(id);
-      },
-      (err) => {
-        if (!alive) return;
-        setError(String(err));
-        setRun(null);
-      },
-    );
+    const id = crypto.randomUUID();
+    idRef.current = id;
+    setRun({ id, phase: "creating", received: 0, total: 0 });
+    syncProjectStart(id, slug, sourceRoot, remoteName).catch((err) => {
+      if (!alive) return;
+      setError(String(err));
+      setRun(null);
+    });
     return () => {
       alive = false;
     };

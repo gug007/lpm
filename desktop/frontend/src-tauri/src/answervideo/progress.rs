@@ -1,6 +1,7 @@
 //! How far a video has got, read from the folder explaincast makes it in: the
 //! script comes first, then a clip per line, the page they're drawn on, and the
 //! recording.
+use crate::detect::node::read_json;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -18,10 +19,15 @@ pub(super) const STEPS: [&str; 4] = [
 const SLACK: Duration = Duration::from_secs(2);
 
 /// The folder a run started at `since` makes its video in: one made since then
-/// that its output names, the newest when it began again in another.
-pub(super) fn folder(videos: &Path, output: &str, since: SystemTime) -> Option<PathBuf> {
+/// that its output names, the newest when it began again in another. The output
+/// grows long, so it's read only once there is a folder to look for in it.
+pub(super) fn folder<S: AsRef<str>>(
+    videos: &Path,
+    output: impl FnOnce() -> S,
+    since: SystemTime,
+) -> Option<PathBuf> {
     let since = since.checked_sub(SLACK)?;
-    std::fs::read_dir(videos)
+    let recent: Vec<_> = std::fs::read_dir(videos)
         .ok()?
         .flatten()
         .filter_map(|entry| {
@@ -32,11 +38,19 @@ pub(super) fn folder(videos: &Path, output: &str, since: SystemTime) -> Option<P
                 .filter(|m| m.is_dir())?
                 .created()
                 .ok()?;
-            let ours = made >= since && !slug.starts_with(['_', '.']) && names(output, &slug);
-            ours.then(|| (made, entry.path()))
+            let recent = made >= since && !slug.starts_with(['_', '.']);
+            recent.then(|| (made, slug, entry.path()))
         })
-        .max_by_key(|(made, _)| *made)
-        .map(|(_, path)| path)
+        .collect();
+    if recent.is_empty() {
+        return None;
+    }
+    let output = output();
+    recent
+        .into_iter()
+        .filter(|(_, slug, _)| names(output.as_ref(), slug))
+        .max_by_key(|(made, ..)| *made)
+        .map(|(.., path)| path)
 }
 
 /// Whether `output` names the folder `slug`, and not only one it starts.
@@ -90,17 +104,13 @@ fn voiced(folder: &Path) -> bool {
 }
 
 fn script(folder: &Path) -> Option<Vec<Value>> {
-    match json(&folder.join("video.json"))?
+    match read_json(&folder.join("video.json"))?
         .get_mut("narration")?
         .take()
     {
         Value::Array(lines) => Some(lines),
         _ => None,
     }
-}
-
-fn json(path: &Path) -> Option<Value> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
 /// The finished MP4 in `folder`.
@@ -111,7 +121,7 @@ pub(super) fn video(folder: &Path) -> Option<PathBuf> {
 }
 
 pub(super) fn title(folder: &Path) -> Option<String> {
-    let title = json(&folder.join("video.json"))?;
+    let title = read_json(&folder.join("video.json"))?;
     let title = title.get("title")?.as_str()?.trim();
     (!title.is_empty()).then(|| title.to_string())
 }
@@ -126,7 +136,7 @@ pub struct Line {
 /// What the video in `folder` says, in order.
 pub(super) fn lines(folder: &Path) -> Vec<Line> {
     let starts =
-        json(&folder.join("timeline.json")).and_then(|mut t| Some(t.get_mut("lines")?.take()));
+        read_json(&folder.join("timeline.json")).and_then(|mut t| Some(t.get_mut("lines")?.take()));
     let Some(Value::Array(starts)) = starts else {
         return Vec::new();
     };
@@ -159,7 +169,7 @@ pub(super) fn still(folder: &Path) -> Option<String> {
 /// made for one person comes without the file.
 pub(super) fn chapters(folder: &Path) -> Option<String> {
     let lines = script(folder)?;
-    let timeline = json(&folder.join("timeline.json"))?;
+    let timeline = read_json(&folder.join("timeline.json"))?;
     let starts = timeline.get("lines")?.as_array()?;
     let mut out: Vec<String> = Vec::new();
     for line in &lines {

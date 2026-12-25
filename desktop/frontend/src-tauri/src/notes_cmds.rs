@@ -341,7 +341,7 @@ fn write_attachment(dir: &Path, name: &str, data: &[u8]) -> Result<String, Strin
 
 /// A new file in `dir` called `name`, or `notes 2.txt` and onwards when that is
 /// taken: whatever is already there isn't ours to replace.
-fn create_beside(dir: &Path, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
+pub(crate) fn create_beside(dir: &Path, name: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
     let named = Path::new(name);
     let stem = named.file_stem().unwrap_or_default().to_string_lossy();
     let ext = named

@@ -47,9 +47,8 @@ export const ANSWER_VIDEO_STEPS = [
   "Putting it together",
 ] as const;
 
-const stepOf = (video: AnswerVideo) => ANSWER_VIDEO_STEPS[Math.min(video.step, ANSWER_VIDEO_STEPS.length - 1)];
-
-export const stepLabel = (video: AnswerVideo): string => stepOf(video);
+export const stepLabel = (video: AnswerVideo): string =>
+  ANSWER_VIDEO_STEPS[Math.min(video.step, ANSWER_VIDEO_STEPS.length - 1)];
 
 export const answerVideoTitle = (video: AnswerVideo): string => video.title ?? "A video of this answer";
 
@@ -60,7 +59,7 @@ export function spentLabel(startedAt: number, now: number): string {
 }
 
 export function failedLabel(video: AnswerVideo): string {
-  return video.error ?? `It stopped while ${stepOf(video).replace(/^./, (c) => c.toLowerCase())}`;
+  return video.error ?? `It stopped while ${stepLabel(video).replace(/^./, (c) => c.toLowerCase())}`;
 }
 
 /** The question a moment of the video starts in the composer. It carries the

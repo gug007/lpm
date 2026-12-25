@@ -111,12 +111,9 @@ export function CreateBranchModal({
       );
       limit.done();
       if (!openRef.current) return;
-      if (result) {
-        setValue("name", branchSlug(result), {
-          shouldValidate: true,
-          shouldDirty: true,
-        });
-      }
+      const name = branchSlug(result ?? "");
+      if (name) setValue("name", name, { shouldValidate: true, shouldDirty: true });
+      else toast.error("AI sent back no branch name. Try again.");
     } catch (err) {
       if (!openRef.current || isCanceledError(err) || limit.fail(err, (r) => void generate(r))) return;
       toast.error(`Branch name generation failed: ${err}`);

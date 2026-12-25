@@ -95,24 +95,10 @@ pub(super) fn start(
 /// is no telling how the action went.
 fn under_way_entry(started_at: u64, copy: Option<String>, ran_in: Option<String>) -> ActiveRun {
     ActiveRun {
-        pid: 0,
         started_at,
-        log_path: String::new(),
-        agent: None,
         copy,
         ran_in,
-        question: None,
-        resumed: None,
-        follows: None,
-        compacted: false,
-        quiet: false,
-        boot_at: None,
-        proc_start: None,
-        token: None,
-        asks: Vec::new(),
-        answer_to: None,
-        model: String::new(),
-        effort: String::new(),
+        ..ActiveRun::default()
     }
 }
 

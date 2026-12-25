@@ -67,6 +67,11 @@ export function noteShellAtPrompt(id: string) {
   putAtPrompt(id, true);
 }
 
+/** For a program a shell runs without having said so. */
+export function noteProgramRuns(id: string) {
+  putAtPrompt(id, false);
+}
+
 export function applyTerminalCommandEvent(e: TerminalCommandEvent) {
   const current = useTerminalCommands.getState().byId[e.id] ?? {};
   putAtPrompt(e.id, e.command === undefined);

@@ -151,14 +151,17 @@ const LpmSubmit = (() => {
   // `lastOutputAt` tells when the terminal last drew. A message for a terminal nobody
   // sees here (`covered`) stays out of a panel open in it, which would take it as keys:
   // what Esc does there comes back instead. So does "quit" for an agent that has
-  // `ended`, unless it runs again: the shell would run the message as a command.
+  // `ended`, unless it runs again, or that never came up: the shell would run the
+  // message as a command. In a terminal on screen it waits at the shell's prompt, on
+  // one line where the shell would take each line break as Enter.
   const submit = async (term, text, agent, input, lastOutputAt, covered, ended) => {
     if (covered && ended && !await until(() => term.modes.sendFocusMode, PANEL_MS)) return 'quit';
     const quiet = () => performance.now() - lastOutputAt() >= QUIET_MS;
     const up = await agentUp(term, agent, quiet);
     if (covered && !await until(() => !panelEsc(term, agent), PANEL_MS)) return panelEsc(term, agent);
+    if (covered && !up && !term.modes.sendFocusMode) return 'quit';
     const body = text.replace(/\r?\n/g, '\r');
-    if (!marksPastes(term, agent)) { input(up ? body + '\r' : body); return; }
+    if (!marksPastes(term, agent)) { input(up ? body + '\r' : body.replace(/\r/g, ' ')); return; }
     const box = () => agent === 'claude' && reportsFocus(term) ? typedInBox(term) : null;
     if ((agent === 'claude' || agent === 'codex') && !await clearBox(term, agent, input)) return;
     const before = box(), sentAt = performance.now();

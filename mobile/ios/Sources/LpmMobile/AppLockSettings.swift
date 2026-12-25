@@ -38,8 +38,6 @@ struct AppLockSettings: Codable, Equatable {
     }
 
     func save(file: URL = file) {
-        guard let data = try? JSONEncoder().encode(self) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        writeReadableAfterFirstUnlock(to: file)
     }
 }

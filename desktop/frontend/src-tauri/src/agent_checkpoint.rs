@@ -381,6 +381,6 @@ fn session_of(app: &AppHandle, key: &str, pane: &str) -> String {
     app.state::<crate::remote::RemoteHub>()
         .agent_session(pane)
         .filter(|s| s.provider == agent.id())
-        .map(|s| store::session_key(&s))
+        .map(|s| s.key())
         .unwrap_or_default()
 }

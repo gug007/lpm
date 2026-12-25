@@ -209,3 +209,86 @@ fn a_prompt_that_ends_in_a_file_would_open_opencodes_list() {
         assert!(!ends_in_mention(body), "{body}");
     }
 }
+
+const SIZE: (u16, u16) = (80, 24);
+const COLOR: &str = "  Which color should the button be?\n\n  MARK 1. Red\n    2. Blue";
+const CUT_OFF: &str =
+    "  Which color should the button be?\n\n  MARK 1. Red\n    2. Blue\n  ↑ 6 more lines";
+const HELD: &str =
+    "\n\n  Send or clear your message to answer · ctrl+s to stash\nRULE\n❯ half a thought\nRULE";
+const FREE: &str = "\n\n  ↑/↓ to navigate · enter to select · esc to cancel";
+
+fn show(hub: &RemoteHub, asked: &str, mark: &str, below: &str) {
+    let rows = format!(
+        "RULE\n  Ask · Color\n\n{}{below}",
+        asked.replace("MARK", mark)
+    );
+    let rows = rows
+        .replace("RULE", &"─".repeat(SIZE.0 as usize))
+        .replace('\n', "\r\n");
+    hub.ring_push("term-1", &format!("\x1b[2J\x1b[H{rows}"), SIZE);
+}
+
+fn id_on_screen(hub: &RemoteHub) -> String {
+    let dialog = super::super::dialog::on_screen(hub, "term-1").expect("a question on screen");
+    crate::agent_dialog::fingerprint(&dialog)
+}
+
+/// What `r` types to make way while Claude asks `asked` over a half-written
+/// message, and whether it was let through.
+fn made_way(asked: &str, entries: &[StatusEntry], r: &Request) -> (Vec<String>, bool) {
+    let hub = RemoteHub::default();
+    show(&hub, asked, " ", HELD);
+    let pressed = std::cell::RefCell::new(Vec::new());
+    let done = make_way(&hub, entries, r, |keys| {
+        pressed.borrow_mut().push(keys.to_string());
+        show(&hub, COLOR, "❯", FREE);
+        Ok(())
+    });
+    (pressed.into_inner(), done.is_ok())
+}
+
+fn color_id() -> String {
+    let hub = RemoteHub::default();
+    show(&hub, COLOR, "❯", FREE);
+    id_on_screen(&hub)
+}
+
+#[test]
+fn an_answer_makes_way_for_itself_while_its_question_is_asked() {
+    let open = [entry("claude_code_s1", STATUS_WAITING)];
+    let away = vec![crate::agent_dialog::PUT_AWAY.to_string()];
+    let mut pick = request(PICK);
+    pick.dialog = color_id();
+    assert_eq!(made_way(COLOR, &open, &pick), (away.clone(), true));
+    assert_eq!(made_way(COLOR, &open, &request(DENY)), (away.clone(), true));
+    // Cut off by a short screen, it reads as another until it's drawn whole.
+    assert_eq!(made_way(CUT_OFF, &open, &pick), (away, true));
+}
+
+#[test]
+fn a_late_answer_leaves_the_text_in_the_message_box() {
+    let mut later = entry("claude_code_s1", STATUS_WAITING);
+    later.timestamp = 200;
+    for action in [ALLOW, DENY, ALWAYS, PICK, FORM, INPUT, MCP_FORM, "new"] {
+        let r = request(action);
+        assert_eq!(
+            made_way(COLOR, &[later.clone()], &r),
+            (vec![], false),
+            "{action}"
+        );
+        assert_eq!(
+            made_way(COLOR, &[], &r),
+            (vec![], false),
+            "{action}, all answered"
+        );
+    }
+}
+
+#[test]
+fn an_answer_to_the_question_before_leaves_the_text_in_the_message_box() {
+    let open = [entry("claude_code_s1", STATUS_WAITING)];
+    let mut pick = request(PICK);
+    pick.dialog = "the size asked before".into();
+    assert_eq!(made_way(COLOR, &open, &pick), (vec![], false));
+}

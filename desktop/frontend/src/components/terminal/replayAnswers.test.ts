@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from "@xterm/xterm";
 import { describe, expect, it } from "vitest";
+import peerClientSource from "../../../src-tauri/src/peerclient.rs?raw";
 import { isFullReplay, replayAnswers } from "./replayAnswers";
 
 const ASKS = "\x1b[>0q\x1b[c\x1b[>c\x1b[6n\x1b[?2026$p\x1b]11;?\x07";
@@ -56,7 +57,9 @@ describe("replayAnswers", () => {
   });
 
   it("knows a connected computer's full replay from its live output", () => {
-    const reset = "\x1b[?1049l\x1b[?6l\x1b[?7h\x1b(B\x1b[r\x1b[0m\x1b[2J\x1b[3J\x1b[H";
+    const written = peerClientSource.match(/SCREEN_RESET: &str = "([^"]*)"/)?.[1];
+    if (!written) throw new Error("SCREEN_RESET not found");
+    const reset = written.replace(/\\x([0-9a-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
     expect([isFullReplay(`${reset}hi`), isFullReplay("hi"), isFullReplay("\x1b[?1049l")]).toEqual([true, false, false]);
   });
 });

@@ -49,10 +49,10 @@ export async function loadOnlyHere(root: string): Promise<OnlyHere | null> {
 export async function loadUnsavedWork(root: string): Promise<UnsavedWork | null> {
   const status = (await GitStatus(root)) as StatusLike | null;
   if (!status?.isGitRepo) return null;
-  const files = ((await GitChangedFiles(root)) ?? []) as ChangedFileLike[];
+  const [listed, onlyHere] = await Promise.all([GitChangedFiles(root), loadOnlyHere(root)]);
+  const files = (listed ?? []) as ChangedFileLike[];
   const untracked = files.filter((f) => f.status === "untracked").length;
   const changed = new Set(files.filter((f) => f.status !== "untracked").map((f) => f.path)).size;
-  const onlyHere = await loadOnlyHere(root);
   if (onlyHere) return { changed, untracked, unpushed: 0, base: null, onlyHere };
   if (status.hasUpstream) {
     return { changed, untracked, unpushed: status.ahead ?? 0, base: null };

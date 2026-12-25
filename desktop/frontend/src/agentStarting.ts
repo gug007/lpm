@@ -2,7 +2,8 @@ import { create } from "zustand";
 import { agentProviderOfCommand, parseAgentCommand } from "./agentSession";
 import { useTerminalCommands } from "./store/terminalCommands";
 
-// An agent that never says it's up is taken to be after this long.
+// An agent that never says it's up is taken to be this long after its command was
+// typed. Before that nothing is: ssh may still be asking for a password.
 const CEILING_MS = 60_000;
 
 interface Start {
@@ -10,6 +11,7 @@ interface Start {
   typed: boolean;
   /** The shell said it runs the command. */
   ran: boolean;
+  ceiling?: ReturnType<typeof setTimeout>;
   settle: (up: boolean) => void;
   settled: Promise<boolean>;
 }
@@ -33,7 +35,6 @@ export function noteAgentStarting(terminalId: string, cmd: string): void {
     // Back at the shell's prompt: it couldn't start.
     else if (start.ran && atPrompt[terminalId]) start.settle(false);
   });
-  const ceiling = setTimeout(() => start.settle(true), CEILING_MS);
   const start: Start = {
     claude: agentProviderOfCommand(cmd) === "claude",
     typed: false,
@@ -43,7 +44,7 @@ export function noteAgentStarting(terminalId: string, cmd: string): void {
       if (starts.get(terminalId) !== start) return;
       starts.delete(terminalId);
       unsubscribe();
-      clearTimeout(ceiling);
+      clearTimeout(start.ceiling);
       useStarting.setState(({ [terminalId]: _, ...rest }) => rest, true);
       resolve(up);
     },
@@ -54,7 +55,15 @@ export function noteAgentStarting(terminalId: string, cmd: string): void {
 
 export function noteAgentTyped(terminalId: string): void {
   const start = starts.get(terminalId);
-  if (start) start.typed = true;
+  if (!start) return;
+  start.typed = true;
+  clearTimeout(start.ceiling);
+  start.ceiling = setTimeout(() => start.settle(true), CEILING_MS);
+}
+
+/** The terminal ended, or the command won't be typed after all. */
+export function noteAgentGone(terminalId: string): void {
+  starts.get(terminalId)?.settle(false);
 }
 
 // The program in the terminal asked for pastes to be marked: the shell at each

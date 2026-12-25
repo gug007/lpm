@@ -1,23 +1,17 @@
 import { isValidCommandName } from "../../lpmCommands";
-import { plainLetters } from "../../plainLetters";
+import { SKILL_NAME_MAX, skillName } from "../../toolkitSkill";
 
 // Names lpm offers in place of one that can't be used: what a typed name becomes
 // under the naming rule, and a free one beside a name that's taken.
 
-const MAX_NAME_LENGTH = 64;
-
 // "Fix Ticket!" becomes "fix-ticket"; null when nothing usable is left.
 export function nameSuggestion(typed: string): string | null {
-  const slug = plainLetters(typed)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_NAME_LENGTH)
-    .replace(/-+$/, "");
+  const slug = skillName(typed);
   return isValidCommandName(slug) ? slug : null;
 }
 
 function withSuffix(base: string, suffix: string): string {
-  const room = MAX_NAME_LENGTH - suffix.length - 1;
+  const room = SKILL_NAME_MAX - suffix.length - 1;
   return `${base.slice(0, room).replace(/-+$/, "")}-${suffix}`;
 }
 

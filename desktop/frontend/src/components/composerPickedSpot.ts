@@ -25,6 +25,10 @@ function findSpot(value: string, { start, fragment }: PickedSpot): number {
   return nearest;
 }
 
+// Whether the picked "@<frag>" is still in the text.
+export const hasPickedSpot = (root: HTMLElement, spot: PickedSpot): boolean =>
+  findSpot(serializeEditor(root), spot) !== -1;
+
 // Put `text` in place of the picked "@<frag>", keeping whatever was typed since
 // and the caret with it. False when the fragment is gone.
 export function fillPickedSpot(root: HTMLElement, spot: PickedSpot, text: string): boolean {

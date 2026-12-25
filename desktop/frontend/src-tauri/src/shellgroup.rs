@@ -4,21 +4,14 @@
 /// `cmd`, held together when it sends something to the background. bash, sh and
 /// dash read `cd … && export … && a & b` as all of `cd … && export … && a` in
 /// the background: `b` would start in another folder, without the variables.
+/// `eval` holds it in every shell the line may go to: fish takes `{ … }` for a
+/// group only since 4.1.
 pub fn grouped(cmd: &str) -> String {
     let cmd = cmd.trim();
     if !has_background(cmd) {
         return cmd.to_string();
     }
-    // A comment, or a here-document, runs to the end of its line.
-    if cmd.contains(['\n', '#']) {
-        return format!("{{ {cmd}\n}}");
-    }
-    let body = match cmd.strip_suffix(';') {
-        Some(rest) if !rest.ends_with('\\') => rest.trim_end(),
-        _ => cmd,
-    };
-    let end = if body.ends_with('&') { "" } else { ";" };
-    format!("{{ {body}{end} }}")
+    format!("eval {}", crate::config::shell_quote(cmd))
 }
 
 /// Whether an `&` outside quotes ends a command, rather than being half of `&&`
@@ -75,15 +68,13 @@ mod tests {
     #[test]
     fn a_background_part_keeps_the_command_in_one_group() {
         for (cmd, line) in [
-            ("a & b", "{ a & b; }"),
-            ("a&b", "{ a&b; }"),
-            ("a & b &", "{ a & b & }"),
-            ("a & b;", "{ a & b; }"),
-            ("a && b & wait", "{ a && b & wait; }"),
-            ("echo 'it'\"'\"'s' & b", "{ echo 'it'\"'\"'s' & b; }"),
-            ("a & b # both", "{ a & b # both\n}"),
-            ("a &\nb", "{ a &\nb\n}"),
-            (r"a & find . -exec ls {} \;", r"{ a & find . -exec ls {} \;; }"),
+            ("a & b", "eval 'a & b'"),
+            ("a&b", "eval 'a&b'"),
+            (" a & b & ", "eval 'a & b &'"),
+            ("a && b & wait", "eval 'a && b & wait'"),
+            ("echo 'it' & b", r"eval 'echo '\''it'\'' & b'"),
+            ("a & b # both", "eval 'a & b # both'"),
+            ("a &\nb", "eval 'a &\nb'"),
         ] {
             assert_eq!(grouped(cmd), line);
         }
@@ -97,8 +88,20 @@ mod tests {
             format!("{} & {}; wait", say("a"), say("b")),
             format!("{} & {} & wait", say("a"), say("b")),
             format!("{} & {}\nwait # both", say("a"), say("b")),
+            format!(
+                "{} & find . -maxdepth 0 -exec {} \\; ; wait",
+                say("a"),
+                say("b")
+            ),
         ];
-        for shell in ["/bin/bash", "/bin/sh", "/bin/zsh", "/bin/dash"] {
+        for shell in [
+            "/bin/bash",
+            "/bin/sh",
+            "/bin/zsh",
+            "/bin/dash",
+            "/usr/bin/fish",
+            "/opt/homebrew/bin/fish",
+        ] {
             if !std::path::Path::new(shell).exists() {
                 continue;
             }

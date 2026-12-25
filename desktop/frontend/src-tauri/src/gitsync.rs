@@ -25,14 +25,15 @@ const SYNC_SUFFIX: &str = "sync";
 /// Begin syncing a paired Mac's project here. Everything cheap enough to fail
 /// fast is checked before returning, so the UI gets a real error rather than an
 /// event; the transfer itself runs on a thread and reports through
-/// `sync-progress`, ending in one `sync-done`.
+/// `sync-progress`, ending in one `sync-done`, both carrying `id`.
 #[tauri::command(async)]
 pub fn sync_project_start(
     app: AppHandle,
+    id: String,
     slug: String,
     source_root: String,
     remote_name: String,
-) -> Result<String, String> {
+) -> Result<(), String> {
     let source_root = gitbring::unmark(source_root.trim()).to_string();
     let remote_name = gitbring::unmark(remote_name.trim()).to_string();
     if source_root.is_empty() {
@@ -55,8 +56,7 @@ pub fn sync_project_start(
 
     let (project, root) = plan_local_copy(&remote_name)?;
     make_folder(&root)?;
-    let id = uuid::Uuid::new_v4().to_string();
-    let (thread_app, thread_id) = (app.clone(), id.clone());
+    let thread_app = app.clone();
     std::thread::spawn(move || {
         let plan = SetUp {
             slug: &slug,
@@ -64,16 +64,16 @@ pub fn sync_project_start(
             remote_name: &remote_name,
             project: &project,
             root: &root,
-            id: &thread_id,
+            id: &id,
         };
         let outcome = set_up(&thread_app, &hub, &plan);
-        gitbring::forget_cancel(&thread_id);
+        gitbring::forget_cancel(&id);
         let done = match outcome {
             Ok(done) => done,
             Err(error) => {
                 discard_partial(&project, &root);
                 Done {
-                    id: thread_id,
+                    id,
                     ok: false,
                     // A transfer the user stopped is not a failure to report back.
                     error: Some(error).filter(|e| !gitbring::was_cancelled(e)),
@@ -86,7 +86,7 @@ pub fn sync_project_start(
         // Whether it landed or was undone, what this Mac follows just changed.
         crate::gitfollow::follows_changed(&thread_app);
     });
-    Ok(id)
+    Ok(())
 }
 
 #[tauri::command(async)]

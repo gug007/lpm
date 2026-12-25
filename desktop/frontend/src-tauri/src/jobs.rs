@@ -76,6 +76,7 @@ pub(crate) mod event_rounds;
 pub(crate) mod event_runs;
 pub(crate) mod events;
 mod exitcode;
+mod held_up;
 mod keyed;
 pub(crate) mod machines;
 mod removal;
@@ -1389,7 +1390,7 @@ struct RunningLock {
 /// record lets the scheduler re-adopt the child (still stoppable, still
 /// overlap-guarded) or, if it already exited, salvage its result from the log
 /// instead of losing the run without a trace.
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
 struct ActiveRun {
     pid: i32,
     #[serde(rename = "startedAt")]
@@ -2674,13 +2675,6 @@ fn reap_run(
     (result, output, session, cost)
 }
 
-/// A subshell, not a brace group: a command that exits by itself would otherwise
-/// end the login shell while the redirect is still in force, and bash greets that
-/// with `logout` — captured as if the command had said it.
-/// Run a command headless in `root` with output streamed to a log file under
-/// ~/.lpm/job-logs; a watcher thread reaps the exit off the job lock and
-/// records a completion entry with the output tail, so the run's result is
-/// reviewable from the Scheduled view instead of vanishing.
 /// Codex won't repeat its final message anywhere parseable in the log, but it
 /// will write it to a file on request — point it at the run's sidecar.
 fn capture_cmdline(agent: Option<&str>, cmdline: &str, log_path: &Path) -> String {
@@ -2693,6 +2687,10 @@ fn capture_cmdline(agent: Option<&str>, cmdline: &str, log_path: &Path) -> Strin
     }
 }
 
+/// Run a command headless in `root` with output streamed to a log file under
+/// ~/.lpm/job-logs; a watcher thread reaps the exit off the job lock and
+/// records a completion entry with the output tail, so the run's result is
+/// reviewable from the Scheduled view instead of vanishing.
 fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> Dispatch {
     let logs = config::lpm_dir().join("job-logs");
     if std::fs::create_dir_all(&logs).is_err() {
@@ -2997,15 +2995,6 @@ fn dispatch_run(
     }
 }
 
-/// The copy the last run made, while it's still around.
-fn leftover_copy(st: &JobState) -> Option<String> {
-    st.history
-        .iter()
-        .rev()
-        .find_map(|h| h.copy.clone())
-        .filter(|copy| config::project_exists(copy))
-}
-
 fn pipeline_body(
     app: &AppHandle,
     project: &str,
@@ -3014,31 +3003,12 @@ fn pipeline_body(
     trigger: Trigger,
 ) -> Outcome {
     let st = load_job_state(key);
-    if let Some(waiting) = ask::open_in(&st) {
-        return Outcome {
-            result: SKIPPED_OVERLAP,
-            copy: None,
-            advance: true,
-            note: Some(format!(
-                "The run before this one is still waiting for your answer to \"{}\", so this one was skipped.",
-                waiting.summary()
-            )),
-            record: true,
-        };
-    }
     // Each issue's work is its own, so a copy made for another doesn't hold it up.
     let own_work =
         trigger == Trigger::Event && event_runs::pending_kind(key).is_some_and(|k| k.is_issue());
-    if let Some(prev) = leftover_copy(&st).filter(|_| !own_work) {
-        return Outcome {
-            result: SKIPPED_PENDING_COPY,
-            copy: None,
-            advance: false,
-            note: Some(format!(
-                "The copy the last run made, {prev}, is still around. Look it over and remove it and this job picks up again."
-            )),
-            record: true,
-        };
+    let leftover = held_up::leftover_copy(&st).filter(|_| !own_work);
+    if let Some(held) = held_up::outcome(&st, leftover) {
+        return held;
     }
 
     let root = if project.is_empty() {
@@ -3652,11 +3622,23 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
             record: true,
         };
     }
+    settle_run(app, project, job, &key, trigger, outcome);
+}
+
+/// Writes down how a run that got this far went, and tells everyone.
+fn settle_run(
+    app: &AppHandle,
+    project: &str,
+    job: &JobResolved,
+    key: &str,
+    trigger: Trigger,
+    outcome: Outcome,
+) {
     let at = now_secs();
     let _ = with_state(|f| {
         // The job may have been deleted (its state cleared) mid-pipeline —
         // like the agent watcher, never resurrect it with a ghost entry.
-        if let Some(st) = f.jobs.get_mut(&key) {
+        if let Some(st) = f.jobs.get_mut(key) {
             st.running = None;
             // A quiet job's check finding nothing is a quiet day too.
             if outcome.record && !(job.quiet() && outcome.result == NOTHING_TO_DO) {
@@ -3677,7 +3659,7 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
         }
     });
     if job.quiet() && outcome.result == NOTHING_TO_DO {
-        emit_quiet(app, &key, trigger == Trigger::Manual);
+        emit_quiet(app, key, trigger == Trigger::Manual);
         return;
     }
     // A quiet job's agent has only just started: whether it found anything is
@@ -3710,24 +3692,19 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
     );
 }
 
-fn spawn_pipeline(
-    app: &AppHandle,
-    project: &str,
-    job: JobResolved,
-    trigger: Trigger,
-) -> Option<std::thread::JoinHandle<()>> {
+fn spawn_pipeline(app: &AppHandle, project: &str, job: JobResolved, trigger: Trigger) {
     let key = state_key(project, &job.id);
     if !mark_inflight(&key) {
-        return None;
+        return;
     }
     let app2 = app.clone();
     let project2 = project.to_string();
-    Some(std::thread::spawn(move || {
+    std::thread::spawn(move || {
         run_pipeline(&app2, &project2, &job, trigger);
         // An event the run never read (it was skipped) is done with.
         event_runs::take(&key);
         clear_inflight(&key);
-    }))
+    });
 }
 
 // ---- orphaned-run recovery ----------------------------------------------------
@@ -4128,17 +4105,14 @@ fn tick(app: &AppHandle) {
         ) {
             continue;
         }
-        // A job held up by its last copy stays due and starts nothing: given a
-        // seat, it would push out whichever comes next at every tick.
-        let held_up = leftover_copy(&load_job_state(&key)).is_some();
-        if !held_up && under_way() >= cap && !is_under_way(&key) {
+        if held_up::skip(app, &project, &job) {
+            continue;
+        }
+        if under_way() >= cap && !is_under_way(&key) {
             record_capacity_skip(app, &project, &job);
             continue;
         }
-        let run = spawn_pipeline(app, &project, job, Trigger::Schedule);
-        if let Some(run) = run.filter(|_| held_up) {
-            let _ = run.join();
-        }
+        spawn_pipeline(app, &project, job, Trigger::Schedule);
     }
 }
 
@@ -4303,13 +4277,8 @@ fn global_job_row(
         }
         if let Ok(job) = &resolved {
             if job_enabled {
-                if let Some(nf) = upcoming::next_run_at(
-                    &job.schedule,
-                    st.counts_from(&anchor::name_of(&job.schedule), now),
-                    now,
-                    job_seed(t, id),
-                    !archived.contains(t),
-                ) {
+                let on = !archived.contains(t);
+                if let Some(nf) = upcoming::next_run(job, t, &st, now, on) {
                     next = Some(next.map_or(nf, |n: i64| n.min(nf)));
                 }
             }
@@ -4484,13 +4453,7 @@ fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> V
             match res {
                 Ok(job) => {
                     let enabled = st.job_on(&job);
-                    let next = upcoming::next_run_at(
-                        &job.schedule,
-                        st.counts_from(&anchor::name_of(&job.schedule), now),
-                        now,
-                        job_seed(&project, &id),
-                        enabled && !archived,
-                    );
+                    let next = upcoming::next_run(&job, project, &st, now, enabled && !archived);
                     let since = running_since(&key);
                     let mut row = json!({
                         "id": id,

@@ -77,22 +77,27 @@ impl Folder {
 fn survey(dir: &Path, dev: u64) -> Folder {
     let mut found = Folder::default();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let (path, name) = (entry.path(), entry.file_name());
-        let Ok(meta) = entry.metadata() else {
+        let name = entry.file_name();
+        let Ok(kind) = entry.file_type() else {
             continue;
         };
         if is_package_cache(dir, &name) {
             found.split = true;
             continue;
         }
-        found.entries += 1;
-        if !meta.is_dir() {
+        if !kind.is_dir() {
+            found.entries += 1;
             found.files += 1;
-            if meta.file_type().is_socket() {
-                found.sockets.push(path);
+            if kind.is_socket() {
+                found.sockets.push(entry.path());
             }
             continue;
         }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        found.entries += 1;
+        let path = entry.path();
         let mut inner = if meta.dev() == dev {
             survey(&path, dev)
         } else {

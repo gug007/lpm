@@ -17,12 +17,8 @@ const PEER_DONE_EVENT: &str = "peer-answer-video-done";
 
 pub(super) fn done(app: &AppHandle, video: &Kept) {
     let ready = video.stage == Stage::Ready;
-    let (provider, session_id) = video.session.split_once('/').unwrap_or_default();
-    let session = AgentSession {
-        provider: provider.to_string(),
-        session_id: session_id.to_string(),
-    };
-    let terminal = phones::terminal_of(app, &session);
+    let terminal =
+        AgentSession::of_key(&video.session).and_then(|session| phones::terminal_of(app, &session));
     let body = said(video, store::length(&video.id));
     let _ = app.emit(
         DONE_EVENT,

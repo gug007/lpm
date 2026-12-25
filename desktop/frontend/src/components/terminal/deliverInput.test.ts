@@ -23,7 +23,8 @@ vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
 
 const { deliverInput } = await import("./deliverInput");
 const { useTerminalTargets } = await import("../../store/terminalTargets");
-const { noteAgentStarting, noteAgentTyped, notePastesMarked } = await import("../../agentStarting");
+const { noteAgentGone, noteAgentStarting, noteAgentTyped, notePastesMarked } = await import("../../agentStarting");
+const { activePrompt, forgetComposerDraft } = await import("../../store/composerDrafts");
 const { applyTerminalCommandEvent } = await import("../../store/terminalCommands");
 
 // A receiver whose screen shows `rows`, the way an agent's dialog is drawn.
@@ -101,6 +102,8 @@ afterEach(() => {
   writes.length = 0;
   writtenAt.length = 0;
   receiver = null;
+  toastError.mockClear();
+  for (const id of ["t9", "cl"]) forgetComposerDraft(id);
 });
 
 describe("deliverInput", () => {
@@ -139,6 +142,47 @@ describe("deliverInput", () => {
     applyTerminalCommandEvent({ id: "t9", code: 127, at: 2 });
     await vi.waitFor(() => expect(t.delivering).toBe(false));
     expect(writes).toEqual([]);
+    expect(activePrompt("t9")?.text).toBe("rm the old files");
+    expect(toastError).toHaveBeenCalledWith("The agent didn't start", expect.anything());
+  });
+
+  it("puts a prompt back when the agent opens with a question", async () => {
+    const t = target(true);
+    noteAgentStarting("t9", "claude --session-id a");
+    noteAgentTyped("t9");
+    applyTerminalCommandEvent({ id: "t9", command: "claude --session-id a", at: 1 });
+    expect(deliverInput(t, "t9", "Fix the cart\n  and  the prices")).toBe(true);
+    t.term = showing(PERMISSION).term;
+    receiver = t;
+    notePastesMarked("t9");
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
+    expect(writes).toEqual([]);
+    expect(activePrompt("t9")?.text).toBe("Fix the cart\n  and  the prices");
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("Answer the question first", expect.anything());
+  });
+
+  it("puts a prompt back when the terminal ends before its agent starts", async () => {
+    const t = target(false);
+    noteAgentStarting("t9", "claude");
+    expect(deliverInput(t, "t9", "Fix the cart")).toBe(true);
+    t.sessionDead = true;
+    noteAgentGone("t9");
+    await vi.waitFor(() => expect(t.delivering).toBe(false));
+    expect(writes).toEqual([]);
+    expect(activePrompt("t9")?.text).toBe("Fix the cart");
+  });
+
+  it("keeps a prompt out of the shell of an agent that quit as it came up", async () => {
+    const t = target(true);
+    noteAgentStarting("t9", "codex");
+    noteAgentTyped("t9");
+    applyTerminalCommandEvent({ id: "t9", command: "codex", at: 1 });
+    expect(deliverInput(t, "t9", "rm the old files")).toBe(true);
+    notePastesMarked("t9");
+    applyTerminalCommandEvent({ id: "t9", code: 1, at: 2 });
+    await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
+    expect(writes).toEqual([]);
+    expect(activePrompt("t9")?.text).toBe("rm the old files");
   });
 
   it("gives a plain shell the line and its Enter in one write", () => {
@@ -423,6 +467,7 @@ describe("deliverInput", () => {
       await vi.waitFor(() => expect(t.delivering).toBe(false), 3000);
       expect(writes).toEqual(["\x0f"]);
       expect(toastError).toHaveBeenCalledWith("Answer the question first", expect.anything());
+      expect(activePrompt("cl")?.text).toBe("say hi");
     });
   });
 

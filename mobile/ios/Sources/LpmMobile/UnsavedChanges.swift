@@ -12,3 +12,19 @@ extension View {
             }
     }
 }
+
+/// The Cancel of a form that `keepsUnsaved`: it asks first when there are changes to lose.
+struct UnsavedCancel: ToolbarContent {
+    let unsaved: Bool
+    let busy: Bool
+    @Binding var asking: Bool
+    let onDiscard: () -> Void
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") {
+                if unsaved, !busy { asking = true } else { onDiscard() }
+            }
+        }
+    }
+}

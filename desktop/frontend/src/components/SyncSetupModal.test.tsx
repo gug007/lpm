@@ -22,12 +22,14 @@ import { SyncSetupModal } from "./SyncSetupModal";
 
 let container: HTMLDivElement;
 let root: Root;
-let started: (id: string) => void;
+let started: () => void;
 const onClose = vi.fn();
 
 beforeEach(async () => {
   onClose.mockReset();
-  mocks.SyncProjectStart.mockReturnValue(new Promise<string>((resolve) => (started = resolve)));
+  mocks.SyncProjectStart.mockReset();
+  mocks.SyncProjectCancel.mockClear();
+  mocks.SyncProjectStart.mockReturnValue(new Promise<void>((resolve) => (started = resolve)));
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -44,30 +46,39 @@ afterEach(() => {
 
 const finish = (done: object) => act(async () => mocks.handlers.get("sync-done")?.(done));
 const text = () => document.body.textContent ?? "";
+const run = (): string => mocks.SyncProjectStart.mock.calls[0][0];
+const press = (label: string) =>
+  act(() => [...document.querySelectorAll("button")].find((b) => b.textContent === label)?.click());
 
 describe("a first sync", () => {
-  it("says why it failed when it ends before its id arrives", async () => {
+  it("says why it failed, also before the start is answered", async () => {
     await finish({ id: "other", ok: false, error: "not this one" });
-    await finish({ id: "run-1", ok: false, error: "Permission denied" });
     expect(text()).toContain("Making the folder");
-    await act(async () => started("run-1"));
+    await finish({ id: run(), ok: false, error: "Permission denied" });
     expect(text()).toContain("Permission denied");
     expect(text()).not.toContain("Making the folder");
-    act(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Close")?.click());
+    press("Close");
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("closes when it was done before its id arrived", async () => {
-    await finish({ id: "run-1", ok: true, project: "web-sync" });
-    await act(async () => started("run-1"));
+  it("closes once when it's done before the start is answered", async () => {
+    await finish({ id: run(), ok: true, project: "web-sync" });
+    await act(async () => started());
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("stops the run when it's cancelled before the start is answered", async () => {
+    press("Cancel");
+    expect(mocks.SyncProjectCancel).toHaveBeenCalledWith(run());
+    await finish({ id: run(), ok: false });
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("ignores another run's end while its own goes on", async () => {
-    await act(async () => started("run-1"));
+    await act(async () => started());
     await finish({ id: "run-2", ok: false, error: "not this one" });
     expect(text()).toContain("Making the folder");
-    await finish({ id: "run-1", ok: false, error: "Out of space" });
+    await finish({ id: run(), ok: false, error: "Out of space" });
     expect(text()).toContain("Out of space");
   });
 });

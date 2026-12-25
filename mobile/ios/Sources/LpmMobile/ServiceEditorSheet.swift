@@ -129,9 +129,7 @@ struct ServiceEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Service" : "Add Service")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { cancel() }
-                }
+                UnsavedCancel(unsaved: unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
                         ProgressView()
@@ -332,10 +330,6 @@ struct ServiceEditorSheet: View {
     }
 
     // MARK: lifecycle
-
-    private func cancel() {
-        if unsaved, !model.configMutationInFlight { discarding = true } else { dismiss() }
-    }
 
     private func seedIfReady() {
         guard !seeded else { return }

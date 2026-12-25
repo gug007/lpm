@@ -2252,8 +2252,8 @@ export function PeerJoinedShares() {
 export function PeerShareLeave(slug) {
   return invoke("peer_share_leave", { slug });
 }
-export function SyncProjectStart(slug, sourceRoot, remoteName) {
-  return invoke("sync_project_start", { slug, sourceRoot, remoteName });
+export function SyncProjectStart(id, slug, sourceRoot, remoteName) {
+  return invoke("sync_project_start", { id, slug, sourceRoot, remoteName });
 }
 export function SyncProjectCancel(id) {
   return invoke("sync_project_cancel", { id });

@@ -64,22 +64,33 @@ static PUTTING_AWAY: Mutex<()> = Mutex::new(());
 
 /// Puts away the text in Claude's message box that keeps what it asks from taking
 /// an answer (agent_dialog_draft.rs). One at a time: the same key again would bring
-/// the text back.
+/// the text back. It stays where it is when Claude asks something other than the
+/// dialog being answered (`shown`, its id, where the answer names one).
 pub(super) fn put_draft_away(
     hub: &RemoteHub,
-    app: &AppHandle,
     terminal: &str,
+    shown: &str,
+    press: impl Fn(&str) -> Result<(), String>,
 ) -> Result<(), String> {
     let _one = PUTTING_AWAY.lock().unwrap_or_else(|held| held.into_inner());
     let in_the_way = || agent_dialog::above_draft(&on_screen(hub, terminal)).is_some();
     if !in_the_way() {
         return Ok(());
     }
-    crate::pty::remote_write(app, terminal, agent_dialog::PUT_AWAY).map_err(|_| gone())?;
+    let asked = || super::dialog::on_screen(hub, terminal);
+    // One cut off by a short screen reads as another until it's drawn whole.
+    let another = |now: agent_dialog::AgentDialog| {
+        now.folded == 0 && !agent_dialog::still_answers(&now, shown, None)
+    };
+    if !shown.is_empty() && asked().is_some_and(another) {
+        return Err("The question changed. Check it again before answering.".into());
+    }
+    press(agent_dialog::PUT_AWAY)?;
     // Claude clears the question before it draws it again.
-    let asks = || super::dialog::on_screen(hub, terminal).is_some();
-    until(PUT_AWAY_CEILING, || (!in_the_way() && asks()).then_some(()))
-        .ok_or("There is unsent text in the terminal. Open the tab to answer.")?;
+    until(PUT_AWAY_CEILING, || {
+        (!in_the_way() && asked().is_some()).then_some(())
+    })
+    .ok_or("There is unsent text in the terminal. Open the tab to answer.")?;
     std::thread::sleep(LISTENS);
     Ok(())
 }

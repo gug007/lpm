@@ -293,14 +293,15 @@ struct WebTerminalView: UIViewRepresentable {
 
         private func sendUnsent() {
             guard !unsent.isEmpty, ready, drawn else { return }
-            let agent = model?.agentCli(termId) ?? ""
+            let cli = model?.agentCli(termId) ?? ""
+            let agent = (try? JSONEncoder().encode(cli)).map { String(decoding: $0, as: UTF8.self) } ?? "''"
             // A chat hides the terminal, so the message is held from a panel open in there,
             // and from the shell once the agent quit.
             let covered = model?.showsChat(termId) == true
             let ended = model?.agentEnded(termId) == true
             for text in unsent {
                 let b64 = Data(text.utf8).base64EncodedString()
-                web?.evaluateJavaScript("window.lpmSubmit('\(b64)', '\(agent)', \(covered), \(ended))")
+                web?.evaluateJavaScript("window.lpmSubmit('\(b64)', \(agent), \(covered), \(ended))")
             }
             unsent.removeAll()
         }

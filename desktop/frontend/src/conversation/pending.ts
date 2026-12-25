@@ -30,6 +30,18 @@ export type SentPrompt = Pick<PendingPrompt, "text" | "parts">;
 
 type Listener = (sent: SentPrompt, stay: boolean) => void;
 const listeners = new Map<string, Set<Listener>>();
+type ReturnListener = (sent: SentPrompt) => void;
+const returnListeners = new Map<string, Set<ReturnListener>>();
+
+function listen<L>(to: Map<string, Set<L>>, terminalId: string, listener: L): () => void {
+  let set = to.get(terminalId);
+  if (!set) to.set(terminalId, (set = new Set()));
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+    if (!set.size) to.delete(terminalId);
+  };
+}
 
 let staying = false;
 
@@ -66,7 +78,7 @@ export const picturesOf = (prompt: PendingPrompt): string[] =>
   (prompt.parts ?? []).map(attachedImage).filter((path) => path !== null);
 
 // A sent prompt as the composer takes it, each picture a chip where it was.
-export function promptToEdit({ text, parts }: PendingPrompt): { text: string; images: Record<string, string> } {
+export function promptToEdit({ text, parts }: SentPrompt): { text: string; images: Record<string, string> } {
   const images: Record<string, string> = {};
   if (!parts) return { text, images };
   const written = parts.map((part) => {
@@ -89,15 +101,15 @@ export function notePromptSent(terminalId: string, input: string | string[]): vo
   for (const listener of set) listener(sent, staying);
 }
 
-export function onPromptSent(terminalId: string, listener: Listener): () => void {
-  let set = listeners.get(terminalId);
-  if (!set) listeners.set(terminalId, (set = new Set()));
-  set.add(listener);
-  return () => {
-    set.delete(listener);
-    if (!set.size) listeners.delete(terminalId);
-  };
+export const onPromptSent = (terminalId: string, listener: Listener) => listen(listeners, terminalId, listener);
+
+// A prompt noted as sent went back to its message box: the agent never got it.
+export function notePromptReturned(terminalId: string, input: string | string[]): void {
+  for (const listener of returnListeners.get(terminalId) ?? []) listener(sentPrompt(input));
 }
+
+export const onPromptReturned = (terminalId: string, listener: ReturnListener) =>
+  listen(returnListeners, terminalId, listener);
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 

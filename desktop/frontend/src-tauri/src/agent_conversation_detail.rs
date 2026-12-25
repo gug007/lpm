@@ -1,6 +1,6 @@
 //! What one tool call was given and what came back, read when its line is opened:
 //! the list itself carries only the line.
-use crate::agent_command_tail::as_shown;
+use crate::action_exec::as_shown;
 use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
 use crate::agent_conversation_answers::answered;
 use crate::agent_conversation_asked as asked;

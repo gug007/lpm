@@ -64,13 +64,9 @@ fn save(pinned: &[Pinned]) -> Result<(), String> {
         .map_err(|e| format!("Couldn't save the pin: {e}"))
 }
 
-fn key(session: &AgentSession) -> String {
-    format!("{}/{}", session.provider, session.session_id)
-}
-
 /// The session's pins, oldest message first.
 pub(crate) fn of(session: &AgentSession) -> Vec<Pin> {
-    let key = key(session);
+    let key = session.key();
     let mut kept = PINNED.lock().unwrap();
     kept.get_or_insert_with(load)
         .iter()
@@ -120,7 +116,7 @@ fn change(
     session: &AgentSession,
     f: impl FnOnce(&mut Vec<Pin>) -> Result<(), String>,
 ) -> Result<Vec<Pin>, String> {
-    let key = key(session);
+    let key = session.key();
     let mut kept = PINNED.lock().unwrap();
     let pinned = kept.get_or_insert_with(load);
     let mut next = pinned.clone();

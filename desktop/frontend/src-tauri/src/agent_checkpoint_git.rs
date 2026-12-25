@@ -84,7 +84,7 @@ fn big_untracked(cwd: &str, repo: &Repo, scratch: &ScratchIndex) -> Vec<String> 
 }
 
 pub(crate) fn head(cwd: &str) -> String {
-    git_out(cwd, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).unwrap_or_default()
+    crate::gitdiscards::head(cwd).unwrap_or_default()
 }
 
 /// Saves the working copy, or hands back `last` when nothing changed since it.

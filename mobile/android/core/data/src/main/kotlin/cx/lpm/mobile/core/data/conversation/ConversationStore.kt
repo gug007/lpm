@@ -374,10 +374,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         val client = client ?: return
         setDetail(key, ConversationDetail.Loading)
         session.scope.launch {
-            val reply = parts.request {
-                val (id, agent) = splitConversationKey(terminal)
-                client.requestConversationDetail(id, project, item.id, it, agent)
-            }
+            val reply = requestParts(client, terminal, project, item)
             if (state.value.details[key] != ConversationDetail.Loading) return@launch
             val loaded = reply?.parts?.let(ConversationDetail::Parts)
             if (loaded == null) {
@@ -393,6 +390,16 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    private suspend fun requestParts(
+        client: LpmClient,
+        terminal: String,
+        project: String,
+        item: ConversationItem
+    ): ConversationDetailReply? = parts.request {
+        val (id, agent) = splitConversationKey(terminal)
+        client.requestConversationDetail(id, project, item.id, it, agent)
+    }
+
     /** All the prompt [item] says, to copy or send again; null when it couldn't be read. */
     suspend fun readWholePrompt(
         terminal: String,
@@ -401,10 +408,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     ): String? {
         wholePrompt(state.value.held, terminal, item)?.let { return it }
         val client = client ?: return null
-        val reply = parts.request {
-            val (id, agent) = splitConversationKey(terminal)
-            client.requestConversationDetail(id, project, item.id, it, agent)
-        }
+        val reply = requestParts(client, terminal, project, item)
         val loaded = reply?.parts?.takeIf { !it.firstOrNull()?.text.isNullOrEmpty() } ?: return null
         mutable.update {
             it.copy(held = it.held + (heldKey(terminal, item) to ConversationDetail.Parts(loaded)))
