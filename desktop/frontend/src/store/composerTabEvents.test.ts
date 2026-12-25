@@ -37,4 +37,16 @@ describe("a picture saved after its composer was swapped out", () => {
     expect(parked.text).toBe("see [Image #1] and");
     expect(parked.imagePaths.get(1)).toBe("/tmp/1.png");
   });
+
+  it("leaves alone another picture under the same number", () => {
+    const a = tab("see [Image #1]");
+    a.imagePaths.set(1, "/tmp/other.png");
+    saveComposerDraft("t3", { tabs: [a], activeTabId: a.id, history: [] });
+    for (const path of ["/tmp/1.png", null]) {
+      deliverSavedImage("t3", "t3", a.id, 1, path);
+      const parked = loadComposerDraft("t3")!.tabs[0];
+      expect(parked.text).toBe("see [Image #1]");
+      expect(parked.imagePaths.get(1)).toBe("/tmp/other.png");
+    }
+  });
 });

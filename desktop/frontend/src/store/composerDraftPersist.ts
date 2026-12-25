@@ -87,7 +87,7 @@ function collapseTab(tab: ComposerInputTab): PersistedTab {
   }
   return {
     id: tab.id,
-    text: withoutSaving(tab.id, tab.text),
+    text: withoutSaving(tab.id, tab.text, tab.imagePaths),
     images: Object.fromEntries(tab.imagePaths),
     imgCounter: tab.imgCounter,
     todoId: tab.todoId,

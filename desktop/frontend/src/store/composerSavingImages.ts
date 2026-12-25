@@ -67,7 +67,8 @@ export function endSaving(tabId: string, token: number, path: string | null, pla
   return wanted;
 }
 
-/** The chips a tab holds now: one deleted while saving isn't waited for. */
+/** The chips a tab holds now without a path: one deleted while saving isn't
+ *  waited for, nor one whose number a recalled prompt's own picture took. */
 export function noteSavingChips(tabId: string, present: Set<number>): void {
   const tab = saving.get(tabId);
   if (!tab) return;
@@ -86,8 +87,9 @@ export function holdForSaving(tabId: string, settled: (ok: boolean) => void): bo
 export const withoutToken = (text: string, token: number): string =>
   text.replace(new RegExp(` ?\\[Image #${token}\\]`, "g"), "");
 
-/** A prompt's text without what isn't saved yet, for a copy kept on disk. */
-export function withoutSaving(tabId: string, text: string): string {
-  const tokens = [...(saving.get(tabId)?.keys() ?? [])];
+/** A prompt's text without what isn't saved yet, for a copy kept on disk. What
+ *  has its path in `paths` stays. */
+export function withoutSaving(tabId: string, text: string, paths: ReadonlyMap<number, string>): string {
+  const tokens = [...(saving.get(tabId)?.keys() ?? [])].filter((token) => !paths.has(token));
   return tokens.reduce(withoutToken, text);
 }

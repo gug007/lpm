@@ -25,8 +25,10 @@ export function withTabBack(tabs: ComposerInputTab[], tab: ComposerInputTab, ind
   return [...tabs.slice(0, index), tab, ...tabs.slice(index)];
 }
 
-/** Puts a saved image's path in its tab, or takes out the chip of one that failed. */
+/** Puts a saved image's path in its tab, or takes out the chip of one that failed.
+ *  A number that has its path is another picture's, from a recalled prompt. */
 export function settleTabImage(tab: ComposerInputTab, token: number, path: string | null): void {
+  if (tab.imagePaths.has(token)) return;
   if (path) tab.imagePaths.set(token, path);
   else tab.text = withoutToken(tab.text, token);
 }
@@ -35,7 +37,7 @@ export function settleTabImage(tab: ComposerInputTab, token: number, path: strin
 function settleClosedImages(tab: ComposerInputTab): void {
   for (const [, digits] of tab.text.matchAll(/\[Image #(\d+)\]/g)) {
     const image = Number(digits);
-    if (tab.imagePaths.has(image) || savingKind(tab.id, image)) continue;
+    if (savingKind(tab.id, image)) continue;
     settleTabImage(tab, image, landedPath(tab.id, image) ?? null);
   }
 }

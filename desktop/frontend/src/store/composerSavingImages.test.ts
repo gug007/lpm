@@ -43,6 +43,11 @@ describe("pictures still being saved", () => {
 
   it("are left out of the copy kept on disk", () => {
     beginSaving("d", [3], image);
-    expect(withoutSaving("d", "look at [Image #3] and [Image #1]")).toBe("look at and [Image #1]");
+    expect(withoutSaving("d", "look at [Image #3] and [Image #1]", new Map())).toBe("look at and [Image #1]");
+  });
+
+  it("don't take a saved picture under the same number out of that copy", () => {
+    beginSaving("e", [1], image);
+    expect(withoutSaving("e", "[Image #1] older", new Map([[1, "/tmp/older.png"]]))).toBe("[Image #1] older");
   });
 });

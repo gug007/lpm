@@ -918,7 +918,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (blankNow) setHint(null);
     if (prunePaths) {
       const present = presentImageTokens(editor);
-      noteSavingChips(activeId.current, present);
+      noteSavingChips(activeId.current, new Set([...present].filter((n) => !imagePaths.current.has(n))));
       for (const n of imagePaths.current.keys()) {
         if (!present.has(n)) imagePaths.current.delete(n);
       }
@@ -1235,10 +1235,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           const tab = tabs.current.find((t) => t.id === tabId);
           if (!editor || !tab) return;
           if (tabId !== activeId.current) settleTabImage(tab, token, path);
-          else if (path) imagePaths.current.set(token, path);
-          else {
-            const chip = editor.querySelector<HTMLElement>(`[data-img="${token}"]`);
-            if (chip) removeChip(chip);
+          else if (!imagePaths.current.has(token)) {
+            if (path) imagePaths.current.set(token, path);
+            else {
+              const chip = editor.querySelector<HTMLElement>(`[data-img="${token}"]`);
+              if (chip) removeChip(chip);
+            }
           }
           syncState();
         },
@@ -1965,11 +1967,15 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // redo history.
     // One pasted here is left out too, saved or not yet: its path is looked up
     // when the step comes back, so being saved in between isn't a step of its own.
+    // A recalled prompt keeps its numbers, so its picture can share one with a
+    // picture pasted here: the step holds that path itself.
     const present = presentImageTokens(editor);
     return {
       text: serializeEditor(editor),
       images: Object.fromEntries(
-        [...imagePaths.current].filter(([token]) => present.has(token) && !landedPath(activeId.current, token)),
+        [...imagePaths.current].filter(
+          ([token, path]) => present.has(token) && path !== landedPath(activeId.current, token),
+        ),
       ),
       caret: caretOffsetInSerialized(editor),
       ...tiesOf(activeTab() ?? {}),
@@ -1981,8 +1987,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (!editor) return;
     const images = { ...snap.images };
     for (const { image } of splitByImageTokens(snap.text)) {
-      const path = image === null ? undefined : landedPath(activeId.current, image);
-      if (image !== null && path) images[image] = path;
+      if (image === null || images[image]) continue;
+      const path = landedPath(activeId.current, image);
+      if (path) images[image] = path;
     }
     replacePrompt(editor, { ...snap, images }, { ...snap, todoId: todoFreeFor(snap.todoId, terminalId) ? snap.todoId : undefined });
     if (snap.caret !== null) placeCaretAtSerializedOffset(editor, snap.caret);
