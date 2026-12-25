@@ -35,7 +35,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const sync = async () => {
-  const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("2↓"))!;
+  const button = [...container.querySelectorAll("button")].find((b) => b.textContent === "Sync")!;
   await act(async () => button.click());
 };
 

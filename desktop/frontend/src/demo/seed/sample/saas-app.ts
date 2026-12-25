@@ -250,9 +250,9 @@ export const SAAS_APP: SeedProject = defineProject({
       url: "https://github.com/acme/saas-app/pull/42",
       base: "main",
       checks: [
-        { name: "lint", workflow: "CI", state: "pass" },
-        { name: "test", workflow: "CI", state: "pending" },
-        { name: "build", workflow: "CI", state: "pending" },
+        { name: "lint", workflow: "CI", state: "pass", secs: 22 },
+        { name: "test", workflow: "CI", state: "pending", secs: 48 },
+        { name: "build", workflow: "CI", state: "pending", secs: 80 },
       ],
       passAfterMs: 45_000,
       review: { state: "approved", approvedBy: ["maria"], changesBy: [], waitingOn: [] },

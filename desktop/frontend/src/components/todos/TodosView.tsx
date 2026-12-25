@@ -66,7 +66,7 @@ export function TodosView() {
               key={addFor}
               project={addFor}
               picker={picker}
-              placeholder={"New to-do. The first line is its title, and @ picks the project.\nPress Return to save."}
+              placeholder="What needs doing?"
               focusRequest={addFocus}
             />
             <TodoList

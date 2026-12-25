@@ -46,6 +46,8 @@ export interface SendSplitButtonProps {
   subjects?: { items: VideoSubject[]; onPick: (s: VideoSubject) => void };
   // Said on the button instead of the send arrow: "Start Claude".
   label?: string;
+  // The width to fill while Stop shares this seat.
+  seat?: string;
 }
 
 const MENU_WIDTH = 300;
@@ -61,7 +63,7 @@ const MAX_DUPES = 10;
 // or run it across several parallel duplicates instead. The
 // menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label, seat = "" }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -102,10 +104,10 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
   return (
     <div
       ref={triggerRef}
-      className={`${SEND_SHELL_CLASS} ${sendShellTint(inert, answer !== null)}`}
+      className={`${SEND_SHELL_CLASS} ${seat} ${sendShellTint(inert, answer !== null)}`}
       style={sendGlow(inert, answer ? ANSWER_ACCENT : undefined)}
     >
-      <Tooltip content={`${sendLabel}  ·  ${enterHint()}`} delay={COMPOSER_TOOLTIP_DELAY_MS}>
+      <Tooltip content={`${sendLabel}  ·  ${enterHint()}`} delay={COMPOSER_TOOLTIP_DELAY_MS} triggerClassName="flex flex-1">
         <button
           type="button"
           onClick={() => {
@@ -114,7 +116,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
           }}
           disabled={inert}
           aria-label={sendLabel}
-          className={answer || label ? sendAnswerFaceClass(inert) : sendFaceClass(inert, "rounded-l-lg")}
+          className={`flex-1 ${answer || label ? sendAnswerFaceClass(inert) : sendFaceClass(inert, "rounded-l-lg")}`}
         >
           {answer ? (
             <>

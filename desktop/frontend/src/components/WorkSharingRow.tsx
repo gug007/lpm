@@ -37,8 +37,8 @@ export function WorkSharingRow({
       <div
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors"
         style={{
-          backgroundColor: on ? "color-mix(in srgb, var(--accent-green) 15%, transparent)" : "var(--bg-active)",
-          color: on ? "var(--accent-green-text)" : "var(--text-muted)",
+          backgroundColor: on ? "color-mix(in srgb, var(--accent-blue) 15%, transparent)" : "var(--bg-active)",
+          color: on ? "var(--accent-blue-text)" : "var(--text-muted)",
         }}
       >
         <LaptopIcon size={15} />

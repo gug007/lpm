@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Check, Minus, X } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
+import { MatrixCellValue, type MatrixCell } from "./matrix-cell";
+import { LPM_HEADING, LPM_TINT, TABLE_ROW } from "./table-styles";
 
-export type MatrixCell = boolean | "partial" | string;
+export type { MatrixCell };
 
 export type MatrixRow = {
   label: string;
@@ -20,47 +21,10 @@ type Props = {
   footnote?: ReactNode;
 };
 
-// The wrapper is positioned so the absolutely positioned `sr-only` label
-// resolves against the cell rather than the page: inside a table wide enough to
-// scroll, a label whose containing block is the page escapes the scroller and
-// stretches the document instead.
-function Cell({ value }: { value: MatrixCell }) {
-  if (value === "partial") {
-    return (
-      <span className="relative block">
-        <Minus
-          aria-hidden="true"
-          className="mx-auto w-4 h-4 text-gray-500 dark:text-gray-400"
-        />
-        <span className="sr-only">Partial</span>
-      </span>
-    );
-  }
-  if (typeof value === "string") {
-    return (
-      <span className="block text-center text-xs text-gray-600 dark:text-gray-400 leading-snug">
-        {value}
-      </span>
-    );
-  }
-  return value ? (
-    <span className="relative block">
-      <Check
-        aria-hidden="true"
-        className="mx-auto w-4 h-4 text-gray-900 dark:text-white"
-      />
-      <span className="sr-only">Yes</span>
-    </span>
-  ) : (
-    <span className="relative block">
-      <X
-        aria-hidden="true"
-        className="mx-auto w-4 h-4 text-gray-500 dark:text-gray-400"
-      />
-      <span className="sr-only">No</span>
-    </span>
-  );
-}
+// Stays under the nav while the rows scroll.
+const HEADER =
+  "sticky top-14 z-10 border-b border-gray-200 px-1.5 py-3.5 after:pointer-events-none after:absolute after:inset-x-0 after:top-[calc(100%+1px)] after:h-2 after:bg-linear-to-b after:from-black/[0.07] after:to-transparent dark:after:from-black/40 md:px-3 md:py-4 dark:border-gray-800";
+const CELL = "px-1.5 py-3 align-middle md:px-3 md:py-4";
 
 export function FeatureMatrix({
   id,
@@ -71,11 +35,6 @@ export function FeatureMatrix({
   rows,
   footnote,
 }: Props) {
-  const columns = [
-    { key: "lpm", label: "lpm" },
-    { key: "competitor", label: competitorName },
-  ] as const;
-
   return (
     <section
       {...(id ? { id } : {})}
@@ -88,96 +47,50 @@ export function FeatureMatrix({
           description={description}
         />
 
-        <div className="hidden md:block rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-gray-50/60 dark:bg-white/[0.02] border-b border-gray-200 dark:border-gray-800">
+        <div className="-mx-2 border-gray-200 md:mx-0 md:overflow-clip md:rounded-2xl md:border dark:border-gray-800">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr>
+                <th
+                  scope="col"
+                  className={`${HEADER} w-[35%] bg-background text-left text-[13px] font-medium text-gray-500 md:w-1/2 md:px-5 md:text-sm dark:text-gray-400`}
+                >
+                  Capability
+                </th>
+                <th
+                  scope="col"
+                  className={`${HEADER} ${LPM_TINT} ${LPM_HEADING} text-center font-semibold`}
+                >
+                  lpm
+                </th>
+                <th
+                  scope="col"
+                  className={`${HEADER} bg-background text-center font-semibold text-gray-700 dark:text-gray-200`}
+                >
+                  {competitorName}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.label} className={TABLE_ROW}>
                   <th
-                    scope="col"
-                    className="text-left font-medium text-gray-500 dark:text-gray-400 px-5 py-4 w-2/5 md:w-1/2"
+                    scope="row"
+                    className={`${CELL} text-left text-[13px] leading-snug font-normal text-gray-700 md:px-5 md:text-sm dark:text-gray-300`}
                   >
-                    Capability
+                    {row.label}
                   </th>
-                  {columns.map((c) => (
-                    <th
-                      key={c.key}
-                      scope="col"
-                      className={`text-center font-semibold px-3 py-4 ${
-                        c.key === "lpm"
-                          ? "text-gray-900 dark:text-white bg-gray-100/70 dark:bg-white/[0.04]"
-                          : "text-gray-500 dark:text-gray-400"
-                      }`}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
+                  <td className={`${CELL} ${LPM_TINT}`}>
+                    <MatrixCellValue value={row.lpm} />
+                  </td>
+                  <td className={CELL}>
+                    <MatrixCellValue value={row.competitor} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr
-                    key={row.label}
-                    className={
-                      i !== rows.length - 1
-                        ? "border-b border-gray-200 dark:border-gray-800"
-                        : ""
-                    }
-                  >
-                    <th
-                      scope="row"
-                      className="text-left font-normal text-gray-700 dark:text-gray-300 px-5 py-4"
-                    >
-                      {row.label}
-                    </th>
-                    <td className="px-3 py-4 bg-gray-100/70 dark:bg-white/[0.04] align-middle">
-                      <Cell value={row.lpm} />
-                    </td>
-                    <td className="px-3 py-4 align-middle">
-                      <Cell value={row.competitor} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        <ul className="md:hidden space-y-3">
-          {rows.map((row) => (
-            <li
-              key={row.label}
-              className="rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden"
-            >
-              <div className="border-b border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-white/[0.02] px-4 py-3 text-sm text-gray-700 dark:text-gray-300 leading-snug">
-                {row.label}
-              </div>
-              <div className="grid grid-cols-2 divide-x divide-gray-200 dark:divide-gray-800">
-                {columns.map((c) => (
-                  <div
-                    key={c.key}
-                    className={`min-w-0 px-2.5 py-3 ${
-                      c.key === "lpm"
-                        ? "bg-gray-100/70 dark:bg-white/[0.04]"
-                        : ""
-                    }`}
-                  >
-                    <div
-                      className={`mb-1.5 text-center text-[11px] font-semibold ${
-                        c.key === "lpm"
-                          ? "text-gray-900 dark:text-white"
-                          : "text-gray-500 dark:text-gray-400"
-                      }`}
-                    >
-                      {c.label}
-                    </div>
-                    <Cell value={row[c.key]} />
-                  </div>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
 
         {footnote && (
           <p className="mt-6 text-sm leading-relaxed text-gray-500 dark:text-gray-400">

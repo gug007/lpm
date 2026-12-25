@@ -55,6 +55,9 @@ struct ProjectMenuHost: ViewModifier {
         guard let s = model.git.snapshots[project.name], s.isRepo else { return nil }
         return s.files.count
     }
+    private var discardPrompt: DiscardPrompt {
+        DiscardPrompt(paths: (model.git.snapshots[project.name]?.files ?? []).map(\.path))
+    }
     private var pending: Bool { model.pendingRun[project.name] != nil }
     /// One of the sheets below is up.
     private var covered: Bool {
@@ -119,17 +122,17 @@ struct ProjectMenuHost: ViewModifier {
                 ResumeSessionSheet(project: project, onOpen: { onSpawnedTerminal?($0) }).environment(model)
             }
             .confirmationDialog(
-                "Discard all changes?",
+                discardPrompt.title,
                 isPresented: $confirmingDiscard,
                 titleVisibility: .visible
             ) {
-                Button("Discard changes", role: .destructive) {
+                Button(discardPrompt.confirm, role: .destructive) {
                     Haptics.warning()
                     AppLock.shared.confirm("Discard every change in \(project.label)") { model.git.discardAll(project.name) }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This discards every uncommitted change in this project. lpm keeps a copy on the Mac for 7 days, so you can undo it.")
+                Text(discardPrompt.message)
             }
             // Gated on isVisible because several screens in one navigation stack
             // host this modifier — without it a single gitOpError would try to
@@ -146,7 +149,12 @@ struct ProjectMenuHost: ViewModifier {
             } message: {
                 Text(model.git.opError[project.name]?.message ?? "")
             }
-            .gitNotice(project: project.name, isActive: isVisible && !git.changes)
+            .gitNotice(project: project.name, isActive: isVisible && !git.changes) { step in
+                switch step {
+                case .checks: git.checks = true
+                case .createPr: showPrSheet = true
+                }
+            }
             .actionRunGauntlet($gauntlet) { action, values in
                 dispatch(action, inputValues: values, deferred: true)
             }

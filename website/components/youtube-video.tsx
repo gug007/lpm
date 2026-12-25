@@ -24,6 +24,9 @@ type Props = {
   // fetch it at every width, including the ones that hide it.
   fetchPriority?: "high" | "low" | "auto";
   sizes?: string;
+  // The video's length, like "3:19". It moves the play badge to the corner,
+  // off the picture, and shows there.
+  length?: string;
   // Mounts the player straight away. Only for a lesson the visitor just
   // picked: a player that appears with the page stays click-to-play.
   autoPlay?: boolean;
@@ -44,6 +47,7 @@ export function YouTubeVideo({
   autoPlay = false,
   start = 0,
   poster,
+  length,
 }: Props) {
   const { id, name } = youtubeLesson(lesson);
   const [playing, setPlaying] = useState(autoPlay);
@@ -89,7 +93,7 @@ export function YouTubeVideo({
             </span>
           )}
           <span className="absolute inset-0 bg-black/0 transition-colors duration-150 group-hover:bg-black/10" />
-          <PlayBadge overTitleCard={!poster} />
+          <PlayBadge overTitleCard={!poster} length={length} />
           {!poster?.title && <span className="sr-only"> video: {name}</span>}
         </button>
       )}

@@ -7,6 +7,7 @@ fn check(name: &str, state: &'static str, url: &str) -> PrCheck {
         state,
         url: url.into(),
         commit: None,
+        ..Default::default()
     }
 }
 

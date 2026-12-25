@@ -1,6 +1,7 @@
+import { LPM_HEADING, LPM_TINT, TABLE_ROW } from "@/components/vs/table-styles";
 import { ComparisonCell, type CellValue } from "./comparison-cell";
 import { ComparisonColumnLabel } from "./comparison-column-label";
-import { ComparisonPhoneCell } from "./comparison-phone-cell";
+import { ComparisonPhoneCards } from "./comparison-phone-cards";
 
 export type ComparisonColumn<Key extends string> = {
   key: Key;
@@ -13,29 +14,32 @@ export type ComparisonRow<Key extends string> = {
   label: string;
 } & Record<Key, CellValue>;
 
-type Props<Key extends string> = {
+export type ComparisonTableProps<Key extends string> = {
   columns: ComparisonColumn<Key>[];
   rows: ComparisonRow<Key>[];
 };
 
-const HIGHLIGHT = "bg-gray-100/70 dark:bg-white/[0.04]";
-const STICKY =
-  "sticky left-0 z-10 bg-background shadow-[1px_0_0_0_var(--hairline)]";
+// The header stays under the nav from `lg` up, where the whole table fits. Below
+// that it scrolls sideways, and a sticky cell would stick to that scroller.
+const HEADER =
+  "border-b border-gray-200 lg:sticky lg:top-14 lg:z-20 lg:after:pointer-events-none lg:after:absolute lg:after:inset-x-0 lg:after:top-[calc(100%+1px)] lg:after:h-2 lg:after:bg-linear-to-b lg:after:from-black/[0.07] lg:after:to-transparent lg:dark:after:from-black/40 dark:border-gray-800";
+const FIRST_COLUMN =
+  "sticky left-0 bg-background max-lg:shadow-[1px_0_0_0_var(--hairline)]";
 
 export function ComparisonTable<Key extends string>({
   columns,
   rows,
-}: Props<Key>) {
+}: ComparisonTableProps<Key>) {
   return (
     <>
-      <div className="hidden md:block rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[60rem] text-sm">
+      <div className="hidden overflow-hidden rounded-2xl border border-gray-200 md:block lg:overflow-clip dark:border-gray-800">
+        <div className="overflow-x-auto lg:overflow-visible">
+          <table className="w-full min-w-[60rem] border-separate border-spacing-0 text-sm">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-gray-800">
+              <tr>
                 <th
                   scope="col"
-                  className={`${STICKY} min-w-[12rem] sm:min-w-[14rem] text-left font-medium text-gray-500 dark:text-gray-400 px-5 py-4`}
+                  className={`${HEADER} ${FIRST_COLUMN} z-30 min-w-[12rem] px-5 py-4 text-left font-medium text-gray-500 sm:min-w-[14rem] lg:z-30 dark:text-gray-400`}
                 >
                   Capability
                 </th>
@@ -43,10 +47,10 @@ export function ComparisonTable<Key extends string>({
                   <th
                     key={column.key}
                     scope="col"
-                    className={`px-3 py-4 text-center text-xs font-semibold ${
+                    className={`${HEADER} px-3 py-4 text-center text-xs font-semibold ${
                       column.key === "lpm"
-                        ? `text-gray-900 dark:text-white ${HIGHLIGHT}`
-                        : "text-gray-500 dark:text-gray-400"
+                        ? `${LPM_HEADING} ${LPM_TINT}`
+                        : "bg-background text-gray-600 dark:text-gray-300"
                     }`}
                   >
                     <ComparisonColumnLabel column={column} />
@@ -55,18 +59,11 @@ export function ComparisonTable<Key extends string>({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, index) => (
-                <tr
-                  key={row.label}
-                  className={
-                    index !== rows.length - 1
-                      ? "border-b border-gray-200 dark:border-gray-800"
-                      : ""
-                  }
-                >
+              {rows.map((row) => (
+                <tr key={row.label} className={TABLE_ROW}>
                   <th
                     scope="row"
-                    className={`${STICKY} text-left font-normal text-gray-700 dark:text-gray-300 px-5 py-4 align-middle leading-snug`}
+                    className={`${FIRST_COLUMN} z-10 px-5 py-4 text-left align-middle leading-snug font-normal text-gray-700 dark:text-gray-300`}
                   >
                     {row.label}
                   </th>
@@ -74,7 +71,7 @@ export function ComparisonTable<Key extends string>({
                     <td
                       key={column.key}
                       className={`px-3 py-4 align-middle ${
-                        column.key === "lpm" ? HIGHLIGHT : ""
+                        column.key === "lpm" ? LPM_TINT : ""
                       }`}
                     >
                       <ComparisonCell value={row[column.key]} />
@@ -86,42 +83,7 @@ export function ComparisonTable<Key extends string>({
           </table>
         </div>
       </div>
-
-      <ul className="space-y-3 md:hidden">
-        {rows.map((row) => (
-          <li
-            key={row.label}
-            className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800"
-          >
-            <div className="border-b border-gray-200 bg-gray-50/60 px-4 py-3 text-sm leading-snug text-gray-700 dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-300">
-              {row.label}
-            </div>
-            <dl className="divide-y divide-gray-100 dark:divide-gray-800">
-              {columns.map((column) => (
-                <div
-                  key={column.key}
-                  className={`flex items-center justify-between gap-4 px-4 py-2.5 ${
-                    column.key === "lpm" ? HIGHLIGHT : ""
-                  }`}
-                >
-                  <dt
-                    className={`shrink-0 text-[12px] ${
-                      column.key === "lpm"
-                        ? "font-semibold text-gray-900 dark:text-white"
-                        : "text-gray-500 dark:text-gray-400"
-                    }`}
-                  >
-                    <ComparisonColumnLabel column={column} />
-                  </dt>
-                  <dd className="min-w-0 text-right">
-                    <ComparisonPhoneCell value={row[column.key]} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
+      <ComparisonPhoneCards columns={columns} rows={rows} />
     </>
   );
 }

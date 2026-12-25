@@ -63,6 +63,10 @@ data class ProjectMenuUiState(
     /** The Review Changes count; null until Git loads or when it isn't a repo. */
     val changedCount: Int? = null,
     val branch: String = "",
+    /** Commits to push and to pull, as the last snapshot counted them. */
+    val ahead: Int = 0,
+    val behind: Int = 0,
+    val discard: DiscardPrompt = DiscardPrompt(emptyList()),
     val ghCli: Boolean = false,
     val pulling: Boolean = false,
     val pushing: Boolean = false,
@@ -143,6 +147,9 @@ class ProjectMenuViewModel @AssistedInject constructor(
             pending = project in p.pendingRun,
             changedCount = git.changedCount(project),
             branch = snapshot?.branch.orEmpty(),
+            ahead = snapshot?.ahead ?: 0,
+            behind = snapshot?.behind ?: 0,
+            discard = DiscardPrompt(snapshot?.files.orEmpty().map { it.path }),
             ghCli = snapshot?.ghCli ?: false,
             pulling = project in git.pulling,
             pushing = project in git.pushing,
@@ -276,6 +283,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
 
     /** Undo on the discard's notice: [id] names the copy the Mac kept. */
     fun restoreDiscarded(id: String) = git?.restoreDiscarded(project, id)
+
+    fun dismissGitNotice() = git?.dismissNotice(project)
 
     fun dismissOpError() = git?.dismissOpError(project)
 

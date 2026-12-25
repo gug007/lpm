@@ -3,6 +3,7 @@ import { DEFAULT_PULL_CONFIG, DEFAULT_PUSH_CONFIG, pullFlags, pushFlags } from "
 import { toastPullError } from "./gitPullErrors";
 import { pulledAndPushedText, pushedText } from "./gitToastText";
 import { toast } from "./notifications/toast";
+import { announcePush } from "./pushNextSteps";
 import type { ToastOptions } from "./notifications/types";
 import { getSettings } from "./store/settings";
 
@@ -45,7 +46,7 @@ export async function pullAndPush(projectPath: string, branch = "", autostash = 
     toastPushError(err, `Pulled, but couldn't push: ${err}`, { id, retry: again(), pullAndPush: again() });
     return;
   }
-  toast.success(pulledAndPushedText(branch), { id });
+  void announcePush(pulledAndPushedText(branch), projectPath, { id });
 }
 
 /** Push the branch with the push settings, saying how it went. */
@@ -61,5 +62,5 @@ export async function pushBranch(projectPath: string, name: string, branch: stri
     });
     return;
   }
-  toast.success(pushedText(ahead, branch), { id });
+  void announcePush(pushedText(ahead, branch), projectPath, { id });
 }

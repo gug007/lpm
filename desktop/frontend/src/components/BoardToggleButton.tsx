@@ -27,11 +27,11 @@ export function BoardToggleButton() {
         style={{ "--app-draggable": "no-drag" } as CSSProperties}
         aria-pressed={on}
         aria-label={on ? "Close the board" : "Show the board"}
-        className={`flex h-5 w-5 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
+        className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
           on ? "bg-[var(--bg-active)] text-[var(--text-primary)]" : "text-[var(--text-muted)]"
         }`}
       >
-        <LayoutGrid size={13} strokeWidth={1.8} />
+        <LayoutGrid size={16} strokeWidth={1.6} />
       </button>
     </Tooltip>
   );

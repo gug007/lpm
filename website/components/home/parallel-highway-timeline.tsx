@@ -1,35 +1,61 @@
+import type { CSSProperties } from "react";
+import {
+  clockTicks,
+  PARALLEL_TIME,
+  taskTimes,
+} from "@/components/home/parallel-highway-tasks";
 import { HighwayTrail } from "@/components/home/parallel-highway-trail";
 
 const LANES = [
   { color: "#e8603c", task: "Sign-in page" },
   { color: "#0d9488", task: "Cart bug" },
   { color: "#7c3aed", task: "Payments" },
+  { color: "#2563eb", task: "Search" },
+  { color: "#db2777", task: "Dark mode" },
+  { color: "#b45309", task: "Emails" },
 ];
 
-const TRACK = "relative h-8 rounded-full bg-gray-100 sm:h-9 dark:bg-white/[0.07]";
+// The lanes share one fixed height, so the slider under them stays put while
+// it adds more. Past the named tasks they are too thin for a name each.
+const ROAD_HEIGHT = 124;
+const LANE_HEIGHT = 36;
+
+function laneSize(tasks: number) {
+  const gap = tasks > 10 ? 1 : 4;
+  return {
+    gap,
+    height: Math.min(LANE_HEIGHT, (ROAD_HEIGHT - gap * (tasks - 1)) / tasks),
+  };
+}
+
+const TRACK = "relative rounded-full bg-gray-100 dark:bg-white/[0.07]";
 const HEADING =
   "flex items-baseline justify-between gap-3 text-sm font-bold text-gray-900 sm:text-[15px] dark:text-white";
+const DONE = "text-xs tabular-nums sm:text-[13px]";
+const TASK = "text-xs whitespace-nowrap text-gray-700 sm:text-[13px] dark:text-gray-300";
 
-const TICKS = [
-  { label: "0", at: "left-0" },
-  { label: "30m", at: "left-1/3 -translate-x-1/2" },
-  { label: "1h", at: "left-2/3 -translate-x-1/2" },
-  { label: "1h 30m", at: "right-0" },
-];
+export function HighwayTimeline({ tasks }: { tasks: number }) {
+  const { serial, saved } = taskTimes(tasks);
+  const { gap, height } = laneSize(tasks);
+  const named = tasks <= LANES.length;
+  const lanes = Array.from({ length: tasks }, (_, i) => LANES[i % LANES.length]);
 
-export function HighwayTimeline() {
   return (
     <div
       aria-hidden="true"
-      className="rounded-2xl border border-gray-200 bg-white p-4 [--hw-label:0px] sm:p-6 sm:[--hw-label:140px] dark:border-gray-800 dark:bg-white/[0.02]"
+      className="hw-road [--hw-label:84px] sm:[--hw-label:140px]"
+      style={{ "--hw-tasks": tasks } as CSSProperties}
     >
       <div className={HEADING}>
         <span>One at a time</span>
-        <span className="text-xs text-red-700 sm:text-[13px] dark:text-red-400">Done at 1h 30m</span>
+        <span className={`${DONE} text-red-700 dark:text-red-400`}>Done at {serial}</span>
       </div>
-      <div className={`${TRACK} mt-3 ml-[var(--hw-label)] flex`}>
-        {LANES.map((lane, i) => (
-          <div key={lane.task} className="relative flex-1">
+      <div
+        className={`${TRACK} mt-3 ml-[var(--hw-label)] flex h-9`}
+        style={{ "--hw-lane": `${LANE_HEIGHT}px` } as CSSProperties}
+      >
+        {lanes.map((lane, i) => (
+          <div key={i} className="relative flex-1">
             <HighwayTrail color={lane.color} step={i} />
           </div>
         ))}
@@ -37,35 +63,59 @@ export function HighwayTimeline() {
 
       <div className={`${HEADING} mt-6`}>
         <span>lpm duplicates</span>
-        <span className="text-xs text-green-700 sm:text-[13px] dark:text-green-400">Done at 30m</span>
+        <span className={`${DONE} text-green-700 dark:text-green-400`}>Done at {PARALLEL_TIME}</span>
       </div>
-      <div className="relative mt-3 flex flex-col gap-2 sm:gap-1">
-        {LANES.map((lane) => (
-          <div key={lane.task} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
-            <span className="text-xs leading-4 whitespace-nowrap text-gray-700 sm:w-[var(--hw-label)] sm:shrink-0 sm:pr-2 sm:text-[13px] dark:text-gray-300">
-              {lane.task}
-            </span>
-            <div className="flex-1">
-              <div className={`${TRACK} w-1/3`}>
+      <div className="relative mt-3 flex" style={{ height: ROAD_HEIGHT }}>
+        <div className="flex w-[var(--hw-label)] shrink-0 flex-col pr-2" style={{ gap }}>
+          {named ? (
+            lanes.map((lane) => (
+              <span
+                key={lane.task}
+                className={`${TASK} flex items-center leading-none`}
+                style={{ height }}
+              >
+                {lane.task}
+              </span>
+            ))
+          ) : (
+            <span className={`${TASK} my-auto`}>{tasks} copies</span>
+          )}
+        </div>
+        <div className="relative flex-1">
+          <div
+            className="flex flex-col"
+            style={{ gap, width: `${100 / tasks}%`, "--hw-lane": `${height}px` } as CSSProperties}
+          >
+            {lanes.map((lane, i) => (
+              <div key={i} className={TRACK} style={{ height }}>
                 <HighwayTrail color={lane.color} step={0} />
               </div>
-            </div>
+            ))}
           </div>
-        ))}
-        <div className="hw-saved absolute inset-y-0 right-0 left-[calc(var(--hw-label)_+_(100%_-_var(--hw-label))_/_3_+_8px)] flex flex-col justify-center gap-2 px-1">
-          <span className="text-center text-sm font-extrabold text-green-700 sm:text-[15px] dark:text-green-400">
-            You get back 1h
-          </span>
-          <span className="relative h-3 border-x-2 border-green-500 dark:border-green-400">
-            <span className="absolute inset-x-0 top-[5px] h-0.5 bg-green-500 dark:bg-green-400" />
-          </span>
+          {tasks > 1 && (
+            <div
+              className="hw-saved absolute top-0 right-0 flex flex-col justify-center gap-2 pl-2"
+              style={{ left: `${100 / tasks}%`, height: height * tasks + gap * (tasks - 1) }}
+            >
+              <span className="text-center text-[13px] font-extrabold text-green-700 tabular-nums sm:text-[15px] dark:text-green-400">
+                You get back {saved}
+              </span>
+              <span className="relative h-3 border-x-2 border-green-500 dark:border-green-400">
+                <span className="absolute inset-x-0 top-[5px] h-0.5 bg-green-500 dark:bg-green-400" />
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="relative mt-5 ml-[var(--hw-label)] h-6 border-t border-gray-300 font-mono text-[11px] text-gray-500 dark:border-white/15 dark:text-gray-400">
-        {TICKS.map((tick) => (
-          <span key={tick.label} className={`absolute top-2 leading-none ${tick.at}`}>
-            {tick.label}
+      <div className="relative mt-4 ml-[var(--hw-label)] h-6 border-t border-gray-300 font-mono text-[11px] text-gray-500 dark:border-white/15 dark:text-gray-400">
+        {clockTicks(tasks).map(({ label, at }) => (
+          <span
+            key={label}
+            className="absolute top-2 leading-none whitespace-nowrap"
+            style={{ left: `${at * 100}%`, transform: `translateX(${at === 0 ? 0 : at === 1 ? -100 : -50}%)` }}
+          >
+            {label}
           </span>
         ))}
       </div>

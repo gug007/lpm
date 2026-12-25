@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { projectHotkeyLabel } from "../../hooks/useSidebarProjectKeys";
-import { actionActs, commandActs, projectActs, serviceActs, settingActs, skillActs, tabActs, todoActs } from "../../palette/acts";
+import { actionActs, commandActs, gitActs, projectActs, serviceActs, settingActs, skillActs, tabActs, todoActs } from "../../palette/acts";
 import { actionItems } from "../../palette/sources/actions";
 import { commandItems } from "../../palette/sources/commands";
+import { gitItems } from "../../palette/sources/git";
 import { projectItems } from "../../palette/sources/projects";
 import { serviceItems } from "../../palette/sources/services";
 import { settingItems } from "../../palette/sources/settings";
@@ -24,6 +25,7 @@ import { initTodos, useTodos } from "../../store/todos";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
 import type { ProjectInfo } from "../../types";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
+import { usePaletteGit } from "./usePaletteGit";
 
 // Everything the palette can reach, read from the stores the rest of the app
 // already keeps. Mounted only while the palette is up, so none of it is
@@ -54,6 +56,15 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo
   const projectRows = useMemo(() => projectItems(projects, selected, recent, projectActs), [projects, selected, recent]);
   const services = useMemo(() => serviceItems(projects, selected, serviceActs), [projects, selected]);
   const actions = useMemo(() => actionItems(projects, selected, actionActs), [projects, selected]);
+  const root = projects.find((p) => p.name === selected)?.root ?? "";
+  const git = usePaletteGit(root);
+  const gitRows = useMemo(
+    () =>
+      selected && root && git
+        ? gitItems({ name: selected, label: displayNameForProjectName(selected, projects), root }, git, gitActs)
+        : [],
+    [selected, root, git, projects],
+  );
   const skills = useMemo(() => skillItems(skillLists, selected, skillActs), [skillLists, selected]);
   const todoRows = useMemo(() => todoItems(todos, projects, todoActs), [todos, projects]);
   const settings = useMemo(
@@ -84,8 +95,8 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo
   );
 
   const items = useMemo(
-    () => [...tabs, ...projectRows, ...services, ...actions, ...commands, ...skills, ...todoRows, ...settings],
-    [tabs, projectRows, services, actions, commands, skills, todoRows, settings],
+    () => [...tabs, ...projectRows, ...services, ...actions, ...gitRows, ...commands, ...skills, ...todoRows, ...settings],
+    [tabs, projectRows, services, actions, gitRows, commands, skills, todoRows, settings],
   );
   return { items, projects };
 }

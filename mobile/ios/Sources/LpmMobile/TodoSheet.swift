@@ -233,7 +233,7 @@ struct TodoNewSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What should an agent do? The first line is its title.", text: $text, axis: .vertical)
+                    TextField("What needs doing?", text: $text, axis: .vertical)
                         .lineLimit(3...10)
                         .focused($focused)
                 }

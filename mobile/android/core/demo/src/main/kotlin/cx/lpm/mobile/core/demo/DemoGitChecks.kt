@@ -1,12 +1,15 @@
 package cx.lpm.mobile.core.demo
 
+import java.time.Instant
+
 /*
  * Demo CI (iOS `DemoGitChecks`): storefront's open pull request with one failing test,
  * api-gateway's main passing, the rest without CI. Running the failed jobs again shows
  * them running for a few seconds, then passing, and the pull request ready to merge;
  * merging it leaves storefront without CI. Merge When Checks Pass, armed while they run,
  * merges it 4 seconds after they pass. Keep fixing until green plays two rounds over 28
- * seconds and ends with the checks passing.
+ * seconds and ends with the checks passing. Each check says when it ran and how long it
+ * usually takes.
  */
 
 private const val RERUN_MS = 6_000L
@@ -19,6 +22,8 @@ private const val CREATED_MS = 15_000L
  * next look at GitHub would.
  */
 private const val ARMED_MERGE_SECONDS = 4.0
+
+private const val RAN_AGO_MS = 360_000L
 
 internal fun DemoServer.registerGitChecksHandlers() {
     register("gitChecks") { o ->
@@ -152,6 +157,50 @@ private fun DemoServer.demoFixLoop(project: String): Dict? {
     )
 }
 
+/** A check's times: [tookMs] from [start], with no end while it runs. */
+private fun DemoServer.ran(
+    tookMs: Long,
+    usual: Int,
+    start: Long? = null,
+    running: Boolean = false
+): Dict {
+    val from = start ?: (clock.millis() - RAN_AGO_MS)
+    val times = mapOf(
+        "startedAt" to iso8601(Instant.ofEpochMilli(from)),
+        "usualSeconds" to usual
+    )
+    return if (running) {
+        times
+    } else {
+        times + ("completedAt" to iso8601(Instant.ofEpochMilli(from + tookMs)))
+    }
+}
+
+/**
+ * storefront's test: failed a while ago, or run again since by hand or by the Keep
+ * fixing loop.
+ */
+private fun DemoServer.demoTestTimes(project: String, state: String): Dict {
+    val running = state == "pending"
+    val run = world.ciFixLoops[project]
+    val step = run?.step(clock.millis())
+    if (run != null && step != null && (step.state == "watching" || step.state == "passed")) {
+        val at = if (running) (step.at * 1000).toLong() else DemoFixLoop.LAST_PUSH_MS
+        return ran(
+            tookMs = DemoFixLoop.PASSES_AT_MS - DemoFixLoop.LAST_PUSH_MS,
+            usual = 10,
+            start = run.startedAt + at,
+            running = running
+        )
+    }
+    return ran(
+        tookMs = if (state == "fail") 9_000L else RERUN_MS,
+        usual = 10,
+        start = world.ciRerunAt[project],
+        running = running
+    )
+}
+
 internal fun DemoServer.demoChecksReply(project: String): Dict {
     val reply = mutableMapOf<String, Any?>(
         "t" to "gitChecks",
@@ -176,25 +225,25 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
                     "workflow" to "CI",
                     "state" to testState,
                     "url" to "https://github.com/example/storefront/actions/runs/7001/job/1"
-                ),
+                ) + demoTestTimes(project, testState),
                 mapOf(
                     "name" to "lint",
                     "workflow" to "CI",
                     "state" to "pass",
                     "url" to "https://github.com/example/storefront/actions/runs/7001/job/2"
-                ),
+                ) + ran(tookMs = 22_000, usual = 25),
                 mapOf(
                     "name" to "build",
                     "workflow" to "CI",
                     "state" to "pass",
                     "url" to "https://github.com/example/storefront/actions/runs/7001/job/3"
-                ),
+                ) + ran(tookMs = 108_000, usual = 110),
                 mapOf(
                     "name" to "Vercel",
                     "workflow" to "",
                     "state" to "pass",
                     "url" to "https://vercel.com/example/storefront"
-                )
+                ) + ran(tookMs = 41_000, usual = 45)
             )
             reply["pr"] = mapOf(
                 "number" to 42,
@@ -237,14 +286,14 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
                     "workflow" to "CI",
                     "state" to "pass",
                     "url" to "https://github.com/example/api-gateway/actions/runs/8120/job/1"
-                ),
+                ) + ran(tookMs = 64_000, usual = 60),
                 mapOf(
                     "name" to "deploy-preview",
                     "workflow" to "Deploy",
                     "state" to "pass",
                     "url" to "https://github.com/example/api-gateway/actions/runs/8121/job/1",
                     "commit" to "4f1c2ab"
-                )
+                ) + ran(tookMs = 95_000, usual = 90)
             )
         )
     }
@@ -253,6 +302,7 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
         created.branch == world.git[project]?.branch
     ) {
         val running = world.ciRerunAt[project]?.let { clock.millis() - it < RERUN_MS } ?: false
+        val opened = world.ciRerunAt[project]?.let { it + RERUN_MS - CREATED_MS }
         reply["commit"] = null
         reply["pr"] = mapOf(
             "number" to 42,
@@ -266,7 +316,7 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
                     "state" to (if (running) "pending" else "pass"),
                     "url" to
                         "https://github.com/demo/$project/actions/runs/7101/job/${index + 1}"
-                )
+                ) + ran(tookMs = CREATED_MS, usual = 15, start = opened, running = running)
             },
             "merge" to mapOf(
                 "mergeable" to "MERGEABLE",
@@ -307,6 +357,10 @@ internal class DemoFixLoop(val id: Int, val agent: String, val startedAt: Long) 
     }
 
     companion object {
+        /** When the last fix is pushed, and when its checks pass. */
+        const val LAST_PUSH_MS = 22_000L
+        const val PASSES_AT_MS = 28_000L
+
         val steps = listOf(
             Step(0.0, "starting", 1, "4b8e2f1", 0.0),
             Step(2.0, "fixing", 1, "4b8e2f1", 1.0 / 9),

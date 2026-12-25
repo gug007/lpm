@@ -27,7 +27,7 @@ export function SwitchRow({
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
           checked
-            ? "bg-[var(--accent-green)]/15 text-[var(--accent-green)]"
+            ? "bg-[var(--accent-blue)]/15 text-[var(--accent-blue)]"
             : "bg-[var(--bg-active)] text-[var(--text-muted)]"
         }`}
       >

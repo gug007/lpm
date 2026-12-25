@@ -21,6 +21,7 @@ struct CiCheck: Equatable, Identifiable {
     let url: String
     /// The earlier push this result is from, when the branch's newest didn't run it.
     let commit: String?
+    let time: CiCheckTime
 
     var id: String { "\(workflow)/\(name)" }
 
@@ -35,9 +36,9 @@ struct CiCheck: Equatable, Identifiable {
         return states
     }
 
-    /// "Linux host · on fcb454f": what the menu shows after the name.
-    var detail: String {
-        [workflow, commit.map { "on \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    /// "Passed in 22s · on fcb454f": what the menu shows after the name.
+    func detail(now: Date) -> String {
+        [time.text(state, now: now), commit.map { "on \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// A failed GitHub Actions or GitLab CI job, whose log the Mac can read.
@@ -57,14 +58,17 @@ struct CiCheck: Equatable, Identifiable {
         state = State(rawValue: o["state"] as? String ?? "") ?? .pending
         url = o["url"] as? String ?? ""
         commit = (o["commit"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        time = CiCheckTime(o)
     }
 
-    init(name: String, workflow: String, state: State, url: String, commit: String? = nil) {
+    init(name: String, workflow: String, state: State, url: String, commit: String? = nil,
+         time: CiCheckTime = CiCheckTime()) {
         self.name = name
         self.workflow = workflow
         self.state = state
         self.url = url
         self.commit = commit
+        self.time = time
     }
 }
 
@@ -136,6 +140,13 @@ struct GitChecks: Equatable {
     private var counted: [CiCheck] { checks.filter { $0.state != .skipped } }
     var failed: Int { counted.filter { $0.state == .fail }.count }
     var pending: Int { counted.filter { $0.state == .pending }.count }
+    private var passed: Int { counted.filter { $0.state == .pass }.count }
+    /// "1 of 3 passed", beside the heading.
+    var passedLabel: String {
+        passed == counted.count ? "All passed" : "\(passed) of \(counted.count) passed"
+    }
+    /// The checks come from more than one workflow, so each names its own.
+    var manyWorkflows: Bool { Set(checks.map(\.workflow).filter { !$0.isEmpty }).count > 1 }
 
     /// How they stand together: failing, running or passed; nil when there's
     /// nothing to show (no checks, or only skipped ones).
@@ -188,7 +199,7 @@ struct GitChecks: Equatable {
         next.checks = checks.map { check in
             guard check.state == .fail, let id = check.runId, runIds.contains(id) else { return check }
             return CiCheck(name: check.name, workflow: check.workflow, state: .pending, url: check.url,
-                           commit: check.commit)
+                           commit: check.commit, time: CiCheckTime(usual: check.time.usual))
         }
         return next
     }

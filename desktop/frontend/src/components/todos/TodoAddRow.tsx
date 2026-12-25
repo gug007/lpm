@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AudioLines } from "lucide-react";
+import { AudioLines, Folder, Inbox } from "lucide-react";
 import type { ComposerTokenMenu } from "../../hooks/useComposerTokenMenu";
 import { rankMentions, type MentionItem } from "../../mentions";
 import { plural } from "../../projectArchive";
@@ -9,12 +9,14 @@ import { useAppStore } from "../../store/app";
 import { useTalkStore } from "../../store/talk";
 import { addTodo, useTodos } from "../../store/todos";
 import { errorText } from "../../todoRun";
+import { enterHint } from "../../shortcutHints";
 import { INBOX, type Todo } from "../../todos";
 import { EMPTY_COMPOSER, InputComposer, type ComposerValue } from "../InputComposer";
 import { AnchoredSelect } from "../ui/AnchoredSelect";
-import { ICON_ACTION } from "../ui/buttons";
+import { BTN_PRIMARY, ICON_ACTION } from "../ui/buttons";
 import { Tooltip } from "../ui/Tooltip";
 import { TodoDayPicker } from "./TodoDayPicker";
+import { PLAIN_PICKER_CLASS } from "./todoPickerClass";
 import type { TodoProjectOption } from "./useTodoProjects";
 
 interface TodoAddRowProps {
@@ -36,10 +38,10 @@ function openCounts(items: Todo[]): Map<string, number> {
   return counts;
 }
 
-// The terminal's composer field, for a to-do: type it and press Return. The
+// The terminal's composer field, for a to-do: type it, then Return or Add. The
 // first line is its title; ⇧Return starts a new line for the rest of the
-// prompt, "@" picks the project it's for, and "Next on" the day it waits for.
-// Talk takes one by voice instead.
+// prompt, "@" or the folder picks the project it's for, and the calendar the day
+// it waits for. Talk takes one by voice instead.
 export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoAddRowProps) {
   const [value, setValue] = useState<ComposerValue>(EMPTY_COMPOSER);
   const [cleared, setCleared] = useState(0);
@@ -97,7 +99,7 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
       footer={
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1">
           <TodoDayPicker
-            named
+            compact
             value={nextOn}
             onChange={(day) => {
               setNextOn(day);
@@ -112,13 +114,13 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
               onChange={setPicked}
               label={picker.projectLabel}
               renderValue={(name) => (
-                <span className="min-w-0 flex-1 truncate text-left">
-                  <span className="text-[var(--text-muted)]">↵ saves to </span>
-                  {picker.projectLabel(name)}
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  {name ? <Folder size={13} className="shrink-0" /> : <Inbox size={13} className="shrink-0" />}
+                  <span className="truncate">{picker.projectLabel(name)}</span>
                 </span>
               )}
               ariaLabel="Project for the new to-do"
-              triggerClassName="max-w-[16rem] shrink-0"
+              triggerClassName={`max-w-[16rem] shrink-0 ${PLAIN_PICKER_CLASS}`}
             />
           )}
           <Tooltip content="Say it with Talk" triggerClassName="inline-flex shrink-0">
@@ -126,6 +128,17 @@ export function TodoAddRow({ project, picker, placeholder, focusRequest }: TodoA
               <AudioLines size={14} />
             </button>
           </Tooltip>
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={!value.text.trim() || saving || !!value.pending}
+            className={`${BTN_PRIMARY} ml-1 flex shrink-0 items-center gap-1.5`}
+          >
+            Add
+            <span aria-hidden className="opacity-60">
+              {enterHint()}
+            </span>
+          </button>
         </div>
       }
     />

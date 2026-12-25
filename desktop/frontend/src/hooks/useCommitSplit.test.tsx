@@ -26,6 +26,7 @@ vi.mock("../../bridge/commands", () => ({
 vi.mock("../notifications/toast", () => ({
   toast: Object.assign(bridge.toast, { success: bridge.success, error: bridge.error }),
 }));
+vi.mock("../pushNextSteps", () => ({ announcePush: bridge.success }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({}) }));
 
 import { useCommitSplit, type CommitSplit } from "./useCommitSplit";

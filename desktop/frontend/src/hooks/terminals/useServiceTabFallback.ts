@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ALL_SERVICES, findPane, firstPaneId, type PaneLeaf, type PaneNode } from "../../paneTree";
+import { ALL_SERVICES, findPane, servicesPaneId, type PaneLeaf, type PaneNode } from "../../paneTree";
 
 /** The service a pane with no terminal tabs has to switch to because the one
  *  it remembers isn't running, or null when what it remembers still shows. */
@@ -19,7 +19,7 @@ export function useServiceTabFallback(
 ) {
   useEffect(() => {
     if (!tree) return;
-    const pane = findPane(tree, firstPaneId(tree));
+    const pane = findPane(tree, servicesPaneId(tree));
     const name = pane && serviceTabFallback(pane, services.map((s) => s.name));
     if (pane && name) focusService(pane.id, name);
   }, [tree, services, focusService]);

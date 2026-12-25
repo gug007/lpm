@@ -13,6 +13,7 @@ const KIND_ORDER: readonly PaletteKind[] = [
   "project",
   "service",
   "action",
+  "git",
   "command",
   "skill",
   "todo",

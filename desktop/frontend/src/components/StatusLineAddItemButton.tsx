@@ -25,7 +25,7 @@ export function StatusLineAddItemButton({
       disabled={disabled}
       aria-label={`Add ${label} — ${description}`}
       title={description}
-      className={`group inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-left outline-none transition-[border-color,background-color,color] hover:border-[var(--accent-green)]/45 hover:bg-[var(--bg-hover)] focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`group inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-left outline-none transition-[border-color,background-color,color] hover:border-[var(--accent-blue)]/45 hover:bg-[var(--bg-hover)] focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] disabled:cursor-not-allowed disabled:opacity-40 ${
         customText
           ? "border-dashed border-[var(--border)] bg-transparent"
           : "border-[var(--border)] bg-[var(--bg-primary)]/50"

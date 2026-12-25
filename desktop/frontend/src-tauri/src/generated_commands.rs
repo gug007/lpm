@@ -202,6 +202,7 @@ macro_rules! all_command_handlers {
             git_host_info,
             branch_commit_checks,
             recent_commit_checks,
+            usual_check_times,
             rerun_failed_checks,
             check_failed_log,
             repo_setup_offer,

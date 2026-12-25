@@ -100,7 +100,7 @@ export function StatusLineSegmentInspector({
             className={`h-9 w-full rounded-lg border bg-[var(--bg-primary)] px-2.5 text-[12px] text-[var(--text-primary)] outline-none transition-colors focus:ring-1 ${
               textError
                 ? "border-[var(--accent-red)] focus:ring-[var(--accent-red)]/30"
-                : "border-[var(--border)] focus:border-[var(--accent-green)] focus:ring-[var(--accent-green)]/20"
+                : "border-[var(--border)] focus:border-[var(--accent-blue)] focus:ring-[var(--accent-blue)]/20"
             }`}
           />
           {textError && (
@@ -142,7 +142,7 @@ export function StatusLineSegmentInspector({
             className={`h-9 min-w-0 flex-1 rounded-lg border bg-[var(--bg-primary)] px-2.5 text-center text-[15px] text-[var(--text-primary)] outline-none transition-colors focus:ring-1 ${
               iconError
                 ? "border-[var(--accent-red)] focus:ring-[var(--accent-red)]/30"
-                : "border-[var(--border)] focus:border-[var(--accent-green)] focus:ring-[var(--accent-green)]/20"
+                : "border-[var(--border)] focus:border-[var(--accent-blue)] focus:ring-[var(--accent-blue)]/20"
             }`}
           />
           <button
@@ -189,7 +189,7 @@ export function StatusLineSegmentInspector({
                 title={color.label}
                 className={`flex h-8 w-8 items-center justify-center rounded-full outline-none transition-[box-shadow] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] disabled:cursor-not-allowed disabled:opacity-40 ${
                   active
-                    ? "ring-2 ring-[var(--accent-green)] ring-offset-2 ring-offset-[var(--bg-primary)]"
+                    ? "ring-2 ring-[var(--accent-blue)] ring-offset-2 ring-offset-[var(--bg-primary)]"
                     : ""
                 }`}
                 style={{

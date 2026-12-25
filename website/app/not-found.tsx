@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { HeroDownload } from "@/components/home/hero-download";
+import { NotFoundHelp } from "@/components/not-found/not-found-help";
 import { PHONE_APP_LABEL } from "@/lib/app-facts";
 import {
   AI_AGENTS_PATH,
@@ -35,19 +35,15 @@ export default function NotFound() {
         <h1 className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-600 bg-clip-text text-4xl font-extrabold leading-[1.1] tracking-tight text-transparent sm:text-5xl dark:from-white dark:via-gray-100 dark:to-gray-400">
           This page isn&apos;t here.
         </h1>
-        <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          The link may be old, or the page may have moved. These are the
-          places most people are looking for.
-        </p>
-        <ul className="mx-auto mt-8 grid max-w-md gap-2 text-left">
+        <NotFoundHelp />
+        <ul className="mx-auto mt-6 flex max-w-lg flex-wrap justify-center gap-2">
           {LINKS.map(({ href, label }) => (
             <li key={href}>
               <Link
                 href={href}
-                className="flex min-h-11 items-center justify-between rounded-xl border border-gray-200 px-4 text-sm font-medium text-gray-900 transition-colors duration-200 hover:border-gray-300 hover:bg-gray-50 dark:border-gray-800 dark:text-gray-100 dark:hover:border-gray-700 dark:hover:bg-white/[0.03]"
+                className="inline-flex min-h-11 items-center rounded-full border border-gray-200 px-4 text-sm font-medium text-gray-700 transition-colors hover:border-gray-400 hover:text-gray-900 dark:border-gray-800 dark:text-gray-300 dark:hover:border-gray-600 dark:hover:text-white"
               >
                 {label}
-                <ArrowRight className="h-4 w-4 text-gray-400" aria-hidden />
               </Link>
             </li>
           ))}

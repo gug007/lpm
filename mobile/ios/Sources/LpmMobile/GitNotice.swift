@@ -3,11 +3,15 @@ import SwiftUI
 /// A finished Git op's short confirmation — the desktop's "Pulled", "Pushed",
 /// "Fetched" and "Committed successfully" toasts. Every notice is distinct, so
 /// the same op finishing twice in a row shows again. A discard's notice carries
-/// the copy the Mac kept, and offers Undo while it's up.
+/// the copy the Mac kept, and offers Undo while it's up; a push's, what usually
+/// comes next.
 struct GitNotice: Equatable {
     let id = UUID()
     let text: String
     var discardedCopy: String? = nil
+    var next: GitNextStep? = nil
+
+    var hasButton: Bool { discardedCopy != nil || next != nil }
 }
 
 /// The project's current Git notice, at the top of the screen like the terminal
@@ -17,6 +21,7 @@ private struct GitNoticeBanner: ViewModifier {
     @Environment(AppModel.self) private var model
     let project: String
     let isActive: Bool
+    let onNext: (GitNextStep) -> Void
 
     private var notice: GitNotice? { isActive ? model.git.notice[project] : nil }
 
@@ -28,14 +33,19 @@ private struct GitNoticeBanner: ViewModifier {
                         Image(systemName: "checkmark.circle.fill")
                         Text(notice.text).lineLimit(1)
                         if let copy = notice.discardedCopy {
-                            undoButton(copy)
+                            button("Undo") { model.git.restoreDiscarded(project, id: copy) }
+                        } else if let next = notice.next {
+                            button(next.label) {
+                                model.git.dismissNotice(project)
+                                onNext(next)
+                            }
                         }
                     }
                     .font(.footnote)
                     .foregroundStyle(.white)
                     .padding(.leading, 14)
-                    .padding(.trailing, notice.discardedCopy == nil ? 14 : 5)
-                    .padding(.vertical, notice.discardedCopy == nil ? 8 : 5)
+                    .padding(.trailing, notice.hasButton ? 5 : 14)
+                    .padding(.vertical, notice.hasButton ? 5 : 8)
                     .background(.black.opacity(0.6), in: Capsule())
                     .overlay(Capsule().strokeBorder(.white.opacity(0.15)))
                     .environment(\.colorScheme, .dark)
@@ -43,18 +53,20 @@ private struct GitNoticeBanner: ViewModifier {
                     .padding(.top, 8)
                     .id(notice.id)
                     .transition(.move(edge: .top).combined(with: .opacity))
-                    .allowsHitTesting(notice.discardedCopy != nil)
+                    .allowsHitTesting(notice.hasButton)
                 }
             }
             .animation(.easeOut(duration: 0.2), value: notice)
     }
 
-    private func undoButton(_ copy: String) -> some View {
+    private func button(_ title: String, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.tap()
-            model.git.restoreDiscarded(project, id: copy)
+            action()
         } label: {
-            Text("Undo")
+            Text(title)
+                .lineLimit(1)
+                .fixedSize()
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 12)
@@ -66,7 +78,7 @@ private struct GitNoticeBanner: ViewModifier {
 }
 
 extension View {
-    func gitNotice(project: String, isActive: Bool) -> some View {
-        modifier(GitNoticeBanner(project: project, isActive: isActive))
+    func gitNotice(project: String, isActive: Bool, onNext: @escaping (GitNextStep) -> Void = { _ in }) -> some View {
+        modifier(GitNoticeBanner(project: project, isActive: isActive, onNext: onNext))
     }
 }

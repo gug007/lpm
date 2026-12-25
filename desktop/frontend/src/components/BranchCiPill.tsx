@@ -7,6 +7,7 @@ import { FOOTER_PILL_CLASS } from "./footerPill";
 interface BranchCiPillProps {
   projectName: string;
   projectPath: string;
+  active?: boolean;
   branch: string;
   commit: CommitChecksInfo;
   /** Local commits not pushed yet, which CI hasn't seen. */
@@ -17,7 +18,7 @@ const commits = (n: number) => (n === 1 ? "1 commit" : `${n} commits`);
 
 // CI for a branch with no open pull request, beside the branch button: the
 // checks on the commit it last pushed, with the same menu a PR's checks have.
-export function BranchCiPill({ projectName, projectPath, branch, commit, ahead }: BranchCiPillProps) {
+export function BranchCiPill({ projectName, projectPath, active = true, branch, commit, ahead }: BranchCiPillProps) {
   const markRerun = useBranchPr((s) => s.markRerun);
   const summary = summarizeChecks(commit.checks);
   if (!summary) return null;
@@ -37,6 +38,7 @@ export function BranchCiPill({ projectName, projectPath, branch, commit, ahead }
       githubUrl={`${commit.url}/checks`}
       fixPrompt={commit.fixPrompt}
       onRerun={(runIds) => markRerun(projectPath, runIds)}
+      active={active}
       className={`${FOOTER_PILL_CLASS} rounded-md ${unpushed ? "opacity-60 hover:opacity-100" : ""}`}
     >
       {checkStateIcon(summary.verdict)}

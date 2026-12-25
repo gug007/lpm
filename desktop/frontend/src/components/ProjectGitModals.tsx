@@ -1,13 +1,9 @@
-import { useState } from "react";
-import { toast } from "../notifications/toast";
-import { GitDiscardAll } from "../../bridge/commands";
-import { DISCARD_KEPT_TEXT, announceDiscard } from "../gitDiscardUndo";
 import { useGitStatus } from "../hooks/useGitStatus";
 import { CommitModal } from "./CommitModal";
+import { DiscardAllDialog } from "./DiscardAllDialog";
 import { MergeBranchDialog } from "./MergeBranchDialog";
 import { PRModal } from "./PRModal";
 import { SwitchBranchModal } from "./SwitchBranchModal";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { CommitHistoryModal } from "./history/CommitHistoryModal";
 
 export type GitModalKind = "commit" | "pr" | "switch" | "discard" | "merge" | "history";
@@ -28,22 +24,6 @@ export function ProjectGitModals({ target, onClose }: ProjectGitModalsProps) {
   const name = target?.name ?? "";
   const gitState = useGitStatus(path);
   const currentBranch = gitState.status?.branch ?? "";
-  const [discarding, setDiscarding] = useState(false);
-
-  const discardAll = async () => {
-    if (!path) return;
-    setDiscarding(true);
-    try {
-      const kept = await GitDiscardAll(path);
-      announceDiscard(path, kept, "Discarded all changes", gitState.refresh);
-      gitState.refresh();
-      onClose();
-    } catch (err) {
-      toast.error(`Discard failed: ${err}`);
-    } finally {
-      setDiscarding(false);
-    }
-  };
 
   return (
     <>
@@ -83,20 +63,11 @@ export function ProjectGitModals({ target, onClose }: ProjectGitModalsProps) {
         gitState={gitState}
         onClose={onClose}
       />
-      <ConfirmDialog
+      <DiscardAllDialog
         open={target?.kind === "discard"}
-        title="Discard all changes"
-        variant="destructive"
-        confirmLabel="Discard all"
-        disabled={discarding}
-        body={
-          <>
-            Reset the working tree to HEAD, discarding every uncommitted change
-            (staged, unstaged, and untracked). {DISCARD_KEPT_TEXT}
-          </>
-        }
-        onCancel={onClose}
-        onConfirm={discardAll}
+        projectPath={path}
+        onClose={onClose}
+        onChanged={gitState.refresh}
       />
     </>
   );

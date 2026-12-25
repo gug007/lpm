@@ -54,10 +54,50 @@ pub fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
                 "ok": true,
                 "commits": recent_commit_checks(root),
             }),
-            Ok((root, _)) => checks_reply(&project, root),
+            Ok((root, _)) => {
+                let mut reply = checks_reply(&project, root.clone());
+                if has_running(&reply) {
+                    let times = crate::ci_durations::known(&root).unwrap_or_else(|| {
+                        // Reading them takes a moment, so they follow in a
+                        // reply of their own.
+                        let _ = out.try_send(reply.to_string());
+                        crate::ci_durations::usual_check_times(root)
+                    });
+                    add_usual(&mut reply, &times);
+                }
+                reply
+            }
         };
         let _ = out.try_send(reply.to_string());
     });
+}
+
+fn check_lists(reply: &Value) -> impl Iterator<Item = &Value> {
+    ["/pr/checks", "/commit/checks"]
+        .into_iter()
+        .filter_map(|at| reply.pointer(at)?.as_array())
+        .flatten()
+}
+
+fn has_running(reply: &Value) -> bool {
+    check_lists(reply).any(|check| check["state"] == "pending")
+}
+
+/// Puts each check's usual time on it, as `usualSeconds`.
+fn add_usual(reply: &mut Value, times: &[crate::ci_durations::UsualTime]) {
+    for at in ["/pr/checks", "/commit/checks"] {
+        let Some(checks) = reply.pointer_mut(at).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for check in checks {
+            let usual = times.iter().find(|time| {
+                check["name"] == time.name.as_str() && check["workflow"] == time.workflow.as_str()
+            });
+            if let Some(usual) = usual {
+                check["usualSeconds"] = json!(usual.seconds);
+            }
+        }
+    }
 }
 
 fn checks_reply(project: &str, root: String) -> Value {
@@ -231,5 +271,36 @@ fn tell_phones(app: &AppHandle, watch: &MergeWatch) {
             &format!("{label} · {title}"),
             &body,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ci_durations::UsualTime;
+
+    #[test]
+    fn a_checks_reply_carries_what_each_usually_takes() {
+        let mut reply = json!({
+            "pr": { "checks": [
+                { "name": "test", "workflow": "CI", "state": "pending" },
+                { "name": "test", "workflow": "Nightly", "state": "pass" },
+            ] },
+            "commit": null,
+        });
+        assert!(has_running(&reply));
+        add_usual(
+            &mut reply,
+            &[UsualTime {
+                workflow: "CI".into(),
+                name: "test".into(),
+                seconds: 125,
+            }],
+        );
+        assert_eq!(reply["pr"]["checks"][0]["usualSeconds"], 125);
+        assert!(reply["pr"]["checks"][1].get("usualSeconds").is_none());
+        assert!(!has_running(
+            &json!({ "pr": null, "commit": { "checks": [{ "state": "pass" }] } })
+        ));
     }
 }

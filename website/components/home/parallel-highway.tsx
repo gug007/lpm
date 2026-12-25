@@ -1,19 +1,43 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MotionToggle } from "@/components/home/paired-devices-pause";
-import { HighwaySpeedup } from "@/components/home/parallel-highway-speedup";
+import { HighwaySlider } from "@/components/home/parallel-highway-slider";
+import {
+  DEFAULT_TASKS,
+  PARALLEL_TIME,
+  TASK_MINUTES,
+  taskTimes,
+} from "@/components/home/parallel-highway-tasks";
 import { HighwayTimeline } from "@/components/home/parallel-highway-timeline";
 import { useOnScreen } from "@/components/home/use-on-screen";
 
-// The idea behind duplicates, told as a road whose length is the clock: three
-// tasks one after another take an hour and a half, three lanes take half an
-// hour. The loop stands still off screen and when paused, and is not drawn
-// moving at all under reduced motion.
+// How long the finished race stays up after the slider last moved.
+const SETTLE_MS = 2500;
+
+// The idea behind duplicates, told as a road whose length is the clock: tasks
+// one after another take the sum of their times, a lane each takes the time of
+// one, and the slider sets how many there are. The loop stands still off
+// screen and when paused, shows how it ends while the slider is in use, and is
+// not drawn moving at all under reduced motion.
 export function ParallelHighway() {
   const figure = useRef<HTMLElement>(null);
   const { seen } = useOnScreen(figure);
   const [paused, setPaused] = useState(false);
+  const [tasks, setTasks] = useState(DEFAULT_TASKS);
+  const [settling, setSettling] = useState(false);
+  const { label, serial, saved } = taskTimes(tasks);
+
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settling, tasks]);
+
+  const changeTasks = (next: number) => {
+    setTasks(next);
+    setSettling(true);
+  };
 
   return (
     <section className="pb-16 sm:pb-20">
@@ -35,32 +59,35 @@ export function ParallelHighway() {
           </p>
         </header>
 
-        <figure ref={figure} data-hw-still={!seen || paused ? "" : undefined}>
+        <figure
+          ref={figure}
+          data-hw-still={!seen || paused ? "" : undefined}
+          data-hw-done={settling ? "" : undefined}
+          className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-800 dark:bg-white/[0.02]"
+        >
           <figcaption className="sr-only">
-            A timeline where the road is the clock. One agent at a time builds
-            the sign-in page, then fixes the cart bug, then does payments, and
-            is done at 1 hour 30 minutes. With lpm duplicates three agents
-            drive all three tasks at once in their own lanes and are done at
-            30 minutes, so you get back an hour.
+            A timeline where the road is the clock. One agent at a time gets
+            through {label} in {serial}. With lpm duplicates every task has an
+            agent and a lane of its own, they all drive at once and are done in{" "}
+            {PARALLEL_TIME}
+            {tasks > 1 ? `, so you get back ${saved}` : ""}.
           </figcaption>
-          <HighwayTimeline />
+          <HighwayTimeline tasks={tasks} />
+          <div className="mt-5 grid gap-x-12 gap-y-5 border-t border-gray-200 pt-5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)] md:items-center dark:border-gray-800">
+            <HighwaySlider tasks={tasks} onTasks={changeTasks} />
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-pretty text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+                Drag to add lanes above. Example: each task takes an agent about{" "}
+                {TASK_MINUTES} minutes.
+              </p>
+              <MotionToggle
+                paused={paused}
+                onToggle={() => setPaused((p) => !p)}
+                className="shrink-0 motion-reduce:hidden"
+              />
+            </div>
+          </div>
         </figure>
-
-        <div className="mt-5 flex items-center justify-center gap-4">
-          <p className="text-pretty text-center text-sm text-gray-700 sm:text-[15px] dark:text-gray-300">
-            <span className="font-semibold text-gray-900 dark:text-white">
-              Open more lanes, finish sooner.
-            </span>{" "}
-            Each agent drives its own copy, so three tasks take the time of one.
-          </p>
-          <MotionToggle
-            paused={paused}
-            onToggle={() => setPaused((p) => !p)}
-            className="shrink-0 motion-reduce:hidden"
-          />
-        </div>
-
-        <HighwaySpeedup className="mt-6" />
       </div>
     </section>
   );

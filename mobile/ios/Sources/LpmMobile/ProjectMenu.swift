@@ -205,17 +205,24 @@ struct ProjectRunControl: View {
         }
     }
 
+    private var snapshot: GitSnapshot? { model.git.snapshots[name] }
+
+    /// "Push 2", as the desktop's button names what it will do.
+    private func count(_ verb: String, _ commits: Int?) -> String {
+        commits.map { $0 > 0 ? "\(verb) \($0)" : verb } ?? verb
+    }
+
     /// The desktop's project Git submenu, adapted to mobile: sync ops that fire
     /// directly (disabled while in flight), then branch/PR navigation, then
     /// copy-branch and the destructive discard. Review Changes sits on the main
     /// menu, one level up.
     private var gitMenu: some View {
         Menu {
-            Button { model.git.pull(name) } label: { Label("Pull", systemImage: "arrow.down") }
+            Button { model.git.pull(name) } label: { Label(count("Pull", snapshot?.behind), systemImage: "arrow.down") }
                 .disabled(pulling)
             Button {
                 AppLock.shared.confirm("Push \(project.label)") { model.git.push(name) }
-            } label: { Label("Push", systemImage: "arrow.up") }
+            } label: { Label(count("Push", snapshot?.ahead), systemImage: "arrow.up") }
                 .disabled(pushing)
             Button { model.git.fetch(name) } label: { Label("Fetch", systemImage: "arrow.triangle.2.circlepath") }
                 .disabled(fetching)

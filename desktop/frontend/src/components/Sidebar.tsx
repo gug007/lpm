@@ -110,6 +110,7 @@ import { useSidebarResize } from "../hooks/useSidebarResize";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useSidebarProjectKeys } from "../hooks/useSidebarProjectKeys";
 import { useDuplicateRequests } from "../hooks/useDuplicateRequests";
+import { useGitRequests } from "../hooks/useGitRequests";
 import { ProjectContextMenu, type FollowingMenuState } from "./ProjectContextMenu";
 import { ProjectGitModals, type GitModalTarget } from "./ProjectGitModals";
 import { BulkDuplicateDialog, type BulkDuplicateOptions } from "./BulkDuplicateDialog";
@@ -827,6 +828,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     setBulkDuplicate({ name, mode });
   };
   useDuplicateRequests(openDuplicate);
+  useGitRequests(setGitModal);
   const { renameShortcut, duplicateShortcut, pinShortcut, deleteShortcut } = useSidebarProjectKeys({
     selected,
     menuTarget: contextMenu?.name ?? null,
@@ -1832,16 +1834,16 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       style={{ width: collapsed ? 0 : width, overflow: collapsed ? "hidden" : undefined }}
     >
       <div
-        className="app-drag flex h-11 shrink-0 items-center justify-end pr-[15px] pt-3 native-chrome:pt-[7px]"
+        className="app-drag flex h-11 shrink-0 items-center justify-end pr-[11px] pt-3 native-chrome:pt-[7px]"
         style={{ minWidth: width }}
       >
         {!isMac && <AppMenuButton onSettings={onSettings} onFeedback={onFeedback} />}
-        <div className={`flex items-center gap-1 ${collapsed ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
+        <div className={`flex items-center gap-0.5 ${collapsed ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
           <BoardToggleButton />
           <button
             onClick={() => onCollapsedChange(true)}
             style={{ "--app-draggable": "no-drag" } as React.CSSProperties}
-            className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             title={`Collapse sidebar (${chordLabel({ key: "b", meta: true })})`}
           >
             <SidebarIcon />
@@ -1884,11 +1886,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             {allSelected ? "Select none" : "Select all"}
           </button>
         ) : (
-          <div className="-mr-[5px] flex items-center gap-1">
+          <div className="-my-1 -mr-2 flex items-center gap-0.5">
             <SidebarRowLayoutButton />
             <button
               onClick={onAddProject}
-              className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&_svg]:h-3.5 [&_svg]:w-3.5"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&_svg]:h-4 [&_svg]:w-4"
               title="Add project"
             >
               <PlusIcon />

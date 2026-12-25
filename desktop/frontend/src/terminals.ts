@@ -60,6 +60,7 @@ export interface PersistedPaneNode {
   tabs?: PersistedTab[];
   activeTabIdx?: number;
   activeServiceName?: string;
+  holdsServices?: boolean;
   // split
   direction?: string;
   ratio?: number;

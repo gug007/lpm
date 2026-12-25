@@ -1,7 +1,7 @@
 import { GitRestoreDiscarded } from "../bridge/commands";
 import { toast } from "./notifications/toast";
 
-export const DISCARD_KEPT_TEXT = "lpm keeps a copy for 7 days: Undo it from the toast or from Git › History.";
+export const DISCARD_KEPT_TEXT = "You can undo this for 7 days, from the toast or Git › History.";
 
 const UNDO_TOAST_MS = 10_000;
 

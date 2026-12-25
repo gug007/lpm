@@ -63,6 +63,7 @@ mod tests {
                     state,
                     url: String::new(),
                     commit: None,
+                    ..Default::default()
                 })
                 .collect(),
             fix_prompt: None,

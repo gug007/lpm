@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { ComparisonMark } from "@/components/vs/comparison-mark";
 import type { CellValue } from "./comparison-cell";
 
 export function ComparisonPhoneCell({ value }: { value: CellValue }) {
@@ -9,15 +9,5 @@ export function ComparisonPhoneCell({ value }: { value: CellValue }) {
       </span>
     );
   }
-  return value ? (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-900 dark:text-white">
-      <Check aria-hidden="true" className="h-3.5 w-3.5" />
-      Yes
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-      <X aria-hidden="true" className="h-3.5 w-3.5" />
-      No
-    </span>
-  );
+  return <ComparisonMark value={value} showLabel />;
 }

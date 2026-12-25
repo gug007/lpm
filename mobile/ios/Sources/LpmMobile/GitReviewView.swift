@@ -24,6 +24,7 @@ struct GitReviewView: View {
     @State private var pins = HeaderPins()
     @State private var showCommit = false
     @State private var showPrSheet = false
+    @State private var showChecks = false
     @State private var asking: AskContext?
     @State private var commenting: ReviewCommentDraft?
     // The file whose Discard waits on the confirmation.
@@ -84,7 +85,12 @@ struct GitReviewView: View {
         }
         .navigationTitle("Changes")
         .navigationBarTitleDisplayMode(.inline)
-        .gitNotice(project: name, isActive: isVisible)
+        .gitNotice(project: name, isActive: isVisible) { step in
+            switch step {
+            case .checks: showChecks = true
+            case .createPr: showPrSheet = true
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 switch scope {
@@ -161,6 +167,10 @@ struct GitReviewView: View {
         }
         .sheet(isPresented: $showPrSheet) {
             GitPrSheet(project: project, onSpawnedTerminal: { openTerminal = $0 })
+                .environment(model)
+        }
+        .sheet(isPresented: $showChecks) {
+            GitChecksSheet(project: project, onSpawnedTerminal: { openTerminal = $0 })
                 .environment(model)
         }
         .confirmationDialog(

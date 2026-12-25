@@ -17,6 +17,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
@@ -53,6 +54,7 @@ fun GitReviewRoute(
     var asking by remember { mutableStateOf<AskContext?>(null) }
     var commenting by remember { mutableStateOf<ReviewCommentDraft?>(null) }
     var committing by remember { mutableStateOf(false) }
+    var checksOpen by remember { mutableStateOf(false) }
     val confirmRisky = LocalConfirmRisky.current
     var refreshing by remember { mutableStateOf(false) }
     var backgrounded by remember { mutableStateOf(false) }
@@ -113,6 +115,15 @@ fun GitReviewRoute(
             },
             createPullRequest = { onNavigate(GitPullRequestKey(key.project, key.session)) },
             undoDiscard = viewModel::restoreDiscarded,
+            nextStep = { step ->
+                viewModel.dismissNotice()
+                when (step) {
+                    GitNextStep.Checks -> checksOpen = true
+
+                    GitNextStep.CreatePr ->
+                        onNavigate(GitPullRequestKey(key.project, key.session))
+                }
+            },
             discardFile = { path ->
                 confirmRisky.confirm("Discard the changes to ${lastPathComponent(path)}") {
                     viewModel.discardFile(path)
@@ -181,6 +192,14 @@ fun GitReviewRoute(
         )
     }
 
+    if (checksOpen) {
+        slots.checks(
+            key.session,
+            key.project,
+            { onNavigate(TerminalKey(key.project, it.id, key.session)) },
+            { checksOpen = false }
+        )
+    }
     commenting?.let { draft ->
         ReviewCommentSheet(
             draft,

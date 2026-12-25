@@ -252,6 +252,7 @@ async function reifyTree(
       savedActive >= 0 ? savedActive : clampIdx(node.activeTabIdx, tabs.length);
     const pane = makePaneLeaf(nextId("pane"), tabs, activeTabIdx);
     if (node.activeServiceName) pane.activeServiceName = node.activeServiceName;
+    if (node.holdsServices) pane.holdsServices = true;
     return pane;
   }
   if (!node.a || !node.b) return null;
@@ -313,6 +314,7 @@ export function treeToPersisted(node: PaneNode): PersistedPaneNode {
       kind: "leaf",
       activeTabIdx: node.activeTabIdx,
       ...(node.activeServiceName ? { activeServiceName: node.activeServiceName } : {}),
+      ...(node.holdsServices ? { holdsServices: true } : {}),
       // Only terminal tabs persist; non-PTY tabs (browser webviews, files,
       // memory) are ephemeral and don't survive restart, only a reload
       // (pageTabs.ts).

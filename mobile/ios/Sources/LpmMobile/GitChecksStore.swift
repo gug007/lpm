@@ -11,6 +11,8 @@ final class GitChecksStore {
 
     /// A project with no entry is unknown or has nothing to show.
     var results: [String: GitChecks] = [:]
+    /// The projects the Mac has answered for, with checks or without.
+    private var answered: Set<String> = []
     var rerunning: Set<String> = []
     var rerunErrors: [String: String] = [:]
     var merging: Set<String> = []
@@ -35,6 +37,12 @@ final class GitChecksStore {
         return checks
     }
 
+    func stepAfterPush(_ project: String) -> GitNextStep? {
+        guard available else { return nil }
+        return .afterPush(checks: results[project], known: answered.contains(project),
+                          snapshot: model?.git.snapshots[project])
+    }
+
     func load(_ project: String) {
         guard available else { return }
         client?.requestGitChecks(project: project)
@@ -43,6 +51,7 @@ final class GitChecksStore {
     func apply(_ project: String, checks: GitChecks?, error: String?) {
         // A failed read keeps what was shown; nothing to show clears it.
         guard error == nil else { return }
+        answered.insert(project)
         results[project] = checks
         if let checks { loops[project] = checks.fixLoop }
     }

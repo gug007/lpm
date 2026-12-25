@@ -31,5 +31,15 @@ class GitSlots(
         project: String,
         url: String,
         onSpawnedTerminal: (TerminalInfo) -> Unit
+    ) -> Unit = { _, _, _, _ -> },
+    /**
+     * The branch's CI sheet (`:feature:projects`), from a push's notice.
+     * `onSpawnedTerminal` opens the tab a fix started.
+     */
+    val checks: @Composable (
+        session: SessionKey,
+        project: String,
+        onSpawnedTerminal: (TerminalInfo) -> Unit,
+        onDismiss: () -> Unit
     ) -> Unit = { _, _, _, _ -> }
 )

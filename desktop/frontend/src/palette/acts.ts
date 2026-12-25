@@ -1,12 +1,15 @@
 import type { AgentSessionSummary } from "../agentSessions";
 import { showBoard } from "../boardChat";
 import { checkForUpdates } from "../checkForUpdates";
+import { pullBranch } from "../gitPull";
+import { pullAndPush, pushBranch } from "../gitPushErrors";
 import { revealSettingsRow } from "../components/settings/revealSettingsRow";
 import { revealTerminal } from "../revealTerminal";
 import { showService } from "../showService";
 import { useAppStore, type ProjectDetailTarget, type SettingsTab, type View } from "../store/app";
 import { useCommandsOpen } from "../store/commandsOpen";
 import { useDuplicateRequest } from "../store/duplicateRequest";
+import { useGitRequest } from "../store/gitRequest";
 import { seedLaunchpad } from "../store/launchpadSeed";
 import { usePalette } from "../store/palette";
 import { useTabShares } from "../store/tabShares";
@@ -15,6 +18,7 @@ import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import type { ActionActs } from "./sources/actions";
 import type { ChatActs } from "./sources/chats";
 import type { CommandActs } from "./sources/commands";
+import type { GitActs } from "./sources/git";
 import type { ProjectActs } from "./sources/projects";
 import type { ServiceActs } from "./sources/services";
 import type { SettingActs } from "./sources/settings";
@@ -58,6 +62,14 @@ export const serviceActs: ServiceActs = {
 
 export const actionActs: ActionActs = {
   run: (project, action) => app().triggerRemoteAction(project, action),
+};
+
+export const gitActs: GitActs = {
+  commit: ({ name, root }) => useGitRequest.getState().ask({ name, path: root, kind: "commit" }),
+  switchBranch: ({ name, root }) => useGitRequest.getState().ask({ name, path: root, kind: "switch" }),
+  push: ({ label, root }, { branch, ahead }) => void pushBranch(root, label, branch, ahead),
+  pull: ({ label, root }, { branch, behind }) => void pullBranch(root, label, branch, behind),
+  sync: ({ root }, { branch }) => void pullAndPush(root, branch),
 };
 
 export const skillActs: SkillActs = {

@@ -1,14 +1,14 @@
 import type { DesktopOs } from "@/lib/downloads";
-import { KEYCAP, REFERENCE_LIST } from "./reference-styles";
+import { KeyCombo } from "./key-combo";
+import { REFERENCE_LIST } from "./reference-styles";
 
-type Shown = { label: string; description: string; keys: string };
-export type ShortcutEntry = { id: string } & Record<DesktopOs, Shown | null>;
+export type Shortcut = { id: string; label: string; description: string; keys: string };
+export type ShortcutEntry = { id: string } & Record<DesktopOs, Omit<Shortcut, "id"> | null>;
 
-export function ShortcutRows({ entries, os }: { entries: ShortcutEntry[]; os: DesktopOs }) {
-  const shown = entries.flatMap((entry) => (entry[os] ? [{ id: entry.id, ...entry[os] }] : []));
+export function ShortcutRows({ shortcuts }: { shortcuts: Shortcut[] }) {
   return (
     <ul className={REFERENCE_LIST}>
-      {shown.map(({ id, label, description, keys }) => (
+      {shortcuts.map(({ id, label, description, keys }) => (
         <li key={id} className="flex items-start justify-between gap-4 px-4 py-2.5">
           <span className="min-w-0">
             <span className="block font-medium text-gray-900 dark:text-gray-100">{label}</span>
@@ -16,7 +16,9 @@ export function ShortcutRows({ entries, os }: { entries: ShortcutEntry[]; os: De
               {description}
             </span>
           </span>
-          <kbd className={`${KEYCAP} mt-0.5 shrink-0 whitespace-nowrap`}>{keys}</kbd>
+          <span className="mt-0.5 max-w-[55%] shrink-0">
+            <KeyCombo keys={keys} />
+          </span>
         </li>
       ))}
     </ul>

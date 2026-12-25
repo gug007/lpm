@@ -41,7 +41,7 @@ export function StatusLineSegmentLabelField({
           className={`h-9 min-w-0 flex-1 rounded-lg border bg-[var(--bg-primary)] px-2.5 text-[12px] text-[var(--text-primary)] outline-none transition-colors focus:ring-1 ${
             error
               ? "border-[var(--accent-red)] focus:ring-[var(--accent-red)]/30"
-              : "border-[var(--border)] focus:border-[var(--accent-green)] focus:ring-[var(--accent-green)]/20"
+              : "border-[var(--border)] focus:border-[var(--accent-blue)] focus:ring-[var(--accent-blue)]/20"
           }`}
         />
         <button
