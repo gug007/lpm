@@ -4,7 +4,7 @@ import { useDelivering } from "../components/terminal/deliveries";
 import { runsAsShell } from "../composerShell";
 import { Kept } from "./kept";
 import type { ConversationList } from "./list";
-import { isCommand, newestSettled, onPromptSent, settlePending, type PendingPrompt } from "./pending";
+import { isCommand, newestSettled, onPromptReturned, onPromptSent, settlePending, type PendingPrompt } from "./pending";
 import { useCommandPanel, type PanelAgent } from "./useCommandPanel";
 
 // How long a prompt may take to show up once the agent isn't at work, as on
@@ -66,6 +66,17 @@ export function usePendingPrompts(
         ]);
       }),
     [terminalId, provider],
+  );
+
+  useEffect(
+    () =>
+      onPromptReturned(terminalId, ({ text }) =>
+        setPending((was) => {
+          const at = was.findLastIndex((prompt) => !prompt.failed && prompt.text === text);
+          return was.filter((_, i) => i !== at);
+        }),
+      ),
+    [terminalId],
   );
 
   useEffect(

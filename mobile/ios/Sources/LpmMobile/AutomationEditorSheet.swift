@@ -227,9 +227,7 @@ struct AutomationEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Automation" : "New Automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { cancel() }
-                }
+                UnsavedCancel(unsaved: unsaved, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.jobMutationInFlight {
                         ProgressView()
@@ -750,10 +748,6 @@ struct AutomationEditorSheet: View {
     }
 
     // MARK: lifecycle
-
-    private func cancel() {
-        if unsaved, !model.jobMutationInFlight { discarding = true } else { dismiss() }
-    }
 
     private func seedIfReady() {
         guard !seeded else { return }

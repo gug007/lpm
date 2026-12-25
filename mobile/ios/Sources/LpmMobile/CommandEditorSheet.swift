@@ -136,9 +136,7 @@ struct CommandEditorSheet: View {
             .navigationTitle(isNew ? "New skill" : "Edit skill")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { cancel() }
-                }
+                UnsavedCancel(unsaved: unsaved, busy: saving, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving {
                         ProgressView()
@@ -168,10 +166,6 @@ struct CommandEditorSheet: View {
                 }
             }
         }
-    }
-
-    private func cancel() {
-        if unsaved, !saving { discarding = true } else { dismiss() }
     }
 
     private func save() {

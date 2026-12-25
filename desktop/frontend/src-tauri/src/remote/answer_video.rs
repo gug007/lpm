@@ -20,7 +20,7 @@ pub(super) fn handle(
     v: &Value,
 ) {
     let id = str_arg(v, "id").to_string();
-    let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+    let session = hub.agent_session(&id);
     let (app, out, device) = (app.clone(), out.clone(), device.to_string());
     let (t, v) = (t.to_string(), v.clone());
     std::thread::spawn(move || {

@@ -15,12 +15,12 @@ fn finds_the_folder_the_run_names_and_no_other() {
     }
     let output = r#"{"text":"/Movies/explaincast/coupon-two/page.html and /_takes"}"#;
     assert_eq!(
-        folder(videos.path(), output, before),
+        folder(videos.path(), || output, before),
         Some(videos.path().join("coupon-two"))
     );
-    assert_eq!(folder(videos.path(), "nothing yet", before), None);
+    assert_eq!(folder(videos.path(), || "nothing yet", before), None);
     let later = SystemTime::now() + Duration::from_secs(60);
-    assert_eq!(folder(videos.path(), output, later), None);
+    assert_eq!(folder(videos.path(), || output, later), None);
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn shows_a_picture_from_halfway_through() {
     for name in ["00-stage.jpg", "02-off.jpg", "01-typed.jpg", "notes.txt"] {
         write(dir.path(), &format!("frames/{name}"), "x");
     }
-    let middle = dir.path().join("frames/01-typed.jpg");
+    let middle = dir.path().join("frames").join("01-typed.jpg");
     assert_eq!(
         still(dir.path()),
         Some(middle.to_string_lossy().into_owned())

@@ -14,6 +14,7 @@
 
 use crate::ptymodes::Modes;
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 use std::sync::{Mutex, MutexGuard};
 
 const RING_CAP: usize = 512 * 1024; // output kept, so a viewer that dropped can resume
@@ -30,9 +31,25 @@ pub struct Ring {
     /// which also moves when offsets are retired without anything held being
     /// lost — see `invalidate`.
     truncated: bool,
-    /// Followed over every byte ever pushed, not just those still held, so a
-    /// replay can restore what scrolled out of it.
+    /// As the bytes no longer held left them, so a replay can restore what
+    /// scrolled out of it.
     modes: Modes,
+}
+
+/// `held[range]` to replay onto a cleared screen, without the line it starts
+/// part-way through if `partial`. Led by the modes in force where that text
+/// starts, `before` being those where `held` does. Not the ones in force now: a
+/// full-screen program started since would get the shell's output on its own
+/// screen, and take it along when it quits.
+pub fn replay(held: &VecDeque<u8>, range: Range<usize>, partial: bool, before: &Modes) -> String {
+    let cut = held
+        .range(range.clone())
+        .position(|&b| partial && b == b'\n')
+        .map_or(range.start, |line| range.start + line + 1);
+    let mut modes = before.clone();
+    modes.feed(held.range(..cut));
+    let tail: Vec<u8> = held.range(cut..range.end).copied().collect();
+    format!("{}{}", modes.prelude(), String::from_utf8_lossy(&tail))
 }
 
 impl Ring {
@@ -72,11 +89,10 @@ impl Ring {
 
     /// `push` for raw output, which a read can cut part-way through a character.
     pub fn push_bytes(&mut self, bytes: &[u8]) -> u64 {
-        self.modes.feed(bytes);
         self.buf.extend(bytes);
         let over = self.buf.len().saturating_sub(RING_CAP);
         if over > 0 {
-            self.buf.drain(..over);
+            self.modes.feed(self.buf.drain(..over));
             self.base += over as u64;
             self.truncated = true;
         }
@@ -103,14 +119,8 @@ impl Ring {
         let end = (upto.saturating_sub(self.base) as usize).min(self.buf.len());
         let start = (floor.saturating_sub(self.base) as usize).min(end);
         let skip = end.saturating_sub(cap).max(start);
-        let bytes: Vec<u8> = self.buf.range(skip..end).copied().collect();
-        let s = String::from_utf8_lossy(&bytes).into_owned();
         let partial = skip > start || (start == 0 && self.truncated);
-        let tail = match (partial, s.find('\n')) {
-            (true, Some(i)) => &s[i + 1..],
-            _ => &s,
-        };
-        format!("{}{tail}", self.modes.prelude())
+        replay(&self.buf, skip..end, partial, &self.modes)
     }
 
     /// The output missed since stream offset `from`, with the offset it ends at.
@@ -143,7 +153,7 @@ impl Ring {
     /// first line off every seed for the rest of the terminal's life.
     pub fn invalidate(&mut self) {
         self.base = self.total() + 1;
-        self.buf.clear();
+        self.modes.feed(self.buf.drain(..));
         self.truncated = false;
     }
 }
@@ -391,5 +401,27 @@ mod tests {
         );
         assert!(data.ends_with("last frame"));
         assert_eq!(off, ring.total());
+    }
+
+    #[test]
+    fn a_seed_leaves_what_came_before_a_full_screen_program_on_the_normal_screen() {
+        let mut ring = Ring::default();
+        let shell = "$ make\nbuilt\n$ vim\n";
+        ring.push(shell);
+        ring.push("\x1b[?1049h\x1b[?1000hframe");
+        assert_eq!(
+            ring.seed(0).0,
+            format!("{shell}\x1b[?1049h\x1b[?1000hframe")
+        );
+    }
+
+    // What a program turned on before a gap is still on after it.
+    #[test]
+    fn a_gap_keeps_the_modes_set_before_it() {
+        let mut ring = Ring::default();
+        ring.push("\x1b[?2004h");
+        ring.invalidate();
+        ring.push("after");
+        assert_eq!(ring.seed(0).0, "\x1b[?2004hafter");
     }
 }

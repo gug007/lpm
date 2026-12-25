@@ -74,13 +74,13 @@ mod dialog;
 mod dictation;
 mod drafts;
 mod duplicate;
+mod env_secrets;
 mod file_write;
 mod generate;
 mod git_pictures;
 mod icon_count;
 mod issue_start;
 mod issues;
-mod env_secrets;
 mod last_turn;
 mod listener;
 mod live;
@@ -118,8 +118,8 @@ pub(crate) mod tabs;
 mod talk;
 pub(crate) mod tell_when;
 mod todos;
-mod withdraw;
 mod undo_turn;
+mod withdraw;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sandbox_asks, sees_screens};
@@ -453,6 +453,8 @@ struct Ring {
     buf: VecDeque<u8>,
     base: u64,
     modes: crate::ptymodes::Modes,
+    /// The modes as the bytes no longer held left them.
+    modes_before: crate::ptymodes::Modes,
     screen: screen::Screen,
 }
 
@@ -851,14 +853,9 @@ impl RemoteHub {
             return (String::new(), 0);
         };
         let skip = r.buf.len().saturating_sub(SEED_CAP);
-        let bytes: Vec<u8> = r.buf.iter().skip(skip).copied().collect();
-        let s = String::from_utf8_lossy(&bytes).into_owned();
         let partial = skip > 0 || r.base > 0;
-        let text = match (partial, s.find('\n')) {
-            (true, Some(i)) => &s[i + 1..],
-            _ => &s,
-        };
-        (format!("{}{text}", r.modes.prelude()), r.total())
+        let text = crate::ptyring::replay(&r.buf, skip..r.buf.len(), partial, &r.modes_before);
+        (text, r.total())
     }
 
     /// Append a chunk of a terminal's output, drawn on a screen of `size`,
@@ -873,7 +870,7 @@ impl RemoteHub {
         ring.buf.extend(text.as_bytes());
         let over = ring.buf.len().saturating_sub(RING_CAP);
         if over > 0 {
-            ring.buf.drain(..over);
+            ring.modes_before.feed(ring.buf.drain(..over));
             ring.base += over as u64;
         }
         ring.total()
@@ -1038,7 +1035,11 @@ impl RemoteHub {
             for c in clients.values() {
                 if c.subs.lock().unwrap().contains(id) {
                     // The ring goes with the exit, so what an away phone missed goes first.
-                    if let Some(frame) = c.away.take(id).and_then(|from| away::missed(self, id, from)) {
+                    if let Some(frame) = c
+                        .away
+                        .take(id)
+                        .and_then(|from| away::missed(self, id, from))
+                    {
                         let _ = c.tx.try_send(frame);
                     }
                     let _ = c.tx.try_send(payload.clone());
@@ -1080,7 +1081,11 @@ pub(crate) fn farewell(hub: &RemoteHub, reason: &str) {
     if reason == "quit" {
         hub.inner.quitting.store(true, Ordering::SeqCst);
     }
-    let wait = if reason == "off" { Duration::ZERO } else { WITHDRAW_WAIT };
+    let wait = if reason == "off" {
+        Duration::ZERO
+    } else {
+        WITHDRAW_WAIT
+    };
     withdraw::send_now(hub, wait, reason != "sleep");
     let enabled = hub.inner.enabled.load(Ordering::Relaxed);
     // A relayed phone came in over a peer link, so turning this machine's own
@@ -4050,8 +4055,7 @@ fn handle_msg(
                 .and_then(|parts| config::project_root(&project).map(|(cwd, _)| (cwd, parts)));
             match root {
                 Ok((cwd, parts)) => {
-                    let r =
-                        crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks);
+                    let r = crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks);
                     send(ws, commit_reply(&project, r))?;
                 }
                 Err(e) => send(
@@ -4626,7 +4630,12 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "serviceLogsWatch" {
-                let stop = crate::remote_service_logs::start(project, pane_index, out.clone(), away.clone());
+                let stop = crate::remote_service_logs::start(
+                    project,
+                    pane_index,
+                    out.clone(),
+                    away.clone(),
+                );
                 watches.insert(
                     key,
                     RemoteWatch {
@@ -5183,9 +5192,7 @@ fn handle_msg(
             env_secrets::handle(out, t, &v)
         }
         "gitScanSecrets" | "gitFileParts" | "gitBranchFiles" | "gitBranchDiffs"
-        | "gitPrDiscussion" => {
-            review::handle(out, t, &v)
-        }
+        | "gitPrDiscussion" => review::handle(out, t, &v),
         "gitIssues" | "gitIssue" => issues::handle(out, t, &v),
         "mergedCopies" => merged_copies::handle(hub, app, out, &v),
         "startFromIssue" => issue_start::handle(hub, app, out, &v),
@@ -5211,7 +5218,7 @@ fn handle_msg(
         "writeFile" => file_write::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
-            let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+            let session = hub.agent_session(&id);
             crate::remote_answers::handle(out, &v, session)
         }
         // The conversation behind a terminal's Conversation view, kept in `watches`
@@ -5509,8 +5516,7 @@ pub(crate) fn persist_sidebar_layout(order: Vec<Value>, wrap: Value) -> Result<(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let project_order =
-        crate::projectorder::of_layout(&order, &groups, &config::project_order());
+    let project_order = crate::projectorder::of_layout(&order, &groups, &config::project_order());
     crate::commands_real::save_groups(wrap)?;
     config::merge_settings(json!({ "sidebarOrder": order, "projectOrder": project_order }))?;
     Ok(())
@@ -6307,7 +6313,10 @@ fn send_alert_pushes(
         })
         .collect();
     for dev in recipients {
-        for (job, _) in prepared.iter().filter(|(j, _)| dev.wants_in(project, &j.value)) {
+        for (job, _) in prepared
+            .iter()
+            .filter(|(j, _)| dev.wants_in(project, &j.value))
+        {
             hub.inner.withdrawals.alerted(project, &job.key, &dev.id);
         }
     }
@@ -7754,7 +7763,10 @@ mod tests {
         c.send(Message::text(frame.to_string())).unwrap();
         let reply = c.read().expect("no reply frame");
         let first = server.join().unwrap();
-        (first, serde_json::from_str(reply.to_text().unwrap()).unwrap())
+        (
+            first,
+            serde_json::from_str(reply.to_text().unwrap()).unwrap(),
+        )
     }
 
     // Answering from a notification opens a connection while the app is away: were
@@ -8676,6 +8688,31 @@ mod tests {
         );
     }
 
+    // The phone clears its screen before a seed. Put on the alternate screen, what
+    // the shell printed before the program started is gone once the program quits.
+    #[test]
+    fn a_seed_leaves_what_came_before_a_full_screen_program_on_the_normal_screen() {
+        let hub = RemoteHub::default();
+        let shell = "$ make\nbuilt\n$ vim\n";
+        hub.ring_push("t1", shell, (80, 24));
+        hub.ring_push("t1", "\x1b[?1049h\x1b[?1000hframe", (80, 24));
+        assert_eq!(
+            hub.ring_seed("t1").0,
+            format!("{shell}\x1b[?1049h\x1b[?1000hframe")
+        );
+    }
+
+    #[test]
+    fn a_seed_keeps_a_programs_last_frames_off_the_normal_screen() {
+        let hub = RemoteHub::default();
+        hub.ring_push("t1", "\x1b[?1049h", (80, 24));
+        hub.ring_push("t1", &"frame\n".repeat(RING_CAP / 6 + 1), (80, 24));
+        hub.ring_push("t1", "\x1b[?1049l$ ", (80, 24));
+        let (data, _) = hub.ring_seed("t1");
+        assert!(data.starts_with("\x1b[?1049hframe\n"), "{:?}", &data[..20]);
+        assert!(data.ends_with("frame\n\x1b[?1049l$ "));
+    }
+
     #[test]
     fn a_seed_keeps_the_modes_an_agent_turned_on_long_ago() {
         let hub = RemoteHub::default();
@@ -8887,7 +8924,6 @@ mod tests {
             alert_ids,
             vec!["opted".to_string(), "automation".to_string()]
         );
-
     }
 
     #[test]
@@ -9403,7 +9439,10 @@ mod tests {
         ))
         .unwrap();
         assert!(v.get("waiting").is_none(), "a phone that shows no count");
-        assert_eq!((&done["waiting"], &done["waitingAt"]), (&json!(2), &json!(5)));
+        assert_eq!(
+            (&done["waiting"], &done["waitingAt"]),
+            (&json!(2), &json!(5))
+        );
         assert_eq!(done["summary"], "Ship it?");
         assert_eq!(done["changes"]["added"], 9);
         assert_eq!(

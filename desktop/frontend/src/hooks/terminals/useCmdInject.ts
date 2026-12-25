@@ -1,7 +1,7 @@
 import { useRef, useCallback, type RefObject } from "react";
 import { TerminalSignIn } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
-import { noteAgentStarting, noteAgentTyped } from "../../agentStarting";
+import { noteAgentGone, noteAgentStarting, noteAgentTyped } from "../../agentStarting";
 import { interactivePaneOutputAt, pasteIntoTerminal } from "../../components/InteractivePane";
 import { detectAICLI } from "../../slashCommands";
 import { sendTerminalInput } from "../../terminal-io";
@@ -34,8 +34,8 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   // tear down in-flight injections — otherwise the pty-output subscription would
   // outlive the component and fire into a dead session. `settled`: output the
   // pane already drew counts toward the quiet, as a shell sitting at its prompt
-  // won't draw again to say so.
-  const runWhenIdle = useCallback((id: string, action: () => void, settled = false) => {
+  // won't draw again to say so. `onCancel`: torn down before `action` ran.
+  const runWhenIdle = useCallback((id: string, action: () => void, settled = false, onCancel?: () => void) => {
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     let fired = false;
@@ -54,7 +54,11 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
       if (idleTimer) clearTimeout(idleTimer);
       if (fallbackTimer) clearTimeout(fallbackTimer);
       unsubscribe();
-      pendingInjectCleanups.current.delete(cleanup);
+      pendingInjectCleanups.current.delete(cancel);
+    };
+    const cancel = () => {
+      cleanup();
+      onCancel?.();
     };
 
     // An lpm too old to say, as on another machine, has its terminals typed into
@@ -86,12 +90,13 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
       idleTimer = setTimeout(fire, Math.max(0, PROMPT_IDLE_MS - (performance.now() - drewAt)));
     }
     fallbackTimer = setTimeout(fire, PROMPT_MAX_WAIT_MS);
-    pendingInjectCleanups.current.add(cleanup);
+    pendingInjectCleanups.current.add(cancel);
   }, []);
 
-  // Type `text` + newline once the shell prompt settles, then run `onSent`.
+  // Type `text` + newline once the shell prompt settles, then run `onSent`, or
+  // `onCancel` when it never will be.
   const scheduleInputInject = useCallback(
-    (id: string, text: string, onSent?: () => void) => {
+    (id: string, text: string, onSent?: () => void, onCancel?: () => void) => {
       runWhenIdle(
         id,
         () => {
@@ -99,6 +104,7 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
           onSent?.();
         },
         true,
+        onCancel,
       );
     },
     [runWhenIdle],
@@ -149,10 +155,15 @@ export function useCmdInject({ submitPromptRef }: UseCmdInjectProps) {
   const scheduleCmdInject = useCallback(
     (id: string, cmd: string, prompt?: string | string[]) => {
       noteAgentStarting(id, cmd);
-      scheduleInputInject(id, cmd, () => {
-        noteAgentTyped(id);
-        scheduleSeedInject(id, prompt, cmd);
-      });
+      scheduleInputInject(
+        id,
+        cmd,
+        () => {
+          noteAgentTyped(id);
+          scheduleSeedInject(id, prompt, cmd);
+        },
+        () => noteAgentGone(id),
+      );
     },
     [scheduleInputInject, scheduleSeedInject],
   );

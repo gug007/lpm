@@ -5,13 +5,13 @@ import { SURFACE } from "../conversationScope";
 // it is, and what can be done with it.
 export function AnswerVideoTile({
   mark,
-  markClassName = "",
+  markClassName,
   title,
   children,
   actions,
 }: {
   mark: ReactNode;
-  markClassName?: string;
+  markClassName: string;
   title: string;
   /** Under the title. */
   children: ReactNode;

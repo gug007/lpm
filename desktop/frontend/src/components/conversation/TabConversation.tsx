@@ -23,6 +23,7 @@ interface TabConversationProps {
   session: AgentSessionRef;
   /** What brings the tab's agent back: its resume command, else the one it opened with. */
   launchCmd: string | undefined;
+  startCmd: string | undefined;
   /** A Claude fork that saved nothing yet: the session it branched from. */
   forkedFrom?: string;
   status: PaneAgentStatus | null;
@@ -63,6 +64,7 @@ export function TabConversation({
   sshRoot,
   session,
   launchCmd,
+  startCmd,
   forkedFrom,
   status,
   visible,
@@ -81,8 +83,8 @@ export function TabConversation({
 }: TabConversationProps) {
   // Read when used, so a pane drawn again with new callbacks or a retitled tab
   // doesn't draw every answer again.
-  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd });
-  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd };
+  const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd });
+  latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd };
   const canOpenChats = !!onOpenChat;
   const movable = !!onSwitchAccount && session.provider === "claude";
   // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.
@@ -98,8 +100,8 @@ export function TabConversation({
         label: () => latest.current.label,
         session: () => latest.current.session,
         agentAway: () => {
-          const { session, launchCmd } = latest.current;
-          return heldFromAgent({ projectName, terminalId, provider: session.provider, launchCmd });
+          const { session, launchCmd, startCmd } = latest.current;
+          return heldFromAgent({ projectName, terminalId, provider: session.provider, launchCmd, startCmd });
         },
       }),
       reviewChanges: () => latest.current.onReviewChanges(latest.current.paneId),

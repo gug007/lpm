@@ -105,19 +105,16 @@ fn read_end(path: &Path) -> Option<String> {
     })
 }
 
-/// A printed line as a terminal would leave it: without the escapes that color
-/// it, and one a progress bar redraws as what it was redrawn to.
-pub(crate) fn as_shown(line: &str) -> String {
-    let line = line.trim_end_matches('\r');
-    let drawn = line.rsplit('\r').next().unwrap_or_default();
-    crate::action_exec::strip_ansi_keeping(drawn, |c| c == '\t' || !c.is_control())
-}
-
 /// The last lines with something on them, as a terminal would leave them.
 fn last_lines(text: &str) -> Vec<String> {
     let lines: Vec<String> = text
         .lines()
-        .map(|line| as_shown(line).replace('\t', "  ").trim_end().to_string())
+        .map(|line| {
+            crate::action_exec::as_shown(line)
+                .replace('\t', "  ")
+                .trim_end()
+                .to_string()
+        })
         .filter(|line| !line.trim().is_empty())
         .collect();
     lines[lines.len().saturating_sub(LINES)..]

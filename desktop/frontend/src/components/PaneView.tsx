@@ -1170,6 +1170,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       sshRoot={sshRoot}
                       session={composerSession}
                       launchCmd={t.resumeCmd ?? t.startCmd}
+                      startCmd={t.startCmd}
                       forkedFrom={forkedFromOf(t.startCmd, composerSession.sessionId)}
                       status={composerStatus}
                       visible={visible}

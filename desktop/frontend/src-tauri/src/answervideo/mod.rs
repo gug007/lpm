@@ -68,7 +68,7 @@ pub(crate) fn start(
             .ok_or(NOT_THERE)?;
     let kept = Kept {
         id: uuid::Uuid::new_v4().to_string(),
-        session: store::key(session),
+        session: session.key(),
         project: project.to_string(),
         item: item.to_string(),
         depth: Depth::of(depth),

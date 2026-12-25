@@ -422,7 +422,7 @@ mod tests {
         );
         assert_eq!(
             build_command("/srv/app", "", &env, "npm run api & npm run web", None),
-            "cd '/srv/app' && export PORT='3000' && { npm run api & npm run web; }"
+            "cd '/srv/app' && export PORT='3000' && eval 'npm run api & npm run web'"
         );
     }
 

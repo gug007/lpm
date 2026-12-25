@@ -44,6 +44,30 @@ describe("the new MCP servers of a project", () => {
   });
 });
 
+describe("paragraphs beside a gutter", () => {
+  it("stay apart where a lone gutter is between them", () => {
+    const dialog = read([
+      "─".repeat(80),
+      "  Claude wants to use Calculator",
+      "",
+      "   │ Add up the invoices from March, and write the total down where the report",
+      "   │ expects it.",
+      "   │",
+      "   │ Then close the window.",
+      "",
+      "   ❯ Deny, and tell Claude what to do differently (esc)",
+      "     Allow for this session (1 app)",
+      "",
+      "  Enter to confirm · Esc to cancel",
+    ]);
+    expect(dialog.question).toBe("Claude wants to use Calculator");
+    expect(dialog.details).toEqual([
+      "Add up the invoices from March, and write the total down where the report expects it.",
+      "Then close the window.",
+    ]);
+  });
+});
+
 describe("auto mode", () => {
   it("puts the keys of its notice as answers, and all it says", () => {
     const dialog = read(CLAUDE_AUTO_MODE_NOTICE);

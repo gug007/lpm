@@ -89,10 +89,6 @@ pub(crate) fn changes() -> u64 {
     CHANGES.load(Ordering::Relaxed)
 }
 
-pub(crate) fn session_key(session: &AgentSession) -> String {
-    format!("{}/{}", session.provider, session.session_id)
-}
-
 pub(crate) fn next_id(now: i64) -> String {
     let now = u64::try_from(now).unwrap_or(0);
     let mut last = NEXT_ID.load(Ordering::Relaxed);
@@ -227,7 +223,7 @@ pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
     let Some(session) = session else {
         return;
     };
-    let key = session_key(session);
+    let key = session.key();
     let mut turns: Vec<Record> = read(|records| {
         records
             .iter()

@@ -35,7 +35,7 @@ export interface SyncDone {
 // Presence check so an app shell built before these commands existed still loads
 // this UI, and gets a hidden menu item rather than a crash.
 const bridge = commands as unknown as Partial<{
-  SyncProjectStart(slug: string, sourceRoot: string, remoteName: string): Promise<string>;
+  SyncProjectStart(id: string, slug: string, sourceRoot: string, remoteName: string): Promise<void>;
   SyncProjectCancel(id: string): Promise<void>;
 }>;
 
@@ -45,14 +45,15 @@ export function syncSupported(): boolean {
   return typeof bridge.SyncProjectStart === "function";
 }
 
-/// Returns the run id that `sync-progress` and `sync-done` events carry.
+/// The run's `sync-progress` and `sync-done` events carry `id`.
 export async function syncProjectStart(
+  id: string,
   slug: string,
   sourceRoot: string,
   remoteName: string,
-): Promise<string> {
+): Promise<void> {
   if (!bridge.SyncProjectStart) throw new Error(UNSUPPORTED);
-  return bridge.SyncProjectStart(slug, sourceRoot, remoteName);
+  await bridge.SyncProjectStart(id, slug, sourceRoot, remoteName);
 }
 
 export async function syncProjectCancel(id: string): Promise<void> {

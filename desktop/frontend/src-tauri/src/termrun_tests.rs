@@ -61,6 +61,15 @@ fn each_command_is_told_from_the_next() {
 }
 
 #[test]
+fn an_agent_beside_a_background_command_is_still_an_agent() {
+    for cmd in ["npm run dev & claude", "codex & npm run dev"] {
+        let line = format!("cd '/srv/web' && {}", crate::shellgroup::grouped(cmd));
+        assert!(is_agent_line(&line), "{line}");
+    }
+    assert!(!is_agent_line("eval 'npm run api & npm run web'"));
+}
+
+#[test]
 fn an_agent_is_no_command() {
     let mut t = Tracked::default();
     assert_eq!(t.mark(&start("IS_SANDBOX=1 claude --resume x"), 1), None);

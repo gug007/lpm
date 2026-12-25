@@ -27,6 +27,37 @@ fn reads_computer_uses_request_without_numbers_its_title_as_the_question() {
 }
 
 #[test]
+fn paragraphs_beside_a_gutter_stay_apart_where_a_lone_gutter_is_between_them() {
+    let rule = "─".repeat(80);
+    let dialog = parse(
+        &[
+            rule.as_str(),
+            "  Claude wants to use Calculator",
+            "",
+            "   │ Add up the invoices from March, and write the total down where the report",
+            "   │ expects it.",
+            "   │",
+            "   │ Then close the window.",
+            "",
+            "   ❯ Deny, and tell Claude what to do differently (esc)",
+            "     Allow for this session (1 app)",
+            "",
+            "  Enter to confirm · Esc to cancel",
+        ],
+        80,
+    )
+    .unwrap();
+    assert_eq!(dialog.question, "Claude wants to use Calculator");
+    assert_eq!(
+        dialog.details,
+        [
+            "Add up the invoices from March, and write the total down where the report expects it.",
+            "Then close the window.",
+        ]
+    );
+}
+
+#[test]
 fn joins_an_unnumbered_option_wrapped_into_the_next_ones_column_not_a_long_one_above_it() {
     let dialog = parse(CLAUDE_COMPUTER_USE_NARROW, 50).unwrap();
     assert_eq!(dialog.question, "Claude wants to use these apps");

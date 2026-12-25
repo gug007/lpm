@@ -62,7 +62,7 @@ beforeEach(async () => {
         <ConversationViewSwitch />
         <TabConversation
           paneId="pane" terminalId="term" historyKey="tab" projectName="app" projectLabel="app" cwd="/app" sshRoot=""
-          session={{ provider: "claude", sessionId: "s" }} launchCmd="claude --resume s" status={null} visible focused
+          session={{ provider: "claude", sessionId: "s" }} launchCmd="claude --resume s" startCmd="claude --resume s" status={null} visible focused
           onReviewChanges={() => {}} label="Claude" canFork canForkCopy onFork={() => {}} onForkCopy={() => {}}
         />
       </>,

@@ -3,14 +3,23 @@
 // tick, or waits for a seat. That one is next, not the one after it.
 use super::*;
 
-/// `last_run` is where the schedule counts from. A job that is off is owed nothing.
-pub(super) fn next_run_at(
-    schedule: &Schedule,
-    last_run: u64,
+/// When `job` runs next in `project`, where `st` is its state.
+pub(super) fn next_run(
+    job: &JobResolved,
+    project: &str,
+    st: &JobState,
     now: u64,
-    seed: u64,
     on: bool,
 ) -> Option<i64> {
+    let from = st.counts_from(&anchor::name_of(&job.schedule), now);
+    // It stays due until its last copy goes, which can be days.
+    let on = on && held_up::leftover_copy(st).is_none();
+    next_run_at(&job.schedule, from, now, job_seed(project, &job.id), on)
+}
+
+/// `last_run` is where the schedule counts from. A job that isn't `on` is owed
+/// nothing, so what comes next is the first run its schedule has ahead.
+fn next_run_at(schedule: &Schedule, last_run: u64, now: u64, seed: u64, on: bool) -> Option<i64> {
     let owed = match schedule {
         Schedule::Calendar(spec) => most_recent_fire_point(spec, now as i64, seed),
         Schedule::Cron(spec) => spec.last_at_or_before(now as i64),
@@ -19,7 +28,28 @@ pub(super) fn next_run_at(
     if on && owed.is_some_and(|fire| fire as u64 > last_run) {
         return due_fire_at(schedule, last_run, now, seed).map(|at| at as i64);
     }
+    let last_run = match schedule {
+        Schedule::Interval {
+            min_secs, max_secs, ..
+        } if !on => last_gap_start(last_run, now, |from| {
+            interval_gap(*min_secs, *max_secs, from, seed)
+        }),
+        _ => last_run,
+    };
     next_fire_at(schedule, last_run, now, seed)
+}
+
+/// Where the gap that is still running at `now` began, had a run come at the end
+/// of each one since `from`.
+fn last_gap_start(mut from: u64, now: u64, gap_after: impl Fn(u64) -> u64) -> u64 {
+    loop {
+        let gap = gap_after(from).max(1);
+        let gone = now.saturating_sub(from) / gap;
+        if gone == 0 {
+            return from;
+        }
+        from += gone * gap;
+    }
 }
 
 #[cfg(test)]

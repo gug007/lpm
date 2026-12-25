@@ -115,12 +115,17 @@ pub(super) fn read_remarks<S: AsRef<str>>(lines: &[S], first: usize, cols: usize
     remarks
 }
 
+/// Whether `row` holds no words: a blank one, or a lone gutter.
+pub(super) fn says_nothing(row: &str) -> bool {
+    is_blank(&GUTTER.replace(row, ""))
+}
+
 /// Rows back into the paragraphs the CLI wrapped them from.
 pub(super) fn join_rows(rows: &[String], cols: usize) -> Vec<String> {
     let mut paragraphs: Vec<String> = Vec::new();
     let mut above: Option<&str> = None;
     for row in rows {
-        if is_blank(row) {
+        if says_nothing(row) {
             above = None;
             continue;
         }

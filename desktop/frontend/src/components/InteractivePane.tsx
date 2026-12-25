@@ -27,7 +27,7 @@ import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
 import { hearTerminal } from "./terminal/keptReplay";
-import { learnShellPrompt } from "./terminal/learnShellPrompt";
+import { learnShellPrompt, noticeProgram } from "./terminal/learnShellPrompt";
 import { isFullReplay, replayAnswers } from "./terminal/replayAnswers";
 import { copyTerminalSelection, handleCopyShortcut, handleNativeCopy, handleSelectAllShortcut, handleClearShortcut, isCopyShortcut, isPasteShortcut } from "./terminal/copySelection";
 import { selectionCopyKey } from "./terminal/selectionCopyKey";
@@ -51,7 +51,7 @@ import {
   type FindOutcome,
   type FindResults,
 } from "./terminal/terminalFind";
-import { notePastesMarked } from "../agentStarting";
+import { noteAgentGone, notePastesMarked } from "../agentStarting";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
 import { screenText } from "./terminal/screenText";
 import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
@@ -181,8 +181,9 @@ const APP_SELECTION_WINDOW_MS = 60000;
 // its terminal (a copy is always an answer to a keystroke or click there).
 // Anything later — or from a session the user isn't touching — is dropped.
 const APP_CLIPBOARD_INPUT_WINDOW_MS = 15000;
-// The terminal mode a program turns on to have pastes marked.
+// The terminal modes a program turns on to have pastes marked, and to hear of focus.
 const MARKED_PASTES = 2004;
+const FOCUS_REPORTS = 1004;
 
 // Serialized so two copies arriving close together can't land out of order
 // and leave the clipboard holding the older payload.
@@ -857,6 +858,7 @@ function createInteractiveSession(
 
   term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
     if (params.includes(MARKED_PASTES)) notePastesMarked(terminalId);
+    if (params.includes(FOCUS_REPORTS)) void noticeProgram(terminalId, term);
     return false;
   });
 
@@ -977,6 +979,7 @@ function createInteractiveSession(
   const markDead = (msg: string, ansiColor: string) => {
     if (session.sessionDead) return;
     session.sessionDead = true;
+    noteAgentGone(terminalId);
     term.options.disableStdin = true;
     term.options.cursorBlink = false;
     term.write(`\r\n\x1b[${ansiColor}m${msg}\x1b[0m\r\n`);

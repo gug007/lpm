@@ -186,7 +186,7 @@ fn is_assignment(word: &str) -> bool {
 }
 
 fn is_agent_line(line: &str) -> bool {
-    line.split(|c: char| c.is_whitespace() || ";&|".contains(c))
+    line.split(|c: char| c.is_whitespace() || ";&|'\"".contains(c))
         .filter_map(|token| token.rsplit('/').next())
         .any(|word| AgentKind::ALL.iter().any(|agent| agent.program() == word))
 }

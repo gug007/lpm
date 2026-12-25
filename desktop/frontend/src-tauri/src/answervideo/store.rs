@@ -5,6 +5,7 @@ use super::progress::{self, Line};
 use crate::agent_conversation_media::{video, Media};
 use crate::remote_answers::AgentSession;
 use serde::{Deserialize, Serialize};
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
@@ -24,7 +25,6 @@ pub enum Stage {
 pub(super) struct Run {
     pub(super) pid: u32,
     pub(super) start: u64,
-    pub(super) cli: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,16 +78,20 @@ pub struct AnswerVideo {
     pub(super) lines: Vec<Line>,
 }
 
-/// Its file's details are read once: a chat on screen asks for its videos
-/// twice a second.
+/// Its file's details are read once, when first asked for: a chat on screen asks
+/// for its videos twice a second, and lpm starts without needing any.
 struct Row {
     kept: Kept,
+    details: OnceCell<Details>,
+}
+
+struct Details {
     media: Option<Media>,
     lines: Vec<Line>,
 }
 
-impl Row {
-    fn new(kept: Kept) -> Self {
+impl Details {
+    fn read(kept: &Kept) -> Self {
         let folder = kept.path.as_ref().and_then(|path| path.parent());
         let media = kept
             .path
@@ -99,13 +103,27 @@ impl Row {
                 media
             });
         let lines = folder.map(progress::lines).unwrap_or_default();
-        Self { kept, media, lines }
+        Self { media, lines }
+    }
+}
+
+impl Row {
+    fn new(kept: Kept) -> Self {
+        Self {
+            kept,
+            details: OnceCell::new(),
+        }
+    }
+
+    fn details(&self) -> &Details {
+        self.details.get_or_init(|| Details::read(&self.kept))
     }
 
     /// None once its file is gone: moved to the Trash from the Gallery.
     fn shown(&self) -> Option<AnswerVideo> {
         let there = |media: &Media| Path::new(&media.path).is_file();
-        if self.kept.stage == Stage::Ready && !self.media.as_ref().is_some_and(there) {
+        let Details { media, lines } = self.details();
+        if self.kept.stage == Stage::Ready && !media.as_ref().is_some_and(there) {
             return None;
         }
         let kept = &self.kept;
@@ -118,8 +136,8 @@ impl Row {
             started_at: kept.started,
             title: kept.title.clone(),
             error: kept.error.clone(),
-            media: self.media.clone(),
-            lines: self.lines.clone(),
+            media: media.clone(),
+            lines: lines.clone(),
         })
     }
 }
@@ -163,12 +181,8 @@ fn with<T>(f: impl FnOnce(&mut Vec<Row>) -> T) -> T {
     f(ROWS.lock().unwrap().get_or_insert_with(load))
 }
 
-pub(super) fn key(session: &AgentSession) -> String {
-    format!("{}/{}", session.provider, session.session_id)
-}
-
 pub(super) fn of(session: &AgentSession) -> Vec<AnswerVideo> {
-    let key = key(session);
+    let key = session.key();
     with(|rows| {
         rows.iter()
             .filter(|row| row.kept.session == key)
@@ -225,12 +239,12 @@ pub(super) fn get(id: &str) -> Option<Kept> {
 pub(super) fn length(id: &str) -> Option<f64> {
     with(|rows| {
         let row = rows.iter().find(|row| row.kept.id == id)?;
-        row.media.as_ref()?.duration
+        row.details().media.as_ref()?.duration
     })
 }
 
 pub(super) fn remove(session: &AgentSession, id: &str) -> Option<Kept> {
-    let key = key(session);
+    let key = session.key();
     with(|rows| {
         let at = rows
             .iter()

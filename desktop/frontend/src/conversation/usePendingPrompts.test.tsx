@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { noteAgentStarting, noteAgentTyped, notePastesMarked } from "../agentStarting";
 import { noteDelivering } from "../components/terminal/deliveries";
 import type { ConversationList } from "./list";
-import { notePromptSent, type PendingPrompt } from "./pending";
+import { notePromptReturned, notePromptSent, type PendingPrompt } from "./pending";
 import type { ConversationItem } from "./types";
 import { usePendingPrompts } from "./usePendingPrompts";
 
@@ -83,6 +83,17 @@ describe("usePendingPrompts", () => {
     expect(pending[0].failed).toBeUndefined();
     act(() => vi.advanceTimersByTime(2_000));
     expect(pending[0].failed).toBe(true);
+  });
+
+  it("lets go of a prompt that went back to the message box, once", () => {
+    show([], false);
+    act(() => {
+      notePromptSent("t1", "Fix the cart");
+      notePromptSent("t1", "And the prices");
+      notePromptSent("t1", "Fix the cart");
+    });
+    act(() => notePromptReturned("t1", "Fix the cart"));
+    expect(pending.map((p) => p.text)).toEqual(["Fix the cart", "And the prices"]);
   });
 
   it("doesn't call a command Codex runs at once queued, as it does a prompt", () => {

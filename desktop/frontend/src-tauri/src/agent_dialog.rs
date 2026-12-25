@@ -112,10 +112,10 @@ fn is_zero(n: &u16) -> bool {
     *n == 0
 }
 
-#[cfg(test)]
-pub use form::read_screen;
 pub use draft::{above_draft, PUT_AWAY};
 pub use fold::folded_rows;
+#[cfg(test)]
+pub use form::read_screen;
 pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
 pub use input::{input_writes, off_chat_row, off_own_answer};
 pub use mcp::{McpForm, McpFormAction, McpFormField};
@@ -624,7 +624,7 @@ mod body;
 
 #[path = "agent_dialog_input.rs"]
 mod input;
-use body::{join_rows, read_body, read_remarks, split_asked, split_body};
+use body::{join_rows, read_body, read_remarks, says_nothing, split_asked, split_body};
 
 #[path = "agent_dialog_draft.rs"]
 mod draft;

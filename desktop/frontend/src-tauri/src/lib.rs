@@ -182,6 +182,7 @@ mod conptyhost;
 mod conptyreply;
 mod control;
 mod copy_committed;
+#[cfg(not(windows))]
 mod copy_discard;
 mod copy_git;
 mod copy_only_here;

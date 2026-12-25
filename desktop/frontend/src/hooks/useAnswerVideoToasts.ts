@@ -54,10 +54,8 @@ export function useAnswerVideoToasts(): void {
           : { label: "Open Gallery", onClick: () => useAppStore.getState().setView("gallery") },
       });
     };
-    const offLocal = EventsOn(DONE_EVENT, (news: AnswerVideoNews) => show({ ...news, slug: undefined }));
-    const offPeers = EventsOn(PEER_DONE_EVENT, (news: AnswerVideoNews) => {
-      if (news?.slug) show(news);
-    });
+    const offLocal = EventsOn(DONE_EVENT, show);
+    const offPeers = EventsOn(PEER_DONE_EVENT, show);
     return () => {
       offLocal();
       offPeers();

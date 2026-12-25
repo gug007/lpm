@@ -1,23 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ update: vi.fn(), waits: true, holder: "" }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), waitsHere: vi.fn(), waits: true, holder: "" }));
 
 vi.stubGlobal("window", globalThis);
 vi.mock("../store/todos", () => ({ updateTodo: mocks.update }));
-vi.mock("../todoTab", () => ({ todoStillWaits: () => mocks.waits, tabHoldingTodo: () => mocks.holder }));
+vi.mock("../todoTab", () => ({
+  todoStillWaits: () => mocks.waits,
+  tabHoldingTodo: () => mocks.holder,
+  todoWaitsHere: mocks.waitsHere,
+}));
 
 import { useSendLater, type ScheduledPrompt } from "../store/sendLater";
+import { useTerminalTargets } from "../store/terminalTargets";
 import { watchQueuedTodos } from "./queuedTodos";
 
-const queued = { id: "p", historyKey: "hk", todoId: "a" } as ScheduledPrompt;
+const queued = { id: "p", projectName: "shop", historyKey: "hk", todoId: "a" } as ScheduledPrompt;
 
 let stop: () => void;
 
 beforeEach(() => {
   vi.useFakeTimers();
   mocks.update.mockReset().mockResolvedValue(undefined);
+  mocks.waitsHere.mockReset();
   mocks.waits = true;
   mocks.holder = "";
+  useTerminalTargets.setState({ byProject: { shop: [{ id: "shop-2", label: "Claude", emoji: "", historyKey: "hk" }] } });
   useSendLater.setState({ items: [queued, { ...queued, id: "q", todoId: undefined }] });
   stop = watchQueuedTodos();
 });
@@ -46,6 +53,14 @@ describe("watchQueuedTodos", () => {
     useSendLater.setState({ items: [queued] });
     takeOff();
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("has one a phone took off to edit wait in its tab again once it's back", () => {
+    takeOff();
+    expect(mocks.update).toHaveBeenCalledOnce();
+    expect(mocks.waitsHere).not.toHaveBeenCalled();
+    useSendLater.setState({ items: [{ ...queued, id: "p2" }, { ...queued, id: "q2", todoId: undefined }] });
+    expect(mocks.waitsHere.mock.calls).toEqual([["a", "shop", "shop-2"]]);
   });
 
   it("leaves one still queued", () => {

@@ -27,7 +27,7 @@ fn run(
     if let Err(e) = switch_to(&root, number, !ours)
         .and_then(|branch| remember(&root, &branch, number, !ours, false))
     {
-        crate::copy_discard::discard(&plan.new_root);
+        let _ = crate::config::remove_folder(&plan.new_root);
         return Err(e);
     }
     let about = pull.about();

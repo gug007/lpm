@@ -6,7 +6,7 @@ vi.mock("./terminal-utils", () => ({ ansiColors: { brightBlue: "#5c9dff" } }));
 
 import { insertPlainText } from "./composerEditKeys";
 import { caretOffsetInSerialized, placeCaretAtSerializedOffset, serializeEditor, setEditorContent } from "./composerEditor";
-import { fillPickedSpot, markPickedSpot } from "./composerPickedSpot";
+import { fillPickedSpot, hasPickedSpot, markPickedSpot } from "./composerPickedSpot";
 
 const BLOCK = "Pull request #21:\n```\nFix cart totals\n```\n";
 
@@ -65,7 +65,9 @@ describe("a picked mention whose text loads later", () => {
 
   it("changes nothing once the fragment was deleted", () => {
     const spot = pick("Fix @cart");
+    expect(hasPickedSpot(root, spot)).toBe(true);
     write("Something else @home");
+    expect(hasPickedSpot(root, spot)).toBe(false);
     expect(fillPickedSpot(root, spot, BLOCK)).toBe(false);
     expect(serializeEditor(root)).toBe("Something else @home");
   });
