@@ -102,3 +102,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude's plan is almost right? Fix it and approve
 - Claude just gave ChatGPT homework
 - Claude changed your logo. Spot the difference
+- Claude just drew my whole app
