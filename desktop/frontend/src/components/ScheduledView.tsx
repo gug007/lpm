@@ -12,12 +12,14 @@ import { useJobCommands } from "../hooks/useJobCommands";
 import { useAutomationOpenRequest } from "../hooks/useAutomationOpenRequest";
 import { useJobScopeLabel } from "../hooks/useJobScopeLabel";
 import { useJobRemoval } from "../hooks/useJobRemoval";
+import { useJobStops } from "../hooks/useJobStops";
 import { AutomationsPlaceholder } from "./AutomationsPlaceholder";
 import { GLOBAL_COLUMN, GLOBAL_SCROLL } from "./GlobalPageHeader";
 import { AutomationsHeader, type AutomationsViewMode } from "./AutomationsHeader";
 import { useJobListFilter } from "./project-detail/jobs/useJobListFilter";
 import { usePeerState } from "../peer/usePeerState";
 import type { JobInfo } from "../jobsFormat";
+import { jobIn } from "../jobLiveRuns";
 import {
   isUnread,
   rowProject,
@@ -89,7 +91,8 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     }
   }, []);
 
-  const { runNow, stopRun, toggleEnabled } = useJobCommands(refetch);
+  const { runNow, toggleEnabled } = useJobCommands(refetch);
+  const { stop: stopRun, mark: markStops } = useJobStops();
 
   // A computer coming or going changes which copy of an automation shows, so a
   // gone one's row doesn't linger in place of this one's.
@@ -116,9 +119,11 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
     [project],
   );
 
-  useAutomationOpenRequest(project ?? null, visible, rows, refetch, (job, target) => {
+  useAutomationOpenRequest(project ?? null, visible, rows, refetch, (job, target, at) => {
+    const from = target ?? rowProject(job);
     setOpenRun(null);
-    setOpen({ project: target ?? rowProject(job), id: job.id });
+    setOpen({ project: from, id: job.id });
+    if (at) setEditing({ mode: "edit", project: from, job, at });
   });
 
   // Row buttons act on every folder the job runs in, so a shared job's Stop /
@@ -133,8 +138,6 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
       targetsOfRow(job).forEach((p) => runNow(p, job.id));
     }
   };
-  const stopRunJob = (job: JobInfo) =>
-    targetsOfRow(job).forEach((p) => stopRun(p, job.id));
   const toggleEnabledJob = (job: JobInfo, enabled: boolean) =>
     targetsOfRow(job).forEach((p) => toggleEnabled(p, job.id, enabled));
 
@@ -143,19 +146,19 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   const markSeenJob = (job: ScheduledJob, at?: number) =>
     Promise.all(targetsOfRow(job).map((p) => MarkJobSeen(p, job.id, at).catch(() => {})));
 
-  // One flat feed: everything unread first, newest activity first inside each
-  // half — the project each job runs in rides on the row itself.
+  // One flat feed — the project each job runs in rides on the row itself.
   // In a project's tab, a shared job's question from another of its projects
   // isn't this one's to answer.
+  const marked = (rows ?? []).map(markStops);
   const shown = project
-    ? (rows ?? [])
+    ? marked
         .filter((row) => targetsOfRow(row).includes(project))
         .map((row) => {
           const asks = row.asks?.filter((ask) => ask.project === project);
           const ask = row.ask && row.ask.project !== project ? asks?.[0] : row.ask;
           return { ...row, ask, asks };
         })
-    : rows ?? [];
+    : marked;
   // A computer that isn't answering lists what it said last; those rows wait
   // in their own group and nothing acts on them until it's back.
   const live = shown.filter((row) => !row.offline);
@@ -254,27 +257,31 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   const scoped = project !== undefined;
 
   if (open && openJob) {
+    const here = jobIn(openJob, open.project);
+    const stopHere = () => stopRun(openJob, open.project);
     return (
       // A project's tab already holds these to its own column.
       <div className={scoped ? "contents" : `${GLOBAL_COLUMN} flex min-h-0 flex-1 flex-col`}>
         {openRun === "live" ? (
           <JobLiveRunView
             project={open.project}
-            job={openJob}
+            job={here}
             zoom={zoom}
             onBack={() => setOpenRun(null)}
-            onStop={() => stopRun(open.project, openJob.id)}
+            onStop={stopHere}
             onLanded={setOpenRun}
           />
         ) : openRun !== null ? (
           <JobTaskView
             project={open.project}
-            job={openJob}
+            key={openRun}
+            job={here}
             rootAt={openRun}
             refreshKey={refreshKey}
             zoom={zoom}
             onBack={() => setOpenRun(null)}
-            onStop={() => stopRun(open.project, openJob.id)}
+            onStop={stopHere}
+            onWatch={(rootAt) => setOpenRun(rootAt ?? "live")}
             onChanged={() => void refetch()}
             onOpenCopy={(name) => selectProject(name)}
             onSeenUpTo={visible ? (at) => void markSeenJob(openJob, at) : undefined}
@@ -291,7 +298,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
                 setEditing({ mode: "edit", project: open.project, job: openJob })
               }
               onRunNow={() => runNowJob(openJob)}
-              onStop={() => stopRunJob(openJob)}
+              onStop={(only) => stopRun(openJob, only)}
               onRemove={() => removal.setRemoving({ project: open.project, job: openJob })}
               onChanged={() => void refetch()}
               onToggleEnabled={(enabled) => toggleEnabledJob(openJob, enabled)}
@@ -352,18 +359,18 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
                     projectLabel={projectLabel}
                     onOpen={openJobPage}
                     onRunNow={runNowJob}
-                    onStop={stopRunJob}
+                    onStop={(job) => stopRun(job)}
                   />
                 </div>
               ) : (
                 <JobListSections
-                  unreadRows={filter.rows.filter(isUnread)}
-                  readRows={filter.rows.filter((row) => !isUnread(row))}
+                  rows={filter.rows}
+                  project={project}
                   zoom={zoom.zoom}
                   scopeLabelFor={scopeLabelFor}
                   rowKeyOf={rowKeyOf}
                   onRunNow={runNowJob}
-                  onStop={stopRunJob}
+                  onStop={(job) => stopRun(job)}
                   onToggleEnabled={toggleEnabledJob}
                   onOpen={openJobPage}
                   onEdit={editJob}

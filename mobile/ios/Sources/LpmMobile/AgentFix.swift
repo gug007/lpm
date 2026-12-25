@@ -9,6 +9,10 @@ extension AppModel {
         }
     }
 
+    func fixTabs(_ project: String) -> [LaunchpadTab]? {
+        fixTabs(project, actions: projects.first { $0.name == project }?.actions ?? [])
+    }
+
     /// Starts a Fix with … row's pick in a new tab, `prompt` its agent's first
     /// prompt: the bare agent, or `action` with its input `values`. An item run
     /// from a `last-used` split becomes the one it leads with, as on the desktop.

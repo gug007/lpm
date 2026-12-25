@@ -52,6 +52,10 @@ extension DemoServer {
             guard let self else { return }
             var text = o["message"] as? String
             if text == nil, let m = o["message"] as? [String: Any] { text = m["text"] as? String }
+            if self.settleDraft(o["draft"] as? String, text: text ?? "", project: o["project"] as? String ?? "") {
+                self.push(["t": "historySaveDraft", "ok": true])
+                return
+            }
             let nowMs = Int(Date().timeIntervalSince1970 * 1000)
             let seq = (self.world.historyMessages.map(\.seq).max() ?? 0) + 1
             self.world.historyMessages.append(DemoWorld.HistoryMessage(
@@ -85,8 +89,28 @@ extension DemoServer {
 
         register("historyDelete") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }
+            let deleted = self.world.historyMessages.first { $0.id == id }.map(self.historyItemDict)
             self.world.historyMessages.removeAll { $0.id == id }
-            self.push(["t": "historyDelete", "ok": true])
+            self.push(["t": "historyDelete", "ok": true, "deleted": deleted ?? NSNull()])
+        }
+
+        register("historyRestore") { [weak self] o in
+            guard let self else { return }
+            guard let m = o["message"] as? [String: Any], let id = m["id"] as? String, !id.isEmpty else {
+                self.push(["t": "historyRestore", "ok": false, "error": "Message not found."])
+                return
+            }
+            if !self.world.historyMessages.contains(where: { $0.id == id }) {
+                let folder = m["folder"] as? String
+                self.world.historyMessages.append(DemoWorld.HistoryMessage(
+                    id: id, text: m["text"] as? String ?? "",
+                    timestamp: (m["timestamp"] as? NSNumber)?.intValue ?? 0,
+                    favorite: m["favorite"] as? Bool ?? false,
+                    folder: self.world.historyFolders.contains { $0.id == folder } ? folder : nil,
+                    kind: m["kind"] as? String ?? "sent", project: m["project"] as? String ?? "",
+                    at: (m["at"] as? NSNumber)?.intValue ?? 0, seq: (m["seq"] as? NSNumber)?.intValue ?? 0))
+            }
+            self.push(["t": "historyRestore", "ok": true])
         }
 
         register("historyFolders") { [weak self] _ in
@@ -133,6 +157,19 @@ extension DemoServer {
             }
             self.push(["t": "historyDeleteFolder", "ok": true])
         }
+    }
+
+    /// A prompt opened from the saved draft `id`, stored in that draft's place, sent or
+    /// saved again; false when it came from none.
+    func settleDraft(_ id: String?, text: String, project: String, sent: Bool = false) -> Bool {
+        guard let i = world.historyMessages.firstIndex(where: { $0.id == id && $0.kind == "draft" }) else { return false }
+        let nowMs = Int(Date().timeIntervalSince1970 * 1000)
+        world.historyMessages[i].text = text
+        world.historyMessages[i].project = project
+        world.historyMessages[i].timestamp = nowMs
+        world.historyMessages[i].at = nowMs
+        if sent { world.historyMessages[i].kind = "sent" }
+        return true
     }
 
     // MARK: history fixtures + builders
@@ -386,6 +423,7 @@ extension DemoServer {
             }
 
         let providerLabels = ["claude": "Claude Code", "codex": "Codex"]
+        let modelProviders = Dictionary(included.map { ($0.model, $0.provider) }) { first, _ in first }
         return [
             "t": "stats", "ok": true,
             "stats": [
@@ -397,7 +435,9 @@ extension DemoServer {
                 "totals": totals.tokensDict,
                 "providers": breakdownDicts(included, key: \.provider) { providerLabels[$0] ?? $0 },
                 "projects": breakdownDicts(included, key: \.project) { $0 },
-                "models": breakdownDicts(included, key: \.model) { $0 },
+                "models": breakdownDicts(included, key: \.model) { $0 }.map { row in
+                    row.merging(["provider": modelProviders[row["key"] as? String ?? ""] ?? ""]) { $1 }
+                },
                 "daily": daily,
                 "recentSessions": recent,
                 "sources": [

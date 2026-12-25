@@ -1,5 +1,7 @@
 // The job editor's footer line: when a schedule first runs ("First run Mon,
 // Oct 12 around 09:00") and how it repeats after that ("Then every weekday").
+// Given the zone of a computer on another clock, both say it by that clock, and
+// what the time is here: "around 09:00 (13:00 here)".
 
 import {
   dayPhrase,
@@ -11,7 +13,7 @@ import {
 } from "./jobsFormat";
 import { expandSchedule } from "./jobsOccurrences";
 import { dateRulePhrase, hasDateRule, isOnce } from "./jobsScheduleRules";
-import { formatClock } from "./scheduleBoard";
+import { clockIn, dateIn, hereTime, yearIn, type HostZone } from "./hostZone";
 
 const LOOKAHEAD_SECS = 400 * 86400;
 
@@ -22,14 +24,26 @@ export interface FirstRun {
 
 type Calendar = Extract<JobSchedule, { mode: "calendar" }>;
 
-function slotDate(at: number, now: Date): string {
-  const d = new Date(at * 1000);
-  return d.toLocaleDateString(undefined, {
+// "Mon, Oct 12", with the year once it isn't this one.
+export function slotDate(at: number, now: Date, zone?: HostZone): string {
+  return dateIn(at, zone, {
     weekday: "short",
     month: "short",
     day: "numeric",
-    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    year: yearIn(at, zone) === yearIn(now.getTime() / 1000, zone) ? undefined : "numeric",
   });
+}
+
+// Whether a schedule reads the clock at all: a plain gap between runs is the
+// same length everywhere.
+function readsClock(schedule: JobSchedule): boolean {
+  if (schedule.mode !== "interval") return schedule.mode === "calendar" || schedule.mode === "cron";
+  return schedule.fromMinutes !== undefined || (schedule.days?.length ?? 0) > 0;
+}
+
+// The zone to show a schedule's runs by, if that isn't this computer's.
+export function clockOf(schedule: JobSchedule | null, zone: HostZone | undefined): HostZone | undefined {
+  return schedule && readsClock(schedule) ? zone : undefined;
 }
 
 // "every day", "every weekday", "on Mondays and Thursdays", "on 2 random
@@ -65,7 +79,7 @@ function isRandom(schedule: Exclude<JobSchedule, { mode: "manual" | "event" }>):
 
 // The slots a schedule still has ahead, counting a window open now unless the
 // saved job's run in it has come and gone: its next one is then past the window.
-export function slotsAhead(schedule: JobSchedule, now: Date, saved?: JobInfo) {
+export function slotsAhead(schedule: JobSchedule, now: Date, saved?: JobInfo, zone?: HostZone) {
   const from = Math.floor(now.getTime() / 1000);
   const unchanged =
     saved?.schedule !== undefined && formatSchedule(saved.schedule) === formatSchedule(schedule);
@@ -74,6 +88,7 @@ export function slotsAhead(schedule: JobSchedule, now: Date, saved?: JobInfo) {
     schedule,
     { from, to: from + LOOKAHEAD_SECS },
     { lastRunAt: from },
+    clockOf(schedule, zone),
   ).slots.filter((s) => s.at > from || (s.untilAt !== undefined && s.untilAt > Math.max(from, next)));
 }
 
@@ -82,6 +97,7 @@ export function describeFirstRun(
   lead = "First run",
   now: Date = new Date(),
   saved?: JobInfo,
+  otherZone?: HostZone,
 ): FirstRun | null {
   if (!schedule) return null;
   if (schedule.mode === "manual") return { first: "Runs only when you start it" };
@@ -89,7 +105,8 @@ export function describeFirstRun(
     return { first: `Runs ${formatSchedule(schedule).replace(/^./, (c) => c.toLowerCase())}` };
   }
 
-  const slot = slotsAhead(schedule, now, saved).at(0);
+  const zone = clockOf(schedule, otherZone);
+  const slot = slotsAhead(schedule, now, saved, zone).at(0);
   if (!slot) return null;
   // A window open already: its run may still come today, or have been drawn for
   // a time that's gone.
@@ -98,11 +115,12 @@ export function describeFirstRun(
   const window =
     slot.untilAt !== undefined &&
     (open
-      ? `before ${formatClock(slot.untilAt)}`
-      : `between ${formatClock(slot.at)} and ${formatClock(slot.untilAt)}`);
+      ? `before ${clockIn(slot.untilAt, zone)}`
+      : `between ${clockIn(slot.at, zone)} and ${clockIn(slot.untilAt, zone)}`);
   // A cron line runs on its minute; the other schedules spread their starts.
-  const time = window || `${schedule.mode === "cron" ? "at" : "around"} ${formatClock(slot.at)}`;
-  const when = `${slotDate(slot.at, now)} ${time}`;
+  const time = window || `${schedule.mode === "cron" ? "at" : "around"} ${clockIn(slot.at, zone)}`;
+  const here = open ? hereTime(slot.untilAt!, undefined, zone) : hereTime(slot.at, slot.untilAt, zone);
+  const when = `${slotDate(slot.at, now, zone)} ${time}${here ? ` (${here} here)` : ""}`;
 
   if (schedule.mode === "calendar" && isOnce(schedule) && schedule.onDates?.length === 1) {
     const times = schedule.times ?? 1;

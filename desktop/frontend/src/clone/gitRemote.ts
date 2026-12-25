@@ -1,10 +1,13 @@
 import { slugify } from "../slugify";
+import { cloneInput } from "./cloneInput";
 
 export interface GitRemote {
   // What to clone: the text as copied, minus any query, fragment or trailing slash.
   url: string;
   // host/owner/repo, for showing.
   label: string;
+  // The branch a copied `git clone` command asks for.
+  branch?: string;
 }
 
 // Forges whose repo URLs are exactly /owner/repo, so any other web page there
@@ -73,11 +76,13 @@ function fromScpForm(raw: string): GitRemote | null {
 }
 
 // A Git remote, if that's what the text is: https://host/owner/repo(.git),
-// ssh://…, git://…, or git@host:owner/repo.git.
+// ssh://…, git://…, git@host:owner/repo.git, or a `git clone` command with one.
 export function parseGitRemote(text: string): GitRemote | null {
-  const raw = text.trim();
-  if (!raw || raw.length > 1000 || /\s/.test(raw) || REFUSED.test(raw)) return null;
-  return fromUrlForm(raw) ?? fromScpForm(raw);
+  if (text.length > 1000) return null;
+  const { url: raw, branch } = cloneInput(text);
+  if (!raw || /\s/.test(raw) || REFUSED.test(raw)) return null;
+  const remote = fromUrlForm(raw) ?? fromScpForm(raw);
+  return remote && branch ? { ...remote, branch } : remote;
 }
 
 // The host a clone URL points at, or "" when there's none to read.

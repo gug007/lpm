@@ -18,13 +18,16 @@ internal class ComposerNoticeActions(
     val onDismissSlowLink: () -> Unit,
     val onDismissAskProblem: () -> Unit,
     val onOpenDrafts: () -> Unit,
-    val onRestore: (ComposerRestore) -> Unit
+    val onRestore: (ComposerRestore) -> Unit,
+    val onForgetClosed: () -> Unit,
+    val onReopenClosed: () -> Unit
 )
 
 /**
  * The composer's toast: a send problem, a saved draft, a History pick added after the
  * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go,
- * an answer to the agent's question that didn't, or a message held while it waits on one.
+ * an answer to the agent's question that didn't, a message held while it waits on one,
+ * or a prompt just closed.
  */
 @Composable
 internal fun ComposerNotices(
@@ -36,6 +39,7 @@ internal fun ComposerNotices(
     val restore = state.restore
     val notice = state.commandNotice
     val problem = state.askProblem
+    val closed = state.composer.closed
     val (text, dismiss) = when {
         warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
 
@@ -48,6 +52,9 @@ internal fun ComposerNotices(
         problem is AskAnswerProblem.Failed ->
             stringResource(R.string.composer_ask_failed, problem.error) to
                 actions.onDismissAskProblem
+
+        closed != null ->
+            stringResource(R.string.composer_prompt_closed) to actions.onForgetClosed
 
         restore != null ->
             stringResource(R.string.composer_added_after_draft) to actions.onDismissRestore
@@ -78,15 +85,23 @@ internal fun ComposerNotices(
         warning == R.string.composer_saved_to_drafts ->
             stringResource(R.string.composer_open_drafts) to actions.onOpenDrafts
 
+        warning == null && problem == null && closed != null ->
+            stringResource(R.string.composer_undo) to actions.onReopenClosed
+
         warning == null && restore != null ->
             stringResource(R.string.composer_undo) to { actions.onRestore(restore) }
 
         else -> null to {}
     }
-    val detail = if (warning == null && problem == AskAnswerProblem.Unanswered) {
-        stringResource(R.string.composer_answer_question_first_detail)
-    } else {
-        null
+    val detail = when {
+        warning != null -> null
+
+        problem == AskAnswerProblem.Unanswered ->
+            stringResource(R.string.composer_answer_question_first_detail)
+
+        problem == null && closed != null -> "“${closed.preview}”"
+
+        else -> null
     }
     ComposerToast(
         text = text,
@@ -94,6 +109,8 @@ internal fun ComposerNotices(
         modifier = modifier,
         detail = detail,
         action = action,
+        // Undo takes the closed prompt itself, and dismissing would let its files go first.
+        actionDismisses = dismiss !== actions.onForgetClosed,
         onAction = onAction
     )
 }

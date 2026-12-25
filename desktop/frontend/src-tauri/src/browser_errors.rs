@@ -33,6 +33,8 @@ const CHANGED: &str = "browser-errors-changed";
 const MAX_REPORT: usize = 64 * 1024;
 const MAX_ERRORS: usize = 50;
 const MAX_MESSAGE: usize = 1000;
+/// The method and address of a failed request, as the script cuts them.
+const MAX_REQUEST: usize = 521;
 const MAX_FILE: usize = 500;
 const MAX_STACK: usize = 4000;
 const MAX_PAGE: usize = 64;
@@ -56,6 +58,8 @@ pub struct PageError {
     pub key: u32,
     pub kind: ErrorKind,
     pub message: String,
+    /// What a failed request asked for, "GET https://…"; empty for the rest.
+    pub request: String,
     pub file: String,
     pub line: Option<u32>,
     pub column: Option<u32>,
@@ -102,6 +106,8 @@ struct Reported {
     kind: Option<ErrorKind>,
     #[serde(default)]
     message: String,
+    #[serde(default)]
+    request: String,
     #[serde(default)]
     file: String,
     line: Option<u32>,
@@ -183,6 +189,7 @@ fn tidy(error: Reported) -> Option<PageError> {
         } else {
             message
         },
+        request: cut(one_line(&error.request), MAX_REQUEST),
         file: cut(one_line(&error.file), MAX_FILE),
         line: error.line,
         column: error.column,

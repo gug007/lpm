@@ -3,6 +3,8 @@ import { PeerState } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import type { UpdateChannel } from "../store/settings";
 import { MACHINE } from "../machineWords";
+import type { HostZone } from "../hostZone";
+import type { SshTarget } from "./sshTarget";
 
 export type AgentFilesAccess = "off" | "read" | "write";
 export type AgentFilesScope = "projects" | "home";
@@ -21,6 +23,8 @@ export interface PeerHostDevice {
   // The device's own hostId, so a machine paired both ways lists once. Empty
   // until that machine pairs or connects with a build that sends it.
   hostId?: string;
+  // Whether it is connected here right now.
+  connected?: boolean;
 }
 
 export interface PeerHostPairing {
@@ -46,6 +50,8 @@ export interface PeerHostState {
   // This machine's address on the local network, when it has one.
   lanHost?: string | null;
   pairing: PeerHostPairing | null;
+  // Creating that invite is what turned control on, so cancelling it turns it off.
+  cancelTurnsControlOff?: boolean;
   devices: PeerHostDevice[];
   pairRequests: PeerPairRequest[];
 }
@@ -55,6 +61,11 @@ export interface PeerLink {
   rttMs: number | null;
   waitingSecs: number | null;
 }
+
+// Why SSH refuses a server's identity. Another one than this computer saved:
+// `command` removes the saved one when run here, null when it can't be written
+// safely. Or none saved, as once that command ran.
+export type SshIdentity = { kind: "changed"; command: string | null } | { kind: "unknown" };
 
 export interface PeerClient {
   slug: string;
@@ -112,6 +123,8 @@ export interface PeerClient {
   // ...and runs this Mac's agents' commands (`lpm exec --on`), when it allows.
   supportsAgentExec?: boolean;
   agentRun?: boolean | null;
+  // A new worktree there can start on a branch picked for it.
+  supportsWorktreeFrom?: boolean;
   // Its terminals and agents keep running when lpm there restarts.
   keepsTerminals?: boolean;
   pinned?: boolean;
@@ -126,6 +139,10 @@ export interface PeerClient {
   // fixed differently.
   sshHost?: string;
   tunnel?: string;
+  // ...the whole of where that goes, port and key too.
+  sshTarget?: SshTarget | null;
+  // Set while SSH refuses it over its identity.
+  sshIdentity?: SshIdentity | null;
   // The lpm the far end reports, re-read on every connect. A Linux host never
   // self-updates (the updater is macOS-only), so this is the only way to know it
   // has drifted behind this Mac.
@@ -147,6 +164,9 @@ export interface PeerClient {
   // desktop. null from a build that predates it, where Linux always meant a host
   // (see peer/platform.ts).
   headless?: boolean | null;
+  // The time zone its automations run by. null until a build that reports it
+  // connects.
+  timeZone?: HostZone | null;
 }
 
 export interface DiscoveredPeer {
@@ -191,7 +211,8 @@ const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 8_000;
 
 // Live peer configuration + connection status for both roles. Refreshes on
-// `peer-state-changed`, emitted whenever a connection or the config changes.
+// `peer-state-changed`, emitted whenever a connection or the config changes, and
+// on `peer-devices-changed`, when a computer that opens this one comes or goes.
 // `loaded` turns true on the first successful read and stays true: until then
 // the empty peer list is "not known yet", not "no Mac is paired", and a caller
 // that prunes per-peer state must wait for it.
@@ -244,7 +265,10 @@ export function usePeerState(): {
     };
   }, [load]);
 
-  useEffect(() => EventsOn("peer-state-changed", () => void load()), [load]);
+  useEffect(() => {
+    const offs = ["peer-state-changed", "peer-devices-changed"].map((name) => EventsOn(name, () => void load()));
+    return () => offs.forEach((off) => off());
+  }, [load]);
 
   return { state, loaded, refresh };
 }

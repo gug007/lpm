@@ -168,6 +168,33 @@ describe("the PR card's review comments", () => {
     );
   });
 
+  it("opens a cut comment or reply in place, and leaves short ones as they are", async () => {
+    // Happy DOM lays nothing out: a clamped text this long is taller than its box.
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return /line-clamp/.test(this.className) && (this.textContent?.length ?? 0) > 100 ? 90 : 0;
+    });
+    const long = `Falling back to starter hides a typo. ${"It lands on the cheapest plan. ".repeat(5)}`;
+    const [maria, sam] = THREADS.threads;
+    const reply = { author: "dev", body: `I see. ${long}`, createdAt: "2026-04-14T09:30:00Z" };
+    await openCard({ ...THREADS, threads: [{ ...maria, comments: [{ ...maria.comments[0], body: long }, reply] }, sam] });
+
+    expect(buttonByText("Show more", thread("sam"))).toBeUndefined();
+    const more = [...thread("maria").querySelectorAll("button")].filter((b) => b.textContent === "Show more");
+    expect(more.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Show more of maria's comment",
+      "Show more of dev's comment",
+    ]);
+    act(() => more[0].click());
+    expect(more[0].textContent).toBe("Show less");
+    expect(more[0].getAttribute("aria-expanded")).toBe("true");
+    expect(more[0].previousElementSibling!.className).not.toContain("line-clamp");
+    expect(more[1].textContent).toBe("Show more");
+    act(() => more[0].click());
+    expect(more[0].textContent).toBe("Show more");
+    expect(more[0].previousElementSibling!.className).toContain("line-clamp-4");
+    height.mockRestore();
+  });
+
   it("shows nothing when none are open or the host can't say", async () => {
     await openCard(new Error("gh: not found"));
     expect(text()).not.toContain("to answer");

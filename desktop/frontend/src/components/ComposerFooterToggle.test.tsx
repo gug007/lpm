@@ -7,6 +7,7 @@ const saveSettings = vi.fn();
 vi.mock("../store/settings", () => ({ saveSettings: (patch: unknown) => saveSettings(patch) }));
 
 import { useComposerStore } from "../store/composer";
+import { setComposerWriting } from "../store/composerWriting";
 import { ComposerFooterToggle } from "./ComposerFooterToggle";
 
 let container: HTMLDivElement;
@@ -38,6 +39,16 @@ describe("ComposerFooterToggle", () => {
     render();
     expect(button()).not.toBeNull();
     expect(button()?.title).toMatch(/^Show input \(/);
+  });
+
+  it("says when the hidden input holds a prompt that was never sent", () => {
+    useComposerStore.setState({ open: false, active: { web: "t1" } });
+    render();
+    expect(container.textContent).toBe("");
+    act(() => setComposerWriting("t1", true));
+    expect(container.textContent).toBe("Unsent prompt");
+    act(() => setComposerWriting("t1", false));
+    expect(container.textContent).toBe("");
   });
 
   it("is gone while the input is open", () => {

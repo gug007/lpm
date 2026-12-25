@@ -145,6 +145,16 @@ describe("agentTabCommand", () => {
     });
   });
 
+  it("passes over a button that can't be handed the prompt", () => {
+    const sum = action({ name: "sum", label: "Sum up", cmd: `git log | claude -p "Sum this up"` });
+    expect(agentTabCommand([sum, action({})], { agent: "claude", prompt: "go" })?.opts.actionName).toBe("claude");
+    expect(agentTabCommand([sum], { agent: "claude", prompt: "go" })).toMatchObject({
+      cmd: "claude",
+      opts: { prompt: "go" },
+    });
+    expect(agentTabCommand([sum], { agent: "claude" })?.cmd).toBe(sum.cmd);
+  });
+
   it("has nothing to open for an agent this build doesn't know", () => {
     expect(agentTabCommand([], { agent: "someday" })).toBeNull();
   });

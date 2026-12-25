@@ -11,6 +11,7 @@ export interface CommandActs {
   usage: () => void;
   addProject: () => void;
   connectPhone: () => void;
+  lessons: () => void;
   feedback: () => void;
   toggleSidebar: () => void;
   board: () => void;
@@ -76,6 +77,7 @@ const APP_COMMANDS: CommandDef[] = [
   },
   { id: "add-project", title: "Add a project…", keywords: "new folder clone ssh", run: (a) => a.addProject() },
   { id: "phone", title: "Connect your phone…", keywords: "mobile lpm link ios android", run: (a) => a.connectPhone() },
+  { id: "lessons", title: "Lessons", keywords: "videos tutorials learn how to help guide", run: (a) => a.lessons() },
   { id: "feedback", title: "Get support…", keywords: "feedback bug idea help issue fix", run: (a) => a.feedback() },
   { id: "updates", title: "Check for updates", keywords: "update upgrade new version release", run: (a) => a.checkUpdates() },
   { id: "sidebar", title: "Show or hide the sidebar", shortcut: cmd("b"), run: (a) => a.toggleSidebar() },

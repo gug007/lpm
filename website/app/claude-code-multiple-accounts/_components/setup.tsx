@@ -13,12 +13,17 @@ const STEPS: Step[] = [
   {
     title: "Add your accounts",
     body: "Name them anything: Work, Client A. Your current login stays the main one; you only add the extra ones.",
-    path: ["Settings", "Accounts & usage", "Claude accounts", "Add account"],
+    path: [
+      "Settings",
+      "Accounts & usage",
+      "Claude accounts",
+      "Add a Claude account",
+    ],
   },
   {
     title: "Sign in once",
     body: "Add and sign in opens Claude's own sign-in for the new account. Its row then shows the plan, the email you signed in with, and its usage.",
-    path: ["Add account", "Add and sign in"],
+    path: ["Add a Claude account", "Add and sign in"],
   },
   {
     title: "Pin a project",

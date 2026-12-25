@@ -2,10 +2,9 @@ import type { CSSProperties } from "react";
 import {
   formatRunningFor,
   formatSchedule,
-  jobResultLabel,
-  jobResultTone,
   TONE_DOT_CLASS,
 } from "../../../../jobsFormat";
+import { CHECKS_FAILED_LABEL, runOutcomeLabel, runOutcomeTone, runTrouble } from "../../../../jobRunOutcome";
 import type { JobOccurrence } from "../../../../jobsOccurrences";
 import { formatClock, jobName, untilLabel } from "../../../../scheduleBoard";
 import { accentTextVar, accentVar, colorProject } from "../../../../scheduleColors";
@@ -55,7 +54,7 @@ function statePhrase(occurrence: JobOccurrence, now: number): string {
     case "running":
       return formatRunningFor(occurrence.job.runningSince, now * 1000);
     case "ran": {
-      const label = jobResultLabel(occurrence.result) || "Ran";
+      const label = runOutcomeLabel(occurrence.result, occurrence.verified) || "Ran";
       const ago = relativeTime(occurrence.at);
       return ago === "now" ? `${label}, just now` : `${label}, ${ago} ago`;
     }
@@ -69,9 +68,9 @@ function statePhrase(occurrence: JobOccurrence, now: number): string {
 }
 
 export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleBlockProps) {
-  const { job, state, at, untilAt, approximate, count } = occurrence;
-  const tone = jobResultTone(occurrence.result);
-  const unread = job.unread ?? 0;
+  const { job, state, at, untilAt, approximate, count, unread } = occurrence;
+  const tone = runOutcomeTone(occurrence.result, occurrence.verified);
+  const checksFailed = state === "ran" && runTrouble(occurrence.result, occurrence.verified) === "checks-failed";
   // A finished run wears its outcome rather than its project: a failure has to
   // read as one wherever it sits on the board.
   const failed = state === "ran" && tone === "error";
@@ -116,8 +115,11 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
     untilAt !== undefined
       ? `${formatClock(at)}–${formatClock(untilAt)}`
       : `${approximate ? "~" : ""}${formatClock(at)}`;
+  // Too long for a badge beside the time, a failed check has a line of its own.
   const badge = failed
-    ? "failed"
+    ? checksFailed
+      ? ""
+      : "failed"
     : state === "running"
       ? "running"
       : inert
@@ -169,7 +171,7 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
           </span>
         )}
         {count > 1 && <span className="shrink-0 font-semibold">× {count}</span>}
-        {unread > 0 && state === "ran" && (
+        {unread > 0 && (
           <span className="ml-auto shrink-0 rounded-full bg-[var(--accent-blue)] px-1 text-[10px] font-bold text-[var(--bg-primary)]">
             {unread > 9 ? "9+" : unread}
           </span>
@@ -183,6 +185,11 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
         {job.emoji && <span className="mr-1 text-[10px]">{job.emoji}</span>}
         {jobName(job)}
       </span>
+      {checksFailed && (
+        <span className="block truncate text-[10px] font-semibold leading-tight text-[var(--blk-text)]">
+          {CHECKS_FAILED_LABEL}
+        </span>
+      )}
     </button>
   );
 }

@@ -8,12 +8,13 @@ extension AppModel {
 
     /// The prompt to keep for a tab's agent. Nil for what only waits in memory: a shell
     /// command, one the agent would run as such included, since running it late could do harm.
-    func keptPrompt(_ text: String, terminal id: String, project: String, label: String, todo: String?) -> KeptPrompt? {
+    func keptPrompt(_ text: String, terminal id: String, project: String, label: String, todo: String?,
+                    draft: String? = nil) -> KeptPrompt? {
         guard !demoMode, !isVisit, let mac = activeMacId,
               let tab = terminals[project]?.first(where: { $0.id == id }), tab.agentRunning,
               !ComposerShell.runsAsShell(agent: tab.cli, text: text) else { return nil }
         return KeptPrompt(mac: mac, project: project, terminal: id, tab: tab.tabKey, label: label,
-                          agent: tab.cli, text: text, todo: todo)
+                          agent: tab.cli, text: text, todo: todo, draft: draft)
     }
 
     /// The prompts kept for a tab, as its composer shows them.
@@ -114,7 +115,7 @@ extension AppModel {
                 stopWaiting(prompt, reason)
             case .refused:
                 client.historySaveDraft(message: prompt.text, project: prompt.project, id: nil,
-                                        label: prompt.label, images: nil)
+                                        label: prompt.label, images: nil, draft: prompt.draft)
                 outbox.remove(prompt.id)
                 composerDropped(prompt.id)
                 announce(prompt, failure: "Its tab is closed. The prompt is in the project's History, under Drafts.")

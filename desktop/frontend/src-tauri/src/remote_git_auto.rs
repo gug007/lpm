@@ -694,6 +694,7 @@ mod tests {
             ahead,
             behind: 0,
             has_remote: true,
+            unreadable: false,
         }
     }
 

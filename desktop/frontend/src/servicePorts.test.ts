@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { linkedPorts, movedFromPort } from "./servicePorts";
 
 describe("linkedPorts", () => {
+  it("puts the port the config names first", () => {
+    expect(linkedPorts([1234, 3000, 9229], 3000, true)).toEqual([3000, 1234, 9229]);
+  });
+
   it("links the ports the service listens on", () => {
     expect(linkedPorts([3001, 9229], 3000, true)).toEqual([3001, 9229]);
   });

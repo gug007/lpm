@@ -59,31 +59,29 @@ export function StatTiles({
     previous ? <ChangeValue change={changeOf(now, before)} title={changeLabel} /> : undefined;
 
   return (
-    <div className="grid grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-4 @min-[640px]/stats:grid-cols-4">
       <StatTile
         label="Total tokens"
         value={formatTokenCount(totals.totalTokens)}
         change={change(totals.totalTokens, previous?.totals.totalTokens)}
-        aside={
+        series={series((day) => day.totalTokens)}
+        caption={
           cost > 0 ? (
             <span
               title="Estimated at current public list prices, per model — cached reads and writes priced separately. OpenAI/Codex pricing is approximate."
-              className="flex shrink-0 cursor-help flex-col items-end text-sm font-medium leading-tight tabular-nums text-[var(--text-secondary)]"
+              className="cursor-help text-[var(--text-secondary)]"
             >
-              <span>
-                <span className="text-[var(--text-muted)]">≈</span> {formatUsd(cost)}
-              </span>
-              <span className="text-[11px] font-normal text-[var(--text-muted)]">at API prices</span>
+              ≈ {formatUsd(cost)} API cost
             </span>
-          ) : undefined
-        }
-        series={series((day) => day.totalTokens)}
-        caption={
-          singleDay
-            ? singleDayCaption
-            : peak
-              ? `Peak ${formatTokenCount(peak.totalTokens)} on ${shortUsageDate(peak.date)}`
-              : "No usage yet"
+          ) : singleDay ? (
+            singleDayCaption
+          ) : peak ? (
+            `Peak ${formatTokenCount(peak.totalTokens)} on ${shortUsageDate(peak.date)}`
+          ) : days === 0 ? (
+            "No usage yet"
+          ) : (
+            "No usage"
+          )
         }
       />
 

@@ -4,7 +4,6 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.notesAddMessage
 import cx.lpm.mobile.core.data.client.notesCreateChat
 import cx.lpm.mobile.core.data.client.notesDeleteChat
-import cx.lpm.mobile.core.data.client.notesDeleteMessage
 import cx.lpm.mobile.core.data.client.notesEditMessage
 import cx.lpm.mobile.core.data.client.notesPinChat
 import cx.lpm.mobile.core.data.client.notesRenameChat
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * Notes for every project and the operations that drive them (iOS `NotesStore`), with
@@ -32,13 +32,25 @@ import kotlinx.coroutines.flow.update
  * Every verb answers off a worker on the Mac and there is no change push, so replies
  * can land out of order and the screens refetch rather than listen.
  */
-class NotesStore(private val session: MacSession, private val clock: Clock = Clock.systemUTC()) :
-    SessionStore {
+class NotesStore(
+    private val session: MacSession,
+    private val clock: Clock = Clock.systemUTC(),
+    val drafts: NoteDrafts = NoteDrafts()
+) : SessionStore {
     private val mutable = MutableStateFlow(NotesState())
     val state: StateFlow<NotesState> = mutable.asStateFlow()
 
+    // Before `deletes`, which asks what's open.
+    private val activeChat = mutableMapOf<String, String>()
+
     val search = NotesSearch(session)
     val attachments = NoteAttachments(session)
+    val deletes = NoteDeletes(
+        session,
+        mutable,
+        isOpen = { project, chatId -> activeChat[project] == chatId },
+        onGone = search::removeHit
+    )
 
     private val client: LpmClient? get() = session.client
     private val timeout = GenerationTimeout<String>(session.scope)
@@ -48,7 +60,6 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
     // are both on screen while the push animates, so screens are counted per project.
     private var activeProject: String? = null
     private val openScreens = mutableMapOf<String, Int>()
-    private val activeChat = mutableMapOf<String, String>()
 
     // The `beforeId` of the page in flight per chat; a reply echoing another is superseded.
     private val pendingPage = mutableMapOf<String, String>()
@@ -59,6 +70,10 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
     // The parts of a note still to go per chat key, the first on its way.
     private val parts = mutableMapOf<String, List<NotePart>>()
 
+    init {
+        if (!session.isVisit) session.scope.launch { drafts.followRemovals(session.state) }
+    }
+
     override fun wire(client: LpmClient) {
         client.onNotesChats = ::applyChats
         client.onNotesCreateChat = ::finishCreateChat
@@ -68,7 +83,7 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         client.onNotesMessages = ::applyMessages
         client.onNotesAddMessage = ::finishAddNote
         client.onNotesEditMessage = ::finishEditNote
-        client.onNotesDeleteMessage = ::finishDeleteNote
+        client.onNotesDeleteMessage = deletes::finish
         client.onNotesSearch = search::apply
         client.onNotesAttachment = { _, hash, data, error -> attachments.apply(hash, data, error) }
     }
@@ -81,6 +96,7 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         pendingPage.clear()
         pendingEdit.clear()
         parts.clear()
+        deletes.reset()
         mutable.value = NotesState()
         search.reset()
         attachments.reset()
@@ -105,10 +121,13 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         }
         search.handleConnectionReset(activeProject)
         attachments.handleConnectionReset()
+        deletes.onConnectionReset()
         val project = activeProject ?: return
         loadChats(project)
         activeChat[project]?.let { loadMessages(project, it) }
     }
+
+    override fun flushPending() = deletes.flush()
 
     // screen lifecycle
 
@@ -184,6 +203,8 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
 
     fun deleteChat(project: String, chatId: String) {
         val key = notesKey(project, chatId)
+        if (key in state.value.chatMutating) return
+        deletes.flush()
         mutateChat("deleteChat", key, project, "Deleting the chat timed out. Try again.") {
             it.notesDeleteChat(project, chatId)
         }
@@ -262,12 +283,6 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         client?.notesEditMessage(project, id, text)
     }
 
-    fun deleteNote(project: String, id: String) {
-        val key = notesKey(project, id)
-        if (!beginNoteMutation("deleteNote", key, "Deleting the note timed out. Try again.")) return
-        client?.notesDeleteMessage(project, id)
-    }
-
     /** Clear the chat's send and load failures and its notes' edit/delete failures. */
     fun clearErrors(project: String, chatId: String) {
         mutable.update { it.withoutErrors(project, chatId) }
@@ -303,6 +318,7 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         mutable.update { it.chatMutationFinished(key, project, error) }
         if (error != null) return
         mutable.update { it.withoutChat(project, chatId) }
+        drafts.drop(session.noteDraftKey(project, chatId))
         chatDidClose(project, chatId)
     }
 
@@ -335,8 +351,13 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         val next = rest.firstOrNull()?.takeIf { message != null }
         mutable.update { s ->
             val added = s.withAddedNote(project, chatId, message, error)
-            val took = if (part != null) added.withAcceptedPart(key, part) else added
-            if (next != null) took.copy(sending = took.sending + key) else took
+            if (next != null) added.copy(sending = added.sending + key) else added
+        }
+        if (part != null) {
+            // Here rather than on the chat's screen, which may have closed since.
+            drafts.edit(session.noteDraftKey(project, chatId)) {
+                it.accepted(tookText = part.text.isNotEmpty(), files = part.drafts.size)
+            }
         }
         if (next != null) {
             parts[key] = rest
@@ -354,15 +375,6 @@ class NotesStore(private val session: MacSession, private val clock: Clock = Clo
         ) {
             mutable.update { it.withEditedText(project, id, text, clock.millis()) }
         }
-    }
-
-    private fun finishDeleteNote(project: String, id: String, error: String?) {
-        val key = notesKey(project, id)
-        cancel("deleteNote", key)
-        mutable.update { it.noteMutationFinished(key, error) }
-        if (error != null) return
-        mutable.update { it.withoutNote(project, id) }
-        search.removeHit(project, id)
     }
 
     private fun requestPage(project: String, chatId: String, beforeId: String) {

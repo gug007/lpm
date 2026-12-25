@@ -6,6 +6,9 @@ import cx.lpm.mobile.core.model.NoteMessage
 /** Keys a chat or a note within a project: `project + "\n" + id`. */
 fun notesKey(project: String, id: String): String = project + "\n" + id
 
+/** A note deleted here: out of sight at once, though the Mac hears later. */
+data class DeletedNote(val project: String, val chatId: String, val id: String)
+
 /**
  * Notes for every project. Chat-level maps are keyed by project (a create, too) or by
  * [notesKey] of the chat; note-level maps by [notesKey] of the note.
@@ -30,13 +33,12 @@ data class NotesState(
     val messagesError: Map<String, String> = emptyMap(),
     val sending: Set<String> = emptySet(),
     val sendError: Map<String, String> = emptyMap(),
-    /**
-     * The last part of a note the Mac accepted, per chat key, for the composer to let go
-     * of: only then is what it carried really on the Mac.
-     */
-    val accepted: Map<String, NoteSentPart> = emptyMap(),
     val noteMutating: Set<String> = emptySet(),
     val noteError: Map<String, String> = emptyMap(),
+    /** Deleted here and waiting on Undo: the Mac hasn't heard yet. */
+    val deleting: List<DeletedNote> = emptyList(),
+    /** Deletes the Mac was told about but hasn't answered for, by note key. */
+    val deletesSent: Map<String, DeletedNote> = emptyMap(),
     /** Bumped on each failure the phone should feel (iOS `Haptics.error()`). */
     val errorTick: Int = 0
 ) {
@@ -44,7 +46,13 @@ data class NotesState(
 
     /** The chat's notes oldest-first, the order a transcript reads in. */
     fun orderedMessages(project: String, chatId: String): List<NoteMessage> =
-        messages[notesKey(project, chatId)].orEmpty().asReversed()
+        messages[notesKey(project, chatId)].orEmpty()
+            .filterNot { isDeleted(project, it.id) }
+            .asReversed()
+
+    /** Whether a note is deleted here, whatever the Mac still lists. */
+    fun isDeleted(project: String, id: String): Boolean = notesKey(project, id) in deletesSent ||
+        deleting.any { it.project == project && it.id == id }
 
     fun canLoadMore(project: String, chatId: String): Boolean =
         hasMore[notesKey(project, chatId)] ?: false

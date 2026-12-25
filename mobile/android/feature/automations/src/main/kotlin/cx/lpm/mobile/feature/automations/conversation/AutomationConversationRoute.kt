@@ -4,9 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
@@ -15,6 +18,7 @@ import cx.lpm.mobile.feature.automations.AutomationsSlots
 import cx.lpm.mobile.feature.automations.FollowupComposer
 import cx.lpm.mobile.feature.automations.R
 import cx.lpm.mobile.feature.automations.ReadAloudRequest
+import cx.lpm.mobile.feature.automations.format.automationOtherRunHint
 import cx.lpm.mobile.feature.automations.ui.AutomationAskCard
 import cx.lpm.mobile.feature.automations.ui.LiveOutputPolling
 
@@ -22,6 +26,7 @@ import cx.lpm.mobile.feature.automations.ui.LiveOutputPolling
 @Composable
 fun AutomationConversationRoute(
     key: AutomationRunKey,
+    onNavigate: (NavKey) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     slots: AutomationsSlots = AutomationsSlots(),
@@ -34,13 +39,14 @@ fun AutomationConversationRoute(
     LaunchedEffect(key) { viewModel.load() }
     LiveOutputPolling(running = state.running, poll = viewModel::loadLiveOutput)
     val title = state.job?.displayName ?: stringResource(R.string.detail_title)
-    val placeholder = stringResource(
+    val placeholder = state.otherRun?.let(::automationOtherRunHint) ?: stringResource(
         when {
             state.sending -> R.string.chat_running_placeholder
             state.waiting -> R.string.chat_answer_placeholder
             else -> R.string.chat_reply_placeholder
         }
     )
+    val haptics = LocalHapticFeedback.current
 
     val sourceId = { message: MessageUi -> "${key.project}\n${key.jobId}:${message.at}" }
 
@@ -48,6 +54,11 @@ fun AutomationConversationRoute(
         state = state,
         onBack = onBack,
         modifier = modifier,
+        onStop = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            viewModel.stop()
+        },
+        onWatch = { onNavigate(AutomationRunKey(key.project, key.jobId, it, key.session)) },
         speechBar = slots.speechBar,
         askCard = { ask ->
             AutomationAskCard(

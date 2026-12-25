@@ -83,6 +83,15 @@ private fun DemoServer.runShellCommand(id: String, raw: String) {
 
         "git log" -> emit(id, gitLogOutput(project) + prompt)
 
+        "rm .git/HEAD" -> {
+            world.git[project]?.apply {
+                isRepo = false
+                unreadable = true
+            }
+            emit(id, prompt)
+            pushGitChanged(project)
+        }
+
         "npm test", "npm t", "npm run test" -> demoRunCommand(
             id,
             cmd,

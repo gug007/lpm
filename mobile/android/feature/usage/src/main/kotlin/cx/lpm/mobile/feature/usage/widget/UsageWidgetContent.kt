@@ -148,17 +148,30 @@ private fun Line(line: UsageWidgetLine, small: Boolean, widthDp: Float) {
         line.percentText.isEmpty() -> 0f
         else -> 6f + maxOf(if (small) 0f else 34f, share.widthDp(line.percentText) + 2f)
     }
-    val resetDp = when {
-        small -> if (line.percentText.isEmpty()) note.widthDp(line.detail) + 6f else 0f
-        line.windowShort.isEmpty() -> note.widthDp(line.detail)
-        else -> note.widthDp(line.windowShort) + 4f + note.widthDp(line.detail)
+    val resetDp = { detail: String ->
+        when {
+            small -> if (line.percentText.isEmpty()) note.widthDp(detail) + 6f else 0f
+            line.windowShort.isEmpty() -> note.widthDp(detail)
+            else -> note.widthDp(line.windowShort) + 4f + note.widthDp(detail)
+        }
     }
-    val fixedDp = dotDp + 6f + 4f + resetDp + percentDp
+    val fixed = { detail: String -> dotDp + 6f + 4f + resetDp(detail) + percentDp }
+    // "back in 1h 12m" on a limit that is used up, or the time alone where the name needs
+    // the room.
+    val detail = string(R.string.rows_back_in, line.detail).takeIf {
+        !small && line.reached && line.detail.isNotEmpty() &&
+            name.widthDp(line.label) + tagDp + fixed(it) <= widthDp
+    } ?: line.detail
+    val fixedDp = fixed(detail)
     // A name too long for its row ends in "…"; one that leaves the tag no room drops it.
     val shownTag = tag?.takeIf { widthDp - fixedDp - tagDp >= MIN_NAME_DP }
     val label = name.fit(line.label, widthDp - fixedDp - (if (shownTag != null) tagDp else 0f))
     val spoken = description(line)
-    val shareTone = if (line.stale) Tints.secondary else Tints.primary
+    val shareTone = when {
+        line.reached -> Tints.ahead
+        line.stale -> Tints.secondary
+        else -> Tints.primary
+    }
     Column(GlanceModifier.fillMaxWidth().semantics { contentDescription = spoken }) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -178,7 +191,7 @@ private fun Line(line: UsageWidgetLine, small: Boolean, widthDp: Float) {
             if (shownTag != null && line.mark != null) Tag(line.mark, shownTag.first)
             Spacer(GlanceModifier.defaultWeight())
             if (!small && line.windowShort.isNotEmpty()) Note(line.windowShort, startDp = 0f)
-            if (!small) Note(line.detail, startDp = if (line.windowShort.isEmpty()) 0f else 4f)
+            if (!small) Note(detail, startDp = if (line.windowShort.isEmpty()) 0f else 4f)
             if (line.percentText.isNotEmpty()) {
                 Text(
                     line.percentText,
@@ -304,10 +317,13 @@ private fun tagLabel(mark: UsageAccountMark): Pair<String, Boolean> = when (mark
 private fun description(line: UsageWidgetLine): String {
     val tag = line.mark?.let { tagLabel(it).first }
     val label = listOfNotNull(line.label, tag).joinToString(", ")
-    val value = if (line.percentText.isEmpty()) {
-        line.detail
-    } else {
-        string(R.string.rows_value, line.percentText, line.windowLabel, line.detail)
+    val value = when {
+        line.percentText.isEmpty() -> line.detail
+
+        line.detail.isEmpty() ->
+            string(R.string.rows_value_no_reset, line.percentText, line.windowLabel)
+
+        else -> string(R.string.rows_value, line.percentText, line.windowLabel, line.detail)
     }
     return "$label: $value"
 }

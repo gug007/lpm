@@ -18,6 +18,8 @@ use serde_json::{json, Value};
 use tauri::Manager;
 
 use crate::message_history::{self, HistoryRow, MessageHistoryState, QueryInput};
+use crate::message_history_drafts::{take_draft, TAKE_CMD};
+use crate::message_history_undo::{put_back, take, KeptMessage, RESTORE_CMD};
 use crate::peerclient::PeerClientHub;
 
 // How long a page waits on one computer. One that answers later is left out of
@@ -176,9 +178,19 @@ pub(crate) fn query(app: &AppHandle, input: &QueryInput) -> Result<Vec<HistoryRo
 /// Sends a command about one of a paired computer's rows to that computer.
 /// None for this computer's own rows.
 pub(crate) fn forward(app: &AppHandle, cmd: &str, id: &str) -> Option<Result<Value, String>> {
+    forward_with(app, cmd, id, |raw| json!({ "id": raw }))
+}
+
+/// `forward` with arguments of its own, made from the row's id on that computer.
+pub(crate) fn forward_with(
+    app: &AppHandle,
+    cmd: &str,
+    id: &str,
+    args: impl FnOnce(&str) -> Value,
+) -> Option<Result<Value, String>> {
     let (slug, raw) = split_peer_name(id)?;
     Some(match app.try_state::<PeerClientHub>() {
-        Some(hub) => hub.invoke_within(slug, cmd, json!({ "id": raw }), PEER_WAIT),
+        Some(hub) => hub.invoke_within(slug, cmd, args(raw), PEER_WAIT),
         None => Err("That computer isn't connected".to_string()),
     })
 }
@@ -212,11 +224,18 @@ pub(crate) fn serve_peer(
         "message_history_toggle_favorite" => {
             message_history::toggle_favorite_state(&state, &id()).map(Value::Bool)
         }
-        "message_history_delete" => {
-            message_history::delete_local(&state, &id()).map(|_| Value::Null)
-        }
+        "message_history_delete" => taken(state.with_conn(|conn| take(conn, &id()))),
+        TAKE_CMD => taken(state.with_conn(|conn| take_draft(conn, &id()))),
+        RESTORE_CMD => serde_json::from_value::<KeptMessage>(args.get("message")?.clone())
+            .map_err(|e| e.to_string())
+            .and_then(|message| state.with_conn(|conn| put_back(conn, &message)))
+            .map(|_| Value::Null),
         _ => return None,
     })
+}
+
+fn taken(result: Result<Option<KeptMessage>, String>) -> Result<Value, String> {
+    result.and_then(|kept| serde_json::to_value(kept).map_err(|e| e.to_string()))
 }
 
 type Job = Box<dyn FnOnce() + Send>;

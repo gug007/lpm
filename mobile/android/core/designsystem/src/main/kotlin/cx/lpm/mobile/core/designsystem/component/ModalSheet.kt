@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.designsystem.component
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,6 +45,7 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import cx.lpm.mobile.core.designsystem.theme.ElevatedColors
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.elevated
@@ -58,7 +61,9 @@ import kotlinx.coroutines.launch
  * the screen's sides and bottom; a fixed-height sheet standing in for that detent
  * passes [floating] to look the same. Put a [SheetScaffold] inside. A sheet that isn't
  * [dismissible] (`interactiveDismissDisabled`) can't be swiped or tapped away;
- * system back still asks to dismiss it. Close it from a button with
+ * system back still asks to dismiss it. With [onDismissAttempt] it follows the finger and
+ * springs back, and that swipe or tap calls it instead (iOS
+ * `presentationControllerDidAttemptToDismiss`). Close it from a button with
  * [ModalSheetState.dismiss]. [contentInsets] is what the content keeps clear of;
  * pass none to draw under the navigation bar. A [plain] sheet has the default sheet
  * background rather than a grouped list's, as a sheet with no `Form`.
@@ -71,6 +76,7 @@ fun ModalSheet(
     fullHeight: Boolean = true,
     state: ModalSheetState = rememberModalSheetState(),
     dismissible: Boolean = true,
+    onDismissAttempt: (() -> Unit)? = null,
     contentInsets: WindowInsets = WindowInsets.navigationBars,
     plain: Boolean = false,
     floating: Boolean = false,
@@ -90,6 +96,8 @@ fun ModalSheet(
         label = "floating"
     )
     val geometry = rememberSheetGeometry(state.sheet, medium = state.medium)
+    val asks = !dismissible && onDismissAttempt != null
+    SideEffect { state.hold.onAttempt = onDismissAttempt.takeIf { asks } }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier
@@ -97,14 +105,18 @@ fun ModalSheet(
             .padding(horizontal = FloatingInset * float)
             .graphicsLayer { translationY = -geometry.raise * float },
         sheetState = state.sheet,
-        sheetGesturesEnabled = dismissible,
+        sheetGesturesEnabled = dismissible || asks,
         shape = RectangleShape,
         containerColor = Color.Transparent,
         contentColor = colors.label,
         scrimColor = colors.scrim,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
-        properties = ModalBottomSheetProperties(shouldDismissOnClickOutside = dismissible)
+        properties = ModalBottomSheetProperties(
+            isAppearanceLightStatusBars = lightStatusBar() ?: !colors.isDark,
+            isAppearanceLightNavigationBars = !colors.isDark,
+            shouldDismissOnClickOutside = dismissible || asks
+        )
     ) {
         ElevatedColors {
             val height = if (fullHeight) Modifier.fillMaxHeight() else Modifier
@@ -127,6 +139,19 @@ fun ModalSheet(
                 if (state.medium || floating) Grabber(Modifier.align(Alignment.TopCenter))
             }
         }
+    }
+}
+
+/**
+ * Whether the status bar is over something light. A sheet stops below it, so the screen
+ * there, the terminal or a page, is what its icons have to stand out from.
+ */
+@Composable
+private fun lightStatusBar(): Boolean? {
+    val window = LocalActivity.current?.window
+    return remember(window) {
+        window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+            ?.isAppearanceLightStatusBars
     }
 }
 
@@ -231,17 +256,24 @@ class ModalSheetState
 internal constructor(
     internal val sheet: SheetState,
     internal val medium: Boolean,
+    internal val hold: SheetHold,
     private val scope: CoroutineScope
 ) {
     /** Slide the sheet down, then run [then] — usually what clears its flag. */
-    @OptIn(ExperimentalMaterial3Api::class)
     fun dismiss(then: () -> Unit) {
-        scope.launch { sheet.hide() }.invokeOnCompletion { then() }
+        scope.launch { hide() }.invokeOnCompletion { then() }
     }
 
     /** Slide the sheet down, as when its destination is popped off the back stack. */
     @OptIn(ExperimentalMaterial3Api::class)
-    suspend fun hide() = sheet.hide()
+    suspend fun hide() {
+        hold.leaving = true
+        try {
+            sheet.hide()
+        } finally {
+            hold.leaving = false
+        }
+    }
 
     /**
      * Pull a [medium] sheet up to the large detent, as when its content grows; one still
@@ -255,6 +287,22 @@ internal constructor(
     }
 }
 
+/** Keeps a sheet up against a swipe or a tap outside it while [onAttempt] hears of them. */
+internal class SheetHold {
+    var onAttempt: (() -> Unit)? = null
+
+    /** The app is taking the sheet away itself. */
+    var leaving = false
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    fun allows(value: SheetValue): Boolean {
+        val attempt = onAttempt
+        if (value != SheetValue.Hidden || leaving || attempt == null) return true
+        attempt()
+        return false
+    }
+}
+
 /**
  * A sheet that opens at iOS's [medium] detent — half the screen, pulled up to the
  * large one — when its content is taller; pair it with `fullHeight`.
@@ -262,9 +310,14 @@ internal constructor(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun rememberModalSheetState(medium: Boolean = false): ModalSheetState {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = !medium)
+    val hold = remember { SheetHold() }
+    val allows = remember(hold) { hold::allows }
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = !medium,
+        confirmValueChange = allows
+    )
     val scope = rememberCoroutineScope()
-    return remember(sheet, medium, scope) { ModalSheetState(sheet, medium, scope) }
+    return remember(sheet, medium, hold, scope) { ModalSheetState(sheet, medium, hold, scope) }
 }
 
 private val Corner = 38.dp

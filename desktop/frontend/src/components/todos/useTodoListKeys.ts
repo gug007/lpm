@@ -2,9 +2,10 @@ import type { KeyboardEvent, RefObject } from "react";
 import { isImeComposing } from "../../imeComposing";
 import { toast } from "../../notifications/toast";
 import { isMac } from "../../platform";
-import { addTodo, moveTodo, removeTodo } from "../../store/todos";
+import { moveTodo } from "../../store/todos";
+import { deleteTodo } from "../../todoDelete";
 import { errorText, runTodo, setTodoStatus } from "../../todoRun";
-import { moveAnchor, todoTitle, type Todo } from "../../todos";
+import { moveAnchor, type Todo } from "../../todos";
 
 interface TodoListKeys {
   listRef: RefObject<HTMLElement | null>;
@@ -35,28 +36,6 @@ function refocusAfter(list: HTMLElement, done: Promise<unknown>, id: string, ind
       focusRow(rows.find((r) => r.dataset.todoId === id) ?? rows[Math.min(index, rows.length - 1)]);
     }),
   );
-}
-
-// Deletes a to-do, with Undo putting it back where it was.
-async function deleteTodo(todo: Todo, waiting: Todo[]): Promise<void> {
-  const at = waiting.findIndex((t) => t.id === todo.id);
-  const next = at >= 0 ? waiting[at + 1] : undefined;
-  const prev = at > 0 ? waiting[at - 1] : undefined;
-  try {
-    await removeTodo(todo.id);
-  } catch (e) {
-    toast.error(`Couldn't delete the to-do: ${errorText(e)}`);
-    return;
-  }
-  const restore = async () => {
-    const back = await addTodo(todo.project, todo.text, todo.nextOn);
-    if (todo.status !== "todo") return;
-    const anchor = next ? { before: next.id } : prev ? { after: prev.id } : null;
-    if (anchor) await moveTodo(back.id, anchor).catch(() => undefined);
-  };
-  toast(`Deleted “${todoTitle(todo.text)}”`, {
-    action: { label: "Undo", onClick: () => void restore().catch((e) => toast.error(`Couldn't put it back: ${errorText(e)}`)) },
-  });
 }
 
 // The list from the keyboard: ↑↓ moves between to-dos, ⌥↑↓ moves one up or
@@ -112,7 +91,7 @@ export function useTodoListKeys({ listRef, shown, waiting, agent, onOpen, onNew,
     }
     if ((e.key === "Backspace" || e.key === "Delete") && plain && todo) {
       take();
-      refocusAfter(list, deleteTodo(todo, waiting), "", index);
+      refocusAfter(list, deleteTodo(todo), "", index);
       return;
     }
     if (e.key.toLowerCase() === "n" && plain && !e.shiftKey && onNew) {

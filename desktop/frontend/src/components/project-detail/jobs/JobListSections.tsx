@@ -2,8 +2,10 @@ import type { ScheduledJob } from "../../../hooks/useJobs";
 import { JobRow } from "./JobRow";
 
 interface JobListSectionsProps {
-  unreadRows: ScheduledJob[];
-  readRows: ScheduledJob[];
+  // In the order they show (sortJobsForList).
+  rows: ScheduledJob[];
+  // The one project the list is for; absent on the app-wide page.
+  project?: string;
   // Reader zoom for the section, applied here so the header above it stays put.
   zoom: number;
   scopeLabelFor: (job: ScheduledJob) => string;
@@ -16,12 +18,12 @@ interface JobListSectionsProps {
   onRemove: (job: ScheduledJob) => void;
 }
 
-// The flat Automations feed, read like a messenger's chat list: everything
-// unread first, then the rest. Each unread row carries its own dot, and the
-// project each job runs in rides on the row, so the list never groups.
+// The flat Automations feed, read like a messenger's chat list. Each unread row
+// carries its own dot, and the project each job runs in rides on the row, so the
+// list never groups. Its own width, not the window's, decides how rows lay out.
 export function JobListSections({
-  unreadRows,
-  readRows,
+  rows,
+  project,
   zoom,
   scopeLabelFor,
   rowKeyOf,
@@ -33,12 +35,13 @@ export function JobListSections({
   onRemove,
 }: JobListSectionsProps) {
   return (
-    <div className="flex flex-col" style={{ zoom }}>
-      {[...unreadRows, ...readRows].map((job, i) => (
+    <div className="@container flex flex-col" style={{ zoom }}>
+      {rows.map((job, i) => (
         <JobRow
           key={rowKeyOf(job)}
           job={job}
           scopeLabel={scopeLabelFor(job)}
+          project={project}
           divider={i > 0}
           onRunNow={() => onRunNow(job)}
           onStop={() => onStop(job)}

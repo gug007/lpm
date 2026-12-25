@@ -14,6 +14,9 @@ data class LaunchpadOption(
 ) {
     val emoji: String get() = action?.emoji.orEmpty()
 
+    /** Whether a prompt can be handed to its agent. */
+    val takesTask: Boolean get() = action?.let { takesPrompt(it.cmd, agent) } ?: true
+
     /** How a plain-text menu row names it, so variants sharing a label stay apart. */
     val menuTitle: String get() = if (emoji.isEmpty()) label else "$emoji $label"
 }
@@ -35,8 +38,9 @@ data class LaunchpadTab(
  * The project's actions that open one of [agents], split buttons and menus kept whole
  * with only their agent items, each split led by the item its button runs ([lastUsed]
  * names a `last-used` group's). The bare agents when the project has none.
- * [skipOwnTasks] leaves out the actions that start their agent on a task of their own,
- * for a prompt that is the task. Mirrors the desktop's launchpadTabs.
+ * [skipOwnTasks] leaves out the actions that start their agent on a task of their own, and
+ * those a prompt can't be handed to, for a prompt that is the task. Mirrors the desktop's
+ * launchpadTabs.
  */
 fun launchpadTabs(
     actions: List<Action>,
@@ -48,7 +52,9 @@ fun launchpadTabs(
     fun option(action: Action, group: Action? = null): LaunchpadOption? {
         if (action.type != "terminal") return null
         val agent = agentCli(action.cmd, ids) ?: return null
-        if (skipOwnTasks && action.startsOwnTask(agent)) return null
+        if (skipOwnTasks && (action.startsOwnTask(agent) || !takesPrompt(action.cmd, agent))) {
+            return null
+        }
         return LaunchpadOption(action.name, action.label, agent, action, group)
     }
     fun descendants(actions: List<Action>): List<Action> =
@@ -93,6 +99,31 @@ private fun programName(word: String): String {
 
 private val SHELL_WORD = Regex("""(?:[^\s;&|"'\\]|\\.|"(?:[^"\\]|\\.)*"|'[^']*')+|[;&|]+""")
 private val QUOTED_TASK = Regex("""^(["']).*\s.*\1$""", RegexOption.DOT_MATCHES_ALL)
+
+private val QUOTED = Regex(""""(?:[^"\\]|\\.)*"|'[^']*'""", RegexOption.DOT_MATCHES_ALL)
+
+/** The command with its quoted parts taken out. */
+internal fun String.withoutQuoted(): String = replace(QUOTED, "")
+
+/**
+ * [cmd] up to and with the word that starts [agent], and the words after it; null when they
+ * aren't one plain command: an operator, a second line, or a quote nothing closes.
+ */
+internal fun agentWords(cmd: String, agent: String): Pair<String, List<String>>? {
+    val start = COMMAND_WORD.findAll(cmd).firstOrNull { programName(it.value) == agent }
+        ?: return null
+    val words = mutableListOf<String>()
+    var at = start.range.last + 1
+    for (word in SHELL_WORD.findAll(cmd, at)) {
+        val gap = cmd.substring(at, word.range.first)
+        if (gap.any { !it.isWhitespace() || it == '\n' }) return null
+        if (word.value.withoutQuoted().any { it in ";&|<>()`" }) return null
+        words += word.value
+        at = word.range.last + 1
+    }
+    if (cmd.substring(at).isNotBlank()) return null
+    return cmd.substring(0, start.range.last + 1) to words
+}
 
 /**
  * The [agent] this action opens starts on a task of its own: a saved prompt, or a

@@ -8,9 +8,9 @@ const SIZES = {
   sm: "shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50",
 } as const;
 
-/** The buttons that bring a paired machine that isn't answering back: turn it
- *  on here, pair again, wake it or reconnect, with where its connection is set
- *  up. */
+/** The buttons that bring a paired machine that isn't answering back: resume
+ *  it here, pair again, wake it or reconnect, with where its connection is set
+ *  up. One whose identity changed gets only the last, where the warning is. */
 export function PeerRecoveryActions({
   slug,
   alias,
@@ -35,6 +35,13 @@ export function PeerRecoveryActions({
     return (
       <button type="button" onClick={openConnections} className={button}>
         Pair again…
+      </button>
+    );
+  }
+  if (fix === "checkIdentity") {
+    return (
+      <button type="button" onClick={openConnections} className={button}>
+        Connection settings
       </button>
     );
   }
@@ -63,7 +70,7 @@ export function PeerRecoveryActions({
   return (
     <>
       <button type="button" onClick={turnOn} disabled={busy} className={button}>
-        Turn on {alias}
+        Resume {alias}
       </button>
       <button type="button" onClick={openConnections} className={button}>
         Connection settings

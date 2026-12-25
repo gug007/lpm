@@ -55,6 +55,15 @@ enum StatsMachines {
         return macs ? ("Mac", "Macs") : ("computer", "computers")
     }
 
+    /// "3 Macs", or "2 of your 3 Macs" while one can't be counted.
+    static func counted(_ machines: [UsageMachine]) -> String {
+        let many = noun(machines).many
+        let counted = machines.filter(\.isCounted).count
+        return counted == machines.count
+            ? "\(counted) \(many)"
+            : "\(counted) of your \(machines.count) \(many)"
+    }
+
     static func allLabel(_ machines: [UsageMachine]) -> String {
         "All \(noun(machines).many)"
     }

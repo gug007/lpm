@@ -8,6 +8,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ProjectConfigKey(val project: String, val session: SessionKey = SessionKey.Live) : NavKey
 
-/** The raw YAML editor, the one way to fix a configuration the Mac can't read. */
+/**
+ * The raw YAML editor, the one way to fix a configuration the Mac can't read. [shared]
+ * opens the repo's own .lpm.yml.
+ */
 @Serializable
-data class YamlConfigKey(val project: String, val session: SessionKey = SessionKey.Live) : NavKey
+data class YamlConfigKey(
+    val project: String,
+    val session: SessionKey = SessionKey.Live,
+    val shared: Boolean = false
+) : NavKey

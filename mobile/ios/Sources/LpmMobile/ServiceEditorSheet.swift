@@ -17,14 +17,6 @@ enum ServiceEditorContext: Identifiable {
     var editingKey: String? { if case .edit(let key) = self { return key } else { return nil } }
 }
 
-/// One environment-variable row in the form. `id` is stable so SwiftUI keeps
-/// focus while the user edits either field.
-private struct EnvRow: Identifiable, Equatable {
-    let id = UUID()
-    var key = ""
-    var value = ""
-}
-
 /// The service editor's in-flight form state (the mobile analogue of the
 /// desktop ServiceForm draft).
 private struct ServiceDraft: Equatable {
@@ -61,6 +53,9 @@ struct ServiceEditorSheet: View {
 
     private var editingKey: String? { context.editingKey }
     private var unsaved: Bool { draft != base }
+    private var removal: ServiceRemoval {
+        model.removal(of: editingKey ?? "", in: model.projects.first { $0.name == project.name } ?? project)
+    }
 
     /// The placeholder adding the folder wrote: a new service is saved over it, so its
     /// name is free to take and nothing can depend on it.
@@ -160,11 +155,11 @@ struct ServiceEditorSheet: View {
         } message: {
             Text(model.serviceBodyError ?? "")
         }
-        .confirmationDialog("Delete this service?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { remove() }
+        .confirmationDialog(removal.title, isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(removal.button, role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Remove it from this project and from any profiles that use it. This can't be undone.")
+            Text(removal.message)
         }
     }
 
@@ -269,7 +264,11 @@ struct ServiceEditorSheet: View {
         Section {
             ForEach($draft.env) { $row in
                 HStack(spacing: 8) {
-                    TextField("KEY", text: $row.key)
+                    // Vertical, as a one-line field joins the lines pasted into it.
+                    TextField("KEY", text: $row.key, axis: .vertical)
+                        .onChange(of: row.key) { old, new in
+                            if let rows = EnvPaste.edited(draft.env, at: row.id, from: old, to: new) { draft.env = rows }
+                        }
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .font(.system(.callout, design: .monospaced))
@@ -285,6 +284,8 @@ struct ServiceEditorSheet: View {
             }
         } header: {
             Text("Environment variables")
+        } footer: {
+            Text(EnvPaste.hint)
         }
     }
 

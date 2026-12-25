@@ -11,7 +11,13 @@ import cx.lpm.mobile.feature.notes.format.NotesClock
 
 /** One chat in the list; an empty [title] reads "Untitled". */
 @Immutable
-data class NoteChatRowUi(val chat: NoteChat, val time: String, val busy: Boolean) {
+data class NoteChatRowUi(
+    val chat: NoteChat,
+    val time: String,
+    val busy: Boolean,
+    /** Something written in it hasn't been sent. */
+    val draft: Boolean = false
+) {
     val title: String get() = chat.title
 }
 
@@ -48,7 +54,9 @@ data class NotesUiState(
     /** A chat the user just created, to open. */
     val created: NoteChat? = null,
     /** The Mac pins chats, so a row offers Pin to top or Unpin. */
-    val canPin: Boolean = false
+    val canPin: Boolean = false,
+    /** How many deleted notes Undo would bring back. */
+    val deleting: Int = 0
 ) {
     val searching: Boolean get() = search.trimmingWhitespace().isNotEmpty()
 }
@@ -59,11 +67,12 @@ internal fun notesUiState(
     notes: NotesState,
     found: NotesSearchState,
     clock: NotesClock,
-    canPin: Boolean = false
+    canPin: Boolean = false,
+    drafts: Set<String> = emptySet()
 ): NotesUiState {
     val trimmed = search.trimmingWhitespace()
     val chats = notes.chatList(project)
-    val hits = found.hits[project].orEmpty()
+    val hits = found.hits[project].orEmpty().filterNot { notes.isDeleted(project, it.id) }
     val overlay = when {
         trimmed.isNotEmpty() -> when {
             hits.isNotEmpty() -> NotesOverlay.None
@@ -87,7 +96,8 @@ internal fun notesUiState(
             NoteChatRowUi(
                 chat = chat,
                 time = clock.relative(chat.updatedAt),
-                busy = notesKey(project, chat.id) in notes.chatMutating
+                busy = notesKey(project, chat.id) in notes.chatMutating,
+                draft = chat.id in drafts
             )
         },
         hits = if (trimmed.isEmpty()) {
@@ -101,6 +111,7 @@ internal fun notesUiState(
         creating = project in notes.chatMutating,
         chatError = notes.chatError[project],
         created = createdId?.let { id -> chats.firstOrNull { it.id == id } },
-        canPin = canPin
+        canPin = canPin,
+        deleting = notes.deleting.size
     )
 }

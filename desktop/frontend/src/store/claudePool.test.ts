@@ -4,7 +4,7 @@ vi.mock("../../bridge/commands", () => ({}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("./settings", () => ({ useSettingsStore: { subscribe: () => () => {} } }));
 
-import { pendingSuggestion, type ClaudePool, type PoolView } from "./claudePool";
+import { pendingSuggestion, putOff, type ClaudePool, type PoolView } from "./claudePool";
 
 const pool = (over: Partial<ClaudePool> = {}): ClaudePool => ({
   enabled: true,
@@ -45,6 +45,14 @@ describe("pendingSuggestion", () => {
   it("stays quiet after Not now until the suggestion changes", () => {
     expect(pendingSuggestion(pool(), view, { __main__: "default>work" })).toBeNull();
     expect(pendingSuggestion(pool(), view, { __main__: "default>side" })?.id).toBe("work");
+  });
+
+  it("asks again about an account put off only for being at a limit, once it has room", () => {
+    const blocked: PoolView = { ...view, pick: { id: "work", kind: "soonestReset", skipped: [] } };
+    const no = putOff([blocked]);
+    expect(pendingSuggestion(pool(), blocked, no)).toBeNull();
+    expect(pendingSuggestion(pool(), view, no)?.id).toBe("work");
+    expect(pendingSuggestion(pool(), blocked, putOff([view]))).toBeNull();
   });
 
   it("stays quiet when the pick is already in use", () => {

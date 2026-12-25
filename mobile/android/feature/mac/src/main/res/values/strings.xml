@@ -23,6 +23,7 @@
     <string name="mac_update_try_again">Try Again</string>
     <string name="mac_update_cancel">Cancel</string>
     <string name="mac_update_close">Close</string>
+    <string name="mac_update_whats_new">What\'s New</string>
     <string name="mac_update_review">Review</string>
     <string name="mac_update_after">Update After</string>
     <string name="mac_update_scheduled_title">lpm %1$s installs when done</string>
@@ -89,6 +90,7 @@
     <string name="keep_awake_menu_always">Until Turned Off</string>
     <string name="keep_awake_selected">Selected</string>
     <string name="keep_awake_kept">Kept awake</string>
+    <string name="keep_awake_paused">Keep awake is paused</string>
     <string name="power_menu">Lock or Sleep</string>
     <string name="power_armed">Sleeps when agents finish</string>
     <string name="power_lock">Lock Screen</string>
@@ -129,6 +131,8 @@
     </plurals>
     <string name="signin_reason_quote">“%1$s”</string>
     <string name="signin_reason_by">— %1$s</string>
+    <string name="signin_reason_by_to_open">— %1$s, to open</string>
+    <string name="signin_to_open">To open</string>
     <string name="signin_sensitive_chip">Email or money</string>
     <string name="signin_step_asked">Asked</string>
     <string name="signin_step_lpm_types">lpm types it in</string>

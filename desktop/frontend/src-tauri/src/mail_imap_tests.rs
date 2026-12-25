@@ -39,20 +39,44 @@ fn sent(imap: &Imap<Script>) -> String {
 }
 
 #[test]
-fn signing_in_quotes_what_it_sends_and_a_refusal_says_why() {
+fn signing_in_quotes_what_it_sends() {
     let mut ok = imap("* OK Gimap ready\r\na1 OK me@gmail.com authenticated (Success)\r\n");
     ok.greeting().unwrap();
     ok.login("me@gmail.com", "qhtz\"wmvr").unwrap();
     assert_eq!(sent(&ok), "a1 LOGIN \"me@gmail.com\" \"qhtz\\\"wmvr\"\r\n");
+}
 
-    let mut refused =
-        imap("* OK Gimap ready\r\na1 NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)\r\n");
-    refused.greeting().unwrap();
-    match refused.login("me@gmail.com", "wrong") {
-        Err(Error::Refused(text)) => {
-            assert_eq!(text, "[AUTHENTICATIONFAILED] Invalid credentials (Failure)")
-        }
-        other => panic!("{other:?}"),
+fn refusal(said: &str) -> Error {
+    let mut imap = imap(&format!("a1 NO {said}\r\n"));
+    imap.login("me@gmail.com", "wrong").unwrap_err()
+}
+
+#[test]
+fn a_password_gmail_turns_down_asks_for_a_new_one() {
+    for said in [
+        "[AUTHENTICATIONFAILED] Invalid credentials (Failure)",
+        "[ALERT] Invalid credentials (Failure)",
+        "[ALERT] Application-specific password required: https://support.google.com/accounts/answer/185833 (Failure)",
+    ] {
+        let error = refusal(said);
+        assert!(matches!(error, Error::WrongPassword), "{said}: {error:?}");
+        assert_eq!(
+            error.text(),
+            "Gmail didn't accept the app password. Make a new one and sign in again."
+        );
+    }
+}
+
+#[test]
+fn a_sign_in_refused_for_another_reason_keeps_gmails_words() {
+    for said in [
+        "[ALERT] Too many simultaneous connections. (Failure)",
+        "[UNAVAILABLE] Temporary System Error",
+        "[ALERT] Your account is not enabled for IMAP use. (Failure)",
+    ] {
+        let error = refusal(said);
+        assert!(matches!(error, Error::Refused(_)), "{said}: {error:?}");
+        assert_eq!(error.text(), format!("Gmail said: {said}"));
     }
 }
 

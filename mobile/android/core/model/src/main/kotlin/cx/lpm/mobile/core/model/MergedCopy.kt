@@ -4,13 +4,23 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * A copy whose pull request has merged with every commit it holds. [clean]: no
- * uncommitted or untracked files, so removing it loses nothing.
+ * uncommitted or untracked files and no stash, so removing it loses nothing.
  */
-data class MergedCopy(val project: String, val number: Int, val clean: Boolean) {
+data class MergedCopy(
+    val project: String,
+    val number: Int,
+    val clean: Boolean,
+    val isGitLab: Boolean = false
+) {
     companion object {
         fun parse(o: JsonObject): MergedCopy? {
             val project = o.string("project")?.takeIf { it.isNotEmpty() } ?: return null
-            return MergedCopy(project, o.int("number") ?: 0, o.bool("clean") ?: false)
+            return MergedCopy(
+                project = project,
+                number = o.int("number") ?: 0,
+                clean = o.bool("clean") ?: false,
+                isGitLab = o.string("host") == "gitlab"
+            )
         }
     }
 }

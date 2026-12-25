@@ -98,7 +98,7 @@ export function BoardView() {
           }
         />
       </div>
-      <div ref={setScroller} className="-mx-2 mt-4 min-h-0 flex-1 overflow-auto px-2 pb-2">
+      <div ref={setScroller} className={`-mx-2 mt-4 min-h-0 flex-1 overflow-auto px-2 pb-2 ${lanesOn ? "scroll-pt-11" : ""}`}>
         {cards.length === 0 && !lanesOn ? (
           <div className="flex h-40 items-center justify-center text-[12.5px] text-[var(--text-muted)]">{nobody}</div>
         ) : (

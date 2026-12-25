@@ -31,6 +31,14 @@ describe("reportOpenedTab", () => {
     ]);
   });
 
+  it("passes on what went otherwise than asked", () => {
+    const warning = `The prompt wasn't used: "Dev" can't take one.`;
+    reportOpenedTab(11, { tab: { id: "api-1", reused: false }, cmd: "npm run dev", warning });
+    expect(bridge.AnswerTabRequest.mock.calls).toEqual([
+      [11, { tab: "api-1", reused: false, startsTurn: false, warning }],
+    ]);
+  });
+
   it("says when there is no tab, and why one couldn't open", () => {
     reportOpenedTab(9, {});
     reportOpenedTab(10, { error: "couldn't open a terminal in api" });

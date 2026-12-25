@@ -68,6 +68,9 @@ extension SpeechStore {
         return "Sentence \((segment ?? 0) + 1) of \(max(segmentCount, 1))"
     }
 
+    /// Whose answer it is and where the voice is in it: "docs-site · 0:12 / 0:31".
+    var barText: String { [subtitle, placeText].filter { !$0.isEmpty }.joined(separator: " · ") }
+
     var elapsedText: String { isLoading ? "Preparing audio…" : Self.clock(elapsed) }
 
     /// Time left when there is a clip to measure it against; otherwise how far

@@ -21,7 +21,7 @@ export function TriStateCheckbox({
   }, [state]);
   return (
     <label
-      className="flex shrink-0 cursor-pointer items-center"
+      className="relative flex shrink-0 cursor-pointer items-center rounded-[4px] outline-offset-2 outline-[var(--accent-blue)] has-[:focus-visible]:outline-2"
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
     >
       <CheckboxBox state={state} />

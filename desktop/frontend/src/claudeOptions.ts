@@ -1,6 +1,6 @@
 // The options of a Claude Code launch that shape how it works, by what follows
 // each: nothing, one value, or every value up to the next option.
-const ALONE = [
+export const CLAUDE_ALONE = [
   "--allow-dangerously-skip-permissions",
   "--chrome",
   "--dangerously-skip-permissions",
@@ -10,7 +10,7 @@ const ALONE = [
   "--strict-mcp-config",
   "--verbose",
 ];
-const ONE_VALUE = [
+export const CLAUDE_ONE_VALUE = [
   "--agent",
   "--agents",
   "--append-system-prompt",
@@ -23,7 +23,7 @@ const ONE_VALUE = [
   "--settings",
   "--system-prompt",
 ];
-const SEVERAL_VALUES = [
+export const CLAUDE_SEVERAL_VALUES = [
   "--add-dir",
   "--allowed-tools",
   "--allowedTools",
@@ -46,9 +46,9 @@ export function claudeOptionsToKeep(args: string[]): string[] {
       continue;
     }
     const [name, value] = arg.split("=", 2);
-    const several = SEVERAL_VALUES.includes(name);
-    const one = ONE_VALUE.includes(name);
-    if (several || one || ALONE.includes(name)) kept.push(arg);
+    const several = CLAUDE_SEVERAL_VALUES.includes(name);
+    const one = CLAUDE_ONE_VALUE.includes(name);
+    if (several || one || CLAUDE_ALONE.includes(name)) kept.push(arg);
     taking = value !== undefined ? 0 : several ? Infinity : one ? 1 : 0;
   }
   return kept;

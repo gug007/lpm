@@ -17,6 +17,7 @@ import { expectHostSwap, settleHostSwap } from "../../peer/hostSwaps";
 import { isPeerName } from "../../peer/markers";
 import { tabOpRefusal } from "../../peer/tabOpRefusal";
 import { type PaneNode } from "../../paneTree";
+import { dropContinueAtReset } from "../../sendLater/limitContinue";
 import { useClaudeSwitches } from "../../store/claudeSwitches";
 import { whenClaudeBack } from "./claudeBack";
 import { replaceTabTerminal, terminalTabOf } from "./replaceTabTerminal";
@@ -54,6 +55,7 @@ export function useClaudeAccountSwitch({
       if (IS_MIRROR_WINDOW) return forward("switchClaudeAccount", oldId, account, label);
       const tab = terminalTabOf(treeRef.current, oldId)?.tab;
       if (!tab || !isClaudeTab(tab)) return;
+      const tabKey = tab.historyKey ?? oldId;
 
       const onHost = async () => {
         const swapped = expectHostSwap(oldId);
@@ -63,6 +65,7 @@ export function useClaudeAccountSwitch({
         });
         const newId = await swapped;
         if (!newId) return;
+        dropContinueAtReset(projectName, tabKey);
         await whenClaudeBack(projectName, newId, "either");
       };
 
@@ -87,6 +90,7 @@ export function useClaudeAccountSwitch({
           await restartTerminal(newId);
           throw err;
         });
+        dropContinueAtReset(projectName, tabKey);
         // Nothing saved yet means nothing to resume: start the session afresh.
         // A fork starts over as the same fork, so the conversation it branches
         // from has to be on the new account first.
@@ -104,7 +108,6 @@ export function useClaudeAccountSwitch({
       // Until Claude is back, the tab shows where it's going instead of the
       // session stopping and the shell starting underneath.
       const switches = useClaudeSwitches.getState();
-      const tabKey = tab.historyKey ?? oldId;
       switches.begin(tabKey, { to: label, from: oldId });
       try {
         await (isPeerName(oldId) ? onHost() : here());

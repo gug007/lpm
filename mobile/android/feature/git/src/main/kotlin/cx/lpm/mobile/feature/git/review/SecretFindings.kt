@@ -17,8 +17,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -36,7 +39,11 @@ import cx.lpm.mobile.feature.git.R
  * `SecretFindingsSection`, the desktop's SecretFindingsPanel).
  */
 @Composable
-internal fun SecretFindingsSection(findings: List<SecretFinding>, check: SecretCheck) {
+internal fun SecretFindingsSection(
+    findings: List<SecretFinding>,
+    check: SecretCheck,
+    onOpen: (SecretFinding) -> Unit
+) {
     val colors = LpmTheme.colors
     ListSection(
         headerContent = {
@@ -71,12 +78,12 @@ internal fun SecretFindingsSection(findings: List<SecretFinding>, check: SecretC
         },
         footer = stringResource(R.string.git_secrets_footer)
     ) {
-        findings.forEach { finding -> FindingRow(finding, check) }
+        findings.forEach { finding -> FindingRow(finding, check, onOpen = { onOpen(finding) }) }
     }
 }
 
 @Composable
-private fun FindingRow(finding: SecretFinding, check: SecretCheck) {
+private fun FindingRow(finding: SecretFinding, check: SecretCheck, onOpen: () -> Unit) {
     val colors = LpmTheme.colors
     val mono = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
     ListRow {
@@ -84,27 +91,39 @@ private fun FindingRow(finding: SecretFinding, check: SecretCheck) {
             Modifier.padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = finding.rule,
-                style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.label
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = finding.rule,
+                    style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.label,
+                    modifier = Modifier.alignByBaseline()
+                )
+                if (finding.masked.isNotEmpty()) {
+                    Text(
+                        text = finding.masked,
+                        style = mono,
+                        color = colors.orange,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .alignByBaseline()
+                    )
+                }
+            }
+            val open = stringResource(R.string.git_secrets_open, finding.place)
+            // The folders give way first, so the name and line stay.
             Text(
                 text = finding.place,
-                style = mono,
-                color = colors.secondaryLabel,
-                maxLines = 2,
-                overflow = TextOverflow.MiddleEllipsis
+                style = mono.copy(textDecoration = TextDecoration.Underline),
+                color = colors.tint,
+                maxLines = 1,
+                overflow = TextOverflow.StartEllipsis,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onOpen)
+                    .clearAndSetSemantics { contentDescription = open }
+                    .padding(vertical = 4.dp)
             )
-            if (finding.masked.isNotEmpty()) {
-                Text(
-                    text = finding.masked,
-                    style = mono,
-                    color = colors.orange,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis
-                )
-            }
             Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CapsuleButton(
                     text = stringResource(R.string.git_secrets_leave_out),

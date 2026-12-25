@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { commandLog, commandLogTail } from "../../../jobCommandLog";
 import { liveOutputTail } from "../../../jobsFormat";
 import { useJobLiveText } from "./useJobLiveText";
 
@@ -11,14 +12,17 @@ export function JobLiveOutput({
   jobId,
   running,
   placeholder,
+  command,
 }: {
   project: string;
   jobId: string;
   running: boolean;
   placeholder: string;
+  // It runs a command, so there are no agent's steps to fold in what it prints.
+  command?: boolean;
 }) {
-  const { text: live, waiting } = useJobLiveText(project, jobId, running);
-  const text = useMemo(() => liveOutputTail(live), [live]);
+  const { text: live, waiting } = useJobLiveText(project, jobId, running, undefined, command ? commandLog : undefined);
+  const text = useMemo(() => (command ? commandLogTail(live) : liveOutputTail(live)), [command, live]);
 
   if (!running) return null;
   if (!text) {

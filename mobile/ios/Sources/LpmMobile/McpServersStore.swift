@@ -5,7 +5,20 @@ import Observation
 struct McpToast: Equatable, Identifiable {
     let id = UUID()
     let text: String
+    /// A line under `text` that says more.
+    var detail: String?
     var failed = false
+    var action: McpToastAction?
+
+    /// One with a button stays long enough to reach it, as the desktop's does.
+    var visibleFor: Duration { action == nil ? .seconds(6) : .seconds(10) }
+
+    static func == (a: McpToast, b: McpToast) -> Bool { a.id == b.id }
+}
+
+struct McpToastAction {
+    let label: String
+    let run: () -> Void
 }
 
 /// The MCP servers per project, and the requests that read and change them
@@ -25,6 +38,11 @@ final class McpServersStore {
     /// The Mac's answer to a save made with a form read before its file changed.
     nonisolated static let changedElsewhere =
         "It changed in its file since you opened it, so nothing was saved. Here it is as it is now."
+    /// The same to someone with changes in the form, which stay.
+    nonisolated static let editKept = "It changed in its file since you opened it, so nothing was saved. "
+        + "Your edit is still here: save again to replace what's there now."
+    nonisolated static let editKeptGone = "It was removed from its file since you opened it, so nothing was saved. "
+        + "Your edit is still here: save again to add it back."
 
     @ObservationIgnored private let requests = MacRequests<McpServersReply>(timeout: .seconds(30))
     // Projects a screen is showing, so a change push or a reconnect refreshes just those.
@@ -64,6 +82,14 @@ final class McpServersStore {
         }
     }
 
+    /// The list read again now, or nil when it can't be.
+    func reread(_ project: String) async -> McpServerList? {
+        guard let servers = try? await request({ Wire.mcpServers(project: project, reqId: $0) }).servers
+        else { return nil }
+        lists[project] = servers
+        return servers
+    }
+
     /// One server as its edit screen shows it.
     func form(_ project: String, key: String) async throws -> McpServerForm {
         let reply = try await request { Wire.mcpServer(project: project, key: key, reqId: $0) }
@@ -84,6 +110,23 @@ final class McpServersStore {
         try await change(project) {
             Wire.mcpServerEnabled(project: project, key: row.key, on: on, agent: agent, reqId: $0)
         }
+    }
+
+    /// `setOn`, then what it did. An agent the row's switch leaves on in every project
+    /// gets a button that turns it off too.
+    func flip(_ project: String, _ row: McpServerRow, on: Bool, agent: McpAgent? = nil) async {
+        do {
+            try await setOn(project, row, on: on, agent: agent)
+        } catch {
+            return show(Self.errorText(error), failed: true)
+        }
+        let now = lists[project]?.servers.first { $0.key == row.key } ?? row
+        let said = McpSwitched(now, on: on, agent: agent)
+        toast = McpToast(text: said.text, detail: said.detail, action: said.still.map { left in
+            McpToastAction(label: "Turn off in \(left.label) too") { [weak self] in
+                Task { await self?.flip(project, now, on: false, agent: left) }
+            }
+        })
     }
 
     func show(_ text: String, failed: Bool = false) {

@@ -68,7 +68,7 @@ struct DictationPreview: View {
 }
 
 /// How long the take has run: counts while recording, then holds its length.
-private struct DictationClock: View {
+struct DictationClock: View {
     let startedAt: Date?
     let length: TimeInterval
     let running: Bool
@@ -86,9 +86,11 @@ private struct DictationClock: View {
         .font(.system(size: 13).monospacedDigit())
     }
 
-    private func label(_ elapsed: TimeInterval) -> Text {
+    private func label(_ elapsed: TimeInterval) -> Text { Text(verbatim: Self.text(elapsed)) }
+
+    static func text(_ elapsed: TimeInterval) -> String {
         let seconds = max(0, Int(elapsed))
-        return Text(verbatim: "\(seconds / 60):\(String(format: "%02d", seconds % 60))")
+        return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
     }
 }
 
@@ -206,24 +208,5 @@ struct DictationStopButton: View {
             }
         }
         .disabled(transcribing)
-    }
-}
-
-/// In the "+" seat during a take, or to dismiss a failed one's notice.
-struct DictationCancelButton: View {
-    let color: Color
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(color)
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }

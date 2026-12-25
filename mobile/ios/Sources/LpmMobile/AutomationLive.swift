@@ -65,16 +65,20 @@ func automationLiveTail(_ text: String, maxLines: Int = 12) -> String {
 }
 
 extension AutomationJob {
-    /// The questions the run still going asked: one from a finished run names its
+    /// The questions the run still going in `project` asked: one from a finished run names its
     /// entry, and a keyed one belongs to no run.
-    var runningRunAsks: [AutomationAsk] {
-        guard running else { return [] }
-        return asks.filter { $0.isOpen && $0.at == nil && $0.holdsJob }
+    func runningRunAsks(in project: String) -> [AutomationAsk] {
+        let here = runHere(project)
+        guard here.running else { return [] }
+        return asks.filter {
+            $0.isOpen && $0.at == nil && $0.holdsJob
+                && (here.run == nil || $0.project.isEmpty || $0.project == project)
+        }
     }
 
     /// The questions it waits on outside the run still going, which shows its own.
-    var asksOutsideRun: [AutomationAsk] {
-        let run = Set(runningRunAsks.map(\.id))
+    func asksOutsideRun(in project: String) -> [AutomationAsk] {
+        let run = Set(runningRunAsks(in: project).map(\.id))
         return asks.filter { !run.contains($0.id) }
     }
 

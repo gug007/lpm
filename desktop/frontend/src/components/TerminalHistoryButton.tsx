@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import type { ComposerToolPresentation } from "../composerTools";
 import { HistoryIcon } from "./icons";
 import { TerminalHistoryPanel } from "./TerminalHistoryPanel";
+import type { HistoryPick } from "./TerminalHistoryPopover";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { Tooltip } from "./ui/Tooltip";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
@@ -11,10 +12,10 @@ export interface TerminalHistoryButtonProps {
   projectName: string;
   terminalLabel: string;
   // Loads the chosen message back into the composer for editing/resending.
-  onPick: (text: string, images: Record<string, string>) => void;
+  onPick: HistoryPick;
   // Fires the chosen message straight at the terminal, skipping the composer.
   // Optional: dialog composers have no terminal, so they omit it (no send button).
-  onSend?: (text: string, images: Record<string, string>) => void;
+  onSend?: HistoryPick;
   // Collection the popover opens on; defaults to the unfiltered "All" view.
   initialCollection?: string;
   icon?: ReactNode;

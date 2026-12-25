@@ -17,6 +17,9 @@ struct AskCardLayout: Layout {
 
     private static let least: CGFloat = 96
     private static let share: CGFloat = 0.8
+    /// The most height a question's card takes in a list of agents, so a long command
+    /// leaves its answers a glance away.
+    static let listRoom: CGFloat = 460
     /// How much of the chat the list of agents over a question takes at most.
     static let trayShare: CGFloat = 0.35
 
@@ -65,19 +68,40 @@ private struct AskCardYields: LayoutValueKey {
     static let defaultValue = false
 }
 
-/// What a question is about, scrolling on its own where the card has only so much room.
+/// What a question is about, scrolling on its own where the card has only so much room,
+/// with how much of it is still below.
 struct AskCardSubject<Content: View>: View {
     @Environment(\.askRoom) private var room
     var spacing: CGFloat = 8
+    /// Lines its parts fold away, which are more below too.
+    var folded = 0
     @ViewBuilder let content: () -> Content
+    @ScaledMetric(relativeTo: .footnote) private var line: CGFloat = 16
+    @State private var left = 0
 
     var body: some View {
         if room == nil {
             stack
         } else {
-            ScrollView { stack }
+            ScrollViewReader { scroller in
+                ScrollView {
+                    stack
+                        .onGeometryChange(for: Int.self) { [line] geo in
+                            AskLinesLeft.count(bottom: geo.frame(in: .scrollView).maxY,
+                                               viewport: geo.bounds(of: .scrollView)?.height ?? 0, line: line)
+                        } action: { left = $0 }
+                        .id(0)
+                }
                 .scrollBounceBehavior(.basedOnSize)
-                .layoutValue(key: AskCardYields.self, value: true)
+                .overlay(alignment: .bottom) {
+                    if left > 0 {
+                        AskMoreLines(count: left + folded) {
+                            withAnimation { scroller.scrollTo(0, anchor: .bottom) }
+                        }
+                    }
+                }
+            }
+            .layoutValue(key: AskCardYields.self, value: true)
         }
     }
 

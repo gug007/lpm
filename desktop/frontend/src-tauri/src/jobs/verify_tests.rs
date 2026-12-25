@@ -21,7 +21,8 @@ fn the_checks_pass_or_fail_and_keep_what_they_said() {
 fn a_check_that_never_ended_by_itself_says_so_and_has_no_exit_code() {
     let root = std::env::temp_dir().to_string_lossy().into_owned();
     let slow = run_within(
-        Duration::from_secs(4),
+        // Starting the login shell counts too, and takes seconds on a busy computer.
+        Duration::from_secs(9),
         "test-verify/slow",
         &root,
         "echo halfway; sleep 30",
@@ -31,7 +32,7 @@ fn a_check_that_never_ended_by_itself_says_so_and_has_no_exit_code() {
     assert_eq!((slow.passed, slow.code), (Some(false), None));
     assert_eq!(
         slow.said.as_deref(),
-        Some("The check was stopped after 4s, before it finished.\n\nhalfway")
+        Some("The check was stopped after 9s, before it finished.\n\nhalfway")
     );
     let nowhere = run(
         "test-verify/nowhere",

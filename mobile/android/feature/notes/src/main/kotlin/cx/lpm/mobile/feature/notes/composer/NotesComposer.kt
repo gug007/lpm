@@ -57,7 +57,6 @@ import cx.lpm.mobile.core.ui.dictation.DictationStopButton
 import cx.lpm.mobile.core.ui.dictation.DictationStrip
 import cx.lpm.mobile.core.ui.dictation.FieldDictation
 import cx.lpm.mobile.feature.notes.R
-import cx.lpm.mobile.feature.notes.chat.NoteDraft
 import cx.lpm.mobile.feature.notes.ui.barMaterial
 
 /** What the composer's field, attach menu and buttons do; a null camera leaves it out. */
@@ -123,6 +122,7 @@ internal fun NotesComposer(
             ) {
                 if (dictation != null && stripShown) {
                     DictationCancelButton(
+                        state = dictation.state,
                         active = dictation.active,
                         color = colors.secondaryLabel,
                         onClick = dictation.cancel,

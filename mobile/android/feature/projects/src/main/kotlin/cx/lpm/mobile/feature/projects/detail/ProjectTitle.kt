@@ -25,7 +25,8 @@ internal fun ProjectTitle(state: ProjectDetailUiState, modifier: Modifier = Modi
         git = state.git,
         gitLoading = state.gitLoading,
         stale = subtitle is DetailSubtitle.Link,
-        modifier = modifier
+        modifier = modifier,
+        sshHost = state.project?.sshHost
     ) {
         when (subtitle) {
             is DetailSubtitle.Link -> BarConnectionLine(subtitle.line)

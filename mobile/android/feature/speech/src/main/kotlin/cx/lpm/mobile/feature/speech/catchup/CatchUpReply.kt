@@ -108,6 +108,7 @@ private fun Recorder(draft: String, dictation: FieldDictation) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             DictationCancelButton(
+                state = dictation.state,
                 active = dictation.active,
                 color = colors.secondaryLabel,
                 onClick = dictation.cancel

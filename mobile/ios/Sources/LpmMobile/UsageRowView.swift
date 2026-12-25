@@ -62,7 +62,41 @@ struct UsageRowView: View {
         }
     }
 
+    /// One line while the whole name fits; then the numbers move under it, so they
+    /// never cut an account's name. A limit that is used up reads "5h back in 1h 12m",
+    /// or "5h 1h 12m" where that keeps it to one line.
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            line(detail: spelledDetail)
+            line(detail: row.detail)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    identity
+                    Spacer(minLength: 4)
+                    chevron
+                }
+                HStack(spacing: 8) { numbers(detail: spelledDetail) }
+                    .padding(.leading, 16)
+            }
+        }
+    }
+
+    private var spelledDetail: String {
+        row.reached && !row.detail.isEmpty ? "back in \(row.detail)" : row.detail
+    }
+
+    private func line(detail: String) -> some View {
+        HStack(spacing: 8) {
+            identity
+                .fixedSize()
+            Spacer(minLength: 4)
+            numbers(detail: detail)
+                .fixedSize()
+            chevron
+        }
+    }
+
+    private var identity: some View {
         HStack(spacing: 8) {
             Circle()
                 .fill(row.color)
@@ -70,33 +104,39 @@ struct UsageRowView: View {
                 .opacity(row.stale ? 0.5 : 1)
             Text(row.label)
                 .font(.subheadline.weight(.medium))
-                .lineLimit(1)
             if let mark {
                 UsageAccountTag(mark: mark)
+                    .fixedSize()
             }
-            Spacer(minLength: 4)
-            if !row.windowShort.isEmpty {
-                Text(row.windowShort)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Text(row.detail)
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            if !row.percentText.isEmpty {
-                Text(row.percentText)
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(row.stale ? Color.secondary : row.nearLimit ? usageAheadTint : Color.primary)
-                    .frame(minWidth: 40, alignment: .trailing)
-            }
-            Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .frame(width: 12)
         }
+    }
+
+    @ViewBuilder
+    private func numbers(detail: String) -> some View {
+        if !row.windowShort.isEmpty {
+            Text(row.windowShort)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        Text(detail)
+            .font(.footnote)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        if !row.percentText.isEmpty {
+            Text(row.percentText)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(row.stale ? Color.secondary : row.nearLimit ? usageAheadTint : Color.primary)
+                .frame(minWidth: 40, alignment: .trailing)
+        }
+    }
+
+    private var chevron: some View {
+        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .frame(width: 12)
     }
 
     /// The account a project's screen can switch to: a Claude account row, on a
@@ -121,7 +161,8 @@ struct UsageRowView: View {
 
     private var accessibilityValue: String {
         guard !row.percentText.isEmpty else { return row.detail }
-        let main = "\(row.percentText) of the \(row.windowLabel) window used, resets in \(row.detail)"
+        let used = "\(row.percentText) of the \(row.windowLabel) window used"
+        let main = row.detail.isEmpty ? used : "\(used), resets in \(row.detail)"
         return row.laneText.isEmpty ? main : "\(main); \(row.laneText)"
     }
 }

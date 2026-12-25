@@ -170,6 +170,9 @@ fun ProjectDetailRoute(
                 }
             },
             editConfig = { onNavigate(YamlConfigKey(key.project, key.session)) },
+            editRepoConfig = {
+                onNavigate(YamlConfigKey(key.project, key.session, shared = true))
+            },
             retryConfig = { scope.launch { viewModel.refreshProjects() } },
             closeTip = viewModel::closeTip,
             openBranch = { onNavigate(GitBranchKey(key.project, key.session)) },
@@ -193,6 +196,7 @@ fun ProjectDetailRoute(
         },
         connectionStatusBar = { slots.connectionStatusBar(key.session) },
         todos = { slots.projectTodos(key.session, key.project) },
+        todosUndo = { slots.projectTodosUndo(key.session, key.project) },
         aboveServices = {
             state.placeholder?.let { placeholder ->
                 NoServicesSection(

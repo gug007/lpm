@@ -42,6 +42,25 @@ describe("pairingError", () => {
     ).toBe(`That ${M.noun} can't be reached from this network.`);
   });
 
+  it("names the one that couldn't be reached when it's known", () => {
+    const raw = (why: string) => `could not reach that machine: ${why}`;
+    expect(pairingError(raw("Connection refused (os error 61)"), "iMac")).toBe(
+      "Couldn't reach iMac: lpm isn't open there, or Allow control is off.",
+    );
+    expect(pairingError(raw("connection timed out"), "iMac")).toBe(
+      "iMac didn't answer. It may be asleep or on another network.",
+    );
+  });
+
+  it("says when a request was stopped or cut off", () => {
+    expect(pairingError("pairing cancelled", "iMac")).toBe(
+      "The request to iMac was stopped before it was answered.",
+    );
+    expect(pairingError("pairing connection closed", "iMac")).toBe(
+      "iMac closed the connection before answering.",
+    );
+  });
+
   it("keeps what it doesn't recognize", () => {
     expect(pairingError("could not reach that machine: tls: bad record")).toBe(
       `Couldn't reach that ${M.noun}: tls: bad record`,

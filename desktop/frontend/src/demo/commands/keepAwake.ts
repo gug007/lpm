@@ -8,13 +8,15 @@ import { projects } from "./state";
 // laptop with nothing plugged in, so its lid would put it to sleep.
 let mode: KeepAwakeMode = "agents";
 let endsAt: number | null = null;
+let agentsAfter = false;
 let prefs: Required<KeepAwakePrefs> = { tailMinutes: 5, screen: true, battery: true, floor: 20 };
 const agentsAtWork = () => (projects.size > 0 ? 1 : 0);
 
 function state() {
   if (endsAt !== null && endsAt <= Date.now()) {
-    mode = "off";
+    mode = agentsAfter ? "agents" : "off";
     endsAt = null;
+    agentsAfter = false;
   }
   const agents = mode === "agents" ? agentsAtWork() : 0;
   const active = mode === "agents" ? agents > 0 : mode !== "off";
@@ -46,7 +48,15 @@ export const keepAwakeCommands: CommandMap = {
       endsAt = Math.max(endsAt, Date.now()) + ms;
       return changed();
     }
+    if (choice === "atLeast") {
+      if (mode === "always") return changed();
+      agentsAfter ||= mode === "agents";
+      mode = "timed";
+      endsAt = Math.max(endsAt ?? 0, Date.now() + ms);
+      return changed();
+    }
     mode = choice;
+    agentsAfter = false;
     endsAt = mode === "timed" ? Date.now() + ms : null;
     return changed();
   },

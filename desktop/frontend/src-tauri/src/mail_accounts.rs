@@ -3,7 +3,10 @@
 // (secrets.rs), never in a file and never sent back to a renderer. The file
 // stays on this computer: a password it needs is in this computer's Keychain.
 use crate::fsatomic::{self, Mode};
-use crate::{config, mail_imap, mail_watch, secrets};
+use crate::jobs::mail_users::MailUsers;
+use crate::mail_stopped::{Told, Why};
+use crate::mail_watch::{self, Trouble};
+use crate::{config, mail_imap, secrets};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -20,6 +23,9 @@ pub(crate) struct Account {
     /// older one starts over.
     #[serde(rename = "savedAt", default)]
     pub(crate) saved_at: u64,
+    /// What the person was told since it stopped listening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    told: Option<Told>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -52,18 +58,38 @@ fn save(accounts: Vec<Account>) -> Result<(), String> {
     fsatomic::write(&path, text.as_bytes(), Mode::Exact(0o600)).map_err(|e| e.to_string())
 }
 
+pub(crate) fn told(id: &str) -> Option<Told> {
+    load().into_iter().find(|a| a.id == id)?.told
+}
+
+/// Writes only what changed: this is asked on every connection.
+pub(crate) fn set_told(id: &str, told: Option<Told>) {
+    let _editing = EDITING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut accounts = load();
+    match accounts.iter_mut().find(|a| a.id == id && a.told != told) {
+        Some(account) => account.told = told,
+        None => return,
+    }
+    let _ = save(accounts);
+}
+
 fn secret(id: &str) -> String {
     format!("mail-app-password-{id}")
 }
 
 impl Account {
-    pub(crate) fn password(&self) -> Result<String, String> {
-        secrets::get(&secret(&self.id))?.ok_or_else(|| {
-            format!(
-                "The app password for {} is gone. Connect the account again in Settings › Mail accounts.",
-                self.name
-            )
-        })
+    pub(crate) fn password(&self) -> Result<String, Trouble> {
+        match secrets::get(&secret(&self.id)) {
+            Ok(Some(password)) => Ok(password),
+            Ok(None) => Err(Trouble {
+                text: "The app password is gone. Make a new one and sign in again.".into(),
+                why: Why::Gone,
+            }),
+            Err(text) => Err(Trouble {
+                text,
+                why: Why::Locked,
+            }),
+        }
     }
 
     /// Where a message of this account opens in Gmail on the web.
@@ -100,7 +126,7 @@ fn name_taken(accounts: &[Account], name: &str, address: &str) -> bool {
 
 fn sign_in_problem(e: mail_imap::Error) -> String {
     match e {
-        mail_imap::Error::Refused(_) => "Gmail didn't accept that. Use an app password, the 16 letters Google shows once, not your Google password.".into(),
+        mail_imap::Error::WrongPassword => "Gmail didn't accept that. Use an app password, the 16 letters Google shows once, not your Google password.".into(),
         other => other.text(),
     }
 }
@@ -113,19 +139,35 @@ fn now_secs() -> u64 {
 }
 
 fn listed(account: &Account) -> Value {
-    let (state, problem) = mail_watch::state(&account.id);
+    let (state, trouble) = mail_watch::state(&account.id);
     json!({
         "id": account.id,
         "name": account.name,
         "address": account.address,
         "state": state,
-        "problem": problem,
+        "problem": trouble.as_ref().map(|t| &t.text),
+        "signInAgain": trouble.is_some_and(|t| t.why.new_password_fixes()),
     })
 }
 
 #[tauri::command(async)]
 pub fn mail_accounts() -> Vec<Value> {
     load().iter().map(listed).collect()
+}
+
+/// The automations that start from each account's mail, by its id, and how many
+/// couldn't be read to tell.
+#[tauri::command(async)]
+pub fn mail_account_uses() -> Value {
+    let users = MailUsers::load();
+    let accounts: serde_json::Map<String, Value> = load()
+        .into_iter()
+        .map(|a| {
+            let uses = json!(users.of_account(&a.name, &a.address));
+            (a.id, uses)
+        })
+        .collect();
+    json!({ "accounts": accounts, "unreadable": users.unreadable })
 }
 
 /// Signs in once with the app password before keeping it. The same address
@@ -167,13 +209,14 @@ pub fn mail_account_add(name: String, address: String, password: String) -> Resu
         name,
         address,
         saved_at: now_secs(),
+        told: None,
     };
     match accounts.iter_mut().find(|a| a.id == account.id) {
         Some(kept) => *kept = account.clone(),
         None => accounts.push(account.clone()),
     }
     save(accounts)?;
-    mail_watch::nudge();
+    mail_watch::signed_in_again(&account.id);
     Ok(listed(&account))
 }
 
@@ -198,6 +241,7 @@ mod tests {
             name: name.into(),
             address: address.into(),
             saved_at: 0,
+            told: None,
         }
     }
 

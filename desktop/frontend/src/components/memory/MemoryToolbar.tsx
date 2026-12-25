@@ -7,8 +7,10 @@ import type { ContentZoom } from "../../hooks/useContentZoom";
 import { BTN_SECONDARY, ICON_ACTION, ICON_ACTION_DANGER, TEXT_ACTION } from "../ui/buttons";
 import { StatusChip } from "../ui/StatusChip";
 import { ZoomControl } from "../ui/ZoomControl";
+import { ContinueSessionButton } from "./ContinueSessionButton";
 
 interface MemoryToolbarProps {
+  projectName: string;
   view: "list" | "detail" | "create";
   count: number;
   // The original whose memory a copy shows, when this project is a copy.
@@ -24,8 +26,11 @@ interface MemoryToolbarProps {
 }
 
 // The Memory tab's bar. The tab already names the page, so the bar carries
-// where you are in it and what you can do there.
+// where you are in it and what you can do there. In a narrow pane an open
+// session lets go of what can be had another way first: its stamp, the zoom,
+// then the words on the buttons.
 export function MemoryToolbar({
+  projectName,
   view,
   count,
   sharedWith,
@@ -55,9 +60,15 @@ export function MemoryToolbar({
   } else {
     lead = (
       <>
-        <button type="button" onClick={onBack} className={`${TEXT_ACTION} -ml-1.5 h-7 gap-0.5`}>
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="All sessions"
+          title="All sessions"
+          className={`${TEXT_ACTION} -ml-1.5 h-7 shrink-0 gap-0.5`}
+        >
           <ChevronLeft size={14} strokeWidth={2.2} />
-          All sessions
+          <span className={detail ? "@max-[32rem]/membar:hidden" : ""}>All sessions</span>
         </button>
         {detail && (
           <>
@@ -71,22 +82,26 @@ export function MemoryToolbar({
 
   const showZoom = !!detail || view === "list";
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
+    <div className="@container/membar flex h-11 shrink-0 items-center gap-2 border-b border-[var(--border)] px-4">
       {lead}
       <div className="flex-1" />
       {showZoom && (
-        <ZoomControl
-          percent={zoom.percent}
-          onZoomIn={zoom.zoomIn}
-          onZoomOut={zoom.zoomOut}
-          onReset={zoom.zoomReset}
-          canZoomIn={zoom.canZoomIn}
-          canZoomOut={zoom.canZoomOut}
-        />
+        <div className={detail ? "@max-[38rem]/membar:hidden" : ""}>
+          <ZoomControl
+            percent={zoom.percent}
+            onZoomIn={zoom.zoomIn}
+            onZoomOut={zoom.zoomOut}
+            onReset={zoom.zoomReset}
+            canZoomIn={zoom.canZoomIn}
+            canZoomOut={zoom.canZoomOut}
+          />
+        </div>
       )}
       {detail && !editing && (
         <>
-          <MemoryStamp session={detail} />
+          <span className="flex shrink-0 items-center @max-[46rem]/membar:hidden">
+            <MemoryStamp session={detail} />
+          </span>
           <button
             type="button"
             onClick={() => onRename(detail)}
@@ -96,9 +111,15 @@ export function MemoryToolbar({
           >
             <SquarePenIcon size={13} />
           </button>
-          <button type="button" onClick={() => onEdit(detail)} className={`${BTN_SECONDARY} flex items-center gap-1.5`}>
+          <button
+            type="button"
+            onClick={() => onEdit(detail)}
+            aria-label="Edit"
+            title="Edit session"
+            className={`${BTN_SECONDARY} flex h-7 shrink-0 items-center gap-1.5`}
+          >
             <PencilIcon size={12} />
-            Edit
+            <span className="@max-[32rem]/membar:hidden">Edit</span>
           </button>
           <button
             type="button"
@@ -109,6 +130,7 @@ export function MemoryToolbar({
           >
             <TrashIcon />
           </button>
+          <ContinueSessionButton projectName={projectName} session={detail} />
         </>
       )}
       {view === "list" && (

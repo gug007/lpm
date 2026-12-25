@@ -45,6 +45,8 @@ export namespace main {
 export namespace notes {
   export type Attachment = any;
   export type Chat = any;
+  export type Draft = any;
+  export type DraftFile = any;
   export type Message = any;
   export type SearchHit = any;
 }

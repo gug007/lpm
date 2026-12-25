@@ -3,6 +3,7 @@
 // its switch changes, and the one problem worth saying.
 use super::def::{detail, literal_secret, Agent, Def, Group, Scope, Transport, Val};
 use super::found::{Found, Scan};
+use super::places::Places;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -145,11 +146,44 @@ fn raw_detail(f: &Found) -> String {
     }
 }
 
-fn problem(
-    sources: &[&Found],
-    shadowed_by_project: bool,
-    claude_accounts: usize,
-) -> Option<Problem> {
+fn and_list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// Where a server isn't what the row and the form show: the Claude Code accounts
+/// by name, and Codex. A save writes over each of them, so none goes unnamed.
+fn differs_in(main: &Def, sources: &[&Found], places: &Places) -> Option<String> {
+    let other: Vec<&&Found> = sources
+        .iter()
+        .filter(|f| f.def.as_ref().is_ok_and(|d| !same(d, main)))
+        .collect();
+    let mut accounts: Vec<String> = Vec::new();
+    for f in other.iter().filter(|f| f.agent == Agent::Claude) {
+        let name = places.account_name(&f.account);
+        if !name.is_empty() && !accounts.contains(&name) {
+            accounts.push(name);
+        }
+    }
+    let mut parts = Vec::new();
+    if !accounts.is_empty() {
+        let noun = if accounts.len() == 1 {
+            "account"
+        } else {
+            "accounts"
+        };
+        parts.push(format!("the Claude Code {noun} {}", and_list(&accounts)));
+    }
+    if other.iter().any(|f| f.agent == Agent::Codex) {
+        parts.push(Agent::Codex.label().to_string());
+    }
+    (!parts.is_empty()).then(|| parts.join(" and in "))
+}
+
+fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Option<Problem> {
     let p = |kind, text: String| Some(Problem { kind, text });
     if let Some(f) = sources.iter().find(|f| f.def.is_err()) {
         let why = f.def.as_ref().err().cloned().unwrap_or_default();
@@ -181,23 +215,15 @@ fn problem(
     }
     let main = main_def(sources).and_then(|f| f.def.as_ref().ok());
     if let Some(main) = main {
-        if let Some(other) = sources
-            .iter()
-            .find(|f| f.def.as_ref().is_ok_and(|d| !same(d, main)))
-        {
-            let text = if other.agent == Agent::Claude {
-                "Set up differently in one of your Claude Code accounts.".to_string()
-            } else {
-                format!("Set up differently in {}.", other.agent.label())
-            };
-            return p("differs", text);
+        if let Some(elsewhere) = differs_in(main, sources, places) {
+            return p("differs", format!("Set up differently in {elsewhere}."));
         }
     }
     let user_accounts = sources
         .iter()
         .filter(|f| f.agent == Agent::Claude && f.scope != Scope::Project)
         .count();
-    if user_accounts > 0 && user_accounts < claude_accounts {
+    if user_accounts > 0 && user_accounts < places.claude_accounts.len() {
         return p(
             "accounts",
             "Only in some of your Claude Code accounts. Save it to add it to all of them.".into(),
@@ -218,7 +244,7 @@ fn problem(
     None
 }
 
-pub fn rows(scan: &Scan, claude_accounts: usize) -> Vec<Row> {
+pub fn rows(scan: &Scan, places: &Places) -> Vec<Row> {
     let mut groups: BTreeMap<(u8, String, String), Vec<&Found>> = BTreeMap::new();
     for f in &scan.found {
         let order = if f.scope.group() == Group::Project {
@@ -281,7 +307,7 @@ pub fn rows(scan: &Scan, claude_accounts: usize) -> Vec<Row> {
                 },
                 switchable: !targets.is_empty(),
                 everywhere: !targets.is_empty() && targets.iter().all(|f| !f.per_project),
-                problem: problem(&sources, shadowed, claude_accounts),
+                problem: problem(&sources, shadowed, places),
                 editable: sources.iter().all(|f| f.def.is_ok()),
                 sources: sources
                     .iter()

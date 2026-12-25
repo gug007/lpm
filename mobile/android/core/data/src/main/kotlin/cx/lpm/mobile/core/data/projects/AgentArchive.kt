@@ -4,7 +4,6 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.archiveStatus
 import cx.lpm.mobile.core.data.client.markStatusSeen
 import cx.lpm.mobile.core.data.client.markStatusUnread
-import cx.lpm.mobile.core.data.terminals.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.StatusEntry
@@ -41,16 +40,11 @@ fun ProjectsState.archivingAgentKeys(project: String): Set<String> =
  */
 fun ProjectsStore.archiveAgent(row: ProjectAgentRow, project: String) {
     if (!canArchiveAgents || !row.state.isFinished) return
-    pendingAgentArchiveJob?.cancel()
     val agents = state.value.pendingAgentArchive?.agents.orEmpty()
     setPendingAgentArchive(
         PendingAgentArchive(agents + PendingAgentArchive.Agent(project, row.keys, row.title))
     )
-    pendingAgentArchiveJob = session.scope.launch {
-        delay(UNDO_CLOSE_MS)
-        pendingAgentArchiveJob = null
-        finishPendingAgentArchive()
-    }
+    agentArchiveWindow.restart { finishPendingAgentArchive() }
 }
 
 fun ProjectsStore.undoAgentArchive() {
@@ -138,8 +132,7 @@ internal fun ProjectsStore.settleAgentStatus(project: String, settles: (StatusEn
 }
 
 private fun ProjectsStore.takePendingAgentArchive(): PendingAgentArchive? {
-    pendingAgentArchiveJob?.cancel()
-    pendingAgentArchiveJob = null
+    agentArchiveWindow.cancel()
     val pending = state.value.pendingAgentArchive
     setPendingAgentArchive(null)
     return pending

@@ -32,9 +32,11 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
+import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
+import cx.lpm.mobile.feature.memory.search.MemorySearchEmpty
 
 /** What the list's rows and bar do. */
 @Immutable
@@ -43,7 +45,8 @@ class MemoryActions(
     val create: () -> Unit = {},
     val open: (MemoryRowUi) -> Unit = {},
     val delete: (MemoryRowUi) -> Unit = {},
-    val retry: () -> Unit = {}
+    val retry: () -> Unit = {},
+    val search: (String) -> Unit = {}
 )
 
 /**
@@ -84,6 +87,16 @@ fun MemoryScreen(
                 )
             }
         )
+        if (state.search.shown) {
+            SearchField(
+                query = state.search.query,
+                onQueryChange = actions.search,
+                placeholder = stringResource(
+                    if (state.search.inText) R.string.memory_search_text else R.string.memory_search
+                ),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = onRefresh,
@@ -107,12 +120,17 @@ fun MemoryScreen(
                         row = row,
                         // The "Shared with" line hides its separators, the one above this too.
                         first = i == 0 && !state.shared,
+                        query = state.search.query,
                         onOpen = { actions.open(row) },
                         onDelete = { actions.delete(row) }
                     )
                 }
             }
-            if (state.rows.isEmpty()) MemoryOverlay(state, actions)
+            if (state.search.none) {
+                with(state.search) { MemorySearchEmpty(query, searching, error) }
+            } else if (state.rows.isEmpty()) {
+                MemoryOverlay(state, actions)
+            }
         }
     }
 }

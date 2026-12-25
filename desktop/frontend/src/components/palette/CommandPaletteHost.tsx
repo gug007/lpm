@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import { hotkeyTakes } from "../../hotkeys";
 import { actionTakes } from "../../hooks/useActionShortcuts";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import { PALETTE_CHORD } from "../../palette/chord";
+import { peerAliasMap, type PeerClient } from "../../peer/usePeerState";
 import { recordingShortcut } from "../../shortcutRecord";
 import { usePalette } from "../../store/palette";
 import { useSettingsStore } from "../../store/settings";
@@ -10,7 +12,8 @@ import { CommandPalette } from "./CommandPalette";
 
 // ⌘K, from anywhere in the main window but another dialog. An action or a
 // hotkey someone already put on ⌘K keeps it.
-export function CommandPaletteHost() {
+export function CommandPaletteHost({ peers }: { peers: PeerClient[] }) {
+  const machines = useMemo(() => peerAliasMap(peers), [peers]);
   const open = usePalette((s) => s.open);
   const show = usePalette((s) => s.show);
   const hide = usePalette((s) => s.hide);
@@ -21,5 +24,5 @@ export function CommandPaletteHost() {
     if (open) hide();
     else show();
   });
-  return open ? <CommandPalette onClose={hide} /> : null;
+  return open ? <CommandPalette machines={machines} onClose={hide} /> : null;
 }

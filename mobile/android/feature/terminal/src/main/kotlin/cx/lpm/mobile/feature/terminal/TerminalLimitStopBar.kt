@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.terminal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -48,7 +46,8 @@ private const val CLOCK_TICK_MS = 60_000L
  * Above the composer when a Claude tab stopped at a usage limit (iOS
  * `TerminalLimitStopBar`), as the desktop's bar: which account ran out, when it resets,
  * and the account the conversation can carry on with, moved only on a tap. With no
- * account to offer, one of `agents` can continue it. `otherAccounts` lists the Mac's
+ * account to offer, Claude can continue by itself at the reset, or one of `agents` now;
+ * where only one model ran out, another model can. `otherAccounts` lists the Mac's
  * accounts to pick another from.
  */
 @Composable
@@ -60,7 +59,10 @@ internal fun TerminalLimitStopBar(
     modifier: Modifier = Modifier,
     otherAccounts: (@Composable ColumnScope.() -> Unit)? = null,
     agents: List<HandoffAgent> = emptyList(),
-    onContinueIn: (HandoffAgent) -> Unit = {}
+    onContinueIn: (HandoffAgent) -> Unit = {},
+    onSwitchModel: () -> Unit = {},
+    onContinueAtReset: () -> Unit = {},
+    onCancelContinue: (LimitStop.Continues) -> Unit = {}
 ) {
     val now = tickingNow(periodMs = CLOCK_TICK_MS)
     if (!stop.holds(now.toDouble())) return
@@ -111,12 +113,28 @@ internal fun TerminalLimitStopBar(
                 frame = 24.dp
             )
         }
-        val firstAgent = agents.firstOrNull()
-        if (offer == null && firstAgent != null) {
-            PrimaryChoice(stringResource(R.string.terminal_limit_continue_in, firstAgent.name)) {
-                onContinueIn(firstAgent)
+        stop.switchTo?.let { LimitModelButton(it, onSwitchModel) }
+        stop.continues?.let { set ->
+            LimitContinuesRow(set.at, now, onCancel = { onCancelContinue(set) })
+        }
+        val at = stop.continuesAt(moves = offer != null)
+        if (at != null) {
+            LimitBarButton(
+                stringResource(R.string.terminal_limit_continue_when, limitWhenWords(at, now)),
+                onClick = onContinueAtReset
+            )
+        }
+        if (offer == null) {
+            // A model that can take over leaves the agents all to the menu.
+            val firstAgent = agents.firstOrNull().takeIf { stop.switchTo == null }
+            if (firstAgent != null) {
+                LimitBarButton(
+                    stringResource(R.string.terminal_limit_continue_in, firstAgent.name),
+                    plain = at != null || stop.continues != null,
+                    onClick = { onContinueIn(firstAgent) }
+                )
             }
-            val others = agents.drop(1)
+            val others = agents.filter { it != firstAgent }
             if (others.isNotEmpty()) {
                 OtherChoices(stringResource(R.string.terminal_limit_other_agent)) {
                     others.forEach { agent ->
@@ -129,30 +147,15 @@ internal fun TerminalLimitStopBar(
             }
         }
         if (offer != null) {
-            PrimaryChoice(stringResource(R.string.terminal_limit_continue, offer.label)) {
-                onContinue(offer)
-            }
+            LimitBarButton(
+                stringResource(R.string.terminal_limit_continue, offer.label),
+                onClick = { onContinue(offer) }
+            )
             if (otherAccounts != null) {
                 OtherChoices(stringResource(R.string.terminal_limit_other_account), otherAccounts)
             }
         }
     }
-}
-
-@Composable
-private fun PrimaryChoice(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-        color = LpmTheme.colors.systemBackground,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(LpmTheme.colors.label)
-            .clickable(onClick = onClick)
-            .padding(vertical = 9.dp)
-    )
 }
 
 @Composable

@@ -5,7 +5,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +80,7 @@ fun MachineHeader(
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    onStep: () -> Unit = {},
     onLongPress: (() -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
@@ -97,9 +97,10 @@ fun MachineHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val detail = entry.detail
+        val trouble = entry.trouble
+        val detail = entry.detail.takeIf { trouble == null }
         Column(
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             ComputerHeaderLabel(
@@ -107,6 +108,7 @@ fun MachineHeader(
                 name = entry.name,
                 detail = detail?.takeIf { it.fitsBesideName }?.let { machineDetailText(it) }
             )
+            if (trouble != null) MachineTroubleLine(trouble)
             if (detail != null && !detail.fitsBesideName) {
                 Text(
                     text = machineDetailText(detail),
@@ -115,7 +117,6 @@ fun MachineHeader(
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
         if (entry.opensOnlyBySwitching) {
             LinkButton(
                 text = stringResource(ProjectsR.string.machine_section_open),
@@ -123,25 +124,29 @@ fun MachineHeader(
                 textStyle = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold)
             )
         } else {
-            if (entry.count != null) {
+            if (trouble?.step != null) {
+                MachineStepButton(trouble.step, entry.name, trouble.stepEnabled, onStep)
+            } else if (entry.count != null) {
                 Text(
                     text = entry.count.toString(),
                     style = LpmTheme.typography.caption1,
                     color = colors.secondaryLabel
                 )
             }
-            SymbolGlyph(
-                painter = painterResource(
-                    if (entry.expanded) {
-                        R.drawable.ic_keyboard_arrow_down
-                    } else {
-                        R.drawable.ic_chevron_right
-                    }
-                ),
-                size = 18.dp,
-                bounds = DpSize(12.dp, 12.dp),
-                tint = colors.secondaryLabel
-            )
+            if (entry.folds) {
+                SymbolGlyph(
+                    painter = painterResource(
+                        if (entry.expanded) {
+                            R.drawable.ic_keyboard_arrow_down
+                        } else {
+                            R.drawable.ic_chevron_right
+                        }
+                    ),
+                    size = 18.dp,
+                    bounds = DpSize(12.dp, 12.dp),
+                    tint = colors.secondaryLabel
+                )
+            }
         }
     }
 }
@@ -175,8 +180,6 @@ private fun machineDetailText(detail: MachineDetail): String = when (detail) {
     MachineDetail.NeedsUpdate -> stringResource(ProjectsR.string.machine_section_needs_update)
 
     MachineDetail.Connecting -> stringResource(ProjectsR.string.machine_section_connecting)
-
-    MachineDetail.NotAnswering -> stringResource(ProjectsR.string.mac_not_answering)
 }
 
 /** `server.rack` / `desktopcomputer` at the subheadline size. */

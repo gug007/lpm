@@ -1,12 +1,17 @@
 package cx.lpm.mobile.feature.commands.mcp
 
+import android.icu.text.ListFormatter
+import android.icu.util.ULocale
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.model.McpAgent
 import cx.lpm.mobile.core.model.McpBlock
+import cx.lpm.mobile.core.model.McpDraft
 import cx.lpm.mobile.core.model.McpGroup
 import cx.lpm.mobile.core.model.McpIssueText
 import cx.lpm.mobile.core.model.McpProblem
+import cx.lpm.mobile.core.model.McpServerList
+import cx.lpm.mobile.core.model.McpServerRow
 import cx.lpm.mobile.core.model.McpSwitch
 import cx.lpm.mobile.core.model.McpTransport
 import cx.lpm.mobile.feature.commands.R
@@ -32,6 +37,32 @@ internal fun transportLabel(transport: McpTransport): String = stringResource(
 internal fun groupTitle(group: McpGroup): String = when (group) {
     McpGroup.Project -> stringResource(R.string.mcp_this_project)
     McpGroup.Global -> stringResource(R.string.mcp_global)
+}
+
+/** "A and B", or "A, B, and C", as iOS's English list format joins them. */
+internal fun andList(names: List<String>): String =
+    ListFormatter.getInstance(ULocale.US).format(names)
+
+/** What removing [row] asks: a global server leaves every project. */
+@Composable
+internal fun removeTitle(row: McpServerRow): String = stringResource(
+    if (row.group == McpGroup.Global) {
+        R.string.mcp_remove_everywhere_title
+    } else {
+        R.string.mcp_remove_title
+    },
+    row.name
+)
+
+/** What saving does about the server's problem, said before it's saved. */
+@Composable
+internal fun noteText(draft: McpDraft, list: McpServerList?): String? {
+    val problem = draft.problem(list) ?: return null
+    return when {
+        draft.missingAccounts(list) -> problem.text
+        problem.kind == "differs" -> stringResource(R.string.mcp_note_differs, problem.text)
+        else -> null
+    }
 }
 
 /** The problem chip's label; a kind this app doesn't know shows as itself. */

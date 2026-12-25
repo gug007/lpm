@@ -10,6 +10,7 @@ import { PINNED_QUIET } from "../../sidebarAgents";
 import { useNearView } from "../../hooks/useNearView";
 import { useUnopenedSession } from "../../boardCardSession";
 import { useBoard } from "../../store/board";
+import { useOriginStatus } from "../../store/originStatus";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
@@ -24,9 +25,11 @@ import { BoardCardReply } from "./BoardCardReply";
 import { BoardCardSavedChat } from "./BoardCardSavedChat";
 import { BoardCardTitleText } from "./BoardCardTitleText";
 import { BoardLaneActions } from "./BoardLaneActions";
+import { useBoardCardMenu } from "./useBoardCardMenu";
 
+const WAITING_BORDER = "border-[var(--accent-amber)]/60";
 const BORDER: Partial<Record<Card["group"], string>> = {
-  "needs-you": "border-[var(--accent-amber)]/60",
+  "needs-you": WAITING_BORDER,
   error: "border-[var(--accent-red)]/60",
 };
 
@@ -76,91 +79,106 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
   const chatShown = shown && asChat && chat !== null;
   const seen = group === "seen";
   const idle = group === "idle";
+  // In Needs you though its agent asks nothing and hit no problem: what's stuck
+  // is its branch.
+  const held = lane === "needs-you" && group !== "needs-you" && group !== "error";
+  const conflict = useOriginStatus((s) => held && !!s.entries[card.project.root]?.status.conflicted);
+  const { onContextMenu, menu } = useBoardCardMenu(card, ref);
   const stateTone = seen || idle ? undefined : agent.pause ? PAUSED_TONE : TITLE_TONE[agent.state];
   const plain = idle ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]";
   const tone = (!byProject && stateTone) || plain;
   const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
-    <div
-      ref={ref}
-      data-board-project={card.project.name}
-      data-board-agent={agent.key}
-      onClick={() => void openBoardChat(card)}
-      className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
-        BORDER[group] ?? "border-[var(--border)]"
-      } ${idle ? "opacity-60 focus-within:opacity-100 hover:opacity-100 data-[linked]:opacity-100" : ""}`}
-    >
-      <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">
-        <button
-          type="button"
-          title={`${state} — ${title}`}
-          className={`min-w-0 flex-1 truncate rounded text-left text-[12.5px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] ${tone}`}
-        >
-          <BoardCardTitleText text={title} keepEnd={byProject} />
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setPreview(card.key, !shown);
-          }}
-          className={EYE_BUTTON}
-          aria-pressed={shown}
-          aria-label={shown ? `Hide the preview of ${title}` : `Show the preview of ${title}`}
-          title={shown ? "Hide this preview" : "Show this preview"}
-        >
-          {shown ? <Eye size={13} /> : <EyeOff size={13} />}
-        </button>
-        {agent.shared.length > 0 && (
-          <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]">+{agent.shared.length}</span>
-        )}
-        {agent.pause ? (
-          <AgentShellChip pause={agent.pause} />
+    <>
+      <div
+        ref={ref}
+        data-board-project={card.project.name}
+        data-board-agent={agent.key}
+        onClick={() => void openBoardChat(card)}
+        onContextMenu={onContextMenu}
+        className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
+          BORDER[group] ?? (held ? WAITING_BORDER : "border-[var(--border)]")
+        } ${idle ? "opacity-60 focus-within:opacity-100 hover:opacity-100 data-[linked]:opacity-100" : ""}`}
+      >
+        <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">
+          <button
+            type="button"
+            title={`${state} — ${title}`}
+            className={`min-w-0 flex-1 truncate rounded text-left text-[12.5px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] ${tone}`}
+          >
+            <BoardCardTitleText text={title} keepEnd={byProject} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPreview(card.key, !shown);
+            }}
+            className={EYE_BUTTON}
+            aria-pressed={shown}
+            aria-label={shown ? `Hide the preview of ${title}` : `Show the preview of ${title}`}
+            title={shown ? "Hide this preview" : "Show this preview"}
+          >
+            {shown ? <Eye size={13} /> : <EyeOff size={13} />}
+          </button>
+          {agent.shared.length > 0 && (
+            <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]">+{agent.shared.length}</span>
+          )}
+          {agent.pause ? (
+            <AgentShellChip pause={agent.pause} />
+          ) : (
+            <BoardCardRead projectName={card.project.name} agent={agent} session={chat ?? saved}>
+              <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
+                <SidebarAgentElapsed agent={agent} />
+              </span>
+            </BoardCardRead>
+          )}
+        </div>
+        <BoardCardLines
+          project={card.project}
+          names={{ task: agent.title, project: projectLabel, agent: agent.provider, taskTone: stateTone }}
+          view={view}
+        />
+        {chat && target && (failed || chatShown) ? (
+          <BoardCardChat
+            project={card.project}
+            terminalId={target.id}
+            visible={visible}
+            session={chat}
+            live={agent.state === "working" || agent.state === "needs-you"}
+            still={idle}
+            failed={failed}
+            preview={chatShown}
+          />
         ) : (
-          <BoardCardRead projectName={card.project.name} agent={agent} session={chat ?? saved}>
-            <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
-              <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
-              <SidebarAgentElapsed agent={agent} />
-            </span>
-          </BoardCardRead>
+          failed && <BoardCardFailure project={card.project} target={failed} />
+        )}
+        {saved && <BoardCardSavedChat card={card} session={saved} visible={visible} preview={shown} />}
+        {shown &&
+          !chatShown &&
+          !saved &&
+          (agent.terminalId ? (
+            <BoardCardPreview terminalId={agent.terminalId} />
+          ) : (
+            <div style={{ height: previewHeight(rows) }} className={PREVIEW_NOTE}>
+              Its tab is closed
+            </div>
+          ))}
+        {agent.state === "needs-you" && agent.terminalId && !saved && (
+          <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
+        )}
+        {lane && (
+          <BoardLaneActions
+            lane={lane}
+            cardKey={card.key}
+            project={card.project}
+            projectLabel={projectLabel}
+            conflict={conflict}
+          />
         )}
       </div>
-      <BoardCardLines
-        project={card.project}
-        names={{ task: agent.title, project: projectLabel, agent: agent.provider, taskTone: stateTone }}
-        view={view}
-      />
-      {chat && target && (failed || chatShown) ? (
-        <BoardCardChat
-          project={card.project}
-          terminalId={target.id}
-          visible={visible}
-          session={chat}
-          live={agent.state === "working" || agent.state === "needs-you"}
-          still={idle}
-          failed={failed}
-          preview={chatShown}
-        />
-      ) : (
-        failed && <BoardCardFailure project={card.project} target={failed} />
-      )}
-      {saved && <BoardCardSavedChat card={card} session={saved} visible={visible} preview={shown} />}
-      {shown &&
-        !chatShown &&
-        !saved &&
-        (agent.terminalId ? (
-          <BoardCardPreview terminalId={agent.terminalId} />
-        ) : (
-          <div style={{ height: previewHeight(rows) }} className={PREVIEW_NOTE}>
-            Its tab is closed
-          </div>
-        ))}
-      {agent.state === "needs-you" && agent.terminalId && !saved && (
-        <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
-      )}
-      {lane && (
-        <BoardLaneActions lane={lane} cardKey={card.key} project={card.project} projectLabel={projectLabel} />
-      )}
-    </div>
+      {menu}
+    </>
   );
 });

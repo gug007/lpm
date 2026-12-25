@@ -34,12 +34,15 @@ struct HeldStart: Identifiable, Equatable {
     let project: String
     let label: String
     let profile: String
+    /// The one service that starts, with what it depends on; empty for the project.
+    var service = ""
     var items: [StartItem]
     var id: String { project }
+    var name: String { service.isEmpty ? label : service }
 
     var title: String {
-        if items.isEmpty { return "\(label) is ready to start" }
-        return "\(items.count) \(items.count == 1 ? "thing" : "things") to sort out before \(label) can start"
+        if items.isEmpty { return "\(name) is ready to start" }
+        return "\(items.count) \(items.count == 1 ? "thing" : "things") to sort out before \(name) can start"
     }
 }
 
@@ -62,8 +65,11 @@ struct StartAnyway {
 
 extension Wire {
     /// Only for a Mac whose `features` has "startCheck", as is the next.
-    static func startCheck(project: String, profile: String) -> String {
-        json(["t": "startCheck", "project": project, "profile": profile])
+    /// `service` asks about that one's ports alone, and needs "startCheckService".
+    static func startCheck(project: String, profile: String, service: String = "") -> String {
+        var frame = ["t": "startCheck", "project": project, "profile": profile]
+        if !service.isEmpty { frame["service"] = service }
+        return json(frame)
     }
 
     static func startFix(project: String, profile: String, id: String) -> String {

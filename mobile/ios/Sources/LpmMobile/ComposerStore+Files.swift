@@ -69,7 +69,7 @@ extension ComposerStore {
 
     /// Drop the copies, and stop the uploads, of attachments no tab holds anymore.
     func pruneFileSources() {
-        let live = Set(tabs.flatMap(\.attachments).map(\.id))
+        let live = Set(heldAttachments.map(\.id))
         for (id, file) in fileSources where !live.contains(id) {
             fileUploads.removeValue(forKey: id)?.cancel()
             fileSources[id] = nil
@@ -80,7 +80,7 @@ extension ComposerStore {
     /// Take ownership of a fresh scratch copy, unless its chip was removed while
     /// the copy was being made.
     private func adopt(_ id: UUID, file: URL) {
-        guard tabs.contains(where: { $0.attachments.contains { $0.id == id } }) else {
+        guard heldAttachments.contains(where: { $0.id == id }) else {
             return UploadScratch.discard(file)
         }
         fileSources[id] = file

@@ -7,10 +7,18 @@ import { useTerminalTargets, type TerminalTargetInfo } from "../../store/termina
 
 // The terminal a mention goes to: the one whose input the project showed
 // last, else its first tab.
-export function mentionTarget(projectName: string): TerminalTargetInfo | null {
-  const targets = useTerminalTargets.getState().byProject[projectName] ?? [];
-  const recent = useComposerStore.getState().recent[projectName];
+export function mentionTargetOf(
+  targets: readonly TerminalTargetInfo[],
+  recent: string | undefined,
+): TerminalTargetInfo | null {
   return targets.find((t) => t.id === recent) ?? targets[0] ?? null;
+}
+
+export function mentionTarget(projectName: string): TerminalTargetInfo | null {
+  return mentionTargetOf(
+    useTerminalTargets.getState().byProject[projectName] ?? [],
+    useComposerStore.getState().recent[projectName],
+  );
 }
 
 // "@path" into that terminal's input. An input that isn't on screen gets it in

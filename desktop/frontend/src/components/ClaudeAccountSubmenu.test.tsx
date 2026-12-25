@@ -9,6 +9,7 @@ vi.mock("../../bridge/commands", () => ({}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../hooks/useAgentLimits", () => ({
   useAgentLimits: () => ({ limits: limits.current, loading: false, error: "", refresh: () => {} }),
+  currentLimits: () => limits.current,
 }));
 
 import { useAccountsStore } from "../store/accounts";
@@ -178,6 +179,24 @@ describe("ClaudeAccountSubmenu", () => {
     expect(text).toContain("2d96%");
     expect(text).toContain("weekly 96% used · 5-hour 41% used");
     expect(row("Main login only").textContent).toContain("—");
+    limits.current = {};
+  });
+
+  it("says under an account that its 5-hour limit is used up, beside the weekly number", () => {
+    const now = Math.floor(Date.now() / 1000);
+    limits.current = {
+      "claude:work": {
+        provider: "claude",
+        accountId: "work",
+        fiveHour: { usedPercent: 100, resetsAt: now + 105 * 60 },
+        weekly: { usedPercent: 30, resetsAt: now + 4 * 86400 },
+        updatedAt: Date.now(),
+      },
+    };
+    open();
+    expect(row("Work").textContent).toContain("4d30%");
+    expect(row("Work").textContent).toContain("5-hour limit hit, resets in 1h 45m");
+    expect(row("Main login only").textContent).not.toContain("limit");
     limits.current = {};
   });
 

@@ -47,7 +47,7 @@ export function useTabSwitcher({ projectNames, onCommit }: TabSwitcherArgs): Tab
         cancel();
         return;
       }
-      if (e.key !== "Tab" || !e.ctrlKey || e.metaKey) return;
+      if (e.key !== "Tab" || !e.ctrlKey || e.metaKey || e.altKey) return;
 
       const dir: 1 | -1 = e.shiftKey ? -1 : 1;
 

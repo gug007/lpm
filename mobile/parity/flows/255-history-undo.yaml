@@ -1,0 +1,51 @@
+# A message deleted in History comes back with Undo, and a search with nothing in
+# this project shows how many the other projects have.
+appId: cx.lpm.mobile
+name: 255-history-undo
+tags: [demo, terminal, composer]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- tapOn: "Terminal 1"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- tapOn: "Add"
+- tapOn: "History"
+- extendedWaitUntil:
+    visible: "All projects"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- longPressOn: "Fix the checkout button spacing on mobile"
+- extendedWaitUntil:
+    visible: "Delete"
+    timeout: 5000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Message deleted"
+    timeout: 5000
+- takeScreenshot: 1-message-deleted
+- tapOn: "Undo"
+- extendedWaitUntil:
+    notVisible: "Message deleted"
+    timeout: 5000
+- assertVisible: "Fix the checkout button spacing on mobile"
+- tapOn: "Search storefront"
+- inputText: "dark mode"
+- extendedWaitUntil:
+    visible: "Show 2 matches in other projects"
+    timeout: 5000
+- assertVisible: "No matching messages"
+- assertVisible: "Nothing in this project matches “dark mode”."
+- takeScreenshot: 2-matches-elsewhere
+- tapOn: "Show 2 matches in other projects"
+- extendedWaitUntil:
+    visible: "Fix Button focus ring in dark mode"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-matches-marked

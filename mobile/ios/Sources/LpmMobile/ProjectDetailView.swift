@@ -60,6 +60,7 @@ struct ProjectDetail: View {
     /// Nothing to list at all: the screen shows the "No Terminals" prompt instead.
     private var isEmpty: Bool {
         terminalsLoaded && terminals.isEmpty && !creating && live.allServices.isEmpty && bgRuns.isEmpty
+            && live.repoConfigError == nil && live.unfinishedSync == nil
     }
 
     /// The tips this screen has something to point at, the first one shown. None
@@ -83,6 +84,8 @@ struct ProjectDetail: View {
         // One inset-grouped list, so tabs, services and runs read alike and keep
         // native drag-to-reorder via `.onMove`.
         List {
+            UnfinishedSyncSection(sync: live.unfinishedSync)
+            RepoConfigErrorSection(project: live)
             TipSection(tip: TipsStore.shared.first(tips))
             if !queued.isEmpty {
                 Section {
@@ -183,7 +186,8 @@ struct ProjectDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                ProjectTitle(project: project.name, title: title, status: status, axis: barAxis)
+                ProjectTitle(project: project.name, title: title, status: status, sshHost: live.sshHost,
+                             axis: barAxis)
                     .contentShape(Rectangle())
                     .onTapGesture { if hasChanges { gitScreens.changes = true } }
                     .accessibilityAddTraits(hasChanges ? .isButton : [])

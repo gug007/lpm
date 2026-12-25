@@ -56,7 +56,7 @@ struct CommitHookSection: View {
     private var output: some View {
         VStack(alignment: .leading, spacing: 6) {
             ScrollView(showAll ? [.horizontal, .vertical] : .horizontal, showsIndicators: false) {
-                Text(showAll ? failure.output : failure.preview.joined(separator: "\n"))
+                Text(showAll ? AttributedString(failure.output) : Self.folded(failure.preview))
                     .font(.system(.caption, design: .monospaced))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: false)
@@ -69,5 +69,16 @@ struct CommitHookSection: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    /// The file names in bold, over the lines about them.
+    private static func folded(_ lines: [CommitHookPreview.Line]) -> AttributedString {
+        var text = AttributedString()
+        for (at, line) in lines.enumerated() {
+            var part = AttributedString((at > 0 ? "\n" : "") + line.text)
+            if line.file { part.inlinePresentationIntent = .stronglyEmphasized }
+            text += part
+        }
+        return text
     }
 }

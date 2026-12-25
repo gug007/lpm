@@ -30,6 +30,24 @@ class PushMacNoticeTest {
     }
 
     @Test
+    fun `a mail account that stopped listening is shown as given`() {
+        val mail =
+            """{"serverId":"srv-1","target":"keepAwake",""" +
+                """"title":"Support on Studio stopped listening for mail",""" +
+                """"body":"Gmail no longer accepts its app password.","ts":7,"key":"mail:a1"}"""
+        assertEquals(
+            PushMacNotice(
+                serverId = "srv-1",
+                target = PushMacNotice.KEEP_AWAKE,
+                title = "Support on Studio stopped listening for mail",
+                body = "Gmail no longer accepts its app password.",
+                key = "mail:a1"
+            ),
+            PushMacNotice.parse(obj(mail))
+        )
+    }
+
+    @Test
     fun `only Mac notices with a title are read`() {
         assertEquals(
             PushMacNotice.USAGE,

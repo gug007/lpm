@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.model.RecapPeriod
 import cx.lpm.mobile.core.model.RecapPick
 import cx.lpm.mobile.core.model.RecapWeek
 import cx.lpm.mobile.feature.usage.R
+import cx.lpm.mobile.feature.usage.ui.MessageCard
 import cx.lpm.mobile.feature.usage.ui.groupedCard
 
 /** A card-shaped stand-in, in the card's own colors, while the Mac reads the week or month. */
@@ -69,14 +70,7 @@ internal fun RecapFailed(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .groupedCard()
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    MessageCard(modifier) {
         Icon(
             painter = painterResource(DesignR.drawable.ic_warning),
             contentDescription = null,
@@ -113,14 +107,7 @@ internal fun RecapEmpty(pick: RecapPick, onSeeThisWeek: () -> Unit, modifier: Mo
     val colors = LpmTheme.colors
     val last = pick.week == RecapWeek.Last
     val month = pick.period == RecapPeriod.Month
-    Column(
-        modifier
-            .fillMaxWidth()
-            .groupedCard()
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    MessageCard(modifier, spacing = 10.dp) {
         Icon(
             painter = painterResource(DesignR.drawable.ic_calendar_month),
             contentDescription = null,

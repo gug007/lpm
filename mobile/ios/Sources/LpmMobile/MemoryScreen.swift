@@ -12,6 +12,7 @@ struct MemoryScreen: View {
 
     let project: Project
 
+    @State private var query = ""
     @State private var creating = false
     @State private var openName: String?
     @State private var pendingDelete: MemorySession?
@@ -19,6 +20,9 @@ struct MemoryScreen: View {
 
     private var name: String { project.name }
     private var sessions: [MemorySession] { model.memory.sessions(name) }
+    private var rows: [MemorySearchRow] {
+        MemorySearch.rows(sessions, query: query, hits: model.memory.search.hits(name, query))
+    }
 
     /// The project these sessions belong to, by its display name: this project, or
     /// the original when this one is a copy.
@@ -36,13 +40,16 @@ struct MemoryScreen: View {
                     .foregroundStyle(.secondary)
                     .listRowSeparator(.hidden)
             }
-            ForEach(sessions) { session in
+            ForEach(rows) { row in
+                let session = row.session
                 NavigationLink {
                     MemorySessionView(project: name, name: session.name, title: session.title)
                 } label: {
                     MemorySessionRow(title: session.title,
-                                     subtitle: subtitle(session),
-                                     stamp: stamp(session))
+                                     subtitle: memorySubtitle(session),
+                                     stamp: stamp(session),
+                                     found: row.found,
+                                     query: row.found.isEmpty ? "" : query)
                         .equatable()
                 }
                 .swipeActions(edge: .trailing) {
@@ -55,6 +62,9 @@ struct MemoryScreen: View {
         .listStyle(.plain)
         .navigationTitle("Memory")
         .navigationBarTitleDisplayMode(.inline)
+        .memorySearchable(name, query: $query, sessions: sessions.count,
+                          prompt: model.memory.search.searchesText
+                              ? "Search titles, goals and text" : "Search titles and goals")
         .overlay { stateOverlay }
         .onPlainGround()
         .refreshable { await refresh() }
@@ -82,7 +92,8 @@ struct MemoryScreen: View {
             Button("Delete", role: .destructive) { confirmDelete(session) }
             Button("Cancel", role: .cancel) { pendingDelete = nil }
         } message: { session in
-            Text("“\(session.title)” will be gone for good — agents won't be able to pick this work up again.")
+            Text(MemorySharing.message("“\(session.title)” will be gone for good — agents won't be able to pick this work up again.",
+                                       deletingFrom: name, in: model.projects))
         }
         .alert("Couldn't delete session", isPresented: deleteErrorPresented) {
             Button("OK", role: .cancel) { clearDeleteError() }
@@ -116,6 +127,8 @@ struct MemoryScreen: View {
                     MemorySkillHint()
                 }
             }
+        } else if rows.isEmpty {
+            MemorySearchEmpty(project: name, query: query)
         }
     }
 
@@ -154,14 +167,6 @@ struct MemoryScreen: View {
         sessions.first { $0.name == slug }?.title ?? slug
     }
 
-    /// What this workstream is about: the first line of its goal, falling back to
-    /// the name agents resume it by when that differs from the title.
-    private func subtitle(_ session: MemorySession) -> String {
-        let goal = memoryGoalLine(session.content)
-        if !goal.isEmpty { return goal }
-        return session.name == session.title ? "" : session.name
-    }
-
     private func stamp(_ session: MemorySession) -> String {
         let agent = memoryLastAgent(session.content)
         let time = relativeMemoryTime(session.updatedAt)
@@ -173,6 +178,9 @@ private struct MemorySessionRow: View, Equatable {
     let title: String
     let subtitle: String
     let stamp: String
+    /// Where its text says what was searched for, when neither line above does.
+    let found: String
+    let query: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -192,6 +200,7 @@ private struct MemorySessionRow: View, Equatable {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
+            if !found.isEmpty { MemoryFoundLine(line: found, query: query) }
         }
         .padding(.vertical, 3)
     }
@@ -203,6 +212,14 @@ func relativeMemoryTime(_ unixSeconds: Int) -> String {
     guard unixSeconds > 0 else { return "" }
     return Date(timeIntervalSince1970: TimeInterval(unixSeconds))
         .formatted(.relative(presentation: .named))
+}
+
+/// What a workstream is about: the first line of its goal, falling back to the name
+/// agents resume it by when that differs from the title.
+func memorySubtitle(_ session: MemorySession) -> String {
+    let goal = memoryGoalLine(session.content)
+    if !goal.isEmpty { return goal }
+    return session.name == session.title ? "" : session.name
 }
 
 /// The first line under "## Goal" — the document's own one-line answer to what

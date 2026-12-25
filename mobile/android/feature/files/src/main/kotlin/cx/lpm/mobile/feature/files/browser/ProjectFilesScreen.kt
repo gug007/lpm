@@ -171,7 +171,7 @@ private fun FolderOverlay(state: ProjectFilesUiState, onRetry: () -> Unit) {
 
 /** Go to File: the typed path's own row, then the project's files whose path holds the query, or none. */
 @Composable
-private fun GoToFileList(state: ProjectFilesUiState, actions: ProjectFilesActions) {
+internal fun GoToFileList(state: ProjectFilesUiState, actions: ProjectFilesActions) {
     val hits = state.hits
     if (hits?.isEmpty() == true && !state.showsPath) {
         FilesUnavailable(

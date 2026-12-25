@@ -108,15 +108,7 @@ fn effective(mode: Mode, own: Option<bool>, parent: Option<bool>) -> (bool, Sour
 }
 
 fn read_mode(ctx: &Ctx) -> Mode {
-    let settings = std::fs::read(ctx.settings_path())
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<JsonValue>(&bytes).ok());
-    Mode::parse(
-        settings
-            .as_ref()
-            .and_then(|s| s.get(KEY))
-            .and_then(JsonValue::as_str),
-    )
+    Mode::parse(ctx.settings().get(KEY).and_then(JsonValue::as_str))
 }
 
 fn read_project(ctx: &Ctx, name: &str) -> Mapping {

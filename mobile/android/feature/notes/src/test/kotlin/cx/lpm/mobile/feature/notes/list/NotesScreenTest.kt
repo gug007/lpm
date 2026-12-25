@@ -49,10 +49,28 @@ class NotesScreenTest {
                     rename = { events += "rename ${it.id}" },
                     pin = { events += "pin ${it.id}" },
                     delete = { events += "delete ${it.id}" },
-                    dismissError = { events += "dismiss" }
+                    dismissError = { events += "dismiss" },
+                    undoDelete = { events += "undo" }
                 )
             )
         }
+    }
+
+    @Test
+    fun aChatWithADraftSaysSoInPlaceOfItsTime() {
+        show(
+            NotesUiState(
+                project = "storefront",
+                chats = listOf(checkout.copy(draft = true), untitled),
+                deleting = 1
+            )
+        )
+        compose.onNodeWithText("Draft").assertExists()
+        compose.onNodeWithText("22m ago").assertDoesNotExist()
+        compose.onNodeWithText("1w ago").assertExists()
+        compose.onNodeWithText("Note deleted").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf("undo"), events)
     }
 
     @Test

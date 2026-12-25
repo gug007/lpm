@@ -120,22 +120,23 @@ class JobEditorDraftTest {
     @Test
     fun `save waits for a name, a valid time and something to run`() {
         val ready = JobEditorDraft(label = "Docs", prompt = "Write docs")
-        assertNull(ready.validationError(standalone = true))
-        assertEquals("Give this automation a name.", ready.copy(label = " ").validationError(false))
-        assertEquals("Enter a prompt to run.", ready.copy(prompt = "\n").validationError(false))
+        assertNull(ready.validationError())
+        assertEquals("Give this automation a name.", ready.copy(label = " ").validationError())
+        assertEquals("Enter a prompt to run.", ready.copy(prompt = "\n").validationError())
         assertEquals(
-            "Standalone automations can't run an action.",
-            ready.copy(runMode = RunMode.Action, action = "deploy").validationError(true)
+            "Choose the project the action belongs to.",
+            ready.copy(runMode = RunMode.Action, action = "deploy")
+                .validationError(JobRunFacts(needsProject = true))
         )
-        assertEquals("Pick a valid time.", ready.copy(time = "25:00").validationError(false))
+        assertEquals("Pick a valid time.", ready.copy(time = "25:00").validationError())
         val window = ready.copy(randomWindow = true, time = "09:00", untilTime = "09:20")
         assertEquals(
             "That's more runs than the window has room for.",
-            window.copy(timesPerDay = 5).validationError(false)
+            window.copy(timesPerDay = 5).validationError()
         )
         assertEquals(
             "The window has to end after it starts.",
-            window.copy(untilTime = "08:00").validationError(false)
+            window.copy(untilTime = "08:00").validationError()
         )
         assertEquals(
             "The longest gap has to be at least the shortest.",
@@ -144,7 +145,7 @@ class JobEditorDraftTest {
                 varyInterval = true,
                 intervalValue = 6,
                 intervalMaxValue = 2
-            ).validationError(false)
+            ).validationError()
         )
     }
 
@@ -161,8 +162,8 @@ class JobEditorDraftTest {
         assertEquals(2, d.withPickDays(2).pickDaysChoice)
         assertEquals("🌙", d.withEmoji("🌙📦").emoji)
         assertEquals("👍🏽", d.withEmoji("👍🏽x").emoji)
-        val action = d.copy(runMode = RunMode.Action, targets = listOf("a"))
-        assertEquals(RunMode.Prompt, action.toggleTarget("b").runMode)
+        assertEquals(listOf("a", "b"), d.copy(targets = listOf("a")).toggleTarget("b").targets)
+        assertEquals(emptyList<String>(), d.copy(targets = listOf("a")).toggleTarget("a").targets)
         assertEquals(
             listOf("", "low", "medium", "high", "xhigh", "max"),
             d.copy(agent = "claude").effortOptions()

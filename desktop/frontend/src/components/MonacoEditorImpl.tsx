@@ -313,6 +313,10 @@ export function MonacoEditor({
     editorRef.current?.updateOptions({ readOnly, domReadOnly: readOnly });
   }, [readOnly, ready]);
 
+  useEffect(() => {
+    if (ready) editorRef.current?.updateOptions({ wordWrap: wordWrap ? "on" : "off" });
+  }, [wordWrap, ready]);
+
   const jumpedRef = useRef(jumpTo);
   useEffect(() => {
     const editor = editorRef.current;

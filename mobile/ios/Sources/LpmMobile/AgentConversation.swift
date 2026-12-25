@@ -65,7 +65,7 @@ struct ConversationItem: Identifiable, Equatable {
         return cut ? sent.hasPrefix(shown.dropLast()) : sent == shown
     }
 
-    /// The same failed call, marked `retried` or `gotPast`.
+    /// The same call, marked `retried`, `gotPast` or `sharesName`.
     func marked(_ mark: WritableKeyPath<ConversationTool, Bool>) -> ConversationItem {
         guard case .tool(var tool) = kind else { return self }
         tool[keyPath: mark] = true
@@ -181,6 +181,8 @@ struct ConversationTool: Equatable {
     var retried = false
     /// On a failed call that wasn't: another step of its turn worked after it.
     var gotPast = false
+    /// On an edit: its turn edited another file of the same name.
+    var sharesName = false
 
     /// Reading or searching: a run of these folds into one line.
     var isLookup: Bool { what == "read" || what == "search" }

@@ -19,6 +19,8 @@ data class UsageWidgetLine(
     val windowLabel: String,
     /** "5h" beside the reset for the 5-hour window; empty for the weekly one. */
     val windowShort: String,
+    /** The window is used up: [detail] is when it comes back. */
+    val reached: Boolean,
     val stale: Boolean
 )
 
@@ -49,7 +51,8 @@ fun usageWidgetLines(rows: List<UsageWidgetRow>, now: Double, shown: Int): List<
             percentText = reading.percentText,
             windowLabel = if (windowed) reading.main.label else "",
             windowShort = if (windowed) reading.main.short else "",
-            stale = row.stale(now)
+            reached = reading.reached,
+            stale = !reading.reached && row.stale(now)
         )
     }
     if (lines.size <= shown) return lines

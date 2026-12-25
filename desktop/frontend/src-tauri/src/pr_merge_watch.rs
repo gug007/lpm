@@ -10,7 +10,7 @@
 use crate::ci_fix_loop::{cancel_at, passed_on, phase_at};
 use crate::notifychannels::NotificationEvent;
 use crate::pr_merge_rules::{decide, failing, Next, Seen};
-use crate::pull_request::{pull_request_with_merge, PullRequestInfo};
+use crate::pull_request::{pull_request_with_merge, MergeReadiness, PullRequestInfo};
 use crate::pull_request_merge::{merge, method_flag};
 use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
@@ -50,6 +50,9 @@ pub struct MergeWatch {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub deleted_branch: bool,
+    /// The branch it merges into, once the pull request has been read.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub base: String,
     /// Stopped by a failed check: what a Fix with … agent is told.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix_prompt: Option<String>,
@@ -103,6 +106,7 @@ pub fn merge_pull_request_when_ready(
         state: "waiting",
         reason: None,
         deleted_branch: false,
+        base: String::new(),
         fix_prompt: None,
     };
     let earlier = armed().lock().unwrap().insert(
@@ -205,7 +209,7 @@ fn follow(app: AppHandle, path: String, id: u64) {
                 misses = 0;
                 if pr.merge.head != head.0 {
                     head = (pr.merge.head.clone(), Instant::now());
-                    note_head(&path, id, &head.0);
+                    note_head(&path, id, &pr.merge);
                 }
                 let seen = Seen {
                     waited: waiting_since.elapsed(),
@@ -266,10 +270,11 @@ fn moved_on(path: &str, number: u64, head: &str) -> bool {
         .is_some_and(|pr| pr.state == "OPEN" && !pr.merge.head.is_empty() && pr.merge.head != head)
 }
 
-fn note_head(path: &str, id: u64, head: &str) {
+fn note_head(path: &str, id: u64, merge: &MergeReadiness) {
     if let Some(a) = armed().lock().unwrap().get_mut(path) {
         if a.id == id {
-            a.head = head.to_string();
+            a.head = merge.head.clone();
+            a.watch.base = merge.base.clone();
         }
     }
 }

@@ -47,7 +47,7 @@ fun FrequencySection(
             modifier = modifier,
             header = stringResource(R.string.editor_frequency),
             headerStyle = ListHeaderStyle.Title,
-            footer = stringResource(R.string.editor_kept_footer)
+            footer = withNote(stringResource(R.string.editor_kept_footer), state.clockNote)
         ) {
             ListRow {
                 Text(
@@ -62,7 +62,7 @@ fun FrequencySection(
         modifier = modifier,
         header = stringResource(R.string.editor_frequency),
         headerStyle = ListHeaderStyle.Title,
-        footer = draft.scheduleSummary()
+        footer = withNote(draft.scheduleSummary(), state.clockNote)
     ) {
         val repeats = mapOf(
             RepeatChoice.Daily to stringResource(R.string.editor_repeat_daily),
@@ -84,6 +84,9 @@ fun FrequencySection(
         }
     }
 }
+
+private fun withNote(footer: String, note: String?): String =
+    listOfNotNull(footer, note).joinToString("\n")
 
 @Composable
 private fun TimeRows(draft: JobEditorDraft, onEdit: DraftEdit) {

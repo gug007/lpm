@@ -17,18 +17,26 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * Send's place while the agent works and nothing is typed: stops it, as Esc in its
- * terminal would — the desktop's ComposerStopButton. Send comes back with the first
- * word, to queue it.
+ * Stops the agent, as Esc in its terminal would — the desktop's ComposerStopButton: in
+ * Send's seat while nothing is typed, and a quieter disc [beside] it once something is.
+ * While it's [stopping] another tap does nothing.
  */
 @Composable
-internal fun ComposerStopButton(onStop: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.composer_stop)
+internal fun ComposerStopButton(
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+    stopping: Boolean = false,
+    beside: Boolean = false
+) {
+    val label = stringResource(if (stopping) R.string.composer_stopping else R.string.composer_stop)
+    val ink = if (beside) LpmTheme.colors.label else LpmTheme.colors.systemBackground
     Box(
         modifier
             .size(36.dp)
@@ -36,22 +44,28 @@ internal fun ComposerStopButton(onStop: () -> Unit, modifier: Modifier = Modifie
                 contentDescription = label
                 role = Role.Button
             }
-            .clickableNoIndication(onClick = onStop),
+            .clickableNoIndication(onClick = onStop, enabled = !stopping),
         contentAlignment = Alignment.Center
     ) {
         Box(
             Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(LpmTheme.colors.label),
+                .background(LpmTheme.colors.label.copy(alpha = if (beside) BESIDE_ALPHA else 1f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_stop_fill),
-                contentDescription = null,
-                tint = LpmTheme.colors.systemBackground,
-                modifier = Modifier.size(13.dp)
-            )
+            if (stopping) {
+                ActivityIndicator(size = ActivityIndicatorSize.Small, color = ink)
+            } else {
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_stop_fill),
+                    contentDescription = null,
+                    tint = ink,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
         }
     }
 }
+
+private const val BESIDE_ALPHA = 0.12f

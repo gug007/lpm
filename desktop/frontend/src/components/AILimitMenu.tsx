@@ -2,8 +2,8 @@ import { agentName } from "../agentHandoff";
 import type { AIRetry } from "../aiLimit";
 import { accountLabel, MAIN_LOGIN } from "../claudePoolText";
 import type { LimitStop } from "../claudeLimitStop";
-import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
+import { useMenuAccountUsage } from "../hooks/useMenuAccountUsage";
 import { peerSlugOf } from "../peer/markers";
 import { openClaudeAccountSettings } from "../store/claudeAccountPin";
 import type { AICLI } from "../types";
@@ -31,7 +31,7 @@ interface AILimitMenuProps {
 export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick, onClose }: AILimitMenuProps) {
   const machine = useClaudeAccountsOf(projectName);
   const slug = peerSlugOf(projectName);
-  const usageOf = useAccountUsage(slug, "claude");
+  const { usageOf, reserve } = useMenuAccountUsage(slug, "claude", machine?.pool?.switchAt);
   const label = (id: string) => accountLabel(id, machine?.pool, machine?.accounts);
   const ids = accounts && machine ? [MAIN_LOGIN, ...machine.accounts.map((a) => a.id)] : [];
   const onClaude = stop.agent ? ({ cli: "claude", model: "" } as const) : {};
@@ -56,6 +56,7 @@ export function AILimitMenu({ projectName, stop, accounts, agents, verb, onPick,
                 label={label(id)}
                 signedIn={signedIn}
                 usage={usageOf(id)}
+                reserve={reserve}
                 current={id === stop.account}
                 disabled={id === stop.account || !signedIn}
                 onClick={() => pick({ ...onClaude, account: id, by: label(id) })}

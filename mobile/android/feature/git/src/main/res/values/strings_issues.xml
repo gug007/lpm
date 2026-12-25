@@ -17,6 +17,8 @@
     <string name="issue_start_where">Where</string>
     <string name="issue_start_worktree">New worktree</string>
     <string name="issue_start_here">This checkout</string>
+    <string name="issue_start_from">Start from</string>
+    <string name="issue_start_from_search">Search branches</string>
     <string name="issue_start_branch">Branch</string>
     <string name="issue_start_close" tools:ignore="PluralsCandidate">Close #%1$d when the PR merges</string>
     <string name="issue_start_prompt">First prompt</string>

@@ -2,7 +2,9 @@ import { AudioLines, LoaderCircle, LocateFixed, Pause, Play, RotateCcw, X } from
 import { canHighlight } from "../conversation/findHighlights";
 import { useDockReadAloud } from "../store/readAloudDock";
 import { useTTSStore } from "../store/tts";
+import { goToReading } from "../tts/goToReading";
 import { showHeardWord } from "../tts/heardWord";
+import { readingFrom } from "../tts/readingPlace";
 import { sentenceAt } from "../tts/sentenceAt";
 import { readingClock, TTSSeekTrack } from "./TTSSeekTrack";
 import { TTSSpeedMenu } from "./TTSSpeedMenu";
@@ -14,10 +16,20 @@ const QUIET =
 
 // A reading's player as the top row of the composer it's docked in, so it never
 // covers the input: the sentence being heard, the time, and the line under it
-// is how far along it is. Only the composer of the pane in front docks it.
-export function ComposerReadAloudBar({ docked }: { docked: boolean }) {
+// is how far along it is. Only the composer of the pane in front docks it, which
+// may be another tab's than the reply's: it then says whose reply it is.
+export function ComposerReadAloudBar({
+  docked,
+  terminalId,
+  projectName,
+}: {
+  docked: boolean;
+  terminalId: string;
+  projectName: string;
+}) {
   const status = useTTSStore((s) => s.status);
   const fromChat = useTTSStore((s) => s.source !== null);
+  const from = useTTSStore((s) => readingFrom(s.origin, { terminalId, projectName }));
   const sentence = useTTSStore((s) => (s.at === null ? "" : sentenceAt(s.text, s.at)));
   const progress = useTTSStore((s) => s.progress);
   const duration = useTTSStore((s) => s.duration);
@@ -70,7 +82,12 @@ export function ComposerReadAloudBar({ docked }: { docked: boolean }) {
           className={`ml-0.5 shrink-0 ${playing ? "text-[var(--accent-blue)]" : ""}`}
         />
         <div className="flex min-w-0 flex-1 items-baseline gap-2 whitespace-nowrap text-[12px]">
-          <span className="shrink-0">{loading ? "Preparing voice…" : playing ? "Reading" : "Paused"}</span>
+          <span className={`shrink-0 ${from && playing ? "hidden @xs:inline" : ""}`}>{loading ? "Preparing voice…" : playing ? "Reading" : "Paused"}</span>
+          {from && (
+            <span title={from} className="min-w-0 shrink-[2] truncate font-medium text-[var(--composer-fg)] @lg:max-w-[45%] @lg:shrink-0">
+              {from}
+            </span>
+          )}
           {sentence && !loading && (
             <span
               className={`hidden min-w-0 truncate @lg:block ${playing ? "text-[var(--composer-fg)]" : "text-[var(--composer-fg-secondary)]"}`}
@@ -80,14 +97,17 @@ export function ComposerReadAloudBar({ docked }: { docked: boolean }) {
           )}
         </div>
         {duration > 0 && (
-          <span className="shrink-0 text-[11px] tabular-nums">
+          <span className={`shrink-0 text-[11px] tabular-nums ${from ? "hidden @sm:inline" : ""}`}>
             {readingClock(elapsed)} / {readingClock(duration)}
           </span>
         )}
         <TTSSpeedMenu className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--composer-fg)_8%,transparent)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--composer-fg)] transition-colors hover:bg-[color-mix(in_srgb,var(--composer-fg)_14%,transparent)] data-[open=true]:bg-[var(--composer-fg)] data-[open=true]:text-[var(--composer-surface)]" />
-        {fromChat && canHighlight() && (
-          <Tooltip content="Show in chat" triggerClassName="hidden @md:inline-flex">
-            <button type="button" aria-label="Show in chat" onClick={showHeardWord} className={QUIET}>
+        {(from || (fromChat && canHighlight())) && (
+          <Tooltip
+            content={from ? `Go to ${from}` : "Show in chat"}
+            triggerClassName={from ? undefined : "hidden @md:inline-flex"}
+          >
+            <button type="button" aria-label="Show in chat" onClick={from ? goToReading : showHeardWord} className={QUIET}>
               <LocateFixed size={13} aria-hidden="true" />
             </button>
           </Tooltip>

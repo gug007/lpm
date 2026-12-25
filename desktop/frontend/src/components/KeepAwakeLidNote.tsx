@@ -1,24 +1,13 @@
 import { useEffect, useState } from "react";
 import { KeepAwakeLid, PeerInvoke } from "../../bridge/commands";
-import { isMac } from "../platform";
-
-const GENERAL = isMac
-  ? "Closing the lid still puts it to sleep, unless a display is connected."
-  : "Closing a laptop's lid follows its power settings.";
+import { LID_UNKNOWN, readLid, type Lid } from "../keepAwakeLid";
 
 // A display plugged in or out while the menu is open shows up this soon.
 const REREAD_MS = 5_000;
 
-type Lid = "none" | "sleeps" | "stays" | "unknown";
-
 // The last answer from each machine, so the note is there at once when the
 // menu or a computer's tab opens again, and only changes if the answer does.
 const lastLid = new Map<string, Lid>();
-
-function readLid(raw: unknown): Lid {
-  const lid = ((raw ?? {}) as Record<string, unknown>).lid;
-  return lid === "none" || lid === "sleeps" || lid === "stays" ? lid : "unknown";
-}
 
 // The bottom of the Keep awake menu: on a Mac that can say, a warning while
 // closing the lid would end Keep awake, word that it's fine while an external
@@ -50,7 +39,7 @@ export function KeepAwakeLidNote({ slug, on }: { slug: string | null; on: boolea
 
   if (!lid || lid === "none") return null;
   if (lid === "unknown") {
-    return <p className="px-3 pt-0.5 text-[10.5px] leading-snug text-[var(--text-muted)]">{GENERAL}</p>;
+    return <p className="px-3 pt-0.5 text-[10.5px] leading-snug text-[var(--text-muted)]">{LID_UNKNOWN}</p>;
   }
   if (!on) return null;
 

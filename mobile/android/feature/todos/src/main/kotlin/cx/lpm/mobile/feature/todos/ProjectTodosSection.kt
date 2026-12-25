@@ -36,10 +36,7 @@ fun ProjectTodosSection(
     onOpenTab: (project: String, terminalId: String) -> Unit,
     onOpenFile: (path: String) -> Unit,
     onSeeAll: () -> Unit,
-    viewModel: TodosViewModel = hiltViewModel<TodosViewModel, TodosViewModel.Factory>(
-        key = "project-todos:$session:$project",
-        creationCallback = { it.create(TodosKey(session, project)) }
-    )
+    viewModel: TodosViewModel = projectTodosViewModel(session, project)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (!state.available) return
@@ -124,5 +121,13 @@ fun ProjectTodosSection(
         )
     }
 }
+
+/** One for the project's screen, the section's and its Undo's. */
+@Composable
+internal fun projectTodosViewModel(session: SessionKey, project: String): TodosViewModel =
+    hiltViewModel<TodosViewModel, TodosViewModel.Factory>(
+        key = "project-todos:$session:$project",
+        creationCallback = { it.create(TodosKey(session, project)) }
+    )
 
 private const val MINUTE_MS = 60_000L

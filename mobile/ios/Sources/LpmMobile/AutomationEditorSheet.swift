@@ -37,7 +37,7 @@ private let DAY_LETTER = ["mon": "M", "tue": "T", "wed": "W", "thu": "T",
 /// Something set on the Mac that a save writes back as it was read. The form can
 /// only drop it, so that is the one change to it that counts.
 @propertyWrapper
-private struct Carried<Value>: Equatable {
+struct Carried<Value>: Equatable {
     var wrappedValue: Value?
 
     static func == (a: Self, b: Self) -> Bool { (a.wrappedValue == nil) == (b.wrappedValue == nil) }
@@ -46,7 +46,7 @@ private struct Carried<Value>: Equatable {
 /// The editor's in-flight form state — the mobile analogue of the desktop's
 /// JobDraft. The copy options have no control here, so they are carried through
 /// a save untouched rather than being dropped from the job.
-private struct JobEditorDraft: Equatable {
+struct JobEditorDraft: Equatable {
     var label = ""
     var emoji = ""
     var scheduleMode = "time"       // time | interval | manual
@@ -138,23 +138,30 @@ struct AutomationEditorSheet: View {
     private var source: String { editingJob?.source ?? "global" }
     private var unsaved: Bool { draft != base }
 
-    // The concrete project a scoped feature (actions) runs against: the job's
-    // project when editing a non-global job, or the single selected target on a
-    // new job. Mirrors JobEditorModal.runProject.
-    private var runProject: String? {
-        if let job = editingJob { return source == "global" ? nil : job.project }
+    // The one project the automation runs in, whose actions it can run: a project
+    // job's own, or the single one picked for it. Mirrors JobEditorModal.runProject.
+    private func runProject(_ draft: JobEditorDraft) -> String? {
+        if source != "global" { return editingJob?.project }
         return draft.targets.count == 1 ? draft.targets.first : nil
     }
 
     private var localProjects: [Project] { model.projects.filter { !$0.isRemote } }
 
-    private var availableActions: [Action] {
-        guard let name = runProject,
-              let project = model.projects.first(where: { $0.name == name }) else { return [] }
-        return project.actions.flatMap { $0.runnableLeaves }.filter { $0.app == nil }
+    private var facts: AutomationRunFacts {
+        let project = runProject(draft)
+        return AutomationRunFacts(
+            defaultAgent: AutomationRunRules.defaultAgent(
+                model.automationDefaultAgent, machines: draft.machines,
+                hereId: model.automationMachines.first { $0.here }?.id),
+            actions: AutomationRunRules.actions(of: model.projects.first { $0.name == project }),
+            needsProject: draft.runMode == "action" && project == nil && !keepsSharedAction)
     }
 
-    private var actionsAvailable: Bool { !availableActions.isEmpty }
+    // An action the Mac set for several projects stays as it is until the action
+    // or the projects change: this editor only offers one project's.
+    private var keepsSharedAction: Bool {
+        draft.keepsSharedAction(of: base, everyProject: !scopeEditable && source == "global")
+    }
 
     // Scope is editable when creating, or when editing a global job that picks
     // specific projects / is standalone (its body carries a `projects` list). A
@@ -164,8 +171,6 @@ struct AutomationEditorSheet: View {
         if editingJob == nil { return true }
         return source == "global" && scopeHasProjectsKey
     }
-
-    private var isStandalone: Bool { editingJob == nil && draft.targets.isEmpty }
 
     // Like the desktop, only once there's another computer to name.
     private var showsMachines: Bool {
@@ -180,9 +185,7 @@ struct AutomationEditorSheet: View {
 
     private var validationError: String? {
         if draft.label.trimmed.isEmpty { return "Give this automation a name." }
-        if isStandalone && draft.runMode == "action" {
-            return "Standalone automations can't run an action."
-        }
+        if facts.needsProject { return "Choose the project the action belongs to." }
         if draft.keptSchedule == nil, draft.scheduleMode == "time" {
             guard let at = parseTimeMinutes(draft.time) else { return "Pick a valid time." }
             if draft.randomWindow {
@@ -202,12 +205,7 @@ struct AutomationEditorSheet: View {
                 return "The longest gap has to be at least the shortest."
             }
         }
-        switch draft.runMode {
-        case "action": if draft.action.trimmed.isEmpty { return "Choose an action to run." }
-        case "cmd": if draft.cmd.trimmed.isEmpty { return "Enter a command to run." }
-        default: if draft.prompt.trimmed.isEmpty { return "Enter a prompt to run." }
-        }
-        return nil
+        return draft.runProblem(facts)
     }
 
     private var canSave: Bool {
@@ -242,6 +240,7 @@ struct AutomationEditorSheet: View {
         .keepsUnsaved(unsaved, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
         .onAppear {
             seedIfReady()
+            model.loadAutomations()
             if model.canLaunchAgents && model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
         }
         .onChange(of: model.jobConfigBody == nil) { _, _ in seedIfReady() }
@@ -303,41 +302,20 @@ struct AutomationEditorSheet: View {
     }
 
     @ViewBuilder private var scopeSection: some View {
-        Section {
-            if scopeEditable {
-                ForEach(localProjects) { project in
-                    Button {
-                        toggleTarget(project.name)
-                    } label: {
-                        HStack {
-                            Text(project.label).foregroundStyle(.primary)
-                            Spacer()
-                            if draft.targets.contains(project.name) {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
-                            }
-                        }
-                    }
-                }
-            } else {
-                LabeledContent("Runs in", value: scopeReadOnlyLabel)
-            }
-        } header: {
-            Text("Runs in")
-        } footer: {
-            if scopeEditable {
-                Text(draft.targets.isEmpty
-                     ? "No project selected — runs on its own in your home folder."
-                     : "Runs in the selected project\(draft.targets.count == 1 ? "" : "s").")
-            }
+        if scopeEditable {
+            AutomationScopeSection(targets: $draft.targets, projects: localProjects)
+        } else {
+            Section("Runs in") { LabeledContent("Runs in", value: scopeReadOnlyLabel) }
         }
     }
 
     @ViewBuilder private var runSection: some View {
+        let facts = facts
         Section {
             Picker("Does", selection: $draft.runMode) {
                 Text("AI prompt").tag("prompt")
                 Text("Command").tag("cmd")
-                if actionsAvailable || draft.runMode == "action" { Text("Action").tag("action") }
+                if scopeEditable || source != "global" || base.runMode == "action" { Text("Action").tag("action") }
             }
 
             switch draft.runMode {
@@ -347,24 +325,13 @@ struct AutomationEditorSheet: View {
                     .textInputAutocapitalization(.never)
                     .font(.system(.body, design: .monospaced))
             case "action":
-                if actionsAvailable {
-                    Picker("Action", selection: $draft.action) {
-                        ForEach(availableActions) { a in
-                            Text(a.emoji.isEmpty ? a.label : "\(a.emoji) \(a.label)").tag(a.name)
-                        }
-                    }
-                } else {
-                    LabeledContent("Action", value: draft.action)
-                }
+                actionRows(facts)
             default:
                 TextField("What should the agent do?", text: $draft.prompt, axis: .vertical)
                     .lineLimit(2...8)
                 Picker("Agent", selection: $draft.agent) {
-                    Text("Default").tag("")
-                    Text("Claude").tag("claude")
-                    Text("Codex").tag("codex")
-                    Text("Gemini").tag("gemini")
-                    Text("OpenCode").tag("opencode")
+                    Text(AutomationRunRules.defaultLabel(facts.defaultAgent)).tag("")
+                    ForEach(AutomationRunRules.agents, id: \.id) { Text($0.label).tag($0.id) }
                 }
                 TextField("Model (optional)", text: $draft.model)
                     .autocorrectionDisabled()
@@ -376,25 +343,32 @@ struct AutomationEditorSheet: View {
                         }
                     }
                 }
-                Picker("Access", selection: $draft.access) {
-                    Text("Full access").tag("full")
-                    Text("Read only").tag("read")
-                }
+                AutomationAccessRows(access: $draft.access,
+                                     ignoredBy: draft.agentIgnoringReadOnly(defaultAgent: facts.defaultAgent))
             }
         } header: {
             Text("Does")
         } footer: {
             if draft.runMode == "prompt" {
-                Text("Full access lets the agent edit files and run commands unattended; read only looks around and reports.")
-            }
-        }
-        .onChange(of: draft.runMode) { _, mode in
-            if mode == "action", draft.action.isEmpty {
-                draft.action = availableActions.first?.name ?? ""
+                Text(AutomationAccessRows.lines)
             }
         }
         .onChange(of: draft.agent) { _, _ in clampEffort() }
         .onChange(of: draft.model) { _, _ in clampEffort() }
+    }
+
+    private func actionRows(_ facts: AutomationRunFacts) -> some View {
+        let project = runProject(draft)
+        let missing = draft.missingAction(in: facts.actions)
+        return AutomationActionRows(
+            action: $draft.action,
+            projectLabel: project.map { name in model.projects.first { $0.name == name }?.label ?? name },
+            projects: scopeEditable ? localProjects : [],
+            shared: keepsSharedAction,
+            actions: facts.actions,
+            missing: missing,
+            ranIt: missing != nil && base.runMode == "action" && base.action == draft.action && runProject(base) == project
+        ) { draft.targets = [$0] }
     }
 
     // Only Claude and Codex expose reasoning effort (default agent is Claude).
@@ -457,7 +431,10 @@ struct AutomationEditorSheet: View {
             } header: {
                 Text("Frequency")
             } footer: {
-                Text("This schedule was set on your Mac. Change it there; everything else can be edited here.")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("This schedule was set on your Mac. Change it there; everything else can be edited here.")
+                    AutomationClockNote(draft: draft, job: editingJob, known: model.automationMachines)
+                }
             }
         } else {
             editableFrequencySection
@@ -529,7 +506,10 @@ struct AutomationEditorSheet: View {
         } header: {
             Text("Frequency")
         } footer: {
-            Text(scheduleSummary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(scheduleSummary)
+                AutomationClockNote(draft: draft, job: editingJob, known: model.automationMachines)
+            }
         }
     }
 
@@ -739,12 +719,6 @@ struct AutomationEditorSheet: View {
     private var configErrorPresented: Binding<Bool> {
         Binding(get: { model.jobConfigError != nil },
                 set: { if !$0 { model.jobConfigError = nil } })
-    }
-
-    private func toggleTarget(_ name: String) {
-        if draft.targets.contains(name) { draft.targets.removeAll { $0 == name } }
-        else { draft.targets.append(name) }
-        if draft.targets.count != 1, draft.runMode == "action" { draft.runMode = "prompt" }
     }
 
     // MARK: lifecycle

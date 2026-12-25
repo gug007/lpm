@@ -85,7 +85,7 @@ private fun pendingLook(row: MachineImportRow): PendingLook = when (val status =
     )
 
     MachineImportStatus.Offline -> PendingLook(
-        stringResource(R.string.mac_machines_offline),
+        row.machine.trouble?.text ?: stringResource(R.string.mac_machines_offline),
         if (row.machine.isLinuxHost) DesignR.drawable.ic_dns else DesignR.drawable.ic_desktop_mac,
         false
     )

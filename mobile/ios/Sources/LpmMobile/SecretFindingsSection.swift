@@ -4,6 +4,8 @@ import SwiftUI
 /// the desktop's SecretFindingsPanel lists them.
 struct SecretFindingsSection: View {
     let findings: [SecretFinding]
+    /// Opens the finding's file at its line, over the sheet.
+    let onOpen: (SecretFinding) -> Void
     let onLeaveOut: (String) -> Void
     let onIgnore: (SecretFinding) -> Void
     let onDismiss: () -> Void
@@ -16,19 +18,28 @@ struct SecretFindingsSection: View {
         Section {
             ForEach(findings) { finding in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(finding.rule).font(.subheadline.weight(.semibold))
-                    Text(finding.place)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                    if !finding.masked.isEmpty {
-                        Text(finding.masked)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.orange)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(finding.rule).font(.subheadline.weight(.semibold))
+                        if !finding.masked.isEmpty {
+                            Text(finding.masked)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.orange)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
                     }
+                    Button { onOpen(finding) } label: {
+                        // The folders give way first, so the name and line stay.
+                        Text(finding.place)
+                            .font(.caption.monospaced())
+                            .underline()
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Open \(finding.place)")
                     HStack(spacing: 8) {
                         Button("Leave File Out") { onLeaveOut(finding.path) }
                         Button(finding.line > 0 ? "Ignore Line" : "Ignore") { onIgnore(finding) }

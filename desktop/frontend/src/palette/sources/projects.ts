@@ -2,6 +2,7 @@ import { agentStateOf } from "../../agentStatus";
 import { findParentProject, projectDisplayName } from "../../components/ProjectNameDisplay";
 import type { ProjectInfo } from "../../types";
 import type { PaletteItem } from "../types";
+import { whereDetail, type Machines } from "./where";
 
 export interface ProjectActs {
   open: (name: string) => void;
@@ -10,7 +11,7 @@ export interface ProjectActs {
 
 const RECENT = 5;
 
-function where(project: ProjectInfo, projects: ProjectInfo[]): string | undefined {
+function copyOf(project: ProjectInfo, projects: ProjectInfo[]): string | undefined {
   const parent = project.parentName ? projects.find((p) => p.name === project.parentName) : undefined;
   if (project.worktree) {
     const branch = project.worktreeBranch ? ` · ${project.worktreeBranch}` : "";
@@ -27,6 +28,7 @@ export function projectItems(
   selected: string | null,
   recent: readonly string[],
   acts: ProjectActs,
+  machines: Machines = {},
 ): PaletteItem[] {
   const recentShown = recent.filter((name) => name !== selected).slice(0, RECENT);
   return projects.map((project) => {
@@ -37,7 +39,7 @@ export function projectItems(
       id: `project:${project.name}`,
       kind: "project",
       title: projectDisplayName(project, findParentProject(project, projects)),
-      detail: where(project, projects),
+      detail: whereDetail(copyOf(project, projects), project.name, machines),
       keywords: `${project.name} ${project.root} ${project.about ?? ""}`,
       status: waiting ? "Needs you" : project.running ? "running" : undefined,
       tone: waiting ? "amber" : project.running ? "green" : undefined,

@@ -19,23 +19,29 @@ const SUGGESTION = [
 ];
 
 const QUESTION = [
-  /^(how|what|why|where|when|which|who|is there|are there|can i|do i|does|is it|should i)\b/,
+  /^(how|what|why|where|which|who|is there|are there|can i|do i|does|is it|should i)\b/,
+  /^when(\s+(do|does|did|is|are|was|were|will|would|can|could|should|shall|has|have|had)|'s|'ll)\b/,
   /\bhow (do|can|to|does)\b/,
   /\bis (it|there) (possible|a way)\b/,
 ];
+
+// "When I drag a tab, it goes blank" says when something happens, as reports do.
+const SAYS_WHEN = /^when(ever)?\b/;
 
 const hits = (patterns: RegExp[], text: string) =>
   patterns.filter((pattern) => pattern.test(text)).length;
 
 /** The kind the text most reads like, or null while there's nothing to read.
  *  A question mark alone counts for less than a word, so "Could it…?" stays
- *  an idea; ties go to bug, then idea. */
+ *  an idea, and so does "When I…", which reads as a bug only when nothing else
+ *  in the text says otherwise. Ties go to bug, then idea. */
 export function guessFeedbackKind(text: string): FeedbackKind | null {
   const normalized = text.trim().toLowerCase().replace(/[‘’]/g, "'");
   if (!normalized) return null;
-  const bug = hits(BUG, normalized);
   const suggestion = hits(SUGGESTION, normalized);
   const question = hits(QUESTION, normalized) + (normalized.includes("?") ? 0.5 : 0);
+  const saysWhen = question === 0 && SAYS_WHEN.test(normalized);
+  const bug = hits(BUG, normalized) + (saysWhen ? 0.5 : 0);
   if (bug === 0 && suggestion === 0 && question === 0) return "suggestion";
   if (bug >= suggestion && bug >= question) return "bug";
   return suggestion >= question ? "suggestion" : "question";

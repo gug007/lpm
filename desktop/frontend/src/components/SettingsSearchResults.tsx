@@ -1,5 +1,6 @@
 import type { SettingsSearchEntry } from "../settings-registry";
 import type { SearchGroup } from "../settingsSearchHits";
+import { SearchHighlight } from "./SearchHighlight";
 import { SettingsSearchResult } from "./SettingsSearchResult";
 
 interface SettingsSearchResultsProps {
@@ -7,6 +8,9 @@ interface SettingsSearchResultsProps {
   query: string;
   hints: string[];
   selectedIndex: number;
+  /// The result whose page is showing.
+  openedId: string | null;
+  keysOf: (entry: SettingsSearchEntry) => string | undefined;
   onActivate: (entry: SettingsSearchEntry) => void;
   onHover: (index: number) => void;
   onHint: (hint: string) => void;
@@ -17,6 +21,8 @@ export function SettingsSearchResults({
   query,
   hints,
   selectedIndex,
+  openedId,
+  keysOf,
   onActivate,
   onHover,
   onHint,
@@ -46,22 +52,32 @@ export function SettingsSearchResults({
       </div>
     );
   }
+  const openedHere = groups.some((g) => g.hits.some((h) => h.entry.id === openedId));
+  // Once one is open it wears the mark, and the one Enter would open is fainter.
+  const cursor = openedHere ? "bg-[var(--bg-hover)]" : "bg-[var(--bg-active)]";
   const starts = groups.map((_, g) => groups.slice(0, g).reduce((n, prev) => n + prev.hits.length, 0));
   return (
     <div className="flex flex-col">
       {groups.map((group, g) => (
-        <div key={group.page} className="mb-1">
+        <div key={group.page} role="group" aria-label={group.page} className="mb-1">
           <div className="mb-0.5 mt-2 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)]">
-            {group.page}
+            <SearchHighlight text={group.page} query={query} />
           </div>
           {group.hits.map((hit, i) => {
             const at = starts[g] + i;
+            const active = at === selectedIndex;
+            const opened = hit.entry.id === openedId;
             return (
               <SettingsSearchResult
                 key={hit.entry.id}
                 hit={hit}
                 query={query}
-                active={at === selectedIndex}
+                keys={keysOf(hit.entry)}
+                active={active}
+                opened={opened}
+                background={
+                  opened ? "bg-[var(--bg-active)]" : active ? cursor : "hover:bg-[var(--bg-hover)]"
+                }
                 onActivate={() => onActivate(hit.entry)}
                 onHover={() => onHover(at)}
               />

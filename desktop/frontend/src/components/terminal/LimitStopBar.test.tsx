@@ -17,6 +17,17 @@ vi.mock("../../../bridge/runtime", () => ({
     return () => events.listeners.delete(name);
   },
 }));
+const world = vi.hoisted(() => ({
+  schedule: vi.fn(),
+  cancel: vi.fn(),
+  switchModel: vi.fn(async () => {}),
+  held: null as { kind: string } | null,
+}));
+vi.mock("../../sendLater/actions", () => ({ scheduleWithUndo: world.schedule, cancelScheduled: world.cancel }));
+vi.mock("../../limitModelSwitch", () => ({ continueWithModel: world.switchModel }));
+vi.mock("../../conversation/useAgentHeld", () => ({
+  useAgentHeld: (_: string, watching: boolean) => (watching ? world.held : null),
+}));
 vi.mock("../../store/claudeAccountPin", () => ({ openClaudeAccountSettings: settings.open }));
 vi.mock("./TabClaudeAccountList", () => ({
   TabClaudeAccountList: ({ onPick }: { onPick: (account: string, label: string) => void }) => (
@@ -26,6 +37,10 @@ vi.mock("./TabClaudeAccountList", () => ({
   ),
 }));
 
+import { whileSwitching } from "../../hooks/modelSwitchLock";
+import { whenWords } from "../../sendLater/limitContinue";
+import { useSendLater, type ScheduledPrompt } from "../../store/sendLater";
+import { useTerminalTargets } from "../../store/terminalTargets";
 import { LimitStopBar } from "./LimitStopBar";
 
 const soon = () => Math.floor(Date.now() / 1000) + 62 * 3600;
@@ -47,6 +62,9 @@ const bar = () => host.querySelector('[data-testid="limit-stop-bar"]');
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
 
+const continueAt = () =>
+  [...host.querySelectorAll("button")].find((b) => b.title.startsWith("Tells Claude to continue"));
+
 async function render(withContinue = true, withAgents = false) {
   await act(async () => {
     root.render(
@@ -60,6 +78,14 @@ async function render(withContinue = true, withAgents = false) {
   });
 }
 
+const opusOut = (): LimitStop => ({
+  kind: "model",
+  account: "default",
+  accountLabel: "Main login",
+  model: "Opus",
+  resetsAt: soon(),
+});
+
 const allOut = (): LimitStop => ({
   kind: "limit",
   account: "default",
@@ -72,6 +98,11 @@ const allOut = (): LimitStop => ({
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
+  world.held = null;
+  useSendLater.setState({ items: [], holds: {} });
+  useTerminalTargets.setState({
+    byProject: { api: [{ id: "pty-1", label: "Claude Code", emoji: "", historyKey: "h1", agent: "claude" }] },
+  });
   events.listeners.clear();
   bridge.ClaudeLimitStop.mockResolvedValue(weekly());
   host = document.createElement("div");
@@ -126,17 +157,90 @@ describe("LimitStopBar", () => {
   });
 
   it("offers no move for a single model's limit", async () => {
-    bridge.ClaudeLimitStop.mockResolvedValue({
-      kind: "model",
-      account: "default",
-      accountLabel: "Main login",
-      model: "Opus",
-      resetsAt: soon(),
-    });
+    bridge.ClaudeLimitStop.mockResolvedValue(opusOut());
     await render();
     expect(bar()?.textContent).toContain("Main login hit its weekly Opus limit");
     expect(button("Continue on Claude 2")).toBeUndefined();
     expect(button("Other account")).toBeUndefined();
+    expect(continueAt()).toBeUndefined();
+  });
+
+  it("switches to a model with room when one runs out, every agent under Other agent", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(opusOut());
+    await render(true, true);
+    act(() => button("Switch to Sonnet")!.click());
+    expect(world.switchModel).toHaveBeenCalledWith("api", "pty-1", { value: "sonnet", label: "Sonnet" });
+    expect(button("Continue in Codex")).toBeUndefined();
+    act(() => button("Other agent")!.click());
+    act(() => button("Continue in Codex")!.click());
+    expect(onContinueIn).toHaveBeenCalledWith("codex");
+  });
+
+  it("locks the model button while a switch is under way in the tab", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue(opusOut());
+    await render();
+    let done!: () => void;
+    let run!: Promise<unknown>;
+    act(() => void (run = whileSwitching("pty-1", "claude", () => new Promise<void>((r) => (done = r)))));
+    expect(button("Switching model…")?.disabled).toBe(true);
+    await act(async () => {
+      done();
+      await run;
+    });
+    expect(button("Switch to Sonnet")?.disabled).toBe(false);
+  });
+
+  it("continues once the limit resets, ahead of the other agents", async () => {
+    const stop = allOut();
+    bridge.ClaudeLimitStop.mockResolvedValue(stop);
+    await render(true, true);
+    const at = stop.resetsAt * 1000 + 30_000;
+    expect(continueAt()?.textContent).toBe(`Continue ${whenWords(at, Date.now())}`);
+    act(() => continueAt()!.click());
+    expect(world.schedule.mock.calls[0][0]).toMatchObject({
+      projectName: "api",
+      historyKey: "h1",
+      agent: "claude",
+      text: "continue",
+      kind: "limit",
+      dueAt: at,
+    });
+    expect(button("Continue in Codex")).toBeDefined();
+  });
+
+  it("shows what is set for the reset, wherever it was set, and takes it back", async () => {
+    const stop = allOut();
+    bridge.ClaudeLimitStop.mockResolvedValue(stop);
+    const item = {
+      id: "s1",
+      projectName: "api",
+      historyKey: "h1",
+      kind: "limit",
+      state: "scheduled",
+      dueAt: stop.resetsAt * 1000 + 30_000,
+    } as ScheduledPrompt;
+    useSendLater.setState({ items: [item] });
+    await render(true, true);
+    expect(bar()?.textContent).toContain(`Continues ${whenWords(item.dueAt, Date.now())}`);
+    expect(continueAt()).toBeUndefined();
+    act(() => button("Cancel")!.click());
+    expect(world.cancel).toHaveBeenCalledWith(item);
+    act(() => useSendLater.setState({ items: [] }));
+    expect(continueAt()).toBeDefined();
+  });
+
+  it("leaves the reset alone when there's nothing to wait for or Claude waits by itself", async () => {
+    await render(true, true);
+    expect(continueAt()).toBeUndefined();
+    world.held = { kind: "limit" };
+    bridge.ClaudeLimitStop.mockResolvedValue(allOut());
+    await act(async () => events.listeners.get("terminals-changed")?.("api"));
+    expect(button("Continue in Codex")).toBeDefined();
+    expect(continueAt()).toBeUndefined();
+    world.held = null;
+    bridge.ClaudeLimitStop.mockResolvedValue({ ...allOut(), resetsAt: 0 });
+    await act(async () => events.listeners.get("terminals-changed")?.("api"));
+    expect(continueAt()).toBeUndefined();
   });
 
   it("offers no move where the tab can't switch accounts", async () => {

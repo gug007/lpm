@@ -254,7 +254,7 @@ struct GitFileSection: View {
                 stateRow { InlineDiffLoading() }
             }
         } else if let error {
-            stateRow { InlineDiffError(message: error) { model.git.loadDiff(project, path: file.path) } }
+            stateRow { DiffLoadFailed(reason: error) { model.git.loadDiff(project, path: file.path) } }
         } else {
             stateRow { InlineDiffLoading() }
         }

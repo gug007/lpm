@@ -1,3 +1,4 @@
+import { AGENT_FLAGS, takesValue } from "../../agentFlags";
 import { commandName } from "../../path";
 import { isAICLI } from "../../types";
 import type { AgentKind } from "../seed/types";
@@ -32,50 +33,18 @@ function tokenize(input: string): Token[] {
   return tokens;
 }
 
-// Flags that take a value, and ones that never do, per CLI. An unknown flag
-// takes the next bare word, the way most of them are spelled.
-const FLAGS: Record<AgentKind, { value: string[]; bool: string[] }> = {
-  claude: {
-    value: [
-      "--model", "--effort", "--session-id", "--resume", "-r", "--permission-mode", "--settings",
-      "--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools",
-      "--append-system-prompt", "--system-prompt", "--mcp-config", "--agents", "--agent",
-      "--output-format", "--input-format", "--fallback-model", "--max-turns", "--setting-sources",
-    ],
-    bool: [
-      "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--continue", "-c",
-      "--fork-session", "--verbose", "--debug", "-d", "--ide", "--print", "-p", "--strict-mcp-config",
-    ],
-  },
-  codex: {
-    value: [
-      "-c", "--config", "-m", "--model", "-p", "--profile", "-s", "--sandbox", "-a",
-      "--ask-for-approval", "-C", "--cd", "-i", "--image", "--add-dir", "--enable", "--disable",
-    ],
-    bool: ["--full-auto", "--dangerously-bypass-approvals-and-sandbox", "--yolo", "--search", "--oss", "--last", "--all"],
-  },
-  gemini: {
-    value: ["-m", "--model", "-r", "--resume", "--approval-mode", "-e", "--extensions", "--include-directories", "-i", "--prompt-interactive"],
-    bool: ["-y", "--yolo", "-d", "--debug", "-s", "--sandbox", "--checkpointing", "--screen-reader"],
-  },
-  opencode: {
-    value: ["-m", "--model", "-s", "--session", "--prompt", "--agent", "--port", "--hostname", "--log-level"],
-    bool: ["-c", "--continue", "--print-logs"],
-  },
-};
-
 function unquote(value: string): string {
   return value.replace(/^(["'])(.*)\1$/, "$2");
 }
 
 function applyFlag(out: ParsedLaunch, words: string[], name: string, value: string | undefined) {
   if (value === undefined) return;
-  if (name === "--model" || name === "-m") out.model = value;
+  if (AGENT_FLAGS[out.kind].prompt.includes(name)) words.push(value);
+  else if (name === "--model" || name === "-m") out.model = value;
   else if (out.kind === "claude" && name === "--effort") out.effort = value;
   else if (out.kind === "claude" && name === "--session-id") out.sessionId = value;
   else if ((out.kind === "claude" || out.kind === "gemini") && (name === "--resume" || name === "-r")) out.resumeId = value;
   else if (out.kind === "opencode" && (name === "--session" || name === "-s")) out.resumeId = value;
-  else if (name === "--prompt" || name === "-i" || name === "--prompt-interactive") words.push(value);
   else if (out.kind === "codex" && (name === "-c" || name === "--config")) {
     const [key, setting = ""] = value.split(/=(.*)/s);
     if (key === "model_reasoning_effort") out.effort = unquote(setting);
@@ -96,7 +65,6 @@ export function parseLaunch(input: string): ParsedLaunch | null {
 
   const out: ParsedLaunch = { kind, prompt: "" };
   const words: string[] = [];
-  const flags = FLAGS[kind];
   const args = tokens.slice(at + 1);
   const subcommand = kind === "codex" || kind === "claude";
   let resumeNext = false;
@@ -119,10 +87,11 @@ export function parseLaunch(input: string): ParsedLaunch | null {
     const name = eq > 0 ? arg.text.slice(0, eq) : arg.text;
     let value: string | undefined;
     if (eq > 0) value = arg.text.slice(eq + 1);
-    else if (flags.bool.includes(name)) value = undefined;
+    else if (AGENT_FLAGS[kind].alone.includes(name)) value = undefined;
     else {
+      // An unknown flag takes the next bare word, the way most of them are spelled.
       const next = args[i + 1];
-      const takes = flags.value.includes(name) || (next && !next.quoted && !next.text.startsWith("-"));
+      const takes = takesValue(kind, name) || (next && !next.quoted && !next.text.startsWith("-"));
       if (takes && next) {
         value = next.text;
         i++;

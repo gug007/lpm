@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { PeerState } from "../../bridge/commands";
+import { useMounted } from "../hooks/useMounted";
 import {
   parseSshTarget,
   sshAccount,
@@ -7,31 +8,34 @@ import {
   type SshTarget,
 } from "../peer/sshTarget";
 import type { PeerStateShape } from "../peer/usePeerState";
+import { folderInstead } from "../peer/serverSetup";
 import { useServerSetup } from "../peer/useServerSetup";
 import { useAppStore } from "../store/app";
-import { modalErrorTextClass, modalInputClass, modalInputDefaults } from "../forms/styles";
+import { modalInputClass, modalInputDefaults } from "../forms/styles";
 import { ServerSetupSteps } from "./connections/ServerSetupSteps";
 import { ServerSetupQuestion } from "./connections/ServerSetupQuestion";
+import { SetupFailureNotice } from "./connections/SetupFailureNotice";
+
+const BUTTON =
+  "rounded-lg px-4 py-2 text-[13px] font-medium transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] disabled:opacity-50";
+const PRIMARY = `${BUTTON} flex-1 bg-[var(--text-primary)] text-[var(--bg-primary)] hover:opacity-90`;
+const SECONDARY = `${BUTTON} border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-active)]`;
 
 // The same one-field setup as Settings → Connections → Add a Linux host. Once
 // the server is paired, the picker carries on to adding a project on it.
 export function InstallLpmScreen() {
   const addProjectForPeer = useAppStore((s) => s.addProjectForPeer);
+  const openSSHProjectFor = useAppStore((s) => s.openSSHProjectFor);
   const [value, setValue] = useState("");
   const [install, setInstall] = useState(true);
   const setup = useServerSetup();
   // Backing out mid-install still pairs the server; it just shouldn't reopen
   // the picker afterwards.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   const target = parseSshTarget(value);
   const host = target?.host ?? "the server";
+  const folderTarget = folderInstead(setup.failure, target);
 
   const finish = async (slug: string | null, t: SshTarget) => {
     if (!slug) return;
@@ -88,17 +92,23 @@ export function InstallLpmScreen() {
           onCancel={setup.cancel}
         />
       )}
-      {setup.error && (
-        <p className={`${modalErrorTextClass} select-text whitespace-pre-line`}>{setup.error}</p>
-      )}
+      {setup.failure && <SetupFailureNotice failure={setup.failure} folder={!!folderTarget} />}
       {!setup.need && (
-        <button
-          onClick={() => void submit()}
-          disabled={!target || setup.busy}
-          className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {setup.busy ? "Setting up…" : setup.error ? "Try again" : "Connect"}
-        </button>
+        <div className="sticky bottom-0 -mb-4 flex gap-2 bg-[var(--bg-primary)] pb-4 pt-1">
+          <button
+            type="button"
+            onClick={() => void submit()}
+            disabled={!target || setup.busy}
+            className={folderTarget ? SECONDARY : PRIMARY}
+          >
+            {setup.busy ? "Setting up…" : setup.failure ? "Try again" : "Connect"}
+          </button>
+          {folderTarget && (
+            <button type="button" onClick={() => openSSHProjectFor(folderTarget)} className={PRIMARY}>
+              Open a folder over SSH
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

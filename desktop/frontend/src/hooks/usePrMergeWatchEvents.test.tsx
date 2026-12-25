@@ -60,9 +60,9 @@ describe("usePrMergeWatchEvents", () => {
     emit(WAITING);
     expect(usePrMergeWatch.getState().watches["/p"]).toEqual(WAITING);
 
-    emit({ ...WAITING, state: "merged", deletedBranch: true });
+    emit({ ...WAITING, state: "merged", deletedBranch: true, base: "main" });
     expect(usePrMergeWatch.getState().watches["/p"]).toBeUndefined();
-    expect(mocks.afterMerge).toHaveBeenCalledWith("/p", 174, true);
+    expect(mocks.afterMerge).toHaveBeenCalledWith("/p", 174, true, { base: "main" });
 
     emit(WAITING);
     emit({ ...WAITING, state: "stopped", reason: "smoke failed." });

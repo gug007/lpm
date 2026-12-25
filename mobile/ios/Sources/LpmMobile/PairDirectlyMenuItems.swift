@@ -9,6 +9,7 @@ struct PairDirectlyMenuItems: View {
 
     private var sections: [MachineSection] {
         model.machineSections.filter {
+            guard !$0.isAway else { return false }
             switch $0.pending {
             case .removed?, .failed?, .revoked?: return true
             default: return false

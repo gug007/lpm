@@ -44,10 +44,11 @@ data class YamlConfigUiState(
 class YamlConfigViewModel @AssistedInject constructor(
     @Assisted private val project: String,
     @Assisted private val sessionKey: SessionKey,
+    @Assisted opensOn: ConfigLayer,
     sessions: MacSessions
 ) : ViewModel() {
     private val config: ProjectConfigStore? = sessions[sessionKey]?.store()
-    private val layer = MutableStateFlow(ConfigLayer.Project)
+    private val layer = MutableStateFlow(opensOn)
     private val edited = MutableStateFlow("")
     private val original = MutableStateFlow("")
     private val loaded = MutableStateFlow(false)
@@ -119,6 +120,10 @@ class YamlConfigViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(project: String, sessionKey: SessionKey): YamlConfigViewModel
+        fun create(
+            project: String,
+            sessionKey: SessionKey,
+            opensOn: ConfigLayer
+        ): YamlConfigViewModel
     }
 }

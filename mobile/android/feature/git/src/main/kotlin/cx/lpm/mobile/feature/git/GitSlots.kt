@@ -24,14 +24,16 @@ class GitSlots(
     ) -> Unit = { _, _, _, _, _, _ -> },
     /**
      * Merging the pull request at `url`, on the sheet that just created it
-     * (`:feature:projects`). `onSpawnedTerminal` opens the tab a fix started.
+     * (`:feature:projects`), then going back to its base branch when `offersSwitch`.
+     * `onSpawnedTerminal` opens the tab a fix started.
      */
     val createdMerge: @Composable (
         session: SessionKey,
         project: String,
         url: String,
+        offersSwitch: Boolean,
         onSpawnedTerminal: (TerminalInfo) -> Unit
-    ) -> Unit = { _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _ -> },
     /**
      * The branch's CI sheet (`:feature:projects`), from a push's notice.
      * `onSpawnedTerminal` opens the tab a fix started.

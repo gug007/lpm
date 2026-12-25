@@ -68,6 +68,15 @@ function parsePort(text: string): number | null {
   return /^\d+$/.test(text) && port >= 1 && port <= 65535 ? port : null;
 }
 
+/** The text `parseSshTarget` reads as this target. */
+export function formatSshTarget(target: SshTarget): string {
+  return [
+    sshAccount(target),
+    ...(target.port ? ["-p", target.port] : []),
+    ...(target.key ? ["-i", target.key] : []),
+  ].join(" ");
+}
+
 /** Who the server knows this login as, for "Password for …". */
 export function sshAccount({ user, host }: SshTarget): string {
   return user ? `${user}@${host}` : host;

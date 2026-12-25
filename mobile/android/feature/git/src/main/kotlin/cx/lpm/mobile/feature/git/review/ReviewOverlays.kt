@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,13 +36,12 @@ import cx.lpm.mobile.feature.git.R
 
 /**
  * The loading ghost, "Can't reach your Mac" with Retry, "Not a git repository", or
- * "No changes" with "Create Pull Request" when the Mac has the GitHub CLI.
+ * nothing uncommitted.
  */
 @Composable
 internal fun ReviewOverlayContent(
     state: GitReviewUiState,
-    onRetry: () -> Unit,
-    onCreatePullRequest: () -> Unit,
+    actions: ReviewActions,
     modifier: Modifier = Modifier
 ) {
     when (val overlay = state.overlay ?: return) {
@@ -64,7 +62,7 @@ internal fun ReviewOverlayContent(
                 actions = {
                     CapsuleButton(
                         text = stringResource(R.string.git_retry),
-                        onClick = onRetry,
+                        onClick = actions.retry,
                         prominent = true,
                         textStyle = LpmTheme.typography.body
                     )
@@ -80,32 +78,7 @@ internal fun ReviewOverlayContent(
         )
 
         ReviewOverlay.NoChanges -> Centered(modifier) {
-            EmptyState(
-                title = stringResource(R.string.git_review_no_changes),
-                icon = painterResource(DesignR.drawable.ic_check_circle),
-                description = {
-                    Description(stringResource(R.string.git_review_no_changes_message))
-                },
-                actions = if (state.ghCli) {
-                    {
-                        CapsuleButton(
-                            text = stringResource(R.string.git_review_create_pr),
-                            onClick = onCreatePullRequest,
-                            textStyle = LpmTheme.typography.body,
-                            leading = {
-                                Icon(
-                                    painter = painterResource(DesignR.drawable.ic_merge),
-                                    contentDescription = null,
-                                    tint = LpmTheme.colors.tint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        )
-                    }
-                } else {
-                    null
-                }
-            )
+            NothingUncommitted(state, actions.setScope, actions.createPullRequest)
         }
 
         ReviewOverlay.TurnNothing -> Message(

@@ -265,6 +265,16 @@ describe("SidebarUsage", () => {
     expect(claude.textContent).toContain("2h");
   });
 
+  it("says when a used-up window comes back, in place of the chosen one", async () => {
+    const used = limits();
+    used.claude.fiveHour.usedPercent = 100;
+    mocks.agentLimits.mockResolvedValue(used);
+    await render();
+    const row = container.querySelectorAll("button")[0];
+    expect(row.textContent).toContain("5hback in 2h100%");
+    expect([...row.querySelectorAll("span")].find((s) => s.textContent === "100%")?.className).toContain("accent-red");
+  });
+
   it("gives each Claude account its own row", async () => {
     mocks.agentLimits.mockResolvedValue({
       "claude:acc-work": {

@@ -6,13 +6,15 @@ import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
+import cx.lpm.mobile.core.model.string
 
 internal val automationParsers = parsers {
     put("jobs") { o ->
         Inbound.Jobs(
             jobs = if (o.ok) o.list("jobs", AutomationJob::parse) else emptyList(),
             error = o.failure("Couldn't load automations."),
-            machines = o.list("machines", AutomationMachine::parse)
+            machines = o.list("machines", AutomationMachine::parse),
+            defaultAgent = o.string("defaultAgent")?.ifEmpty { null }
         )
     }
     put("jobHistory") { o ->

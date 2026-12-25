@@ -4,7 +4,8 @@
 // matches either restricted day field. The editor validates and previews with
 // this, so its messages match what saving would hear back.
 
-import { clockTimes } from "./jobsClock";
+import type { HostZone } from "./hostZone";
+import { clockTimes, dayAt } from "./jobsClock";
 
 export type CronField = "minute" | "hour" | "dom" | "month" | "dow";
 
@@ -192,22 +193,29 @@ export function cronDayMatches(spec: CronSpec, day: Date): boolean {
   return spec.domAny || spec.dowAny ? dom && dow : dom || dow;
 }
 
-function dayRuns(spec: CronSpec, day: Date): number[] {
+function dayRuns(spec: CronSpec, day: Date, zone?: HostZone): number[] {
   const minutes = [...spec.sets.minute];
-  return clockTimes(day.getTime(), [...spec.sets.hour].flatMap((h) => minutes.map((m) => h * 60 + m)));
+  return clockTimes(day.getTime(), [...spec.sets.hour].flatMap((h) => minutes.map((m) => h * 60 + m)), zone);
 }
 
 function addDays(day: Date, n: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
 }
 
-// Every run inside [from, to], oldest first, stopping at `limit`.
-export function cronRunsBetween(spec: CronSpec, from: number, to: number, limit: number): number[] {
+// Every run inside [from, to], oldest first, stopping at `limit`; by the clock
+// of `zone` when the line runs on a computer that has another.
+export function cronRunsBetween(
+  spec: CronSpec,
+  from: number,
+  to: number,
+  limit: number,
+  zone?: HostZone,
+): number[] {
   const out: number[] = [];
-  const start = new Date(from * 1000);
-  for (let day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day.getTime() / 1000 <= to; day = addDays(day, 1)) {
+  const end = dayAt(to, zone);
+  for (let day = dayAt(from, zone); day <= end; day = addDays(day, 1)) {
     if (!cronDayMatches(spec, day)) continue;
-    for (const at of dayRuns(spec, day)) {
+    for (const at of dayRuns(spec, day, zone)) {
       if (at < from || at > to) continue;
       out.push(at);
       if (out.length >= limit) return out;
@@ -217,13 +225,12 @@ export function cronRunsBetween(spec: CronSpec, from: number, to: number, limit:
 }
 
 // The next `count` runs strictly after `after`.
-export function nextCronRuns(spec: CronSpec, after: number, count: number): number[] {
+export function nextCronRuns(spec: CronSpec, after: number, count: number, zone?: HostZone): number[] {
   const out: number[] = [];
-  const start = new Date(after * 1000);
-  let day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  let day = dayAt(after, zone);
   for (let i = 0; i < SEARCH_DAYS && out.length < count; i++, day = addDays(day, 1)) {
     if (!cronDayMatches(spec, day)) continue;
-    for (const at of dayRuns(spec, day)) {
+    for (const at of dayRuns(spec, day, zone)) {
       if (at > after) out.push(at);
       if (out.length >= count) break;
     }

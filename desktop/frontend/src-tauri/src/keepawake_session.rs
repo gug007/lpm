@@ -8,7 +8,7 @@
 use crate::keepawake;
 use crate::keepawake_headsup::{self, HeadsUp};
 use crate::keepawake_hold::supported;
-use crate::keepawake_model::{parse_mode, span_minutes, Mode, PrefsPatch, Saved, Session};
+use crate::keepawake_model::{parse_mode, span_minutes, Mode, PrefsPatch, Saved, Session, MINUTE};
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Sender};
@@ -20,6 +20,8 @@ pub(crate) const CHANGED_EVENT: &str = "keep-awake-changed";
 
 /// Not a mode: adds time to the end that is coming.
 const EXTEND: &str = "extend";
+/// Not a mode either: awake for at least this long, on top of the mode that is on.
+const AT_LEAST: &str = "atLeast";
 // Timers sleep in short steps: a sleeping machine doesn't advance a sleep, and
 // one that wakes past a deadline should act on it promptly.
 const TIMER_STEP: Duration = Duration::from_secs(30);
@@ -126,10 +128,10 @@ fn update(change: impl FnOnce(&mut Session, i64)) -> Value {
     if rt.session.saved != before {
         save(&rt.session.saved);
     }
-    let ends_at = rt.session.ends_at();
+    let lets_go_at = rt.session.lets_go_at();
     let heads_up = rt
         .heads_up
-        .observe(ends_at, now)
+        .observe(lets_go_at, now)
         .map(|end| (rt.session.mode_name(), end - now));
     arm_timer(&mut rt);
     keepawake::set_session(rt.session.hold(now));
@@ -211,6 +213,10 @@ pub(crate) fn set_mode(name: &str, minutes: Option<u64>) -> Result<Value, String
         let mut extended = Ok(());
         let wire = update(|session, now| extended = session.extend(minutes, now));
         return extended.map(|()| wire);
+    }
+    if name == AT_LEAST {
+        let span = span_minutes(minutes)? as i64 * MINUTE;
+        return Ok(update(|session, now| session.hold_until(now + span)));
     }
     let mode = parse_mode(name, minutes, now_ms())?;
     Ok(update(|session, _| session.set_mode(mode)))

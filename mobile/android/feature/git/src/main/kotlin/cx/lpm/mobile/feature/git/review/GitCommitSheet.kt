@@ -39,6 +39,7 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.CommitHookFailure
+import cx.lpm.mobile.core.model.SecretFinding
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
 import cx.lpm.mobile.core.ui.diff.DiffStat
@@ -51,6 +52,8 @@ import cx.lpm.mobile.feature.git.ui.SheetBar
 class CommitActions(
     val setMessage: (String) -> Unit = {},
     val generateMessage: () -> Unit = {},
+    /** Puts back the typed message the Mac's took the place of. */
+    val putMessageBack: () -> Unit = {},
     /** Sends the message again after a Claude limit, on another account, agent or model. */
     val retryMessage: (AIRetry) -> Unit = {},
     val dismissLimit: () -> Unit = {},
@@ -58,7 +61,9 @@ class CommitActions(
     val toggleSelected: (String) -> Unit = {},
     val selectAll: (Boolean) -> Unit = {},
     val commit: () -> Unit = {},
-    val commitAndPush: () -> Unit = {}
+    val commitAndPush: () -> Unit = {},
+    /** Opens a secret finding's file at its line, over the sheet. */
+    val openFinding: (SecretFinding) -> Unit = {}
 )
 
 /**
@@ -183,7 +188,9 @@ private fun CommitFormPage(
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
             state.hook?.let { hookSection(it) }
-            if (state.findings.isNotEmpty()) SecretFindingsSection(state.findings, secrets)
+            if (state.findings.isNotEmpty()) {
+                SecretFindingsSection(state.findings, secrets, onOpen = actions.openFinding)
+            }
             if (state.conflicted.isNotEmpty()) ConflictSection(state.conflicted)
             if (state.moved.isNotEmpty()) MovedSection(state.moved)
             ListSection {
@@ -199,6 +206,7 @@ private fun CommitFormPage(
                     drafted = state.drafted,
                     canGenerate = state.selectedCount > 0,
                     note = state.aiRetried?.text,
+                    onPutBack = actions.putMessageBack.takeIf { state.replacedTyped },
                     onGenerate = actions.generateMessage
                 )
             }

@@ -1,0 +1,61 @@
+# Client is a team seat nobody allowed to take turns. The list offers to allow it, with
+# the desktop's notice and who can be billed. Cancel leaves the project as it was.
+appId: cx.lpm.mobile
+name: 257-claude-account-allow
+tags: [demo, projects, claude]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Claude Account"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Claude Account"
+      - extendedWaitUntil:
+          visible: "Always use one account"
+          timeout: 5000
+- runFlow: subflows/choose-accounts.yaml
+- assertVisible: "(Allow Client…, )?dev@client.example\\sCan be billed to its organization"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-list
+- tapOn: "Allow Client….*"
+- extendedWaitUntil:
+    visible: "Add this account to the list?"
+    timeout: 5000
+- assertVisible: "Client \\(dev@client.example\\)\\sNot a personal plan. Its use counts against, and can be billed to, its organization.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-question
+- tapOn: "Cancel"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Claude Account"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Claude Account"
+      - extendedWaitUntil:
+          visible: "Always use one account"
+          timeout: 5000
+- assertVisible:
+    text: "selected"
+    above: "Always use one account"
+- runFlow: subflows/choose-accounts.yaml
+- tapOn: "Allow Client….*"
+- extendedWaitUntil:
+    visible: "Add this account to the list?"
+    timeout: 5000
+- tapOn: "It's Only Mine"
+# Client takes turns alone now, so new sessions in storefront use it.
+- scrollUntilVisible:
+    element: "Client, in use"
+    direction: DOWN
+- takeScreenshot: 3-in-use

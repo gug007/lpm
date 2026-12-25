@@ -30,8 +30,17 @@ final class QueuedPromptsTests: XCTestCase {
         XCTAssertEqual(queueHold(.error, label: "Claude"), "Paused · Claude hit a problem · Send now sends it anyway")
         XCTAssertEqual(queueHold(.needsYou, label: "Claude"), "Waiting for your answer in Claude")
         XCTAssertEqual(queueHold(nil, gone: true, label: "Claude"), "Waiting for Claude to start")
+        XCTAssertEqual(queueHold(.error, stopped: true, gone: true, label: "Claude"), "Paused · You stopped Claude")
         XCTAssertNil(queueHold(.working, label: "Claude"))
         XCTAssertNil(queueHold(nil, label: "Claude"))
+    }
+
+    func testAPromptHeldByAStopSaysSo() {
+        let frame = #"{"t":"queued","rev":1,"ok":true,"items":[{"id":"a","tabKey":"k1","text":"One","paused":true},{"id":"b","tabKey":"k2","text":"Two"}]}"#
+        guard case let .queued(_, items, _, _) = Wire.Inbound.parse(frame) else {
+            return XCTFail("not read as the queue")
+        }
+        XCTAssertEqual(items.map(\.paused), [true, false])
     }
 
     func testATabWhoseAgentQuitRunsNone() {

@@ -36,7 +36,7 @@
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="enter_code_address">Computer address</string>
-    <string name="enter_code_bad_port">Port must be a number from 1 to 65535.</string>
+    <string name="enter_code_bad_port">\"%1$s\" isn\'t a port. Use a number from 1 to 65535.</string>
     <string name="enter_code_footer">Shown under the code in lpm (+ above your projects → Phone).</string>
     <string name="enter_code_hint_home">Home network address — works on this Wi-Fi only.</string>
     <string name="enter_code_hint_tailscale">Tailscale address — works from anywhere.</string>

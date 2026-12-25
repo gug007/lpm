@@ -46,8 +46,14 @@ data class HistoryUiState(
     /** Prompts from every project rather than the composer's. */
     val allProjects: Boolean = true,
     /** This Mac's projects as the projects list names them, by id: a copy by its own label. */
-    val projectLabels: Map<String, String> = emptyMap()
+    val projectLabels: Map<String, String> = emptyMap(),
+    /** The search's matches in every project, once it found none in the composer's. */
+    val elsewhere: HistoryElsewhere? = null,
+    val notice: HistoryNotice? = null
 ) {
+    /** What the rows mark: the words the Mac was asked for. */
+    val searched: String get() = search.trim()
+
     /** "Empty" only once the server has no more pages — a page can hold no matching rows. */
     val showsEmpty: Boolean get() = items.isEmpty() && !stillPaging
 
@@ -103,7 +109,9 @@ class HistoryViewModel @AssistedInject constructor(
             stillPaging = s.loading || s.loadingMore || s.hasMore,
             projectTitle = labels[project]?.ifEmpty { null } ?: project,
             allProjects = all,
-            projectLabels = labels
+            projectLabels = labels,
+            elsewhere = s.elsewhere?.takeIf { it.search == q.trim() },
+            notice = s.notice
         )
     }.stateIn(
         viewModelScope,
@@ -150,7 +158,8 @@ class HistoryViewModel @AssistedInject constructor(
                 scope,
                 text,
                 favoritesOnly = false,
-                folder = null
+                folder = null,
+                draftsOnly = f == HistoryFilter.Drafts
             )
 
             HistoryFilter.Favorites -> store?.loadFirst(
@@ -189,6 +198,10 @@ class HistoryViewModel @AssistedInject constructor(
     fun toggleFavorite(id: String) = store?.toggleFavorite(id)
 
     fun delete(id: String) = store?.delete(id)
+
+    fun undoDelete() = store?.undoDelete()
+
+    fun dismissNotice() = store?.dismissNotice()
 
     fun setFolder(id: String, folder: String?) = store?.setFolder(id, folder)
 

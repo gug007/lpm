@@ -21,12 +21,14 @@ function stepText(item: ToolItem): string {
   return [item.verb, item.subject, item.note && `· ${item.note}`].filter(Boolean).join(" ");
 }
 
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
 // One thing the agent did, on one line of its card; a click opens what it was
 // given and what came back. A failed call stays shut: its note says why, and only
 // its mark is red, since most failures are ones the agent gets past. The
 // detailed chat opens an edit to its diff.
 export const ConversationStep = memo(function ConversationStep({ item, aside }: { item: ToolItem; aside?: ReactNode }) {
-  const { openFile } = useConversationScope();
+  const { openFile, relative } = useConversationScope();
   const live = useConversationState((state) => state.live);
   const previewed = useConversationState((state) => state.preview === item.id);
   const tone = markTone(item.state, live, item.retried);
@@ -40,6 +42,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   // A failure put right recedes.
   const lead = retried ? tones.note : tones.lead;
   const subject = retried ? tones.lead : tones.subject;
+  const folder = item.sharesName && item.path ? folderOf(relative(item.path)) : "";
   const { onContextMenu, menu } = useConversationMenu();
 
   const copy = (text: string) => void copyToClipboard(text);
@@ -64,7 +67,14 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
         <ConversationMark tone={tone} />
         <span className={`shrink-0 ${lead}`}>{verb}</span>
         {item.subject && (
-          <span className={`min-w-0 truncate ${subject} ${item.code ? MONO : ""}`}>{item.subject}</span>
+          <span className={`min-w-0 truncate ${folder ? "max-w-[70%] shrink-0" : ""} ${subject} ${item.code ? MONO : ""}`}>
+            {item.subject}
+          </span>
+        )}
+        {folder && (
+          <span dir="rtl" title={item.path} className={`min-w-0 truncate ${tones.note}`}>
+            <bdi>{folder}</bdi>
+          </span>
         )}
         {note && <span className={`max-w-max shrink-0 grow basis-[35%] truncate ${tones.note}`}>· {note}</span>}
         {(item.added !== undefined || item.removed !== undefined) && (

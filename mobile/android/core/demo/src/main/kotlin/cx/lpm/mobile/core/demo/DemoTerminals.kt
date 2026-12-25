@@ -93,6 +93,7 @@ private fun DemoServer.registerTerminalLifecycleHandlers() {
             remote = old.remote,
             pinned = old.pinned,
             emoji = old.emoji,
+            action = old.action,
             buffer = shellPrompt(project),
             tabKey = old.tabKey ?: old.id
         )
@@ -241,6 +242,7 @@ private fun DemoServer.registerComposerHandlers() {
     register("historyAdd") { o ->
         val project = o.string("project") ?: return@register
         val text = o.string("text")?.takeIf { it.isNotEmpty() } ?: return@register
+        if (settleDraft(o.string("draft"), text, project, sent = true)) return@register
         val nowMs = nowMillis()
         val seq = (world.historyMessages.maxOfOrNull { it.seq } ?: 0) + 1
         world.historyMessages.add(

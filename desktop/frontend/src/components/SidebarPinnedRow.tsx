@@ -11,6 +11,7 @@ import { SidebarSendLaterMark } from "./SidebarSendLaterMark";
 import { SidebarWindowMark } from "./SidebarWindowMark";
 import { projectNoteLine } from "./projectNoteLine";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
+import { SidebarRowName } from "./SidebarRowName";
 import { SidebarRowSide } from "./SidebarRowSide";
 import { SidebarRowLinks } from "./SidebarRowLinks";
 import { useRowDataOf } from "../hooks/useRowDataOf";
@@ -100,10 +101,10 @@ export function SidebarPinnedRow({
         title={project.configError || displayName}
         style={project.configError ? MUTED_STYLE : undefined}
       >
-        {nameClass ? <span className={nameClass}>{displayName}</span> : displayName}
+        <SidebarRowName name={displayName} className={nameClass} />
       </span>
       <SidebarSendLaterMark projectName={project.name} />
-      <SidebarNotifyMark projectName={project.name} original={project.parentName} />
+      <SidebarNotifyMark projectName={project.name} label={displayName} original={project.parentName} />
       {opensIn !== "here" && <SidebarWindowMark opensIn={opensIn} />}
       <SidebarRowSide details={lines[0].left} place="firstLeft" {...detailProps} />
       <SidebarRowSide details={lines[0].right} place="firstRight" {...detailProps} />

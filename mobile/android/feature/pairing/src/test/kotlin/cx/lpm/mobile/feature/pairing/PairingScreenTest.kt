@@ -131,7 +131,7 @@ class PairingScreenTest {
         compose.onNodeWithText("Pair").assertIsEnabled().performClick()
         assertEquals(1, pairs)
         form = form.copy(host = "192.168.1.20", port = "0")
-        compose.onNodeWithText("Port must be a number from 1 to 65535.").assertExists()
+        compose.onNodeWithText("\"0\" isn't a port. Use a number from 1 to 65535.").assertExists()
         compose.onNodeWithText("Pair").assertIsNotEnabled()
         form = form.copy(port = "8765")
         compose.onNodeWithText("Home network address — works on this Wi-Fi only.").assertExists()

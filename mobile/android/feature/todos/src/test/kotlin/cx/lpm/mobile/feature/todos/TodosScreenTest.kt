@@ -194,4 +194,51 @@ class TodosScreenTest {
         compose.onNodeWithText("Project").assertExists()
         compose.onNodeWithText("Next on").assertDoesNotExist()
     }
+
+    @Test
+    fun `a running one says its agent needs you and an open one leads to its tab`() {
+        val running = todo("Cache prices", project = "shop")
+            .copy(status = Todo.Status.Running, agent = "codex", tab = "shop|t-1")
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            LpmTheme {
+                TodosScreen(
+                    state = TodosUiState(
+                        available = true,
+                        loaded = true,
+                        sections = TodoListing.sections(listOf(running), TodoScope.All),
+                        asking = setOf("shop" to "t-1")
+                    ),
+                    onBack = {},
+                    actions = TodosActions(openTab = { project, tab -> opened += "$project $tab" })
+                )
+            }
+        }
+        compose.onNodeWithText("Codex needs you", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("It stopped to ask you something.", substring = true).assertExists()
+        compose.onAllNodesWithText("Open Tab").assertCountEquals(1)
+        compose.onNodeWithText("Open Tab").performScrollTo().performClick()
+        assertEquals(listOf("shop t-1"), opened)
+    }
+
+    @Test
+    fun `a deleted one offers Undo`() {
+        var undone = 0
+        compose.setContent {
+            LpmTheme {
+                TodosScreen(
+                    state = TodosUiState(
+                        available = true,
+                        loaded = true,
+                        removing = listOf(todo("Rotate tokens"))
+                    ),
+                    onBack = {},
+                    actions = TodosActions(undoRemove = { undone += 1 })
+                )
+            }
+        }
+        compose.onNodeWithText("Deleted “Rotate tokens”").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(1, undone)
+    }
 }

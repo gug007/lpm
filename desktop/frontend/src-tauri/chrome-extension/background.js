@@ -11,6 +11,7 @@ const ours = new Map(); // tabId → project tab group title
 const attached = new Set();
 const reattaching = new Map(); // tabId → promise, while the debugger goes back on
 const windows = new Map(); // group title → windowId
+const shown = new Set(); // tabs opened for the person to sign in on themselves
 let socket = null;
 let connecting = false;
 let retryMs = 1000;
@@ -132,9 +133,20 @@ const methods = {
   // For the person: an ordinary tab in the window they last used, to sign in
   // with their own password manager. Agents can't use it.
   async show({ url }) {
-    const tab = await chrome.tabs.create({ url, active: true }).catch(() => null);
+    let tab = await chrome.tabs.create({ url, active: true }).catch(() => null);
     if (tab) await chrome.windows.update(tab.windowId, { focused: true });
-    else await chrome.windows.create({ url, focused: true });
+    else tab = (await chrome.windows.create({ url, focused: true })).tabs[0];
+    shown.add(tab.id);
+    return { tabId: tab.id };
+  },
+
+  // That tab again, wherever the person left it.
+  async front({ tabId }) {
+    const tab = shown.has(tabId) && (await chrome.tabs.update(tabId, { active: true }).catch(() => null));
+    if (!tab) return { shown: false };
+    const { state } = await chrome.windows.get(tab.windowId);
+    await chrome.windows.update(tab.windowId, { focused: true, ...(state === "minimized" && { state: "normal" }) });
+    return { shown: true };
   },
 
   async close({ tabId }) {
@@ -181,6 +193,7 @@ chrome.debugger.onDetach.addListener((source, reason) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   attached.delete(tabId);
+  shown.delete(tabId);
   if (ours.delete(tabId)) send({ event: "closed", tabId });
 });
 

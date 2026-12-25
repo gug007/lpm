@@ -24,9 +24,6 @@ struct GitBranchSheet: View {
     private var localBranches: [GitBranch] { (branches ?? []).filter { !$0.isRemote } }
     private var remoteBranches: [GitBranch] { (branches ?? []).filter { $0.isRemote } }
 
-    private static let isoFormatter = ISO8601DateFormatter()
-    private static let relativeFormatter = RelativeDateTimeFormatter()
-
     var body: some View {
         NavigationStack {
             Group {
@@ -100,39 +97,7 @@ struct GitBranchSheet: View {
         return Button {
             model.git.checkout(name, branch: branch.name, remote: branch.remote)
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isCurrent ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 18))
-                    .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(branch.name)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let subtitle = subtitle(branch) {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                Spacer(minLength: 8)
-
-                if checkingOut == branch.name {
-                    ProgressView().controlSize(.small)
-                } else if branch.isRemote {
-                    Text(branch.remote)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
-                }
-            }
-            .contentShape(Rectangle())
+            GitBranchRow(branch: branch, checked: isCurrent, busy: checkingOut == branch.name)
         }
         .buttonStyle(.plain)
         // Until the refresh lands the check mark can be on the branch it was
@@ -161,20 +126,5 @@ struct GitBranchSheet: View {
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
         }
-    }
-
-    /// A relative "2 days ago" subtitle from the branch's commit date. The server
-    /// may send a unix timestamp or an ISO date; anything unparseable is shown raw.
-    private func subtitle(_ branch: GitBranch) -> String? {
-        let raw = branch.committerDate.trimmingCharacters(in: .whitespaces)
-        guard !raw.isEmpty else { return nil }
-        let date: Date?
-        if let seconds = TimeInterval(raw) {
-            date = Date(timeIntervalSince1970: seconds)
-        } else {
-            date = Self.isoFormatter.date(from: raw)
-        }
-        guard let date else { return raw }
-        return Self.relativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 }

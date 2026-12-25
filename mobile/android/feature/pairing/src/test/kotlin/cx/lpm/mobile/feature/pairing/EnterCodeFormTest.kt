@@ -27,11 +27,12 @@ class EnterCodeFormTest {
 
     @Test
     fun thePortFieldOnlyCountsWithoutAnInlinePort() {
-        assertTrue(EnterCodeForm(host = "a", port = "65535").portIsValid)
-        assertFalse(EnterCodeForm(host = "a", port = "0").portIsValid)
-        assertFalse(EnterCodeForm(host = "a", port = "65536").portIsValid)
-        assertFalse(EnterCodeForm(host = "a", port = "").portIsValid)
-        assertTrue(EnterCodeForm(host = "a:9000", port = "").portIsValid)
+        assertNull(EnterCodeForm(host = "a", port = "65535").badPort)
+        assertEquals("0", EnterCodeForm(host = "a", port = "0").badPort)
+        assertEquals("65536", EnterCodeForm(host = "a", port = "65536").badPort)
+        assertEquals("a" to 8765, EnterCodeForm(host = "a", port = "").target)
+        assertEquals("a" to 9000, EnterCodeForm(host = "a:9000", port = "").target)
+        assertNull(EnterCodeForm(host = "a:9000", port = "").badPort)
     }
 
     @Test

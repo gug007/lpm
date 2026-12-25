@@ -30,7 +30,7 @@ export interface SyncPreview {
 }
 
 export function syncPill(peer: PeerClient, diff: SyncDiff | undefined): SyncPill {
-  if (!peer.enabled) return { text: "Off", color: "var(--text-muted)" };
+  if (!peer.enabled) return { text: "Paused", color: "var(--text-muted)" };
   if (!peer.connected) return { text: "Offline", color: "var(--text-muted)" };
   if (!peer.supportsSync)
     return {
@@ -39,7 +39,7 @@ export function syncPill(peer: PeerClient, diff: SyncDiff | undefined): SyncPill
       title: `${M.OtherMachine} needs to update lpm to sync config.`,
     };
   if (!diff || diff.loading) return { text: "Checking…", color: "var(--text-muted)" };
-  if (diff.error) return { text: "Error", color: "var(--accent-red)", title: diff.error };
+  if (diff.error) return { text: "Can't compare", color: "var(--accent-red)", title: diff.error };
   const n = diff.items?.length ?? 0;
   if (n === 0) return { text: "In sync", color: "var(--accent-green)" };
   return { text: n === 1 ? "1 item differs" : `${n} items differ`, color: "var(--accent-amber)" };
@@ -89,8 +89,13 @@ export function lastSyncedText(p: PeerClient): string {
   return rel === "now" ? "Last synced just now" : `Last synced ${rel} ago`;
 }
 
+// Whether a comparison with it can run at all.
+export function canCompare(p: PeerClient): boolean {
+  return p.enabled && p.connected && !!p.supportsSync;
+}
+
 export function canSyncNow(p: PeerClient, diff: SyncDiff | undefined, busy: string | null): boolean {
-  return p.enabled && p.connected && !!p.supportsSync && busy !== p.slug && (diff?.items?.length ?? 0) > 0;
+  return canCompare(p) && busy !== p.slug && (diff?.items?.length ?? 0) > 0;
 }
 
 // What a sync with the machine `slug` would change right now.
@@ -116,7 +121,8 @@ export function usePeerSync(peers: PeerClient[]) {
       [slug]: {
         loading: true,
         items: d[slug]?.items ?? null,
-        error: null,
+        // Still what is known until this comparison says otherwise.
+        error: d[slug]?.error ?? null,
         skippedSkills: d[slug]?.skippedSkills,
       },
     }));
@@ -132,13 +138,13 @@ export function usePeerSync(peers: PeerClient[]) {
 
   const refreshAll = useCallback(() => {
     for (const p of peersRef.current) {
-      if (p.enabled && p.connected && p.supportsSync) void load(p.slug);
+      if (canCompare(p)) void load(p.slug);
     }
   }, [load]);
 
   // Compute diffs for peers that just became syncable; drop state for peers gone.
   const syncableKey = peers
-    .filter((p) => p.enabled && p.connected && p.supportsSync)
+    .filter(canCompare)
     .map((p) => p.slug)
     .join(",");
   useEffect(() => {
@@ -149,7 +155,7 @@ export function usePeerSync(peers: PeerClient[]) {
       return next;
     });
     for (const p of peers) {
-      if (p.enabled && p.connected && p.supportsSync && !diffs[p.slug]) void load(p.slug);
+      if (canCompare(p) && !diffs[p.slug]) void load(p.slug);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncableKey]);
@@ -198,5 +204,5 @@ export function usePeerSync(peers: PeerClient[]) {
 
   const closePreview = useCallback(() => setPreview(null), []);
 
-  return { diffs, busy, preview, syncNow, closePreview, refreshAll };
+  return { diffs, busy, preview, syncNow, closePreview, compare: load, refreshAll };
 }

@@ -19,7 +19,7 @@ tags: [demo, automations]
     element: "Problem during the run"
 - tapOn: "Problem during the run"
 - extendedWaitUntil:
-    visible: "Copy message"
+    visible: "Copy output"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000

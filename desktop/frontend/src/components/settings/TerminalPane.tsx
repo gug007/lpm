@@ -35,10 +35,12 @@ import { TerminalThemePreview } from "./TerminalThemePreview";
 import { TerminalLookImport } from "./TerminalLookImport";
 import { TerminalShellRow } from "./TerminalShellRow";
 import { useMachineList } from "./useMachineList";
+import { useMachineWords } from "./useMachineWords";
 
 export function TerminalPane() {
   const { settings, update, commands, machine } = useSettingsTarget();
   const shows = useRowReach();
+  const names = useMachineWords();
   const fontSize = terminalFontSizeOf(settings.terminalFontSize);
   const font = terminalFontOf(settings);
   const showing = useAppearanceOf(settings.theme);
@@ -62,6 +64,17 @@ export function TerminalPane() {
     if (next !== font.lineHeight) void update({ terminalLineHeight: next });
   };
 
+  const preview = (
+    <div className="p-4">
+      <TerminalThemePreview
+        theme={themePreview ?? theme}
+        fontSize={fontSize}
+        fontFamily={fontPreview === null ? font.fontFamily : terminalFontStack(fontPreview)}
+        lineHeight={font.lineHeight}
+      />
+    </div>
+  );
+
   return (
     <>
       <SettingsSection title="Appearance">
@@ -74,14 +87,7 @@ export function TerminalPane() {
             update={update}
           />
         )}
-        <div className="p-4">
-          <TerminalThemePreview
-            theme={themePreview ?? theme}
-            fontSize={fontSize}
-            fontFamily={fontPreview === null ? font.fontFamily : terminalFontStack(fontPreview)}
-            lineHeight={font.lineHeight}
-          />
-        </div>
+        {preview}
         <SettingsRow
           {...rowProps("terminal.theme", {
             description:
@@ -108,7 +114,8 @@ export function TerminalPane() {
       <TerminalShellRow />
 
       <SettingsSection title="Text">
-        <SettingsRow {...rowProps("terminal.fontFamily")}>
+        {preview}
+        <SettingsRow {...rowProps("terminal.fontFamily", { names })}>
           <TerminalFontSelect
             value={font.family}
             options={fontOptions}
@@ -150,7 +157,7 @@ export function TerminalPane() {
       )}
 
       <SettingsSection title="Files">
-        <SettingsRow {...rowProps("terminal.openInDefaultApp")}>
+        <SettingsRow {...rowProps("terminal.openInDefaultApp", { names })}>
           <Toggle
             enabled={settings.terminalOpenInDefaultApp ?? false}
             onChange={(v) => void update({ terminalOpenInDefaultApp: v })}

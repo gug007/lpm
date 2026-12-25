@@ -6,6 +6,7 @@
 // the ring is session-local.
 
 import type { ComposerDraft, ComposerInputTab } from "./composerDrafts";
+import { withoutSaving } from "./composerSavingImages";
 
 const PREFIX = "lpm:composer-draft:v1:";
 const DEBOUNCE_MS = 500;
@@ -17,6 +18,7 @@ interface PersistedTab {
   images: Record<string, string>;
   imgCounter: number;
   todoId?: string;
+  draftId?: string;
 }
 
 interface PersistedDraft {
@@ -80,14 +82,16 @@ function collapseTab(tab: ComposerInputTab): PersistedTab {
       images: { ...(tab.stash?.images ?? {}) },
       imgCounter: tab.imgCounter,
       todoId: tab.stash?.todoId,
+      draftId: tab.stash?.draftId,
     };
   }
   return {
     id: tab.id,
-    text: tab.text,
+    text: withoutSaving(tab.id, tab.text),
     images: Object.fromEntries(tab.imagePaths),
     imgCounter: tab.imgCounter,
     todoId: tab.todoId,
+    draftId: tab.draftId,
   };
 }
 
@@ -178,6 +182,7 @@ export function loadPersistedDraft(historyKey: string): ComposerDraft | undefine
     histIdx: -1,
     stash: null,
     todoId: t.todoId,
+    draftId: t.draftId,
   }));
   const activeTabId = tabs.some((t) => t.id === parsed.activeTabId)
     ? parsed.activeTabId

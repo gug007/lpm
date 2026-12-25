@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.memory.session
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.navigation.MemorySessionKey
 import cx.lpm.mobile.feature.memory.data.MemoryStore
@@ -15,9 +16,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -42,15 +43,17 @@ class MemorySessionViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<MemorySessionUiState> = sessions.session(key.session)
         .flatMapLatest { s ->
-            s?.store<MemoryStore>()?.state?.map {
-                it.sessionState(
+            if (s == null) return@flatMapLatest flowOf(initial)
+            combine(s.store<MemoryStore>().state, s.store<ProjectsStore>().state) { memory, p ->
+                memory.sessionState(
                     key.project,
                     key.name,
                     key.title,
                     deletedTickAtOpen,
-                    clock.instant()
+                    clock.instant(),
+                    p.projects
                 )
-            } ?: flowOf(initial)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 

@@ -18,3 +18,7 @@ export function agentsKeepRunning(total: number): string {
 export function busyTitle(total: number): string {
   return total === 1 ? "An agent is still working" : `${total} agents are still working`;
 }
+
+export function quitTitle(total: number): string {
+  return `Quit lpm while ${total === 1 ? "an agent is" : `${total} agents are`} working?`;
+}

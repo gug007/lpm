@@ -3,7 +3,9 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { ActionInfo } from "../types";
 import { EmojiLabel } from "./EmojiLabel";
 import { actionTextColor } from "../actionColors";
+import { MenuRowShortcut } from "./MenuRowShortcut";
 import { MenuSplitRow } from "./MenuSplitRow";
+import { formatShortcut, parseShortcut } from "../shortcutParse";
 import { useActionsActiveId, useActionsSettlingId, useMenuDrop } from "./ActionsDnd";
 import { runsOnClick } from "../popup/appTab";
 
@@ -43,6 +45,8 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
   const style: CSSProperties = { opacity: settling ? 0 : isDragging ? 0.4 : undefined };
   const label = <EmojiLabel emoji={child.emoji} label={child.label} />;
   const hasChildren = !!child.children?.length;
+  const parsed = child.shortcut && runsOnClick(child) ? parseShortcut(child.shortcut) : null;
+  const shortcut = parsed ? formatShortcut(parsed) : undefined;
 
   let row;
   if (!hasChildren) {
@@ -54,6 +58,7 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
         >
           {label}
         </span>
+        {shortcut && <MenuRowShortcut keys={shortcut} />}
       </button>
     );
   } else if (runsOnClick(child)) {
@@ -61,6 +66,7 @@ export function ActionMenuRow({ child, onRun, onDrill }: Props) {
       <MenuSplitRow
         icon={null}
         label={label}
+        shortcut={shortcut}
         onRun={() => onRun(child)}
         onConfigure={() => onDrill(child)}
       />

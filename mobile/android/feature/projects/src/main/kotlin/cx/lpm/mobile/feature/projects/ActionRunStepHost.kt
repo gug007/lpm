@@ -1,10 +1,7 @@
 package cx.lpm.mobile.feature.projects
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
+import cx.lpm.mobile.core.ui.RunConfirmAlert
 import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
 
 /** The picked action's inputs, then its confirmation, while [step] says one is up. */
@@ -19,13 +16,11 @@ internal fun ActionRunStepHost(
     when (step) {
         is ActionRunStep.Inputs -> actionInputs(step.action, onSubmit) { onDismiss(step) }
 
-        is ActionRunStep.Confirm -> LpmAlert(
-            title = stringResource(R.string.new_tab_run_confirm, step.action.label),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.new_tab_run), onClick = onConfirm),
-                AlertButton(stringResource(R.string.cancel), AlertRole.Cancel)
-            ),
-            onDismissRequest = { onDismiss(step) }
+        is ActionRunStep.Confirm -> RunConfirmAlert(
+            action = step.action,
+            values = step.values,
+            onRun = onConfirm,
+            onDismiss = { onDismiss(step) }
         )
 
         null -> Unit

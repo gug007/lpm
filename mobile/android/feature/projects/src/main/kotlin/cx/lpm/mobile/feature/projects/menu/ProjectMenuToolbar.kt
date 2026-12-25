@@ -55,6 +55,7 @@ import cx.lpm.mobile.core.navigation.PrReviewersKey
 import cx.lpm.mobile.core.navigation.ProjectActionsKey
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import cx.lpm.mobile.core.navigation.ProjectFilesKey
+import cx.lpm.mobile.core.navigation.coveredByPullRequestSheet
 import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
@@ -246,10 +247,11 @@ fun ProjectMenuToolbar(
             }
         )
     }
+    val covered = coveredByPullRequestSheet(project, session)
     ProvideLinkIcons(viewModel.linkIcons, viewModel::requestLinkIcon) {
         ProjectMenuDialogs(
             dialog = dialog,
-            state = state,
+            state = if (covered) state.copy(opError = null) else state,
             project = live,
             onRename = viewModel::rename,
             onSaveAbout = viewModel::setAbout,
@@ -261,6 +263,7 @@ fun ProjectMenuToolbar(
             },
             onStatus = viewModel::setWorkStatus,
             onDismissOpError = viewModel::dismissOpError,
+            onPushAgain = viewModel::pushAgain,
             terminalSettings = slots.terminalSettingsSheet,
             onDismiss = { dialog = null }
         )

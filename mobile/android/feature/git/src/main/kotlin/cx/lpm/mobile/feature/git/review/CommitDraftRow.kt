@@ -1,5 +1,7 @@
 package cx.lpm.mobile.feature.git.review
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,7 +32,8 @@ internal fun CommitDraftRow(
     drafted: Boolean,
     canGenerate: Boolean,
     onGenerate: () -> Unit,
-    note: String? = null
+    note: String? = null,
+    onPutBack: (() -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     if (drafted && !generating) {
@@ -55,12 +58,26 @@ internal fun CommitDraftRow(
                 )
             }
         ) {
-            Text(
-                text = note ?: stringResource(R.string.git_commit_drafted),
-                style = LpmTheme.typography.subheadline,
-                color = colors.secondaryLabel,
-                modifier = Modifier.weight(1f)
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = if (onPutBack == null) {
+                        note ?: stringResource(R.string.git_commit_drafted)
+                    } else {
+                        stringResource(R.string.git_commit_replaced)
+                    },
+                    style = LpmTheme.typography.subheadline,
+                    color = colors.secondaryLabel
+                )
+                if (onPutBack != null) {
+                    LinkButton(
+                        text = stringResource(R.string.git_commit_put_back),
+                        onClick = onPutBack,
+                        textStyle = LpmTheme.typography.subheadline.copy(
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
         }
         return
     }

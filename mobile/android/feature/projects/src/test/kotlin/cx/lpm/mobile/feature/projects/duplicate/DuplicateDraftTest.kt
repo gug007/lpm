@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.duplicate
 
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.DuplicateOptions
+import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.RunMode
 import cx.lpm.mobile.feature.projects.project
 import kotlinx.serialization.json.Json
@@ -33,21 +34,21 @@ class DuplicateDraftTest {
     }
 
     @Test
-    fun `a prompt from the composer picks a run mode that carries it`() {
-        val withAction =
-            duplicateSeed(
-                project("web", actions = listOf(deploy)),
-                DuplicateOptions(),
-                "fix it",
-                99
-            )
-        assertEquals(RunMode.Action, withAction.runMode)
-        assertEquals("deploy", withAction.actionName)
-        assertEquals(MAX_COPIES, withAction.count)
-        assertEquals(MAX_COPIES, withAction.labels.size)
-        val bare = duplicateSeed(project("web"), DuplicateOptions(), "fix it", 2)
-        assertEquals(RunMode.Command, bare.runMode)
-        assertEquals("fix it", bare.prompt)
+    fun `the composer's prompt comes with its copies, which run what its terminal does`() {
+        val web = project("web", actions = listOf(deploy))
+        val started = duplicateSeed(
+            web,
+            DuplicateOptions(),
+            DuplicateRun("fix it", copies = 99, action = "deploy", agent = "claude")
+        )
+        assertEquals(RunMode.Action, started.runMode)
+        assertEquals("deploy", started.actionName)
+        assertEquals("fix it", started.prompt)
+        assertEquals(MAX_COPIES, started.count)
+        assertEquals(MAX_COPIES, started.labels.size)
+        val typed = duplicateSeed(web, DuplicateOptions(), DuplicateRun("fix it", agent = "claude"))
+        assertEquals(RunMode.Command, typed.runMode)
+        assertEquals("claude", typed.command)
     }
 
     @Test

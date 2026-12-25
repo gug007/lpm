@@ -81,14 +81,25 @@ const RATE_TABLE: { tokens: string[]; rate: Rate }[] = [
   { tokens: ["o3"], rate: openai(2, 0.5, 8, 2, 1.75) },
 ];
 
-export function pickRate(modelId: string, provider?: string): Rate {
+function listedRate(modelId: string): Rate | undefined {
   const id = modelId.toLowerCase();
-  for (const entry of RATE_TABLE) {
-    if (entry.tokens.some((token) => id.includes(token))) {
-      return entry.rate;
-    }
-  }
-  return provider === "codex" ? CODEX_RATE : OPUS_RATE;
+  return RATE_TABLE.find((entry) => entry.tokens.some((token) => id.includes(token)))?.rate;
+}
+
+/** What a model the table doesn't price is counted as. */
+export function standInFor(provider?: string): { name: string; rate: Rate } {
+  return provider === "codex"
+    ? { name: "GPT-5.6 Sol", rate: CODEX_RATE }
+    : { name: "Claude Opus", rate: OPUS_RATE };
+}
+
+/** Whether the table prices the model itself, rather than a stand-in for it. */
+export function hasListedRate(modelId: string): boolean {
+  return listedRate(modelId) !== undefined;
+}
+
+export function pickRate(modelId: string, provider?: string): Rate {
+  return listedRate(modelId) ?? standInFor(provider).rate;
 }
 
 export function estimateModelCost(

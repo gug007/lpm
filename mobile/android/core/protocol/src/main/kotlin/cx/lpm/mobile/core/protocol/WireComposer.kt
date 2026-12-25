@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.HistoryCursor
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
@@ -18,13 +19,20 @@ sealed interface WireComposer {
         put("q", q)
     }
 
-    fun historyAdd(project: String, id: String, label: String, text: String): String =
-        frame("historyAdd") {
-            put("project", project)
-            put("id", id)
-            put("label", label)
-            put("text", text)
-        }
+    /** [draft] is the saved draft the prompt was opened from, which this message then is. */
+    fun historyAdd(
+        project: String,
+        id: String,
+        label: String,
+        text: String,
+        draft: String? = null
+    ): String = frame("historyAdd") {
+        put("project", project)
+        put("id", id)
+        put("label", label)
+        put("text", text)
+        if (draft != null) put("draft", draft)
+    }
 
     fun composerActions(): String = frame("composerActions")
 
@@ -72,13 +80,15 @@ sealed interface WireComposer {
         project: String?,
         id: String?,
         label: String?,
-        images: Map<String, String>?
+        images: Map<String, String>?,
+        draft: String? = null
     ): String = frame("historySaveDraft") {
         put("message", message)
         putNonEmpty("project", project)
         putNonEmpty("id", id)
         putNonEmpty("label", label)
         if (!images.isNullOrEmpty()) putStringMap("images", images)
+        if (draft != null) put("draft", draft)
     }
 
     fun historyToggleFavorite(id: String): String = frame("historyToggleFavorite") { put("id", id) }
@@ -89,6 +99,11 @@ sealed interface WireComposer {
     }
 
     fun historyDelete(id: String): String = frame("historyDelete") { put("id", id) }
+
+    /** Undo of a delete: [message] is its answer's `deleted`, unchanged. */
+    fun historyRestore(message: JsonObject): String = frame("historyRestore") {
+        put("message", message)
+    }
 
     fun historyFolders(): String = frame("historyFolders")
 

@@ -15,6 +15,12 @@ pub struct Totp {
     pub algorithm: String,
 }
 
+const NOT_A_KEY: &str = "That's not a setup key. It's the long code of letters and numbers the \
+                         site shows beside its QR code, not the 6 digits that change.";
+const BAD_LINK: &str = "Part of that otpauth:// link is missing or wrong. Copy it from the site \
+                        again.";
+const OTHER_CODES: &str = "That otpauth:// link is for a kind of code lpm can't make.";
+
 impl Drop for Totp {
     fn drop(&mut self) {
         self.secret.zeroize();
@@ -30,7 +36,10 @@ impl Totp {
             return from_uri(rest);
         }
         let secret = normalize(text);
-        base32(&secret).ok_or("that doesn't look like an authenticator key")?;
+        // Digits alone can pass for base32, but they're the code, not its key.
+        if secret.bytes().all(|b| b.is_ascii_digit()) || base32(&secret).is_none() {
+            return Err(NOT_A_KEY.into());
+        }
         Ok(Totp {
             secret,
             digits: 6,
@@ -68,11 +77,9 @@ impl Totp {
 }
 
 fn from_uri(rest: &str) -> Result<Totp, String> {
-    let (kind, rest) = rest
-        .split_once('/')
-        .ok_or("that otpauth address has no type")?;
+    let (kind, rest) = rest.split_once('/').ok_or(BAD_LINK)?;
     if !kind.eq_ignore_ascii_case("totp") {
-        return Err("lpm can type time-based codes (TOTP) only".into());
+        return Err(OTHER_CODES.into());
     }
     let query = rest.split_once('?').map(|(_, q)| q).unwrap_or_default();
     let mut totp = Totp {
@@ -83,22 +90,22 @@ fn from_uri(rest: &str) -> Result<Totp, String> {
     };
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-        let v = urlencoding::decode(v).map_err(|e| e.to_string())?;
+        let v = urlencoding::decode(v).map_err(|_| BAD_LINK)?;
         match k.to_ascii_lowercase().as_str() {
             "secret" => totp.secret = normalize(&v),
-            "digits" => totp.digits = v.parse().map_err(|_| "bad digits in the otpauth address")?,
-            "period" => totp.period = v.parse().map_err(|_| "bad period in the otpauth address")?,
+            "digits" => totp.digits = v.parse().map_err(|_| BAD_LINK)?,
+            "period" => totp.period = v.parse().map_err(|_| BAD_LINK)?,
             "algorithm" => totp.algorithm = v.to_ascii_uppercase(),
             _ => {}
         }
     }
     if !matches!(totp.algorithm.as_str(), "SHA1" | "SHA256" | "SHA512") {
-        return Err(format!("lpm can't make {} codes", totp.algorithm));
+        return Err(OTHER_CODES.into());
     }
     if !(6..=8).contains(&totp.digits) || totp.period == 0 {
-        return Err("that otpauth address asks for codes lpm can't make".into());
+        return Err(OTHER_CODES.into());
     }
-    base32(&totp.secret).ok_or("the otpauth address has no usable key")?;
+    base32(&totp.secret).ok_or(BAD_LINK)?;
     Ok(totp)
 }
 
@@ -207,8 +214,16 @@ mod tests {
             (uri.digits, uri.period, uri.algorithm.as_str()),
             (8, 60, "SHA256")
         );
-        assert!(Totp::parse("not a key!").is_err());
-        assert!(Totp::parse("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP").is_err());
+        assert_eq!(Totp::parse("not a key!").unwrap_err(), NOT_A_KEY);
+        assert_eq!(Totp::parse("482 913").unwrap_err(), NOT_A_KEY);
+        assert_eq!(
+            Totp::parse("234 567").unwrap_err(),
+            NOT_A_KEY,
+            "all base32, still the code"
+        );
+        let link = |rest: &str| Totp::parse(&format!("otpauth://{rest}")).unwrap_err();
+        assert_eq!(link("hotp/x?secret=JBSWY3DPEHPK3PXP"), OTHER_CODES);
+        assert_eq!(link("totp/x?issuer=Acme"), BAD_LINK);
         assert_eq!(shown.code_at(0).unwrap().len(), 6);
     }
 }

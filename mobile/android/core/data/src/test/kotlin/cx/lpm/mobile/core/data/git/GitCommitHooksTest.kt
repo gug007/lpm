@@ -47,7 +47,8 @@ class GitCommitHooksTest {
                 "pre-commit",
                 "eslint · 1 error",
                 "a.ts\n  1:1  error  x",
-                listOf("b.ts")
+                listOf("b.ts"),
+                files = listOf("a.ts", "b.ts")
             ),
             state.hookFailures["storefront"]
         )

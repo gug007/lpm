@@ -19,6 +19,9 @@ final class DictationStore {
     /// mic lands under the same thumb, so a double tap would otherwise start a take.
     private static let sendHoldOff: TimeInterval = 0.6
 
+    /// A take this long isn't thrown away without asking.
+    static let longTake: TimeInterval = 15
+
     private(set) var phase: Phase = .idle
     private(set) var owner: String?
     private(set) var startedAt: Date?
@@ -62,6 +65,15 @@ final class DictationStore {
         switch phase {
         case .starting, .recording, .transcribing: return true
         case .idle, .failed: return false
+        }
+    }
+
+    /// How long the take has run, one whose words are still arriving too; none once it's over.
+    var takeLength: TimeInterval {
+        switch phase {
+        case .recording: startedAt.map { Date().timeIntervalSince($0) } ?? 0
+        case .transcribing: length
+        case .idle, .starting, .failed: 0
         }
     }
 

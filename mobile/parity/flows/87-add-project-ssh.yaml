@@ -34,6 +34,12 @@ tags: [demo, config, projects]
 - extendedWaitUntil:
     notVisible: "Connect to host"
     timeout: 5000
+- scrollUntilVisible:
+    element: "home-lab.*"
+- tapOn: "deploy-staging"
 - extendedWaitUntil:
-    visible: "deploy-staging"
+    visible: "Runs on staging over SSH"
     timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-server-in-title

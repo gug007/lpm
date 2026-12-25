@@ -52,6 +52,26 @@ describe("foldAgentPrompt", () => {
   });
 });
 
+describe("foldAgentPrompt with an action's own task", () => {
+  it("puts the prompt in its place, and keeps the options", () => {
+    expect(foldAgentPrompt(`claude --session-id a1 --model opus "Fix the tests" --verbose`, "tidy the readme")).toEqual({
+      cmd: "claude --session-id a1 --model opus 'tidy the readme' --verbose",
+      prompt: undefined,
+    });
+  });
+
+  it("starts the agent on nothing when the prompt is pasted", () => {
+    const withImage = ["match", " /tmp/a.png "];
+    expect(foldAgentPrompt(`codex -m gpt-6 "Fix the tests"`, withImage)).toEqual({ cmd: "codex -m gpt-6", prompt: withImage });
+  });
+
+  it("runs its own task when there is no prompt, or no telling it apart", () => {
+    expect(foldAgentPrompt(`claude "Fix the tests"`, "  ").cmd).toBe(`claude "Fix the tests"`);
+    const piped = `git log | claude -p "Sum this up"`;
+    expect(foldAgentPrompt(piped, "tidy")).toEqual({ cmd: piped, prompt: undefined });
+  });
+});
+
 describe("reuseLaunch", () => {
   it("types the command again once the tab is back at a prompt", () => {
     expect(reuseLaunch("tail -f log", undefined, false)).toEqual({ cmd: "tail -f log", prompt: undefined });

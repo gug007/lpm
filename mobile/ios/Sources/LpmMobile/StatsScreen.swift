@@ -6,7 +6,7 @@ import SwiftUI
 /// inline title and leans on the wrapping NavigationStack.
 ///
 /// A period segmented control sits at the top; below it a scroll of grouped-style
-/// cards: four summary tiles, a daily activity chart, provider / project
+/// cards: four summary tiles, a daily activity chart, provider / model / project
 /// breakdowns, recent sessions, and a privacy footer. While a reload is in flight
 /// with data already on screen, the content dims rather than blanking.
 struct StatsScreen: View {
@@ -71,6 +71,7 @@ struct StatsScreen: View {
 // MARK: - Body
 
 private struct StatsBody: View {
+    @Environment(AppModel.self) private var model
     let stats: AgentStats
     let days: Int
     let machine: String
@@ -87,13 +88,20 @@ private struct StatsBody: View {
     var body: some View {
         VStack(spacing: 16) {
             if stats.totals.totalTokens == 0 {
-                StatsEmptyCard()
+                // The numbers' own period: they stay up, dimmed, while another one loads.
+                StatsEmptyCard(
+                    text: StatsEmptyText(days: stats.days, machine: machine, machines: stats.machines,
+                                         earlier: model.earlierUsage.answer),
+                    earlier: model.earlierUsage.answer
+                ) { model.loadStats(days: $0) }
             } else {
-                StatsSummaryTiles(stats: stats, days: days)
+                let models = usageModelRows(stats.models)
+                StatsSummaryTiles(stats: stats, days: days, modelCount: models.count)
                 if !chartDays.isEmpty {
                     DailyActivityCard(daily: chartDays)
                 }
                 ProviderBreakdownCard(providers: stats.providers, total: stats.totals.totalTokens)
+                if !models.isEmpty { StatsModelsCard(rows: models) }
                 TopProjectsCard(projects: stats.projects, days: days, localNames: localNames)
                 RecentSessionsCard(
                     sessions: stats.recentSessions,
@@ -112,6 +120,7 @@ private struct StatsBody: View {
 private struct StatsSummaryTiles: View {
     let stats: AgentStats
     let days: Int
+    let modelCount: Int
 
     private var columns: [GridItem] {
         [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
@@ -124,17 +133,17 @@ private struct StatsSummaryTiles: View {
         let reasoning = reasoningShare(totals)
         let cost = estimateTotalCost(stats.models)
         let singleDay = days == 1
-        let modelCount = distinctModelCount(stats.models)
         let projectCount = stats.projects.count
 
         LazyVGrid(columns: columns, spacing: 12) {
             StatTile(
                 label: "Total tokens",
                 value: formatTokenCount(totals.totalTokens),
-                aside: cost > 0 ? "≈ \(formatUsd(cost))" : nil,
-                caption: singleDay
-                    ? "so far today"
-                    : peak.map { "Peak \(formatTokenCount($0.totalTokens)) on \(shortUsageDate($0.date))" }
+                caption: cost > 0
+                    ? "≈ \(formatUsd(cost)) API cost"
+                    : singleDay
+                        ? "so far today"
+                        : peak.map { "Peak \(formatTokenCount($0.totalTokens)) on \(shortUsageDate($0.date))" }
             )
 
             StatTile(
@@ -165,7 +174,6 @@ private struct StatsSummaryTiles: View {
 private struct StatTile<Accessory: View>: View {
     let label: String
     let value: String
-    var aside: String? = nil
     var caption: String? = nil
     @ViewBuilder var accessory: () -> Accessory
 
@@ -176,20 +184,11 @@ private struct StatTile<Accessory: View>: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
 
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value)
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if let aside {
-                    Text(aside)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
-            }
+            Text(value)
+                .font(.title2.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
             accessory()
 
@@ -209,8 +208,8 @@ private struct StatTile<Accessory: View>: View {
 }
 
 extension StatTile where Accessory == EmptyView {
-    init(label: String, value: String, aside: String? = nil, caption: String? = nil) {
-        self.init(label: label, value: value, aside: aside, caption: caption) { EmptyView() }
+    init(label: String, value: String, caption: String? = nil) {
+        self.init(label: label, value: value, caption: caption) { EmptyView() }
     }
 }
 
@@ -267,7 +266,7 @@ private struct DailyActivityCard: View {
     }
 
     var body: some View {
-        SectionCard(title: "Token activity") {
+        StatsSectionCard(title: "Token activity") {
             Chart(points) { point in
                 BarMark(
                     x: .value("Day", point.day, unit: .day),
@@ -293,7 +292,8 @@ private struct DailyActivityCard: View {
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: strideDays)) { _ in
                     AxisGridLine()
-                    AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                    AxisValueLabel(format: .dateTime.month(.abbreviated).day(),
+                                   collisionResolution: .greedy(minimumSpacing: 4))
                 }
             }
             .frame(height: 200)
@@ -312,7 +312,7 @@ private struct ProviderBreakdownCard: View {
     }
 
     var body: some View {
-        SectionCard(title: "Providers") {
+        StatsSectionCard(title: "Providers") {
             if sorted.isEmpty {
                 EmptyRow(text: "No provider usage yet")
             } else {
@@ -360,7 +360,7 @@ private struct TopProjectsCard: View {
     }
 
     var body: some View {
-        SectionCard(title: "Top projects") {
+        StatsSectionCard(title: "Top projects") {
             if projects.isEmpty {
                 EmptyRow(text: "Nothing in \(usagePeriodLabel(days))")
             } else {
@@ -407,7 +407,7 @@ private struct RecentSessionsCard: View {
     private static let cap = 10
 
     var body: some View {
-        SectionCard(title: "Recent sessions") {
+        StatsSectionCard(title: "Recent sessions") {
             if sessions.isEmpty {
                 EmptyRow(text: "Nothing in \(usagePeriodLabel(days))")
             } else {
@@ -444,7 +444,7 @@ private struct SessionRow: View {
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    Text(shortModelName(session.model))
+                    Text(usageModelName(session.model))
                         .lineLimit(1)
                     if let machineName {
                         Text("·")
@@ -499,40 +499,7 @@ private struct StatsFooter: View {
     }
 }
 
-// MARK: - Empty / error / loading states
-
-private struct StatsEmptyCard: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "chart.bar.xaxis")
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.secondary)
-            Text("No local agent usage found")
-                .font(.headline)
-            Text("lpm reads token usage from Claude Code and Codex session histories. Usage appears here after an agent runs inside a local project.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            HStack(spacing: 16) {
-                ForEach(["claude", "codex"], id: \.self) { key in
-                    let meta = providerMeta(key)
-                    HStack(spacing: 6) {
-                        Circle().fill(meta.color).frame(width: 8, height: 8)
-                        Text(meta.label)
-                    }
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.top, 2)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-}
+// MARK: - Error / loading states
 
 private struct StatsErrorCard: View {
     let message: String
@@ -556,11 +523,7 @@ private struct StatsErrorCard: View {
             .buttonBorderShape(.capsule)
             .padding(.top, 2)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .messageCard()
     }
 }
 
@@ -600,7 +563,7 @@ private struct StatsLoadingSkeleton: View {
 
 // MARK: - Building blocks
 
-private struct SectionCard<Content: View>: View {
+struct StatsSectionCard<Content: View>: View {
     let title: String
     @ViewBuilder var content: () -> Content
 

@@ -1,9 +1,21 @@
 import { Check, Loader2 } from "lucide-react";
 import type { Todo } from "../../todos";
+import { BellIcon } from "../icons";
 
 // The box at a to-do's start: ticks it done (or back), and says at a glance
-// whether its agent is running or waits for your review.
-export function TodoMark({ todo, onToggle }: { todo: Todo; onToggle: () => void }) {
+// whether its agent is running, waits for your answer or waits for your review.
+export function TodoMark({ todo, asks = false, onToggle }: { todo: Todo; asks?: boolean; onToggle: () => void }) {
+  if (asks) {
+    return (
+      <span
+        className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--accent-amber)]"
+        role="img"
+        aria-label="Needs you"
+      >
+        <BellIcon />
+      </span>
+    );
+  }
   if (todo.status === "running") {
     return (
       <span className="flex h-4 w-4 shrink-0 items-center justify-center" role="img" aria-label="Running">

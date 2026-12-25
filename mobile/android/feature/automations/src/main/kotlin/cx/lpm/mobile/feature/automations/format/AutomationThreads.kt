@@ -53,11 +53,12 @@ fun automationMatching(jobs: List<AutomationJob>, project: String, jobId: String
     jobs.firstOrNull { it.id == jobId && (project in it.runTargets || it.runProject == project) }
 
 /**
- * Newest activity first, with everything unread ahead of everything read — the list
- * is a feed of what the automations did, not a directory of what exists.
+ * The ones waiting on the user lead, then newest activity first, with everything unread
+ * ahead of everything read — the list is a feed of what the automations did, not a
+ * directory of what exists.
  */
 fun automationsSortedForList(jobs: List<AutomationJob>): List<AutomationJob> = jobs.sortedWith(
-    compareByDescending<AutomationJob> { it.ask != null }
+    compareBy<AutomationJob>(::automationPressing)
         .thenByDescending { it.unread > 0 }
         .thenByDescending { it.running }
         .thenByDescending { it.lastRunAt ?: 0L }
@@ -97,30 +98,33 @@ fun automationAgentText(job: AutomationJob): String {
 fun automationAgentAddressed(agent: String): String =
     if (agent.isEmpty()) "the agent" else agentName(agent)
 
+/** The agents a prompt can name, as the picker lists them. */
+internal val AGENT_LABELS = mapOf(
+    "claude" to "Claude",
+    "codex" to "Codex",
+    "gemini" to "Gemini",
+    "opencode" to "OpenCode"
+)
+
 private fun agentName(agent: String): String = when (agent) {
     "" -> "Default"
-    "claude" -> "Claude"
-    "codex" -> "Codex"
-    "gemini" -> "Gemini"
-    "opencode" -> "OpenCode"
-    else -> agent.replaceFirstChar(Char::uppercaseChar)
+    else -> AGENT_LABELS[agent] ?: agent.replaceFirstChar(Char::uppercaseChar)
 }
 
 /**
  * The opening line of a run's answer or a job's prompt, for the rows that stand in
- * for them. Markdown bullets and headings lose their markers.
+ * for them. Markdown marks and the bullet go — they are layout, not words.
  */
 fun automationFirstLine(text: String): String? {
     for (raw in text.split("\n")) {
         if (raw.isEmpty()) continue
-        var line = raw.trim(' ', '\t')
-        while (line.isNotEmpty() && line.first() in "#>-*•") {
-            line = line.drop(1).trim(' ', '\t')
-        }
-        line = line.replace("**", "")
+        val words = automationPlainText(raw.replace(bullet, ""), read = FIRST_LINE_READ)
+        val line = words.replace(bullet, "")
         if (line.length > 1) return line.take(FIRST_LINE_MAX)
     }
     return null
 }
 
+private val bullet = Regex("""^\s*[-•*]+(\s+|$)""")
 private const val FIRST_LINE_MAX = 140
+private const val FIRST_LINE_READ = 1400

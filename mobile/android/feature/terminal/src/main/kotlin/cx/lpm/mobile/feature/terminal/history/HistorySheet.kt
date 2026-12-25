@@ -39,14 +39,15 @@ import cx.lpm.mobile.feature.terminal.composer.SheetHeader
  * The message history (present it in a `PresentationScope`, so each opening starts
  * afresh): sent prompts and saved drafts, searchable, with favorites and folders,
  * opening on [project]'s and a tap from every project's. Tapping a row adds it to the
- * composer; the row's arrow sends it straight to the terminal.
+ * composer; the row's arrow sends it straight to the terminal. Both get the id of one
+ * that is a saved draft.
  */
 @Composable
 internal fun HistorySheet(
     session: SessionKey,
     project: String,
-    onLoad: (String) -> Unit,
-    onSendNow: (String) -> Unit,
+    onLoad: (text: String, draft: String?) -> Unit,
+    onSendNow: (text: String, draft: String?) -> Unit,
     onDismiss: () -> Unit,
     initialFilter: HistoryFilter = HistoryFilter.All,
     viewModel: HistoryViewModel = hiltViewModel<HistoryViewModel, HistoryViewModel.Factory>(
@@ -61,11 +62,11 @@ internal fun HistorySheet(
     val sheet = rememberModalSheetState()
     val actions = HistoryRowActions(
         onLoad = {
-            onLoad(it.displayText())
+            onLoad(it.displayText(), it.draftId)
             sheet.dismiss(onDismiss)
         },
         onSendNow = {
-            onSendNow(it.displayText())
+            onSendNow(it.displayText(), it.draftId)
             sheet.dismiss(onDismiss)
         },
         onToggleFavorite = { viewModel.toggleFavorite(it.id) },
@@ -107,10 +108,16 @@ internal fun HistorySheet(
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (state.showsEmpty) {
-                    HistoryEmptyState(loading = state.loading, search = state.search)
+                    HistoryEmptyState(state, onShowAll = { viewModel.setAllProjects(true) })
                 } else {
                     HistoryList(state, actions, onReachEnd = viewModel::loadMore)
                 }
+                HistoryToast(
+                    notice = state.notice,
+                    onUndo = { viewModel.undoDelete() },
+                    onDismiss = { viewModel.dismissNotice() },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
         if (creatingFolder) {
@@ -142,6 +149,7 @@ private fun HistoryList(state: HistoryUiState, actions: HistoryRowActions, onRea
             HistoryRow(
                 item,
                 actions,
+                search = state.searched,
                 showProject = state.allProjects,
                 project = state.projectOf(item)
             )
@@ -163,20 +171,21 @@ private fun HistoryList(state: HistoryUiState, actions: HistoryRowActions, onRea
 }
 
 @Composable
-private fun HistoryEmptyState(loading: Boolean, search: String) {
+private fun HistoryEmptyState(state: HistoryUiState, onShowAll: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
         when {
-            loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            state.loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ActivityIndicator(
                     size = ActivityIndicatorSize.Regular,
                     color = LpmTheme.colors.secondaryLabel
                 )
             }
 
-            search.isNotEmpty() -> EmptyMessage(
-                title = stringResource(R.string.history_no_results, search),
-                message = stringResource(R.string.history_no_results_message),
-                icon = DesignR.drawable.ic_search
+            state.searched.isNotEmpty() -> HistoryNoMatches(
+                search = state.searched,
+                inProject = !state.allProjects,
+                elsewhere = state.elsewhere,
+                onShowAll = onShowAll
             )
 
             else -> EmptyMessage(
@@ -187,3 +196,5 @@ private fun HistoryEmptyState(loading: Boolean, search: String) {
         }
     }
 }
+
+private val HistoryItem.draftId: String? get() = id.takeIf { isDraft }

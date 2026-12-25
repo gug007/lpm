@@ -38,8 +38,8 @@ import java.io.File
 /**
  * Opens any file on the Mac, like the desktop's file viewer (iOS `FilePreviewSheet`):
  * "Done" and the file's name over its folder and line, the copy's progress, the reason
- * it failed with Retry, or the file itself — with Share once the whole file is here,
- * and [nextSteps] under it.
+ * it failed with Retry (a missing file can be looked for by name too), or the file
+ * itself — with Share once the whole file is here, and [nextSteps] under it.
  */
 @Composable
 fun FilePreviewSheet(
@@ -49,6 +49,7 @@ fun FilePreviewSheet(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onStep: (delta: Int) -> Unit = {},
+    onFind: () -> Unit = {},
     nextSteps: @Composable () -> Unit = {},
     content: @Composable (FileFetch.Phase.Ready) -> Unit
 ) {
@@ -85,7 +86,17 @@ fun FilePreviewSheet(
         ) {
             when (val phase = state.phase) {
                 FileFetch.Phase.Loading -> LoadingState(state)
-                is FileFetch.Phase.Failed -> ErrorState(phase.message, state.path, onRetry)
+
+                is FileFetch.Phase.Failed -> if (state.missing) {
+                    FilePreviewMissing(
+                        path = state.projectPath,
+                        onFind = onFind.takeIf { state.canFind },
+                        onRetry = onRetry
+                    )
+                } else {
+                    ErrorState(phase.message, state.path, onRetry)
+                }
+
                 is FileFetch.Phase.Ready -> content(phase)
             }
             state.steps?.let { steps ->

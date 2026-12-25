@@ -39,20 +39,27 @@ describe("readyToCommit", () => {
 
 describe("commitGroups", () => {
   it("commits every group in order with its trimmed message", async () => {
-    const commit = vi.fn(() => Promise.resolve());
+    const commit = vi.fn(() => Promise.resolve(null));
     await expect(commitGroups(withMessage(groups, 0, " feat: a \n"), commit)).resolves.toEqual({ done: 2 });
     expect(commit.mock.calls).toEqual([
-      ["feat: a", ["route.ts", "stripe.ts"]],
-      ["chore(deps): bump stripe", ["package.json"]],
+      ["feat: a", ["route.ts", "stripe.ts"], 0],
+      ["chore(deps): bump stripe", ["package.json"], 1],
     ]);
   });
 
   it("stops at the first failure and says how many landed", async () => {
-    const commit = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce("pre-commit hook failed");
+    const commit = vi.fn().mockResolvedValueOnce(null).mockRejectedValueOnce("nothing to commit");
     await expect(commitGroups([...groups, groups[0]], commit)).resolves.toEqual({
       done: 1,
-      error: "pre-commit hook failed",
+      error: "nothing to commit",
     });
+    expect(commit).toHaveBeenCalledTimes(2);
+  });
+
+  it("hands back what a hook found in the commit it stopped", async () => {
+    const failure = { hook: "pre-commit", summary: null, output: "", changed: [] };
+    const commit = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(failure);
+    await expect(commitGroups([...groups, groups[0]], commit)).resolves.toEqual({ done: 1, failure });
     expect(commit).toHaveBeenCalledTimes(2);
   });
 });

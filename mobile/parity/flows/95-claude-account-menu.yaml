@@ -29,22 +29,21 @@ tags: [demo, projects, claude]
 - assertVisible: "Main accounts"
 - assertVisible: "Main login.*"
 - assertVisible: "(Work, )?5h .*"
+# One out of room says until when, over a warning in the limit's color.
+- assertVisible: "(?s)(Personal, )?5h 100% .*5-hour limit hit, resets in .*"
 - assertVisible: "(Old laptop, )?Not signed in"
 - assertVisible: "(Choose Accounts, )?Take turns on up to 3, in order"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-claude-account
 # Accounts that can't take turns say why, and picking one does nothing.
-- tapOn: "Choose Accounts.*"
-- extendedWaitUntil:
-    visible: "Take turns, in this order"
-    timeout: 5000
-- assertVisible: "(Client, )?Allow it in lpm on your Mac first"
+- runFlow: subflows/choose-accounts.yaml
+- assertVisible: "Allow Client….*"
 - assertVisible: "(Old laptop, )?Sign in on your Mac first"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-choose-accounts
-- tapOn: "(Client, )?Allow it in lpm on your Mac first"
+- tapOn: "(Old laptop, )?Sign in on your Mac first"
 - assertVisible: "Take turns, in this order"
 # Its header leads back one level, to the account choices.
 - tapOn: "Choose Accounts.*"

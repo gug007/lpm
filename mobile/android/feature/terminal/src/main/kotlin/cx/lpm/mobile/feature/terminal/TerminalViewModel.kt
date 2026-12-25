@@ -31,9 +31,12 @@ import cx.lpm.mobile.core.data.terminals.accountMove
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
 import cx.lpm.mobile.core.data.terminals.canTypeInNewTerminal
 import cx.lpm.mobile.core.data.terminals.canUseTabMenu
+import cx.lpm.mobile.core.data.terminals.cancelContinue
 import cx.lpm.mobile.core.data.terminals.closeTerminal
+import cx.lpm.mobile.core.data.terminals.continueAtReset
 import cx.lpm.mobile.core.data.terminals.continueInAgent
 import cx.lpm.mobile.core.data.terminals.continueTargets
+import cx.lpm.mobile.core.data.terminals.continueWithModel
 import cx.lpm.mobile.core.data.terminals.dismissLimitStop
 import cx.lpm.mobile.core.data.terminals.forkTerminal
 import cx.lpm.mobile.core.data.terminals.forkTerminalIntoCopy
@@ -110,6 +113,7 @@ class TerminalViewModel @AssistedInject constructor(
     private val git = session?.store<GitStore>()
     private val agentTabs = session?.store<AgentTabsStore>()
     private val tellWhen = session?.store<TellWhenStore>()
+    private val stops = session?.stores?.filterIsInstance<StopAgentStore>()?.singleOrNull()
 
     // The screen is showing, so its title follows the project's changes.
     private var following = false
@@ -267,6 +271,14 @@ class TerminalViewModel @AssistedInject constructor(
         session?.editPrompt(term, text, item, images)
     }
 
+    /** The tabs told to stop a moment ago. */
+    val stopping: StateFlow<Set<String>> = stops?.stopping ?: MutableStateFlow(emptySet())
+
+    /** The tab's agent isn't at work any more, so the next tap stops what it does next. */
+    fun agentStopped() {
+        stops?.stopped(currentId)
+    }
+
     /**
      * Stops the tab's agent. A prompt Claude hands back as it stops, hidden in its input box
      * while the chat shows, comes back to the composer.
@@ -274,7 +286,7 @@ class TerminalViewModel @AssistedInject constructor(
     fun stopAgent() {
         val session = session ?: return
         val term = uiState.value.terminal ?: return
-        val stops = session.stores.filterIsInstance<StopAgentStore>().singleOrNull() ?: return
+        val stops = stops ?: return
         stops.stop(
             term.id,
             term.project,
@@ -344,7 +356,7 @@ class TerminalViewModel @AssistedInject constructor(
             canRestart = terminals?.canRestartTerminals == true,
             reopened = own.reopened,
             accountMove = terminal?.let(t::accountMove),
-            limitStop = terminal?.let(t::limitStop),
+            limitStop = terminal?.let { terminals?.limitStop(t, it) },
             canSwitchAccount =
                 terminals?.canSwitchTabAccounts == true && terminal?.canSwitchAccount == true,
             continueAgents = terminal?.let { terminals?.continueTargets(it) }.orEmpty(),
@@ -519,6 +531,18 @@ class TerminalViewModel @AssistedInject constructor(
     fun forkIntoCopy(at: String) {
         val terminal = uiState.value.terminal ?: return
         terminals?.forkTerminalIntoCopy(terminal, at)
+    }
+
+    fun continueWithModel() {
+        terminals?.continueWithModel(uiState.value.terminal ?: return)
+    }
+
+    fun continueAtReset() {
+        terminals?.continueAtReset(uiState.value.terminal ?: return)
+    }
+
+    fun cancelContinue(continues: LimitStop.Continues) {
+        terminals?.cancelContinue(continues)
     }
 
     fun dismissLimitStop() {

@@ -26,8 +26,8 @@ export function AgentAskOptions({ dialog, disabled, onPick, className }: AgentAs
       aria-pressed={toggles(option) ? option.checked : undefined}
       className={className(option === primary)}
     >
-      <span className="shrink-0 tabular-nums opacity-85">{keyLabel(option)}</span>
-      <span className="min-w-0 truncate">{option.label}</span>
+      <span className="shrink-0 self-start tabular-nums opacity-85">{keyLabel(option)}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
       {toggles(option) &&
         (option.checked ? (
           <SquareCheck size={11} aria-hidden="true" className="ml-auto shrink-0" />

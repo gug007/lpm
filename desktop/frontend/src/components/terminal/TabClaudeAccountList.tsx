@@ -1,6 +1,6 @@
 import { MAIN_LOGIN, accountLabel } from "../../claudePoolText";
-import { useAccountUsage } from "../../hooks/useAccountUsage";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
+import { useMenuAccountUsage } from "../../hooks/useMenuAccountUsage";
 import { peerSlugOf } from "../../peer/markers";
 import { useTerminalClaudeAccount } from "../../store/terminalClaudeAccounts";
 import { AccountMenuRow } from "../AccountMenuRow";
@@ -19,7 +19,7 @@ interface TabClaudeAccountListProps {
 export function TabClaudeAccountList({ projectName, terminalId, working, onPick, onClose }: TabClaudeAccountListProps) {
   const machine = useClaudeAccountsOf(projectName);
   const current = useTerminalClaudeAccount(terminalId);
-  const usageOf = useAccountUsage(peerSlugOf(projectName), "claude");
+  const { usageOf, reserve } = useMenuAccountUsage(peerSlugOf(projectName), "claude", machine?.pool?.switchAt);
   if (!machine) return null;
   const { accounts, statuses, pool } = machine;
   const label = (id: string) => accountLabel(id, pool, accounts);
@@ -44,6 +44,7 @@ export function TabClaudeAccountList({ projectName, terminalId, working, onPick,
             label={label(id)}
             signedIn={signedIn}
             usage={usageOf(id)}
+            reserve={reserve}
             current={isCurrent}
             currentTag="this tab"
             sameAsName={sameAs && label(sameAs)}

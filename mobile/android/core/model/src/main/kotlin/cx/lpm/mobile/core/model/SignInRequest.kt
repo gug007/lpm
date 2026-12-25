@@ -34,13 +34,26 @@ data class SignInRequest(
      * The person can sign in themselves on [machine] (a Mac), though not from here. Never
      * on a server, which has no screen.
      */
-    val signInThere: Boolean = false
+    val signInThere: Boolean = false,
+    /**
+     * The page it asks to open, for the card: no scheme, and "…" for a value that looks
+     * like a secret. Empty from an older Mac.
+     */
+    val address: String = "",
+    /** How many codes the site has refused; [note] says so of the last one. */
+    val refusedCodes: Int = 0,
+    /** While the Mac types the login in: Cancel still stops it. */
+    val canCancel: Boolean = false
 ) {
     val who: String get() = agent.ifEmpty { "An agent" }
     val waiter: String get() = agent.ifEmpty { "The agent" }
     val asking: Boolean get() = stage == "asking"
     val signingIn: Boolean get() = stage == "signingIn"
     val approving: Boolean get() = stage == "approving"
+    val filling: Boolean get() = stage == "filling"
+
+    /** The page it asks to open, when that says more than the site. */
+    val page: String get() = if (address == site) "" else address
 
     /** The site asks the person for something only they can give. */
     val needsThem: Boolean get() = stage == "code" || approving
@@ -61,7 +74,7 @@ data class SignInRequest(
      */
     val track: SignInTrack?
         get() {
-            val fills = stage == "filling" || needsThem || fillable
+            val fills = filling || needsThem || fillable
             if (asking && !fills && elsewhere && !signInThere) return null
             val extra = when {
                 stage == "code" -> SignInStep.Code
@@ -114,7 +127,10 @@ data class SignInRequest(
                 login = o.obj("login")?.let(SignInLogin::parse),
                 note = o.string("note").orEmpty(),
                 machine = o.string("machine").orEmpty(),
-                signInThere = o.bool("signInThere") ?: false
+                signInThere = o.bool("signInThere") ?: false,
+                address = o.string("address").orEmpty(),
+                refusedCodes = o.int("refusedCodes") ?: 0,
+                canCancel = o.bool("canCancel") ?: false
             )
         }
     }

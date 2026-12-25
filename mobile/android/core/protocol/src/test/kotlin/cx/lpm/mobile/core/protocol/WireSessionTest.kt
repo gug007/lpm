@@ -329,6 +329,10 @@ class WireSessionTest {
     fun macRequests() {
         assertFrame("""{ "t": "machines" }""", Wire.machines())
         assertFrame("""{ "t": "machinePair", "slug": "box" }""", Wire.machinePair("box"))
+        assertFrame(
+            """{ "t": "machineStep", "slug": "box", "step": "wake" }""",
+            Wire.machineStep("box", "wake")
+        )
         assertFrame("""{ "t": "stats", "days": 30 }""", Wire.stats(30))
         assertFrame("""{ "t": "limits" }""", Wire.limits())
         assertFrame(

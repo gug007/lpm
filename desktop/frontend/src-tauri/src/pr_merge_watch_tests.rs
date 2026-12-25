@@ -12,6 +12,7 @@ fn watch(bypass: bool) -> MergeWatch {
         state: "waiting",
         reason: None,
         deleted_branch: false,
+        base: String::new(),
         fix_prompt: None,
     }
 }

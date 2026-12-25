@@ -188,6 +188,36 @@ export function withoutSavedLayout(
   }));
 }
 
+/** `layout` back at `index`, where it was before it was deleted. */
+export function withRestoredLayout(
+  config: SavedLayoutsConfig | undefined,
+  owner: string,
+  layout: SavedLayout,
+  index: number,
+  wasDefault: boolean,
+): SavedLayoutsConfig | undefined {
+  return updateProject(config, owner, (p) => {
+    const others = p.layouts.filter((l) => l.id !== layout.id);
+    return {
+      layouts: [...others.slice(0, index), layout, ...others.slice(index)],
+      defaultId: p.defaultId ?? (wasDefault ? layout.id : undefined),
+    };
+  });
+}
+
+/** The layout keeps its name, wherever it is in the list, and shows `root`. */
+export function withLayoutRoot(
+  config: SavedLayoutsConfig | undefined,
+  owner: string,
+  id: string,
+  root: SavedLayoutNode,
+): SavedLayoutsConfig | undefined {
+  return updateProject(config, owner, (p) => ({
+    ...p,
+    layouts: p.layouts.map((l) => (l.id === id ? { ...l, root } : l)),
+  }));
+}
+
 export function withDefaultLayout(
   config: SavedLayoutsConfig | undefined,
   owner: string,

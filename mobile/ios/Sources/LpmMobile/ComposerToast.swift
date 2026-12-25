@@ -12,6 +12,8 @@ struct ComposerToast: Equatable, Identifiable {
     var action: String? = nil
     /// What the button puts back, when it's an Undo.
     var restore: ComposerRestore? = nil
+    /// The closed prompt the button puts back.
+    var reopens: UUID? = nil
 }
 
 /// A prompt's text before a change a toast offers to undo.

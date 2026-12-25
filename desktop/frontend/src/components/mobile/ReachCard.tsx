@@ -57,6 +57,7 @@ export function ReachCard({
     {
       ...reach,
       builtInRunning: builtInReachable(tailnet.state),
+      builtInUnknown: !tailnet.loaded,
       deviceUsedTailscale,
     },
     words.thisMachine,

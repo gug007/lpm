@@ -40,6 +40,7 @@ struct ProjectDockedAsk: View {
                 if let read, let dialog = read.dialog {
                     ScrollView {
                         AgentAskCard(read: read, dialog: dialog, agent: providerMeta(ask.agent.provider).short, open: open)
+                            .environment(\.askRoom, min(AskCardLayout.listRoom, most - headerHeight - 10))
                             .padding(.horizontal, 10)
                             .padding(.bottom, 10)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }

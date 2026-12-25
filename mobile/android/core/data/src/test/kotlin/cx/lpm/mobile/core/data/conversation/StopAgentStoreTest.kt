@@ -127,7 +127,7 @@ class StopAgentStoreTest {
         f.stop(claudeChat = false)
         f.stop(claudeChat = false)
         assertEquals(1, f.typed.size)
-        f.store.sent(TERM)
+        f.store.stopped(TERM)
         f.stop(claudeChat = false)
         assertEquals("a new message starts a turn to stop", 2, f.typed.size)
         f.h.scheduler.advanceTimeBy(3_000)

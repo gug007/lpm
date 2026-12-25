@@ -1,6 +1,8 @@
 import { forEachAction } from "./actionTree";
 import { providerMeta } from "./agentStatus";
+import { SHELL_WORD } from "./commandWords";
 import { isSplitButton, loadRememberedChild, resolvePrimaryChild } from "./components/splitPrimary";
+import { promptAgent } from "./promptSlot";
 import { detectAICLI, findAICLI } from "./slashCommands";
 import { AI_CLI_OPTIONS, type ActionInfo, type AICLI } from "./types";
 
@@ -27,7 +29,6 @@ export interface LaunchpadTab {
   primary: LaunchpadOption | null;
 }
 
-const SHELL_WORD = /(?:[^\s;&|"'\\]|\\.|"(?:[^"\\]|\\.)*"|'[^']*')+|[;&|]+/g;
 const QUOTED_TASK = /^(["']).*\s.*\1$/s;
 
 // Whether the agent an action opens starts on a task of its own: a saved
@@ -47,9 +48,12 @@ export function startsOwnTask(action: Pick<ActionInfo, "cmd" | "prompt">): boole
 
 function agentOption(action: ActionInfo, group: ActionInfo | undefined, skipOwnTasks: boolean): LaunchpadOption | null {
   const agent = action.type === "terminal" ? detectAICLI(action.cmd) : null;
-  if (!agent || (skipOwnTasks && startsOwnTask(action))) return null;
+  if (!agent || (skipOwnTasks && (startsOwnTask(action) || !promptAgent(action.cmd)))) return null;
   return { id: action.name, label: action.label || action.name, emoji: action.emoji, agent, action, group };
 }
+
+// Whether what's typed for an option reaches its agent.
+export const takesPrompt = ({ action }: LaunchpadOption): boolean => !action || promptAgent(action.cmd) !== null;
 
 function singleTab(option: LaunchpadOption): LaunchpadTab {
   return { key: option.id, label: option.label, options: [option], primary: option };
@@ -59,7 +63,8 @@ function singleTab(option: LaunchpadOption): LaunchpadTab {
 // kept whole with only their agent items, each split led by the item the
 // header's button would run (its last used one, when it remembers that). The
 // bare CLIs when the project has none. `skipOwnTasks` leaves out the actions
-// that start their agent on a task of their own, for a prompt that is the task.
+// that start their agent on a task of their own, and those a prompt can't be
+// handed to, for a prompt that is the task.
 export function launchpadTabs(
   actions: ActionInfo[],
   scope: string,

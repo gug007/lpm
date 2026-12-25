@@ -15,10 +15,10 @@ vi.mock("../conversation/takeBack", () => ({ takeBackPrompt, noteHandedBack }));
 vi.mock("../conversation/ownAnswer", () => ownAnswer);
 vi.mock("../store/composerDrafts", () => ({ insertComposerText }));
 
-import { noteSentPrompt, useAgentStop, type AgentStop } from "./useAgentStop";
+import { noteSentPrompt, useAgentStop } from "./useAgentStop";
 
 let root: Root;
-let stop: AgentStop;
+let stop: ReturnType<typeof useAgentStop>;
 let now = 10_000;
 
 function Harness({ working, takeBack = false }: { working: boolean; takeBack?: boolean }) {
@@ -55,6 +55,24 @@ describe("useAgentStop", () => {
     now += 300;
     stop.stop();
     expect(stopAgent).toHaveBeenCalledTimes(1);
+  });
+
+  it("is stopping from the press until the agent stops, or the press didn't take", () => {
+    vi.useFakeTimers();
+    try {
+      render(true);
+      expect(stop.stopping).toBe(false);
+      act(() => stop.stop());
+      expect(stop.stopping).toBe(true);
+      render(false);
+      expect(stop.stopping).toBe(false);
+      render(true);
+      act(() => stop.stop());
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(stop.stopping).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops again when the turn has ended or a new prompt went", () => {

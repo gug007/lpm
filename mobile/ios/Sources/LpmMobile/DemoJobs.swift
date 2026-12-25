@@ -229,6 +229,8 @@ extension DemoServer {
         world.jobs[i].runningSince = startedAt
         world.jobs[i].liveStartedAt = startedAt
         world.jobs[i].liveText = ""
+        world.jobs[i].liveFollows = question == nil ? nil : follows
+        world.jobs[i].liveQuestion = answerTo.isEmpty ? question ?? "" : ""
         world.jobs[i].runSeq += 1
         let seq = world.jobs[i].runSeq
         let script = runScript(for: world.jobs[i], question: question, answers: answers)

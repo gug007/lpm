@@ -37,6 +37,13 @@ interface LessonGroup {
   lessons: CatalogLesson[];
 }
 
+/** How many lessons outside the picked topic a search finds. */
+export function matchesInOtherTopics(lessons: readonly CatalogLesson[], topic: TopicFilter, query: string): number {
+  if (topic === "all") return 0;
+  const words = queryTokens(query);
+  return lessons.filter((l) => l.topic !== topic && lessonMatches(l, words)).length;
+}
+
 /** By topic, oldest first: the first lessons of a topic are its basics. */
 export function lessonGroups(
   lessons: readonly CatalogLesson[],

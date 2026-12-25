@@ -65,7 +65,7 @@ struct CommitFileDiffScreen: View {
             }
         } else if let error = patch.error {
             row {
-                InlineDiffError(message: error) { model.gitHistory.loadPatch(project, hash: commit.hash, file: file) }
+                DiffLoadFailed(reason: error) { model.gitHistory.loadPatch(project, hash: commit.hash, file: file) }
             }
         } else {
             row { InlineDiffLoading() }

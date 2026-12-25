@@ -1,5 +1,5 @@
 # Writing a note: it lands at the bottom of the thread, then a long press offers
-# Edit, Copy and Delete.
+# Edit, Copy and Delete, and a deleted note comes back with Undo.
 appId: cx.lpm.mobile
 name: 62-notes-compose
 tags: [demo, notes]
@@ -44,3 +44,14 @@ tags: [demo, notes]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 3-note-menu
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Note deleted"
+    timeout: 3000
+- assertNotVisible: "Ask support about gift notes"
+- takeScreenshot: 4-note-deleted
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Ask support about gift notes"
+    timeout: 3000
+- assertNotVisible: "Note deleted"

@@ -98,8 +98,10 @@ struct AILimitSection: View {
             Section(stop.agent == nil ? "\(verb) on" : "\(verb) with Claude Code on") {
                 ForEach(accounts.accounts, id: \.id) { account in
                     let label = accounts.label(account.id)
-                    Button(label) {
+                    Button {
                         retry(AIRetry(account: account.id, agent: stop.agent == nil ? nil : "claude", by: label))
+                    } label: {
+                        ClaudeChoiceLabel(title: label, subtitle: nil, on: false, limit: model.limit(of: account))
                     }
                     .disabled(account.id == stop.account || !account.signedIn)
                 }

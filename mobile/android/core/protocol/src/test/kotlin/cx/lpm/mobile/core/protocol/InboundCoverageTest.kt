@@ -29,17 +29,20 @@ class InboundCoverageTest {
         "composerActions", "transform", "transformDone", "composerDraft", "services", "serviceLogs",
         "actionBgOutput", "runActionBackground", "backgroundRuns", "historyQuery",
         "historySaveDraft", "historyToggleFavorite", "historySetFolder", "historyDelete",
+        "historyRestore",
         "historyDeleteFolder", "historyFolders", "historyCreateFolder", "listDirs", "listSshHosts",
         "machines", "machinePair", "createProject", "createSshProject", "cloneProject",
         "readConfig", "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService",
         "saveProfile", "deleteProfile", "saveAction", "deleteAction", "memory", "memorySession",
-        "memorySave", "memoryDelete", "memory-changed", "notesChats", "notesCreateChat",
+        "memorySave", "memoryDelete", "memorySearch", "memory-changed", "notesChats",
+        "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
         "updateUnschedule", "pong", "restartService",
         "stopRestarting",
         "stopService", "resumeSession", "revealTerminal", "openTab",
+        "continueWithModel", "continueAtReset",
         "agentOptions", "agentSessions", "chatSearch", "listDir",
         "locatePath",
         "answerAgent", "rewindAgent", "stopAgent", "setAgentMode", "agentStatus",
@@ -83,7 +86,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(277, iosTypes.size)
+        assertEquals(281, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

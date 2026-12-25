@@ -1,20 +1,26 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CalendarClock, Gauge, Repeat2 } from "lucide-react";
 import type { SendLaterPicker } from "../hooks/useComposerSendLater";
 import { useLimitReset } from "../hooks/useLimitReset";
-import { useNow } from "../hooks/useNow";
+import { useStayAwake } from "../hooks/useStayAwake";
+import { useTimePicker } from "../hooks/useTimePicker";
+import { useTypedTime } from "../hooks/useTypedTime";
+import { peerSlugOf } from "../peer/markers";
+import { peerAlias, usePeerState } from "../peer/usePeerState";
 import { useOverlay } from "../store/overlay";
 import { clockChoice, type LastChoice } from "../sendLater/lastChoice";
 import type { LimitAgent } from "../sendLater/limitReset";
 import { promptPreview } from "../sendLater/preview";
 import { REPEAT_CHOICES, withRepeat } from "../sendLater/repeat";
 import { MINUTE, clockLabel, scheduleButtonLabel, shortWhenLabel } from "../sendLater/time";
-import { MIN_DELAY, buildScale, dayMarks, snapTime } from "../sendLater/timeline";
+import { MIN_DELAY, dayMarks, snapTime } from "../sendLater/timeline";
 import type { ScheduledPromptKind } from "../store/sendLater";
+import { SendLaterAwakeLine } from "./SendLaterAwakeLine";
 import { SendLaterDatePanel } from "./SendLaterDatePanel";
 import { SendLaterFooterButton as FooterButton } from "./SendLaterFooterButton";
 import { SendLaterReadback } from "./SendLaterReadback";
+import { TIME_FIELD_ID } from "./SendLaterTimeField";
 import { SendLaterTimeline, type TimelineFlag } from "./SendLaterTimeline";
 import { CHOICE_CHIP, CHOICE_CHIP_OFF, CHOICE_CHIP_ON, COMMIT_BUTTON, dayFlags } from "./sendLaterFlags";
 import { enterHint } from "../shortcutHints";
@@ -41,25 +47,13 @@ const ICON = { size: 11, strokeWidth: 1.75 } as const;
 // Choosing when a prompt goes out: a readback of the moment on top, the line
 // from now to tomorrow morning with its flags, and the button that names it.
 export function SendLaterPopover({ anchorRef, picker, projectName, agent, terminalId, onPick, onClose }: SendLaterPopoverProps) {
-  const now = useNow(true, 30_000);
-  const scale = useMemo(() => buildScale(now), [now]);
-  const earliest = now + MIN_DELAY;
-  const [value, setValue] = useState(() => Math.max(picker.initialAt, Date.now() + MIN_DELAY));
+  const time = useTimePicker(() => Math.max(picker.initialAt, Date.now() + MIN_DELAY));
+  const { now, scale, earliest, value, panel, setPanel, rootRef, focusLine } = time;
   const [choice, setChoice] = useState<LastChoice | null>(null);
   const [repeat, setRepeat] = useState(() => (picker.mode === "reschedule" ? (picker.item.repeatMs ?? 0) : picker.initialRepeatMs));
-  const [preview, setPreview] = useState<number | null>(null);
-  const [panel, setPanel] = useState<"line" | "date">(() =>
-    picker.initialAt > buildScale(Date.now()).end ? "date" : "line",
-  );
   const [style, setStyle] = useState<CSSProperties | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
   const limit = useLimitReset(projectName, agent, now, terminalId);
   useOverlay();
-  // The earliest moment when the time was picked: one that was far enough ahead
-  // then ("5m") stays good while the picker is open.
-  const [floor, setFloor] = useState(earliest);
-  const shown = preview ?? value;
-  const ready = value >= floor && value > now;
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
@@ -95,7 +89,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
     // Captured, so Escape closes the picker wherever focus is; the typed-time
     // field takes its own Escape first, to leave the field.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || (document.activeElement as HTMLElement | null)?.id === "send-later-when") return;
+      if (e.key !== "Escape" || (document.activeElement as HTMLElement | null)?.id === TIME_FIELD_ID) return;
       e.preventDefault();
       e.stopPropagation();
       onClose(true);
@@ -106,9 +100,8 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose]);
+  }, [onClose, rootRef]);
 
-  const focusLine = () => rootRef.current?.querySelector<HTMLElement>("[role=slider]")?.focus();
   const placed = style !== null;
   useEffect(() => {
     if (placed && panel === "line") focusLine();
@@ -135,28 +128,60 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
 
   const laterLimit = limit && limit.at > scale.end ? limit : null;
 
-  const pickFlag = (flag: TimelineFlag) => {
-    const kind = flags.find((f) => f.key === flag.key)?.kind ?? "time";
-    onPick(flag.t, kind, kind === "limit" ? null : clockChoice(flag.t), kind === "time" ? repeat : 0);
+  const move = (at: number, next: LastChoice | null) => {
+    time.settle(at);
+    setChoice(next);
   };
 
-  const move = (at: number, next: LastChoice | null) => {
-    setValue(at);
-    setChoice(next);
-    setFloor(earliest);
+  const limitAt = limit && limit.at > earliest ? limit.at : null;
+  const typed = useTypedTime(limitAt, (words) => {
+    if (words.kind === "limit") return pick(words.at, "limit", null, 0);
+    move(words.at, words.choice);
+    if (words.at > scale.end) setPanel("date");
+  });
+  const due = typed.seen ?? value;
+  const ready = time.isReady(typed);
+
+  const slug = peerSlugOf(projectName);
+  const { state: machines, loaded } = usePeerState();
+  const awake = useStayAwake({
+    at: due,
+    repeats: repeat > 0,
+    peer: slug && loaded ? peerAlias(machines.peers, slug) : null,
+    now,
+  });
+
+  const pick = (at: number, kind: ScheduledPromptKind, next: LastChoice | null, repeatMs: number) => {
+    awake.scheduled(at);
+    onPick(at, kind, next, repeatMs);
+  };
+
+  const pickFlag = (flag: TimelineFlag) => {
+    const kind = flags.find((f) => f.key === flag.key)?.kind ?? "time";
+    pick(flag.t, kind, kind === "limit" ? null : clockChoice(flag.t), kind === "time" ? repeat : 0);
+  };
+
+  // A time picked on the line or the calendar, in place of any words typed.
+  const choose = (at: number, next: LastChoice | null) => {
+    typed.close();
+    move(at, next);
   };
 
   const fromLine = (at: number) =>
-    move(at, at <= scale.nearEnd ? { kind: "delay", ms: at - scale.start } : clockChoice(at));
+    choose(at, at <= scale.nearEnd ? { kind: "delay", ms: at - scale.start } : clockChoice(at));
 
   const nudge = (dir: 1 | -1) => {
     const at = Math.max(earliest, value + dir * NUDGE);
-    move(at <= scale.nearEnd ? snapTime(scale, at) : at, at <= scale.nearEnd ? { kind: "delay", ms: at - now } : clockChoice(at));
+    choose(at <= scale.nearEnd ? snapTime(scale, at) : at, at <= scale.nearEnd ? { kind: "delay", ms: at - now } : clockChoice(at));
   };
 
   const commit = () => {
-    if (!ready) return;
-    onPick(value, "time", choice, repeat);
+    const words = typed.take();
+    if (words === false) return time.focusField();
+    if (words?.kind === "limit") return pick(words.at, "limit", null, 0);
+    if (words) move(words.at, words.choice);
+    if (words ? words.at < earliest : !ready) return;
+    pick(words?.at ?? value, "time", words ? words.choice : choice, repeat);
   };
 
   if (!style) return null;
@@ -173,22 +198,9 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
           New time for “{promptPreview(picker.item.text, 70)}”
         </div>
       )}
-      <div className="flex items-start justify-between gap-3">
-        <SendLaterReadback
-          at={shown}
-          now={now}
-          limitAt={limit && limit.at > earliest ? limit.at : null}
-          onDone={focusLine}
-          onTyped={(at, delay, isLimit) => {
-            if (isLimit) {
-              onPick(at, "limit", null, 0);
-              return;
-            }
-            move(at, delay ? { kind: "delay", ms: at - Date.now() } : clockChoice(at));
-            if (at > scale.end) setPanel("date");
-          }}
-        />
-        <span className="shrink-0 pt-1 text-right text-[10.5px] leading-snug text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <SendLaterReadback at={time.shown} now={now} typed={typed} offersReset={limitAt !== null} onDone={focusLine} />
+        <span className="pt-1 text-[10.5px] leading-snug text-[var(--text-muted)]">
           {panel === "line" ? "Click a flag to schedule, or drag the dot" : "Any day and time"}
         </span>
       </div>
@@ -200,14 +212,14 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
           lastUsedAt={picker.lastUsedAt}
           flags={flags}
           onChange={fromLine}
-          onPreview={setPreview}
+          onPreview={time.setPreview}
           onPickFlag={pickFlag}
           onCommit={commit}
         />
       ) : (
         <SendLaterDatePanel
           value={value}
-          onChange={(at) => move(at, clockChoice(at))}
+          onChange={(at) => choose(at, clockChoice(at))}
           onBack={() => {
             setPanel("line");
             if (value > scale.end) move(snapTime(scale, scale.end), clockChoice(scale.end));
@@ -235,6 +247,8 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
         ))}
       </div>
 
+      <SendLaterAwakeLine {...awake} />
+
       <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
         {panel === "line" && (
           <>
@@ -249,7 +263,7 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
           </>
         )}
         {laterLimit && (
-          <FooterButton onClick={() => onPick(laterLimit.at, "limit", null, 0)} title={`${laterLimit.agent}'s ${laterLimit.window} limit is ${Math.round(laterLimit.usedPercent)}% used`}>
+          <FooterButton onClick={() => pick(laterLimit.at, "limit", null, 0)} title={`${laterLimit.agent}'s ${laterLimit.window} limit is ${Math.round(laterLimit.usedPercent)}% used`}>
             <Gauge size={12} strokeWidth={1.75} />
             Limit resets {shortWhenLabel(laterLimit.resetsAt, now)}
           </FooterButton>
@@ -258,13 +272,17 @@ export function SendLaterPopover({ anchorRef, picker, projectName, agent, termin
         <button
           type="button"
           onClick={commit}
-          disabled={!ready}
-          className={COMMIT_BUTTON}
+          disabled={typed.unreadable || !ready}
+          className={`${COMMIT_BUTTON} max-w-full`}
         >
-          {ready
-            ? withRepeat(scheduleButtonLabel(value, now), repeat)
-            : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
-          {ready && <span className="text-[11px] opacity-70">{enterHint()}</span>}
+          <span className="min-w-0 truncate">
+            {typed.unreadable
+              ? "Fix the time first"
+              : ready
+                ? withRepeat(scheduleButtonLabel(due, now), repeat)
+                : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
+          </span>
+          {ready && !typed.unreadable && <span className="text-[11px] opacity-70">{enterHint()}</span>}
         </button>
       </div>
     </div>,

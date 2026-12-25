@@ -6,8 +6,13 @@ import cx.lpm.mobile.core.data.automations.automationKey
 import cx.lpm.mobile.core.model.AutomationAsk
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.AutomationLiveRun
+import cx.lpm.mobile.core.model.AutomationRunHere
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.core.model.runningRunAsks
 import cx.lpm.mobile.feature.automations.format.AutomationClock
+import cx.lpm.mobile.feature.automations.format.AutomationReplyScene
+import cx.lpm.mobile.feature.automations.format.AutomationReplyWatch
 import cx.lpm.mobile.feature.automations.format.AutomationThread
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.format.automationAgentAddressed
@@ -17,8 +22,12 @@ import cx.lpm.mobile.feature.automations.format.automationCurrencyText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
 import cx.lpm.mobile.feature.automations.format.automationEntryTone
+import cx.lpm.mobile.feature.automations.format.automationIsCommandOutput
 import cx.lpm.mobile.feature.automations.format.automationMatching
 import cx.lpm.mobile.feature.automations.format.automationResultTone
+import cx.lpm.mobile.feature.automations.format.automationRunPlaceText
+import cx.lpm.mobile.feature.automations.format.automationStoppingNote
+import cx.lpm.mobile.feature.automations.format.automationThreadAnswered
 import cx.lpm.mobile.feature.automations.format.automationThreads
 import cx.lpm.mobile.feature.automations.ui.automationAskWhen
 
@@ -28,6 +37,8 @@ data class MessageUi(
     val at: Long,
     val question: String,
     val output: String,
+    /** What a command printed, in place of an agent's words. */
+    val command: Boolean = false,
     /** A reply that simply finished keeps its status line under the answer, quietly. */
     val quiet: Boolean,
     val label: String,
@@ -48,8 +59,23 @@ data class MessageUi(
 data class AutomationConversationUiState(
     val job: AutomationJob? = null,
     val messages: List<MessageUi> = emptyList(),
-    /** A reply sent and not in the history yet. */
+    /**
+     * A reply sent and not in the history yet. Empty when it carries an answer, which its
+     * question already shows.
+     */
     val pendingMessage: String? = null,
+    /** The run going now, as this conversation's project sees it. */
+    val here: AutomationRunHere = AutomationRunHere(),
+    /** Opened on the run still going, which hasn't landed in a run of its own yet. */
+    val liveRunGoes: Boolean = false,
+    /** What the live run is doing or where it is, or what stopping it comes to. */
+    val liveNote: String? = null,
+    /** The run going now is another one: this page takes no reply until it ends. */
+    val otherRun: AutomationLiveRun? = null,
+    /** The conversation [otherRun] is a reply in; null for a run of its own. */
+    val otherRoot: Long? = null,
+    /** The run going now is this conversation's, and the Mac says so. */
+    val canStop: Boolean = false,
     /** The run's output so far. */
     val live: String = "",
     /** Replies wait while one is out or the automation runs. */
@@ -60,12 +86,11 @@ data class AutomationConversationUiState(
     val askError: String? = null,
     /** Per question, measured now: what happens if nobody answers in time, or when it settled. */
     val askWhen: Map<String, String> = emptyMap(),
-    /** Opened on the run still going, before it lands in a run of its own. */
-    val liveRun: Boolean = false,
     /** The questions the run going now asked, shown after what it has said. */
     val runAsks: List<AutomationAsk> = emptyList()
 ) {
-    val running: Boolean get() = job?.running == true
+    /** The run going now may be this conversation's, so its output is worth asking for. */
+    val running: Boolean get() = here.running && otherRun == null
 
     /** Only an agent's run can be answered. */
     val showsComposer: Boolean get() = job?.runKind == "prompt"
@@ -76,6 +101,10 @@ data class AutomationConversationUiState(
 
 /** Where a run still going is opened: it has no entry of its own until it ends. */
 const val AUTOMATION_LIVE_RUN = -1L
+
+/** The run opened on [AUTOMATION_LIVE_RUN] is still the one going. */
+private fun AutomationRunHere.stillLive(liveSince: Long): Boolean =
+    running && (run == null || (since ?: 0) == liveSince)
 
 /**
  * The conversation opened, by its root's `at`. Opened on [AUTOMATION_LIVE_RUN], it's
@@ -89,15 +118,27 @@ internal fun AutomationsState.thread(
 ): AutomationThread? {
     val threads = automationThreads(history[automationKey(project, jobId)].orEmpty())
     if (rootAt != AUTOMATION_LIVE_RUN) return threads.firstOrNull { it.root.at == rootAt }
-    if (automationMatching(jobs, project, jobId)?.running == true) return null
+    val here = automationMatching(jobs, project, jobId)?.runHere(project)
+    if (here?.stillLive(liveSince) == true) return null
     return threads.filter { it.tail.at >= liveSince }.maxByOrNull { it.tail.at }
 }
+
+/** What the conversation can see of its reply right now. */
+internal fun AutomationsState.replyScene(
+    project: String,
+    jobId: String,
+    thread: AutomationThread?
+): AutomationReplyScene = AutomationReplyScene.of(
+    thread = thread,
+    here = automationMatching(jobs, project, jobId)?.runHere(project) ?: AutomationRunHere(),
+    historyReads = historyReads[automationKey(project, jobId)] ?: 0
+)
 
 internal fun AutomationsState.conversationState(
     project: String,
     jobId: String,
     rootAt: Long,
-    pendingMessage: String?,
+    watch: AutomationReplyWatch,
     clock: AutomationClock,
     liveSince: Long
 ): AutomationConversationUiState {
@@ -105,8 +146,18 @@ internal fun AutomationsState.conversationState(
     val job = automationMatching(jobs, project, jobId)
     val thread = thread(project, jobId, rootAt, liveSince)
     val entries = thread?.entries.orEmpty()
-    val isLive = rootAt == AUTOMATION_LIVE_RUN
-    val runAsks = job?.runningRunAsks.orEmpty()
+    val here = job?.runHere(project) ?: AutomationRunHere()
+    val liveRunGoes = rootAt == AUTOMATION_LIVE_RUN && here.stillLive(liveSince)
+    val scene = replyScene(project, jobId, thread)
+    val pendingMessage = watch.reply(scene)?.text
+    // An older Mac doesn't say that the run going now is another one's.
+    val otherRun =
+        here.run.takeIf { thread != null && scene.live == null && pendingMessage == null }
+    val runAsks = if (liveRunGoes || pendingMessage != null) {
+        job?.runningRunAsks(project).orEmpty()
+    } else {
+        emptyList()
+    }
     val askWhen = (entries.flatMap { it.asks } + runAsks).associate {
         it.id to automationAskWhen(it, clock.now.epochSecond, clock::clock)
     }
@@ -117,18 +168,29 @@ internal fun AutomationsState.conversationState(
             // something followed it, what it said may no longer be so.
             val answerable = job?.runKind == "prompt" && pendingMessage == null &&
                 it.at == thread?.tail?.at
-            it.message(isRoot = it.at == thread?.root?.at, clock)
+            it.message(isRoot = it.at == thread?.root?.at, job?.runKind.orEmpty(), clock)
                 .copy(check = it.failedCheck(job?.agent.orEmpty(), answerable))
         },
         pendingMessage = pendingMessage,
+        here = here,
+        liveRunGoes = liveRunGoes,
+        liveNote = if (here.stopping) {
+            automationStoppingNote(here, job?.runKind.orEmpty())
+        } else {
+            automationRunPlaceText(here).takeIf { liveRunGoes }
+        },
+        otherRun = otherRun,
+        otherRoot = otherRun?.let {
+            automationThreadAnswered(it, automationThreads(history[key].orEmpty()))?.root?.at
+        },
+        canStop = here.run != null && (liveRunGoes || scene.live != null),
         live = liveOutput[key]?.text.orEmpty(),
-        sending = pendingMessage != null || job?.running == true || key in pending,
+        sending = pendingMessage != null || here.running || key in pending,
         followupError = followupError[key],
         answering = key in pending,
         askError = askError[key],
         askWhen = askWhen,
-        liveRun = isLive,
-        runAsks = if (isLive || pendingMessage != null) runAsks else emptyList()
+        runAsks = runAsks
     )
 }
 
@@ -145,11 +207,16 @@ private fun AutomationHistoryEntry.failedCheck(agent: String, answerable: Boolea
         )
     }
 
-private fun AutomationHistoryEntry.message(isRoot: Boolean, clock: AutomationClock) = MessageUi(
+private fun AutomationHistoryEntry.message(
+    isRoot: Boolean,
+    runKind: String,
+    clock: AutomationClock
+) = MessageUi(
     at = at,
     // An answer to a question shows on the question itself.
     question = if (answerTo.isEmpty()) question else "",
     output = output,
+    command = automationIsCommandOutput(this, runKind),
     quiet = !isRoot && result == "completed" && !checkFailed,
     label = automationEntryLabel(this),
     tone = automationEntryTone(this),

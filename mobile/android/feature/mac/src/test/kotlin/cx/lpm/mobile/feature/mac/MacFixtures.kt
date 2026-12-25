@@ -59,9 +59,10 @@ fun FakeSocket.checkAnswer(
     available: Boolean = true,
     phase: String = "idle",
     progress: Int = -1,
-    extra: String = ""
+    extra: String = "",
+    current: String = "0.6.10"
 ) = receive(
-    """{"t":"updateCheck","ok":true,"currentVersion":"0.6.10","latestVersion":"$latest",""" +
+    """{"t":"updateCheck","ok":true,"currentVersion":"$current","latestVersion":"$latest",""" +
         """"updateAvail":$available,"phase":"$phase","progress":$progress""" +
         (if (extra.isEmpty()) "" else ",$extra") + "}"
 )

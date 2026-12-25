@@ -44,10 +44,11 @@ export function ActionInputsModal({
   });
 
   // The first field that takes typing gets focus, even after a radio group
-  // (which already has its default picked), so typing lands in it.
+  // (which already has its default picked), so typing lands in it. A long form
+  // still opens at its first question.
   const firstRef = useRef<HTMLInputElement>(null);
   const firstTextIndex = inputs.findIndex((inp) => !(inp.type === "radio" && inp.options?.length));
-  useEffect(() => { firstRef.current?.focus(); }, []);
+  useEffect(() => { firstRef.current?.focus({ preventScroll: true }); }, []);
 
   const canSubmit = inputs.every((inp) => !inp.required || values[inp.key]?.trim());
 
@@ -72,14 +73,14 @@ export function ActionInputsModal({
       zIndexClassName="z-[60]"
       contentClassName="w-96 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
     >
-      <form onSubmit={handleSubmit}>
-        <div className="px-5 pt-5 pb-1">
+      <form onSubmit={handleSubmit} className="flex max-h-[calc(100vh-2rem)] flex-col">
+        <div className="shrink-0 px-5 pt-5 pb-1">
           <h3 className="text-base font-semibold text-[var(--text-primary)]">{action.label}</h3>
           {note}
         </div>
-        <div className="flex flex-col gap-4 px-5 py-4">
+        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 py-4">
           {inputs.map((inp, i) => (
-            <label key={inp.key} className="flex flex-col gap-1.5">
+            <label key={inp.key} className="flex shrink-0 flex-col gap-1.5">
               <span className="text-[11px] text-[var(--text-secondary)]">
                 {inp.label}
                 {inp.required && <span className="ml-0.5 text-[var(--accent-red)]">*</span>}
@@ -126,7 +127,7 @@ export function ActionInputsModal({
             </label>
           ))}
         </div>
-        <div className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
           <button
             type="button"
             onClick={onCancel}

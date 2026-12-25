@@ -237,7 +237,8 @@
 /* Accent text on the terminal background, mixed toward the terminal's own text so
    it reads on a light or a dark terminal theme alike, in either app theme. */
 .conversation-surface,
-.composer-terminal-surface {
+.composer-terminal-surface,
+.terminal-accents {
   --accent-green-text: color-mix(in srgb, var(--accent-green) 70%, var(--terminal-fg));
   --accent-red-text: color-mix(in srgb, var(--accent-red) 70%, var(--terminal-fg));
   --accent-cyan-text: color-mix(in srgb, var(--accent-cyan) 70%, var(--terminal-fg));

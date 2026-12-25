@@ -41,6 +41,26 @@ data class CommandDraft(
     }
 }
 
+/** Why a skill can't be saved yet, in the desktop's order (its `draftIssue`). */
+sealed interface CommandProblem {
+    data object NoName : CommandProblem
+
+    data object NameChars : CommandProblem
+
+    data object NoPrompt : CommandProblem
+
+    data class Taken(val name: String, val folder: String?) : CommandProblem
+}
+
+internal fun CommandDraft.problem(lists: LpmCommandLists?): CommandProblem? {
+    if (name.isEmpty()) return CommandProblem.NoName
+    if (!isValidCommandName(name)) return CommandProblem.NameChars
+    if (!isValid) return CommandProblem.NoPrompt
+    return lists?.list(scope)?.commands
+        ?.firstOrNull { it.ref != original && it.name.lowercase() == name }
+        ?.let { CommandProblem.Taken(it.name, it.folder) }
+}
+
 /** One list in the folder picker: its folders, then No folder. */
 @Immutable
 data class PlaceGroup(val scope: CommandScope, val folders: List<String>)
@@ -50,6 +70,8 @@ data class CommandEditorUiState(
     val draft: CommandDraft,
     /** Changed since it opened: closing it asks first. */
     val unsaved: Boolean = false,
+    /** Why it can't be saved yet, for what closing it asks. */
+    val problem: CommandProblem? = null,
     val places: List<PlaceGroup> = emptyList(),
     val canKeepOutOfGit: Boolean = false,
     /** Keeping this committed skill out of Git needs saying before it's saved. */

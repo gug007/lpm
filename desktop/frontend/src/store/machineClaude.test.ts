@@ -124,11 +124,11 @@ describe("a connected machine's Claude accounts", () => {
     });
     useMachineClaudeStore.setState({ machines: { [SLUG]: machine({ pool: suggesting }) } });
 
-    useMachineClaudeStore.getState().dismiss(SLUG, "__main__");
+    useMachineClaudeStore.getState().dismiss(SLUG, suggesting.pools);
     expect(useMachineClaudeStore.getState().dismissed).toEqual({ [SLUG]: { __main__: "default>work" } });
 
     hooks.invoke.mockResolvedValue(pool());
-    await useMachineClaudeStore.getState().accept(SLUG, "__main__");
+    await useMachineClaudeStore.getState().accept(SLUG, suggesting.pools, "work");
     expect(hooks.invoke).toHaveBeenCalledWith(SLUG, "accept_claude_pool_pick", { key: "__main__" });
     expect(useMachineClaudeStore.getState().machines[SLUG].pool?.pools[0].pick).toBeNull();
   });

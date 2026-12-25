@@ -76,7 +76,7 @@ pub fn unavailable() -> Option<&'static str> {
     None
 }
 
-fn readings_on() -> bool {
+pub(crate) fn readings_on() -> bool {
     config::load_settings()
         .get("claudeLimitsEnabled")
         .and_then(serde_json::Value::as_bool)

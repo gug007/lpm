@@ -24,6 +24,21 @@ class CommitDraftTest {
     }
 
     @Test
+    fun `the typed message comes back until the Mac's is edited`() {
+        val first = CommitDraft(message = "wip").take("feat: plans")
+        assertEquals("wip", first.replaced)
+        val second = first.take("feat: add plans")
+        assertEquals("a draft nobody edited isn't worth keeping", "wip", second.replaced)
+        val edited = second.copy(message = "feat: add plans!")
+        assertNull(edited.replaced)
+        val third = edited.take("feat: third")
+        assertEquals("feat: add plans!", third.replaced)
+        assertEquals("feat: add plans!", third.putBack().message)
+        assertNull(third.putBack().replaced)
+        assertNull("nothing typed", CommitDraft(message = "  ").take("feat: x").replaced)
+    }
+
+    @Test
     fun `ticks make a file part of the commit`() {
         val picked = CommitDraft().toggleChange("billing.ts", read(), 1)
         assertTrue(picked.inPart("billing.ts"))

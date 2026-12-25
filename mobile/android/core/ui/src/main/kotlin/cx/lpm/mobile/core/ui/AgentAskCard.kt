@@ -3,7 +3,6 @@ package cx.lpm.mobile.core.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,12 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.designsystem.R as DesignR
@@ -38,6 +35,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
+import cx.lpm.mobile.core.model.about
 import cx.lpm.mobile.core.model.amendBoxes
 
 /** A waiting agent's question as its row shows it: what the Mac read, and how a pick went. */
@@ -102,12 +100,11 @@ private data class Writing(val key: String, val since: String?)
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
  * ConversationAsk does: [title] says what it wants, [counts] what its edit adds and
  * removes, and [step] draws its command or diff in place of the dialog's details,
- * which otherwise show whole when [clampDetails] is off, with what Claude says about it
- * under the step (its remarks). Its [header] says who asks and
- * for how long, over a plain card whose answers read as the conversation words them
- * ([ConversationAsk.optionText]), the one Enter would pick ringed, and a form's preview
- * of it under them. With [onForm], a form of several questions shows its tabs, its note,
- * and buttons for the keys that move through it.
+ * [stepFolded] lines of it folded away, with what Claude says about it under the step (its
+ * remarks). Its [header] says who asks and for how long, over a plain card whose answers
+ * read as the conversation words them ([ConversationAsk.optionText]), the one Enter would
+ * pick ringed, and a form's preview of it under them. With [onForm], a form of several
+ * questions shows its tabs, its note, and buttons for the keys that move through it.
  */
 @Composable
 fun AgentAskCard(
@@ -123,17 +120,14 @@ fun AgentAskCard(
     header: (@Composable () -> Unit)? = null,
     title: String? = null,
     counts: Pair<Int, Int>? = null,
-    clampDetails: Boolean = true,
-    step: (@Composable () -> Unit)? = null
+    step: (@Composable () -> Unit)? = null,
+    stepFolded: Int = 0
 ) {
     val dialog = ask.read.dialog ?: return
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
     val inConversation = header != null
     val shape = RoundedCornerShape(if (inConversation) 14.dp else 12.dp)
-    // Details shown in full; the rest stop at three lines. For a command prompt
-    // the last detail is the command itself.
-    var expanded by remember(dialog.id) { mutableStateOf(emptySet<Int>()) }
     var noting by remember(dialog.id) { mutableStateOf(false) }
     var writing by remember(dialog.id) { mutableStateOf<Writing?>(null) }
     val inset = if (inConversation) 12.dp else 10.dp
@@ -168,9 +162,7 @@ fun AgentAskCard(
                     text = heading,
                     modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
                     style = typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.label,
-                    maxLines = if (clampDetails) 12 else Int.MAX_VALUE,
-                    overflow = TextOverflow.Ellipsis
+                    color = colors.label
                 )
                 if (counts != null) {
                     val digits = typography.caption1.copy(
@@ -192,9 +184,9 @@ fun AgentAskCard(
                 }
             }
         }
-        val details = if (clampDetails) dialog.details else dialog.details + dialog.more
+        val about = remember(dialog) { dialog.about }
         if (step != null) {
-            AskCardSubject(spacing) { step() }
+            AskCardSubject(spacing, stepFolded) { step() }
             if (dialog.remarks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     dialog.remarks.forEach { remark ->
@@ -202,23 +194,13 @@ fun AgentAskCard(
                     }
                 }
             }
-        } else if (details.isNotEmpty()) {
-            AskCardSubject(spacing) {
-                details.forEachIndexed { index, detail ->
-                    Text(
-                        text = detail,
-                        modifier = Modifier.pointerInput(dialog.id, index) {
-                            detectTapGestures {
-                                expanded =
-                                    if (index in expanded) expanded - index else expanded + index
-                            }
-                        },
-                        style = typography.footnote.copy(fontFamily = FontFamily.Monospace),
-                        color = colors.secondaryLabel,
-                        maxLines = if (!clampDetails || index in expanded) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        } else if (about.what.isNotEmpty()) {
+            val mono = typography.footnote.copy(fontFamily = FontFamily.Monospace)
+            AskCardSubject(6.dp) {
+                if (about.why.isNotEmpty()) {
+                    Text(about.why.joinToString("\n"), color = colors.secondaryLabel, style = mono)
                 }
+                Text(about.what.joinToString("\n"), color = colors.label, style = mono)
             }
         }
         val composing = ask.composing

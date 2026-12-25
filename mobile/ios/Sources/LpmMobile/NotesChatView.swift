@@ -16,7 +16,6 @@ struct NotesChatView: View {
     let title: String
 
     @State private var editing: NoteMessage?
-    @State private var deleting: NoteMessage?
     // The oldest note held when an older page was asked for, so the transcript can
     // land back on it instead of jumping once the page prepends.
     @State private var anchorId: String?
@@ -49,13 +48,17 @@ struct NotesChatView: View {
             // first page is still in flight is nothing — once the page lands the
             // whole transcript sits scrolled out of view. Anchoring explicitly once
             // there is something to anchor to is the only reliable order.
-            .onChange(of: items.count) { _, _ in settleScroll(proxy) }
+            .onChange(of: [items.first?.id, items.last?.id]) { before, now in
+                // A note deleted, or put back, further up leaves the reader where they are.
+                if anchorId != nil || before.last != now.last { settleScroll(proxy) }
+            }
             .onAppear { settleScroll(proxy) }
         }
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { errorBanner }
+        .noteUndoBar(notes)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            NotesComposer(project: project, chatId: chatId)
+            NotesComposer(project: project, chatId: chatId, draft: notes.draft(project, chatId: chatId))
         }
         .ownsBottomEdge()
         .navigationTitle(title)
@@ -75,18 +78,6 @@ struct NotesChatView: View {
             NoteEditSheet(text: message.text) { updated in
                 notes.editNote(project, id: message.id, text: updated)
             }
-        }
-        .confirmationDialog("Delete note?", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible, presenting: deleting) { message in
-            Button("Delete", role: .destructive) {
-                Haptics.warning()
-                notes.deleteNote(project, id: message.id)
-                deleting = nil
-            }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: { _ in
-            Text("This note and its attachments will be removed. This can't be undone.")
         }
     }
 
@@ -134,7 +125,10 @@ struct NotesChatView: View {
                 UIPasteboard.general.string = message.text
                 Haptics.tap()
             },
-            onDelete: { deleting = message }
+            onDelete: {
+                Haptics.warning()
+                withAnimation { notes.remove(project, message) }
+            }
         )
         .equatable()
     }

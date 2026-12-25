@@ -1,7 +1,6 @@
 import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { InstructionsDefaultActions } from "./InstructionsDefaultActions";
 import { StatusChip } from "./ui/StatusChip";
-import { CARD_CLASS } from "./ui/fields";
 
 interface InstructionsCardProps {
   label: string;
@@ -10,8 +9,6 @@ interface InstructionsCardProps {
   // A project's instructions can be left blank, to follow what applies without them.
   resetClears?: boolean;
   minRows: number;
-  // A field inside a card the caller draws, rather than a card of its own.
-  bare?: boolean;
   onChange: (content: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
 }
@@ -28,7 +25,6 @@ export function InstructionsCard({
   defaultText,
   resetClears = false,
   minRows,
-  bare = false,
   onChange,
   onKeyDown,
 }: InstructionsCardProps) {
@@ -40,20 +36,24 @@ export function InstructionsCard({
   // doesn't change as it's typed in.
   const extraRef = useRef<number | null>(null);
 
-  // The text plus one empty line to keep typing into.
+  // The text plus one empty line to keep typing into. Its box is held at its
+  // height while the text is measured, or the page would scroll up with each key.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    const box = el?.parentElement;
+    if (!el || !box) return;
     if (extraRef.current === null) {
       const line = parseFloat(getComputedStyle(el).lineHeight) || 0;
       extraRef.current = line + el.offsetHeight - el.clientHeight;
     }
+    box.style.height = `${box.offsetHeight}px`;
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight + extraRef.current}px`;
+    box.style.height = "";
   }, [content]);
 
   return (
-    <section className={bare ? "" : CARD_CLASS}>
+    <section>
       <div className="flex min-h-11 items-center gap-2 px-4 pb-2 pt-3">
         <label htmlFor={id} className="text-[12px] font-semibold text-[var(--text-primary)]">
           {label}

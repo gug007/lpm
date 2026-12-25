@@ -17,8 +17,9 @@ internal class GitNotices(
     fun show(project: String, notice: GitNotice) {
         state.update { it.copy(notice = it.notice + (project to notice)) }
         expiry.remove(project)?.cancel()
+        if (notice.busy) return
         expiry[project] = scope.launch {
-            delay(if (notice.hasButton) BUTTON_NOTICE_MS else NOTICE_MS)
+            delay(notice.shownMs)
             expiry.remove(project)
             state.update { it.copy(notice = it.notice - project) }
         }
@@ -29,15 +30,12 @@ internal class GitNotices(
         state.update { it.copy(notice = it.notice - project) }
     }
 
+    fun dismissBusy(project: String) {
+        if (state.value.notice[project]?.busy == true) dismiss(project)
+    }
+
     fun reset() {
         expiry.values.forEach { it.cancel() }
         expiry.clear()
-    }
-
-    private companion object {
-        const val NOTICE_MS = 2_000L
-
-        /** A notice with a button stays as long as the desktop's undo toast. */
-        const val BUTTON_NOTICE_MS = 10_000L
     }
 }

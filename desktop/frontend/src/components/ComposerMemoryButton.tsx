@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { isImeComposing } from "../imeComposing";
+import { MEMORY_SEARCH_FROM, memoryMatches } from "../memorySearch";
 import { useOverlay } from "../store/overlay";
 import type { MemorySessionInfo } from "../hooks/useMemorySessions";
 import type { MentionItem } from "../mentions";
@@ -10,6 +11,7 @@ import type { TerminalMemoryRef } from "../terminalMemory";
 import type { ComposerToolPresentation } from "../composerTools";
 import { BrainIcon, SearchIcon } from "./icons";
 import { ComposerMemoryRow } from "./ComposerMemoryRow";
+import { SharedMemoryNote } from "./memory/SharedMemoryNote";
 import { MemoryRenameDialog } from "./MemoryRenameDialog";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
@@ -17,11 +19,9 @@ import { Tooltip } from "./ui/Tooltip";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
 
 const PANEL_WIDTH = 320;
-// Below this the whole list is on screen at once, so a search field would cost
-// a row and save nothing.
-const SEARCH_FROM = 4;
 
 export interface ComposerMemoryButtonProps {
+  projectName: string;
   // Saved sessions, newest first, as the mention pool carries them: `insert` is
   // the session id the invocation takes as its argument.
   sessions: MentionItem[];
@@ -53,6 +53,7 @@ export interface ComposerMemoryButtonProps {
 // reachable without typing. Picking a row drops the skill invocation into the
 // composer for the user to review and send.
 export function ComposerMemoryButton({
+  projectName,
   sessions,
   infoById,
   onOpen,
@@ -84,13 +85,10 @@ export function ComposerMemoryButton({
     onOpenChange?.(open);
   }, [open, onOpenChange]);
 
-  const searchable = sessions.length >= SEARCH_FROM;
-  const needle = query.trim().toLowerCase();
+  const searchable = sessions.length >= MEMORY_SEARCH_FROM;
+  const needle = query.trim();
   const visible = useMemo(
-    () =>
-      needle
-        ? sessions.filter((s) => `${s.label} ${s.detail ?? ""}`.toLowerCase().includes(needle))
-        : sessions,
+    () => (needle ? sessions.filter((s) => memoryMatches(needle, s.label, s.detail)) : sessions),
     [sessions, needle],
   );
 
@@ -345,6 +343,7 @@ export function ComposerMemoryButton({
                 pendingDelete?.label}
             </span>{" "}
             will be gone for good — agents won't be able to pick this work up again.
+            <SharedMemoryNote projectName={projectName} />
           </>
         }
         confirmLabel="Delete"

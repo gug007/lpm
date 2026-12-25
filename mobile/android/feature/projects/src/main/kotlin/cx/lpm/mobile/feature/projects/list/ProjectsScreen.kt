@@ -47,10 +47,10 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.ui.UndoBar
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.ui.TipCard
-import cx.lpm.mobile.feature.projects.ui.UndoBar
 import java.time.Instant
 
 /** What a folder header does: open or shut it, and its long-press menu's rows. */
@@ -323,7 +323,13 @@ private fun MachineCards(state: ProjectsUiState, actions: ListActions, edgeRows:
                     .filterIsInstance<ProjectsListRow.MachineProjectEntry>()
                     .filter { it.slug == header.slug }
                     .forEach { row ->
-                        key(row.key) { MachineProjectListItem(row, actions.machines, edgeRows) }
+                        key(row.key) {
+                            if (row.away) {
+                                AwayProjectRow(row.project)
+                            } else {
+                                MachineProjectListItem(row, actions.machines, edgeRows)
+                            }
+                        }
                     }
             }
         }

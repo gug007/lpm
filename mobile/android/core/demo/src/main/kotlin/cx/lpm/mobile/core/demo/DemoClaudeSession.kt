@@ -68,6 +68,7 @@ internal fun DemoServer.demoType(id: String, text: String) {
 }
 
 private fun DemoServer.queueClaudeInput(id: String, d: String) {
+    if (d == "\u001b" && demoBusy(id)) return demoStopTurn(id)
     val term = demoTerminal(id) ?: return
     var queued = term.queuedInput
     var submit = term.queuedSubmit

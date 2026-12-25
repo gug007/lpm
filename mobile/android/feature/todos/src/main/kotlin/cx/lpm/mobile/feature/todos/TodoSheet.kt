@@ -38,9 +38,11 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.model.needsYou
 import cx.lpm.mobile.core.model.waitingTab
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaShots
+import cx.lpm.mobile.core.ui.providerMeta
 import java.time.LocalDate
 
 /** What the to-do's sheet does; [media] shows its images and opens one. */
@@ -173,6 +175,12 @@ internal fun TodoSheet(
                         )
                     }
                 }
+                val asks = todo.needsYou(state.asking)
+                if (asks) {
+                    TodoNeedsYouSection(providerMeta(todo.agent).short) {
+                        todo.tabRef?.let { actions.openTab(it.first, it.second) }
+                    }
+                }
                 when {
                     runnable -> {
                         todo.waitingTab?.let { ref ->
@@ -216,7 +224,7 @@ internal fun TodoSheet(
                         val ref = todo.tabRef
                         val ran = todo.status == Todo.Status.Running ||
                             todo.status == Todo.Status.Review
-                        if (ref != null && ran) {
+                        if (ref != null && ran && !asks) {
                             ListRow(onClick = { actions.openTab(ref.first, ref.second) }) {
                                 Text(
                                     stringResource(R.string.todo_open_tab),

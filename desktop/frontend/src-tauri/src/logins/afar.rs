@@ -54,6 +54,24 @@ pub fn page(app: &AppHandle, slug: &str, raw: &str, activity: usize) -> SitesPag
     }
 }
 
+/// "Remove from this list" on a paired server's site: the server signs its
+/// agents out and stops checking it, then the list here forgets it.
+pub fn remove_site(app: &AppHandle, slug: &str, raw: &str, site: &str) -> Result<(), String> {
+    let key = crate::projectnotify::peer_name(slug, raw);
+    super::sites::removable(&key, site)?;
+    app.try_state::<PeerClientHub>()
+        .ok_or("this computer isn't connected to it")?
+        .invoke_within(
+            slug,
+            "site_remove",
+            json!({ "project": raw, "site": site }),
+            SERVER_WAIT,
+        )?;
+    super::sites::forget(&key, site)?;
+    super::commands::changed(app, &key);
+    Ok(())
+}
+
 /// "Stop everything" reaches the paired servers as well: their agent browsers
 /// close and sign out of every site. Each on its own, so one that's slow to
 /// answer holds up none of the rest.

@@ -98,3 +98,20 @@ describe("ServiceForm over the placeholder", () => {
     });
   });
 });
+
+describe("ServiceForm's variables", () => {
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(label))!;
+
+  it("adds a row for each .env line pasted into a name", async () => {
+    show();
+    act(() => button("Advanced").click());
+    act(() => button("Add").click());
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { getData: () => "PORT=3000\nexport MODE='dev'" } });
+    act(() => void document.querySelector('[name="env.0.key"]')!.dispatchEvent(event));
+    expect(await save("docs", "mkdocs serve")).toMatchObject({
+      docs: { cmd: "mkdocs serve", env: { PORT: "3000", MODE: "dev" } },
+    });
+  });
+});

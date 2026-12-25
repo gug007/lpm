@@ -193,6 +193,50 @@ describe("usageRows", () => {
     }
   });
 
+  describe("once a window is used up", () => {
+    const at = (fiveHour: [number, number], weekly: [number, number], updatedAt = NOW): AgentLimitsMap =>
+      Object.fromEntries(
+        ["claude", "codex"].map((provider) => [
+          provider,
+          {
+            provider,
+            fiveHour: { usedPercent: fiveHour[0], resetsAt: IN_TWO_HOURS + fiveHour[1] },
+            weekly: { usedPercent: weekly[0], resetsAt: IN_TWO_HOURS + weekly[1] },
+            updatedAt,
+          },
+        ]),
+      );
+
+    it("leads with it whatever the chosen window, for either tool", () => {
+      for (const window of ["fiveHour", "weekly", "higher"] as const) {
+        for (const row of usageRows(at([100, 0], [62, 86_400]), null, NOW, { window })) {
+          expect(row).toMatchObject({ windowShort: "5h", detail: "2h", percentText: "100%", reached: true });
+          expect(row.lane?.fraction).toBeCloseTo(0.62);
+        }
+      }
+      const [weekly] = usageRows(at([30, 0], [100, 86_400]), null, NOW, { window: "fiveHour" });
+      expect(weekly).toMatchObject({ windowLabel: "weekly", detail: "1d 2h", reached: true });
+    });
+
+    it("shows the one that lasts longer when both are", () => {
+      const [week] = usageRows(at([100, 0], [100, 86_400]), null, NOW, { window: "fiveHour" });
+      expect(week.windowLabel).toBe("weekly");
+      const [five] = usageRows(at([100, 0], [100, -3600]), null, NOW);
+      expect(five.windowLabel).toBe("5-hour");
+    });
+
+    it("goes back to the chosen window when it resets", () => {
+      const [row] = usageRows(at([100, 0], [62, 86_400]), null, IN_TWO_HOURS * 1000);
+      expect(row).toMatchObject({ windowLabel: "weekly", percentText: "62%", reached: false });
+    });
+
+    it("doesn't fade with the reading's age, as nothing newer comes before the reset", () => {
+      const old = NOW - 60 * 60_000;
+      expect(usageRows(at([100, 0], [62, 86_400], old), null, NOW)[0].stale).toBe(false);
+      expect(usageRows(at([99, 0], [62, 86_400], old), null, NOW)[0].stale).toBe(true);
+    });
+  });
+
   it("reports the day's spend for a tool with no window yet", () => {
     const rows = usageRows({}, stats([["claude", 2_000_000, 3]]), NOW);
     expect(rows).toHaveLength(1);

@@ -25,7 +25,7 @@ struct GitCommitChangesPage: View {
             switch reading {
             case .loading: Section { InlineDiffLoading().listRowInsets(EdgeInsets()) }
             case .failed(let message):
-                Section { InlineDiffError(message: message) { attempt += 1 }.listRowInsets(EdgeInsets()) }
+                Section { DiffLoadFailed(reason: message) { attempt += 1 }.listRowInsets(EdgeInsets()) }
             case .whole:
                 Section {
                     InlineNote(icon: "doc.plaintext", text: "This file only goes in whole.").listRowInsets(EdgeInsets())

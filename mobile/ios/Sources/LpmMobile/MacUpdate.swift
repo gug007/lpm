@@ -118,11 +118,11 @@ extension ScheduledUpdate {
     }
 }
 
-/// The update lpm on the Mac came back from, told for ten minutes after.
-struct LandedUpdate: Equatable {
+/// The update lpm on the Mac came back from.
+struct LandedUpdate: Codable, Equatable {
     /// What the restart did to the work running then, when lpm installed the
     /// update itself.
-    struct Outcome: Equatable {
+    struct Outcome: Codable, Equatable {
         var kept = 0
         var stopped = 0
         var ended = 0

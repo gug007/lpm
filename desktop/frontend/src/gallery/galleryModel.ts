@@ -107,13 +107,15 @@ export function ofKind(items: GalleryItem[], kind: GalleryKindFilter): GalleryIt
   return kind === "all" ? items : items.filter((i) => i.kind === kind);
 }
 
-// Search reads prompts, titles, file names and the project's name as shown.
+// Search reads prompts, titles, file names and the project's name as shown, for
+// every word asked, in any order and wherever each one is.
 export function matchesGallery(item: GalleryItem, query: string, projectName: (name: string) => string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [item.prompt, item.title, basename(item.path), item.project ? projectName(item.project) : ""].some((field) =>
-    field.toLowerCase().includes(q),
-  );
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = [item.prompt, item.title, basename(item.path), item.project ? projectName(item.project) : ""]
+    .join("\n")
+    .toLowerCase();
+  return words.every((word) => text.includes(word));
 }
 
 export function kindCounts(items: GalleryItem[]): Record<GalleryKindFilter, number> {
@@ -177,3 +179,7 @@ const FRESH_SECS = 180;
 export function freshItems(known: ReadonlySet<string>, items: GalleryItem[], now: number): GalleryItem[] {
   return newestFirst(items.filter((i) => !known.has(i.path) && now - i.at <= FRESH_SECS));
 }
+
+/** What moving it to the Trash takes along, for a tooltip. */
+export const trashHint = (item: GalleryItem) =>
+  item.kind === "video" ? "Moves the video’s folder, with its captions and chapters" : undefined;

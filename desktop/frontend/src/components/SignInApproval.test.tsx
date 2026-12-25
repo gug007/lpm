@@ -7,13 +7,19 @@ import { THIS_COMPUTER, type SignInLogin, type SignInRequest } from "../signin";
 const mocks = vi.hoisted(() => ({
   requests: [] as SignInRequest[],
   answer: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  changed: () => {},
 }));
 
 vi.mock("../../bridge/commands", () => ({
   SignInRequests: vi.fn(() => Promise.resolve(mocks.requests)),
   SignInAnswer: mocks.answer,
 }));
-vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
+vi.mock("../../bridge/runtime", () => ({
+  EventsOn: (_event: string, changed: () => void) => {
+    mocks.changed = changed;
+    return () => {};
+  },
+}));
 
 import { SignInApproval } from "./SignInApproval";
 
@@ -23,11 +29,14 @@ const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
   project: "storefront",
   site: "console.acme.dev",
   url: "https://console.acme.dev",
+  address: "console.acme.dev",
   reason: "Publish the 2.4 release notes",
   browser: "lpm",
   stage: "asking",
   login: null,
   note: "",
+  refusedCodes: 0,
+  canCancel: false,
   machine: "",
   signInThere: false,
   ...over,
@@ -81,11 +90,24 @@ function button(label: string): HTMLButtonElement | undefined {
   );
 }
 
+const codeField = () =>
+  document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')!;
+
+async function type(code: string) {
+  await act(async () => {
+    const input = codeField();
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    set.call(input, code);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 async function show(req: SignInRequest) {
   mocks.requests = [req];
   await act(async () => {
     root.render(<SignInApproval />);
   });
+  await act(async () => mocks.changed());
 }
 
 describe("SignInApproval", () => {
@@ -182,7 +204,58 @@ describe("SignInApproval", () => {
     expect(answered()).toEqual(["s1", "self"]);
   });
 
-  it("shows lpm typing the login in, with nothing to press", async () => {
+  it("shows the page the agent means to open beside its reason", async () => {
+    const address = "github.com/acme/saas-app/settings/secrets/actions";
+    await show(request({ site: "github.com", address }));
+    expect(document.querySelector("figure")?.textContent).toBe(
+      `“Publish the 2.4 release notes”— Codex, to open ${address}`,
+    );
+    await show(request({ site: "github.com", address, reason: "" }));
+    expect(document.querySelector("figure")?.textContent).toBe(`To open ${address}`);
+    await show(request({ site: "github.com", address: "github.com", reason: "" }));
+    expect(document.querySelector("figure")).toBeNull();
+  });
+
+  it("stops lpm typing the login in while it still can", async () => {
+    await show(request({ stage: "filling", canCancel: true, login: login() }));
+    await act(async () => button("Cancel")?.click());
+    expect(mocks.answer, "the second click of a double-click on Allow").not.toHaveBeenCalled();
+    await act(() => new Promise((done) => setTimeout(done, 550)));
+    await act(async () => button("Cancel")?.click());
+    expect(answered()).toEqual(["s1", "cancel"]);
+  });
+
+  it("asks for the newest code once the site refused one, in an empty field", async () => {
+    const note = "console.acme.dev didn’t take that code. Type the newest one to try again.";
+    await show(request({ stage: "code", login: login({ code: "ask" }) }));
+    await type("111111");
+    await show(request({ stage: "code", refusedCodes: 1, note, login: login({ code: "ask" }) }));
+    expect(document.body.textContent).toContain(note);
+    const input = codeField();
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent).toBe(note);
+    expect(button("I’ll sign in myself")).toBeDefined();
+    expect(button("Cancel")).toBeDefined();
+  });
+
+  it("names the provider that asks for the code", async () => {
+    await show(request({ stage: "code", login: login({ code: "ask", via: "github.com" }) }));
+    expect(document.body.textContent).toContain("github.com asks for a sign-in code");
+    expect(document.body.textContent).toContain("Type the code github.com sent you.");
+  });
+
+  it("brings the browser back while the person signs in, saying why when it can't", async () => {
+    await show(request({ stage: "signingIn", note: "lpm couldn't show the browser: no Chrome found." }));
+    expect(document.body.textContent).toContain("no Chrome found.");
+    await act(async () => button("Show browser")?.click());
+    expect(answered()).toEqual(["s1", "show"]);
+    await show(request({ stage: "signingIn", machine: "Studio", signInThere: true }));
+    expect(button("Show browser")).toBeUndefined();
+  });
+
+  it("shows lpm typing the login in, with nothing to press once it's too late", async () => {
     await show(request({ stage: "filling", login: login() }));
     expect(track()).toEqual(["Asked", "[lpm types it in]", "Signed in"]);
     expect(document.body.textContent).toContain(
@@ -201,17 +274,7 @@ describe("SignInApproval", () => {
       "console.acme.dev asks for a sign-in code",
     );
     expect(button("Continue")?.disabled).toBe(true);
-    const input = document.querySelector<HTMLInputElement>(
-      'input[autocomplete="one-time-code"]',
-    )!;
-    await act(async () => {
-      const set = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )!.set!;
-      set.call(input, " 482913 ");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await type(" 482913 ");
     await act(async () => button("Continue")?.click());
     expect(answered()).toEqual(["s1", "code", undefined, "482913"]);
   });

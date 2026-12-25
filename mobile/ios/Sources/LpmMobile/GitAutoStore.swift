@@ -139,6 +139,8 @@ final class GitAutoStore {
     // Projects whose run sheet is on screen; a run that fails while its sheet is
     // closed surfaces through the project screen's git alert instead.
     @ObservationIgnored private var presented: Set<String> = []
+    // The base each switch asked for: a failure's reply doesn't name it.
+    @ObservationIgnored private var askedBase: [String: String] = [:]
     @ObservationIgnored private let timeout = GenerationTimeout<String>()
 
     func isRunning(_ project: String) -> Bool { runs[project]?.running ?? false }
@@ -249,6 +251,7 @@ final class GitAutoStore {
         guard !base.isEmpty, !switching.contains(project) else { return }
         switching.insert(project)
         switchError[project] = nil
+        askedBase[project] = base
         client?.gitAutoSwitchBase(project: project, base: base)
         timeout.arm("switch\u{0}" + project, seconds: 120) { [weak self] in
             guard let self, self.switching.remove(project) != nil else { return }
@@ -260,14 +263,14 @@ final class GitAutoStore {
         timeout.cancel("switch\u{0}" + project)
         switching.remove(project)
         if let error {
-            switchError[project] = error
+            switchError[project] = "Switch to \(askedBase[project] ?? base): \(error)"
             return
         }
         if let pullError {
             model?.git.opError[project] = GitOpError(title: "Pull failed",
-                                                     message: "Switched to \(base), but the pull failed: \(pullError)")
+                                                     message: "Switched to \(base), but pull failed: \(pullError)")
         } else {
-            Haptics.success()
+            model?.git.announce(project, "Switched to \(base) and pulled the latest changes")
         }
         switchedTick[project, default: 0] += 1
         model?.git.load(project)

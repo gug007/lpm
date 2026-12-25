@@ -110,6 +110,7 @@ internal fun TalkAskView(
             ) {
                 if (dictation.stripShown) {
                     DictationCancelButton(
+                        state = dictation.state,
                         active = dictation.active,
                         color = colors.secondaryLabel,
                         onClick = dictation.cancel

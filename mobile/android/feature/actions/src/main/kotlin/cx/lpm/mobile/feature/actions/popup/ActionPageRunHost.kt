@@ -1,14 +1,10 @@
 package cx.lpm.mobile.feature.actions.popup
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.FilePreviewKey
-import cx.lpm.mobile.feature.actions.R
+import cx.lpm.mobile.core.ui.RunConfirmAlert
 import cx.lpm.mobile.feature.actions.run.ActionInputsSheet
 import cx.lpm.mobile.feature.actions.run.BackgroundRunSheet
 
@@ -35,13 +31,11 @@ internal fun ActionPageRunHost(
             initial = step.initial
         )
 
-        is PageRunStep.Confirm -> LpmAlert(
-            title = stringResource(R.string.actions_run_confirm, step.action.label),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.actions_run), onClick = onConfirm),
-                AlertButton(stringResource(R.string.cancel), AlertRole.Cancel)
-            ),
-            onDismissRequest = { onDismiss(step) }
+        is PageRunStep.Confirm -> RunConfirmAlert(
+            action = step.action,
+            values = step.values,
+            onRun = onConfirm,
+            onDismiss = { onDismiss(step) }
         )
 
         is PageRunStep.Background -> BackgroundRunSheet(

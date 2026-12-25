@@ -51,7 +51,7 @@ struct NewTabSheet: View {
                 if let bareAgent, !bareAgent.models.isEmpty || !modes.isEmpty {
                     modelSection(bareAgent)
                 }
-                if let option {
+                if let option, option.takesTask {
                     Section {
                         TextField("Task for \(option.label) (optional)", text: $prompt, axis: .vertical)
                             .lineLimit(2...6)
@@ -174,7 +174,9 @@ struct NewTabSheet: View {
         if !gauntlet.begin(action) { run(inputValues: [:]) }
     }
 
-    private var task: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var task: String {
+        option?.takesTask == true ? prompt.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
 
     private func launch(_ launch: AgentLaunch) {
         Haptics.tap()

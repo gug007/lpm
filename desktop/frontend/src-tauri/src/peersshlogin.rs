@@ -3,6 +3,7 @@
 //! which leaves lpm's key there for every connection after.
 use crate::peerssh::{ssh_capture, ssh_capture_with, ssh_command_with};
 use crate::peersshexplain::{self as explain, SshFailure};
+use crate::peersshidentity::SshError;
 use crate::peersshsetup::{Answers, Flow, Need};
 use crate::peertunnel::SshTarget;
 use std::time::Duration;
@@ -18,7 +19,7 @@ const TRUST_NEW: &str = "StrictHostKeyChecking=accept-new";
 pub(crate) fn reach(
     target: &SshTarget,
     answers: &Answers,
-) -> Result<Flow<(SshTarget, bool)>, String> {
+) -> Result<Flow<(SshTarget, bool)>, SshError> {
     let trust: &[&str] = if answers.trust_host {
         &[TRUST_NEW]
     } else {
@@ -47,8 +48,10 @@ pub(crate) fn reach(
         SshFailure::Refused { password: true } if answers.password.is_empty() => {
             Ok(Flow::Ask(Need::Password { retry: false }))
         }
-        SshFailure::Refused { password: true } => sign_in_with_password(target, answers, trust),
-        failure => Err(explain::plain_words(target, &failure, &raw)),
+        SshFailure::Refused { password: true } => {
+            Ok(sign_in_with_password(target, answers, trust)?)
+        }
+        failure => Err(SshError::explained(target, &failure, &raw)),
     }
 }
 

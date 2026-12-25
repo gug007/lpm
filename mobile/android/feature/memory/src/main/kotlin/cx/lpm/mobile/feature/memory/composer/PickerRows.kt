@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
+import cx.lpm.mobile.feature.memory.search.MemoryFoundLine
 
 /**
  * "Remember this conversation": the brain, the title and what the agent will do. A
@@ -77,7 +78,8 @@ internal fun PickerSessionRow(
     onPick: () -> Unit,
     onPreview: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    query: String = ""
 ) {
     val colors = LpmTheme.colors
     val secondary = colors.tint.copy(alpha = SECONDARY_ALPHA)
@@ -104,6 +106,7 @@ internal fun PickerSessionRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(text = row.updated, fontSize = 11.sp, lineHeight = 13.sp, color = secondary)
+                if (row.found.isNotEmpty()) MemoryFoundLine(row.found, query)
             }
             Spacer(Modifier.width(8.dp))
             Box(

@@ -1,9 +1,9 @@
 import { create } from "zustand";
-import { toast } from "../notifications/toast";
 import { PeerInvoke } from "../../bridge/commands";
 import { readHostClaude, translatePool, type MachineClaudeAccounts } from "../peer/hostClaude";
 import { subscribeEveryPeer, watchConnectedPeers } from "../peer/route";
-import { announceSwitch, type ClaudePool, type Switched } from "./claudePool";
+import { acceptPools } from "./acceptPools";
+import { announceSwitch, putOff, type ClaudePool, type PoolView, type Switched } from "./claudePool";
 import { MACHINE } from "../machineWords";
 import { prefixName } from "../peer/markers";
 import { useAppStore } from "./app";
@@ -19,12 +19,12 @@ interface MachineClaudeStore {
   aliases: Record<string, string>;
   // The connected machines that are servers rather than desktops, by slug.
   servers: Record<string, boolean>;
-  // Per machine, pool key -> the suggestion ("current>pick") put off here.
+  // Per machine, pool key -> the suggestion (putOff) put off here.
   dismissed: Record<string, Record<string, string>>;
   load: (slug: string) => Promise<MachineClaudeAccounts>;
   setPool: (slug: string, pool: ClaudePool | null) => void;
-  accept: (slug: string, key: string) => Promise<void>;
-  dismiss: (slug: string, key: string) => void;
+  accept: (slug: string, views: PoolView[], to: string) => Promise<void>;
+  dismiss: (slug: string, views: PoolView[]) => void;
 }
 
 // A re-read keeps each part that didn't change, so views keyed on it don't
@@ -60,21 +60,21 @@ export const useMachineClaudeStore = create<MachineClaudeStore>((set, get) => ({
       return machine ? { machines: { ...s.machines, [slug]: { ...machine, pool } } } : {};
     }),
 
-  accept: async (slug, key) => {
-    try {
-      get().setPool(slug, translatePool(slug, await PeerInvoke(slug, "accept_claude_pool_pick", { key })));
-    } catch (err) {
-      toast.error(String(err));
-    }
-  },
+  accept: (slug, views, to) =>
+    acceptPools(
+      views,
+      to,
+      async (key) => {
+        const pool = translatePool(slug, await PeerInvoke(slug, "accept_claude_pool_pick", { key }));
+        get().setPool(slug, pool);
+        return pool;
+      },
+      { machine: get().aliases[slug] ?? MACHINE.anotherMachine, accounts: get().machines[slug]?.accounts },
+    ),
 
-  dismiss: (slug, key) => {
-    const view = get().machines[slug]?.pool?.pools.find((p) => p.key === key);
-    if (!view?.pick || !view.current) return;
+  dismiss: (slug, views) => {
     const dismissed = get().dismissed;
-    set({
-      dismissed: { ...dismissed, [slug]: { ...dismissed[slug], [key]: `${view.current}>${view.pick.id}` } },
-    });
+    set({ dismissed: { ...dismissed, [slug]: { ...dismissed[slug], ...putOff(views) } } });
   },
 }));
 

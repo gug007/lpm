@@ -7,6 +7,8 @@ import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
 import cx.lpm.mobile.core.model.MentionPlace
 import cx.lpm.mobile.core.model.SlashCommand
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -153,7 +155,27 @@ class InboundComposerTest {
             Inbound.HistoryToggleFavorite("m-1", false, "Couldn't update favorite."),
             Inbound.parse("""{ "t": "historyToggleFavorite", "id": "m-1" }""")
         )
-        for (t in listOf("historySetFolder", "historyDelete", "historyDeleteFolder")) {
+        assertEquals(
+            Inbound.HistoryDeleted(buildJsonObject { put("id", "m-1") }, null),
+            Inbound.parse("""{ "t": "historyDelete", "ok": true, "deleted": { "id": "m-1" } }""")
+        )
+        assertEquals(
+            Inbound.HistoryDeleted(null, null),
+            Inbound.parse("""{ "t": "historyDelete", "ok": true, "deleted": null }""")
+        )
+        assertEquals(
+            Inbound.HistoryDeleted(null, "The history couldn't be read."),
+            Inbound.parse("""{ "t": "historyDelete", "ok": false }""")
+        )
+        assertEquals(
+            Inbound.HistoryRestored(null),
+            Inbound.parse("""{ "t": "historyRestore", "ok": true }""")
+        )
+        assertEquals(
+            Inbound.HistoryRestored("Full"),
+            Inbound.parse("""{ "t": "historyRestore", "ok": false, "error": "Full" }""")
+        )
+        for (t in listOf("historySetFolder", "historyDeleteFolder")) {
             assertEquals(
                 Inbound.HistoryMutated(true, null),
                 Inbound.parse("""{ "t": "$t", "ok": true }""")

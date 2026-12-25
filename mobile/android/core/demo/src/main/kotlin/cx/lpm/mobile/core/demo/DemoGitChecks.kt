@@ -61,7 +61,8 @@ internal fun DemoServer.registerGitChecksHandlers() {
             "deleteBranch" to (o.bool("deleteBranch") ?: false),
             "bypass" to (o.bool("bypass") ?: false),
             "state" to "waiting",
-            "deletedBranch" to false
+            "deletedBranch" to false,
+            "base" to "main"
         )
         world.ciMergeWatch[project] = watch
         push(mapOf("t" to "gitMergePrWhenReady", "project" to project, "ok" to true))
@@ -256,6 +257,7 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
                     "state" to (if (testState == "pass") "CLEAN" else "UNSTABLE"),
                     "review" to "APPROVED",
                     "head" to "4b8e2f1c9d0a7e3b5f6c8d2a1e0b9c7f3d5a6e84",
+                    "base" to "main",
                     "methods" to listOf("merge", "squash", "rebase"),
                     "deletesBranch" to false
                 )

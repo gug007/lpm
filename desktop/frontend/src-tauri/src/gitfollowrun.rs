@@ -13,7 +13,6 @@ use crate::sys::MACHINE;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::time::Duration;
-use tauri::Emitter;
 
 const STATE_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -46,6 +45,8 @@ pub(crate) fn land(
     on_transfer();
     match transfer(app, hub, follow) {
         Ok(()) => Outcome::Synced,
+        // Paused while it ran, which its record already says.
+        Err(e) if crate::gitbring::was_cancelled(&e) => Outcome::Retry,
         Err(e) => classify(follow, e),
     }
 }
@@ -168,18 +169,11 @@ fn transfer(app: &AppHandle, hub: &PeerClientHub, follow: &Follow) -> Result<(),
             previous_head: follow.last_head.clone(),
         }),
     };
-    let id = uuid::Uuid::new_v4().to_string();
-    let done = crate::gitbringrun::run(app, hub, &req, &id, &root)?;
-    record_landed(follow, &root, &done);
-    // A mirror's local contents are replaced without asking, so the one thing the
-    // user must not have to discover for themselves is where they went.
-    if let Some(anchor) = &done.replaced {
-        let _ = app.emit(
-            "follow-replaced",
-            json!({ "project": follow.project, "ref": anchor }),
-        );
-    }
-    Ok(())
+    let run = crate::gitbring::Transfer::begin(&follow.project);
+    crate::gitbringrun::run(app, hub, &req, &run.id, &root, |done| {
+        record_landed(follow, &root, done)
+    })
+    .map(|_| ())
 }
 
 /// What landed becomes the baseline for the next cycle. The tree is read back from
@@ -199,7 +193,6 @@ fn record_landed(follow: &Follow, root: &str, done: &crate::gitbring::Done) {
         f.last_branch = branch;
         f.files = files;
         f.last_synced_at = crate::status::now_millis();
-        f.clear_pause();
         f.last_error = None;
     });
 }
@@ -232,7 +225,7 @@ pub(crate) fn classify(follow: &Follow, error: String) -> Outcome {
 /// refusal from the landing — a branch carrying the user's commits, an ignored file
 /// in the way — will refuse identically until they act, so it pauses instead of
 /// retrying every few seconds.
-fn is_transient(error: &str) -> bool {
+pub(crate) fn is_transient(error: &str) -> bool {
     const RETRYABLE: [&str; 4] = [
         "that transfer expired",
         "damaged transfer",

@@ -35,7 +35,7 @@ tags: [demo, projects, terminal]
 - takeScreenshot: 2-waiting
 - tapOn: "Let In"
 - extendedWaitUntil:
-    visible: "From a browser · Watching"
+    visible: "Watching · browser"
     timeout: 5000
 - tapOn: "Watch and Type"
 - extendedWaitUntil:

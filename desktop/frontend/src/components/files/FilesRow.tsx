@@ -1,11 +1,12 @@
 import { memo } from "react";
 import { useStore } from "zustand";
+import { enterHint } from "../../shortcutHints";
 import { CheckboxBox, type CheckState } from "../ChangedFilesTree";
 import { CheckIcon, UndoIcon } from "../icons";
 import { BASE_LEFT_PX, DirtyDot, INDENT_PX, TreeChevron } from "../treeRow";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { IGNORED_TEXT, decorationOf } from "./gitDecorations";
-import type { TreeCursorStore } from "./treeCursor";
+import { opensOnEnter, type TreeCursorStore } from "./treeCursor";
 import type { Item } from "./treeModel";
 
 // The tree virtualizes on this height, so every row is pinned to it: sized by
@@ -62,6 +63,7 @@ export const FilesRow = memo(function FilesRow({
   const selected = useStore(cursorStore, (s) => s.selectedPath === item.path);
   // The keyboard cursor sits here and the list has focus.
   const cursor = useStore(cursorStore, (s) => s.listFocused && s.cursorPath === item.path);
+  const enterRowId = useStore(cursorStore, (s) => (opensOnEnter(s, item.path) ? s.enterRowId : undefined));
   const decoration = status ? decorationOf(status) : null;
   const nameClass = error
     ? "text-[var(--accent-red-text)]"
@@ -74,6 +76,7 @@ export const FilesRow = memo(function FilesRow({
           : "text-[var(--text-secondary)]";
   return (
     <div
+      id={enterRowId}
       role="treeitem"
       aria-level={depth + 1}
       aria-selected={selected}
@@ -86,14 +89,14 @@ export const FilesRow = memo(function FilesRow({
       }}
       style={{ height: FILES_ROW_PX, paddingLeft: `${depth * INDENT_PX + BASE_LEFT_PX}px` }}
       className={`group flex cursor-pointer select-none items-center gap-1.5 pr-2.5 transition-colors ${
-        selected ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)]"
+        selected ? "bg-[var(--bg-active)]" : enterRowId ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]"
       } ${cursor ? "ring-1 ring-inset ring-[var(--accent-cyan)]/50" : ""} ${
         check === "none" ? "opacity-50" : ""
       }`}
     >
       {check && onCheck && (
         <label
-          className="flex shrink-0 cursor-pointer items-center"
+          className="relative flex shrink-0 cursor-pointer items-center"
           onClick={(e) => e.stopPropagation()}
         >
           <CheckboxBox state={check} />
@@ -135,6 +138,9 @@ export const FilesRow = memo(function FilesRow({
         >
           <UndoIcon />
         </button>
+      )}
+      {enterRowId && (
+        <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{enterHint()} Open</span>
       )}
       {viewed && (
         <span

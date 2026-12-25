@@ -26,8 +26,12 @@ final class AppModel {
     /// This Mac and the computers paired with it: what the editor offers to run
     /// an automation on.
     var automationMachines: [AutomationMachine] = []
+    /// The agent an automation that names none runs with there; nil from an older Mac.
+    var automationDefaultAgent: String?
     var automationsLoaded = false
     var automationHistory: [String: [AutomationHistoryEntry]] = [:]
+    /// How many times each history was read, so a page can tell one read since a run ended.
+    var automationHistoryReads: [String: Int] = [:]
     var automationHistoryLoading: Set<String> = []
     var automationLiveOutput: [String: AutomationLiveOutput] = [:]
     var automationPending: Set<String> = []
@@ -110,6 +114,7 @@ final class AppModel {
     var statsDays = 30
     var statsMachine = "all"
     var statsMachines: [UsageMachine] = []
+    private(set) var earlierUsage = EarlierUsage()
     @ObservationIgnored private var statsActive = false
     // The stats scan replies asynchronously and can arrive out of order (the Mac
     // scans history files off the socket), so a generation-guarded timeout keeps a
@@ -195,22 +200,26 @@ final class AppModel {
     var backgroundRunErrors: [String: String] = [:]
 
     // Rich history screen (historyQuery). The reply carries no echo of its params,
-    // so a per-request generation queue (below) records whether each reply should
-    // replace (first page) or append (next page), and drops superseded replies.
+    // so a per-request generation queue (below) records what each reply is for, and
+    // drops superseded ones.
     var historyItems: [HistoryItem] = []
     var historyHasMore = false
     var historyLoading = false
     var historyLoadingMore = false
     var historyFolders: [HistoryFolder] = []
-    @ObservationIgnored private var historyQueryParams: (project: String?, search: String?, favoritesOnly: Bool, folder: String?)
-        = (nil, nil, false, nil)
+    // What a search that found nothing in its project matches in every one.
+    var historyElsewhere: HistoryElsewhere?
+    let historyDeletes = HistoryDeletes()
+    @ObservationIgnored private(set) var historyQuery = HistoryQuery()
+    // A reply replaces the list, adds to it, or counts matches in the other projects.
+    private enum HistoryPage { case first, next, elsewhere }
     // Each request bumps the generation; replies (delivered in request order over
     // the connection) are matched FIFO, and only the latest generation's reply may
     // replace/append — a stale reply from a superseded filter/search is dropped.
     @ObservationIgnored private var historyReqGen = 0
-    @ObservationIgnored private var historyPending: [(gen: Int, paging: Bool)] = []
+    @ObservationIgnored private var historyPending: [(gen: Int, page: HistoryPage)] = []
     // Whether the history screen is open, so a reconnect re-issues its query fresh.
-    @ObservationIgnored private var historyActive = false
+    @ObservationIgnored private(set) var historyActive = false
     // Tracks whether the link was live, so a transition AWAY from ready is detected
     // as a socket teardown (a transient background→foreground drop goes
     // .connecting → .ready without ever passing through .failed).
@@ -338,6 +347,11 @@ final class AppModel {
     var copyScripts: [String: CopyScripts] = [:]
     // Live progress of an in-flight duplicate batch (nil when idle).
     var duplicateProgress: DuplicateProgress?
+    // Copies the Mac hasn't answered about, by reqId; the ones it stopped making,
+    // to tell once; and the request the Duplicate sheet opens again with.
+    @ObservationIgnored var copiesAsked: [String: CopiesRequest] = [:]
+    var copiesStopped: CopiesStopped?
+    var copiesAgain: CopiesRequest?
     // A non-fatal notice to show once (e.g. copies made but a run task needs the
     // Mac app open). Distinct from actionError, which is a hard failure.
     var notice: String?
@@ -376,11 +390,11 @@ final class AppModel {
     // A tab closed on this phone that can still be undone: hidden here, not yet
     // closed on the Mac. One at a time; the next close sends this one on.
     var pendingTabClose: PendingTabClose?
-    @ObservationIgnored var pendingTabCloseWork: DispatchWorkItem?
+    @ObservationIgnored let tabCloseWindow = UndoWindow()
     // Agents archived on this phone that can still be undone: hidden here, not
     // yet archived on the Mac.
     var pendingAgentArchive: PendingAgentArchive?
-    @ObservationIgnored var pendingAgentArchiveWork: DispatchWorkItem?
+    @ObservationIgnored let agentArchiveWindow = UndoWindow()
 
     // Terminal streams go straight to the newest screen showing that terminal; the
     // emulator holds the buffer, not this model. Seed and live output are kept
@@ -476,10 +490,14 @@ final class AppModel {
     var queued = QueuedPromptsStore()
     // The Mac's copies whose pull request has merged (`model.mergedCopies`).
     var mergedCopies = MergedCopiesStore()
+    // The copies this device asked to remove, with what each was made from.
+    private(set) var removedHere: [String: String] = [:]
     // Site icons for the About links on project rows.
     var linkIcons = LinkIconStore()
     // The other machines saved here, while the list shows them all.
     let machineFeeds = PairedMachineFeeds()
+    // What this phone last saw on the computers that are away.
+    let awayComputers = AwayComputers()
 
     // Adds the live Mac's own servers and Macs to this phone.
     let machineImporter = MachineImporter()
@@ -510,7 +528,7 @@ final class AppModel {
     /// Whether Claude handed the prompt back, for each stop sent from a chat, and the
     /// tabs told to stop a moment ago.
     @ObservationIgnored let stops = MacRequests<Bool>(timeout: .seconds(5))
-    @ObservationIgnored var stopping: Set<String> = []
+    var stopping: Set<String> = []
     let chatCommands = ChatCommands()
     let undoTurns = UndoTurnStore()
     @ObservationIgnored let liveActivities = LiveActivityController()
@@ -583,6 +601,7 @@ final class AppModel {
         agentLaunch.model = self
         projectFiles.model = self
         gitHistory.model = self
+        historyDeletes.model = self
         gitChecks.model = self
         gitExtras.model = self
         envSecrets.model = self
@@ -603,6 +622,7 @@ final class AppModel {
                                 platform: platform)
         }
         pushRegistrar.onCount = { [weak self] localId, count in self?.noteIconCount(count, of: localId) }
+        machineFeeds.awayComputers = awayComputers
         machineImporter.requestMachines = { [weak self] in
             guard let self, case .ready = self.connection else { return }
             self.client?.requestMachines()
@@ -995,11 +1015,13 @@ final class AppModel {
     /// The app came on screen or went away; the Mac sends agent notifications only
     /// while it's away. Carried over to every new connection in `wire`.
     func setInForeground(_ active: Bool) {
-        // iOS may end the app any time after it leaves the screen, so a close
-        // or an archive still waiting on its undo goes now.
+        // iOS may end the app any time after it leaves the screen, so a close,
+        // an archive or a delete still waiting on its undo goes now.
         if !active {
             finishPendingTabClose()
             finishPendingAgentArchive()
+            todos.finishRemoving()
+            notes.finishDeleting()
         }
         let returning = active && !inForeground
         inForeground = active
@@ -1134,6 +1156,8 @@ final class AppModel {
         // Tear down while still in Demo Mode: the disconnect's bookkeeping persists
         // the active Mac, and only `demoMode` keeps the demo Mac off disk.
         resetSessionState()
+        (activeRecord?.draftsId).map(NoteDraftStore.shared.forget)
+        awayComputers.forget { $0.hasPrefix(DemoServer.serverId + "/") }
         demoMode = false
         (macs, activeMacId, savedMacs) = ([], nil, .unread)
         guard readMacs() else { return }
@@ -1250,11 +1274,16 @@ final class AppModel {
         let wasActive = activeMacId.map(gone.contains) ?? false
         let next = wasActive ? macs.first { !gone.contains($0.localId) } : nil
         if wasActive { resetSessionState() }
+        let sources = macs.filter { gone.contains($0.localId) && $0.via == nil }.compactMap(\.serverId)
+        awayComputers.forget { key in
+            gone.contains { key == $0.uuidString } || sources.contains { key.hasPrefix($0 + "/") }
+        }
         for removed in gone {
             Keychain.delete(for: removed)
             PushRegistrar.forget(removed)
             outbox.forget(removed)
             MergedCopiesStore.forget(removed)
+            macs.first { $0.localId == removed }.map { NoteDraftStore.shared.forget($0.draftsId) }
             link.snapshots.remove(removed)
             link.agentTabs.remove(removed)
             link.reach[removed] = nil
@@ -1436,6 +1465,8 @@ final class AppModel {
     func resetSessionState() {
         finishPendingTabClose()
         finishPendingAgentArchive()
+        todos.finishRemoving()
+        notes.finishDeleting()
         endVisit()
         computerDictation?.macLeft()
         client?.disconnect()
@@ -1455,6 +1486,8 @@ final class AppModel {
         pendingRepairMacId = nil
 
         connection = .idle
+        copiesAsked = [:]
+        copiesAgain = nil
         projects = []
         projectsLoaded = false
         terminals = [:]
@@ -1464,6 +1497,7 @@ final class AppModel {
         history = [:]
         automations = []
         automationMachines = []
+        automationDefaultAgent = nil
         automationsLoaded = false
         automationHistory = [:]
         automationHistoryLoading = []
@@ -1507,6 +1541,7 @@ final class AppModel {
         statsDays = 30
         statsMachine = "all"
         statsMachines = []
+        earlierUsage = EarlierUsage()
         statsActive = false
         composerActions = []
         actionVariantCounts = [:]
@@ -1522,6 +1557,8 @@ final class AppModel {
         historyLoading = false
         historyLoadingMore = false
         historyFolders = []
+        historyElsewhere = nil
+        historyDeletes.forget()
         historyReqGen = 0
         historyPending = []
         historyActive = false
@@ -1629,6 +1666,7 @@ final class AppModel {
         queued.model = self
         mergedCopies = MergedCopiesStore()
         mergedCopies.model = self
+        removedHere = [:]
         linkIcons = LinkIconStore()
         linkIcons.model = self
         copyScripts = [:]
@@ -1928,16 +1966,15 @@ final class AppModel {
             if self?.pendingRun[name] == desired { self?.pendingRun[name] = nil }
         }
     }
-    /// Clone a project (folder + config) with the chosen duplicate options. Each
-    /// new copy streams in via the projects-changed push; a failure surfaces in
-    /// actionError.
-    func duplicateProject(_ p: Project, options: DuplicateOptions) {
-        duplicateProgress = DuplicateProgress(source: p.label, done: 0, total: options.count)
-        client?.duplicateProject(p.name, options: options)
-    }
     /// Remove a project — offered only for duplicates, whose folder is deleted from
     /// disk. The list refreshes off the projects-changed push.
-    func removeProject(_ p: Project) { client?.removeProject(p.name) }
+    func noteRemoving(_ copies: [Project]) {
+        for copy in copies { removedHere[copy.name] = copy.parentName }
+    }
+    func removeProject(_ p: Project) {
+        noteRemoving([p])
+        client?.removeProject(p.name)
+    }
     /// Rename a project's display label (empty clears it, falling back to the id).
     /// The list refreshes off the projects-changed push; only a failure surfaces.
     func renameProject(_ p: Project, name: String) {
@@ -1990,10 +2027,29 @@ final class AppModel {
         client?.sidebarMoveProject(project: project.name, folder: name, folderId: nil)
     }
 
-    /// Start/stop one service. Mirrors markRunPending: the row spins until the
-    /// projects push confirms the desired state (or a timeout gives up).
+    /// Start/stop one service. A start waits, in a sheet, while a port it needs
+    /// is taken.
     func toggleService(_ project: String, service: String) {
-        let desired = !serviceRunning(project, service)
+        if serviceRunning(project, service) {
+            moveService(project, service, to: false)
+            return
+        }
+        whenConnected("Start \(service)", project: project) { [weak self] _ in
+            guard let self else { return }
+            guard let p = self.projects.first(where: { $0.name == project }) else {
+                self.launchService(project, service: service)
+                return
+            }
+            self.startCheck.begin(p, service: service)
+        }
+    }
+
+    /// Starts it as it is.
+    func launchService(_ project: String, service: String) { moveService(project, service, to: true) }
+
+    /// Mirrors markRunPending: the row spins until the projects push confirms the
+    /// desired state (or a timeout gives up).
+    private func moveService(_ project: String, _ service: String, to desired: Bool) {
         whenConnected("\(desired ? "Start" : "Stop") \(service)", project: project) { [weak self] c in
             // A wait for the Mac can outlast the list it was tapped on; the wire
             // verb toggles, so only send it while it still moves the right way.
@@ -2034,6 +2090,12 @@ final class AppModel {
     /// that ended.
     var canRestartServices: Bool {
         client?.hostFeatures.contains(LpmClient.serviceRestartFeature) == true
+    }
+
+    /// What deleting a service does on this Mac.
+    func removal(of service: String, in project: Project) -> ServiceRemoval {
+        ServiceRemoval(service, in: project,
+                       macStops: client?.hostFeatures.contains(LpmClient.startCheckServiceFeature) == true)
     }
 
     private func markServicePending(_ project: String, _ service: String, desired: Bool) {
@@ -2099,6 +2161,7 @@ final class AppModel {
         if let machine, machine != statsMachine {
             // Another computer's numbers aren't a dimmed version of these ones.
             stats = nil
+            earlierUsage = EarlierUsage()
             statsMachine = machine
         }
         statsLoading = true
@@ -2124,7 +2187,15 @@ final class AppModel {
 
     /// The Stats screen closed: stop treating its query as live so a straggler
     /// reply (or reconnect) doesn't keep refetching in the background.
-    func statsScreenDidClose() { statsActive = false }
+    func statsScreenDidClose() {
+        statsActive = false
+        earlierUsage.stop()
+    }
+
+    private func requestEarlierStats(days: Int?) {
+        guard let days, statsActive else { return }
+        client?.requestStats(days: days, machine: statsMachine)
+    }
 
     func refreshAutomations() async {
         if case .ready = connection { client?.requestJobs() }
@@ -2143,20 +2214,21 @@ final class AppModel {
     }
 
     /// Run, stop and pause reach every folder the job runs in: a shared job is one
-    /// row on screen but keeps its state — and its runs — per project.
+    /// row on screen but keeps its state — and its runs — per project. A run doesn't
+    /// start where the last one's copy still waits, and a stop can be for one project.
     func runAutomation(_ job: AutomationJob) {
-        forEachAutomationTarget(job) { $0.runJob(project: $1, jobId: job.id) }
+        forEachAutomationTarget(job, in: job.openTargets) { $0.runJob(project: $1, jobId: job.id) }
     }
 
-    func stopAutomation(_ job: AutomationJob) {
-        forEachAutomationTarget(job) { $0.stopJob(project: $1, jobId: job.id) }
+    func stopAutomation(_ job: AutomationJob, in project: String? = nil) {
+        forEachAutomationTarget(job, in: project.map { [$0] }) { $0.stopJob(project: $1, jobId: job.id) }
     }
 
     /// Stops a Claude run and carries its conversation on in a terminal on the
     /// Mac, in the folder it was working in.
-    func takeOverAutomation(_ job: AutomationJob) {
-        automationPending.insert(automationKey(job.takeOverIn, job.id))
-        client?.takeOverJob(project: job.takeOverIn, jobId: job.id)
+    func takeOverAutomation(_ job: AutomationJob, in project: String) {
+        automationPending.insert(automationKey(project, job.id))
+        client?.takeOverJob(project: project, jobId: job.id)
     }
 
     func setAutomationEnabled(_ job: AutomationJob, enabled: Bool) {
@@ -2183,10 +2255,10 @@ final class AppModel {
 
     func markAllAutomationsSeen() { client?.markAllJobsSeen() }
 
-    private func forEachAutomationTarget(_ job: AutomationJob,
+    private func forEachAutomationTarget(_ job: AutomationJob, in targets: [String]? = nil,
                                          _ send: (LpmClient, String) -> Void) {
         guard let client else { return }
-        for target in job.runTargets {
+        for target in targets ?? job.runTargets {
             automationPending.insert(automationKey(target, job.id))
             send(client, target)
         }
@@ -2577,8 +2649,8 @@ final class AppModel {
     func loadSlash(_ id: String, project: String) { client?.requestSlash(id: id, project: project) }
     func loadMentions(_ project: String) { client?.requestMentions(project: project) }
     func loadHistory(_ project: String, q: String = "") { client?.requestHistory(project: project, q: q) }
-    func recordHistory(project: String, id: String, label: String, text: String) {
-        client?.recordHistory(project: project, id: id, label: label, text: text)
+    func recordHistory(project: String, id: String, label: String, text: String, draft: String? = nil) {
+        client?.recordHistory(project: project, id: id, label: label, text: text, draft: draft)
     }
 
     // MARK: composer parity
@@ -2671,15 +2743,35 @@ final class AppModel {
 
     // History screen (paged historyQuery).
 
-    func loadHistoryFirst(project: String?, search: String?, favoritesOnly: Bool, folder: String?) {
+    func loadHistoryFirst(_ query: HistoryQuery) {
         historyActive = true
         historyLoading = true
         historyLoadingMore = false
-        historyQueryParams = (project, search, favoritesOnly, folder)
+        historyElsewhere = nil
+        historyQuery = query
         historyReqGen += 1
-        historyPending.append((historyReqGen, false))
-        client?.requestHistoryQuery(project: project, search: search,
-                                    favoritesOnly: favoritesOnly, folder: folder, before: nil)
+        askHistory(.first, query)
+    }
+    func reloadHistory() { loadHistoryFirst(historyQuery) }
+    private func askHistory(_ page: HistoryPage, _ query: HistoryQuery, after last: HistoryItem? = nil) {
+        historyPending.append((historyReqGen, page))
+        client?.requestHistoryQuery(project: query.project, search: query.search,
+                                    favoritesOnly: query.favoritesOnly, folder: query.folder,
+                                    before: last.map { ($0.at, $0.seq, $0.machine) })
+    }
+    /// The project has nothing the search matches: the same search runs in every project,
+    /// for the count its way there shows.
+    private func searchElsewhere(after last: HistoryItem? = nil) {
+        guard historyQuery.project != nil, historyQuery.search?.isEmpty == false, historyElsewhere == nil,
+              !historyHasMore, historyQuery.shown(historyItems).isEmpty else { return }
+        var query = historyQuery
+        query.project = nil
+        askHistory(.elsewhere, query, after: last)
+    }
+    private func countElsewhere(_ items: [HistoryItem], hasMore: Bool) {
+        let count = historyQuery.shown(items).count
+        if count == 0, hasMore, let last = items.last { return searchElsewhere(after: last) }
+        historyElsewhere = HistoryElsewhere(search: historyQuery.search ?? "", count: count, more: hasMore)
     }
     /// The history screen closed: stop treating its query as live and clear any
     /// in-flight paging bookkeeping so a straggler reply can't spin it.
@@ -2688,6 +2780,7 @@ final class AppModel {
         historyPending = []
         historyLoading = false
         historyLoadingMore = false
+        historyDeletes.forget()
     }
 
     /// Shared "the socket was replaced" cleanup: fail every in-flight upload (so a
@@ -2743,34 +2836,24 @@ final class AppModel {
         undoTurns.failAll()
         historyPending = []
         historyLoadingMore = false
-        if historyActive {
-            let p = historyQueryParams
-            loadHistoryFirst(project: p.project, search: p.search,
-                             favoritesOnly: p.favoritesOnly, folder: p.folder)
-        } else {
-            historyLoading = false
-        }
+        if historyActive { reloadHistory() } else { historyLoading = false }
     }
     func loadHistoryMore() {
         guard historyHasMore, !historyLoading, !historyLoadingMore, let last = historyItems.last else { return }
         historyLoadingMore = true
         historyReqGen += 1
-        historyPending.append((historyReqGen, true))
-        let p = historyQueryParams
-        client?.requestHistoryQuery(project: p.project, search: p.search,
-                                    favoritesOnly: p.favoritesOnly, folder: p.folder,
-                                    before: (last.at, last.seq, last.machine))
+        askHistory(.next, historyQuery, after: last)
     }
     func loadHistoryFolders() { client?.requestHistoryFolders() }
-    func historySaveDraft(message: String, project: String?, id: String?, label: String?) {
-        client?.historySaveDraft(message: message, project: project, id: id, label: label, images: nil)
+    func historySaveDraft(message: String, project: String?, id: String?, label: String?, draft: String? = nil) {
+        client?.historySaveDraft(message: message, project: project, id: id, label: label, images: nil, draft: draft)
     }
     func historyToggleFavorite(_ id: String) {
         if let i = historyItems.firstIndex(where: { $0.id == id }) {
             let nowFavorite = !historyItems[i].favorite
             historyItems[i].favorite = nowFavorite
             // Unfavoriting while viewing the Favorites collection drops the row.
-            if historyQueryParams.favoritesOnly && !nowFavorite { historyItems.remove(at: i) }
+            if historyQuery.favoritesOnly && !nowFavorite { historyItems.remove(at: i) }
         }
         client?.historyToggleFavorite(id: id)
     }
@@ -2778,11 +2861,21 @@ final class AppModel {
         historyItems.removeAll { $0.id == id }
         client?.historyDelete(id: id)
     }
+    /// A deleted message back in its place in the list; false when the list on its way may
+    /// have been read without it.
+    func putBackHistory(_ item: HistoryItem) -> Bool {
+        guard !historyLoading, !historyLoadingMore else { return false }
+        guard !historyItems.contains(where: { $0.id == item.id }) else { return true }
+        let at = historyItems.firstIndex { ($0.at, $0.seq) < (item.at, item.seq) }
+        if at == nil, historyHasMore { return true }
+        historyItems.insert(item, at: at ?? historyItems.endIndex)
+        return true
+    }
     func historySetFolder(_ id: String, folder: String?) {
         if let i = historyItems.firstIndex(where: { $0.id == id }) {
             historyItems[i].folder = folder
             // Moving a message out of the folder being viewed drops the row.
-            if let viewing = historyQueryParams.folder, folder != viewing { historyItems.remove(at: i) }
+            if let viewing = historyQuery.folder, folder != viewing { historyItems.remove(at: i) }
         }
         client?.historySetFolder(id: id, folder: folder)
     }
@@ -2930,7 +3023,7 @@ final class AppModel {
         wireProjects(c)
         wireStats(c)
         wireWeeklyRecap(c)
-        c.onStartCheck = { [weak self] in self?.startCheck.apply(project: $0, profile: $1, items: $2) }
+        c.onStartCheck = { [weak self] in self?.startCheck.apply(project: $0, profile: $1, service: $2, items: $3) }
         c.onStartFix = { [weak self] in
             self?.startCheck.applyFix(project: $0, profile: $1, items: $2, open: $3, error: $4)
         }
@@ -3049,8 +3142,8 @@ final class AppModel {
                     self.requestPushRegistration()
                     self.syncPushRegistration()
                     self.sendLiveActivityTokenIfPossible()
-                    c.requestMachines()
                 }
+                if !self.isVisit { c.requestMachines() }
             }
         }
         c.onPaired = { [weak self] deviceId, token, serverId, serverName, hosts, platform in
@@ -3215,17 +3308,23 @@ final class AppModel {
                 // may land. A Mac that predates picking echoes no computer.
                 guard stats.days == self.statsDays,
                       stats.machine == nil || stats.machine == self.statsMachine
-                else { return }
+                else {
+                    self.requestEarlierStats(days: self.earlierUsage.received(stats))
+                    return
+                }
                 self.statsTimeout.cancel("stats")
                 self.stats = stats
                 self.statsMachines = stats.machines
                 self.statsError = nil
                 self.statsLoading = false
+                self.requestEarlierStats(days: self.earlierUsage.shown(stats))
             } else if self.statsLoading {
                 // A failure echoes no period; only a screen waiting on one claims it.
                 self.statsTimeout.cancel("stats")
                 self.statsLoading = false
                 self.statsError = error ?? "Couldn't load stats."
+            } else {
+                self.earlierUsage.stop()
             }
         }
     }
@@ -3273,19 +3372,21 @@ final class AppModel {
     }
 
     private func wireAutomations(_ c: LpmClient) {
-        c.onJobs = { [weak self] jobs, machines, error in
+        c.onJobs = { [weak self] jobs, machines, defaultAgent, error in
             guard let self else { return }
             self.automationsLoaded = true
             if let error { self.automationError = error }
             else {
                 self.automations = jobs
                 self.automationMachines = machines
+                self.automationDefaultAgent = defaultAgent
             }
         }
         c.onJobHistory = { [weak self] project, jobId, entries, error in
             guard let self else { return }
             let key = self.automationKey(project, jobId)
             self.automationHistoryLoading.remove(key)
+            self.automationHistoryReads[key, default: 0] += 1
             if error == nil { self.automationHistory[key] = entries }
             else { self.automationError = error }
         }
@@ -3394,15 +3495,7 @@ final class AppModel {
                 self.duplicateProgress = DuplicateProgress(source: name, done: done, total: total)
             }
         }
-        c.onDuplicateDone = { [weak self] error, warning in
-            guard let self else { return }
-            self.duplicateProgress = nil
-            if let error {
-                self.actionError = error
-            } else if let warning {
-                self.notice = warning
-            }
-        }
+        c.onDuplicateDone = { [weak self] in self?.copiesDone($0) }
         c.onStatus = { [weak self] proj, entries, seen in
             guard let self else { return }
             if let idx = self.projects.firstIndex(where: { $0.name == proj }) {
@@ -3500,6 +3593,9 @@ final class AppModel {
         }
         // The push names the owner folder, which for a duplicate is its original.
         c.onMemoryChanged = { [weak self] owner in self?.memory.changed(owner) }
+        c.onMemorySearch = { [weak self] project, query, hits, error in
+            self?.memory.search.apply(project, query: query, hits: hits, error: error)
+        }
     }
 
     private func wireNotes(_ c: LpmClient) {
@@ -3613,11 +3709,15 @@ final class AppModel {
             // from a superseded filter/search is dropped (its loading flags are
             // cleared by the newest reply, which arrives after it in order).
             guard req.gen == self.historyReqGen else { return }
-            if req.paging { self.historyItems.append(contentsOf: items) }
-            else { self.historyItems = items }
+            switch req.page {
+            case .first: self.historyItems = items
+            case .next: self.historyItems.append(contentsOf: items)
+            case .elsewhere: return self.countElsewhere(items, hasMore: hasMore)
+            }
             self.historyHasMore = hasMore
             self.historyLoading = false
             self.historyLoadingMore = false
+            self.searchElsewhere()
         }
         c.onHistorySaveDraft = { _ in }
         c.onHistoryToggleFavorite = { [weak self] id, favorite, error in
@@ -3627,6 +3727,16 @@ final class AppModel {
             }
         }
         c.onHistoryMutated = { [weak self] _, _ in self?.client?.requestHistoryFolders() }
+        c.onHistoryDeleted = { [weak self] message, error in
+            guard let self else { return }
+            self.client?.requestHistoryFolders()
+            self.historyDeletes.answered(message, error: error)
+            if self.historyActive, !self.historyLoading, !self.historyLoadingMore { self.searchElsewhere() }
+        }
+        c.onHistoryRestored = { [weak self] error in
+            self?.client?.requestHistoryFolders()
+            self?.historyDeletes.restored(error: error)
+        }
         c.onHistoryFolders = { [weak self] folders in self?.historyFolders = folders }
         c.onHistoryCreateFolder = { [weak self] folder, _ in
             guard let self, let folder else { return }
@@ -3641,8 +3751,8 @@ final class AppModel {
         // A visited machine's own machines are never added here.
         guard !isVisit else { return }
         c.onMachines = { [weak self, weak c] machines in
-            guard let self, let c, c === self.client, !self.demoMode,
-                  let source = self.activeRecord?.serverId else { return }
+            guard let self, let c, c === self.client, let source = self.activeRecord?.serverId else { return }
+            self.awayComputers.listed(machines, before: self.machineImporter.machines, source: source)
             self.machineImporter.update(machines, source: source, macs: self.macs)
         }
         c.onMachinePair = { [weak self, weak c] slug, offer, error in

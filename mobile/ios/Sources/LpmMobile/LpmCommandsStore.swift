@@ -12,6 +12,7 @@ final class LpmCommandsStore {
     /// Both lists per project, as the Mac last sent them.
     var lists: [String: LpmCommandLists] = [:]
     var loading: Set<String> = []
+    /// Why a project's lists couldn't be read, while none were.
     var loadError: [String: String] = [:]
     /// Bumped on every change push, so a `/` menu asks for its rows again.
     var revision = 0
@@ -48,15 +49,15 @@ final class LpmCommandsStore {
     func load(_ project: String) {
         guard !loading.contains(project) else { return }
         loading.insert(project)
+        loadError[project] = nil
         Task {
             defer { loading.remove(project) }
             do {
                 let reply = try await request { Wire.lpmCommands(project: project, reqId: $0) }
                 if let fresh = reply.lists { lists[project] = fresh }
-                loadError[project] = nil
                 loadUpdates(project)
             } catch {
-                if lists[project] == nil { loadError[project] = error.localizedDescription }
+                if lists[project] == nil { loadError[project] = SkillsUnread.reason(error) }
             }
         }
     }

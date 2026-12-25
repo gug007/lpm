@@ -18,6 +18,12 @@ data class GitFile(
 ) {
     val id: String get() = path
 
+    /**
+     * The last commit doesn't have it, so discarding it deletes it. A rename's old file
+     * comes back, so that's no delete.
+     */
+    val isNew: Boolean get() = status == "added" || status == "untracked"
+
     companion object {
         fun parse(o: JsonObject): GitFile = GitFile(
             path = o.string("path").orEmpty(),
@@ -31,12 +37,27 @@ data class GitFile(
 
 /**
  * The commits only a copy has: on no remote, and not in the project it was made from.
- * [offHead] counts those that what it has checked out doesn't have.
+ * [offHead] counts those that what it has checked out doesn't have. [head] is the commit
+ * checked out; null from a Mac that doesn't count [stashes] either.
  */
-data class OnlyHere(val commits: Int, val offHead: Int) {
+data class OnlyHere(
+    val commits: Int,
+    val offHead: Int,
+    val stashes: Int = 0,
+    val head: String? = null
+) {
+    /** The ones a merged pull request can answer for. */
+    val headCommits: Int get() = commits - offHead
+
     companion object {
-        fun parse(o: JsonObject): OnlyHere? =
-            o.int("commits")?.let { OnlyHere(it, o.int("offHead") ?: 0) }
+        fun parse(o: JsonObject): OnlyHere? = o.int("commits")?.let {
+            OnlyHere(
+                commits = it,
+                offHead = o.int("offHead") ?: 0,
+                stashes = o.int("stashes") ?: 0,
+                head = o.string("head")?.takeIf(String::isNotEmpty)
+            )
+        }
     }
 }
 
@@ -70,7 +91,9 @@ data class GitSnapshot(
     // The issue the branch was started from, which its pull request closes.
     val issue: Int? = null,
     // Conflicts a merge, a pull or a rebase left; null when there are none.
-    val merge: GitMergeState? = null
+    val merge: GitMergeState? = null,
+    // Git failed on a folder that has a repository, sent with `isRepo` false.
+    val unreadable: Boolean = false
 ) {
     companion object {
         fun parse(o: JsonObject): GitSnapshot = GitSnapshot(
@@ -90,7 +113,8 @@ data class GitSnapshot(
             linesAdded = o.int("linesAdded"),
             linesRemoved = o.int("linesRemoved"),
             issue = o.int("issue"),
-            merge = GitMergeState.parse(o.obj("merge"))
+            merge = GitMergeState.parse(o.obj("merge")),
+            unreadable = o.bool("unreadable") ?: false
         )
     }
 }
@@ -123,15 +147,24 @@ data class GitDiffEntry(val path: String, val result: GitDiffResult?, val error:
  * A branch offered in the switch-branch sheet. `remote` is the remote name for a
  * remote-only branch (e.g. "origin") and empty for a local branch.
  */
-data class GitBranch(val name: String, val committerDate: String, val remote: String) {
+data class GitBranch(
+    val name: String,
+    val committerDate: String,
+    val remote: String,
+    // How many commits origin's branch of this name has that this one lacks, told for the
+    // default branch.
+    val behind: Int = 0
+) {
     val id: String get() = if (remote.isEmpty()) name else "$remote/$name"
     val isRemote: Boolean get() = remote.isNotEmpty()
 
     companion object {
         fun parse(o: JsonObject): GitBranch = GitBranch(
             name = o.string("name").orEmpty(),
-            committerDate = o.string("committerDate").orEmpty(),
-            remote = o.string("remote").orEmpty()
+            committerDate = o.string("committerDate")
+                ?: o.long("committerDate")?.toString().orEmpty(),
+            remote = o.string("remote").orEmpty(),
+            behind = o.int("behind") ?: 0
         )
     }
 }

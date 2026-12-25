@@ -2,24 +2,17 @@ import { useCallback, useState } from "react";
 import { toast } from "../../notifications/toast";
 import { GitDiscardFiles } from "../../../bridge/commands";
 import { announceDiscard } from "../../gitDiscardUndo";
+import { discardTarget, discardedText, type DiscardTarget } from "./discardTarget";
 import type { Item } from "./treeModel";
 import type { Changes } from "./useChangedFiles";
 
-export interface DiscardTarget {
-  path: string;
-  isDir: boolean;
-  // The changed files the discard restores: one file, or every changed file
-  // under a folder, since git only knows how to undo paths it tracks.
-  paths: string[];
-}
-
-function targetOf(item: Item, changes: Changes): DiscardTarget | null {
+export function targetOf(item: Item, changes: Changes): DiscardTarget | null {
   if (changes.status !== "ready") return null;
-  const paths = changes.files
-    .map((f) => f.path)
-    .filter((path) => (item.isDir ? path.startsWith(`${item.path}/`) : path === item.path));
-  if (paths.length === 0) return null;
-  return { path: item.path, isDir: item.isDir, paths };
+  const files = changes.files.filter(({ path }) =>
+    item.isDir ? path.startsWith(`${item.path}/`) : path === item.path,
+  );
+  if (files.length === 0) return null;
+  return discardTarget(item.path, item.isDir, files);
 }
 
 // Restoring a changed row to HEAD, confirmed first: the tree asks, the dialog
@@ -43,13 +36,7 @@ export function useFileDiscard(root: string, changes: Changes) {
     setBusy(true);
     try {
       const kept = await GitDiscardFiles(root, target.paths);
-      announceDiscard(
-        root,
-        kept,
-        target.paths.length === 1
-          ? `Discarded changes to ${target.path}`
-          : `Discarded changes to ${target.paths.length} files in ${target.path}`,
-      );
+      announceDiscard(root, kept, discardedText(target));
       setTarget(null);
     } catch (err: unknown) {
       toast.error(`Discard failed: ${String(err)}`);

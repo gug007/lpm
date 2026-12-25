@@ -37,6 +37,7 @@ import { isSourceImage } from "../fileMedia";
 import { isChangedImage } from "./changedImage";
 import { DiffPoolRow, type ConflictResolution } from "./DiffPoolRow";
 import { createDiffRowsStore, DEFAULT_SLOT_HEIGHT, type DiffRowState } from "./diffPoolRows";
+import { createDiffFailures } from "./diffFailures";
 import { attachLineComments } from "./diffLineComments";
 import { disposeDiffEditor } from "./disposeDiffEditor";
 import { syncModelText } from "./modelText";
@@ -330,6 +331,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       (path: string, patch: Partial<DiffRowState>) => rowStore.getState().patch(path, patch),
       [rowStore],
     );
+    const [failures] = useState(() => createDiffFailures(patchRow));
     const { take, keep, restore, holdAnchor } = useHeldStack(
       holdKey,
       entriesRef,
@@ -378,10 +380,11 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         };
         entriesRef.current.set(path, entry);
         patchRow(path, { binary, tooLarge, sameText: !noEditor && original === modified });
+        failures.loaded(path);
         restore(path, entry);
         return entry;
       },
-      [mode, isEditable, patchRow, restore],
+      [mode, isEditable, patchRow, restore, failures],
     );
 
     // Fetch every not-yet-fetched path in ONE batch call, registering a shared
@@ -399,11 +402,16 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
             baseBranch,
             head,
           )
-          .catch(() => ({}) as Record<string, FileDiffResult>);
+          .then(
+            (diffs) => ({ diffs, error: undefined }),
+            (error: unknown) => ({ diffs: null, error }),
+          );
         for (const path of missing) {
-          const p = batch.then((map) => {
-            const diff = map[path];
-            return diff ? buildEntry(path, diff) : null;
+          const p = batch.then(({ diffs, error }) => {
+            const diff = diffs?.[path];
+            if (diff) return buildEntry(path, diff);
+            failures.fail(path, error);
+            return null;
           });
           inflightRef.current.set(path, p);
           void p.finally(() => {
@@ -411,7 +419,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           });
         }
       },
-      [projectRoot, mode, baseBranch, head, requestFor, buildEntry],
+      [projectRoot, mode, baseBranch, head, requestFor, buildEntry, failures],
     );
 
     // Lazily fetch a single file's diff and build its entry, sharing any in-flight
@@ -424,7 +432,8 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         const shared = inflightRef.current.get(path);
         if (shared) return shared;
         const p = (async (): Promise<Entry | null> => {
-          let diff: FileDiffResult;
+          let diff: FileDiffResult | undefined;
+          let error: unknown;
           try {
             diff = await REVIEW_SOURCES[mode].fetchDiff(
               projectRoot,
@@ -432,10 +441,12 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
               baseBranch,
               head,
             );
-          } catch {
-            return null;
+          } catch (err) {
+            error = err;
           }
-          return buildEntry(path, diff);
+          if (diff) return buildEntry(path, diff);
+          failures.fail(path, error);
+          return null;
         })();
         inflightRef.current.set(path, p);
         try {
@@ -444,7 +455,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           if (inflightRef.current.get(path) === p) inflightRef.current.delete(path);
         }
       },
-      [projectRoot, mode, baseBranch, head, requestFor, buildEntry],
+      [projectRoot, mode, baseBranch, head, requestFor, buildEntry, failures],
     );
 
     // Where a slot's file body starts in the stack's content.
@@ -891,7 +902,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       const consider = (i: number) => {
         const path = filesRef.current[i].path;
         const e = entriesRef.current.get(path);
-        if (viewedRef.current?.has(path)) return;
+        if (viewedRef.current?.has(path) || failures.isWaiting(path)) return;
         if (!e?.binary && !e?.tooLarge && !targets.includes(path)) targets.push(path);
       };
       for (let i = inView?.[0] ?? 0; inView && i <= inView[1] && targets.length < POOL_SIZE; i++) {
@@ -922,8 +933,23 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         if (slot.path) parkSlot(slot);
       }
       evictFarEntries();
-    }, [attachSlot, parkSlot, fetchBatch, createSlot, flinging, deferSync, evictFarEntries]);
+    }, [attachSlot, parkSlot, fetchBatch, createSlot, flinging, deferSync, evictFarEntries, failures]);
     syncRef.current = syncAssignments;
+
+    // One that loads on a retry shows the reads work again, so the rest of the
+    // failed files are read again with it.
+    const onRetryRow = useCallback(
+      (path: string) => {
+        failures.retry(path);
+        fetchBatch([path]);
+        void inflightRef.current.get(path)?.then((entry) => {
+          if (!entry) return;
+          failures.release();
+          syncRef.current();
+        });
+      },
+      [failures, fetchBatch],
+    );
 
     // --- save / conflict / reconcile (per file, mirrors the single-file pane) ---
 
@@ -1026,6 +1052,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         ? new Set(changedFiles.map((p) => p.toLowerCase()))
         : null;
       const touched = (p: string) => !changedSet || changedSet.has(p.toLowerCase());
+      if (failures.release(touched)) syncRef.current();
       const attached = new Set(
         slotsRef.current.map((s) => s.path).filter((p): p is string => !!p),
       );
@@ -1098,7 +1125,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         entry.diskBaseline = disk;
         entry.cleanVersionId = entry.models.modified.getAlternativeVersionId();
       }
-    }, [projectRoot, mode, baseBranch, head, requestFor, isEditable, patchRow, holdLineOnScreen]);
+    }, [projectRoot, mode, baseBranch, head, requestFor, isEditable, patchRow, holdLineOnScreen, failures]);
     reconcileRef.current = reconcile;
 
     // With a `head`, both sides are saved copies, which nothing here changes:
@@ -1278,7 +1305,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
     // unsaved edits survive an unrelated list change.
     useEffect(() => {
       const valid = new Set(files.map((f) => f.path));
-      const departed = new Set<string>();
+      const departed = new Set<string>(failures.prune(valid));
       for (const path of [...entriesRef.current.keys()]) {
         if (valid.has(path)) continue;
         departed.add(path);
@@ -1300,7 +1327,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
       // reports files no longer in the changeset.
       if (departed.size > 0) rowStore.getState().drop(departed);
       scheduleFrame();
-    }, [files, parkSlot, rowStore, scheduleFrame]);
+    }, [files, parkSlot, rowStore, scheduleFrame, failures]);
 
     // Before paint, put the viewport back on the row it was reading, or on the
     // next one still listed when that row left with the change.
@@ -1515,6 +1542,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
                 bodyRef={frameBodyRefFor(file.path)}
                 onSave={onSaveRow}
                 onResolve={onResolveRow}
+                onRetry={onRetryRow}
                 onToggleViewed={onToggleViewed && onToggleViewedRow}
               />
             ))}

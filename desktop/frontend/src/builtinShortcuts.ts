@@ -22,7 +22,8 @@ const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, me
 
 // Every fixed shortcut, as the handlers that own them match it (App.tsx,
 // CommandPaletteHost.tsx, useShortcutsPageKey.ts, TerminalView.tsx, useDetailView.ts,
-// useFilesChords.ts, TerminalComposer.tsx, useTTSHotkeys.ts, useChatFolds.ts). Settings ›
+// useFilesChords.ts, TerminalComposer.tsx, useTTSHotkeys.ts, useChatFolds.ts,
+// useTabSwitcher.ts). Settings ›
 // Shortcuts lists them under the ones you can change; reservedShortcuts()
 // keeps a recorded shortcut off all of them.
 export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
@@ -43,6 +44,12 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
     id: "tabs",
     title: "Tabs and panes",
     shortcuts: [
+      {
+        id: "recent-tab",
+        label: "Switch to a recent tab",
+        description: `In any project. Hold ${isMac ? "⌃" : "Ctrl"} and press Tab again to go further back`,
+        keys: isMac ? "⌃Tab" : "Ctrl+Tab",
+      },
       { id: "new-tab", label: "New terminal tab", description: "Opens in the focused pane", keys: cmd("t") },
       { id: "close-tab", label: "Close tab", description: "Asks first while its agent works. A pinned tab stays open", keys: cmd("w") },
       { id: "archive-agent", label: "Archive the agent on screen", description: "Takes its sidebar row away, the tab stays open", keys: cmd("a", { shift: true }) },

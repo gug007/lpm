@@ -2,9 +2,13 @@ import type { AgentDialog } from "../../agentDialog";
 import { askTitle, diffCounts } from "../../conversation/ask";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationAskCode } from "./ConversationAskCode";
+import { ConversationAskScroll } from "./ConversationAskScroll";
 import { ConversationPart } from "./ConversationPart";
-import { askScroll } from "./askScroll";
 import { useStepParts } from "./useStepParts";
+
+// It scrolls and says how much is left, so only a file longer than anyone reads
+// line by line folds.
+const FOLD_LINES = 400;
 
 // What the agent asks to be allowed, whole: the step it waits on, its command
 // or the diff of its edit in its file's colours, and without a step to read,
@@ -30,11 +34,11 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
       )}
       {shown.length > 0 ? (
         <>
-          <div className={`flex flex-col gap-2 ${askScroll(shown.map((part) => part.text).join("\n"))}`}>
+          <ConversationAskScroll text={shown.map((part) => part.text).join("\n")}>
             {shown.map((part, i) => (
-              <ConversationPart key={i} part={part} path={step?.path} />
+              <ConversationPart key={i} part={part} path={step?.path} foldLines={FOLD_LINES} />
             ))}
-          </div>
+          </ConversationAskScroll>
           {dialog.remarks && (
             <div className="flex flex-col gap-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
               {dialog.remarks.map((remark, i) => (

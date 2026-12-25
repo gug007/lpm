@@ -48,5 +48,5 @@ tags: [demo, git]
 - takeScreenshot: 3-resolved
 - tapOn: "Continue merge"
 - extendedWaitUntil:
-    visible: "No changes"
+    visible: "No uncommitted changes"
     timeout: 8000

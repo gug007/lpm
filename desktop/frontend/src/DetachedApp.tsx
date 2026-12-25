@@ -11,6 +11,7 @@ import { findParentProject, projectDisplayName } from "./components/ProjectNameD
 import { PortConflictDialog } from "./components/PortConflictDialog";
 import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog";
 import { CloseGuardHost } from "./components/CloseGuardHost";
+import { useProjectRemoved } from "./hooks/useProjectRemoved";
 import { useProjectArchiveSync } from "./hooks/useProjectArchiveSync";
 import { FileViewerHost } from "./components/FileViewerHost";
 import { InstructionsDialogHost } from "./components/InstructionsDialogHost";
@@ -86,6 +87,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
 
   useProjectsSync({ mode: "detached" });
   useProjectArchiveSync();
+  useProjectRemoved();
   useGlobalAgentStatusSync();
   useAmbientAppEvents();
   const onScreenTab = useTerminalTitles((s) => s.onScreenByProject[projectName] ?? null);

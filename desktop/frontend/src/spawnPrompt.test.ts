@@ -15,4 +15,9 @@ describe("spawnPrompt", () => {
   it("types what the user asked for anywhere", () => {
     expect(spawnPrompt({ prompt: "y" }, "./setup.sh")).toBe("y");
   });
+
+  it("goes to an agent only when it can take the place of the agent's own task", () => {
+    expect(spawnPrompt({ prompt: "y" }, `claude "Fix the tests"`)).toBe("y");
+    expect(spawnPrompt({ prompt: "y" }, `git diff | claude -p "Review this"`)).toBeUndefined();
+  });
 });

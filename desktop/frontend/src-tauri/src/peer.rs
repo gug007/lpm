@@ -48,8 +48,10 @@ mod agentwork;
 mod guest;
 mod guestlink;
 mod hostport;
+mod invite;
 mod listen;
 mod ownership;
+mod presence;
 pub(crate) mod ptysize;
 
 pub(crate) use agentfiles::peer_host_set_agent_files;
@@ -127,6 +129,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::agentexec::FEATURE,
     CODE_FEATURE,
     crate::wakeonlan::FEATURE,
+    crate::worktree_start::FEATURE,
 ];
 
 /// HOST_FEATURES plus those this build offers only on some platforms.
@@ -175,6 +178,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     crate::copy_pull::FAILED_EVENT,
     // A project a Mac deleted here among several stayed, and why.
     crate::projects_crud::REMOVAL_FAILED_EVENT,
+    // ...or was deleted, so a Mac showing that copy opens its original.
+    crate::projects_crud::REMOVED_EVENT,
     // The host's folders changed, so a Mac showing them reads them again.
     "sidebar-changed",
     // An automation here ran, changed or was read, so a Mac listing it refreshes.
@@ -187,6 +192,12 @@ const FORWARDED_EVENTS: &[&str] = &[
     // The sign-in requests waiting here changed, so a Mac driving this one
     // lists them again and shows them on its card and phone.
     crate::signin::approval::REQUEST_EVENT,
+    // ...and one nobody answered in time, whose notice that Mac shows too.
+    crate::signin::missed::MISSED_EVENT,
+    // An automation's result here couldn't be sent to where it goes.
+    crate::sendto::FAILED_EVENT,
+    // A mail account automations here use stopped listening, or listens again.
+    crate::mail_stopped::EVENT,
     // The session an agent in a terminal reports, which is what lets a Mac's tab
     // resume that conversation after the host restarts and the terminal is gone.
     "agent-session",
@@ -276,6 +287,8 @@ pub(crate) struct HostConfig {
     pub bind_address: String, // exact interface to listen on; overrides `lan` when set. Empty = fall back to the bool
     pub port: u16,            // 0 => DEFAULT_PORT
     pub pairing_code: String, // non-empty while an unused pairing code is outstanding
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before_invite: Option<invite::BeforeInvite>, // set while cancelling that code should turn `enabled` off again (peer/invite.rs)
     pub host_id: String, // this Mac's stable peer identity, advertised over mDNS; minted on first load
     pub devices: Vec<PeerDevice>,
     pub revoked: Vec<String>, // ids of devices removed here, newest last, so one that comes back is told
@@ -313,6 +326,7 @@ impl Default for HostConfig {
             bind_address: String::new(),
             port: 0,
             pairing_code: String::new(),
+            before_invite: None,
             host_id: String::new(),
             devices: Vec::new(),
             revoked: Vec::new(),
@@ -366,6 +380,8 @@ pub(crate) struct PeerEntry {
     pub platform: String, // the remote's "macos" / "linux" / "windows". Empty until its next connect re-reports it
     #[serde(default)]
     pub headless: Option<bool>, // the remote's `hostHeadless`: nobody is at it (a Linux host). None = a build that predates it, where Linux always meant a host
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<crate::hosttimezone::TimeZone>, // the clock its automations follow. None until a build that reports it connects
     #[serde(default)]
     pub ssh: crate::peertunnel::SshTarget, // set => reach this peer by forwarding `port` over SSH instead of dialling `host` directly
     #[serde(default)]
@@ -497,6 +513,7 @@ struct HostInner {
     running: AtomicBool, // a listener is currently bound
     // What the listener was last started for (peer/listen.rs `target`).
     applied: Mutex<Option<(listen::Listen, u16)>>,
+    presence: presence::Presence,
 }
 
 #[derive(Clone)]
@@ -530,6 +547,7 @@ impl PeerHub {
                 guests_only: AtomicBool::new(false),
                 running: AtomicBool::new(false),
                 applied: Mutex::new(None),
+                presence: Default::default(),
             }),
         }
     }
@@ -944,7 +962,7 @@ fn missed_events_frame() -> String {
 pub fn start(hub: PeerHub, app: AppHandle) {
     ensure_host_id(&hub);
     install_forwarders(&hub, &app);
-    spawn_dispatch_reaper(hub.clone());
+    spawn_dispatch_reaper(hub.clone(), app.clone());
     apply(&hub, &app);
 }
 
@@ -1248,6 +1266,10 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
             guest: false,
         },
     );
+    let teller = app.clone();
+    let here = presence::Here::join(&hub, conn_id, &device_id, move || {
+        let _ = teller.emit(presence::CHANGED_EVENT, ());
+    });
     // The loop sleeps until a frame is queued for the machine, the machine sends
     // something (`watch`), or a second passes. What auth left buffered is read
     // first.
@@ -1276,6 +1298,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
                 let _ = ws.get_ref().tcp().set_nonblocking(false);
                 match read {
                     Ok(msg) => {
+                        here.heard();
                         if msg.is_close() {
                             break 'main;
                         }
@@ -1351,6 +1374,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     }
 
     hub.inner.clients.lock().unwrap().remove(&conn_id);
+    drop(here);
     crate::tabshare::machine_left(&app); // what it shared here ends if no Mac comes back
     crate::agent_limits_share::drop_conn(conn_id); // stop sending it usage limits
     agentexec::drop_conn(conn_id); // stop the commands its agents were running here
@@ -1467,6 +1491,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                     crate::wakeonlan::with_wake(json!({ "t": "ready", "hostName": machine_name(),
                         "hostPlatform": platform_id(), "hostHeadless": crate::sys::headless(),
                         "hostHome": crate::config::expand_home("~"),
+                        "hostTimeZone": crate::hosttimezone::here(),
                         "hostVersion": crate::commands_real::get_version(),
                         "hostUpdateChannel": crate::updatechannel::Channel::current().as_str(),
                         "phoneServerId": crate::remote::phone_server_id(app),
@@ -1561,6 +1586,7 @@ fn mint_device(
     };
     let id = device.id.clone();
     cfg.host.devices.push(device);
+    cfg.host.before_invite = None;
     let snapshot = cfg.clone();
     drop(cfg);
     let _ = save_config(&snapshot);
@@ -1608,6 +1634,7 @@ fn pair_device(
             return None;
         }
         cfg.host.pairing_code.clear(); // single use — the next device needs a fresh code
+        cfg.host.before_invite = None;
         let snapshot = cfg.clone();
         drop(cfg);
         let _ = save_config(&snapshot);
@@ -2249,6 +2276,18 @@ fn dispatch_invoke(
         });
         return;
     }
+    // A paired Mac showing which mail accounts here stopped listening, or closing
+    // one of those notices.
+    if matches!(
+        cmd,
+        crate::mail_stopped::peers::LIST_CMD | crate::mail_stopped::peers::CLOSE_CMD
+    ) {
+        let (app, cmd) = (app.clone(), cmd.to_string());
+        answer_on_worker(out, req_id, move || {
+            crate::mail_stopped::serve(&app, &cmd, &args)
+        });
+        return;
+    }
     // lpm skills: files, so a headless host has them too, and read off the
     // socket thread since an SSH project's list is a round trip to its host.
     if let Some(kind) = crate::lpm_commands_cmds::peer_kind(cmd) {
@@ -2418,10 +2457,13 @@ const HOST_MOBILE_COMMANDS: &[&str] = &[
 /// within DISPATCH_TIMEOUT. Runs for the process lifetime (started once from
 /// `start`), scanning on a 1s tick — a reply arriving first removes the entry in
 /// `peer_dispatch_reply`, so a live dispatch is never touched here.
-fn spawn_dispatch_reaper(hub: PeerHub) {
+fn spawn_dispatch_reaper(hub: PeerHub, app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));
         let now = Instant::now();
+        if hub.inner.presence.sweep(now) {
+            let _ = app.emit(presence::CHANGED_EVENT, ());
+        }
         let expired: Vec<PendingDispatch> = {
             let mut pending = hub.inner.pending.lock().unwrap();
             let ids: Vec<u64> = pending
@@ -2655,11 +2697,16 @@ fn is_denied(cmd: &str) -> bool {
             | "browser_back"
             | "browser_forward"
             | "browser_reload"
+            | "stop_browser"
             | "pick_in_browser"
+            | "name_browser_pick"
+            | "step_browser_pick"
             | "cancel_browser_pick"
             // vault key material
             | "vault_export_key"
             | "vault_import_key"
+            | "vault_pick_backup"
+            | "vault_backed_up_at"
             // this machine's own paired computers, with their projects and
             // homes: the asking Mac's composer lists its own
             | "agent_mention_computers"
@@ -2701,11 +2748,13 @@ fn pairing_value(cfg: &HostConfig) -> Value {
 
 fn host_state_value(hub: &PeerHub) -> Value {
     let cfg = hub.host_config();
+    let connected = hub.inner.presence.connected();
     let devices: Vec<Value> = cfg
         .devices
         .iter()
         .map(|d| {
             json!({ "id": d.id, "name": d.name, "platform": d.platform, "hostId": d.host_id,
+                "connected": connected.contains(&d.id),
                 "agentFiles": d.agent_files.access, "agentScope": d.agent_files.scope,
                 "agentRun": d.agent_files.run })
         })
@@ -2718,6 +2767,7 @@ fn host_state_value(hub: &PeerHub) -> Value {
         .iter()
         .map(|p| json!({ "id": p.id, "name": p.name, "sas": p.sas }))
         .collect();
+    let asking = !pair_requests.is_empty();
     let plan = listen::plan(&cfg, hub.inner.sharing.load(Ordering::SeqCst));
     json!({
         "enabled": cfg.enabled,
@@ -2729,6 +2779,7 @@ fn host_state_value(hub: &PeerHub) -> Value {
         "hostId": cfg.host_id,
         "lanHost": crate::netif::lan_ip(),
         "pairing": pairing_value(&cfg),
+        "cancelTurnsControlOff": invite::cancel_turns_off(&cfg, asking),
         "devices": devices,
         "pairRequests": pair_requests,
     })
@@ -2758,6 +2809,7 @@ fn set_host(host: &mut HostConfig, enabled: bool, port: u16, lan: bool) -> Optio
     // it's turned on again, long after whoever it was for gave up.
     if !enabled {
         host.pairing_code.clear();
+        host.before_invite = None;
     }
     moving_to
 }
@@ -2804,6 +2856,7 @@ pub async fn peer_host_set_config(
 /// The config half of `start_pairing`, split out so the binding decision — the part
 /// that can expose a port to the internet — is testable without an AppHandle.
 fn arm_pairing_code(cfg: &mut PeerConfig, code: &str, bind: Option<&str>) -> u16 {
+    invite::remember(&mut cfg.host);
     cfg.host.pairing_code = code.to_string();
     cfg.host.enabled = true;
     if let Some(addr) = bind {
@@ -2824,14 +2877,8 @@ pub(crate) fn start_pairing(
     let listening = bind.map_or_else(|| bind_address(&hub.host_config()), String::from);
     listen::check_address(&listening)?;
     let code = gen_pairing_code();
-    let (hosts, port) = {
-        let mut cfg = hub.inner.config.lock().unwrap();
-        let port = arm_pairing_code(&mut cfg, &code, bind);
-        let snapshot = cfg.clone();
-        drop(cfg);
-        save_config(&snapshot)?;
-        (invite_hosts(&snapshot.host), port)
-    };
+    let (port, host) = invite::save_change(hub, |cfg| arm_pairing_code(cfg, &code, bind))?;
+    let hosts = invite_hosts(&host);
     apply(hub, app);
     let _ = app.emit("peer-state-changed", ());
     // The invite carries this Mac's leaf fingerprint so the joining Mac can pin it
@@ -2868,16 +2915,18 @@ pub(crate) fn encode_invite(pairing: &Value) -> String {
     format!("lpm-pair:{encoded}")
 }
 
+/// Withdraw the waiting invite, and turn control off again when the invite is all
+/// it was on for. `inviteWithdrawn` is false when there was none left to cancel.
 pub(crate) fn cancel_pairing(app: &AppHandle, hub: &PeerHub) -> Result<Value, String> {
-    {
-        let mut cfg = hub.inner.config.lock().unwrap();
-        cfg.host.pairing_code.clear();
-        let snapshot = cfg.clone();
-        drop(cfg);
-        save_config(&snapshot)?;
+    let asking = !hub.inner.pair_requests.lock().unwrap().is_empty();
+    let (done, _) = invite::save_change(hub, |cfg| invite::withdraw(&mut cfg.host, asking))?;
+    if done.turned_off {
+        apply(hub, app);
     }
     let _ = app.emit("peer-state-changed", ());
-    Ok(host_state_value(hub))
+    let mut state = host_state_value(hub);
+    state["inviteWithdrawn"] = json!(done.invite);
+    Ok(state)
 }
 
 #[tauri::command]
@@ -2939,6 +2988,10 @@ pub async fn peer_host_respond_pairing(
     accept: bool,
     reciprocal: bool,
 ) -> Result<Value, String> {
+    // Yes counts from here, not from when the waiting connection picks it up.
+    if accept {
+        let _ = invite::save_change(&hub, |cfg| cfg.host.before_invite = None);
+    }
     hub.resolve_pair_request(&id, accept, reciprocal);
     let _ = app.emit("peer-state-changed", ());
     Ok(host_state_value(&hub))
@@ -3214,6 +3267,10 @@ mod tests {
                 bind_address: "100.64.0.5".into(),
                 port: 9100,
                 pairing_code: "AB12-CD34".into(),
+                before_invite: Some(invite::BeforeInvite {
+                    lan: true,
+                    bind_address: "100.64.0.5".into(),
+                }),
                 host_id: "host-1".into(),
                 devices: vec![PeerDevice {
                     id: "d1".into(),
@@ -3242,6 +3299,10 @@ mod tests {
                 auto_sync_at: 9,
                 platform: "linux".into(),
                 headless: Some(false),
+                time_zone: Some(crate::hosttimezone::TimeZone {
+                    name: "UTC".into(),
+                    offset: 0,
+                }),
                 version: "1.2.3".into(),
                 phone_server_id: "sid".into(),
                 ssh: crate::peertunnel::SshTarget {
@@ -3269,6 +3330,7 @@ mod tests {
         let back: PeerConfig = serde_json::from_str(&s).unwrap();
         assert_eq!(back.host.port, 9100);
         assert!(back.host.enabled && back.host.lan);
+        assert_eq!(back.host.before_invite, cfg.host.before_invite);
         assert_eq!(back.host.bind_address, "100.64.0.5");
         // An SSH-reached peer must survive a round-trip: losing it would silently
         // turn a tunnelled host into one lpm tries to dial directly.
@@ -3276,6 +3338,7 @@ mod tests {
         assert_eq!(back.peers[0].version, "1.2.3");
         // A Linux desktop must not come back as a host to be installed over.
         assert_eq!(back.peers[0].headless, Some(false));
+        assert_eq!(back.peers[0].time_zone, cfg.peers[0].time_zone);
         assert_eq!(back.peers[0].phone_server_id, "sid");
         assert_eq!(back.peers[0].wake[0]["ip"], "192.168.1.5");
         assert_eq!(back.peers[0].addrs, ["192.168.1.5"]);
@@ -3611,6 +3674,12 @@ mod tests {
         assert!(HOST_FEATURES.contains(&crate::hostfolders::HOST_FOLDERS_FEATURE));
         assert!(HOST_FEATURES.contains(&crate::hostfolders::HOST_FOLDER_FOLDS_FEATURE));
         assert!(FORWARDED_EVENTS.contains(&"sidebar-changed"));
+    }
+
+    // A Mac showing a copy here only hears it's gone, and what it came from, through this.
+    #[test]
+    fn a_removed_project_is_named_to_a_mac_showing_it() {
+        assert!(FORWARDED_EVENTS.contains(&"project-removed"));
     }
 
     // Off this list a Mac showing an SSH project of this host's never hears that

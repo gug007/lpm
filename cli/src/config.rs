@@ -68,6 +68,13 @@ impl Ctx {
     pub fn settings_path(&self) -> PathBuf {
         self.lpm_dir.join("settings.json")
     }
+    /// The app's settings; null when there are none to read.
+    pub fn settings(&self) -> serde_json::Value {
+        std::fs::read(self.settings_path())
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
     pub fn socket_path(&self) -> PathBuf {
         self.socket_override
             .clone()

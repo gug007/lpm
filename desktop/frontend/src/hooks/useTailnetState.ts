@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { BrowserOpenURL, EventsOn } from "../../bridge/runtime";
 import { LOCAL_TAILNET, type TailnetCommands } from "../components/settings/mobileCommands";
 import { DEFAULT_TAILNET_STATE, type TailnetState } from "../tailnetStatus";
+import { useSweep } from "./useSweep";
 
 // A connected machine's changes don't arrive as events, so its state is read
 // again this often while shown.
-const POLL_MS = 3000;
+const POLL = { firstDelayMs: 3000, everyMs: 3000, focusThrottleMs: 0 };
 
 export type TailnetBusy = "toggle" | "signIn" | "signOut" | null;
 
@@ -13,6 +14,8 @@ export interface Tailnet {
   state: TailnetState;
   /** False until the first answer, so nothing reads as "Off" before then. */
   loaded: boolean;
+  /** The last read got no answer, so `state` may not be true. */
+  unread: boolean;
   busy: TailnetBusy;
   failure: string | null;
   /** This pane opened a sign-in page that the user hasn't finished yet. */
@@ -29,6 +32,7 @@ export interface Tailnet {
 export function useTailnetState(commands: TailnetCommands = LOCAL_TAILNET): Tailnet {
   const [state, setState] = useState<TailnetState>(DEFAULT_TAILNET_STATE);
   const [loaded, setLoaded] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState<TailnetBusy>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
@@ -37,6 +41,7 @@ export function useTailnetState(commands: TailnetCommands = LOCAL_TAILNET): Tail
     const next = { ...DEFAULT_TAILNET_STATE, ...(s as Partial<TailnetState>) };
     setState(next);
     setLoaded(true);
+    setUnread(false);
     if (next.state !== "needsLogin") setOpened(false);
     // A failed command's notice is stale once the node has moved on to a
     // state that answers it.
@@ -45,22 +50,25 @@ export function useTailnetState(commands: TailnetCommands = LOCAL_TAILNET): Tail
     }
   }, []);
 
-  useEffect(() => {
-    const read = () =>
+  const read = useCallback(
+    () =>
       commands
         .state()
         .then(take)
-        .catch(() => {});
+        .catch(() => setUnread(true)),
+    [commands, take],
+  );
+  const local = commands === LOCAL_TAILNET;
+  useSweep(read, !local, POLL);
+
+  useEffect(() => {
     void read();
-    if (commands !== LOCAL_TAILNET) {
-      const timer = setInterval(read, POLL_MS);
-      return () => clearInterval(timer);
-    }
+    if (!local) return;
     const off = EventsOn("tailnet-changed", take);
     return () => {
       if (typeof off === "function") off();
     };
-  }, [take, commands]);
+  }, [take, read, local]);
 
   const run = useCallback(
     async (kind: Exclude<TailnetBusy, null>, action: () => Promise<unknown>) => {
@@ -108,6 +116,7 @@ export function useTailnetState(commands: TailnetCommands = LOCAL_TAILNET): Tail
   return {
     state,
     loaded,
+    unread,
     busy,
     failure,
     opened,

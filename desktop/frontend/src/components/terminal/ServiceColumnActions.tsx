@@ -1,7 +1,9 @@
+import type { MouseEvent } from "react";
 import { PencilIcon, RefreshIcon, StopIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { FoldRepeatsToggle } from "./FoldRepeatsToggle";
 import { ServicePortLinks } from "./ServicePortLinks";
+import { ServiceTabPorts } from "./ServiceTabPorts";
 
 interface ServiceColumnActionsProps {
   projectName: string;
@@ -11,6 +13,9 @@ interface ServiceColumnActionsProps {
   ports: number[];
   configuredPort?: number;
   exited: boolean;
+  // Set where the bar is narrow, on a column of the All view: it shows one port
+  // and this opens the menu that lists them all.
+  onShowPorts?: (e: MouseEvent) => void;
   onRestart: () => void;
   onStop: () => void;
   onEdit?: () => void;
@@ -21,18 +26,30 @@ const BUTTON =
 
 // The right end of a service's bar, on its own pane and on its column in the
 // All view: where it listens, and restart/stop/edit without leaving the view.
-export function ServiceColumnActions({ projectName, paneId, name, sessionKey, ports, configuredPort, exited, onRestart, onStop, onEdit }: ServiceColumnActionsProps) {
+export function ServiceColumnActions({ projectName, paneId, name, sessionKey, ports, configuredPort, exited, onShowPorts, onRestart, onStop, onEdit }: ServiceColumnActionsProps) {
   return (
     <>
       <FoldRepeatsToggle sessionKey={sessionKey} />
-      {!exited && ports.length > 0 && (
+      {!exited && onShowPorts && (
+        <span className="terminal-accents mr-1 flex shrink-0 items-center gap-1">
+          <ServiceTabPorts
+            projectName={projectName}
+            paneId={paneId}
+            service={name}
+            ports={ports}
+            configuredPort={configuredPort}
+            onShowAll={onShowPorts}
+          />
+        </span>
+      )}
+      {!exited && !onShowPorts && ports.length > 0 && (
         <ServicePortLinks
           projectName={projectName}
           ports={ports}
           service={name}
           paneId={paneId}
           configuredPort={configuredPort}
-          className="mr-1 font-normal"
+          className="terminal-accents mr-1 font-normal"
         />
       )}
       <Tooltip content={`Restart ${name}`} side="bottom" align="end">

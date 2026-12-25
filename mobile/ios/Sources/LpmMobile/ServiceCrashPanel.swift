@@ -11,9 +11,7 @@ struct ServiceCrashPanel: View {
 
     @State private var copied = false
 
-    private var tabs: [LaunchpadTab]? {
-        model.fixTabs(project, actions: model.projects.first { $0.name == project }?.actions ?? [])
-    }
+    private var tabs: [LaunchpadTab]? { model.fixTabs(project) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {

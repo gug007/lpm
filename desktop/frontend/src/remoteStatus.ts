@@ -104,7 +104,7 @@ const ACTION_FAILURE: Record<RemoteAction, RemoteFailure> = {
 /** The Mac rejects with a plain sentence, not an error object, so `instanceof
  *  Error` would throw every one of them away. Anything that isn't a sentence
  *  (an object, nothing at all) is dropped instead of shown as itself. */
-function detail(err: unknown): string {
+export function sentence(err: unknown): string {
   const text = String(err ?? "")
     .replace(/^Error:\s*/i, "")
     .trim();
@@ -122,7 +122,7 @@ export function commandFailure(
   configError: string | null,
 ): RemoteFailure {
   const { slot, message } = ACTION_FAILURE[action];
-  const reason = configError ? "" : detail(err);
+  const reason = configError ? "" : sentence(err);
   return { slot, message: reason ? `${message} ${reason}` : message };
 }
 

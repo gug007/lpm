@@ -322,7 +322,7 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "list_jobs" => cmd_list_jobs(args),
         "list_all_jobs" => cmd_list_all_jobs(),
         "run_job" => cmd_run_job(args, app),
-        "stop_job" => cmd_stop_job(args),
+        "stop_job" => cmd_stop_job(args, app),
         "take_over_job" => cmd_take_over_job(args, app),
         "rename_project" => crate::projectmarks::cmd_rename_project(args, app),
         "set_project_about" => crate::projectmarks::cmd_set_project_about(args, app),
@@ -503,12 +503,16 @@ fn cmd_set_service(args: &[String], app: &AppHandle, on: bool) -> String {
         let verb = if on { "start_service" } else { "stop_service" };
         return format!("ERROR: usage: {verb} <project> <service>");
     }
+    let (project, service) = (&positional[0], &positional[1]);
+    if on {
+        return reply(crate::portpolicy::start_service(app, project, service));
+    }
     reply(crate::services::set_service_running(
         app,
         &app.state::<crate::services::ServiceState>(),
-        &positional[0],
-        &positional[1],
-        on,
+        project,
+        service,
+        false,
     ))
 }
 
@@ -630,9 +634,15 @@ fn cmd_duplicate_project(
     let mut behind: Vec<(String, String)> = Vec::new();
     let mut err: Option<String> = None;
     for i in 0..count as usize {
+        // Unless named otherwise, a worktree is named after its issue, with the
+        // issue's link in its About.
+        let issue_label = issue
+            .as_ref()
+            .map(|t| crate::issue_branch::label_for(t.number, &t.title));
+        let issue_url = issue.as_ref().map(|t| t.url.as_str());
         let marks = crate::projects_crud::CopyMarks {
-            label: labels.get(i).map(String::as_str),
-            about: abouts.get(i).map(String::as_str),
+            label: labels.get(i).map(String::as_str).or(issue_label.as_deref()),
+            about: abouts.get(i).map(String::as_str).or(issue_url),
         };
         let result = if worktree {
             crate::projects_crud::duplicate_worktree_one(
@@ -645,6 +655,7 @@ fn cmd_duplicate_project(
                     .as_ref()
                     .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
                     .as_ref(),
+                options.get("from").map(String::as_str),
             )
             .map(|name| crate::projects_crud::Copied { name, behind: None })
         } else {
@@ -693,12 +704,17 @@ fn cmd_duplicate_project(
         warnings.push(format!(
             "Copies created, but the task didn't start on them: lpm's window isn't running on your {MACHINE}."
         ));
+    } else if !agent_only {
+        warnings.extend(tasks.unused_prompt(&name));
     }
     if let Some(e) = err {
         warnings.push(format!("Stopped after {} — {}", created.len(), e));
     }
 
     let mut reply = serde_json::json!({ "ok": true, "names": created });
+    if let Some(from) = options.get("from") {
+        reply["from"] = serde_json::json!(from);
+    }
     if !warnings.is_empty() {
         reply["warning"] = serde_json::json!(warnings.join("\n"));
     }
@@ -797,7 +813,16 @@ fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
     if let Some(id) = opened["tab"].as_str().filter(|_| !reused) {
         crate::tab_close::opened(id, opened["startsTurn"] == true);
     }
-    serde_json::json!({ "ok": true, "tab": opened["tab"].as_str(), "reused": reused }).to_string()
+    opened_reply(&opened, reused).to_string()
+}
+
+fn opened_reply(opened: &serde_json::Value, reused: bool) -> serde_json::Value {
+    let mut reply =
+        serde_json::json!({ "ok": true, "tab": opened["tab"].as_str(), "reused": reused });
+    if let Some(warning) = opened["warning"].as_str() {
+        reply["warning"] = warning.into();
+    }
+    reply
 }
 
 /// Agent SessionStart hooks report the real session id here. Validated
@@ -905,7 +930,9 @@ fn cmd_peer_pair(args: &[String], app: &AppHandle) -> String {
     let hub = app.state::<crate::peer::PeerHub>();
     if options.contains_key("cancel") {
         return match crate::peer::cancel_pairing(app, &hub) {
-            Ok(_) => serde_json::json!({ "ok": true }).to_string(),
+            Ok(state) => {
+                serde_json::json!({ "ok": true, "allowControl": state["enabled"] }).to_string()
+            }
             Err(e) => format!("ERROR: {e}"),
         };
     }
@@ -1056,7 +1083,7 @@ pub(crate) fn ensure_job_exists(project: &str, job_id: &str) -> Result<(), Strin
     }
 }
 
-fn cmd_stop_job(args: &[String]) -> String {
+fn cmd_stop_job(args: &[String], app: &AppHandle) -> String {
     let (positional, options) = parse_options(args);
     let Some(job) = job_ref(&positional, &options) else {
         return serde_json::json!({ "ok": false, "error": "usage: stop_job <project> <job_id>" })
@@ -1065,7 +1092,7 @@ fn cmd_stop_job(args: &[String]) -> String {
     if let Err(error) = ensure_job_exists(job.project, job.id) {
         return job_result(Err(error));
     }
-    let running = crate::jobs::stop_live_run(job.project, job.id);
+    let running = crate::jobs::stop_live_run(app, job.project, job.id);
     serde_json::json!({ "ok": true, "running": running }).to_string()
 }
 
@@ -1292,6 +1319,7 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         return "ERROR: usage: set_status <project> <key> <value> [--icon=X] [--color=X] [--priority=N] [--pid=N]".into();
     };
     let pane_id = store.current_pane(options.get("pane").map_or("", String::as_str));
+    crate::sshstatuswarn::arrived(app, &pane_id);
     let mut entry = StatusEntry {
         key,
         value: value.clone(),
@@ -1673,6 +1701,20 @@ fn decode_hex_options(options: &mut HashMap<String, String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_run_says_what_the_window_said_of_its_prompt() {
+        let said = "The prompt wasn't used: \"Review\" can't take one.";
+        let opened = serde_json::json!({ "tab": "api-1", "warning": said });
+        assert_eq!(
+            opened_reply(&opened, false),
+            serde_json::json!({ "ok": true, "tab": "api-1", "reused": false, "warning": said })
+        );
+        assert_eq!(
+            opened_reply(&serde_json::json!({ "tab": null }), false),
+            serde_json::json!({ "ok": true, "tab": null, "reused": false })
+        );
+    }
 
     #[test]
     fn shell_split_quotes() {

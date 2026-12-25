@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.automations.conversation
 
 import android.content.ClipData
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,20 +29,14 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.BlockReading
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationAsk
-import cx.lpm.mobile.core.model.AutomationLivePart
-import cx.lpm.mobile.core.model.automationLiveParts
-import cx.lpm.mobile.core.model.automationStepsLabel
 import cx.lpm.mobile.feature.automations.R
 import cx.lpm.mobile.feature.automations.ui.color
 import kotlinx.coroutines.delay
@@ -68,7 +61,9 @@ fun AutomationMessage(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (message.question.isNotEmpty()) QuestionBubble(message.question)
         if (!message.quiet) MessageMeta(message)
-        if (message.output.isNotEmpty()) {
+        if (message.command) {
+            CommandOutput(message.output)
+        } else if (message.output.isNotEmpty()) {
             MarkdownText(
                 message.output,
                 speakingBlock = reading?.block,
@@ -128,7 +123,7 @@ private fun MessageMeta(message: MessageUi) {
             Text(stringResource(R.string.chat_condensed), style = style, color = color)
         }
         Spacer(Modifier.weight(1f))
-        Text(message.clock, style = style, color = color, maxLines = 1)
+        Text(message.clock, style = style, color = color)
     }
 }
 
@@ -137,7 +132,7 @@ private fun MessageMeta(message: MessageUi) {
  * paste. The checkmark is the only confirmation, so it holds long enough to be read.
  */
 @Composable
-private fun CopyButton(text: String) {
+internal fun CopyButton(text: String, label: String = stringResource(R.string.chat_copy)) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -162,60 +157,10 @@ private fun CopyButton(text: String) {
             painter = painterResource(
                 if (copied) DesignR.drawable.ic_check else DesignR.drawable.ic_content_copy
             ),
-            contentDescription = stringResource(
-                if (copied) R.string.chat_copied else R.string.chat_copy
-            ),
+            contentDescription = if (copied) stringResource(R.string.chat_copied) else label,
             tint = if (copied) LpmTheme.colors.tint else LpmTheme.colors.secondaryLabel,
             modifier = Modifier.size(18.dp)
         )
-    }
-}
-
-/** A reply on its way: the bubble, then the wait or the answer as it streams in. */
-@Composable
-fun PendingMessage(message: String, live: String, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuestionBubble(message)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ActivityIndicator(size = ActivityIndicatorSize.Small)
-            Text(
-                text = stringResource(
-                    if (live.isEmpty()) R.string.chat_waiting_reply else R.string.chat_replying
-                ),
-                style = LpmTheme.typography.caption1,
-                color = LpmTheme.colors.secondaryLabel
-            )
-        }
-        if (live.isNotEmpty()) LiveMessage(live)
-    }
-}
-
-/**
- * What a running agent has said so far, read like its finished messages: its words in
- * full, and each burst of tool calls folded onto one line.
- */
-@Composable
-fun LiveMessage(text: String, modifier: Modifier = Modifier) {
-    val parts = remember(text) { automationLiveParts(text) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        parts.forEach { part ->
-            when (part) {
-                is AutomationLivePart.Said -> MarkdownText(part.text)
-
-                is AutomationLivePart.Steps -> Text(
-                    text = "→ " + automationStepsLabel(part.names) +
-                        if (part.names.size > 1) " · ${part.names.size} steps" else "",
-                    style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace),
-                    color = LpmTheme.colors.secondaryLabel,
-                    modifier = Modifier
-                        .border(1.dp, LpmTheme.colors.separator, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
     }
 }
 

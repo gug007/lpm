@@ -151,9 +151,10 @@ pub fn check_for_update() -> Result<UpdateInfo, String> {
     Ok(do_check()?.info)
 }
 
-/// Background check used by the "Check for Updates…" menu item and the
-/// auto-checker — emits "update-available" when a newer release exists.
-pub fn check_and_emit(app: &AppHandle) -> Result<(), String> {
+/// The auto-checker's check, which stays silent unless a newer release exists:
+/// then it emits "update-available". A check someone asks for goes through
+/// `check_for_update`, whose window always answers (checkForUpdates.ts).
+fn check_and_emit(app: &AppHandle) -> Result<(), String> {
     #[cfg(not(target_os = "macos"))]
     if crate::sys::headless() {
         return Err(UNSUPPORTED.into());

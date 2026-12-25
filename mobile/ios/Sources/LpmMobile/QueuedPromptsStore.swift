@@ -12,6 +12,10 @@ struct QueuedPrompt: Identifiable, Equatable {
     let at: Double
     // The to-do it is, if it is one.
     let todo: String?
+    // The saved draft it was opened from, if any.
+    let draft: String?
+    // Held since its tab's agent was stopped, until Resume.
+    let paused: Bool
 
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
@@ -22,6 +26,8 @@ struct QueuedPrompt: Identifiable, Equatable {
         agent = o["agent"] as? String ?? ""
         at = (o["at"] as? NSNumber)?.doubleValue ?? 0
         todo = o["todo"] as? String
+        draft = o["draft"] as? String
+        paused = o["paused"] as? Bool ?? false
     }
 }
 
@@ -71,8 +77,9 @@ final class QueuedPromptsStore {
     }
 
     /// `at` is since when one taken off to edit was queued, which is its place.
-    func queue(project: String, terminal: String, text: String, todo: String? = nil, at: Double? = nil) {
-        client?.queuePrompt(project: project, terminalId: terminal, text: text, todo: todo, at: at)
+    func queue(project: String, terminal: String, text: String, todo: String? = nil, at: Double? = nil,
+               draft: String? = nil) {
+        client?.queuePrompt(project: project, terminalId: terminal, text: text, todo: todo, at: at, draft: draft)
     }
 
     /// Into the turn at work now, as a prompt typed in the terminal goes.
@@ -84,6 +91,12 @@ final class QueuedPromptsStore {
     func remove(_ prompt: QueuedPrompt) {
         items.removeAll { $0.id == prompt.id }
         client?.queuedRemove(id: prompt.id)
+    }
+
+    /// Lets a stopped tab's prompts go: the first now, the rest as each turn ends.
+    func resume(tabKey: String) {
+        client?.queuedResume(tabKey: tabKey)
+        Haptics.tap()
     }
 
     func handleConnectionReset() {

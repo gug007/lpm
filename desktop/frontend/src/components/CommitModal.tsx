@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "../notifications/toast";
 import { Modal } from "./ui/Modal";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
 import {
   XIcon,
   ChevronDownIcon,
@@ -15,7 +14,6 @@ import {
   GenerateCommitMessage,
   GitChangedFiles,
   GitDiscardFiles,
-  GitPush,
 } from "../../bridge/commands";
 import { main } from "../../bridge/models";
 import { useOutsideClick } from "../hooks/useOutsideClick";
@@ -32,8 +30,7 @@ import { createAIGeneration, isCanceledError, useAIGeneration } from "../hooks/u
 import { getSettings, saveSettings, useSettingsStore } from "../store/settings";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
 import { runAutoCommit } from "../autoCommit";
-import { pullAndPush, toastPushError } from "../gitPushErrors";
-import { announcePush } from "../pushNextSteps";
+import { pushCommitted } from "../gitPushErrors";
 import {
   ChangedFilesTree,
   TriStateCheckbox,
@@ -47,11 +44,15 @@ import { CommitSplitView } from "./CommitSplitView";
 import { useCommitSplit } from "../hooks/useCommitSplit";
 import { useSecretCheck } from "../hooks/useSecretCheck";
 import { SecretFindingsPanel } from "./SecretFindingsPanel";
-import { DISCARD_KEPT_TEXT, announceDiscard } from "../gitDiscardUndo";
+import { announceDiscard } from "../gitDiscardUndo";
+import { FilesDiscardDialog } from "./files/FilesDiscardDialog";
+import { discardTarget, discardedText, type DiscardTarget } from "./files/discardTarget";
 import type { HistoryCommit } from "../gitHistory";
 import { clearCommitDraft, commitDraft, saveCommitDraft } from "../store/commitDrafts";
 import { useCommitAmend } from "../hooks/useCommitAmend";
+import { useReplacedMessage } from "../hooks/useReplacedMessage";
 import { CommitDraftNote } from "./CommitDraftNote";
+import { CommitReplacedNote } from "./CommitReplacedNote";
 import { CommitAmendToggle } from "./CommitAmendToggle";
 import { commitChecked } from "../commitHook";
 import { useCommitHookFailure } from "../hooks/useCommitHookFailure";
@@ -70,6 +71,8 @@ interface CommitModalProps {
   onCommitted: () => void;
   /** The last commit while it can still be amended, else null. */
   lastCommit?: HistoryCommit | null;
+  /** Look for secrets as it opens: Auto Commit stopped on them. */
+  checkSecrets?: boolean;
 }
 
 export function CommitModal({
@@ -79,6 +82,7 @@ export function CommitModal({
   onClose,
   onCommitted,
   lastCommit = null,
+  checkSecrets = false,
 }: CommitModalProps) {
   const changes = useCommitFiles(projectPath);
   const { files, selected, partial, picks, expanded, selectFiles, refresh: refreshFiles } = changes;
@@ -87,13 +91,7 @@ export function CommitModal({
     false,
   );
   const [loading, setLoading] = useState(false);
-  const [confirmDiscardPath, setConfirmDiscardPath] = useState<string | null>(
-    null,
-  );
-  const [confirmDiscardFolder, setConfirmDiscardFolder] = useState<{
-    name: string;
-    paths: string[];
-  } | null>(null);
+  const [discarding, setDiscarding] = useState<DiscardTarget | null>(null);
   const gen = useAIGeneration(projectName);
   const generating = gen.generating;
   const ai = useAIPicker(open, projectName);
@@ -120,10 +118,22 @@ export function CommitModal({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
   const amend = useCommitAmend(open, lastCommit, message, setMessage);
   const hook = useCommitHookFailure(open, projectName);
+  const replaced = useReplacedMessage(open, projectPath, message);
 
   const editMessage = (text: string) => {
     setMessage(text);
     if (!amend.on) saveCommitDraft(projectPath, text);
+  };
+
+  const takeAIMessage = (text: string) => {
+    replaced.replace(text);
+    editMessage(text);
+  };
+
+  const putMineBack = () => {
+    if (replaced.mine === null) return;
+    editMessage(replaced.mine);
+    msgRef.current?.focus();
   };
 
   const clearDraft = () => {
@@ -153,6 +163,7 @@ export function CommitModal({
         if (cancelled) return;
         changes.fill(f || []);
         loadedForOpen.current = true;
+        if (checkSecrets) void secrets.look(changes.contents());
       })
       .catch(() => {})
       .finally(() => {
@@ -163,7 +174,7 @@ export function CommitModal({
     return () => {
       cancelled = true;
     };
-  }, [open, projectPath]);
+  }, [open, projectPath, checkSecrets]);
 
   const autoGenTriggered = useRef(false);
 
@@ -206,14 +217,19 @@ export function CommitModal({
     });
   };
 
-  const runDiscard = async (op: () => Promise<unknown>, successMsg: string) => {
+  const askDiscard = (path: string, isDir: boolean, paths: string[]) => {
+    const inside = new Set(paths);
+    setDiscarding(discardTarget(path, isDir, files.filter((f) => inside.has(f.path))));
+  };
+
+  const discard = async (target: DiscardTarget) => {
     if (busy) return;
     setBusy("discard");
     try {
-      const kept = await op();
+      const kept = await GitDiscardFiles(projectPath, target.paths);
       await changes.reload();
       onCommitted();
-      announceDiscard(projectPath, kept, successMsg, () => {
+      announceDiscard(projectPath, kept, discardedText(target), () => {
         refreshFiles();
         onCommitted();
       });
@@ -223,15 +239,6 @@ export function CommitModal({
       setBusy(false);
     }
   };
-
-  const discardPath = (path: string) =>
-    runDiscard(() => GitDiscardFiles(projectPath, [path]), `Discarded ${path}`);
-
-  const discardFolder = (name: string, paths: string[]) =>
-    runDiscard(
-      () => GitDiscardFiles(projectPath, paths),
-      `Discarded ${paths.length} file${paths.length !== 1 ? "s" : ""} in ${name}`,
-    );
 
   // `retry` is a run after a limit: on another account, or with another agent
   // or model.
@@ -258,7 +265,7 @@ export function CommitModal({
     genPromise.current = p;
     try {
       const msg = await p;
-      if (msg) editMessage(msg);
+      if (msg) takeAIMessage(msg);
       else toast.error("AI sent back no message. Try again.");
       limit.done();
     } catch (err) {
@@ -307,7 +314,7 @@ export function CommitModal({
     setCommitMenuOpen(false);
     const contents = changes.contents();
     if (!checked && !(await secrets.guard(contents, () => latest.current.splitIntoCommits(true), "Split anyway"))) return;
-    void split.plan(contents.files, taskDescription.trim(), setMessage, contents.parts);
+    void split.plan(contents.files, taskDescription.trim(), takeAIMessage, contents.picks);
   };
 
   const submit = async (andPush = false, checked = false, skipHooks = false) => {
@@ -317,7 +324,6 @@ export function CommitModal({
     const { paths, files: whole, parts } = contents;
     setBusy("commit");
     hook.clear();
-    const verb = amend.on ? "Amended" : "Committed";
     try {
       const amending = amend.on && amend.commit ? amend.commit.hash : null;
       const trimmed = message.trim();
@@ -345,16 +351,8 @@ export function CommitModal({
       clearCommitDraft(projectPath);
       if (andPush) {
         setBusy("push");
-        const pushCfg = getSettings().gitPush ?? DEFAULT_PUSH_CONFIG;
-        try {
-          await GitPush(projectPath, pushFlags(pushCfg));
-          void announcePush(`${verb} and pushed`, projectPath);
-        } catch (err) {
-          toastPushError(err, `${verb}, but not pushed`, {
-            description: String(err),
-            pullAndPush: () => void pullAndPush(projectPath),
-          });
-        }
+        const flags = pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG);
+        await pushCommitted({ projectPath, committed: amend.on ? "Amended" : "Committed", flags });
       } else {
         toast.success(amend.on ? "Amended the last commit" : "Committed successfully");
       }
@@ -598,8 +596,12 @@ export function CommitModal({
             </div>
           </div>
 
-          {draftSavedAt !== null && !amend.on && message.trim() && (
-            <CommitDraftNote savedAt={draftSavedAt} disabled={!!busy} onClear={clearDraft} />
+          {replaced.mine !== null ? (
+            <CommitReplacedNote disabled={!!busy} onPutBack={putMineBack} />
+          ) : (
+            draftSavedAt !== null &&
+            !amend.on &&
+            message.trim() && <CommitDraftNote savedAt={draftSavedAt} disabled={!!busy} onClear={clearDraft} />
           )}
 
           <div className="-mx-5 flex min-h-0 flex-col gap-4 overflow-y-auto px-5">
@@ -659,7 +661,8 @@ export function CommitModal({
                     No changes
                   </div>
                 )}
-                {!loading && files.length > 0 && (
+                {/* Hidden, its rows would be measured as nothing tall and stay gone. */}
+                {!loading && files.length > 0 && !split.groups && (
                   <ChangedFilesTree
                     scrollRef={filesListRef}
                     files={files}
@@ -677,8 +680,8 @@ export function CommitModal({
                     onSetSelection={selectFiles}
                     onToggleCollapse={toggleCollapse}
                     onClickFile={changes.toggleDiff}
-                    onDiscardFile={setConfirmDiscardPath}
-                    onDiscardFolder={setConfirmDiscardFolder}
+                    onDiscardFile={(path) => askDiscard(path, false, [path])}
+                    onDiscardFolder={({ name, paths }) => askDiscard(name, true, paths)}
                     lineCounts={lineCounts.byPath}
                   />
                 )}
@@ -688,6 +691,7 @@ export function CommitModal({
             <div ref={stoppedRef} className="flex flex-col gap-4 empty:hidden">
               <SecretFindingsPanel
                 findings={secrets.findings}
+                projectPath={projectPath}
                 busy={!!busy}
                 anyway={secrets.anyway}
                 onLeaveOut={(path) => selectFiles([path], false)}
@@ -698,6 +702,7 @@ export function CommitModal({
               {hook.stopped && (
                 <CommitHookPanel
                   failure={hook.stopped.failure}
+                  place={{ root: projectPath, files: hook.stopped.files }}
                   busy={!!busy}
                   fix={hook.fix}
                   onFix={() => {
@@ -844,6 +849,12 @@ export function CommitModal({
         {split.groups && (
           <CommitSplitView
             split={split}
+            projectPath={projectPath}
+            onBack={() => {
+              split.setGroups(null);
+              refreshFiles();
+            }}
+            onStopped={onCommitted}
             onClose={closeModal}
             onDone={() => {
               clearCommitDraft(projectPath);
@@ -868,53 +879,13 @@ export function CommitModal({
         />,
         document.body,
       )}
-      <ConfirmDialog
-        open={confirmDiscardPath !== null}
-        title="Discard changes"
-        variant="destructive"
-        confirmLabel="Discard"
-        disabled={busy === "discard"}
-        body={
-          <>
-            Discard changes to{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {confirmDiscardPath}
-            </span>
-            ? {DISCARD_KEPT_TEXT}
-          </>
-        }
-        onCancel={() => setConfirmDiscardPath(null)}
+      <FilesDiscardDialog
+        target={discarding}
+        busy={busy === "discard"}
+        onCancel={() => setDiscarding(null)}
         onConfirm={() => {
-          const path = confirmDiscardPath;
-          setConfirmDiscardPath(null);
-          if (path) discardPath(path);
-        }}
-      />
-      <ConfirmDialog
-        open={confirmDiscardFolder !== null}
-        title="Discard changes"
-        variant="destructive"
-        confirmLabel="Discard"
-        disabled={busy === "discard"}
-        body={
-          <>
-            Discard changes to{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {confirmDiscardFolder?.paths.length} file
-              {confirmDiscardFolder?.paths.length !== 1 ? "s" : ""}
-            </span>{" "}
-            in{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {confirmDiscardFolder?.name}
-            </span>
-            ? {DISCARD_KEPT_TEXT}
-          </>
-        }
-        onCancel={() => setConfirmDiscardFolder(null)}
-        onConfirm={() => {
-          const folder = confirmDiscardFolder;
-          setConfirmDiscardFolder(null);
-          if (folder) discardFolder(folder.name, folder.paths);
+          setDiscarding(null);
+          if (discarding) void discard(discarding);
         }}
       />
     </>

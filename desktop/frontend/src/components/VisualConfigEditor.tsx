@@ -24,11 +24,14 @@ import { ConfigRow } from "./config-form/ConfigRow";
 import { ConfigSection } from "./config-form/ConfigSection";
 import { ConfigSelect } from "./config-form/ConfigSelect";
 import { ConfigToggle } from "./config-form/ConfigToggle";
+import { SshPlaceFields } from "./config-form/SshPlaceFields";
 import { TEXT_ACTION } from "./ui/buttons";
 
 interface VisualConfigEditorProps {
   projectName: string;
   content: string;
+  // The file as it is on disk, for what a change to it doesn't reach.
+  saved?: string;
   onChange: (yaml: string) => void;
   onEditYaml: () => void;
   isRemote?: boolean;
@@ -48,6 +51,7 @@ const rowId = (section: Section, index: number) => `${section}:${index}`;
 export function VisualConfigEditor({
   projectName,
   content,
+  saved = content,
   onChange,
   onEditYaml,
   isRemote = false,
@@ -122,7 +126,11 @@ export function VisualConfigEditor({
         <ConfigField label="Project name">
           <ConfigInput value={form.name} onChange={(v) => update({ name: v })} placeholder="my-project" />
         </ConfigField>
-        <RootDirectoryField value={form.root} onChange={(root) => update({ root })} browsable={withAccount} />
+        {form.ssh ? (
+          <SshPlaceFields place={form.ssh} saved={saved} onChange={(ssh) => update({ ssh })} />
+        ) : (
+          <RootDirectoryField value={form.root} onChange={(root) => update({ root })} browsable={withAccount} />
+        )}
         {withAccount && <ClaudeAccountField projectName={projectName} form={form} onChange={update} />}
         {withAccount && <CodexAccountField projectName={projectName} form={form} onChange={update} />}
       </div>

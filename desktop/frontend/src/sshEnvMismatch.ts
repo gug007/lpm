@@ -1,44 +1,52 @@
 import { MACHINE } from "./machineWords";
 
-// An SSH endpoint can route lpm's background connection and its interactive
-// terminals into different environments (gateway vs container, different user).
-// The status socket then binds where terminals can't reach it, so notifications
-// die silently. The backend probes for this and emits `ssh-env-mismatch`; this
-// module turns that payload into the user-facing warning.
+// Why the agents on an SSH server can't show their status here. Its terminals
+// can open in a different environment than lpm's own connection (gateway vs
+// container, different user), so the status socket is bound where they can't
+// reach it; it can have nothing to send a status with; or its SSH server won't
+// carry one. The backend finds out and emits one of two events
+// (sshstatuswarn.rs); this module turns them into the warning people read.
 
-export interface SshEnvMismatch {
+export type SshStatusProblem = "environment" | "tools" | "forwarding";
+
+export interface SshStatusWarning {
+  // Tells servers apart; `label` is the one to show.
+  host: string;
+  label: string;
+  problem: SshStatusProblem;
+}
+
+interface Payload {
+  host: string;
   hostLabel: string;
-  execHome: string;
-  ptyHome: string;
+  reason: string;
 }
 
-export function parseSshEnvMismatch(payload: unknown): SshEnvMismatch | null {
-  const p = payload as Partial<SshEnvMismatch> | null;
+function warning(payload: unknown, problem: (p: Partial<Payload>) => SshStatusProblem | null): SshStatusWarning | null {
+  const p = payload as Partial<Payload> | null;
   if (!p || typeof p.hostLabel !== "string" || p.hostLabel === "") return null;
-  if (typeof p.execHome !== "string" || typeof p.ptyHome !== "string") return null;
-  return { hostLabel: p.hostLabel, execHome: p.execHome, ptyHome: p.ptyHome };
+  const found = problem(p);
+  return found && { host: sshHostOf(p) ?? p.hostLabel, label: p.hostLabel, problem: found };
 }
 
-export interface SshUndeliverable {
-  hostLabel: string;
-  reason: "tools" | "forwarding";
+export const parseSshEnvMismatch = (payload: unknown) => warning(payload, () => "environment");
+
+export const parseSshUndeliverable = (payload: unknown) =>
+  warning(payload, ({ reason }) => (reason === "tools" || reason === "forwarding" ? reason : null));
+
+/** The server an event is about, as the warnings name it. */
+export function sshHostOf(payload: unknown): string | null {
+  const host = (payload as Partial<Payload> | null)?.host;
+  return typeof host === "string" && host !== "" ? host : null;
 }
 
-export function parseSshUndeliverable(payload: unknown): SshUndeliverable | null {
-  const p = payload as Partial<SshUndeliverable> | null;
-  if (!p || typeof p.hostLabel !== "string" || p.hostLabel === "") return null;
-  if (p.reason !== "tools" && p.reason !== "forwarding") return null;
-  return { hostLabel: p.hostLabel, reason: p.reason };
-}
+const WHAT_TO_DO: Record<SshStatusProblem, string> = {
+  tools: "Install python3 or perl on the server to see when they are working, waiting or done.",
+  forwarding:
+    "Its SSH server doesn't let lpm forward a socket. Allow StreamLocalForwarding for your user to see when they are working, waiting or done.",
+  environment: `Terminals on that server open in a different environment than the connection lpm sets up, so nothing they report reaches ${MACHINE.thisMachine}. Point the project at the server's direct SSH address.`,
+};
 
-export function sshStatusUndeliverableMessage(u: SshUndeliverable): string {
-  const why =
-    u.reason === "tools"
-      ? "the server has none of python3, perl, or a netcat that supports -U. Install one of them"
-      : "its SSH server doesn't allow forwarding a socket. Allow StreamLocalForwarding for your user";
-  return `Agents on ${u.hostLabel} can't report their status to ${MACHINE.thisMachine}: ${why} to see their progress.`;
-}
-
-export function sshEnvMismatchMessage(m: SshEnvMismatch): string {
-  return `Notifications from ${m.hostLabel} can't reach ${MACHINE.thisMachine}: terminals on that server open in a different environment than the connection lpm sets up. Point the project at the machine's direct SSH address to fix this.`;
+export function sshStatusWarningText({ label, problem }: SshStatusWarning): { title: string; description: string } {
+  return { title: `Agents on ${label} can't show their status here`, description: WHAT_TO_DO[problem] };
 }

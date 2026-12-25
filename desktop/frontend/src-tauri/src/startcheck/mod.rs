@@ -32,6 +32,8 @@ const CAP: Duration = Duration::from_millis(300);
 
 /// The phone may ask with `startCheck`, and send `startFix`.
 pub const PHONE_FEATURE: &str = "startCheck";
+/// `startCheck` may name one `service`, for its ports alone.
+pub const SERVICE_FEATURE: &str = "startCheckService";
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]

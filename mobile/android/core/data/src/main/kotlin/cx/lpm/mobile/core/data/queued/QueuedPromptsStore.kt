@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.queued
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.queuePrompt
 import cx.lpm.mobile.core.data.client.queuedRemove
+import cx.lpm.mobile.core.data.client.queuedResume
 import cx.lpm.mobile.core.data.client.queuedSendNow
 import cx.lpm.mobile.core.data.client.requestQueued
 import cx.lpm.mobile.core.data.session.MacSession
@@ -68,9 +69,10 @@ class QueuedPromptsStore(private val session: MacSession) : SessionStore {
         terminal: String,
         text: String,
         todo: String? = null,
-        at: Long? = null
+        at: Long? = null,
+        draft: String? = null
     ) {
-        client?.queuePrompt(project, terminal, text, todo, at)
+        client?.queuePrompt(project, terminal, text, todo, at, draft)
     }
 
     /** Into the turn at work now, as a prompt typed in the terminal goes. */
@@ -81,6 +83,11 @@ class QueuedPromptsStore(private val session: MacSession) : SessionStore {
     fun remove(prompt: QueuedPrompt) {
         mutable.update { s -> s.copy(items = s.items.filter { it.id != prompt.id }) }
         client?.queuedRemove(prompt.id)
+    }
+
+    /** Lets a stopped tab's prompts go: the first now, the rest as each turn ends. */
+    fun resume(tabKey: String) {
+        client?.queuedResume(tabKey)
     }
 
     private fun apply(list: QueuedList) {

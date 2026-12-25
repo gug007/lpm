@@ -4,6 +4,8 @@ import { useNow } from "../hooks/useNow";
 import { useAppStore } from "../store/app";
 import { useSendLater, type ScheduledPrompt } from "../store/sendLater";
 import type { HistoryScope } from "../store/messageHistory";
+import { elsewhereLabel } from "./messageHistory/elsewhereLabel";
+import { HistoryEmpty } from "./messageHistory/HistoryEmpty";
 import { tabHomeName } from "./ProjectNameDisplay";
 import { ScheduledPromptRow } from "./ScheduledPromptRow";
 import { Kbd } from "./ui/Kbd";
@@ -14,24 +16,34 @@ interface ScheduledPromptListProps {
   projectName: string;
   search: string;
   fromHistoryKey: string;
+  // Lists every project's instead of this one's.
+  onShowAll: () => void;
   onLeave: () => void;
+}
+
+function matching(items: ScheduledPrompt[], search: string): ScheduledPrompt[] {
+  const needle = search.toLowerCase();
+  if (!needle) return items;
+  return items.filter((i) => i.text.toLowerCase().includes(needle) || i.terminalLabel.toLowerCase().includes(needle));
 }
 
 // History › Scheduled: every prompt waiting to be sent, grouped by where it
 // will go, soonest first.
-export function ScheduledPromptList({ scope, projectName, search, fromHistoryKey, onLeave }: ScheduledPromptListProps) {
+export function ScheduledPromptList({
+  scope,
+  projectName,
+  search,
+  fromHistoryKey,
+  onShowAll,
+  onLeave,
+}: ScheduledPromptListProps) {
   const items = useSendLater((s) => s.items);
   const holds = useSendLater((s) => s.holds);
   const projects = useAppStore((s) => s.projects);
   const now = useNow(items.length > 0, 30_000);
 
   const groups = useMemo(() => {
-    const needle = search.toLowerCase();
-    const shown = items.filter(
-      (i) =>
-        (scope === "all" || i.projectName === projectName) &&
-        (!needle || i.text.toLowerCase().includes(needle) || i.terminalLabel.toLowerCase().includes(needle)),
-    );
+    const shown = matching(items, search).filter((i) => scope === "all" || i.projectName === projectName);
     const byTerminal = new Map<string, ScheduledPrompt[]>();
     for (const item of shown) {
       const key = `${item.projectName}\u0000${item.historyKey}`;
@@ -41,6 +53,17 @@ export function ScheduledPromptList({ scope, projectName, search, fromHistoryKey
   }, [items, scope, projectName, search]);
 
   if (groups.length === 0) {
+    const elsewhere = search && scope === "project" ? matching(items, search).length : 0;
+    if (elsewhere > 0) {
+      return (
+        <HistoryEmpty
+          icon={<AlarmClock strokeWidth={1.75} />}
+          title="No matching scheduled prompts"
+          hint={`Nothing in this project matches “${search}”.`}
+          action={{ label: elsewhereLabel(elsewhere), onClick: onShowAll }}
+        />
+      );
+    }
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
         <span className="text-[var(--text-muted)]">

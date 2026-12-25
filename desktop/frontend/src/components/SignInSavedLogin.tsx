@@ -52,7 +52,7 @@ export function SignInSavedLogin({
         </button>
       )}
       {always && login.sensitive && (
-        <p className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--accent-amber)]">
+        <p className="flex items-start gap-1.5 text-[11px] leading-snug text-[var(--accent-amber-text)]">
           <TriangleAlert size={12} className="mt-px shrink-0" />
           This account can reach your email, money or other accounts. Any agent
           in {project} could then sign in to it with no one watching.

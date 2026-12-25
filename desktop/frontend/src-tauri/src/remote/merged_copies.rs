@@ -43,9 +43,11 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
         let merged = hub.inner.merged_copies.read(copies, &fresh, |copy| {
             let pr = crate::pull_request::branch_pull_request(copy.root.clone())?;
             merged(&pr, || {
-                crate::git::git_changed_files(copy.root.clone()).is_empty()
+                let (status, files) = crate::git::git_status_and_files(&copy.root);
+                status.is_git_repo
+                    && files.is_empty()
                     && crate::copy_only_here::of_project(&copy.project)
-                        .is_none_or(|only| only.off_head == 0)
+                        .is_none_or(|only| only.off_head == 0 && only.stashes == 0)
             })
         });
         let _ = out.try_send(json!({ "t": "mergedCopies", "copies": merged }).to_string());
@@ -73,11 +75,16 @@ fn copies(projects: &[Value]) -> Vec<Copy> {
 }
 
 /// A merged pull request that holds all of the copy's commits, or None. `clean`:
-/// no uncommitted or untracked files, and no commits on another branch that only
-/// the copy has, so removing it loses nothing.
+/// no uncommitted or untracked files, and no stashes or commits on another branch
+/// that only the copy has, so removing it loses nothing.
 fn merged(pr: &PullRequestInfo, clean: impl FnOnce() -> bool) -> Option<Value> {
-    (pr.state == "MERGED" && pr.head_merged)
-        .then(|| json!({ "number": pr.number, "title": pr.title, "clean": clean() }))
+    (pr.state == "MERGED" && pr.head_merged).then(|| {
+        let mut merged = json!({ "number": pr.number, "title": pr.title, "clean": clean() });
+        if let Some(host) = pr.host {
+            merged["host"] = json!(host);
+        }
+        merged
+    })
 }
 
 impl Lookups {
@@ -122,6 +129,24 @@ mod tests {
             project: name.into(),
             root: format!("/{name}"),
         }
+    }
+
+    #[test]
+    fn a_merged_pull_request_with_every_commit_says_whose_it_is() {
+        let pr = |state: &str, head_merged: bool, host| PullRequestInfo {
+            number: 41,
+            state: state.into(),
+            head_merged,
+            host,
+            ..Default::default()
+        };
+        let on_github = merged(&pr("MERGED", true, None), || true).unwrap();
+        assert_eq!(on_github, json!({ "number": 41, "title": "", "clean": true }));
+        let on_gitlab = merged(&pr("MERGED", true, Some("gitlab")), || false).unwrap();
+        assert_eq!(on_gitlab["host"], "gitlab");
+        assert_eq!(on_gitlab["clean"], false);
+        assert_eq!(merged(&pr("MERGED", false, None), || true), None);
+        assert_eq!(merged(&pr("OPEN", true, None), || true), None);
     }
 
     #[test]

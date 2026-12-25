@@ -4,7 +4,7 @@ import { CheckIcon, CopyIcon } from "../../icons";
 
 /// Copies the message as written — markdown source, so links and structure
 /// survive a paste into another agent or a doc.
-export function CopyMessageButton({ text }: { text: string }) {
+export function CopyMessageButton({ text, label = "Copy message" }: { text: string; label?: string }) {
   const [copied, flashCopied] = useConfirmFlash();
 
   const copy = async () => {
@@ -15,8 +15,8 @@ export function CopyMessageButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void copy()}
-      title={copied ? "Copied" : "Copy message"}
-      aria-label={copied ? "Copied" : "Copy message"}
+      title={copied ? "Copied" : label}
+      aria-label={copied ? "Copied" : label}
       className={`-ml-1 flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-secondary)] ${
         copied
           ? "text-[var(--accent-green)]"

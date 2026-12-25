@@ -99,6 +99,11 @@ describe("queueHeading", () => {
       text: "2 queued · Paused · Checkout hit a problem · Send now sends it anyway",
       paused: true,
     });
+    expect(queueHeading([{ ...queue[0], paused: true }, queue[1]], { a: "busy" }, "Claude")).toEqual({
+      text: "2 queued · Paused · You stopped Claude",
+      paused: true,
+      resumable: true,
+    });
     expect(queueHeading([queue[0]], { a: "asking" }, "Claude").text).toBe("1 queued · Waiting for your answer in Claude");
   });
 });

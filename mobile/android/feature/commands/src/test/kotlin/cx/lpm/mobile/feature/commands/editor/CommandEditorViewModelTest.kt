@@ -178,4 +178,65 @@ class CommandEditorViewModelTest {
         t.settle()
         assertTrue(vm.uiState.value.warnCommitted)
     }
+
+    @Test
+    fun `a skill says what stops it from being saved`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, CommandEditorKey("storefront"))
+        fun problem(name: String, body: String = "Do it"): CommandProblem? {
+            vm.setName(name)
+            vm.setBody(body)
+            t.scheduler.runCurrent()
+            return vm.uiState.value.problem
+        }
+        assertEquals(CommandProblem.NoName, problem(""))
+        assertEquals(CommandProblem.NameChars, problem("fix--it"))
+        assertEquals(CommandProblem.NoPrompt, problem("tidy", " \n"))
+        assertEquals(CommandProblem.Taken("fix-ticket", "Bugs"), problem("fix-ticket"))
+        assertNull(problem("tidy"))
+
+        val own = t.commands.state.value.lists.getValue("storefront").project!!.commands.first()
+        val saved = editor(t, own.editorKey("storefront", SessionKey.Live))
+        assertNull(saved.uiState.value.problem)
+    }
+
+    @Test
+    fun `converting after a save converts what was saved`() = runTest {
+        val t = demoSession()
+        val own = t.commands.run {
+            load("storefront")
+            t.settle()
+            state.value.lists.getValue("storefront").project!!.commands.first()
+        }
+        val vm = editor(t, own.editorKey("storefront", SessionKey.Live))
+        vm.setName("fix-it-all")
+        vm.setBody("Fix all of it")
+        t.scheduler.runCurrent()
+        vm.save(thenConvert = true)
+        t.settle()
+        assertNull(vm.uiState.value.error)
+        assertTrue(vm.uiState.value.done)
+        val project = t.commands.state.value.lists.getValue("storefront").project!!
+        assertFalse(project.commands.any { it.name == own.name || it.name == "fix-it-all" })
+        assertTrue(project.others.any { it.name == "fix-it-all" })
+    }
+
+    @Test
+    fun `a save that fails converts nothing and keeps the edit`() = runTest {
+        val t = demoSession()
+        t.commands.load("storefront")
+        t.settle()
+        val own = t.commands.state.value.lists.getValue("storefront").project!!.commands.first()
+        val vm = editor(t, own.editorKey("storefront", SessionKey.Live))
+        vm.setName("review-changes")
+        t.scheduler.runCurrent()
+        vm.save(thenConvert = true)
+        t.settle()
+        assertFalse(vm.uiState.value.done)
+        assertTrue(vm.uiState.value.unsaved)
+        assertEquals(
+            "/review-changes already exists in the Review folder.",
+            vm.uiState.value.error
+        )
+    }
 }

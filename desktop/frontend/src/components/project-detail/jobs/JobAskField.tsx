@@ -8,6 +8,7 @@ import {
 } from "../../../jobAsk";
 import { JobAskChoices } from "./JobAskChoices";
 import { JobAskConfirm } from "./JobAskConfirm";
+import { JobAskDetails } from "./JobAskDetails";
 import { JobAskInput } from "./JobAskInput";
 
 export interface JobAskFieldProps {
@@ -39,11 +40,7 @@ export function JobAskField({ question: q, draft, onChange, onAnswer, disabled, 
         {headline}
         {q.optional && <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">optional</span>}
       </p>
-      {details && (
-        <p className="mt-1.5 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-[1.5] text-[var(--text-secondary)]">
-          {details}
-        </p>
-      )}
+      {details && <JobAskDetails text={details} />}
       {!lead && q.default !== undefined && (
         <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
           Default: {displayAnswer(q, q.default)}

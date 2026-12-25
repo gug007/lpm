@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Lines of hook output a plain error message keeps, for callers that show
-/// the error as text (lpm Link, a split commit's toast).
+/// the error as text (lpm Link, Auto Create PR).
 const MESSAGE_LINES: usize = 40;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]

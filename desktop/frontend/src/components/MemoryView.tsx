@@ -21,6 +21,7 @@ import { MessageMarkdown } from "./MessageMarkdown";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { MemoryEmptyState } from "./memory/MemoryEmptyState";
 import { MemoryToolbar } from "./memory/MemoryToolbar";
+import { SharedMemoryNote } from "./memory/SharedMemoryNote";
 
 interface MemoryViewProps {
   projectName: string;
@@ -54,6 +55,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
   const [draft, setDraft] = useState("");
   const [baseline, setBaseline] = useState("");
   const [newTitle, setNewTitle] = useState("");
+  const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MemorySession | null>(null);
   const [pendingRename, setPendingRename] = useState<MemorySession | null>(null);
@@ -190,6 +192,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-primary)]">
       {!empty && (
         <MemoryToolbar
+          projectName={projectName}
           view={view.kind}
           count={sessions.length}
           sharedWith={shared ? ownerLabel : ""}
@@ -212,6 +215,8 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
         <MemorySessionList
           sessions={sessions}
           zoom={zoom}
+          query={query}
+          onQuery={setQuery}
           onOpen={(name) => setView({ kind: "detail", name })}
           onRename={setPendingRename}
           onDelete={setPendingDelete}
@@ -277,6 +282,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
             </span>{" "}
             will be gone for good — agents won't be able to pick this work up
             again.
+            <SharedMemoryNote projectName={projectName} />
           </>
         }
         confirmLabel="Delete"

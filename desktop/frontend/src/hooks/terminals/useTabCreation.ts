@@ -16,6 +16,7 @@ import { accountSessionId, codexSourceSessionId, resumableSessionOf } from "../.
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
 import { startComposerDraft } from "../../store/composerDrafts";
 import { useTerminalCommands } from "../../store/terminalCommands";
+import { memoryOfPrompt } from "../../terminalMemory";
 import {
   getProjectTerminals,
   removeHistoryEntry,
@@ -258,7 +259,7 @@ export function useTabCreation({
           actionName: opts.actionName,
           emoji: opts.emoji,
           color: opts.color,
-          memory: opts.memory,
+          memory: opts.memory ?? memoryOfPrompt(opts.prompt),
         });
         addTerminal(term, opts.paneId, opts.background);
         if (launch.startCmd) {
@@ -304,7 +305,7 @@ export function useTabCreation({
           resumeCmd: opts?.resumeCmd,
           launchedCli: cli,
           launchedCmd: cli && cmd,
-          memory: opts?.memory,
+          memory: opts?.memory ?? memoryOfPrompt(opts?.prompt),
         }),
         opts?.paneId,
         opts?.background,

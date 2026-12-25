@@ -6,6 +6,7 @@ import { whenDoneCopy } from "../sendLater/status";
 import { shortWhenLabel } from "../sendLater/time";
 import { withRepeat } from "../sendLater/repeat";
 import type { PromptTies } from "../store/composerDrafts";
+import { useScheduledHistory } from "../store/scheduledHistory";
 import { requeueOf, reschedulePrompt, type EditedTiming, type ScheduledPrompt, type ScheduledPromptKind } from "../store/sendLater";
 
 export interface ComposerPrompt extends PromptTies {
@@ -34,6 +35,9 @@ interface Options {
   // Whether the input is on screen.
   shown: boolean;
 }
+
+// How long something asked for while the input is off screen waits for it.
+const ASKED_WAIT_MS = 5_000;
 
 // The picker is open for the prompt in the input, or to move a waiting one.
 export type SendLaterPicker =
@@ -69,6 +73,22 @@ export function useComposerSendLater({
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
+  const asked = useRef<{ until: number; open: () => void } | null>(null);
+
+  // Opens something over the input, now or once it is back on screen. True for now.
+  const openOver = useCallback((open: () => void): boolean => {
+    if (shownRef.current) open();
+    else asked.current = { until: Date.now() + ASKED_WAIT_MS, open };
+    return shownRef.current;
+  }, []);
+
+  useEffect(() => {
+    if (!shown) return;
+    const ask = asked.current;
+    asked.current = null;
+    if (ask && Date.now() <= ask.until) ask.open();
+  }, [shown]);
+
   const openForPrompt = useCallback(() => {
     const prompt = readPrompt();
     if (!prompt) return;
@@ -89,13 +109,15 @@ export function useComposerSendLater({
     () =>
       registerComposerHost(historyKey, {
         restore: (text, images, ties) => restoreRef.current(text, images, ties),
-        openPicker: openForItem,
+        onScreen: () => shownRef.current,
+        openPicker: (item) => openOver(() => openForItem(item)),
         openDrafts: () => {
           setDraftsOpen(true);
           return shownRef.current;
         },
+        openScheduled: () => openOver(() => useScheduledHistory.getState().ask(historyKey)),
       }),
-    [historyKey, openForItem],
+    [historyKey, openForItem, openOver],
   );
 
   const close = useCallback(() => setPicker(null), []);
@@ -110,8 +132,8 @@ export function useComposerSendLater({
       const prompt = readPrompt();
       if (!prompt || !claim(prompt.id)) return false;
       try {
-        const { text, images, todoId } = prompt;
-        const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images, todoId };
+        const { text, images, todoId, draftId } = prompt;
+        const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images, todoId, draftId };
         return await put(input, () => retire(prompt.id), prompt.edited);
       } finally {
         release(prompt.id);

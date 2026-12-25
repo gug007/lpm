@@ -10,6 +10,13 @@ export function configYaml(p: Project): string {
   return p.configText ?? `${YAML.stringify({ name: p.name, root: p.root })}${lpmYml(p.services, p.actions, p.profiles)}`;
 }
 
+// The file lpm writes for a project on a server.
+export function sshConfigYaml(p: Project, ssh: Record<string, unknown>): string {
+  const filled = Object.entries(ssh).filter(([, v]) => v);
+  const place = YAML.stringify({ name: p.name, ssh: Object.fromEntries(filled) });
+  return `${place}${lpmYml(p.services, p.actions, p.profiles)}`;
+}
+
 type Raw = Record<string, unknown>;
 
 const isMap = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);

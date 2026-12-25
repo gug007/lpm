@@ -1,10 +1,11 @@
 import { type KeepAwakeSession, keepAwakeSource, useKeepAwakeLeft } from "../hooks/useKeepAwakeSession";
-import { EXTRA_MINUTES, keepAwakeLine, keepAwakePowerNote } from "../keepAwake";
+import { EXTRA_MINUTES, keepAwakeLine, keepAwakeStopped } from "../keepAwake";
 import type { KeepAwakeMachine } from "../keepAwakeMachines";
 import { MACHINE } from "../machineWords";
 import { toast } from "../notifications/toast";
-import { CoffeeIcon } from "./icons";
+import { KeepAwakeCardTitle } from "./KeepAwakeCardTitle";
 import { KeepAwakeMachineLine } from "./KeepAwakeMachineLine";
+import { KeepAwakePausedCard } from "./KeepAwakePausedCard";
 import { KA_CHIP, KA_CHIP_OFF } from "./keepAwakeStyles";
 
 // What resting on the Keep awake row or cup shows while it's on: what holds and
@@ -36,7 +37,7 @@ export function KeepAwakeHoverCard({
     };
     return (
       <span className="flex w-[260px] flex-col gap-1.5">
-        {cardTitle(anyActive)}
+        <KeepAwakeCardTitle active={anyActive}>{titleWords(anyActive)}</KeepAwakeCardTitle>
         <span className="flex flex-col">
           {localOn && (
             <KeepAwakeMachineLine
@@ -71,14 +72,13 @@ export function KeepAwakeHoverCard({
   }
 
   if (!state) return null;
-  const note = keepAwakePowerNote(state, MACHINE.thisMachine);
+  if (keepAwakeStopped(state)) return <KeepAwakePausedCard session={session} />;
   return (
     <span className="flex w-[232px] flex-col gap-1.5">
-      {cardTitle(state.active)}
+      <KeepAwakeCardTitle active={state.active}>{titleWords(state.active)}</KeepAwakeCardTitle>
       <span className="text-[11.5px] leading-snug text-[var(--text-secondary)]" aria-live="polite">
         {keepAwakeLine(state, left)}
       </span>
-      {note && <span className="text-[11px] leading-snug text-[var(--accent-amber-text)]">{note}</span>}
       {error && <span className="text-[11px] leading-snug text-[var(--accent-red-text)]">{error}</span>}
       <span className="mt-0.5 flex items-center gap-1.5">
         {endsAt !== null && (
@@ -95,13 +95,4 @@ export function KeepAwakeHoverCard({
   );
 }
 
-function cardTitle(active: boolean) {
-  return (
-    <span className="flex items-center gap-1.5 font-semibold">
-      <span className={active ? "flex text-[var(--accent-amber-text)]" : "flex text-[var(--text-muted)]"}>
-        <CoffeeIcon awake={active} />
-      </span>
-      {active ? "Kept awake" : "Keep awake is on"}
-    </span>
-  );
-}
+const titleWords = (active: boolean) => (active ? "Kept awake" : "Keep awake is on");

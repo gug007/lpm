@@ -3,12 +3,15 @@ package cx.lpm.mobile.feature.git.issues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
@@ -50,6 +54,7 @@ class IssueStartActions(
     val chooseEffort: (String) -> Unit = {},
     val setPlace: (IssueStartPlace) -> Unit = {},
     val setClosesIssue: (Boolean) -> Unit = {},
+    val openStartFrom: () -> Unit = {},
     val setPrompt: (String) -> Unit = {}
 )
 
@@ -206,7 +211,7 @@ private fun AgentPickers(
 private fun PlaceSection(issue: RepoIssue, state: IssueStartUiState, actions: IssueStartActions) {
     val worktree = stringResource(R.string.issue_start_worktree)
     val here = stringResource(R.string.issue_start_here)
-    ListSection {
+    ListSection(footer = state.start?.takeIf { state.picksStart }?.note(state.form.from)) {
         PickerRow(
             title = stringResource(R.string.issue_start_where),
             options = IssueStartPlace.entries,
@@ -215,8 +220,9 @@ private fun PlaceSection(issue: RepoIssue, state: IssueStartUiState, actions: Is
             optionLabel = { if (it == IssueStartPlace.Worktree) worktree else here }
         )
         if (state.form.place == IssueStartPlace.Worktree) {
+            if (state.picksStart) StartFromRow(state, actions.openStartFrom)
             if (issue.branch.isNotEmpty()) {
-                BranchRow(issue.branch)
+                IssueBranchRow(issue.branch)
             }
             ToggleRow(
                 title = stringResource(R.string.issue_start_close, issue.number),
@@ -227,27 +233,52 @@ private fun PlaceSection(issue: RepoIssue, state: IssueStartUiState, actions: Is
     }
 }
 
-/** The worktree's branch, as `issue_branch::name_for` names it, in monospace. */
+/** The branch the worktree starts from; nothing to pick from until one is committed to. */
 @Composable
-private fun BranchRow(branch: String) {
-    ListRow {
-        Text(
-            text = stringResource(R.string.issue_start_branch),
-            style = LpmTheme.typography.body,
-            color = LpmTheme.colors.label
-        )
-        Text(
-            text = branch,
-            style = LpmTheme.typography.subheadline.copy(fontFamily = FontFamily.Monospace),
-            color = LpmTheme.colors.secondaryLabel,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp)
+private fun StartFromRow(state: IssueStartUiState, onClick: () -> Unit) {
+    val enabled = state.start?.choices?.isNotEmpty() == true
+    ListRow(
+        onClick = onClick,
+        enabled = enabled,
+        trailing = {
+            Spacer(Modifier.width(8.dp))
+            DisclosureChevron()
+        }
+    ) {
+        BranchName(
+            title = stringResource(R.string.issue_start_from),
+            branch = state.form.from?.id ?: state.start?.branch ?: "…",
+            enabled = enabled
         )
     }
+}
+
+/** The worktree's branch, as `issue_branch::name_for` names it. */
+@Composable
+private fun IssueBranchRow(branch: String) {
+    ListRow { BranchName(stringResource(R.string.issue_start_branch), branch) }
+}
+
+/** A row's title, with a branch's name in monospace at the far end. */
+@Composable
+private fun RowScope.BranchName(title: String, branch: String, enabled: Boolean = true) {
+    val colors = LpmTheme.colors
+    Text(
+        text = title,
+        style = LpmTheme.typography.body,
+        color = if (enabled) colors.label else colors.tertiaryLabel
+    )
+    Text(
+        text = branch,
+        style = LpmTheme.typography.subheadline.copy(fontFamily = FontFamily.Monospace),
+        color = if (enabled) colors.secondaryLabel else colors.tertiaryLabel,
+        maxLines = 1,
+        overflow = TextOverflow.MiddleEllipsis,
+        textAlign = TextAlign.End,
+        modifier = Modifier
+            .weight(1f)
+            .padding(start = 16.dp)
+    )
 }
 
 @Composable

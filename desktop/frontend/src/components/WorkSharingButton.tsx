@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
+import { useFooterCompact } from "../hooks/useFooterCompact";
 import { useWorkHistory } from "../hooks/useWorkHistory";
 import { useWorkSharing } from "../hooks/useWorkSharing";
 import { useOverlay } from "../store/overlay";
@@ -28,6 +29,7 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
     flip: true,
   });
   useOverlay(open);
+  const compact = useFooterCompact();
 
   // On <body>, the menu would outlive a pane hidden by switching project.
   useEffect(() => {
@@ -37,6 +39,8 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
   if (computers.length === 0) return null;
   const on = sharingOn(computers);
   const busy = computers.some((c) => c.running.length > 0);
+  const label = sharingLabel(work);
+  const about = "Computers that run this project's heavy work";
 
   return (
     <div ref={menu.triggerRef}>
@@ -49,7 +53,8 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
         }}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Computers that run this project's heavy work"
+        title={compact ? `${about}: ${label}` : about}
+        aria-label={compact ? label : undefined}
         className={`${FOOTER_PILL_CLASS} rounded-md ${
           on.length > 1 ? "!border-[color-mix(in_srgb,var(--accent-green)_45%,transparent)]" : ""
         }`}
@@ -57,7 +62,7 @@ export function WorkSharingButton({ projectName, active }: { projectName: string
         <span className={busy ? "text-[var(--accent-blue-text)]" : undefined}>
           <ComputersIcon />
         </span>
-        <span className="max-w-[240px] truncate">{sharingLabel(work)}</span>
+        {!compact && <span className="max-w-[240px] truncate">{label}</span>}
         <ChevronDownIcon />
       </button>
       {open &&

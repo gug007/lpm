@@ -19,7 +19,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.navigation.FilePreviewKey
+import cx.lpm.mobile.core.navigation.ProjectFilesKey
 import cx.lpm.mobile.core.web.MarkdownWebView
+import cx.lpm.mobile.feature.files.browser.FindFileRoute
 import cx.lpm.mobile.feature.files.fetch.FileFetch
 import java.io.File
 import kotlinx.coroutines.launch
@@ -35,6 +37,7 @@ fun FilePreviewRoute(
     onDismiss: () -> Unit,
     onOpenFile: (List<String>) -> Unit,
     onOpenChanges: (path: String) -> Unit,
+    onOpenFolder: (path: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: FilePreviewViewModel =
         hiltViewModel<FilePreviewViewModel, FilePreviewViewModel.Factory>(
@@ -63,62 +66,79 @@ fun FilePreviewRoute(
         )
         return
     }
-    val actions = FilePreviewActions(
-        onMarkdownSource = viewModel::setMarkdownSource,
-        markdown = { text, textModifier ->
-            MarkdownWebView(
-                text = text,
-                project = key.project,
-                path = state.path,
-                fileReader = viewModel.imageReader,
-                onOpenFile = onOpenFile,
-                modifier = textModifier,
-                darkTheme = dark
-            )
-        },
-        document = { file, documentModifier ->
-            DocumentPreview(
-                file,
-                viewModel.deviceNoun,
-                share,
-                viewModel.renderDispatcher,
-                documentModifier,
-                onSwipe = viewModel::step
-            )
-        },
-        media = { file, mediaModifier -> MediaPlayer(file, mediaModifier) }
-    )
-    FilePreviewSheet(
-        state = state,
-        onDone = onDismiss,
-        onShare = share,
-        onRetry = viewModel::retry,
-        modifier = modifier,
-        onStep = viewModel::step,
-        nextSteps = {
-            FilePreviewActionBar(
-                onMention = if (state.canMention) {
-                    {
-                        viewModel.mention()
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        onDismiss()
+    var finding by remember { mutableStateOf<String?>(null) }
+    val missing = finding
+    if (missing != null) {
+        FindFileRoute(
+            key = ProjectFilesKey(key.project, session = key.session),
+            name = missing,
+            onOpenFile = { path ->
+                finding = null
+                viewModel.open(path)
+            },
+            onOpenFolder = onOpenFolder,
+            onClose = { finding = null },
+            modifier = modifier
+        )
+    } else {
+        val actions = FilePreviewActions(
+            onMarkdownSource = viewModel::setMarkdownSource,
+            markdown = { text, textModifier ->
+                MarkdownWebView(
+                    text = text,
+                    project = key.project,
+                    path = state.path,
+                    fileReader = viewModel.imageReader,
+                    onOpenFile = onOpenFile,
+                    modifier = textModifier,
+                    darkTheme = dark
+                )
+            },
+            document = { file, documentModifier ->
+                DocumentPreview(
+                    file,
+                    viewModel.deviceNoun,
+                    share,
+                    viewModel.renderDispatcher,
+                    documentModifier,
+                    onSwipe = viewModel::step
+                )
+            },
+            media = { file, mediaModifier -> MediaPlayer(file, mediaModifier) }
+        )
+        FilePreviewSheet(
+            state = state,
+            onDone = onDismiss,
+            onShare = share,
+            onRetry = viewModel::retry,
+            modifier = modifier,
+            onStep = viewModel::step,
+            onFind = { finding = state.filename },
+            nextSteps = {
+                FilePreviewActionBar(
+                    onMention = if (state.canMention) {
+                        {
+                            viewModel.mention()
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onDismiss()
+                        }
+                    } else {
+                        null
+                    },
+                    onDiff = state.changedPath?.let { path -> { onOpenChanges(path) } },
+                    onEdit = (state.phase as? FileFetch.Phase.Ready)?.file
+                        ?.takeIf { state.editable }
+                        ?.let { file -> { editing = file } },
+                    onCopyPath = {
+                        val path = state.projectPath
+                        val clip = ClipEntry(ClipData.newPlainText(path, path))
+                        scope.launch { clipboard.setClipEntry(clip) }
                     }
-                } else {
-                    null
-                },
-                onDiff = state.changedPath?.let { path -> { onOpenChanges(path) } },
-                onEdit = (state.phase as? FileFetch.Phase.Ready)?.file
-                    ?.takeIf { state.editable }
-                    ?.let { file -> { editing = file } },
-                onCopyPath = {
-                    val path = state.projectPath
-                    val clip = ClipEntry(ClipData.newPlainText(path, path))
-                    scope.launch { clipboard.setClipEntry(clip) }
-                }
-            )
+                )
+            }
+        ) { ready ->
+            FilePreviewContent(ready = ready, state = state, line = state.line, actions = actions)
         }
-    ) { ready ->
-        FilePreviewContent(ready = ready, state = state, line = state.line, actions = actions)
     }
 }
 

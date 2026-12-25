@@ -75,6 +75,8 @@ internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
     )
     if (p.lastProfile.isNotEmpty()) d["lastProfile"] = p.lastProfile
     if (p.about.isNotEmpty()) d["about"] = p.about
+    p.sshHost?.let { d["sshHost"] = it }
+    p.unfinishedSync?.let { d["unfinishedSync"] = it }
     p.workStatus?.let { d["workStatus"] = it }
     p.autoPull?.let { d["autoPull"] = it }
     p.claudeAccount?.let { d["claudeAccount"] = it }
@@ -146,6 +148,7 @@ internal fun terminalDict(t: DemoWorld.Terminal): Dict {
         put("canTitle", agent && t.label != DemoWorld.CONVERSATION_TITLE)
         put("closesWhenDone", t.closesWhenDone)
         put("canSwitchAccount", agent && !t.remote)
+        if (t.action.isNotEmpty()) put("action", t.action)
         if (agent && !t.remote) put("claudeAccount", t.claudeAccount)
         t.switchingTo?.let { put("switchingTo", it) }
         t.switchedFrom?.let { put("switchedFrom", it) }
@@ -190,6 +193,15 @@ internal fun DemoWorld.gitSnapshotPayload(project: String): Dict {
         "ok" to true,
         "isRepo" to false
     )
+    if (r.unreadable) {
+        return mapOf(
+            "t" to "git",
+            "project" to project,
+            "ok" to true,
+            "isRepo" to false,
+            "unreadable" to true
+        )
+    }
     val d = mutableMapOf<String, Any?>(
         "t" to "git",
         "project" to project,
@@ -208,7 +220,17 @@ internal fun DemoWorld.gitSnapshotPayload(project: String): Dict {
     r.autoPulled?.let { d["autoPulled"] = it }
     r.issueByBranch[r.branch]?.let { d["issue"] = it }
     r.merge?.let { d["merge"] = gitMergeDict(it) }
+    onlyHere(project, r)?.let { d["onlyHere"] = it }
     return d
+}
+
+private fun liveRunDict(j: DemoWorld.Job): Dict {
+    val o = mutableMapOf<String, Any?>("project" to j.project)
+    j.runningSince?.let { o["since"] = it }
+    if (j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = j.project
+    j.liveFollows?.let { o["follows"] = it }
+    if (j.liveQuestion.isNotEmpty()) o["question"] = j.liveQuestion
+    return o
 }
 
 internal fun jobDict(j: DemoWorld.Job): Dict {
@@ -257,6 +279,8 @@ internal fun jobDict(j: DemoWorld.Job): Dict {
     j.nextFireAt?.let { o["nextFireAt"] = it }
     j.runningSince?.let { o["runningSince"] = it }
     if (j.running && j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = j.project
+    if (j.running) o["liveRuns"] = listOf(liveRunDict(j))
+    o["holds"] = emptyList<Dict>()
     o["unread"] = jobUnreadCount(j)
     openAsk(j)?.let { o["ask"] = it }
     return o
@@ -281,8 +305,12 @@ internal fun jobUnreadCount(j: DemoWorld.Job): Int =
 internal val readableResults =
     setOf("completed", "found-work", "error", "timed-out", "context-full")
 
-internal fun DemoWorld.jobsPayload(): Dict =
-    mapOf("t" to "jobs", "ok" to true, "jobs" to jobs.map(::jobDict))
+internal fun DemoWorld.jobsPayload(): Dict = mapOf(
+    "t" to "jobs",
+    "ok" to true,
+    "jobs" to jobs.map(::jobDict),
+    "defaultAgent" to "claude"
+)
 
 internal fun jobRunDict(r: DemoWorld.JobRun, seenAt: Long = 0): Dict {
     val o = mutableMapOf<String, Any?>("at" to r.at, "result" to r.result)

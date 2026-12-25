@@ -4,6 +4,7 @@
 //! accounts.json because older builds rewrite that file and would drop these
 //! keys.
 use crate::claude_dirs::MAIN_LOGIN;
+use crate::claude_pool_pick::Win;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -40,6 +41,9 @@ pub struct Consent {
 pub struct Block {
     pub kind: String,
     pub until: i64,
+    /// Which limit it was; None for a hold, and for a limit an older lpm filed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<Win>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -179,6 +183,7 @@ mod tests {
             Block {
                 kind: "limit".into(),
                 until: 9,
+                window: Some(Win::Weekly),
             },
         );
         forget_in(&mut f, "work");
@@ -193,5 +198,7 @@ mod tests {
         let f: PoolFile = serde_json::from_str(r#"{"enabled":true,"future":1}"#).unwrap();
         assert!(f.enabled);
         assert_eq!(f.mode, Mode::Ask);
+        let b: Block = serde_json::from_str(r#"{"kind":"limit","until":9}"#).unwrap();
+        assert_eq!(b.window, None);
     }
 }

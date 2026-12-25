@@ -20,7 +20,9 @@ import kotlinx.serialization.json.Json
 data class MergedCopiesState(
     val copies: List<MergedCopy> = emptyList(),
     /** "Not now", by copy: the pull request it was said about. */
-    val dismissed: Map<String, Int> = emptyMap()
+    val dismissed: Map<String, Int> = emptyMap(),
+    /** How many times the Mac has answered. */
+    val answers: Int = 0
 )
 
 /**
@@ -36,7 +38,13 @@ class MergedCopiesStore(private val session: MacSession) : SessionStore {
         client.onMergedCopies = { reply ->
             if (client === session.client) {
                 answeredAt = now
-                mutable.value = MergedCopiesState(reply.copies, savedDismissals()[mac].orEmpty())
+                mutable.update {
+                    MergedCopiesState(
+                        reply.copies,
+                        savedDismissals()[mac].orEmpty(),
+                        answers = it.answers + 1
+                    )
+                }
             }
         }
     }
@@ -55,6 +63,16 @@ class MergedCopiesStore(private val session: MacSession) : SessionStore {
         val client = session.client ?: return
         if (LpmClient.MERGED_COPIES_FEATURE !in client.hostFeatures) return
         client.requestMergedCopies(fresh)
+    }
+
+    /** Asks at once about copies about to be removed. False when the Mac can't tell. */
+    fun lookAgain(names: List<String>): Boolean {
+        val client = session.client ?: return false
+        if (LpmClient.MERGED_COPIES_FEATURE !in client.hostFeatures) return false
+        // Merged ones are read again every time; only one of the others can be named.
+        val known = state.value.copies.map { it.project }
+        client.requestMergedCopies(names.firstOrNull { it !in known } ?: names.firstOrNull())
+        return true
     }
 
     fun dismiss(projects: List<Project>) {
@@ -76,6 +94,7 @@ class MergedCopiesStore(private val session: MacSession) : SessionStore {
 
     fun remove(projects: List<Project>) {
         val names = projects.map { it.name }
+        session.store<ProjectsStore>().noteRemoving(projects)
         mutable.update { s -> s.copy(copies = s.copies.filterNot { it.project in names }) }
         if (names.size == 1) {
             session.client?.removeProject(names.single())

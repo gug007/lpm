@@ -26,7 +26,9 @@ export function StatsScroll({ children }: { children: ReactNode }) {
   return (
     <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={update} className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <div ref={content}>{children}</div>
+        <div ref={content} className="@container/stats">
+          {children}
+        </div>
       </div>
       <div
         aria-hidden

@@ -59,7 +59,11 @@ class GitCommitPushTest {
         settle()
         val state = git.state.value
         assertEquals(
-            GitOpError("Committed, but not pushed", "rejected: fetch first"),
+            GitOpError(
+                "Committed, but not pushed",
+                "rejected: fetch first",
+                GitOpError.Repush.Retry
+            ),
             state.opError["storefront"]
         )
         assertEquals("the commit landed, so its draft clears", 1, state.commitTick["storefront"])
@@ -74,6 +78,96 @@ class GitCommitPushTest {
             git.state.value.notice["storefront"]?.text
         )
         assertEquals(1, git.state.value.commitTick["storefront"])
+    }
+
+    /** A commit that is in, and the push under it that failed with [error]. */
+    private fun TestScope.unpushed(error: String): Pair<GitStore, FakeSocket> {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val git = h.session.store<GitStore>()
+        git.commit("storefront", PendingCommit("feat: x", listOf("a.ts"), push = true))
+        socket.reply("gitCommit", """"ok":true""")
+        settle()
+        socket.reply("gitPush", """"ok":false,"error":"$error"""")
+        settle()
+        return git to socket
+    }
+
+    @Test
+    fun `it says why on one line, over the rest of what Git said`() {
+        val error = GitOpError.unpushed(
+            """
+            warning: something
+            ssh: Could not resolve hostname github.com: nodename nor servname provided
+            fatal: Could not read from remote repository.
+            """.trimIndent()
+        )
+        assertEquals("Committed, but not pushed", error.title)
+        assertEquals(
+            """
+            Could not resolve hostname github.com
+
+            warning: something
+            fatal: Could not read from remote repository.
+            """.trimIndent(),
+            error.message
+        )
+        assertEquals("Retry", error.repush?.label)
+        assertEquals(
+            "Could not resolve host: x",
+            GitOpError.unpushed(
+                "fatal: unable to access 'https://x/': Could not resolve host: x"
+            ).message
+        )
+    }
+
+    @Test
+    fun `retry only pushes and never commits again`() = runTest {
+        val (git, socket) = unpushed("offline")
+        git.pushAgain("storefront", GitOpError.Repush.Retry)
+        settle()
+        assertNull(git.state.value.opError["storefront"])
+        assertEquals("Pushing", git.state.value.notice["storefront"]?.text)
+        assertEquals(true, git.state.value.notice["storefront"]?.busy)
+        settleAlive(socket, 5_000)
+        assertEquals("it stays", "Pushing", git.state.value.notice["storefront"]?.text)
+
+        socket.reply("gitPush", """"ok":false,"error":"still offline"""")
+        settle()
+        assertNull(git.state.value.notice["storefront"])
+        assertEquals("Committed, but not pushed", git.state.value.opError["storefront"]?.title)
+
+        git.pushAgain("storefront", GitOpError.Repush.Retry)
+        socket.reply("gitPush", """"ok":true""")
+        settle()
+        assertEquals("Committed and pushed", git.state.value.notice["storefront"]?.text)
+        assertEquals(1, git.state.value.commitTick["storefront"])
+        assertEquals(1, socket.sentOf("gitCommit").size)
+        assertEquals(3, socket.sentOf("gitPush").size)
+    }
+
+    @Test
+    fun `a push origin is ahead of pulls first`() = runTest {
+        val (git, socket) =
+            unpushed("origin/main has commits you don't have yet. Pull first, then push.")
+        assertEquals("Pull and push", git.state.value.opError["storefront"]?.repush?.label)
+        git.pushAgain("storefront", GitOpError.Repush.PullFirst)
+        settle()
+        assertEquals("Pulling, then pushing", git.state.value.notice["storefront"]?.text)
+        assertEquals("nothing pushes before the pull", 1, socket.sentOf("gitPush").size)
+        socket.reply("gitPull", """"ok":true""")
+        settle()
+        assertEquals(2, socket.sentOf("gitPush").size)
+        socket.reply("gitPush", """"ok":true""")
+        settle()
+        assertEquals("Pulled and pushed", git.state.value.notice["storefront"]?.text)
+
+        git.pushAgain("storefront", GitOpError.Repush.PullFirst)
+        socket.reply("gitPull", """"ok":false,"error":"diverged"""")
+        settle()
+        assertEquals("a pull that fails pushes nothing", 2, socket.sentOf("gitPush").size)
+        assertNull(git.state.value.notice["storefront"])
+        assertEquals(GitOpError("Pull failed", "diverged"), git.state.value.opError["storefront"])
     }
 
     private fun FakeSocket.snapshot(branch: String) = reply(
@@ -149,7 +243,8 @@ class GitCommitPushTest {
         assertEquals(
             GitOpError(
                 "Committed, but not pushed",
-                "Push timed out. Check your Mac and try again."
+                "Push timed out. Check your Mac and try again.",
+                GitOpError.Repush.Retry
             ),
             state.opError["storefront"]
         )

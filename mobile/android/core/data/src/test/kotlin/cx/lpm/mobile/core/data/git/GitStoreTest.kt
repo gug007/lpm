@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,36 @@ class GitStoreTest {
         assertEquals(4, state.changedCount("storefront"))
         assertEquals("main", state.snapshots.getValue("storefront").branch)
         assertTrue(state.loading.isEmpty())
+    }
+
+    @Test
+    fun `a load without an answer is told from the snapshot still held`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val git = h.session.store<GitStore>()
+        fun failed() = "storefront" in git.state.value.loadFailed
+        git.load("storefront")
+        socket.snapshot(files = 4)
+        settle()
+        assertFalse(failed())
+
+        git.load("storefront")
+        settle(25_001)
+        assertTrue(failed())
+        assertEquals(4, git.state.value.changedCount("storefront"))
+        assertNull(git.state.value.loadError["storefront"])
+
+        git.load("storefront")
+        assertFalse("while it is asked again", failed())
+        socket.receive("""{"t":"git","ok":false,"project":"storefront","error":"gone"}""")
+        settle()
+        assertTrue(failed())
+        assertEquals(4, git.state.value.changedCount("storefront"))
+
+        git.load("storefront")
+        socket.snapshot(files = 0)
+        settle()
+        assertFalse(failed())
     }
 
     @Test

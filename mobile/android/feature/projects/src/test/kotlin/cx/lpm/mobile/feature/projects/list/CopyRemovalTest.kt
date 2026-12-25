@@ -44,7 +44,11 @@ class CopyRemovalTest {
             ahead = 3
         )
         assertEquals(
-            listOf(UnsavedWork.Changed(2), UnsavedWork.Untracked(1), UnsavedWork.NotPushed(3)),
+            listOf(
+                UnsavedWork.Changed(listOf("a.ts", "b.ts")),
+                UnsavedWork.Untracked(listOf("new.txt")),
+                UnsavedWork.NotPushed(3)
+            ),
             unsavedWork(s)
         )
     }

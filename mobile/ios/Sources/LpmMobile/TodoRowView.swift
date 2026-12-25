@@ -17,6 +17,8 @@ struct TodoRowView: View {
     /// The project's name for its tag; nil leaves the tag out (one project's list).
     let projectLabel: String?
     let agentLabel: (String) -> String
+    /// It runs, and its agent waits for an answer.
+    var asks = false
     let onTick: () -> Void
     let onRun: () -> Void
 
@@ -48,7 +50,9 @@ struct TodoRowView: View {
                     }
                     standing
                         .font(.footnote)
-                        .foregroundStyle(todo.status == .review ? Color.accentColor : .secondary)
+                        .fontWeight(asks ? .semibold : nil)
+                        .foregroundStyle(asks ? AgentState.needsYou.tint
+                                            : todo.status == .review ? Color.accentColor : .secondary)
                         .lineLimit(1)
                         .layoutPriority(1)
                 }
@@ -69,7 +73,13 @@ struct TodoRowView: View {
     }
 
     @ViewBuilder private var mark: some View {
-        if todo.status == .running {
+        if asks {
+            Image(systemName: "bell.fill")
+                .font(.system(size: 17))
+                .foregroundStyle(AgentState.needsYou.tint)
+                .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
+        } else if todo.status == .running {
             ProgressView()
                 .frame(width: 22, height: 22)
                 .accessibilityLabel("Running")
@@ -108,7 +118,7 @@ struct TodoRowView: View {
     private var meta: String {
         switch todo.status {
         case .review: "\(agentLabel(todo.agent)) finished"
-        case .running: "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
+        case .running: asks ? "\(agentLabel(todo.agent)) needs you" : "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
         case .done: todoAge(todo.doneAt)
         case .todo: todo.waitingTab == nil ? todoAge(todo.createdAt) : "Waiting in a tab"
         }

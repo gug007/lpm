@@ -4,6 +4,7 @@ import { isResumableProvider } from "./agentSession";
 import { mergeSessionRows } from "./agentSessions";
 import type { TerminalViewHandle } from "./components/TerminalView";
 import type { TerminalStartOpts } from "./hooks/terminals/types";
+import { promptAgent } from "./promptSlot";
 import { findAICLI } from "./slashCommands";
 import { getProjectTerminals } from "./terminals";
 import { AI_CLI_OPTIONS, aiEfforts, aiModels, type ActionInfo, type AICLI } from "./types";
@@ -56,12 +57,13 @@ export function agentOptionsForRemote() {
 
 // The project's own button for starting `cli`, when a new tab can run it as
 // is: a terminal action that asks nothing and carries no task of its own.
-export function agentLaunchAction(actions: ActionInfo[], cli: AICLI): ActionInfo | null {
+// `prompted`: one whose agent can be handed a prompt.
+export function agentLaunchAction(actions: ActionInfo[], cli: AICLI, prompted = false): ActionInfo | null {
   let found: ActionInfo | null = null;
   forEachAction(actions, (action) => {
     if (found || action.type !== "terminal" || action.children?.length) return;
     if (action.inputs?.length || action.prompt) return;
-    if (findAICLI(action.cmd)?.cli === cli) found = action;
+    if ((prompted ? promptAgent(action.cmd) : findAICLI(action.cmd)?.cli) === cli) found = action;
   });
   return found;
 }
@@ -78,7 +80,7 @@ export function agentTabCommand(
   const launchModel = { model: launch.model ?? "", effort: launch.effort ?? "" };
   const pinned = { launchModel, launchMode: launchMode(launch.mode) };
   const prompt = launch.prompt?.trim() || undefined;
-  const action = agentLaunchAction(actions, cli.value);
+  const action = agentLaunchAction(actions, cli.value, prompt !== undefined);
   if (action) {
     return {
       label: launch.label || action.label,

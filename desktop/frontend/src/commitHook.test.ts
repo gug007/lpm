@@ -8,7 +8,7 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock("../bridge/commands", () => bridge);
 
-import { commitChecked, commitHookPrompt, outputPreview, retryLabel, type HookFailure } from "./commitHook";
+import { commitChecked, commitHookPrompt, retryLabel, type HookFailure } from "./commitHook";
 
 const failure = (over: Partial<HookFailure> = {}): HookFailure => ({
   hook: "pre-commit",
@@ -47,17 +47,6 @@ describe("commitChecked", () => {
     bridge.GitCommitChecked.mockRejectedValue("nothing to commit");
     await expect(commitChecked({ cwd: "/r", message: "m", files: ["a"] })).rejects.toBe("nothing to commit");
     expect(bridge.GitCommit).not.toHaveBeenCalled();
-  });
-});
-
-describe("outputPreview", () => {
-  it("shows the lines that report something, without progress rows", () => {
-    const output = "[STARTED] eslint --fix\n[FAILED] eslint --fix [FAILED]\n/repo/a.ts\n  1:1  error  x\nhusky - pre-commit script failed (code 1)";
-    expect(outputPreview(output)).toEqual(["[FAILED] eslint --fix [FAILED]", "  1:1  error  x"]);
-  });
-
-  it("falls back to the last lines", () => {
-    expect(outputPreview("one\ntwo\nthree")).toEqual(["one", "two", "three"]);
   });
 });
 

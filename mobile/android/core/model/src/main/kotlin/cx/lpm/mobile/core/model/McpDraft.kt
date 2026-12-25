@@ -191,6 +191,40 @@ data class McpDraft(
             return plain(this) != plain(from.copy(original = original))
         }
 
+    /**
+     * The same edit over the server as its files hold it [now], so another save knows what
+     * it replaces. Gone from them, it's a new server. A value it kept that isn't written
+     * there any more has to be typed again.
+     */
+    fun rebased(now: McpServerForm?): McpDraft {
+        val kept = { list: List<McpEntryDraft>, there: List<McpFormEntry> ->
+            list.map { e ->
+                if (e.hidden && there.none { it.hidden && it.key == e.was }) {
+                    e.copy(hidden = false, was = null)
+                } else {
+                    e
+                }
+            }
+        }
+        return copy(
+            original = now,
+            env = kept(env, now?.env.orEmpty()),
+            headers = kept(headers, now?.headers.orEmpty())
+        )
+    }
+
+    /** What the list says is wrong with the server being edited. */
+    fun problem(list: McpServerList?): McpProblem? = original?.let { form ->
+        list?.servers?.firstOrNull { it.key == form.key }?.problem
+    }
+
+    /**
+     * Some Claude Code accounts don't have it: saving is what adds it to them, so there's
+     * something to save with nothing changed.
+     */
+    fun missingAccounts(list: McpServerList?): Boolean =
+        problem(list)?.kind == "accounts" && McpAgent.Claude in agents
+
     /** Why [agent] can't be picked for what the form holds, else null. */
     fun agentBlock(agent: McpAgent): McpBlock? {
         if (agent != McpAgent.Codex) return null

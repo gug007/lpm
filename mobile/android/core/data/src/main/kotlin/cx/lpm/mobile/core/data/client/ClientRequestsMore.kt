@@ -123,6 +123,8 @@ fun LpmClient.saveMemorySession(project: String, name: String, content: String, 
 fun LpmClient.deleteMemorySession(project: String, name: String) =
     send(Wire.memoryDelete(project, name))
 
+fun LpmClient.searchMemory(project: String, query: String) = send(Wire.memorySearch(project, query))
+
 fun LpmClient.requestNotesChats(project: String) = send(Wire.notesChats(project))
 
 fun LpmClient.notesCreateChat(project: String, title: String) =

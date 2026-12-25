@@ -1,0 +1,89 @@
+# Leaving a skill with changes in it: a swipe down asks to save them and Cancel goes
+# back to them; one that can't be saved yet says why and offers only to discard it;
+# and Save keeps the change and closes the form.
+appId: cx.lpm.mobile
+name: 258-unsaved-skill
+tags: [demo, commands]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Skills"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Skills"
+      - extendedWaitUntil:
+          visible: "Bugs"
+          timeout: 5000
+- tapOn: "Bugs"
+- extendedWaitUntil:
+    visible: "/fix-ticket.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "/fix-ticket.*"
+- extendedWaitUntil:
+    visible: "Edit skill"
+    timeout: 5000
+- tapOn: "Fix a ticket on the current branch"
+- inputText: " fast"
+- waitForAnimationToEnd:
+    timeout: 3000
+- swipe:
+    start: "50%,10%"
+    end: "50%,90%"
+    duration: 300
+- extendedWaitUntil:
+    visible: "Save your changes to /fix-ticket?"
+    timeout: 5000
+- assertVisible: "If you don't, they're lost."
+- assertVisible: "Discard"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-swiped
+- tapOn:
+    text: "Cancel"
+    below: "If you don't, they're lost."
+- extendedWaitUntil:
+    notVisible: "Save your changes to /fix-ticket?"
+    timeout: 5000
+- assertVisible: "Edit skill"
+- tapOn: "fix-ticket"
+- inputText: "-"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Discard your changes to /fix-ticket?"
+    timeout: 5000
+- assertVisible: "They can't be saved yet. Lowercase letters, numbers and single hyphens."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-cannot-save
+- tapOn:
+    text: "Cancel"
+    below: "They can't be saved yet.*"
+- extendedWaitUntil:
+    notVisible: "Discard your changes to /fix-ticket?"
+    timeout: 5000
+- tapOn: "fix-ticket-"
+- eraseText: 1
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Save your changes to /fix-ticket?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Save"
+    below: "If you don't, they're lost."
+- extendedWaitUntil:
+    notVisible: "Edit skill"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Fix a ticket.* fast.*"
+    timeout: 5000

@@ -348,13 +348,33 @@ pub fn check_port_conflicts(
     Ok(check_services(&info, &svc_names))
 }
 
+/// The check before some of a project's services start.
 #[tauri::command(async)]
 pub fn check_port_conflicts_for_services(
+    state: State<'_, ServiceState>,
     name: String,
     services: Vec<String>,
 ) -> Result<Vec<PortConflictInfo>, String> {
     let info = config::spawn_info(&name)?;
-    Ok(check_services(&info, &services))
+    let started = crate::services::started_services(&state, &name, &info);
+    Ok(check_services(
+        &info,
+        &starting(&info.services, &services, &started),
+    ))
+}
+
+/// What starting `picked` brings up: those services, and the ones they depend
+/// on that aren't started yet.
+fn starting(
+    services: &std::collections::BTreeMap<String, config::ServiceFull>,
+    picked: &[String],
+    started: &[String],
+) -> Vec<String> {
+    config::expand_service_deps(services, picked)
+        .unwrap_or_else(|_| picked.to_vec())
+        .into_iter()
+        .filter(|name| picked.contains(name) || !started.contains(name))
+        .collect()
 }
 
 #[tauri::command(async)]
@@ -527,6 +547,33 @@ mod tests {
         let err = ensure_own_ports(&services, &names(&["web", "worker", "api2"])).unwrap_err();
         assert!(err.starts_with("web and api2 both use port 4402"), "{err}");
         assert!(ensure_own_ports(&services, &names(&["web", "worker", "db"])).is_ok());
+    }
+
+    #[test]
+    fn one_service_is_checked_with_the_dependencies_it_brings_up() {
+        let mut services = std::collections::BTreeMap::new();
+        for (name, deps) in [("db", vec![]), ("api", vec!["db"]), ("web", vec!["api"])] {
+            let svc = config::ServiceFull {
+                depends_on: deps.into_iter().map(String::from).collect(),
+                ..Default::default()
+            };
+            services.insert(name.to_string(), svc);
+        }
+        let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            starting(&services, &names(&["web"]), &[]),
+            ["db", "api", "web"]
+        );
+        assert_eq!(
+            starting(&services, &names(&["web"]), &names(&["db"])),
+            ["api", "web"]
+        );
+        // One that ended keeps its tab, and is started again.
+        assert_eq!(
+            starting(&services, &names(&["db"]), &names(&["db", "api"])),
+            ["db"]
+        );
+        assert_eq!(starting(&services, &names(&["gone"]), &[]), ["gone"]);
     }
 
     fn holder(pid: i64, command: &str) -> Holder {

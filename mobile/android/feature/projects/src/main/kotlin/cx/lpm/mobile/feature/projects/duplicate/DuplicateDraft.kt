@@ -1,9 +1,11 @@
 package cx.lpm.mobile.feature.projects.duplicate
 
-import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.DuplicateOptions
+import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.RunMode
+import cx.lpm.mobile.core.model.copyActions
+import cx.lpm.mobile.core.model.matching
 
 /** The most copies one duplicate makes, as on the desktop. */
 const val MAX_COPIES = 50
@@ -11,40 +13,28 @@ const val MAX_COPIES = 50
 /**
  * The options a duplicate sheet opens with: count, labels and run start fresh; the
  * git toggles follow the desktop's saved duplicate settings. From the composer's
- * "Run in N duplicates" the prompt and count come along, with a run mode that
- * carries the prompt into each copy (an action if the project has one, else a
- * command to fill in).
+ * "Run in N duplicates" the prompt and count come along in [run], and the copies run
+ * what the composer's terminal does.
  */
 fun duplicateSeed(
     project: Project,
     defaults: DuplicateOptions,
-    seedPrompt: String? = null,
-    seedCount: Int? = null
+    run: DuplicateRun? = null
 ): DuplicateOptions {
-    var seed = DuplicateOptions(
+    val seed = DuplicateOptions(
         excludeUncommitted = defaults.excludeUncommitted,
         reinstallDeps = defaults.reinstallDeps,
         pullLatest = defaults.pullLatest
     )
-    if (seedPrompt != null) {
-        seed = seed.copy(prompt = seedPrompt)
-        if (seedCount != null) seed = seed.withCount(seedCount.coerceIn(1, MAX_COPIES))
-        val first = project.runnableActions.firstOrNull()
-        seed = if (first != null) {
-            seed.copy(runMode = RunMode.Action, actionName = first.name)
-        } else {
-            seed.copy(runMode = RunMode.Command)
-        }
-    }
-    return seed
+    if (run == null) return seed
+    return seed.copy(prompt = run.prompt)
+        .withCount(run.copies.coerceIn(1, MAX_COPIES))
+        .matching(run, project)
 }
-
-val Project.runnableActions: List<Action>
-    get() = actions.flatMap { it.runnableLeaves }.filter { it.app == null }
 
 /** The run modes the sheet offers: Action only when the project has one to run. */
 fun Project.duplicateRunModes(): List<RunMode> =
-    if (runnableActions.isEmpty()) listOf(RunMode.None, RunMode.Command) else RunMode.entries
+    if (copyActions.isEmpty()) listOf(RunMode.None, RunMode.Command) else RunMode.entries
 
 /** A new count, with one label and About field per copy (kept where they already were). */
 fun DuplicateOptions.withCount(count: Int): DuplicateOptions =
@@ -67,7 +57,7 @@ private fun List<String>.replacing(i: Int, text: String): List<String> =
 fun DuplicateOptions.withRunMode(mode: RunMode, project: Project): DuplicateOptions {
     val next = copy(runMode = mode)
     return if (mode == RunMode.Action && actionName.isEmpty()) {
-        next.copy(actionName = project.runnableActions.firstOrNull()?.name.orEmpty())
+        next.copy(actionName = project.copyActions.firstOrNull()?.name.orEmpty())
     } else {
         next
     }

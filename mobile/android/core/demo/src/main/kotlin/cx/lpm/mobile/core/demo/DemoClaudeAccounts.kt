@@ -46,6 +46,7 @@ internal class ClaudeDemo {
         Account(id = "laptop", label = "Old laptop", signedIn = false, email = "", plan = "")
     )
     val confirmed = mutableSetOf(CLAUDE_MAIN_LOGIN, "work")
+    val allowed = mutableListOf<String>()
 }
 
 /**
@@ -71,7 +72,12 @@ internal fun DemoServer.registerClaudeAccountHandlers() {
             )
             return@register
         }
-        world.claude.confirmed += o.strings("confirm") ?: emptyList()
+        val confirm = o.strings("confirm") ?: emptyList()
+        val claude = world.claude
+        claude.confirmed += confirm
+        for (id in o.strings("allow") ?: emptyList()) {
+            if (id in confirm && id !in claude.allowed) claude.allowed += id
+        }
         val own = choice.own(isCopy = p.parentName.isNotEmpty())
         p.claudeAccount = own.account
         p.claudeAccounts = own.accounts
@@ -117,7 +123,7 @@ private fun DemoServer.claudeAccountsPayload(): Dict {
             "enabled" to true,
             "active" to true,
             "paused" to null,
-            "allowed" to emptyList<String>(),
+            "allowed" to claude.allowed.toList(),
             "maxMembers" to 3,
             "pools" to pools
         )

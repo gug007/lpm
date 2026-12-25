@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { SetupStep as Step } from "../SetupStep";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
-import type { MailCommands } from "./mailCommands";
+import type { MailAccount, MailCommands } from "./mailCommands";
 
 const TWO_STEP_URL = "https://myaccount.google.com/signinoptions/twosv";
 const APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords";
@@ -14,18 +14,22 @@ const LINK =
 
 // Connecting Gmail with an app password: Google offers one once 2-Step
 // Verification is on, shows its 16 letters once, and lpm signs in with them to
-// check before keeping them.
+// check before keeping them. For an `account` whose password stopped working,
+// only the new one is missing.
 export function MailAccountForm({
   mail,
+  account,
   onAdded,
   onCancel,
 }: {
   mail: MailCommands;
-  onAdded: () => void;
+  account?: MailAccount;
+  onAdded: (account: MailAccount) => void;
   onCancel?: () => void;
 }) {
-  const [address, setAddress] = useState("");
-  const [name, setName] = useState("");
+  const id = useId();
+  const [address, setAddress] = useState(account?.address ?? "");
+  const [name, setName] = useState(account && account.name !== account.address ? account.name : "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -36,8 +40,7 @@ export function MailAccountForm({
     setBusy(true);
     setProblem(null);
     try {
-      await mail.add(name, address, password);
-      onAdded();
+      onAdded(await mail.add(name, address, password));
     } catch (err) {
       setProblem(String(err));
     } finally {
@@ -63,20 +66,22 @@ export function MailAccountForm({
         </Step>
         <Step n={3} title="Paste it here" done={false} current busy={busy}>
           <div className="grid max-w-md grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2 text-[12px] text-[var(--text-secondary)]">
-            <label htmlFor="mail-address">Gmail address</label>
+            <label htmlFor={`${id}-address`}>Gmail address</label>
             <input
-              id="mail-address"
+              id={`${id}-address`}
               value={address}
+              readOnly={!!account}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="you@gmail.com"
               autoComplete="off"
               spellCheck={false}
               className={FIELD}
             />
-            <label htmlFor="mail-password">App password</label>
+            <label htmlFor={`${id}-password`}>App password</label>
             <input
-              id="mail-password"
+              id={`${id}-password`}
               type="password"
+              autoFocus={!!account}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => {
@@ -87,9 +92,9 @@ export function MailAccountForm({
               spellCheck={false}
               className={FIELD}
             />
-            <label htmlFor="mail-name">Name</label>
+            <label htmlFor={`${id}-name`}>Name</label>
             <input
-              id="mail-name"
+              id={`${id}-name`}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Optional, like Personal"
@@ -101,7 +106,7 @@ export function MailAccountForm({
           {problem && <p className="text-[12px] leading-snug text-[var(--accent-amber-text)]">{problem}</p>}
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => void connect()} disabled={!ready} className={BTN_PRIMARY}>
-              {busy ? "Signing in…" : "Connect"}
+              {busy ? "Signing in…" : account ? "Sign in" : "Connect"}
             </button>
             {onCancel && (
               <button type="button" onClick={onCancel} disabled={busy} className={BTN_SECONDARY}>

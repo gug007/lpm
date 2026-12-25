@@ -57,14 +57,14 @@ describe("useAutomationOpenRequest", () => {
     render(null, "api");
     expect(onOpen).not.toHaveBeenCalled();
     render([local, shared], "api");
-    expect(onOpen).toHaveBeenCalledWith(shared, "api");
+    expect(onOpen).toHaveBeenCalledWith(shared, "api", undefined);
     expect(useAutomationOpen.getState().request).toBeNull();
   });
 
   it("opens a global automation without a project on the app-wide page", () => {
     render([local, shared], null);
     request("audit", null);
-    expect(onOpen).toHaveBeenCalledWith(shared, null);
+    expect(onOpen).toHaveBeenCalledWith(shared, null, undefined);
   });
 
   it("leaves a request to the view it names", () => {
@@ -81,7 +81,7 @@ describe("useAutomationOpenRequest", () => {
     request("nightly", "web");
     expect(onOpen).not.toHaveBeenCalled();
     render([local], "web", true);
-    expect(onOpen).toHaveBeenCalledWith(local, "web");
+    expect(onOpen).toHaveBeenCalledWith(local, "web", undefined);
   });
 
   it("refetches once for one the list doesn't have yet", () => {
@@ -92,7 +92,7 @@ describe("useAutomationOpenRequest", () => {
     render(rows);
     expect(toastError).not.toHaveBeenCalled();
     render([local, shared]);
-    expect(onOpen).toHaveBeenCalledWith(shared, "web");
+    expect(onOpen).toHaveBeenCalledWith(shared, "web", undefined);
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 

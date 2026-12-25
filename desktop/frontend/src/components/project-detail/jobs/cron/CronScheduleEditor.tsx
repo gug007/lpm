@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import {
   CRON_FIELDS,
@@ -13,6 +13,8 @@ import {
   type CronSpec,
 } from "../../../../cronExpr";
 import { describeCron, listPhrase, ordinal } from "../../../../cronDescribe";
+import type { OtherClock } from "../../../../hostClockNote";
+import { zoneHere, zoneLabel } from "../../../../hostZone";
 import { CronFieldGuideCard } from "./CronFieldGuideCard";
 import { CronNextRunsCard } from "./CronNextRunsCard";
 import { CronDescribeBox, type CronAIContext } from "./CronDescribeBox";
@@ -27,26 +29,29 @@ function shortMonthNote(spec: CronSpec): string {
   return ` Months without the ${dates} skip ${late.length === 1 ? "that run" : "those runs"}.`;
 }
 
-function timeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-  } catch {
-    return "";
-  }
+function clockNote(clock: OtherClock | undefined): string {
+  if (clock) return `Runs on ${clock.machine}'s time (${zoneLabel(clock.zone)}).`;
+  const zone = zoneHere();
+  return `Runs on local time${zone && ` (${zone})`}.`;
 }
 
 // A cron line typed straight in and read back as a sentence, the words the
 // field under the caret controls lit up. The fields, what each takes and the
 // runs the line makes fold away until asked for. Or said in words for the
-// default agent to write.
+// default agent to write. `clock` is that of a computer in another time zone the
+// line runs on, and `note` says so.
 export function CronScheduleEditor({
   value,
   onChange,
   ai,
+  clock,
+  note,
 }: {
   value: string;
   onChange: (cron: string) => void;
   ai: CronAIContext;
+  clock?: OtherClock;
+  note?: ReactNode;
 }) {
   const [active, setActive] = useState<CronField>("hour");
   const [details, setDetails] = useState(false);
@@ -54,7 +59,7 @@ export function CronScheduleEditor({
   const parsed = useMemo(() => parseCron(value), [value]);
   const spec = parsed.ok ? parsed.spec : null;
   const tokens = cronTokens(value) ?? normalizeCron(value).split(" ").filter(Boolean);
-  const zone = useMemo(timeZone, []);
+  const runsOn = useMemo(() => clockNote(clock), [clock]);
 
   const track = (el: HTMLInputElement) => {
     const field = cronFieldAt(el.value, el.selectionStart ?? el.value.length);
@@ -123,6 +128,8 @@ export function CronScheduleEditor({
         </p>
       )}
 
+      {note}
+
       <div className="mt-3">
         <button
           type="button"
@@ -167,10 +174,11 @@ export function CronScheduleEditor({
                 field={active}
                 onUse={(token) => onChange(withCronField(value, active, token))}
               />
-              <CronNextRunsCard spec={spec} />
+              <CronNextRunsCard spec={spec} zone={clock?.zone} />
             </div>
             <p className="mt-2 px-1 text-[12px] leading-snug text-[var(--text-muted)]">
-              Runs on local time{zone && ` (${zone})`}.{spec && shortMonthNote(spec)}
+              {runsOn}
+              {spec && shortMonthNote(spec)}
             </p>
           </div>
         )}

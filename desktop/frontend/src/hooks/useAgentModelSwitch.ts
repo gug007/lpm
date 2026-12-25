@@ -1,15 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "../notifications/toast";
-import { claudeCurrentPick, claudeRefusals, claudeShownModel, claudeSwitchConfirm } from "../claudeReadback";
-import { answerAgentDialog, readAgentDialog } from "../agentDialogScreen";
-import {
-  claudeSwitchCommand,
-  codexCurrentPick,
-  switchEffectiveEffort,
-  ULTRACODE_OFF,
-  type ModelPick,
-  type SwitchableCLI,
-} from "../agentModelSwitch";
+import { useCallback, useEffect, useRef } from "react";
+import { claudeCurrentPick, claudeShownModel } from "../claudeReadback";
+import { codexCurrentPick, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
 import {
   captureInteractivePaneLog,
   interactivePaneOutputAt,
@@ -18,21 +9,17 @@ import {
   agentModelPick,
   mergeAgentModelPick,
   setAgentModelName,
-  setAgentModelPick,
 } from "../store/agentModelPicks";
 import type { AgentSessionRef } from "../agentSession";
 import { loadAgentModels, machineOf } from "../agentModelCatalogLoad";
+import { applyClaude } from "./claudeModelSwitch";
 import { applyCodex } from "./codexModelSwitch";
-import { submitWhenFree, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
+import { useModelSwitching, whileSwitching } from "./modelSwitchLock";
+import type { ModelSwitchRun } from "./modelSwitchRun";
 import { useClaudeSessionLevel } from "./useClaudeSessionLevel";
 
-// How long to give Claude to reject a level or model it won't take. Its usage
-// line is printed as soon as the command runs, so this only has to outlast one
-// redraw — and it sits between the two commands of a both-halves pick, so it is
-// kept short.
-const CLAUDE_REFUSAL_MS = 1200;
-// How long Claude has to close its "Switch model?" question once it's answered.
-const CLAUDE_CONFIRM_MS = 2000;
+export { heldBySwitch, isSwitchingModel } from "./modelSwitchLock";
+
 // How far back a readback looks for what the agent runs. Claude's statements of
 // its level — the welcome banner, an "/effort" confirmation, the chip that
 // follows one — all scroll off the viewport; Codex keeps its own status line
@@ -42,29 +29,6 @@ const READBACK_LINES = 200;
 // of output is collapsed into one read after it goes quiet.
 const READBACK_POLL_MS = 500;
 const READBACK_SETTLE_MS = 300;
-
-// Terminals with a switch in flight, and the narrower set whose agent currently
-// has a picker open under lpm's control. Both are module-level, not component
-// state: a switch must finish (or back itself out) even if the composer unmounts
-// under it — the composer is keyed by terminal, so merely clicking another tab
-// would otherwise abandon Codex's picker open.
-const busy = new Set<string>();
-const driving = new Set<string>();
-
-/** True while lpm has this terminal's agent in a picker, so a prompt sent now
- *  would land there instead of reaching the agent. Only Codex is ever driven
- *  this way; Claude's switch is plain commands and blocks nothing. */
-export function isSwitchingModel(terminalId: string): boolean {
-  return driving.has(terminalId);
-}
-
-/** True, having said so, while a switch has the agent's picker open: a prompt
- *  is kept back for another try. */
-export function heldBySwitch(terminalId: string): boolean {
-  if (!isSwitchingModel(terminalId)) return false;
-  toast.error("Switching model — try again in a moment.");
-  return true;
-}
 
 // Opening the menu asks the CLI's computer for its list again past this age,
 // so a model it gained since shows the next time the menu opens.
@@ -109,17 +73,7 @@ export function useAgentModelSwitch({
   session,
   submit,
 }: Options): AgentModelSwitch {
-  const [applying, setApplying] = useState(false);
-  // Only the spinner is tied to this component's life. The switch itself is
-  // tracked in the module sets above, so unmounting mid-walk stops the UI
-  // updating without stranding the terminal in a half-driven picker.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const applying = useModelSwitching(terminalId);
   // The composer rebuilds its submit closure every render; read it through a ref
   // so `apply` keeps one identity and the button doesn't re-render with the host.
   const submitRef = useRef(submit);
@@ -185,91 +139,16 @@ export function useAgentModelSwitch({
     (want: Partial<ModelPick>) => {
       const target: ModelPick = { model: want.model ?? "", effort: want.effort ?? "" };
       if (!cli || (!target.model && !target.effort)) return;
-      if (busy.has(terminalId)) return;
       const run: ModelSwitchRun = {
         terminalId,
         target,
         submit: (text) => submitRef.current(text),
         screen,
       };
-      busy.add(terminalId);
-      setApplying(true);
-      if (cli === "codex") driving.add(terminalId);
-      void (cli === "claude" ? applyClaude(run) : applyCodex(run)).finally(() => {
-        busy.delete(terminalId);
-        driving.delete(terminalId);
-        if (mounted.current) setApplying(false);
-      });
+      void whileSwitching<unknown>(terminalId, cli, () => (cli === "claude" ? applyClaude(run) : applyCodex(run)));
     },
     [cli, screen, terminalId],
   );
 
   return { applying, apply, refresh: openRefresh, machine: machineOf(projectName) };
-}
-
-// Mid-conversation Claude asks before it switches models. The model picked in
-// lpm's menu is that answer, so the switch goes ahead as it does on a fresh
-// session, and the level picked with it follows.
-async function confirmSwitch(run: ModelSwitchRun): Promise<boolean> {
-  const dialog = readAgentDialog(run.terminalId);
-  const yes = claudeSwitchConfirm(dialog);
-  if (!dialog || !yes || (await answerAgentDialog(run.terminalId, dialog, yes)) !== "sent") return false;
-  const closed = await waitFor(
-    () => (claudeSwitchConfirm(readAgentDialog(run.terminalId)) ? null : true),
-    CLAUDE_CONFIRM_MS,
-  );
-  return closed === true;
-}
-
-// Claude Code takes the switch as plain slash commands, so there is nothing to
-// drive — but a pick that sets both halves is two of them, and the composer's
-// delivery path refuses a second while the first is still in flight. So they go
-// one after the other, each waiting for the pane to take it. A command that
-// draws no complaint is taken at its word here; the readback that polls the pane
-// then corrects the label from what Claude actually printed.
-async function applyClaude(run: ModelSwitchRun): Promise<void> {
-  const { target } = run;
-  const landed: Partial<ModelPick> = {};
-  for (const kind of ["model", "effort"] as const) {
-    const value = target[kind];
-    if (!value) continue;
-    // Each command is checked for its own refusal before the next one goes, so
-    // a level Claude won't take can't discredit the model it just accepted —
-    // and only what survived is remembered, which needs no undo.
-    const refusalsBefore = claudeRefusals(run.screen());
-    const delivery = await submitWhenFree(run, claudeSwitchCommand(kind, value));
-    if (delivery !== "sent") {
-      if (delivery === "busy") {
-        toast.error(`Couldn't send /${kind} — the terminal is still busy.`);
-      }
-      break;
-    }
-    const answer = await waitFor<"refused" | "asks">(() => {
-      if (claudeRefusals(run.screen()) > refusalsBefore) return "refused";
-      return claudeSwitchConfirm(readAgentDialog(run.terminalId)) ? "asks" : null;
-    }, CLAUDE_REFUSAL_MS);
-    if (answer === "refused") {
-      toast.error(`Claude wouldn't take ${kind} "${value}" — see the terminal for what it offers.`);
-      break;
-    }
-    if (answer === "asks" && !(await confirmSwitch(run))) {
-      toast.error("Claude is asking whether to switch models — answer it in the terminal.");
-      break;
-    }
-    landed[kind] = value;
-  }
-  if (!landed.model && !landed.effort) return;
-  // A model switch carries the old level along with it, and Claude silently
-  // clamps one the new model doesn't take (Haiku has no "ultracode") without
-  // saying what it clamped to — so a level the new model can't run is dropped
-  // rather than reported as what the session is on.
-  // Leaving Ultracode keeps the level it ran at, which only Claude's answer
-  // names, so the readback's level stands rather than a level guessed here.
-  const prev = agentModelPick(run.terminalId);
-  const model = landed.model || prev.model;
-  const effort = landed.effort === ULTRACODE_OFF ? prev.effort : landed.effort || prev.effort;
-  setAgentModelPick(run.terminalId, {
-    model,
-    effort: switchEffectiveEffort("claude", model, effort),
-  });
 }

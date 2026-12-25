@@ -32,6 +32,8 @@ struct TodoSheet: View {
     /// The to-do as the Mac has it now: its day changes while the sheet is open.
     private var latest: TodoItem { model.todos.items.first { $0.id == todo.id } ?? todo }
 
+    private var asks: Bool { model.todoNeedsYou(latest) }
+
     private var agents: [AgentOption] { model.agentLaunch.options ?? [] }
 
     var body: some View {
@@ -74,6 +76,9 @@ struct TodoSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 } else {
+                    if asks, let ref = todo.tabRef {
+                        TodoNeedsYouSection(agent: providerMeta(todo.agent).short) { onOpenTab(ref) }
+                    }
                     doneSections
                 }
             }
@@ -202,7 +207,7 @@ struct TodoSheet: View {
 
     @ViewBuilder private var doneSections: some View {
         Section {
-            if let ref = todo.tabRef, todo.status == .running || todo.status == .review {
+            if !asks, let ref = todo.tabRef, todo.status == .running || todo.status == .review {
                 Button("Open Tab") { onOpenTab(ref) }
             }
             if todo.status == .done {

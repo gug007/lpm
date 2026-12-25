@@ -25,6 +25,12 @@ pub(super) struct Page {
     pub filled: String,
     pub pass: bool,
     pub code: bool,
+    /// The code field has something in it.
+    #[serde(default)]
+    pub coded: bool,
+    /// It says a code was wrong.
+    #[serde(default)]
+    pub wrong: bool,
     pub captcha: bool,
     /// Words asking the person to approve the sign-in somewhere else.
     #[serde(default)]
@@ -43,6 +49,17 @@ impl Page {
         self.href != before.href
             || self.doc != before.doc
             || (self.user, self.pass, self.code) != (before.user, before.pass, before.code)
+    }
+
+    /// The same page of the site, whatever its query says.
+    pub fn same_address(&self, other: &Page) -> bool {
+        self.host == other.host && self.bare_path() == other.bare_path()
+    }
+
+    fn bare_path(&self) -> String {
+        let path = self.path();
+        let end = path.find(['?', '#']).unwrap_or(path.len());
+        path[..end].trim_end_matches('/').to_string()
     }
 
     fn path(&self) -> String {
@@ -175,7 +192,10 @@ mod tests {
         assert!(!form.looks_signed_in());
         let mut captcha = at("https://acme.dev/home");
         captcha.captcha = true;
-        assert!(!captcha.looks_signed_in(), "a challenge page isn't the site yet");
+        assert!(
+            !captcha.looks_signed_in(),
+            "a challenge page isn't the site yet"
+        );
         assert!(!at("https://acme.dev/login?next=/").looks_signed_in());
         assert!(!at("https://acme.dev/account/2fa").looks_signed_in());
         assert!(

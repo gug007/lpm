@@ -12,26 +12,31 @@ interface ToastCardProps {
   onClose: () => void;
 }
 
-// A longer label beside the title would squeeze the text into a narrow column.
-const INLINE_LABEL_MAX = 18;
+const LONGEST_INLINE_LABEL = 18;
 
-/** A lone short action sits beside the title; anything richer gets a row of buttons. */
+/** A lone action sits beside the title; anything richer, or a label that would
+ * squeeze the text beside it, gets a row of buttons. */
 function inlineAction(model: ToastModel): ToastAction | undefined {
   const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content;
-  const [action, ...rest] = model.actions;
-  const short = action && rest.length === 0 && action.label.length <= INLINE_LABEL_MAX;
-  return plain && short && model.kind !== "error" ? action : undefined;
+  const [action, ...more] = model.actions;
+  if (!action || more.length > 0 || !plain || model.kind === "error") return undefined;
+  return model.description && action.label.length > LONGEST_INLINE_LABEL ? undefined : action;
 }
 
 const errorText = (model: ToastModel) =>
-  errorCopyText(plainText(model.title), plainText(model.description), model.details);
+  model.copy ??
+  errorCopyText(
+    plainText(model.title),
+    [plainText(model.description), model.quote].filter(Boolean).join("\n"),
+    model.details,
+  );
 
 export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
   const model = useLiveToasts((s) => s.toasts.find((t) => t.id === id));
   if (!model) return null;
 
   const run = (action: ToastAction) => {
-    onClose();
+    if (!action.staysOpen) onClose();
     action.onClick();
   };
   const { retry, cancel, detailsOpen } = model;

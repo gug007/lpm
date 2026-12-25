@@ -1,8 +1,10 @@
 package cx.lpm.mobile.feature.git.review
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -238,11 +240,39 @@ class GitReviewViewModelTest {
     }
 
     @Test
+    fun `with nothing uncommitted the other scopes are counted, again after a commit`() = runTest {
+        val t = TestSession(this, ReviewStores)
+        val socket = t.connectReady(
+            features = listOf(LpmClient.GIT_BRANCH_DIFF_FEATURE, LpmClient.GIT_LAST_TURN_FEATURE)
+        )
+        review(t)
+        fun snapshot(ahead: Int, files: String) = socket.receive(
+            """{"t":"git","ok":true,"project":"storefront","isRepo":true,"branch":"pay",""" +
+                """"ahead":$ahead,"files":[$files]}"""
+        )
+        snapshot(1, """{"path":"a.ts","status":"modified"}""")
+        t.settle(0)
+        assertEquals(0, socket.sentOf("gitTurnFiles").size)
+
+        snapshot(2, "")
+        t.settle(0)
+        snapshot(2, "")
+        t.settle(0)
+        assertEquals(1, socket.sentOf("gitTurnFiles").size)
+        assertEquals(1, socket.sentOf("gitBranchFiles").size)
+
+        socket.receive("""{"t":"gitTurnFiles","project":"storefront","ok":true,"turn":null}""")
+        snapshot(3, "")
+        t.settle(0)
+        assertEquals(2, socket.sentOf("gitTurnFiles").size)
+    }
+
+    @Test
     fun `discarding one file leaves the others and offers Undo`() = runTest {
         val t = demoSession()
         val vm = review(t)
         assertTrue(vm.uiState.value.canDiscardFiles)
-        vm.discardFile("lib/payments.ts")
+        vm.discardFile(GitFile("lib/payments.ts", "modified", staged = false, stamp = ""))
         assertTrue(vm.uiState.value.discarding)
         t.settle()
 

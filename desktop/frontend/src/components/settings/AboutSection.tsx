@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { toast } from "../../notifications/toast";
 import { GetVersion, UninstallApp } from "../../../bridge/commands";
-import { MACHINE } from "../../machineWords";
 import { isMac } from "../../platform";
 import { openReleasePage } from "../../releasePage";
-import { removeAppConfirmText } from "../../removeAppCopy";
 import { rowProps } from "../../settings-registry";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsSection } from "../SettingsSection";
 import { BTN_SECONDARY } from "../ui/buttons";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { RemoveAppDialog } from "./RemoveAppDialog";
 import { RemovingOverlay } from "./RemovingOverlay";
 import { UpdatesSection } from "./UpdatesSection";
 
@@ -17,22 +15,17 @@ import { UpdatesSection } from "./UpdatesSection";
 export function AboutSection() {
   const [version, setVersion] = useState("");
   const [showRemoveApp, setShowRemoveApp] = useState(false);
-  const [removeAppData, setRemoveAppData] = useState(false);
   const [removingApp, setRemovingApp] = useState(false);
 
   useEffect(() => {
     GetVersion().then(setVersion);
   }, []);
 
-  useEffect(() => {
-    if (showRemoveApp) setRemoveAppData(false);
-  }, [showRemoveApp]);
-
-  const handleRemoveApp = async () => {
+  const handleRemoveApp = async (removeData: boolean) => {
     setShowRemoveApp(false);
     setRemovingApp(true);
     try {
-      await UninstallApp(removeAppData);
+      await UninstallApp(removeData);
       // The app quits itself once removal is scheduled; the overlay stays up.
     } catch (err) {
       setRemovingApp(false);
@@ -75,40 +68,9 @@ export function AboutSection() {
         </SettingsRow>
       </SettingsSection>
 
-      <ConfirmDialog
-        open={showRemoveApp}
-        title="Remove lpm"
-        variant="destructive"
-        confirmLabel="Remove"
-        body={
-          isMac ? (
-            <>
-              <p>
-                The app, its command line tool, and its agent skills will be
-                removed from {MACHINE.thisMachine}. Your project folders won't be touched.
-              </p>
-              <label className="mt-4 flex cursor-pointer items-start gap-2 text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={removeAppData}
-                  onChange={(e) => setRemoveAppData(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  Also delete settings and project configurations
-                  <span className="block text-[11px] text-[var(--text-muted)]">
-                    Removes every lpm setting, note, and project configuration.
-                  </span>
-                </span>
-              </label>
-            </>
-          ) : (
-            <p>{removeAppConfirmText()}</p>
-          )
-        }
-        onCancel={() => setShowRemoveApp(false)}
-        onConfirm={handleRemoveApp}
-      />
+      {showRemoveApp && (
+        <RemoveAppDialog onCancel={() => setShowRemoveApp(false)} onConfirm={(removeData) => void handleRemoveApp(removeData)} />
+      )}
     </>
   );
 }

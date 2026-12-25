@@ -1,12 +1,10 @@
-import { useContext } from "react";
-import { MACHINE } from "../../machineWords";
+import { useContext, useMemo } from "react";
+import { machineNames, type MachineNames } from "../../settingsMachine";
 import { SettingsTargetContext } from "./settingsTarget";
 
-// How copy names the machine the Settings view configures: this one in its own
-// words, a connected one by its name. Outside Settings it is this one.
-export function useMachineWords(): { thisMachine: string; ThisMachine: string } {
+// How copy names the machine the Settings view configures. Outside Settings it
+// is this one.
+export function useMachineWords(): MachineNames {
   const machine = useContext(SettingsTargetContext)?.machine;
-  return machine?.kind === "peer"
-    ? { thisMachine: machine.name, ThisMachine: machine.name }
-    : { thisMachine: MACHINE.thisMachine, ThisMachine: MACHINE.ThisMachine };
+  return useMemo(() => machineNames(machine), [machine]);
 }

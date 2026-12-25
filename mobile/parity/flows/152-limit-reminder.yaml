@@ -10,13 +10,40 @@ tags: [demo, usage]
     centerElement: true
     direction: DOWN
 - tapOn: "Remind me when the weekly limit resets"
-- extendedWaitUntil:
-    visible: ".*reminder set"
-    timeout: 5000
+# On Android a meter reads out as one thing, so the bell says whether it's set.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: ".*reminder set"
+          timeout: 5000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "Remind me when the weekly limit resets"
+            checked: true
+          timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-reminder-set
 - tapOn: "Remind me when the weekly limit resets"
-- extendedWaitUntil:
-    notVisible: ".*reminder set"
-    timeout: 5000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          notVisible: ".*reminder set"
+          timeout: 5000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "Remind me when the weekly limit resets"
+            checked: false
+          timeout: 5000

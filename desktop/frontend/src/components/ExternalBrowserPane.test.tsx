@@ -6,8 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const open = vi.hoisted(() => vi.fn());
 const forward = vi.hoisted(() => vi.fn(async () => 4123));
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: open }));
-vi.mock("../../bridge/commands", () => ({ PeerPortForward: forward }));
+const server = vi.hoisted(() => ({ down: false }));
+vi.mock("../../bridge/commands", () => ({ PeerPortForward: forward, LocalServerDown: async () => server.down }));
 
+import { portsLookedAt } from "../portLooks";
+import { useAppStore } from "../store/app";
+import type { ProjectInfo } from "../types";
 import { ExternalBrowserPane } from "./ExternalBrowserPane";
 
 let host: HTMLDivElement;
@@ -19,6 +23,8 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   open.mockClear();
+  server.down = false;
+  useAppStore.setState({ projects: [] });
   render("web");
 });
 
@@ -65,5 +71,43 @@ describe("ExternalBrowserPane", () => {
     await submit("localhost:3000/admin");
     expect(forward).toHaveBeenCalledWith("aaaaaaaa", 3000);
     expect(open).toHaveBeenCalledWith("http://localhost:4123/admin");
+  });
+
+  describe("for a service that is still starting", () => {
+    const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    const look = () => act(async () => portsLookedAt("web", {}));
+
+    beforeEach(() => {
+      const services = [{ name: "site", port: 3000, cmd: "", cwd: "" }];
+      const project = { name: "web", running: true, services, allServices: services } as unknown as ProjectInfo;
+      act(() => useAppStore.setState({ projects: [project] }));
+      server.down = true;
+    });
+
+    it("waits, and opens the system browser once it answers", async () => {
+      await submit("localhost:3000/admin");
+      expect(open).not.toHaveBeenCalled();
+      expect(host.textContent).toContain("Waiting for site");
+      await look();
+      expect(open).not.toHaveBeenCalled();
+      server.down = false;
+      await look();
+      expect(open.mock.calls).toEqual([["http://localhost:3000/admin"]]);
+      expect(host.textContent).toContain("Opened localhost");
+    });
+
+    it("opens nothing after Cancel", async () => {
+      await submit("localhost:3000");
+      act(() => button("Cancel").click());
+      server.down = false;
+      await look();
+      expect(open).not.toHaveBeenCalled();
+      expect(host.textContent).toContain("Search the web");
+    });
+
+    it("still opens an address no running service owns", async () => {
+      await submit("localhost:3999");
+      expect(open).toHaveBeenCalledWith("http://localhost:3999");
+    });
   });
 });

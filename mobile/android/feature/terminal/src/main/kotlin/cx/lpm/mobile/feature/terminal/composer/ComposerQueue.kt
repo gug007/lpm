@@ -68,16 +68,20 @@ internal class ComposerQueue(
     )
         .canQueue
 
-    /** Holds [text], the prompt on screen, which is [todo]'s if it is a to-do. */
-    fun queue(text: String, todo: String?) {
+    /**
+     * Holds [text], the prompt on screen, which is [todo]'s if it is a to-do, and was opened
+     * from the saved draft [draft], if from one.
+     */
+    fun queue(text: String, todo: String?, draft: String?) {
         val at = store?.current?.activeTab?.queuedAt
-        queued?.queue(target.project, target.termId, text, todo, at)
+        queued?.queue(target.project, target.termId, text, todo, at, draft)
     }
 
     fun edit(prompt: QueuedPrompt) {
         queued?.remove(prompt)
         takeBack(prompt.text)
         store?.nameTodo(prompt.todo, queuedAt = prompt.at)
+        store?.tie(prompt.draft)
     }
 
     fun remove(prompt: QueuedPrompt) {
@@ -86,6 +90,10 @@ internal class ComposerQueue(
 
     fun sendNow(prompt: QueuedPrompt) {
         queued?.sendNow(prompt)
+    }
+
+    fun resume(tabKey: String) {
+        queued?.resume(tabKey)
     }
 
     /** Words back in the field, in a tab of their own when it holds a draft. */

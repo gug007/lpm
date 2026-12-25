@@ -13,14 +13,14 @@ tags: [demo, stats]
           timeout: 5000
 - tapOn: "Today"
 - extendedWaitUntil:
-    visible: "so far today"
+    visible: ".*API cost"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-today
 - tapOn: "7 days"
 - extendedWaitUntil:
-    visible: "peak.*"
+    visible: ".*API cost"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -28,6 +28,12 @@ tags: [demo, stats]
 - tapOn: "All time"
 - waitForAnimationToEnd:
     timeout: 3000
+- scrollUntilVisible:
+    element: "Models"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Opus 4.5.*"
+- takeScreenshot: 4-models
 - scrollUntilVisible:
     element: "Recent sessions"
     direction: DOWN

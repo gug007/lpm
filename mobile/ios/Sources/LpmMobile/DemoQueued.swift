@@ -9,10 +9,14 @@ struct DemoQueuedPrompt {
     let text: String
     let at: Int
     let todo: String?
+    let draft: String?
+    var paused = false
 
     var wire: [String: Any] {
         var o: [String: Any] = ["id": id, "project": project, "tabKey": tabKey, "text": text, "at": at]
         if let todo { o["todo"] = todo }
+        if let draft { o["draft"] = draft }
+        if paused { o["paused"] = true }
         return o
     }
 }
@@ -34,7 +38,9 @@ extension DemoServer {
             self.world.queued.append(DemoQueuedPrompt(id: "demo-queued-\(self.world.queuedSeq)", terminal: id,
                                                       project: term.project, tabKey: term.tabKey ?? id, text: text,
                                                       at: (o["at"] as? NSNumber)?.intValue ?? now,
-                                                      todo: o["todo"] as? String))
+                                                      todo: o["todo"] as? String,
+                                                      draft: o["draft"] as? String,
+                                                      paused: self.world.queued.contains { $0.terminal == id && $0.paused }))
             self.world.queued.sort { $0.at < $1.at }
             self.pushQueued(o)
         }
@@ -42,21 +48,43 @@ extension DemoServer {
             guard let self else { return }
             let item = self.takeQueued(o["id"] as? String ?? "")
             self.pushQueued(o)
-            if let item { self.demoType(item.terminal, item.text) }
+            if let item { self.sendQueued(item) }
         }
         register("queuedRemove") { [weak self] o in
             guard let self else { return }
-            _ = self.takeQueued(o["id"] as? String ?? "")
+            let id = o["id"] as? String ?? ""
+            _ = self.takeQueued(id)
             self.pushQueued(o)
+            self.dropContinue(id)
         }
+        register("queuedResume") { [weak self] o in
+            guard let self else { return }
+            let key = o["tabKey"] as? String ?? ""
+            for at in self.world.queued.indices where self.world.queued[at].tabKey == key { self.world.queued[at].paused = false }
+            self.pushQueued(o)
+            guard let id = self.world.queued.first(where: { $0.tabKey == key })?.terminal, !self.demoBusy(id) else { return }
+            self.deliverQueued(id)
+        }
+    }
+
+    /// The agent behind `terminal` was stopped: its queued prompts wait for Resume.
+    func pauseQueued(_ terminal: String) {
+        guard world.queued.contains(where: { $0.terminal == terminal }) else { return }
+        for at in world.queued.indices where world.queued[at].terminal == terminal { world.queued[at].paused = true }
+        pushQueued([:])
     }
 
     /// The agent behind `terminal` is done: its oldest queued prompt goes in.
     func deliverQueued(_ terminal: String) {
-        guard let at = world.queued.firstIndex(where: { $0.terminal == terminal }) else { return }
+        guard let at = world.queued.firstIndex(where: { $0.terminal == terminal }), !world.queued[at].paused else { return }
         let item = world.queued.remove(at: at)
         pushQueued([:])
-        demoType(terminal, item.text)
+        sendQueued(item)
+    }
+
+    private func sendQueued(_ item: DemoQueuedPrompt) {
+        demoType(item.terminal, item.text)
+        _ = settleDraft(item.draft, text: item.text, project: item.project, sent: true)
     }
 
     private func takeQueued(_ id: String) -> DemoQueuedPrompt? {

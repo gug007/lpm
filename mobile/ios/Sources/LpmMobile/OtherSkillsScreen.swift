@@ -27,6 +27,7 @@ struct OtherSkillsScreen: View {
                 }
             }
         }
+        .overlay { if store.lists[project] == nil { SkillsUnread(project: project) } }
         .navigationTitle("Other skills")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { store.load(project) }

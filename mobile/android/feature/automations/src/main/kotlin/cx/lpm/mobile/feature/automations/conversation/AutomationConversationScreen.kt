@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -16,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.BlockReading
+import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -34,6 +34,8 @@ fun AutomationConversationScreen(
     state: AutomationConversationUiState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onStop: () -> Unit = {},
+    onWatch: (Long) -> Unit = {},
     speechBar: @Composable () -> Unit = {},
     reading: @Composable (MessageUi) -> BlockReading? = { null },
     onUserScroll: () -> Unit = {},
@@ -56,8 +58,21 @@ fun AutomationConversationScreen(
                     contentDescription = stringResource(R.string.back),
                     onClick = onBack
                 )
+            },
+            trailing = {
+                if (state.canStop) {
+                    GlassCapsuleButton(
+                        text = stringResource(R.string.chat_stop),
+                        onClick = onStop,
+                        enabled = !state.here.stopping && !state.answering,
+                        color = LpmTheme.colors.red
+                    )
+                }
             }
         )
+        state.otherRun?.let { run ->
+            OtherRunBar(run, onWatch = { onWatch(state.otherRoot ?: AUTOMATION_LIVE_RUN) })
+        }
         FollowingColumn(
             returnToEnd = state.pendingMessage != null,
             modifier = Modifier
@@ -82,16 +97,12 @@ fun AutomationConversationScreen(
                     }
                 }
                 val pending = state.pendingMessage
+                val olderMacsRun =
+                    state.here.running && state.here.run == null && state.live.isNotEmpty()
                 if (pending != null) {
-                    PendingMessage(pending, state.live)
-                } else if (state.running && state.live.isNotEmpty()) {
-                    LiveMessage(state.live)
-                } else if (state.liveRun && state.running) {
-                    Text(
-                        text = stringResource(R.string.chat_starting),
-                        style = LpmTheme.typography.subheadline,
-                        color = LpmTheme.colors.secondaryLabel
-                    )
+                    ReplyUnderWay(pending, state)
+                } else if (state.liveRunGoes || olderMacsRun) {
+                    LiveRunBody(state)
                 }
                 state.runAsks.forEach { ask -> key(ask.id) { askCard(ask) } }
             }

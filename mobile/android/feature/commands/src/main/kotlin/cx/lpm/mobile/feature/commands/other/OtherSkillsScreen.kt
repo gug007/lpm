@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.BackButton
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.SkillsUnread
 import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
@@ -78,6 +79,7 @@ internal fun OtherSkillsHost(
 ) {
     val list by viewModel.list.collectAsStateWithLifecycle()
     val sources by viewModel.sources.collectAsStateWithLifecycle()
+    val reading by viewModel.reading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val haptic by viewModel.haptic.collectAsStateWithLifecycle()
     val page = rememberCommandsPage(viewModel.watch)
@@ -101,6 +103,7 @@ internal fun OtherSkillsHost(
         }
     ) {
         OtherSkillList(list.otherGroup, sources, onOpen)
+        if (!reading.read) SkillsUnread(reading.failure, viewModel::retry)
     }
     HapticEffect(haptic)
     error?.let { message ->

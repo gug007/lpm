@@ -1,0 +1,41 @@
+# Searching a project's memory: the Mac looks through the whole text of each session, and
+# a row says where its text has the words.
+appId: cx.lpm.mobile
+name: 68-memory-search
+tags: [demo, memory]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Memory"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Memory"
+      - extendedWaitUntil:
+          visible: "Checkout redesign"
+          timeout: 5000
+- tapOn: "Search titles, goals and text"
+- inputText: "cold run"
+- extendedWaitUntil:
+    visible: ".*on a cold run.*"
+    timeout: 5000
+- assertVisible: "Checkout redesign"
+- assertNotVisible: "Payments module"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-memory-search
+- eraseText
+- inputText: "zebra"
+- extendedWaitUntil:
+    visible: "No session matches “zebra”."
+    timeout: 5000
+- assertVisible: "No results"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-memory-search-none

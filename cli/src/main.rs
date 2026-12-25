@@ -40,6 +40,7 @@ mod job;
 #[allow(dead_code)]
 mod jobcronline;
 mod job_answer;
+mod job_default_agent;
 mod job_edit;
 mod job_event_fields;
 mod job_manage;
@@ -294,7 +295,8 @@ automation reports to, and the first answer from any of them wins."
     },
     /// Mint an invite so another machine can control this one.
     Pair {
-        /// Withdraw the outstanding invite instead of minting one.
+        /// Withdraw the outstanding invite instead of minting one. Allow control goes
+        /// off again if that invite is what turned it on and nobody was let in since.
         #[arg(long)]
         cancel: bool,
         /// Accept connections on every network interface, not just this machine.
@@ -639,7 +641,8 @@ or type one yourself."
         /// Command to queue on each copy (conflicts with --run).
         #[arg(long)]
         command: Option<String>,
-        /// Prompt to send to the queued action/command.
+        /// Prompt to send to the queued action/command, in place of a task it has
+        /// of its own.
         #[arg(long)]
         prompt: Option<String>,
         /// Strip uncommitted changes from each copy (overrides the app setting).
@@ -683,7 +686,8 @@ or type one yourself."
         /// Command to queue on each worktree (conflicts with --run).
         #[arg(long)]
         command: Option<String>,
-        /// Prompt to send to the queued action/command.
+        /// Prompt to send to the queued action/command, in place of a task it has
+        /// of its own.
         #[arg(long)]
         prompt: Option<String>,
         #[arg(
@@ -692,6 +696,13 @@ or type one yourself."
             help = "Start from this open GitHub or GitLab issue: the branch is named from it, its pull request closes it, and --run or --command gets it as the prompt unless --prompt is given"
         )]
         issue: Option<u64>,
+        #[arg(
+            long,
+            value_name = "BRANCH",
+            value_parser = clap::builder::NonEmptyStringValueParser::new(),
+            help = "Start from this branch, such as main or origin/main, instead of the commit the project is on"
+        )]
+        from: Option<String>,
         /// Reinstall dependencies in each worktree.
         #[arg(long)]
         reinstall_deps: bool,
@@ -1089,6 +1100,7 @@ fn main() -> ExitCode {
             command.as_deref(),
             prompt.as_deref(),
             None,
+            None,
             exclude_uncommitted_override(exclude_uncommitted, include_uncommitted),
             reinstall_deps,
             no_pull,
@@ -1104,6 +1116,7 @@ fn main() -> ExitCode {
             command,
             prompt,
             issue,
+            from,
             reinstall_deps,
             json,
         } => duplicate::run(
@@ -1118,6 +1131,7 @@ fn main() -> ExitCode {
             command.as_deref(),
             prompt.as_deref(),
             issue,
+            from.as_deref(),
             None,
             reinstall_deps,
             false,

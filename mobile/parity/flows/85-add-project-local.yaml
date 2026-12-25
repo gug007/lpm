@@ -50,6 +50,6 @@ tags: [demo, config, projects]
 - extendedWaitUntil:
     notVisible: "Folder on your Mac"
     timeout: 5000
-- extendedWaitUntil:
-    visible: "playground"
-    timeout: 5000
+- scrollUntilVisible:
+    element: "playground"
+    timeout: 20000

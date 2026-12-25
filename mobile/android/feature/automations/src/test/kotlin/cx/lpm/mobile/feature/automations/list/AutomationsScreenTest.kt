@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.automations.list
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.format.AutomationRowChip
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.job
@@ -116,7 +118,7 @@ class AutomationsScreenTest {
             scope = "storefront",
             status = "Problem during the run after 4m 30s · npm not found",
             statusTone = AutomationTone.Red,
-            failed = true,
+            action = AutomationRowAction.Retry,
             chip = AutomationRowChip(
                 "Failed",
                 AutomationTone.Red,
@@ -135,6 +137,51 @@ class AutomationsScreenTest {
         }
         compose.onNode(hasText("Retry") and hasClickAction()).performClick()
         assertEquals(listOf("filter Failed", "run nightly", "run nightly"), events)
+    }
+
+    @Test
+    fun retryWaitsForTheLastRunsCopyToGo() {
+        val copy = """{"project":"storefront","copy":"storefront-2","copyName":"storefront-2"}"""
+        val hold = "On hold until you remove storefront-2, the last run's copy"
+        val failed = AutomationRowUi(
+            job = job(""""lastResult":"error","holds":[$copy]"""),
+            scope = "",
+            status = "",
+            statusTone = AutomationTone.Red,
+            action = AutomationRowAction.Retry,
+            chip = AutomationRowChip("Failed", AutomationTone.Red, "Problem during the run"),
+            hold = hold
+        )
+        show(AutomationsUiState(loaded = true, read = listOf(failed)))
+        compose.onNodeWithText(hold).assertExists()
+        compose.onNode(hasText("Retry") and hasClickAction()).assertIsNotEnabled()
+        compose.onNode(hasCustomAction("Retry")).assertDoesNotExist()
+    }
+
+    @Test
+    fun theOnesWaitingOnYouLeadWithAnswerAndFix() {
+        val waiting = AutomationRowUi(
+            job = job(""""id":"triage","label":"Morning triage""""),
+            scope = "",
+            status = "",
+            statusTone = AutomationTone.Orange,
+            action = AutomationRowAction.Answer,
+            chip = AutomationRowChip("Needs you", AutomationTone.Orange, "Ship it?"),
+            hold = "On hold until you answer"
+        )
+        val broken = AutomationRowUi(
+            job = job(""""id":"audit","label":"weekly-audit","valid":false"""),
+            scope = "",
+            status = "",
+            statusTone = AutomationTone.Red,
+            action = AutomationRowAction.Fix,
+            chip = AutomationRowChip("Can't run", AutomationTone.Red, "No action \"audit\".")
+        )
+        show(AutomationsUiState(loaded = true, pressing = listOf(waiting, broken)))
+        compose.onNodeWithText("New").assertDoesNotExist()
+        compose.onNodeWithText("On hold until you answer").assertExists()
+        compose.onNode(hasText("Fix") and hasClickAction()).performClick()
+        assertEquals(listOf("edit audit"), events)
     }
 
     @Test

@@ -96,6 +96,7 @@ struct ServiceLogsSheet: View {
                 }
             }
         }
+        .modifier(StartCheckSheets())
         .actionRunGauntlet($gauntlet) { action, values in
             if let fixing { run(fixing, action, values) }
         }

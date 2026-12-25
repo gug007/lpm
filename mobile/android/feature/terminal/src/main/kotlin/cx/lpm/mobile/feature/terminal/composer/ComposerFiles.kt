@@ -59,7 +59,7 @@ fun ComposerStore.applyUploadStep(step: UploadStep) {
 
 /** Drop the copies, and stop the uploads, of attachments no tab holds any more. */
 internal fun ComposerStore.pruneFileSources() {
-    val live = current.tabs.flatMap { tab -> tab.attachments.map { it.id } }.toSet()
+    val live = current.heldAttachments.map { it.id }.toSet()
     for (id in fileSources.keys.filterNot { it in live }) {
         fileUploads.remove(id)?.cancel()
         fileSources.remove(id)?.let(media::discard)

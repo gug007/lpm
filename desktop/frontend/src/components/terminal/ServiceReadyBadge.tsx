@@ -2,8 +2,8 @@ import { readyLabel, type ServiceReadyState } from "../../serviceReadyState";
 
 const TONE = {
   waiting: "text-[var(--text-muted)]",
-  starting: "text-[var(--accent-amber)]",
-  notReady: "text-[var(--accent-red)]",
+  starting: "text-[var(--accent-amber-text)]",
+  notReady: "text-[var(--accent-red-text)]",
 } as const;
 
 // "Waiting for api", "Starting" or "Not ready" on a service's tab while its

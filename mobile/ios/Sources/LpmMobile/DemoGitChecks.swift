@@ -45,7 +45,7 @@ extension DemoServer {
                                         "title": o["title"] as? String ?? "", "method": o["method"] as? String ?? "squash",
                                         "deleteBranch": o["deleteBranch"] as? Bool ?? false,
                                         "bypass": o["bypass"] as? Bool ?? false, "state": "waiting",
-                                        "deletedBranch": false]
+                                        "deletedBranch": false, "base": "main"]
             self.world.ciMergeWatch[project] = watch
             self.push(["t": "gitMergePrWhenReady", "project": project, "ok": true])
             self.push(["t": "gitMergeWatch", "project": project, "watch": watch])
@@ -164,7 +164,7 @@ extension DemoServer {
             reply["pr"] = ["number": 42, "url": "https://github.com/example/storefront/pull/42",
                            "title": "Two-step checkout flow", "isDraft": false, "checks": checks,
                            "merge": ["mergeable": "MERGEABLE", "state": testState == "pass" ? "CLEAN" : "UNSTABLE",
-                                     "review": "APPROVED", "head": "4b8e2f1c9d0a7e3b5f6c8d2a1e0b9c7f3d5a6e84",
+                                     "review": "APPROVED", "head": "4b8e2f1c9d0a7e3b5f6c8d2a1e0b9c7f3d5a6e84", "base": "main",
                                      "methods": ["merge", "squash", "rebase"], "deletesBranch": false]]
             if testState == "fail" {
                 reply["fixPrompt"] = """

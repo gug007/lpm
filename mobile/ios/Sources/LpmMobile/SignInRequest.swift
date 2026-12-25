@@ -10,6 +10,9 @@ struct SignInRequest: Identifiable, Equatable {
     let project: String
     let site: String
     let url: String
+    /// The page it asks to open, for the card: no scheme, and "…" for a value that
+    /// looks like a secret. Empty from an older Mac.
+    let address: String
     let reason: String
     /// "lpm" for the agent browser, "my-chrome" for the person's own Chrome.
     let browser: String
@@ -18,8 +21,13 @@ struct SignInRequest: Identifiable, Equatable {
     /// approve the sign-in; "signingIn" once the person signs in themselves.
     let stage: String
     let login: SignInLogin?
-    /// Why the Mac couldn't sign in by itself, when it tried.
+    /// Why the Mac couldn't sign in by itself, when it tried, or that the site
+    /// refused the last code.
     let note: String
+    /// How many codes the site has refused.
+    let refusedCodes: Int
+    /// While the Mac types the login in: Cancel still stops it.
+    let canCancel: Bool
     /// The paired computer whose agent asks: a server the Mac signs in from afar
     /// with a login it keeps, or another Mac it drives. Empty for the Mac's own
     /// agents.
@@ -35,11 +43,14 @@ struct SignInRequest: Identifiable, Equatable {
         project = o["project"] as? String ?? ""
         site = o["site"] as? String ?? ""
         url = o["url"] as? String ?? ""
+        address = o["address"] as? String ?? ""
         reason = o["reason"] as? String ?? ""
         browser = o["browser"] as? String ?? "lpm"
         stage = o["stage"] as? String ?? "asking"
         login = (o["login"] as? [String: Any]).flatMap(SignInLogin.init)
         note = o["note"] as? String ?? ""
+        refusedCodes = o["refusedCodes"] as? Int ?? 0
+        canCancel = o["canCancel"] as? Bool ?? false
         machine = o["machine"] as? String ?? ""
         signInThere = o["signInThere"] as? Bool ?? false
     }
@@ -49,6 +60,9 @@ struct SignInRequest: Identifiable, Equatable {
     var asking: Bool { stage == "asking" }
     var signingIn: Bool { stage == "signingIn" }
     var approving: Bool { stage == "approving" }
+    var filling: Bool { stage == "filling" }
+    /// The page it asks to open, when that says more than the site.
+    var page: String { address == site ? "" : address }
     /// The site asks the person for something only they can give.
     var needsThem: Bool { stage == "code" || approving }
     var inMyChrome: Bool { browser == "my-chrome" }
@@ -61,7 +75,7 @@ struct SignInRequest: Identifiable, Equatable {
     /// themselves, with the code or approval the site asks for on the way. Nil when
     /// nobody can sign the agent in from here.
     var track: SignInTrack? {
-        let fills = stage == "filling" || needsThem || fillable
+        let fills = filling || needsThem || fillable
         if asking && !fills && elsewhere && !signInThere { return nil }
         let extra: String? = stage == "code" ? "Code" : approving ? "Approve" : fills && login?.code == "ask" ? "Code" : nil
         let labels = ["Asked", fills ? "lpm types it in" : "You sign in"] + (extra.map { [$0] } ?? []) + ["Signed in"]

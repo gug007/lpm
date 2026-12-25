@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { queryTokens, rankItems } from "../match";
 import { commandItems, type CommandActs } from "./commands";
 
 const acts = (): CommandActs => ({
@@ -8,6 +9,7 @@ const acts = (): CommandActs => ({
   usage: vi.fn(),
   addProject: vi.fn(),
   connectPhone: vi.fn(),
+  lessons: vi.fn(),
   feedback: vi.fn(),
   toggleSidebar: vi.fn(),
   board: vi.fn(),
@@ -62,6 +64,16 @@ describe("commandItems", () => {
     share.open.run();
     expect(a.shareTab).toHaveBeenCalledWith("web", "t1", "Claude");
     expect(commandItems({ name: "web", label: "Web", tab: null }, a).some((i) => i.id === "command:share-tab")).toBe(false);
+  });
+
+  it("finds Lessons by its name and by what people look for instead, and opens the page", () => {
+    const a = acts();
+    const items = commandItems(null, a);
+    const found = (query: string) => rankItems(items, queryTokens(query)).map((r) => r.item.title);
+    for (const query of ["lessons", "videos", "tutorial", "learn", "how to"]) expect(found(query)[0], query).toBe("Lessons");
+    expect(found("help").slice(0, 2)).toEqual(["Lessons", "Get support…"]);
+    items.find((i) => i.title === "Lessons")!.open.run();
+    expect(a.lessons).toHaveBeenCalledOnce();
   });
 
   it("checks for updates from anywhere", () => {

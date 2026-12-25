@@ -8,7 +8,10 @@ import { create } from "zustand";
 import { rewriteWithAction } from "../composerVariants";
 import { createAIGeneration } from "../hooks/useAIGeneration";
 import type { AIPicker } from "../hooks/useAIPicker";
+import { toast } from "../notifications/toast";
 import type { ComposerAction } from "./composerActions";
+import { loadComposerDraft } from "./composerDrafts";
+import { useTerminalTargets } from "./terminalTargets";
 
 // What the AI came back with: one rewrite to put in the field, several to
 // choose from, or nothing (stopped, failed or empty, each already reported).
@@ -36,8 +39,11 @@ export interface RewriteRequest {
   action: ComposerAction;
   value: string;
   count: number;
+  terminalId: string;
   promptId: string;
   images: Record<string, string>;
+  // A retry after a Claude limit, on this account.
+  account?: string;
 }
 
 const useComposerRewrites = create<{ rewrites: Record<string, ComposerRewrite> }>(() => ({
@@ -57,7 +63,7 @@ export function composerRewriteOf(tabKey: string): ComposerRewrite | null {
 
 export function startComposerRewrite(tabKey: string, request: RewriteRequest): void {
   if (composerRewriteOf(tabKey)) return;
-  const { action, promptId, images, ...run } = request;
+  const { action, terminalId: _, promptId, images, ...run } = request;
   const { projectName } = run;
   const gen = createAIGeneration(() => projectName);
   const rewrite: ComposerRewrite = { label: action.label, promptId, images, outcome: null, stop: gen.cancel };
@@ -67,6 +73,7 @@ export function startComposerRewrite(tabKey: string, request: RewriteRequest): v
     ...run,
     gen,
     action,
+    again: (account) => rewriteAgain(tabKey, request, account),
     onText: (text) => {
       outcome = { kind: "text", text };
     },
@@ -77,6 +84,20 @@ export function startComposerRewrite(tabKey: string, request: RewriteRequest): v
     // Ended meanwhile (its tab was closed): nobody is waiting for the answer.
     if (composerRewriteOf(tabKey) === rewrite) put(tabKey, { ...rewrite, outcome });
   });
+}
+
+// A failed rewrite tried again on its prompt as it is now, which the composer
+// parks as it changes and so needn't be on screen.
+function rewriteAgain(tabKey: string, request: RewriteRequest, account?: string): void {
+  const tabs = useTerminalTargets.getState().byProject[request.projectName ?? ""];
+  const terminalId = tabs?.find((t) => t.historyKey === tabKey)?.id ?? request.terminalId;
+  const prompt = loadComposerDraft(terminalId, tabKey)?.tabs.find((t) => t.id === request.promptId);
+  if (!prompt?.text.trim()) {
+    toast("Nothing to rewrite", { description: "That prompt was sent or cleared." });
+    return;
+  }
+  const images = Object.fromEntries(prompt.imagePaths);
+  startComposerRewrite(tabKey, { ...request, value: prompt.text, images, account });
 }
 
 // Takes the rewrite off the tab and hands it back, stopping the AI if it is

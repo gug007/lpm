@@ -12,18 +12,22 @@ const bridge = vi.hoisted(() => ({
   TerminalTabOp: vi.fn(async () => {}),
 }));
 vi.mock("../../../bridge/commands", () => bridge);
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../components/InteractivePane", () => ({ disposeInteractivePaneSession: vi.fn() }));
 const whenClaudeBack = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./claudeBack", () => ({ whenClaudeBack }));
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
+const cancelScheduled = vi.hoisted(() => vi.fn());
+vi.mock("../../sendLater/actions", () => ({ cancelScheduled, scheduleWithUndo: vi.fn() }));
 
 import { collectTerminals, makePaneLeaf, makeTerminal, type PaneNode } from "../../paneTree";
 import { settleHostSwap } from "../../peer/hostSwaps";
 import { prefixName } from "../../peer/markers";
 import { useAccountsStore } from "../../store/accounts";
 import { useClaudeSwitches } from "../../store/claudeSwitches";
+import { useSendLater, type ScheduledPrompt } from "../../store/sendLater";
 import { useClaudeAccountSwitch } from "./useClaudeAccountSwitch";
 
 let root: Root;
@@ -105,6 +109,17 @@ describe("useClaudeAccountSwitch", () => {
       undefined,
     );
     expect(whenClaudeBack).toHaveBeenCalledWith("web", "pty-2", "working");
+  });
+
+  it("no longer continues at the old account's reset once it has moved", async () => {
+    const forReset = { id: "s1", projectName: "web", historyKey: "h1", kind: "limit", text: "continue" } as ScheduledPrompt;
+    useSendLater.setState({ items: [forReset] });
+    bridge.MoveClaudeTabToAccount.mockRejectedValueOnce(new Error("busy"));
+    await switchAccount("pty-1", "work");
+    expect(cancelScheduled).not.toHaveBeenCalled();
+    await switchAccount("pty-2", "work");
+    expect(cancelScheduled).toHaveBeenCalledWith(forReset);
+    useSendLater.setState({ items: [] });
   });
 
   it("starts the session afresh when nothing was saved yet", async () => {

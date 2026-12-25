@@ -9,7 +9,7 @@ import { AccountListRow } from "./AccountListRow";
 import { AccountRowMenu } from "./AccountRowMenu";
 import { ClaudeAccountsSetupGuide } from "./ClaudeAccountsSetupGuide";
 import { AddAccountModal } from "./AddAccountModal";
-import { AccountLoginModal } from "./AccountLoginModal";
+import { ClaudeAccountSignIn } from "./ClaudeAccountSignIn";
 import { ClaudeOrgAskRow } from "./ClaudeOrgAskRow";
 import { ClaudeOtherMachinesNote } from "./ClaudeOtherMachinesNote";
 import { SameLoginNotice } from "./SameLoginNotice";
@@ -148,10 +148,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
           ))}
         </div>
         {!source.host && <ClaudeOtherMachinesNote />}
-        <SettingsRow
-          label="Add account"
-          description="Another Claude login, like Work or Personal, for some projects or for switching near a limit"
-        >
+        <SettingsRow {...rowProps("ai.addClaudeAccount")}>
           <button onClick={() => setAdding(true)} className={`${BTN_SECONDARY} flex items-center gap-1.5`}>
             <PlusIcon />
             Add…
@@ -189,7 +186,11 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         body={
           <>
             Remove <span className="font-medium text-[var(--text-primary)]">{confirmDelete?.label}</span>? It will be
-            signed out and its sign-in data deleted.{" "}
+            signed out, and{" "}
+            <span className="font-medium text-[var(--text-primary)]">
+              the Claude conversations on it will be deleted
+            </span>{" "}
+            from {source.host ? "that computer" : "this computer"}. They can't be brought back.{" "}
             {confirmDelete && (usage[confirmDelete.id]?.length ?? 0) > 0 ? (
               <>
                 Used by{" "}
@@ -232,19 +233,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
       )}
 
       {loginAccount && (
-        <AccountLoginModal
-          tool="claude"
-          account={loginAccount}
-          startLogin={source.startLogin}
-          status={{
-            signedIn: signedInOf(loginAccount.id),
-            email: poolAccount(loginAccount.id)?.email || statuses[loginAccount.id]?.email || "",
-            planLabel: poolAccount(loginAccount.id)?.planLabel ?? "",
-            sameAsName: sameAsName(loginAccount.id),
-          }}
-          refresh={refresh}
-          onClose={() => setLoginAccount(null)}
-        />
+        <ClaudeAccountSignIn source={source} account={loginAccount} onClose={() => setLoginAccount(null)} />
       )}
     </>
   );

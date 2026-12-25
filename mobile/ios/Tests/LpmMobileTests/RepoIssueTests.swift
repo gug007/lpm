@@ -4,7 +4,7 @@ import XCTest
 final class RepoIssueTests: XCTestCase {
     private let listed = [
         RepoIssue(["number": 45, "title": "Cart badge keeps the old count", "labels": ["bug"],
-                   "author": "priyan", "branch": "45-cart-badge"])!,
+                   "author": "priyan", "url": "https://github.com/a/b/issues/45", "branch": "45-cart-badge"])!,
         RepoIssue(["number": 38, "title": "Split checkout", "labels": ["checkout"], "author": "samlee"])!,
     ]
 
@@ -65,5 +65,18 @@ final class RepoIssueTests: XCTestCase {
         XCTAssertEqual(frame["closeIssue"] as? Bool, false)
         XCTAssertEqual(frame["prompt"] as? String, "Fix it")
         XCTAssertEqual(frame["reqId"] as? String, "s1")
+        XCTAssertEqual(frame["url"] as? String, "https://github.com/a/b/issues/45")
+        XCTAssertNil(frame["from"])
+    }
+
+    func testTheStartFrameNamesTheBranchPickedAndLeavesOutALinkItDoesntHave() throws {
+        let request = IssueStartRequest(
+            project: "a", issue: listed[1],
+            launch: AgentLaunch(agent: "claude", model: "", effort: "", prompt: "Fix it"),
+            place: .worktree, closesIssue: true, from: GitBranch(name: "main", remote: "origin"))
+        let frame = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(Wire.startFromIssue(request, reqId: "s1").utf8)) as? [String: Any])
+        XCTAssertEqual(frame["from"] as? String, "origin/main")
+        XCTAssertNil(frame["url"])
     }
 }

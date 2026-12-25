@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
 import { AgentRecentAnswers, SetClipboardText } from "../../bridge/commands";
 import type { AgentSessionRef } from "../agentSession";
+import { answerPreview } from "../answerPreview";
 import { relativeTime } from "../relativeTime";
 import { CopyIcon } from "./icons";
 
@@ -10,16 +11,6 @@ const LIST_LIMIT = 20;
 /** An answer and when the agent gave it, in epoch milliseconds — `at` is null
  *  for a transcript record that carried no stamp. */
 type Answer = { text: string; at: number | null };
-
-// First meaningful line of an answer, stripped of markdown furniture, so the
-// row reads like a sentence rather than a heading marker.
-function answerPreview(text: string): string {
-  for (const line of text.split("\n")) {
-    const plain = line.replace(/^[\s#>*`-]+/, "").trim();
-    if (plain) return plain;
-  }
-  return text.trim();
-}
 
 /** The pick-list inside the copy pill's menu: the session's answers, newest
  *  first, fetched fresh each time the menu opens. Click or ↑↓ + Enter copies

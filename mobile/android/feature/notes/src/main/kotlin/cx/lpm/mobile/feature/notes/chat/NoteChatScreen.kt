@@ -42,6 +42,7 @@ import cx.lpm.mobile.feature.notes.R
 import cx.lpm.mobile.feature.notes.attachment.NoteAttachmentActions
 import cx.lpm.mobile.feature.notes.composer.NotesComposer
 import cx.lpm.mobile.feature.notes.composer.NotesComposerActions
+import cx.lpm.mobile.feature.notes.ui.NoteUndoBar
 import cx.lpm.mobile.feature.notes.ui.NotesErrorBanner
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -53,6 +54,7 @@ class NoteChatActions(
     val loadMore: () -> Unit = {},
     val clearErrors: () -> Unit = {},
     val menu: NoteMenuActions = NoteMenuActions(),
+    val undoDelete: () -> Unit = {},
     val attachments: NoteAttachmentActions = NoteAttachmentActions()
 )
 
@@ -130,6 +132,7 @@ fun NoteChatScreen(
             }
             ChatOverlay(state.overlay)
         }
+        NoteUndoBar(state.deleting, actions.undoDelete)
         NotesComposer(
             draft = state.draft,
             sending = state.sending,

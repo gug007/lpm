@@ -90,6 +90,23 @@ class CommitSheetViewModelTest {
     }
 
     @Test
+    fun `a typed message the Mac's took the place of comes back`() = runTest {
+        val t = demoSession()
+        val vm = review(t)
+        vm.setMessage("wip")
+        vm.generateMessage()
+        t.settle(2_000)
+        assertEquals(demoMessage, vm.uiState.value.message)
+        assertTrue(vm.uiState.value.replacedTyped)
+
+        vm.putMessageBack()
+        t.settle(0)
+        assertEquals("wip", vm.uiState.value.message)
+        assertFalse(vm.uiState.value.replacedTyped)
+        assertFalse(vm.uiState.value.drafted)
+    }
+
+    @Test
     fun `a message already there, or no files, opens without drafting`() = runTest {
         val t = demoSession()
         val vm = review(t)
@@ -191,7 +208,11 @@ class CommitSheetViewModelTest {
         t.settle(0)
         val state = vm.uiState.value
         assertEquals(
-            GitOpError("Committed, but not pushed", "rejected: fetch first"),
+            GitOpError(
+                "Committed, but not pushed",
+                "rejected: fetch first",
+                GitOpError.Repush.Retry
+            ),
             state.opError
         )
         assertEquals(1, state.commitTick)
@@ -242,5 +263,35 @@ class CommitSheetViewModelTest {
         socket.oneChange()
         t.settle(0)
         assertEquals("main", vm.uiState.value.branch)
+    }
+
+    @Test
+    fun `over a pull request the sheet loads the line counts itself`() = runTest {
+        val t = demoSession()
+        val vm = GitReviewViewModel(
+            GitReviewKey("storefront"),
+            t.sessions,
+            t.prefs,
+            StandardTestDispatcher(testScheduler)
+        )
+        keepCollecting(vm.uiState)
+        t.store<GitStore>().load("storefront")
+        t.settle()
+        assertTrue(vm.uiState.value.commitFiles.all { it.added == null })
+        vm.loadMissingDiffs()
+        t.settle()
+        assertEquals(52, vm.uiState.value.commitFiles.sumOf { it.added ?: 0 })
+        assertEquals(5, vm.uiState.value.commitFiles.sumOf { it.removed ?: 0 })
+    }
+
+    @Test
+    fun `the message goes to the sheet that asked, not to Changes under it`() = runTest {
+        val t = demoSession()
+        val changes = review(t)
+        val overPullRequest = review(t)
+        overPullRequest.commitOpened()
+        t.settle(2_000)
+        assertEquals(demoMessage, overPullRequest.uiState.value.message)
+        assertEquals("the same draft", demoMessage, changes.uiState.value.message)
     }
 }

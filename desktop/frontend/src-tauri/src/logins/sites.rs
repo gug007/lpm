@@ -40,11 +40,19 @@ pub fn read(owner: &str) -> Vec<Site> {
         .unwrap_or_default()
 }
 
-fn change(owner: &str, site: &str, edit: impl FnOnce(&mut Site)) -> Site {
+fn write(owner: &str, sites: Vec<Site>) -> Result<(), String> {
+    let bytes = serde_json::to_vec_pretty(&State { sites }).map_err(|e| e.to_string())?;
+    own(owner).write_plain(STATE, &bytes)
+}
+
+/// The site before the change. One not on the list is added to it (`add`), or
+/// left off.
+fn change(owner: &str, site: &str, add: bool, edit: impl FnOnce(&mut Site)) -> Option<Site> {
     let _held = lock();
     let mut sites = read(owner);
     let at = match sites.iter().position(|s| s.site == site) {
         Some(at) => at,
+        None if !add => return None,
         None => {
             sites.push(Site {
                 site: site.to_string(),
@@ -55,12 +63,8 @@ fn change(owner: &str, site: &str, edit: impl FnOnce(&mut Site)) -> Site {
     };
     let before = sites[at].clone();
     edit(&mut sites[at]);
-    if let Ok(bytes) = serde_json::to_vec_pretty(&State {
-        sites: sites.clone(),
-    }) {
-        let _ = own(owner).write_plain(STATE, &bytes);
-    }
-    before
+    let _ = write(owner, sites);
+    Some(before)
 }
 
 /// After a sign-in for an agent: where it asked, and that it's signed in.
@@ -69,7 +73,7 @@ pub fn note(project: &str, site: &str, url: &str, signed_in: bool) {
     if !crate::session_memory_scope::is_valid_project(&owner) {
         return;
     }
-    change(&owner, site, |s| {
+    change(&owner, site, true, |s| {
         if !url.is_empty() {
             s.url = url.to_string();
         }
@@ -81,18 +85,50 @@ pub fn note(project: &str, site: &str, url: &str, signed_in: bool) {
     });
 }
 
-/// What lpm just saw of a site; the state it had before.
-pub fn mark(owner: &str, site: &str, signed_in: bool) -> Site {
-    change(owner, site, |s| {
-        let was_out = s.status == OUT;
-        s.status = if signed_in { IN } else { OUT }.into();
-        s.checked = now();
-        if signed_in {
-            s.out_since = 0;
-        } else if !was_out {
-            s.out_since = now();
+/// Agents were just signed in to a site, or out of it.
+pub fn mark(owner: &str, site: &str, signed_in: bool) {
+    change(owner, site, true, |s| saw(s, signed_in));
+}
+
+/// What a check just saw of a site; the state it had before. None for one taken
+/// off the list while the check looked, which stays off.
+pub fn checked(owner: &str, site: &str, signed_in: bool) -> Option<Site> {
+    change(owner, site, false, |s| saw(s, signed_in))
+}
+
+fn saw(s: &mut Site, signed_in: bool) {
+    let was_out = s.status == OUT;
+    s.status = if signed_in { IN } else { OUT }.into();
+    s.checked = now();
+    if signed_in {
+        s.out_since = 0;
+    } else if !was_out {
+        s.out_since = now();
+    }
+}
+
+/// The row "Remove from this list" takes away, None when it's gone already. A
+/// site a saved login covers stays.
+pub fn removable(project: &str, site: &str) -> Result<Option<Row>, String> {
+    match list(project).into_iter().find(|row| row.site == site) {
+        Some(row) if row.belongs != "none" => {
+            Err("a saved login uses this site, so it stays on the list".into())
         }
-    })
+        row => Ok(row),
+    }
+}
+
+/// lpm forgets a site, and stops checking it, until an agent signs in there again.
+pub fn forget(project: &str, site: &str) -> Result<(), String> {
+    let owner = crate::session_memory_scope::memory_owner(project);
+    let _held = lock();
+    let mut sites = read(&owner);
+    let before = sites.len();
+    sites.retain(|s| s.site != site);
+    if sites.len() == before {
+        return Ok(());
+    }
+    write(&owner, sites)
 }
 
 /// "Stop everything": every family's sites, signed out.

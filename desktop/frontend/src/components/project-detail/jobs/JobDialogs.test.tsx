@@ -24,7 +24,7 @@ const config = vi.hoisted(() => ({
   })),
 }));
 const toasted = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("../../../notifications/toast", () => ({ toast: { error: toasted.error, success: vi.fn() } }));
+vi.mock("../../../notifications/toast", () => ({ toast: { error: toasted.error, success: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("../../../jobsConfig", async (orig) => ({
   ...(await orig<typeof import("../../../jobsConfig")>()),
   readJobPayloadFrom: config.readJobPayloadFrom,

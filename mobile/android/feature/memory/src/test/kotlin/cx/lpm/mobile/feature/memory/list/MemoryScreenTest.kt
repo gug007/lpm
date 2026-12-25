@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.memory.list
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -8,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -40,7 +44,8 @@ class MemoryScreenTest {
                     create = { events += "create" },
                     open = { events += "open ${it.name}" },
                     delete = { events += "delete ${it.name}" },
-                    retry = { events += "retry" }
+                    retry = { events += "retry" },
+                    search = { events += "search $it" }
                 )
             )
         }
@@ -110,6 +115,53 @@ class MemoryScreenTest {
         show(MemoryUiState())
         compose.onNodeWithText("No memory yet").assertDoesNotExist()
         compose.onNodeWithText("Couldn't load memory").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSearchSaysWhereTheTextHasTheWords() {
+        val row = checkout.copy(found = "The mock resolves on a cold run")
+        show(
+            MemoryUiState(
+                loading = false,
+                rows = listOf(row),
+                search = MemorySearchUi(shown = true, query = "cold", inText = true)
+            )
+        )
+        compose.onNodeWithText("The mock resolves on a cold run").assertExists()
+        compose.onNodeWithText("cold").performTextInput("er")
+        assertEquals("search", events.single().substringBefore(' '))
+    }
+
+    @Test
+    fun theFieldSaysWhatItSearches() {
+        val state = MemoryUiState(loading = false, rows = listOf(checkout))
+        var shown by mutableStateOf(state.copy(search = MemorySearchUi(shown = true)))
+        compose.setContent {
+            LpmTheme { MemoryScreen(shown, refreshing = false, onRefresh = {}) }
+        }
+        compose.onNodeWithText("Search titles and goals").assertExists()
+        shown = state.copy(search = MemorySearchUi(shown = true, inText = true))
+        compose.onNodeWithText("Search titles, goals and text").assertExists()
+        shown = state
+        compose.onNodeWithText("Search titles", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSearchThatFindsNothingSaysSoOnceTheMacAnswered() {
+        val none = MemorySearchUi(shown = true, query = " zzz ", inText = true, none = true)
+        var shown by mutableStateOf(
+            MemoryUiState(loading = false, search = none.copy(searching = true))
+        )
+        compose.setContent {
+            LpmTheme { MemoryScreen(shown, refreshing = false, onRefresh = {}) }
+        }
+        compose.onNodeWithText("No results").assertDoesNotExist()
+        shown = shown.copy(search = none)
+        compose.onNodeWithText("No results").assertExists()
+        compose.onNodeWithText("No session matches “zzz”.").assertExists()
+        shown = shown.copy(search = none.copy(error = "Search timed out. Try again."))
+        compose.onNodeWithText("Search failed").assertExists()
+        compose.onNodeWithText("Search timed out. Try again.").assertExists()
     }
 
     private fun hasCustomAction(label: String) = SemanticsMatcher("has the $label action") { node ->

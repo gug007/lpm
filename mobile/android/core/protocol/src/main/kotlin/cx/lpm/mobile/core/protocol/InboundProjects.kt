@@ -60,7 +60,9 @@ internal val projectParsers = parsers {
         Inbound.Duplicate(
             name = o.str("name"),
             error = o.failure("Couldn't duplicate the project."),
-            warning = o.string("warning")
+            warning = o.string("warning"),
+            reqId = o.string("reqId"),
+            left = o.int("left")
         )
     }
     put("duplicateDefaults") { o ->

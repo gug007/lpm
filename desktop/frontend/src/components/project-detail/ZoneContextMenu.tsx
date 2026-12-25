@@ -10,6 +10,7 @@ interface ZoneContextMenuProps {
   collapsed: boolean;
   // The open layer's label, when it has one.
   layerLabel?: string;
+  onNewAction: () => void;
   onNewLayer: () => void;
   onEdit: () => void;
   onToggleCollapsed: () => void;
@@ -24,6 +25,7 @@ export function ZoneContextMenu({
   canRemoveLayer,
   collapsed,
   layerLabel,
+  onNewAction,
   onNewLayer,
   onEdit,
   onToggleCollapsed,
@@ -37,6 +39,7 @@ export function ZoneContextMenu({
   };
   return (
     <ContextMenuShell x={x} y={y} onClose={onClose}>
+      <ContextMenuItem label="New action" icon={<PlusIcon />} onClick={close(onNewAction)} />
       <ContextMenuItem label="New layer" icon={<PlusIcon />} onClick={close(onNewLayer)} />
       <ContextMenuItem label="Edit zone…" icon={<PencilIcon />} onClick={close(onEdit)} />
       <ContextMenuItem

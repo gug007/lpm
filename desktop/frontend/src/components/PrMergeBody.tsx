@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { PrBranchUpdate } from "../hooks/usePrBranchUpdate";
 import { usePrMergeAction } from "../hooks/usePrMergeAction";
 import { baseName } from "../prMerge";
 import { afterMerge } from "../prMergeDone";
@@ -17,12 +18,14 @@ import { PrOpenOnGitHub } from "./PrOpenOnGitHub";
 export function PrMergeBody({
   info,
   armed,
+  update,
   projectPath,
   comments,
   onClose,
 }: {
   info: PullRequestMergeInfo;
   armed: PrMergeWatch | undefined;
+  update: PrBranchUpdate;
   projectPath: string;
   /** The review comments still open, under how the pull request stands. */
   comments?: ReactNode;
@@ -31,7 +34,7 @@ export function PrMergeBody({
   const words = prWords(info);
   const action = usePrMergeAction(info, projectPath, (deleted) => {
     onClose();
-    void afterMerge(projectPath, info.number, deleted);
+    void afterMerge(projectPath, info.number, deleted, { base: info.merge.base });
   });
   const open = <PrOpenOnGitHub url={info.url} onClose={onClose} site={words.site} />;
 
@@ -57,7 +60,7 @@ export function PrMergeBody({
     <>
       {standing}
       {comments}
-      <PrMergeNotes action={action} className="mt-2.5" />
+      <PrMergeNotes action={action} update={update} className="mt-2.5" />
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <PrMergeButton action={action} />
         <span className="ml-auto">{open}</span>

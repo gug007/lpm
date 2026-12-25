@@ -34,6 +34,7 @@ export function samePorts(
 // What a service's links point at: the ports it listens on, else (before the
 // scan has seen it bind, or where nothing is scanned) the one its config names.
 export function linkedPorts(detected: number[], configured: number, fallback: boolean): number[] {
+  if (detected.includes(configured)) return [configured, ...detected.filter((port) => port !== configured)];
   if (detected.length > 0) return detected;
   return fallback && configured > 0 ? [configured] : [];
 }

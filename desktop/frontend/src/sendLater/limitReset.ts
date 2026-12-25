@@ -24,6 +24,9 @@ export interface LimitReset {
 
 const AFTER_RESET_MS = 30_000;
 
+/** When a prompt set for a reset at `resetsAt` (Unix seconds) goes out. */
+export const afterReset = (resetsAt: number) => resetsAt * 1000 + AFTER_RESET_MS;
+
 function live(win: LimitWindow | undefined, now: number): LimitWindow | undefined {
   return win && win.resetsAt > 0 && win.resetsAt * 1000 > now ? win : undefined;
 }
@@ -62,7 +65,7 @@ export function limitResetFor(
   if (!pick) return null;
   const [window, win] = pick;
   return {
-    at: win.resetsAt * 1000 + AFTER_RESET_MS,
+    at: afterReset(win.resetsAt),
     resetsAt: win.resetsAt * 1000,
     usedPercent: win.usedPercent,
     agent: agent === "claude" ? "Claude" : "Codex",

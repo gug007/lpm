@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorPlace, pageErrorsPrompt, type PageError } from "./pageErrors";
+import { errorPlace, pageErrorsPrompt, shortRequest, worstFirst, type PageError } from "./pageErrors";
 
 const error = (over: Partial<PageError> = {}): PageError => ({
   key: 0,
@@ -47,9 +47,39 @@ describe("pageErrorsPrompt", () => {
   it("sends the first few of many and says so", () => {
     const many = Array.from({ length: 12 }, (_, key) => error({ key, message: `error ${key}.` }));
     const prompt = pageErrorsPrompt("http://localhost/", many);
-    expect(prompt).toContain("had 12 errors, of which these are the first 5.");
+    expect(prompt).toContain("had 12 errors, of which these are the first 5, crashes before failed requests and logged errors.");
     expect(prompt).toContain("error 4.");
     expect(prompt).not.toContain("error 5.");
+  });
+});
+
+describe("a failed request", () => {
+  const failed = error({ kind: "request", message: "401 Unauthorized", request: "GET https://api.shop.dev/v1/cart?next=https://x.y/", stack: "" });
+
+  it("gives an agent the answer, then the whole address", () => {
+    expect(pageErrorsPrompt("http://localhost/", [failed])).toContain(
+      "Failed request: 401 Unauthorized\nGET https://api.shop.dev/v1/cart?next=https://x.y/\nat http",
+    );
+  });
+
+  it("is listed without its scheme", () => {
+    expect(shortRequest(failed)).toBe("GET api.shop.dev/v1/cart?next=https://x.y/");
+    expect(shortRequest(error({ request: "http://localhost:5173/logo.png" }))).toBe("localhost:5173/logo.png");
+  });
+
+  it("written the old way, all in its message, still reads", () => {
+    const old = error({ kind: "request", message: "GET https://api.shop.dev/ answered 401", stack: "" });
+    expect(shortRequest(old)).toBe("");
+    expect(pageErrorsPrompt("http://localhost/", [old])).toContain("Failed request: GET https://api.shop.dev/ answered 401\nat http");
+  });
+});
+
+describe("worstFirst", () => {
+  it("puts crashes first, then failed requests, then what was logged, each as they came", () => {
+    const kinds: PageError["kind"][] = ["console", "request", "console", "rejection", "request", "error"];
+    const errors = kinds.map((kind, key) => error({ kind, key }));
+    expect(worstFirst(errors).map((e) => e.key)).toEqual([3, 5, 1, 4, 0, 2]);
+    expect(errors.map((e) => e.key)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });
 

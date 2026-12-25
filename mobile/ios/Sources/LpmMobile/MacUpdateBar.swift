@@ -2,9 +2,11 @@ import SwiftUI
 
 /// Under the projects list: a newer lpm for the live Mac and whether now is a
 /// good time for it, the install of it once one runs or waits there, whoever
-/// started it — or the answer to a check asked for from the menu.
+/// started it, what that did once it landed — or the answer to a check asked for
+/// from the menu.
 struct MacUpdateBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     private var store: MacUpdateStore { model.macUpdate }
 
@@ -52,13 +54,13 @@ struct MacUpdateBar: View {
         case .failed?: return "Couldn't check for updates"
         case nil: break
         }
+        if let release = store.updatedTo { return "Updated to lpm \(release)" }
         if store.error != nil && store.state == nil { return "Couldn't update lpm" }
         switch store.state {
         case .checking?, .downloading?: return "Updating to \(target)"
         case .installing?: return "Installing \(target)…"
         case .restarting?: return "Restarting lpm…"
-        case .updated(let release)?: return "Updated to lpm \(release)"
-        case nil:
+        case .updated?, nil:
             if let scheduled = store.scheduled { return "lpm \(scheduled.version) installs when done" }
             return "\(target) is available"
         }
@@ -67,7 +69,7 @@ struct MacUpdateBar: View {
     /// Whether now is a good time to update, under the offer; nil when nothing
     /// is running there, or the Mac doesn't say.
     private var verdict: (kind: UpdateVerdict, line: String)? {
-        guard store.lookup == nil, store.state == nil, store.scheduled == nil,
+        guard store.lookup == nil, store.updatedTo == nil, store.state == nil, store.scheduled == nil,
               let impact = store.verdictImpact else { return nil }
         let line = impact.line
         return line.isEmpty ? nil : (impact.verdict, line)
@@ -105,7 +107,7 @@ struct MacUpdateBar: View {
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(store.updatedTo == nil ? 2 : 4)
                     .monospacedDigit()
             }
         }
@@ -113,16 +115,17 @@ struct MacUpdateBar: View {
 
     private var subtitle: String {
         if store.lookup != nil { return store.version.map { "This Mac runs \($0)" } ?? "" }
+        if let release = store.updatedTo {
+            let summary = store.restartSummary(for: release)
+            return summary.isEmpty ? "Restarted and reconnected" : summary
+        }
         if store.cancelling { return "Cancelling…" }
         switch store.state {
         case .checking?: return "Checking…"
         case .downloading?: return "Downloading…"
         case .installing?: return "lpm restarts when it's done"
         case .restarting?: return "lpm Link reconnects when it's back"
-        case .updated(let release)?:
-            let summary = store.restartSummary(for: release)
-            return summary.isEmpty ? "Restarted and reconnected" : summary
-        case nil:
+        case .updated?, nil:
             if let scheduled = store.scheduled { return scheduled.waitingLine }
             return store.version.map { "This Mac runs \($0)" } ?? ""
         }
@@ -136,15 +139,15 @@ struct MacUpdateBar: View {
             case .upToDate: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
+        } else if store.updatedTo != nil {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         } else if store.error != nil && store.state == nil {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         } else {
             switch store.state {
-            case nil:
+            case .updated?, nil:
                 Image(systemName: store.scheduled == nil ? "arrow.down.circle.fill" : "clock.fill")
                     .foregroundStyle(Color.accentColor)
-            case .updated?:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             default:
                 ProgressView().controlSize(.small)
             }
@@ -153,11 +156,23 @@ struct MacUpdateBar: View {
 
     @ViewBuilder
     private var trailing: some View {
+        if store.updatedTo != nil {
+            HStack(spacing: 4) {
+                Button("What's New") { openWhatsNew() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                close
+            }
+        } else if let lookup = store.lookup {
+            if lookup != .checking { close }
+        } else {
+            installButtons
+        }
+    }
+
+    @ViewBuilder
+    private var installButtons: some View {
         switch store.state {
-        case nil where store.lookup == .checking:
-            EmptyView()
-        case nil where store.lookup != nil:
-            close
         case nil where store.scheduled != nil && store.error == nil:
             Button("Cancel") { store.unschedule() }
                 .buttonStyle(.bordered)
@@ -179,6 +194,12 @@ struct MacUpdateBar: View {
         default:
             EmptyView()
         }
+    }
+
+    private func openWhatsNew() {
+        guard let page = store.updatedTo.flatMap(LandedUpdate.releasePage) else { return }
+        store.dismiss()
+        openURL(page)
     }
 
     /// Update After waits for the actions running there without asking; the

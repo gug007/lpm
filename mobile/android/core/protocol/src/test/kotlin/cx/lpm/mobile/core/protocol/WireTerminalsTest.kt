@@ -69,6 +69,14 @@ class WireTerminalsTest {
             Wire.restartTerminal("api", "api-2")
         )
         assertFrame(
+            """{ "t": "continueWithModel", "project": "api", "id": "api-2" }""",
+            Wire.continueWithModel("api", "api-2")
+        )
+        assertFrame(
+            """{ "t": "continueAtReset", "project": "api", "id": "api-2" }""",
+            Wire.continueAtReset("api", "api-2")
+        )
+        assertFrame(
             """{ "t": "reorderTerminals", "project": "api", "order": ["api-2", "api-1"] }""",
             Wire.reorderTerminals("api", listOf("api-2", "api-1"))
         )

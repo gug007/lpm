@@ -1,10 +1,8 @@
 // A tab lpm drives itself, in a project's agent browser or, in My Chrome mode,
 // through the extension: to see whether a site still lets agents in, or to watch
 // the person sign in so it can offer to save what they typed (logins/capture).
-use super::Slot;
 use serde_json::{json, Value};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 pub trait Tab: Send {
     /// A CDP command on the tab's page.
@@ -12,7 +10,22 @@ pub trait Tab: Send {
     /// The page's events within `wait`, for a tab that hears them.
     fn events(&mut self, wait: Duration) -> Vec<Value>;
     fn close(self: Box<Self>);
+    /// The person cancelled: nothing more reaches the page.
+    fn stopped(&self) -> bool {
+        false
+    }
+    /// The site letting this tab in lets agents in at once: it's a tab of the
+    /// person's own Chrome, not of a browser agents can't reach.
+    fn lets_agents_in(&self) -> bool {
+        false
+    }
+    /// Closes the tab from another thread, whatever this one is waiting on.
+    fn closer(&self) -> Option<Closer> {
+        None
+    }
 }
+
+pub type Closer = Box<dyn FnOnce() + Send>;
 
 /// A command's result from Chrome's reply to it, or why it refused.
 pub fn answer(reply: &Value) -> Result<Value, String> {
@@ -95,36 +108,4 @@ pub fn open(project: &str, url: &str) -> Result<Box<dyn Tab>, String> {
 pub fn attach(port: u16, target: &Value) -> Result<Box<dyn Tab>, String> {
     let id = target["id"].as_str().ok_or("Chrome named no tab")?;
     super::reach::Reach::Port(port).tab(id, None)
-}
-
-/// Show `url` where the person signs in, and hand back that tab when lpm can
-/// watch it: in the agent browser, not in the person's own Chrome.
-pub fn show_for_signin(project: &str, url: &str) -> Result<Option<Box<dyn Tab>>, String> {
-    let slot = super::slot_for(project)?;
-    if super::mychrome::uses(&slot.owner) {
-        super::mychrome::show(url)?;
-        return Ok(None);
-    }
-    let before = slot
-        .running()
-        .then(|| pages(&slot))
-        .flatten()
-        .unwrap_or_default();
-    slot.open(Some(url))?;
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        let fresh = pages(&slot)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|page| !before.contains(page));
-        if let (Some(page), Some(reach)) = (fresh, slot.reach()) {
-            return reach.tab(&page, Some(slot.visit())).map(Some);
-        }
-        std::thread::sleep(Duration::from_millis(150));
-    }
-    Ok(None)
-}
-
-fn pages(slot: &Arc<Slot>) -> Option<Vec<String>> {
-    slot.reach()?.pages()
 }

@@ -31,13 +31,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.component.AsksToSave
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
+import cx.lpm.mobile.core.designsystem.component.SaveGuard
+import cx.lpm.mobile.core.designsystem.component.UnsavedEdit
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberSaveGuard
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.McpDraft
 import cx.lpm.mobile.core.model.McpGroup
@@ -64,20 +68,28 @@ internal fun McpServerFormSheet(
         )
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val dismiss by rememberUpdatedState(onDismiss)
+        val guard = rememberSaveGuard()
         LaunchedEffect(state.closed) { if (state.closed) sheet.dismiss { dismiss() } }
         ModalSheet(
             onDismissRequest = onDismiss,
             state = sheet,
-            dismissible = state.draft?.isDirty != true && !state.saving
+            dismissible = guard.free,
+            onDismissAttempt = guard::leave
         ) {
-            McpServerForm(state, viewModel)
+            McpServerForm(state, viewModel, guard)
         }
     }
 }
 
 @Composable
-private fun McpServerForm(state: McpFormUiState, viewModel: McpServerFormViewModel) {
+private fun McpServerForm(
+    state: McpFormUiState,
+    viewModel: McpServerFormViewModel,
+    guard: SaveGuard
+) {
     var confirm by remember { mutableStateOf<McpConfirm?>(null) }
+    // The save being asked about closes the form once it worked.
+    var leaving by remember { mutableStateOf(false) }
     val resources = LocalResources.current
     val savedText = { d: McpDraft ->
         val input = d.input
@@ -87,6 +99,28 @@ private fun McpServerForm(state: McpFormUiState, viewModel: McpServerFormViewMod
         }
     }
     val draft = state.draft
+    val save = { then: Boolean ->
+        val secrets = draft?.committedSecrets.orEmpty()
+        leaving = then
+        when {
+            draft == null -> Unit
+            secrets.isEmpty() -> viewModel.write(savedText(draft), leaving = then)
+            else -> confirm = McpConfirm.Secret(secrets)
+        }
+    }
+    AsksToSave(
+        guard = guard,
+        edit = draft?.takeIf { it.isDirty }?.let { d ->
+            UnsavedEdit(
+                name = d.original?.name,
+                noun = stringResource(R.string.mcp_server_noun),
+                blocked = d.issue(state.list)?.let { issueText(it.text) }
+            )
+        },
+        saving = state.saving,
+        onSave = { save(true) },
+        onClose = viewModel::close
+    )
     Column(
         Modifier
             .fillMaxSize()
@@ -101,13 +135,8 @@ private fun McpServerForm(state: McpFormUiState, viewModel: McpServerFormViewMod
             leading = {
                 GlassCapsuleButton(
                     text = stringResource(R.string.cancel),
-                    onClick = {
-                        if (draft?.isDirty == true) {
-                            confirm = McpConfirm.Discard
-                        } else {
-                            viewModel.close()
-                        }
-                    }
+                    onClick = guard::leave,
+                    enabled = !state.saving
                 )
             },
             trailing = {
@@ -146,15 +175,7 @@ private fun McpServerForm(state: McpFormUiState, viewModel: McpServerFormViewMod
                         confirm = McpConfirm.Remove(it)
                     }
                 },
-                onSave = {
-                    val secrets = draft.committedSecrets
-                    if (secrets.isEmpty()) {
-                        viewModel.write(savedText(draft))
-                    } else {
-                        confirm =
-                            McpConfirm.Secret(secrets)
-                    }
-                }
+                onSave = { save(false) }
             )
         }
     }
@@ -162,14 +183,14 @@ private fun McpServerForm(state: McpFormUiState, viewModel: McpServerFormViewMod
         confirm = confirm,
         onConfirm = { c ->
             when (c) {
-                McpConfirm.Discard -> viewModel.close()
-
                 is McpConfirm.Remove -> viewModel.remove(
                     c.row,
                     resources.getString(R.string.mcp_removed, c.row.name)
                 )
 
-                is McpConfirm.Secret -> state.draft?.let { viewModel.write(savedText(it)) }
+                is McpConfirm.Secret -> state.draft?.let {
+                    viewModel.write(savedText(it), leaving)
+                }
             }
         },
         onDismiss = { confirm = null }
@@ -186,7 +207,8 @@ private fun Footer(
 ) {
     val colors = LpmTheme.colors
     val dirty = draft.isDirty
-    val canSave = dirty && draft.issue(state.list) == null && !state.saving
+    val canSave = (dirty || draft.missingAccounts(state.list)) &&
+        draft.issue(state.list) == null && !state.saving
     Row(
         modifier = Modifier
             .fillMaxWidth()

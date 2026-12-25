@@ -2,12 +2,17 @@ import { useMemo } from "react";
 import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import { draftToSchedule } from "../../../jobsScheduleDraft";
 import { describeFirstRun } from "../../../jobsFirstRun";
+import { mailMissing } from "../../../jobsMail";
 import { enterHint } from "../../../shortcutHints";
+import { useJobMailAccounts } from "./useJobMailAccounts";
+import type { JobComputer } from "./useJobComputer";
 
 interface JobEditorFooterProps {
   draft: JobDraft;
   /** The job being edited, as saved; absent for a new one. */
   saved?: JobInfo;
+  // The computer that runs it: its clock, and the accounts that can start it.
+  computer: JobComputer;
   // What still blocks saving, once the user has started editing.
   hint: string | null;
   saving: boolean;
@@ -20,6 +25,7 @@ interface JobEditorFooterProps {
 export function JobEditorFooter({
   draft,
   saved,
+  computer,
   hint,
   saving,
   imagesPending,
@@ -30,9 +36,16 @@ export function JobEditorFooter({
   const isEditing = saved !== undefined;
   const run = useMemo(
     () =>
-      describeFirstRun(draftToSchedule(draft), saved ? "Next run" : "First run", new Date(), saved),
-    [draft, saved],
+      describeFirstRun(
+        draftToSchedule(draft),
+        saved ? "Next run" : "First run",
+        new Date(),
+        saved,
+        computer.clock?.zone,
+      ),
+    [draft, saved, computer.clock],
   );
+  const missing = mailMissing(draft, useJobMailAccounts(computer));
   const busy = imagesPending || saving;
 
   return (
@@ -46,6 +59,11 @@ export function JobEditorFooter({
               <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
                 {run.first}
               </p>
+              {missing && (
+                <p className="truncate text-[12px] text-[var(--accent-amber-text)]">
+                  Once {missing} is connected
+                </p>
+              )}
               {run.then && (
                 <p className="truncate text-[12px] text-[var(--text-muted)]">{run.then}</p>
               )}

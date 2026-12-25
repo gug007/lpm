@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tauri::Manager;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -20,6 +20,17 @@ pub struct UpdateNote {
     pub to: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub restart: Option<Outcome>,
+}
+
+/// The note as this computer's own window tells it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteHere {
+    #[serde(flatten)]
+    note: UpdateNote,
+    /// Nobody was at the computer when lpm came back, so the window keeps the
+    /// note up for them.
+    unattended: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -47,10 +58,11 @@ struct Restart {
     actions: usize,
 }
 
-/// How long after launch a phone that reconnects is told what the update did.
-const LANDED_FOR: Duration = Duration::from_secs(10 * 60);
+/// Someone who pressed Update and watched last touched the computer this
+/// recently.
+const WATCHED_WITHIN: Duration = Duration::from_secs(60);
 
-static NOTE: OnceLock<(Instant, Option<UpdateNote>)> = OnceLock::new();
+static NOTE: OnceLock<Option<UpdateNote>> = OnceLock::new();
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
 fn path() -> PathBuf {
@@ -63,23 +75,18 @@ fn restart_path() -> PathBuf {
 
 /// The note, once per launch, to the first window that asks.
 #[tauri::command(async)]
-pub fn take_update_note(app: AppHandle) -> Option<UpdateNote> {
-    let note = note(&app)?;
-    (!SHOWN.swap(true, Ordering::SeqCst)).then_some(note)
+pub fn take_update_note(app: AppHandle) -> Option<NoteHere> {
+    let note = landed(&app)?;
+    (!SHOWN.swap(true, Ordering::SeqCst)).then(|| NoteHere {
+        note,
+        unattended: crate::away::away_for().is_some_and(|away| away > WATCHED_WITHIN),
+    })
 }
 
-/// The note, for a phone reconnecting soon after the restart.
+/// The note, for phones: each tells it once, however long after the restart it
+/// is opened.
 pub(crate) fn landed(app: &AppHandle) -> Option<UpdateNote> {
-    let (at, note) = cached(app);
-    (at.elapsed() < LANDED_FOR).then(|| note.clone()).flatten()
-}
-
-fn note(app: &AppHandle) -> Option<UpdateNote> {
-    cached(app).1.clone()
-}
-
-fn cached(app: &AppHandle) -> &'static (Instant, Option<UpdateNote>) {
-    NOTE.get_or_init(|| (Instant::now(), read(app)))
+    NOTE.get_or_init(|| read(app)).clone()
 }
 
 fn read(app: &AppHandle) -> Option<UpdateNote> {
@@ -158,6 +165,25 @@ mod tests {
         };
         let json = serde_json::to_value(&note).unwrap();
         assert!(json.get("restart").is_none());
+    }
+
+    #[test]
+    fn the_window_reads_whether_anyone_was_here_beside_the_note() {
+        let here = NoteHere {
+            note: UpdateNote {
+                from: "0.7.80".into(),
+                to: "0.7.81".into(),
+                restart: Some(Outcome {
+                    stopped: 1,
+                    ..Outcome::default()
+                }),
+            },
+            unattended: true,
+        };
+        let json = serde_json::to_value(&here).unwrap();
+        assert_eq!(json["to"], "0.7.81");
+        assert_eq!(json["restart"]["stopped"], 1);
+        assert_eq!(json["unattended"], true);
     }
 
     #[test]

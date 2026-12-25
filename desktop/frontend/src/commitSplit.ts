@@ -1,3 +1,5 @@
+import type { HookFailure } from "./commitHook";
+
 /** One commit of a split: its message and the files that go into it. */
 export interface CommitGroup {
   message: string;
@@ -25,17 +27,20 @@ export interface SplitCommitResult {
   /** How many groups landed, in order. */
   done: number;
   error?: string;
+  /** The hook that stopped the next one. */
+  failure?: HookFailure;
 }
 
-/** Commits `groups` in order, stopping at the first that fails; the ones
- *  before it stay committed. */
+/** Commits `groups` in order, stopping at the first that fails or a hook
+ *  stops; the ones before it stay committed. */
 export async function commitGroups(
   groups: CommitGroup[],
-  commit: (message: string, files: string[]) => Promise<unknown>,
+  commit: (message: string, files: string[], index: number) => Promise<HookFailure | null>,
 ): Promise<SplitCommitResult> {
   for (let i = 0; i < groups.length; i++) {
     try {
-      await commit(groups[i].message.trim(), groups[i].files);
+      const failure = await commit(groups[i].message.trim(), groups[i].files, i);
+      if (failure) return { done: i, failure };
     } catch (err) {
       return { done: i, error: String(err) };
     }

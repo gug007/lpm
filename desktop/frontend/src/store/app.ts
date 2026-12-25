@@ -14,13 +14,27 @@ import {
   type SpawnTask,
 } from "../types";
 import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
+import { NO_SETTINGS_SEARCH, type SettingsSearchState } from "./settingsSearch";
 import type { IssueStart } from "../issues";
 import { pullError, type ProjectPull } from "../pulls";
-import { isSetupFailure, scriptFailure } from "../copyScripts";
+import { isSetupFailure } from "../copyScripts";
+import {
+  askedEarlier,
+  CANCELED_TOAST_MS,
+  copyIsThere,
+  nameOnceMade,
+  ensureTakesStart,
+  forgetAsked,
+  makeOthersLabel,
+  rememberAsked,
+  requestFrom,
+  stoppedToast,
+} from "./copiesLeft";
 import {
   AttachProject,
   BrowseFolder,
   CheckPortConflicts,
+  CheckPortConflictsForServices,
   CreateProject,
   CreateProjectFromClone,
   CreateSSHProject,
@@ -89,6 +103,7 @@ import {
 import { peerLacks } from "../peer/lacks";
 import { isPeerName, peerSlugOf, prefixName, prefixRoot } from "../peer/markers";
 import { rememberProjectTabs } from "../peer/projectTabs";
+import type { SshTarget } from "../peer/sshTarget";
 import { fileCopiesOnHosts } from "../peer/useHostFolders";
 import { listedProjects } from "./openedArchive";
 import { removeProject, removeProjects } from "./projectRemoval";
@@ -115,10 +130,12 @@ import { applyMove } from "../components/actionsDndLayout";
 import type { StructuralOp } from "../actionsGesture";
 import type { ActionLevel } from "../actionLevels";
 import { projectStartProfile } from "../projectStartProfile";
+import { liveServices } from "../serviceExit";
 import { holdStart, missingBeforeStart } from "../startCheck";
 import { useStartCheck } from "./startCheck";
 import type { RemoteTabRequest } from "../remoteAgentTabs";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
+import { isSupportTerminal } from "../support/supportChatStore";
 import { deferRefresh, holdRefresh, refreshHeld } from "./refreshHold";
 import { MACHINE } from "../machineWords";
 import { runsOnClick } from "../popup/appTab";
@@ -141,6 +158,7 @@ export type RemoteTerminalOp =
   | "keepOpen"
   | "copyAnswer"
   | "account"
+  | "model"
   | "move"
   | "continueIn"
   | "continueOn";
@@ -231,6 +249,7 @@ interface AppState {
   // The connected machine whose settings the Settings view shows, by slug; null
   // for this one's.
   settingsMachine: string | null;
+  settingsSearch: SettingsSearchState;
   sidebarCollapsed: boolean;
   feedbackOpen: boolean;
   // What the feedback window opens with, carried over from the support chat.
@@ -274,6 +293,8 @@ interface AppState {
   addProjectStart: "linux-host" | "computer" | "phone" | "server" | null;
   remoteFolderPickerOpen: boolean;
   sshModalOpen: boolean;
+  // The server the SSH project form opens with.
+  sshPrefill: SshTarget | null;
   addingSSHProject: boolean;
   cloneModalOpen: boolean;
   addingCloneProject: boolean;
@@ -286,6 +307,7 @@ interface AppState {
   setSettingsTab: (tab: SettingsTab) => void;
   openSettingsTab: (tab: SettingsTab) => void;
   setSettingsMachine: (slug: string | null) => void;
+  setSettingsSearch: (search: SettingsSearchState) => void;
   openMachineSettings: (slug: string) => void;
   setSidebarCollapsed: (next: boolean | ((prev: boolean) => boolean)) => void;
   setFeedbackOpen: (open: boolean) => void;
@@ -342,6 +364,7 @@ interface AppState {
   connectPhone: () => void;
   openServers: () => void;
   openSSHProject: () => void;
+  openSSHProjectFor: (server: SshTarget) => void;
   closeAddProjectPicker: () => void;
   closeRemoteFolderPicker: () => void;
   createRemoteProjectFromFolder: (hostDir: string) => Promise<void>;
@@ -466,10 +489,14 @@ interface AppState {
       groupName?: string;
       // The issue new worktrees start from.
       issue?: IssueStart;
+      // The branch they start from; unset for the commit the project is on.
+      from?: string;
       // The pull request a single new copy starts on instead.
       pull?: Pick<ProjectPull, "number" | "title" | "fromFork">;
       // Why nothing could be made.
       onFailed?: (error: string) => void;
+      // Reopens the dialog the request came from as it was, when nothing was made.
+      editAgain?: () => void;
       // Called with each copy once it's in the list.
       onCreated?: (name: string) => void;
       // Stay on the current project instead of switching to the first copy.
@@ -880,6 +907,13 @@ function layoutNames(projects: ProjectInfo[]): Set<string> {
   return new Set(projects.filter((p) => !isPeerName(p.name)).map((p) => p.name));
 }
 
+const SSH_FORM_OPEN = {
+  sshModalOpen: true,
+  addProjectPickerOpen: false,
+  addProjectTarget: null,
+  addProjectStart: null,
+};
+
 export const useAppStore = create<AppState>((set, get) => ({
   projects: [],
   projectsLoad: "loading",
@@ -894,6 +928,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   view: "projects",
   settingsTab: "general",
   settingsMachine: null,
+  settingsSearch: NO_SETTINGS_SEARCH,
   sidebarCollapsed: false,
   feedbackOpen: false,
   feedbackSeed: "",
@@ -911,6 +946,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   addProjectStart: null,
   remoteFolderPickerOpen: false,
   sshModalOpen: false,
+  sshPrefill: null,
   addingSSHProject: false,
   cloneModalOpen: false,
   addingCloneProject: false,
@@ -919,17 +955,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   detached: new Set<string>(),
 
   // Any view, Settings included, opens on this machine; openMachineSettings is
-  // the way to a connected one's.
-  setView: (view) => set({ view, settingsMachine: null }),
+  // the way to a connected one's. All three drop what Settings was searched for:
+  // the page asked for is the one to show, not the last result opened.
+  setView: (view) => set({ view, settingsMachine: null, settingsSearch: NO_SETTINGS_SEARCH }),
   // Between Settings and the pages it opens, staying on the machine it shows.
   navigateSettings: (view) => set({ view }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
-  openSettingsTab: (settingsTab) => set({ view: "settings", settingsTab, settingsMachine: null }),
+  openSettingsTab: (settingsTab) =>
+    set({ view: "settings", settingsTab, settingsMachine: null, settingsSearch: NO_SETTINGS_SEARCH }),
 
   setSettingsMachine: (settingsMachine) => set({ settingsMachine }),
+  setSettingsSearch: (settingsSearch) => set({ settingsSearch }),
 
   openMachineSettings: (slug) =>
-    set({ view: "settings", settingsTab: "general", settingsMachine: slug }),
+    set({ view: "settings", settingsTab: "general", settingsMachine: slug, settingsSearch: NO_SETTINGS_SEARCH }),
 
   setSidebarCollapsed: (next) =>
     set((s) => ({
@@ -1234,7 +1273,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   toggleService: async (name, service) => {
+    const project = get().projects.find((p) => p.name === name);
+    const stopping = !!project && liveServices(project).some((s) => s.name === service);
     try {
+      if (!stopping) {
+        const check = async () => (await CheckPortConflictsForServices(name, [service])) || [];
+        const conflicts = await check();
+        if (conflicts.length > 0) {
+          const ok = await get().resolvePortConflicts(`Cannot start "${service}"`, conflicts, name, check);
+          if (!ok) return;
+        }
+      }
       await ToggleProjectService(name, service);
       await get().refreshProjects();
     } catch (err) {
@@ -1275,7 +1324,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ addProjectTarget: { slug, alias, connected }, addProjectStart: null, addProjectPickerOpen: true }),
 
   setUpLinuxHost: () =>
-    set({ sshModalOpen: false, addProjectTarget: null, addProjectStart: "linux-host", addProjectPickerOpen: true }),
+    set({
+      sshModalOpen: false,
+      sshPrefill: null,
+      addProjectTarget: null,
+      addProjectStart: "linux-host",
+      addProjectPickerOpen: true,
+    }),
 
   connectComputer: () =>
     set({ addProjectTarget: null, addProjectStart: "computer", addProjectPickerOpen: true }),
@@ -1286,8 +1341,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   openServers: () =>
     set({ addProjectTarget: null, addProjectStart: "server", addProjectPickerOpen: true }),
 
-  openSSHProject: () =>
-    set({ sshModalOpen: true, addProjectPickerOpen: false, addProjectTarget: null, addProjectStart: null }),
+  openSSHProject: () => set({ ...SSH_FORM_OPEN, sshPrefill: null }),
+
+  openSSHProjectFor: (server) => set({ ...SSH_FORM_OPEN, sshPrefill: server }),
 
   closeAddProjectPicker: () =>
     set({ addProjectPickerOpen: false, addProjectTarget: null, addProjectStart: null }),
@@ -1341,7 +1397,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const target = get().addProjectTarget;
     set({ addProjectPickerOpen: false });
     if (kind === "ssh") {
-      set({ sshModalOpen: true });
+      set({ sshModalOpen: true, sshPrefill: null });
       return;
     }
     if (kind === "clone") {
@@ -1449,6 +1505,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       // The global Terminals are a view of their own, not a project: nothing to
       // select, and no place in the recently-used list.
       if (projectName === GLOBAL_TERMINALS_KEY) {
+        // Support's agent runs there with no tab: its chat is the support window.
+        if (isSupportTerminal(terminalId)) return { supportOpen: true };
         return { view: "terminals", pendingFocusTerminal };
       }
       return {
@@ -1541,7 +1599,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  closeSSHModal: () => set({ sshModalOpen: false }),
+  closeSSHModal: () => set({ sshModalOpen: false, sshPrefill: null }),
 
   openAddCloneModal: () => set({ cloneModalOpen: true }),
 
@@ -1621,6 +1679,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         selected: params.name,
         view: "projects",
         sshModalOpen: false,
+        sshPrefill: null,
       });
     } finally {
       set({ addingSSHProject: false });
@@ -1669,6 +1728,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const created: string[] = [];
     const createdLocal: string[] = [];
     let stoppedBy: string | undefined;
+    // Whether the copy it stopped at was made all the same.
+    let stoppedAfter = false;
     // A peer-hosted source clones on that host's background thread (a large copy
     // can outlast the peer dispatch timeout): reserve the copy name, then wait
     // for its `duplicate-done` before moving on. Local sources duplicate inline.
@@ -1689,7 +1750,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
       if (worktree) {
         const make = async ? StartDuplicateWorktreeProject : DuplicateWorktreeProject;
-        return make(source, labelAt(i), aboutAt(i), reinstallDeps, folderIdAt(i), opts.issue);
+        return make(source, labelAt(i), aboutAt(i), reinstallDeps, folderIdAt(i), opts.issue, opts.from);
       }
       const make = async ? StartDuplicateProject : DuplicateProject;
       return make(
@@ -1716,12 +1777,39 @@ export const useAppStore = create<AppState>((set, get) => ({
       const slug = peerSlugOf(sourceAt(i));
       if (slug && !collectors.has(slug)) collectors.set(slug, collectRemoteDuplicates(slug));
     }
+    const someText = (made: number) => `Created ${made} of ${count} ${noun(count)} of ${label}`;
+    const toldStopped = (message: string, reason: string) => {
+      const there = stoppedAfter || isSetupFailure(message);
+      const made = created.length + (there ? 1 : 0);
+      const edit = made === 0 && opts.editAgain;
+      const [title, options] = stoppedToast({
+        message,
+        reason,
+        there,
+        made,
+        count,
+        someText: someText(made),
+        noneText: failedText,
+        noun: noun(1),
+        action: edit ? { label: "Edit and try again", onClick: edit } : makeOthers(made),
+      });
+      toast.error(title, { ...options, id: toastId });
+    };
     // A host running an older build rejects the async start command; fall back
     // to the synchronous duplicate for the rest of the batch. Matched narrowly
     // (command name + Tauri's unknown-command shape) so real duplicate failures
     // still surface.
     let legacyPeerDuplicate = false;
     const isMissingStartCommand = (err: unknown) => peerLacks("start_duplicate_project", err);
+    // Goes on with the request at the first copy that isn't there. Only what the
+    // dialogs ask for: another caller has its own use for the copy it wanted.
+    const makeOthers = (made: number) => {
+      const left = count - made;
+      if (left === 0 || !opts.folderIds) return undefined;
+      const rest = { ...requestFrom(opts, made), editAgain: undefined };
+      if (made > 0) rest.keepSelection = true;
+      return { label: makeOthersLabel(left), onClick: () => void get().bulkDuplicate(name, left, rest) };
+    };
     try {
       // Create copies one at a time so each can start working the moment it's
       // ready, instead of waiting for the whole batch. After each copy: queue
@@ -1743,8 +1831,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         try {
           if (slug && !legacyPeerDuplicate) {
             try {
-              const prefixed = await makeCopy(i, source, true);
-              await collectors.get(slug)!.wait(prefixed);
+              if (worktree && opts.from) await ensureTakesStart(source);
+              const earlier = await askedEarlier(slug, folderIdAt(i));
+              const prefixed = earlier?.name ?? (await makeCopy(i, source, true));
+              rememberAsked(folderIdAt(i), prefixed);
+              if (!earlier?.made) await collectors.get(slug)!.wait(prefixed);
+              forgetAsked(folderIdAt(i));
               newName = prefixed;
             } catch (err) {
               if (worktree || !isMissingStartCommand(err)) throw err;
@@ -1755,6 +1847,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             newName = await makeCopy(i, source, false);
           }
         } catch (err) {
+          stoppedAfter = await copyIsThere(nameOnceMade(get().projects, source, folderIdAt(i)));
           if (created.length === 0) throw err;
           stoppedBy = err instanceof Error ? err.message : String(err);
           break;
@@ -1803,10 +1896,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (folderName) await fileCopiesOnHosts(folderName, created, sources);
       if (created.length === 0) {
         toast.error(failedText, { id: toastId });
+      } else if (created.length < count && (stoppedBy !== undefined || !stopRest)) {
+        toldStopped(stoppedBy ?? "", stoppedBy ?? "");
       } else if (created.length < count) {
-        const partial = `Created ${created.length} of ${count} ${noun(count)} of ${label}`;
-        if (stopRest) toast.success(partial, { id: toastId, description: "The rest were canceled" });
-        else toast.error(partial, { id: toastId, description: stoppedBy });
+        toast.success(someText(created.length), {
+          id: toastId,
+          description: "The rest were canceled",
+          action: makeOthers(created.length),
+          duration: CANCELED_TOAST_MS,
+        });
       } else if (pull) {
         const copy = created[0];
         toast.success(`#${pull.number} is ready in ${displayNameForProjectName(copy, get().projects)}`, {
@@ -1825,16 +1923,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       const reason = pull
         ? pullError(name, message, "duplicate_onto_pull_request", "continue in a duplicate")
         : message;
-      if (isSetupFailure(message)) {
-        const { title: failed, details } = scriptFailure(message);
-        toast.error(failed, {
-          id: toastId,
-          description: `The ${noun(1)} is there, but nothing was started in it.`,
-          details,
-        });
-      } else {
-        toast.error(`${failedText}: ${reason}`, { id: toastId });
-      }
+      toldStopped(message, reason);
       opts.onFailed?.(reason);
     } finally {
       for (const collector of collectors.values()) collector.dispose();

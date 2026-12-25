@@ -115,8 +115,9 @@ class CommandsScreenTest {
     @Test
     fun aFailedLoadOffersTryAgain() {
         show(CommandsUiState(loadError = "Lost the connection to the Mac."))
-        compose.onNodeWithText("Couldn't load skills").assertExists()
-        compose.onNodeWithText("Try Again").performClick()
+        compose.onNodeWithText("Couldn't read the skills").assertExists()
+        compose.onNodeWithText("Lost the connection to the Mac.").assertExists()
+        compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), events)
     }
 

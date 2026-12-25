@@ -1,132 +1,57 @@
-import { useEffect, useRef, useState } from "react";
-import { toast } from "../notifications/toast";
 import { FolderSync, X } from "lucide-react";
+import { MACHINE } from "../machineWords";
+import { noAnswerReason } from "../peer/noAnswer";
+import type { FirstSync } from "../store/firstSyncs";
+import { formatBytes, type SyncPhase } from "../syncApi";
+import { SpinnerIcon } from "./project-detail/icons";
 import { Modal } from "./ui/Modal";
 import { ProgressBar } from "./ui/ProgressBar";
 import { HELPER_TEXT } from "./ui/fields";
-import { SpinnerIcon } from "./project-detail/icons";
-import {
-  formatBytes,
-  syncProjectCancel,
-  syncProjectStart,
-  type SyncDone,
-  type SyncPhase,
-  type SyncProgress,
-} from "../syncApi";
-import { EventsOn } from "../../bridge/runtime";
-import { MACHINE } from "../machineWords";
 
-const PHASE_LABEL: Record<SyncPhase, string> = {
-  creating: "Making the folder",
-  preparing: `Preparing on ${MACHINE.otherMachine}`,
-  transferring: "Copying the project over",
-  indexing: "Reading it in",
-  applying: "Putting the files in place",
-  seeding: "Bringing dependencies across",
+const PHASE_LABEL: Record<SyncPhase, (macName: string) => string> = {
+  creating: () => "Making the folder",
+  waiting: (macName) => `Waiting for ${macName}`,
+  preparing: (macName) => `Preparing on ${macName}`,
+  transferring: () => "Copying the project over",
+  indexing: () => "Reading it in",
+  applying: () => "Putting the files in place",
+  seeding: () => "Bringing dependencies across",
 };
 
+const FOOTER_BUTTON = "rounded-lg px-4 py-2 text-[13px] font-medium transition-colors disabled:opacity-50";
+
 interface SyncSetupModalProps {
-  // The project as it is named on the other Mac, and where it lives there.
-  remoteName: string;
-  sourceRoot: string;
-  slug: string;
+  sync: FirstSync;
   macName: string;
+  /** Leaves the sync going. */
   onClose: () => void;
+  onCancel: () => void;
 }
 
-// Shown while a folder is being set up for the first time. Everything after this
-// is the follow scheduler's job and needs no window of its own.
-export function SyncSetupModal({
-  remoteName,
-  sourceRoot,
-  slug,
-  macName,
-  onClose,
-}: SyncSetupModalProps) {
-  const [run, setRun] = useState<SyncProgress | null>(null);
-  const [error, setError] = useState("");
-  const idRef = useRef<string | null>(null);
-  const cancelledRef = useRef(false);
-  const doneRef = useRef<(done: SyncDone) => void>(() => {});
-
-  doneRef.current = (done: SyncDone) => {
-    if (done.ok) {
-      toast.success(
-        `Syncing ${done.project ?? remoteName} from ${macName}${
-          done.branch ? ` on ${done.branch}` : ""
-        }`,
-        { description: seedDescription(done) },
-      );
-      onClose();
-      return;
-    }
-    if (!done.error || cancelledRef.current) {
-      onClose();
-      return;
-    }
-    setError(done.error);
-    setRun(null);
-  };
-
-  // Subscribed once, before the run starts: re-subscribing per render would leave
-  // a gap where a frame lands between listeners (listen() resolves async).
-  useEffect(() => {
-    const offProgress = EventsOn("sync-progress", (p: SyncProgress) => {
-      if (p?.id && p.id === idRef.current) setRun(p);
-    });
-    const offDone = EventsOn("sync-done", (done: SyncDone) => {
-      if (!done?.id || done.id !== idRef.current) return;
-      idRef.current = null;
-      doneRef.current(done);
-    });
-    return () => {
-      offProgress();
-      offDone();
-    };
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    const id = crypto.randomUUID();
-    idRef.current = id;
-    setRun({ id, phase: "creating", received: 0, total: 0 });
-    syncProjectStart(id, slug, sourceRoot, remoteName).catch((err) => {
-      if (!alive) return;
-      setError(String(err));
-      setRun(null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [slug, sourceRoot, remoteName]);
-
-  const requestClose = () => {
-    if (!run) {
-      onClose();
-      return;
-    }
-    cancelledRef.current = true;
-    if (idRef.current) void syncProjectCancel(idRef.current);
-  };
-
-  const percent =
-    run && run.total > 0
-      ? Math.min(100, Math.round((run.received / run.total) * 100))
-      : 0;
+// A window on a folder being set up for the first time, which goes on without it.
+// Everything after that is the follow scheduler's job.
+export function SyncSetupModal({ sync, macName, onClose, onCancel }: SyncSetupModalProps) {
+  const { remoteName, progress, error, cancelling } = sync;
+  const phase = progress?.phase ?? "creating";
+  const { received = 0, total = 0 } = progress ?? {};
+  const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+  const helper =
+    total > 0
+      ? `${formatBytes(received)} of ${formatBytes(total)}`
+      : phase === "waiting"
+        ? "It isn't connected right now. This goes on by itself once it is."
+        : "The first sync carries the whole project, so this can take a while.";
 
   return (
     <Modal
       open
-      onClose={requestClose}
+      onClose={onClose}
       backdrop={false}
       draggable
       zIndexClassName="z-[60]"
       contentClassName="flex w-[min(460px,92vw)] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
     >
-      <div
-        data-modal-drag-handle
-        className="flex shrink-0 items-start gap-3 px-6 pb-1 pt-6"
-      >
+      <div data-modal-drag-handle className="flex shrink-0 items-start gap-3 px-6 pb-1 pt-6">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-cyan)]/10 text-[var(--accent-cyan)] ring-1 ring-inset ring-[var(--accent-cyan)]/20">
           <FolderSync size={18} />
         </div>
@@ -141,8 +66,8 @@ export function SyncSetupModal({
         </div>
         <button
           type="button"
-          onClick={requestClose}
-          aria-label="Close"
+          onClick={onClose}
+          aria-label={error ? "Close" : "Close and continue in background"}
           className="-mr-1 -mt-1 ml-auto shrink-0 rounded-md p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
           <X size={16} />
@@ -150,49 +75,47 @@ export function SyncSetupModal({
       </div>
 
       <div className="px-6 pb-6 pt-5">
-        {run ? (
-          <div className="flex flex-col items-center gap-3 py-6">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
-              <SpinnerIcon />
-              {PHASE_LABEL[run.phase]}
-            </div>
-            {run.total > 0 && <ProgressBar value={percent} />}
-            <p className={HELPER_TEXT}>
-              {run.total > 0
-                ? `${formatBytes(run.received)} of ${formatBytes(run.total)}`
-                : "The first sync carries the whole project, so this can take a while."}
-            </p>
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/8 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red-text)]"
+          >
+            {noAnswerReason(error, macName) || "Couldn't set the folder up."}
           </div>
         ) : (
-          <div className="rounded-lg border border-[var(--accent-red)]/30 bg-[var(--accent-red)]/8 px-3 py-2 text-[12px] leading-snug text-[var(--accent-red)]">
-            {error || "Couldn't set the folder up"}
+          <div className="flex flex-col items-center gap-3 py-6 text-center">
+            <div role="status" className="flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
+              <SpinnerIcon />
+              {cancelling ? "Cancelling" : PHASE_LABEL[phase](macName)}
+            </div>
+            {total > 0 && <ProgressBar value={percent} />}
+            <p className={HELPER_TEXT}>{helper}</p>
+            {!cancelling && (
+              <p className={HELPER_TEXT}>The mark on {remoteName} in the sidebar shows when it&apos;s ready.</p>
+            )}
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 justify-end border-t border-[var(--border)] px-6 pb-6 pt-4">
+      <div className="flex shrink-0 justify-between gap-2 border-t border-[var(--border)] px-6 pb-6 pt-4">
+        {!error && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={cancelling}
+            className={`${FOOTER_BUTTON} -ml-4 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]`}
+          >
+            {cancelling ? "Cancelling…" : "Cancel sync"}
+          </button>
+        )}
         <button
           type="button"
-          onClick={requestClose}
-          className="rounded-lg px-4 py-2 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)]"
+          onClick={onClose}
+          className={`${FOOTER_BUTTON} ml-auto border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]`}
         >
-          {run ? "Cancel" : "Close"}
+          {error || cancelling ? "Close" : "Continue in background"}
         </button>
       </div>
     </Modal>
   );
-}
-
-// Dependencies and configuration never travel over git, so a first sync takes them
-// from a local project of the same name when there is one. Always said out loud:
-// files appearing from another folder should never be a silent surprise.
-function seedDescription(done: SyncDone): string | undefined {
-  if (!done.twin) {
-    return "Ignored files like node_modules didn't travel — install them before running it.";
-  }
-  const count = done.seeded ?? 0;
-  const what = count === 1 ? "1 ignored item" : `${count} ignored items`;
-  return count > 0
-    ? `Took ${what} and its configuration from ${done.twin}.`
-    : `Configuration comes from ${done.twin}.`;
 }

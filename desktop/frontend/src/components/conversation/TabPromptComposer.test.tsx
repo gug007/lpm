@@ -34,7 +34,7 @@ vi.mock("../../composerPayload", () => ({
 }));
 vi.mock("../../store/messageHistory", () => ({
   recordMessage: (entry: unknown) => calls.recorded.push(entry),
-  saveDraft: async () => "d1",
+  saveDraft: async () => ({ id: "d1", before: null }),
 }));
 vi.mock("../../store/sendLater", () => ({
   schedulePrompt: async (prompt: { kind: string; text: string }) => {

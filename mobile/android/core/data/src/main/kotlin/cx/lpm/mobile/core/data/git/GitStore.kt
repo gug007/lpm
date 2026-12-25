@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitDiffResult
+import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.GitSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,6 +55,7 @@ class GitStore(private val session: MacSession) : SessionStore {
     )
     private val hooks = GitCommitHooks(mutable)
     private val retries = GitRetries()
+    private val repushes = GitRepushes(notices)
     private val changedWork = mutableMapOf<String, Job>()
 
     // Review screens open: only they prefetch every file's diff with the snapshot.
@@ -99,6 +101,7 @@ class GitStore(private val session: MacSession) : SessionStore {
         timeout.cancelAll()
         diffs.reset()
         notices.reset()
+        repushes.reset()
         changedWork.values.forEach { it.cancel() }
         changedWork.clear()
         watching.clear()
@@ -111,7 +114,11 @@ class GitStore(private val session: MacSession) : SessionStore {
     fun load(project: String) {
         if (project in state.value.loading) return
         mutable.update {
-            it.copy(loading = it.loading + project, loadError = it.loadError - project)
+            it.copy(
+                loading = it.loading + project,
+                loadFailed = it.loadFailed - project,
+                loadError = it.loadError - project
+            )
         }
         client?.requestGit(project)
         arm("git", project, LOAD_TIMEOUT_MS) {
@@ -122,13 +129,20 @@ class GitStore(private val session: MacSession) : SessionStore {
                 } else {
                     s.loadError
                 }
-                s.copy(loading = s.loading - project, loadError = error)
+                s.copy(
+                    loading = s.loading - project,
+                    loadFailed = s.loadFailed + project,
+                    loadError = error
+                )
             }
         }
     }
 
     /** A file's diff, coalesced with the others asked for in the same moment. */
     fun loadDiff(project: String, path: String) = diffs.load(project, path)
+
+    /** Fetches the changed files' diffs that aren't here or on their way. */
+    fun loadMissingDiffs(project: String) = diffs.prefetch(project)
 
     /** A diff that arrived for another key (the Branch scope's). */
     fun applyDiff(project: String, path: String, result: GitDiffResult?, error: String?) =
@@ -227,8 +241,8 @@ class GitStore(private val session: MacSession) : SessionStore {
         mutable.update {
             it.copy(
                 genLimit = it.genLimit - project,
-                genRetried =
-                    it.genRetried - project
+                genRetried = it.genRetried - project,
+                generatedMessage = it.generatedMessage - project
             )
         }
         retries.put(GitOp.GenMessage, project, retry)
@@ -240,6 +254,13 @@ class GitStore(private val session: MacSession) : SessionStore {
     fun pull(project: String) = start(GitOpCopy.Pull, project) { it.gitPull(project) }
 
     fun push(project: String) = start(GitOpCopy.Push, project) { it.gitPush(project) }
+
+    /** The way on from a commit that is in without its push, which never commits again. */
+    fun pushAgain(project: String, repush: GitOpError.Repush) {
+        if (project in state.value.pushing || project in state.value.pulling) return
+        repushes.begin(project, repush)
+        if (repush == GitOpError.Repush.PullFirst) pull(project) else push(project)
+    }
 
     fun fetch(project: String) = start(GitOpCopy.Fetch, project) { it.gitFetch(project) }
 
@@ -253,7 +274,7 @@ class GitStore(private val session: MacSession) : SessionStore {
     val canDiscardFiles: Boolean get() = discards.canDiscardFiles
 
     /** Discard one file's changes; the notice offers Undo as for [discardAll]. */
-    fun discardFile(project: String, path: String) = discards.discardFile(project, path)
+    fun discardFile(project: String, file: GitFile) = discards.discardFile(project, file)
 
     /** Whether the Mac lists a stopped merge's conflicts and works through them. */
     val canResolveConflicts: Boolean get() = conflicts.available
@@ -325,6 +346,7 @@ class GitStore(private val session: MacSession) : SessionStore {
             mutable.update {
                 it.copy(
                     loading = it.loading - project,
+                    loadFailed = it.loadFailed + project,
                     loadError =
                         it.loadError + (project to (error ?: "Couldn't read the repository."))
                 )
@@ -335,6 +357,7 @@ class GitStore(private val session: MacSession) : SessionStore {
             it.copy(
                 loading = it.loading - project,
                 snapshots = it.snapshots + (project to snapshot),
+                loadFailed = it.loadFailed - project,
                 loadError = it.loadError - project
             )
         }
@@ -369,6 +392,17 @@ class GitStore(private val session: MacSession) : SessionStore {
         }
         if (copy == GitOpCopy.Push && project in state.value.commitPushing) {
             return finishPushAfterCommit(project, error)
+        }
+        if (copy == GitOpCopy.Push) {
+            repushes.end(project)?.let { return finishPushAgain(project, it, error) }
+        }
+        // A pull that a push waits on, unless that push is the one already out.
+        if (copy == GitOpCopy.Pull && project in repushes && project !in state.value.pushing) {
+            if (error == null) {
+                load(project)
+                return push(project)
+            }
+            repushes.end(project)
         }
         // A pull that went through but left conflicts says so itself ("Pulled,
         // but…"), so it isn't called a failure and the new state is fetched.
@@ -410,7 +444,7 @@ class GitStore(private val session: MacSession) : SessionStore {
             it.copy(
                 commitPushing = it.commitPushing - project,
                 opError = if (error != null) {
-                    it.opError + (project to GitOpError("Committed, but not pushed", error))
+                    it.opError + (project to GitOpError.unpushed(error))
                 } else {
                     it.opError
                 },
@@ -422,6 +456,13 @@ class GitStore(private val session: MacSession) : SessionStore {
             announcePush(project, "Committed and pushed")
             load(project)
         }
+    }
+
+    private fun finishPushAgain(project: String, done: String, error: String?) {
+        if (error != null) return showOpError(project, GitOpError.unpushed(error))
+        session.noteWin()
+        announcePush(project, done)
+        load(project)
     }
 
     private fun finishGenMessage(
@@ -499,7 +540,8 @@ class GitStore(private val session: MacSession) : SessionStore {
     }
 
     /** A short confirmation on the project's screen ("Pulled", "Branch updated"). */
-    fun announce(project: String, text: String) = notices.show(project, GitNotice(text))
+    fun announce(project: String, text: String, detail: String? = null) =
+        notices.show(project, GitNotice(text, detail = detail))
 
     private fun announcePush(project: String, text: String) {
         val next = session.store<GitChecksStore>()

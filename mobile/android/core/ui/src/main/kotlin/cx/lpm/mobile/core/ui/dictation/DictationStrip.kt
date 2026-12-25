@@ -187,9 +187,8 @@ private fun DictationClock(state: DictationState, color: Color) {
             delay(CLOCK_TICK_MS)
         }
     }
-    val seconds = (if (startedAt != null) elapsed else state.lengthMs) / MILLIS_PER_SECOND
     Text(
-        text = "%d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE),
+        text = takeClock(if (startedAt != null) elapsed else state.lengthMs),
         color = color,
         fontSize = 13.sp,
         modifier = Modifier.widthIn(min = 30.dp)
@@ -248,4 +247,10 @@ private fun DictationTrace(
             blendMode = BlendMode.DstIn
         )
     }
+}
+
+/** A take's length as its clock shows it, 1:24. */
+internal fun takeClock(ms: Long): String {
+    val seconds = ms / MILLIS_PER_SECOND
+    return "%d:%02d".format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
 }

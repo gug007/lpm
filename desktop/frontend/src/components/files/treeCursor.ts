@@ -6,14 +6,30 @@ export interface TreeCursorState {
   selectedPath: string | null;
   cursorPath: string | null;
   listFocused: boolean;
+  filterFocused: boolean;
+  // The rows are a filter's matches.
+  filtering: boolean;
+  // A typed path takes Enter in the filter box, not the matches.
+  pathTyped: boolean;
+  // The id of the row that Enter opens, for the filter box to point at.
+  enterRowId: string;
 }
 
 export type TreeCursorStore = StoreApi<TreeCursorState>;
 
-export function createTreeCursorStore(): TreeCursorStore {
+export function createTreeCursorStore(enterRowId: string): TreeCursorStore {
   return createStore<TreeCursorState>(() => ({
     selectedPath: null,
     cursorPath: null,
     listFocused: false,
+    filterFocused: false,
+    filtering: false,
+    pathTyped: false,
+    enterRowId,
   }));
+}
+
+/** Whether `path` is the match that Enter opens from where the focus is. */
+export function opensOnEnter(s: TreeCursorState, path: string): boolean {
+  return s.filtering && s.cursorPath === path && (s.listFocused || (s.filterFocused && !s.pathTyped));
 }

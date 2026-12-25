@@ -19,7 +19,7 @@ The lpm app runs automations on their schedule while it is running. Each run goe
 1. `--check` (optional) runs in the project. Exit 0 means there is work to do; any other exit code ends the run as "nothing to do". It times out after 10 minutes.
 2. `--duplicate` (optional) makes a fresh copy or Git worktree to work in.
 3. The run itself: `--cmd`, `--action`, or `--prompt`. It times out after an hour, not counting time spent waiting on an answer.
-4. `--verify` (optional) runs afterwards. Exit 0 means the checks passed. It times out after 15 minutes.
+4. `--verify` (optional) runs afterwards. Exit 0 means the checks passed. It times out after 15 minutes. When it fails, `lpm automations list` shows `checks failed` as the last result.
 
 Every step gets `LPM_JOB_ID`, `LPM_PROJECT_NAME` (the original project, even in a copy), `LPM_RUN_PROJECT` (the project the run is in: the copy, when it makes one), `LPM_RUN_ROOT` (where the run happens), `LPM_IS_COPY` (`1` in a copy), `LPM_TRIGGER` (`schedule`, `manual`, `reply`, or `answer` for `--on-answer`), and, when known, `LPM_SCHEDULED_FOR` and `LPM_LAST_RUN_AT` (Unix seconds). The run itself also gets `LPM_RUN_ID`, which `lpm ask` uses to put a question to the user: a `cmd` waits for the answer, an AI prompt ends its turn and is resumed with it. The user answers in lpm, lpm Link, or Telegram when the automation sends there (its buttons, or a reply to the message), never the run itself. While a question is open, the automation's scheduled runs are skipped and Run now is refused — except one asked with `lpm ask --key`, which holds nothing up and whose answer goes to `--on-answer` instead. SSH projects can't have automations.
 
@@ -136,7 +136,7 @@ Exactly one of these:
 - `--prompt TEXT`: a headless AI agent run, with these options:
   - `--agent claude|codex|gemini|opencode`. Leave it out to use the app's default agent.
   - `--model` and `--effort`: passed to the agent as written.
-  - `--access full|read`. `full` (the default) lets the agent edit files and run commands. `read` makes it read and report only. OpenCode always runs with full access.
+  - `--access full|read`. `full` (the default) lets the agent edit files and run commands. `read` makes it read and report only. OpenCode always runs with full access, so lpm refuses `read` with it, also when OpenCode is the app's default agent and `--agent` is left out.
   - `--quiet`: if the agent finds nothing worth reporting, the run leaves no entry and sends no notification.
   - `--memory`: each run reads what earlier runs did and found, and adds its own notes, through the lpm-memory skill (session `job-<id>`). Needs `--access full`. Jobs made in the app have it on.
   - `--claude-account ID`: the Claude account Claude Code runs on, by the id the project's `claudeAccount` uses (Settings → Accounts & usage → Claude accounts). Use `default` for the main login and `--claude-account ""` to go back to the project's account. Without it, runs use the project's account, or the main login when the automation runs standalone. On a computer that doesn't have that account, runs use the project's account instead.

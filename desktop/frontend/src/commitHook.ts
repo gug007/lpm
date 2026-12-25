@@ -26,7 +26,6 @@ export interface CommitRequest {
   skipHooks?: boolean;
 }
 
-const PREVIEW_LINES = 6;
 const PROMPT_FILES = 30;
 const PROMPT_LINES = 120;
 
@@ -55,24 +54,8 @@ export async function commitChecked(req: CommitRequest): Promise<HookFailure | n
   }
 }
 
-export function hookHeadline(failure: HookFailure): string {
-  return `The ${failure.hook} hook stopped this commit`;
-}
-
-export function outputLineCount(output: string): number {
-  return output ? output.split("\n").length : 0;
-}
-
-// lint-staged's and listr's progress rows, and a hook manager's own exit line.
-const NOISE = /^\s*(\[(STARTED|COMPLETED|SKIPPED|SUCCESS|TITLE)\]|husky - |hint: )/;
-const FINDING = /error|warning|✖|×|failed|\d+:\d+/i;
-
-/** The lines the folded output shows: the ones that report something, else
- *  the last few. */
-export function outputPreview(output: string): string[] {
-  const lines = output.split("\n").filter((line) => line.trim() && !NOISE.test(line));
-  const findings = lines.filter((line) => FINDING.test(line));
-  return (findings.length > 0 ? findings.slice(0, PREVIEW_LINES) : lines.slice(-PREVIEW_LINES));
+export function hookHeadline(failure: HookFailure, commit = "this commit"): string {
+  return `The ${failure.hook} hook stopped ${commit}`;
 }
 
 /** The Try again button: after a formatter hook, the files it fixed go in too. */
@@ -92,14 +75,21 @@ function fileList(files: string[]): string {
  *  stopped, what it printed, and to commit again with the hook running. */
 export function commitHookPrompt(
   failure: HookFailure,
-  commit: { message: string; files: string[]; amend?: boolean; partial?: ReadonlySet<string> },
+  commit: {
+    message: string;
+    files: string[];
+    amend?: boolean;
+    partial?: ReadonlySet<string>;
+    /** The person commits again themselves, whatever is in it. */
+    byHand?: boolean;
+  },
 ): string {
   const subject = commit.message.trim().split("\n")[0] ?? "";
   const what = commit.amend ? "amend the last commit" : "commit";
   const found = failure.summary ? ` It found: ${failure.summary}.` : "";
   const output = failure.output.split("\n").slice(-PROMPT_LINES).join("\n");
   const partial = commit.files.filter((f) => commit.partial?.has(f));
-  const next = commit.amend || partial.length > 0
+  const next = commit.amend || commit.byHand || partial.length > 0
     ? `Fix what it found and leave the changes uncommitted, so I can ${commit.amend ? "amend the commit" : "commit"} again.`
     : "Fix what it found, then commit the same files again with the same message. Let the hook run: don't skip it with --no-verify.";
   return [

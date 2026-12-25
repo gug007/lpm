@@ -161,6 +161,9 @@ class FakeMacBrowser : MacBrowser {
 /** Answers from a fixed table; unknown hosts don't answer. */
 class FakeHostProber(val reachable: MutableSet<String> = mutableSetOf()) : HostProber {
     val probed = mutableListOf<String>()
+
+    /** The unreachable hosts that say nothing, as a sleeping computer, rather than refuse. */
+    val silent = mutableSetOf<String>()
     val identities = mutableListOf<HostProber.Identity>()
 
     override suspend fun open(
@@ -172,7 +175,8 @@ class FakeHostProber(val reachable: MutableSet<String> = mutableSetOf()) : HostP
         probed += host
         identities += identity
         val ok = host in reachable
-        return HostProber.Outcome(host, ok, if (ok) "open" else "refused")
+        val no = if (host in silent) "timed out" else "refused"
+        return HostProber.Outcome(host, ok, if (ok) "open" else no)
     }
 }
 

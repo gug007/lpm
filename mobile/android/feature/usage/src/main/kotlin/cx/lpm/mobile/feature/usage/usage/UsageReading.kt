@@ -1,7 +1,9 @@
 package cx.lpm.mobile.feature.usage.usage
 
 import cx.lpm.mobile.core.model.LimitWindow
+import cx.lpm.mobile.core.model.blockedUntil
 import cx.lpm.mobile.core.model.resetShort
+import cx.lpm.mobile.core.model.takeIfLive
 import kotlin.math.roundToLong
 
 data class PickedWindow(
@@ -15,8 +17,10 @@ data class PickedWindow(
  * A tool's or account's use as of [now], as a usage row reads it (iOS `UsageReading`):
  * the weekly window — the one that actually runs out on people, and the desktop
  * sidebar's default — falling back to the 5-hour one, with the other one for the row's
- * lower lane. A window past its reset describes one that no longer exists and is left
- * out. A plan without a 5-hour window has the weekly one alone.
+ * lower lane. A 5-hour limit that is used up takes the row until it resets, unless the
+ * weekly one is too and keeps the account waiting longer. A window past its reset
+ * describes one that no longer exists and is left out. A plan without a 5-hour window has
+ * the weekly one alone.
  */
 class UsageReading(
     weekly: LimitWindow?,
@@ -28,21 +32,24 @@ class UsageReading(
     val other: PickedWindow?
 
     init {
-        val week = PickedWindow(liveWindow(weekly, now), "weekly", "", WEEKLY_MS)
-        val five = PickedWindow(liveWindow(fiveHour, now), "5-hour", "5h", FIVE_HOUR_MS)
+        val week = PickedWindow(weekly?.takeIfLive(now), "weekly", "", WEEKLY_MS)
+        val five = PickedWindow(fiveHour?.takeIfLive(now), "5-hour", "5h", FIVE_HOUR_MS)
         if (noFiveHour) {
             main = week
             other = null
-        } else if (week.win != null) {
-            main = week
-            other = five
-        } else {
+        } else if (week.win == null || blockedUntil(five.win) > blockedUntil(week.win)) {
             main = five
             other = week
+        } else {
+            main = week
+            other = five
         }
     }
 
     val hasWindow: Boolean get() = main.win != null
+
+    /** The window is used up: nothing goes through until it resets, however old the reading. */
+    val reached: Boolean get() = blockedUntil(main.win) > 0
 
     /** The window's use as the tool reported it, 0 when it sent no figure; null without one. */
     val used: Double? get() = main.win?.let(::usedOf)
@@ -64,8 +71,3 @@ class UsageReading(
 
 private fun usedOf(win: LimitWindow): Double =
     if (win.usedPercent.isFinite()) win.usedPercent else 0.0
-
-private fun liveWindow(win: LimitWindow?, now: Double): LimitWindow? {
-    win ?: return null
-    return if (win.resetsAt > 0 && win.resetsAt * 1000.0 <= now) null else win
-}

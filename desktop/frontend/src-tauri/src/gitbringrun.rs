@@ -2,8 +2,9 @@
 // pack in, install it, and check it out into the local folder. Runs on its
 // caller's thread and reports every step through `sync-progress`; the caller owns
 // the outcome.
-use crate::gitbring::{check_cancelled, local_root, Done, Progress, Request};
+use crate::gitbring::{check_cancelled, local_root, lock_folder, Done, Progress, Request};
 use crate::gitbringapply as ga;
+use crate::gitkept::Replaced;
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -18,8 +19,10 @@ use tauri::Emitter;
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(180); // packing a large repo is slow
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(60);
 const DONE_TIMEOUT: Duration = Duration::from_secs(15);
+const FOLDER_WAIT: Duration = Duration::from_secs(120);
 
 pub(crate) fn progress(app: &AppHandle, id: &str, phase: &str, received: u64, total: u64) {
+    crate::gitfirstsync::note(id, phase, received, total);
     let _ = app.emit(
         "sync-progress",
         Progress {
@@ -32,13 +35,15 @@ pub(crate) fn progress(app: &AppHandle, id: &str, phase: &str, received: u64, to
     );
 }
 
-/// Drive one transfer end to end, returning the outcome the caller emits.
+/// Drive one transfer end to end, returning the outcome the caller emits. `landed`
+/// is told while nothing else can touch the folder.
 pub(crate) fn run(
     app: &AppHandle,
     hub: &PeerClientHub,
     req: &Request,
     id: &str,
     project_root: &str,
+    landed: impl FnOnce(&Done),
 ) -> Result<Done, String> {
     progress(app, id, "preparing", 0, 0);
     let prepared = hub.peer_request(
@@ -51,7 +56,7 @@ pub(crate) fn run(
         }),
     )?;
     let transfer_id = string_of(&prepared, "transferId");
-    let outcome = receive_and_land(app, hub, req, id, project_root, &prepared);
+    let outcome = receive_and_land(app, hub, req, id, project_root, &prepared, landed);
     // The sender holds a temp pack until we say we are finished — release it even
     // when the transfer failed or the user cancelled.
     if !transfer_id.is_empty() {
@@ -71,6 +76,7 @@ fn receive_and_land(
     id: &str,
     project_root: &str,
     prepared: &Value,
+    landed: impl FnOnce(&Done),
 ) -> Result<Done, String> {
     // These reach git as revision arguments, so they are validated as object ids
     // before use: a reply of "--force" would otherwise be a flag, not a commit.
@@ -101,16 +107,31 @@ fn receive_and_land(
         indexed?;
     }
 
+    let project = req.project.clone();
+    let _folder = lock_folder(&project, FOLDER_WAIT)
+        .ok_or_else(|| format!("{project} is already receiving changes"))?;
+    // Held before asking: whoever cancelled to put files back has the folder next.
     check_cancelled(id)?;
-    let (project, root, replaced) = land(req, &target_sha)?;
-    progress(app, id, "applying", 0, 0);
+    let root = local_root(&project)?;
     let landing = ga::Landing::new(&root, &branch, &target_sha, &head, snapshot.is_some());
-    ga::apply_state(&match &req.follow {
+    let landing = match &req.follow {
         Some(follow) => landing.replacing(follow.previous_head.as_deref()),
         None => landing,
-    })?;
+    };
+    progress(app, id, "applying", 0, 0);
+    let (applied, replaced) = land(&landing, req)?;
+    // A mirror's local contents are replaced without asking, so the one thing the
+    // user must not have to discover for themselves is where they went. That goes
+    // for a landing that failed halfway too.
+    if let Some(replaced) = &replaced {
+        let _ = app.emit(
+            "follow-replaced",
+            json!({ "project": project, "slug": req.source_slug, "replaced": replaced }),
+        );
+    }
+    applied?;
     let _ = app.emit("projects-changed", ());
-    Ok(Done {
+    let done = Done {
         id: id.to_string(),
         ok: true,
         project: Some(project),
@@ -119,7 +140,9 @@ fn receive_and_land(
         changed: Some(changed),
         replaced,
         ..Default::default()
-    })
+    };
+    landed(&done);
+    Ok(done)
 }
 
 fn download(
@@ -177,13 +200,16 @@ fn download(
     Ok(path)
 }
 
-/// The folder that receives the state, and the recovery ref if anything already
-/// there had to be set aside to make room.
-fn land(req: &Request, target_sha: &str) -> Result<(String, String, Option<String>), String> {
-    let name = req.project.clone();
-    let root = local_root(&name)?;
-    let replaced = make_room(&root, req, &name, target_sha)?;
-    Ok((name, root, replaced))
+/// Whether the state could be put in place, and what had to be set aside to make
+/// room for it. A landing that is refused sets nothing aside: what the last run
+/// landed is still the record of what is here.
+pub(crate) fn land(
+    landing: &ga::Landing,
+    req: &Request,
+) -> Result<(Result<(), String>, Option<Replaced>), String> {
+    ga::check(landing)?;
+    let replaced = make_room(landing.root, req, &req.project, landing.target)?;
+    Ok((ga::apply_state(landing), replaced))
 }
 
 /// The bring ref is the record of what the last run landed, which is how
@@ -196,8 +222,8 @@ fn make_room(
     req: &Request,
     name: &str,
     target_sha: &str,
-) -> Result<Option<String>, String> {
-    let replaced = clear_the_way(root, req, name)?;
+) -> Result<Option<Replaced>, String> {
+    let replaced = clear_the_way(root, req, name, target_sha)?;
     ga::update_bring_ref(root, &req.source_slug, target_sha)?;
     Ok(replaced)
 }
@@ -211,19 +237,40 @@ fn make_room(
 /// landed is a local side effect (a test rewriting a committed snapshot, an
 /// accidental edit) and the incoming state wins. It is never simply destroyed: it
 /// is committed to a recovery ref first, which is what the returned name is.
-fn clear_the_way(root: &str, req: &Request, name: &str) -> Result<Option<String>, String> {
+fn clear_the_way(
+    root: &str,
+    req: &Request,
+    name: &str,
+    target_sha: &str,
+) -> Result<Option<Replaced>, String> {
     if req.follow.is_none() {
         if ga::is_dirty(root) {
             return Err(format!("{name} has uncommitted changes"));
         }
         return Ok(None);
     }
-    if crate::gitworkstate::holds_only_state(root, &ga::bring_ref(&req.source_slug)) {
+    let landed = ga::bring_ref(&req.source_slug);
+    let Ok(head) = crate::gitworkstate::head_sha(root) else {
+        // Nothing has landed yet, so there is nothing to replace. A file the user
+        // already put here stays, and one the project has too is theirs to move.
+        let theirs = crate::gitworkstate::clashing_files(root, target_sha, &landed)?;
+        if theirs.is_empty() {
+            return Ok(None);
+        }
+        return Err(format!(
+            "these files are already in the folder and in the project too: {} — move them aside first",
+            ga::preview(&theirs)
+        ));
+    };
+    let dirty = ga::is_dirty(root);
+    if (!dirty || crate::gitworkstate::matches_anchor(root, &landed, &head))
+        && !crate::gitkept::holds_more(root, &landed, &head, dirty)
+    {
         return Ok(None);
     }
-    let anchor = crate::gitworkstate::preserve_state(root, &req.source_slug)
-        .map_err(|e| format!("could not set {name}'s current contents aside first: {e}"))?;
-    Ok(Some(anchor))
+    let kept = crate::gitkept::keep(root, &req.source_slug)
+        .map_err(|e| format!("could not save what is in {name} first: {e}"))?;
+    Ok(Some(kept.summary()))
 }
 
 pub(crate) fn string_of(v: &Value, key: &str) -> String {
@@ -238,8 +285,8 @@ mod tests {
     use super::*;
     use crate::git::{git_out, git_out_env};
     use crate::gitbring::Follow;
-    use crate::gitbringapply::{apply_state, Landing};
-    use crate::gitworkstate::{discarded_ref, head_sha, working_state_tree};
+    use crate::gitbringapply::Landing;
+    use crate::gitworkstate::{head_sha, working_state_tree};
 
     const SLUG: &str = "test";
     const IDENTITY: [(&str, &str); 4] = [
@@ -298,7 +345,7 @@ mod tests {
 
         /// One sync run as `receive_and_land` makes it: the objects arrive
         /// unanchored, then room is made, then the state lands.
-        fn sync(&mut self) -> Option<String> {
+        fn sync(&mut self) -> Option<Replaced> {
             let head = head_sha(&self.sender).unwrap();
             let tree = working_state_tree(&self.sender, &head).unwrap();
             let target = git_out_env(
@@ -328,15 +375,17 @@ mod tests {
                     previous_head: self.landed_head.clone(),
                 }),
             };
-            let replaced = make_room(&self.receiver, &req, "work", &target).unwrap();
             let landing = Landing::new(&self.receiver, "lpm/main", &target, &head, true);
-            apply_state(&landing.replacing(self.landed_head.as_deref())).unwrap();
+            let (applied, replaced) =
+                land(&landing.replacing(self.landed_head.as_deref()), &req).unwrap();
+            applied.unwrap();
             self.landed_head = Some(head);
             replaced
         }
 
         fn set_aside(&self, file: &str) -> Option<String> {
-            let spec = format!("{}:{file}", discarded_ref(SLUG));
+            let kept = crate::gitkept::all(&self.receiver, SLUG);
+            let spec = format!("{}:{file}", kept.first()?.state.tree);
             git_out(&self.receiver, &["show", &spec]).ok()
         }
     }
@@ -364,7 +413,7 @@ mod tests {
         )
         .unwrap();
         f.edit_on_sender("a.txt", "v2\n");
-        assert_eq!(f.sync(), Some(discarded_ref(SLUG)));
+        assert_eq!(f.sync().unwrap().files, ["mine.txt"]);
         assert_eq!(f.set_aside("mine.txt").as_deref(), Some("my work"));
         f.edit_on_sender("a.txt", "v3\n");
         assert_eq!(f.sync(), None);

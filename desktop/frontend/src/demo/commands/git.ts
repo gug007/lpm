@@ -1,6 +1,6 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
-import { projectAt, record, type Project } from "./state";
+import { project, projectAt, record, type Project } from "./state";
 import { imageVersion } from "./changedPictures";
 import { diff, lineCounts } from "./changeText";
 import { commitPartCommands } from "./commitParts";
@@ -34,6 +34,19 @@ const commitMessage = (p: Project) => {
   return `Update ${files}\n\nTouches ${p.git.changes.length} file${p.git.changes.length === 1 ? "" : "s"} on ${p.git.branch}.`;
 };
 
+function branchList(cwd: unknown) {
+  const branches = repo(cwd)?.git.branches ?? [];
+  const local = new Set(branches.filter((b) => !b.remote).map((b) => b.name));
+  return branches
+    .map((b) => ({ ...b, name: b.remote ? b.name.replace(`${b.remote}/`, "") : b.name }))
+    .filter((b) => !b.remote || !local.has(b.name))
+    .map((b) => ({
+      name: b.name,
+      committerDate: Math.floor((now() - b.ageMs) / 1000),
+      ...(b.remote ? { remote: b.remote } : {}),
+    }));
+}
+
 export const gitCommands: CommandMap = {
   git_status: ({ cwd }) => {
     const p = repo(cwd);
@@ -63,6 +76,14 @@ export const gitCommands: CommandMap = {
     };
   },
   git_default_branch: () => "main",
+  copy_only_here: ({ cwd }) => {
+    const p = repo(cwd);
+    if (!p?.parentName) return null;
+    const { branch, ahead } = p.git;
+    const original = project(p.parentName)?.git;
+    const there = original?.branch === branch ? original.ahead : 0;
+    return { commits: Math.max(0, ahead - there), offHead: 0, stashes: 0, head: `${branch}@${ahead}` };
+  },
   project_row_stats: ({ cwd }) => {
     const p = repo(cwd);
     const counts = (p?.git.changes ?? []).map(lineCounts);
@@ -78,17 +99,10 @@ export const gitCommands: CommandMap = {
     };
   },
   git_merge_state: () => ({ merging: false, source: "", files: [] }),
-  list_branches: ({ cwd }) => {
-    const branches = repo(cwd)?.git.branches ?? [];
-    const local = new Set(branches.filter((b) => !b.remote).map((b) => b.name));
-    return branches
-      .map((b) => ({ ...b, name: b.remote ? b.name.replace(`${b.remote}/`, "") : b.name }))
-      .filter((b) => !b.remote || !local.has(b.name))
-      .map((b) => ({
-        name: b.name,
-        committerDate: Math.floor((now() - b.ageMs) / 1000),
-        ...(b.remote ? { remote: b.remote } : {}),
-      }));
+  list_branches: ({ cwd }) => branchList(cwd),
+  search_branches: ({ cwd, query }) => {
+    const wanted = String(query).trim().toLowerCase();
+    return branchList(cwd).filter((b) => b.name.toLowerCase().includes(wanted));
   },
   branch_links: ({ cwd }): BranchLinksInfo => {
     const p = repo(cwd);

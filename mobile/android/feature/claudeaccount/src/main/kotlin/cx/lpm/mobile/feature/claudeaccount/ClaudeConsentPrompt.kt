@@ -43,11 +43,12 @@ fun ClaudeConsentPrompt(
 ) {
     val one = request.accounts.size == 1
     val names = request.accounts.map {
-        if (it.email.isEmpty()) {
+        val name = if (it.email.isEmpty()) {
             it.label
         } else {
             stringResource(R.string.claudeaccount_consent_account, it.label, it.email)
         }
+        if (it.personal) name else stringResource(R.string.claudeaccount_consent_org, name)
     }
     LpmAlert(
         title = stringResource(
@@ -57,7 +58,7 @@ fun ClaudeConsentPrompt(
                 R.string.claudeaccount_consent_title_many
             }
         ),
-        message = stringResource(R.string.claudeaccount_consent_message, names.joinToString(", ")),
+        message = stringResource(R.string.claudeaccount_consent_message, names.joinToString("\n")),
         buttons = listOf(
             AlertButton(
                 label = stringResource(

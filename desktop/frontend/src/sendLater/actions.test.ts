@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -6,10 +7,15 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   focusProjectTerminal: vi.fn(),
   keepAsDraft: vi.fn(),
-  deleteMessage: vi.fn(),
+  unsaveDraft: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
   error: vi.fn(),
+  warning: vi.fn(),
+  selectProject: vi.fn(),
+  setView: vi.fn(),
+  setOpen: vi.fn(),
+  projects: [{ name: "api" }] as { name: string }[],
 }));
 
 vi.mock("../../bridge/commands", () => ({
@@ -18,22 +24,33 @@ vi.mock("../../bridge/commands", () => ({
   SendLaterSendNow: mocks.sendNow,
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}) }));
-vi.mock("../notifications/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.error, success: mocks.success }) }));
+vi.mock("../notifications/toast", () => ({ toast: Object.assign(mocks.toast, { error: mocks.error, success: mocks.success, warning: mocks.warning }) }));
 vi.mock("../store/app", () => ({
-  useAppStore: { getState: () => ({ focusProjectTerminal: mocks.focusProjectTerminal }) },
+  useAppStore: {
+    getState: () => ({
+      focusProjectTerminal: mocks.focusProjectTerminal,
+      selectProject: mocks.selectProject,
+      setView: mocks.setView,
+      projects: mocks.projects,
+    }),
+  },
 }));
+vi.mock("../store/composer", () => ({ useComposerStore: { getState: () => ({ setOpen: mocks.setOpen }) } }));
 vi.mock("./closeout", () => ({ keepAsDraft: mocks.keepAsDraft }));
-vi.mock("../store/messageHistory", () => ({ deleteMessage: mocks.deleteMessage }));
+vi.mock("../store/messageHistory", () => ({ unsaveDraft: mocks.unsaveDraft }));
 
 import {
   cancelScheduled,
   editScheduled,
   keepScheduledAsDraft,
+  newTimeFor,
   registerComposerHost,
   sendScheduledNow,
+  showScheduled,
 } from "./actions";
-import { setHold, type ScheduledPrompt } from "../store/sendLater";
+import { setHold, useSendLater, type ScheduledPrompt } from "../store/sendLater";
 import { useTerminalTargets } from "../store/terminalTargets";
+import { GLOBAL_TERMINALS_KEY } from "../terminals";
 
 const item: ScheduledPrompt = {
   id: "p1",
@@ -50,13 +67,27 @@ const item: ScheduledPrompt = {
   force: false,
 };
 
+function host(onScreen = true) {
+  return {
+    restore: vi.fn(),
+    onScreen: () => onScreen,
+    openPicker: vi.fn(() => onScreen),
+    openDrafts: vi.fn(() => onScreen),
+    openScheduled: vi.fn(() => onScreen),
+  };
+}
+
 beforeEach(() => {
   mocks.sendNow.mockReset().mockResolvedValue(undefined);
   mocks.toast.mockReset();
   mocks.success.mockReset();
+  mocks.warning.mockReset();
   mocks.focusProjectTerminal.mockReset();
-  mocks.keepAsDraft.mockReset().mockResolvedValue("draft-9");
-  mocks.deleteMessage.mockReset();
+  mocks.selectProject.mockReset();
+  mocks.setView.mockReset();
+  mocks.keepAsDraft.mockReset().mockResolvedValue({ id: "draft-9", before: null });
+  mocks.unsaveDraft.mockReset().mockResolvedValue(undefined);
+  mocks.projects = [{ name: "api" }];
   setHold(item.id, null);
   useTerminalTargets.getState().setProjectTargets("api", [
     { id: "pty-7", label: "Terminal 1", emoji: "", historyKey: "hk-1" },
@@ -134,8 +165,8 @@ describe("taking a prompt off the schedule", () => {
   });
 
   it("edit hands the input its time, repeat, place and wait", async () => {
-    const restore = vi.fn();
-    const unregister = registerComposerHost("hk-1", { restore, openPicker: vi.fn(), openDrafts: vi.fn(() => true) });
+    const { restore, ...rest } = host();
+    const unregister = registerComposerHost("hk-1", { restore, ...rest });
     const after = { projectName: "api", historyKey: "hk-2", label: "Claude" };
     const queued: ScheduledPrompt = { ...hourly, kind: "done", createdAt: 42, after };
     mocks.remove.mockReset().mockResolvedValue(queued);
@@ -155,10 +186,6 @@ describe("taking a prompt off the schedule", () => {
 
 describe("Saved to Drafts", () => {
   const missed = { ...item, text: "Refactor the session restore so a pane keeps its split ratio after reload", images: { "1": "/a.png" } };
-
-  function host() {
-    return { restore: vi.fn(), openPicker: vi.fn(), openDrafts: vi.fn(() => true) };
-  }
 
   async function saveMissed() {
     await keepScheduledAsDraft(missed);
@@ -182,8 +209,8 @@ describe("Saved to Drafts", () => {
     const unregister = registerComposerHost("hk-1", h);
     const { opts } = await saveMissed();
     opts.action.onClick();
-    expect(mocks.deleteMessage).toHaveBeenCalledWith("draft-9");
-    expect(h.restore).toHaveBeenCalledWith(missed.text, missed.images, {});
+    expect(mocks.unsaveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: "draft-9", before: null }));
+    expect(h.restore).toHaveBeenCalledWith(missed.text, missed.images, { draftId: undefined });
     unregister();
   });
 
@@ -191,7 +218,7 @@ describe("Saved to Drafts", () => {
     useTerminalTargets.getState().setProjectTargets("api", []);
     const { opts } = await saveMissed();
     opts.action.onClick();
-    expect(mocks.deleteMessage).not.toHaveBeenCalled();
+    expect(mocks.unsaveDraft).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith("Kept as a draft", expect.anything());
   });
 
@@ -206,7 +233,7 @@ describe("Saved to Drafts", () => {
   });
 
   it("brings an input that is off screen back into view for Drafts", async () => {
-    const h = { ...host(), openDrafts: vi.fn(() => false) };
+    const h = host(false);
     const unregister = registerComposerHost("hk-1", h);
     const { opts } = await saveMissed();
     opts.cancel.onClick();
@@ -226,5 +253,131 @@ describe("Saved to Drafts", () => {
     const again = host();
     registerComposerHost("hk-1", again)();
     expect(again.openDrafts).not.toHaveBeenCalled();
+  });
+});
+
+describe("a missed prompt acted on from its notice", () => {
+  const missed: ScheduledPrompt = { ...item, state: "missed" };
+  const closeTabs = () => useTerminalTargets.setState({ byProject: {} });
+  const openTabs = () =>
+    useTerminalTargets.getState().setProjectTargets("api", [{ id: "pty-7", label: "Terminal 1", emoji: "", historyKey: "hk-1" }]);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useSendLater.setState({ items: [missed] });
+    return () => vi.useRealTimers();
+  });
+
+  it("picks a new time in an input on screen", () => {
+    const h = host();
+    const unregister = registerComposerHost("hk-1", h);
+    newTimeFor(missed);
+    expect(h.openPicker).toHaveBeenCalledWith(missed);
+    expect(mocks.focusProjectTerminal).not.toHaveBeenCalled();
+    unregister();
+  });
+
+  it("opens a closed project, its tab, then the picker once the input shows", () => {
+    closeTabs();
+    newTimeFor(missed);
+    expect(mocks.selectProject).toHaveBeenCalledWith("api");
+    vi.advanceTimersByTime(8_000);
+    openTabs();
+    expect(mocks.focusProjectTerminal).toHaveBeenCalledWith("api", "pty-7");
+    const h = host();
+    const unregister = registerComposerHost("hk-1", h);
+    expect(h.openPicker).toHaveBeenCalledWith(missed);
+    unregister();
+  });
+
+  it("goes to the global Terminals for a prompt of theirs", async () => {
+    closeTabs();
+    const global = { ...missed, projectName: GLOBAL_TERMINALS_KEY };
+    newTimeFor(global);
+    expect(mocks.setView).toHaveBeenCalledWith("terminals");
+    expect(mocks.selectProject).not.toHaveBeenCalled();
+    sendScheduledNow(global);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.setView).toHaveBeenCalledTimes(2);
+  });
+
+  it("says where the prompt is when its terminal never comes back", () => {
+    closeTabs();
+    newTimeFor(missed);
+    vi.advanceTimersByTime(20_000);
+    expect(mocks.warning).toHaveBeenCalledWith(
+      "Couldn't open Terminal 1",
+      expect.objectContaining({ description: expect.stringContaining("History › Scheduled") }),
+    );
+  });
+
+  it("leaves it to the notice of a closed tab once the prompt became a draft", () => {
+    closeTabs();
+    newTimeFor(missed);
+    useSendLater.setState({ items: [] });
+    vi.advanceTimersByTime(20_000);
+    expect(mocks.warning).not.toHaveBeenCalled();
+  });
+
+  it("moves a prompt of a computer that isn't connected from the input on screen", () => {
+    mocks.projects = [];
+    closeTabs();
+    const h = host();
+    const unregister = registerComposerHost("hk-other", h);
+    newTimeFor(missed);
+    expect(h.openPicker).toHaveBeenCalledWith(missed);
+    expect(mocks.selectProject).not.toHaveBeenCalled();
+    unregister();
+  });
+
+  it("says a closed project opens before the prompt goes in", async () => {
+    closeTabs();
+    sendScheduledNow(missed);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.sendNow).toHaveBeenCalledWith("p1");
+    expect(mocks.toast).toHaveBeenCalledWith("Opening Terminal 1", expect.anything());
+  });
+
+  it("says only that it failed when it did", async () => {
+    closeTabs();
+    mocks.sendNow.mockRejectedValue("it's gone");
+    sendScheduledNow(missed);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.error).toHaveBeenCalledWith("Couldn't send it: it's gone");
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("says what holds it once it was tried", () => {
+    sendScheduledNow(missed);
+    expect(mocks.toast).not.toHaveBeenCalled();
+    setHold("p1", "asking");
+    const [title, { action }] = mocks.toast.mock.calls.at(-1)!;
+    expect(title).toBe("Terminal 1 is waiting for your answer");
+    expect(mocks.focusProjectTerminal).not.toHaveBeenCalled();
+    action.onClick();
+    expect(mocks.focusProjectTerminal).toHaveBeenCalledWith("api", "pty-7");
+  });
+
+  it("gives an agent that is still starting a while before saying it isn't running", () => {
+    sendScheduledNow(missed);
+    setHold("p1", "starting");
+    expect(mocks.toast).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(11_000);
+    expect(mocks.toast).toHaveBeenCalledWith("Terminal 1 isn't running", expect.anything());
+  });
+
+  it("shows several in the History of an input on screen, else brings one into view", () => {
+    const h = host();
+    const unregister = registerComposerHost("hk-other", h);
+    showScheduled([missed]);
+    expect(h.openScheduled).toHaveBeenCalled();
+    expect(mocks.focusProjectTerminal).not.toHaveBeenCalled();
+    unregister();
+    showScheduled([missed]);
+    expect(mocks.focusProjectTerminal).toHaveBeenCalledWith("api", "pty-7");
+    const own = host();
+    const leave = registerComposerHost("hk-1", own);
+    expect(own.openScheduled).toHaveBeenCalled();
+    leave();
   });
 });

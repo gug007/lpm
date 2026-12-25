@@ -1,5 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { claudeModelChoice } from "../../aiLimit";
 import type { TerminalViewHandle } from "../../components/TerminalView";
+import { continueWithModel } from "../../limitModelSwitch";
 import { useAppStore } from "../../store/app";
 
 // A phone, a paired Mac or the sidebar closes / renames / pins / reorders /
@@ -31,6 +33,7 @@ export function useRemoteTerminalOps(projectName: string, terminalRef: RefObject
     else if (op === "keepOpen") view?.remoteKeepOpen(id);
     else if (op === "copyAnswer") view?.copyLastAnswer(id);
     else if (op === "account" && account) view?.remoteSwitchClaudeAccount(id, account);
+    else if (op === "model" && label) void continueWithModel(projectName, id, claudeModelChoice(label));
     else if (op === "move" && label) void view?.moveTerminalOut(id, label);
     else if (op === "continueIn" && label) view?.remoteContinueInAgent(id, label);
     else if (op === "continueOn" && label) void view?.remoteContinueOn(id, label);

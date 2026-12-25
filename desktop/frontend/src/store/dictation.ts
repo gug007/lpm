@@ -8,6 +8,7 @@ import {
   VoiceToTextStop,
   VoiceToTextToggle,
 } from "../../bridge/commands";
+import { LONG_TAKE_MS } from "../dictation/discard";
 import { insertIntoComposerTab } from "../dictation/composerTab";
 import { DICTATION_DELIVERED, insertDictation, type DictationTarget } from "../dictation/insert";
 import type { TalkProjectOption } from "../talk/plan";
@@ -46,9 +47,16 @@ interface DictationState {
   partial: string;
   error: DictationError | null;
   target: DictationTarget | null;
+  // How long the take was when Esc or the X asked whether to throw it away;
+  // null while nothing is asked.
+  discardAsked: number | null;
   start: (target: DictationTarget | null, hint?: DictationHint) => Promise<void>;
   stop: () => void;
   cancel: () => void;
+  // Esc or the X: a long take is thrown away only when asked for twice.
+  discard: () => void;
+  // Goes on with the take instead.
+  keep: () => void;
   dismiss: () => void;
 }
 
@@ -72,6 +80,7 @@ const RESTING = {
   partial: "",
   error: null,
   target: null,
+  discardAsked: null,
 };
 
 const ERROR_VISIBLE_MS = 7000;
@@ -101,7 +110,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
   const fail = (code: string, message: string) => {
     clearTimeout(dismissTimer);
     level = 0;
-    set({ phase: "error", error: { code, message }, partial: "" });
+    set({ phase: "error", error: { code, message }, partial: "", discardAsked: null });
     dismissTimer = setTimeout(() => {
       if (get().phase === "error") reset();
     }, ERROR_VISIBLE_MS);
@@ -253,6 +262,16 @@ export const useDictationStore = create<DictationState>()((set, get) => {
       if (phase !== "connecting" || !starting) void VoiceToTextCancel();
       reset();
     },
+
+    discard: () => {
+      const { phase, startedAt, discardAsked, cancel } = get();
+      const length = startedAt ? Date.now() - startedAt : 0;
+      const running = phase === "recording" || phase === "transcribing";
+      if (running && length > LONG_TAKE_MS && discardAsked === null) set({ discardAsked: length });
+      else cancel();
+    },
+
+    keep: () => set({ discardAsked: null }),
 
     dismiss: reset,
   };

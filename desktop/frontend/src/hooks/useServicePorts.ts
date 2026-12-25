@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DetectServicePorts } from "../../bridge/commands";
+import { portsLookedAt } from "../portLooks";
 import { parseServicePorts, samePorts } from "../servicePorts";
 
 const POLL_MS = 3000;
@@ -30,6 +31,7 @@ export function useServicePorts(
         const next = parseServicePorts(await DetectServicePorts(projectName));
         if (cancelled) return;
         setPorts((prev) => (samePorts(prev, next) ? prev : next));
+        portsLookedAt(projectName, next);
       } catch {
         // Detection is best-effort; a transient lsof or daemon failure just keeps
         // the last known ports until the next tick.

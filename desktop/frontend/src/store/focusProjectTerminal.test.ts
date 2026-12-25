@@ -14,6 +14,7 @@ vi.mock("../../bridge/runtime", () =>
     get: (_t, prop) => (prop === "then" ? undefined : vi.fn()),
   }));
 
+import { useSupportChat } from "../support/supportChatStore";
 import { useAppStore } from "./app";
 
 describe("focusProjectTerminal", () => {
@@ -60,6 +61,20 @@ describe("focusProjectTerminal", () => {
     expect(s.visited.has("__global__")).toBe(false);
     expect(s.mruProjects).toEqual(["api"]);
     expect(s.pendingFocusTerminal).toMatchObject({ projectName: "__global__", terminalId: "t7" });
+  });
+
+  it("opens the support window for the support chat's terminal, which has no tab", () => {
+    useSupportChat.setState({ chat: { id: "1", phase: "chatting", cwd: "/tmp/lpm", terminalId: "t9" } as never });
+    useAppStore.setState({ view: "projects", supportOpen: false, pendingFocusTerminal: null });
+
+    useAppStore.getState().focusProjectTerminal("__global__", "t9");
+    useAppStore.getState().focusProjectTerminal("__global__", "t9");
+    expect(useAppStore.getState()).toMatchObject({ supportOpen: true, view: "projects", pendingFocusTerminal: null });
+
+    useAppStore.setState({ supportOpen: false });
+    useAppStore.getState().focusProjectTerminal("__global__", "t7");
+    expect(useAppStore.getState()).toMatchObject({ supportOpen: false, view: "terminals" });
+    useSupportChat.setState({ chat: null });
   });
 
   it("issues a fresh nonce per request so a repeat re-fires", () => {

@@ -99,6 +99,7 @@ internal fun TerminalComposer(
     full: Boolean = false,
     onToggleFull: () -> Unit = {},
     view: TerminalViewChoice? = null,
+    stopBeside: Boolean = false,
     gauge: (@Composable (ringOnly: Boolean) -> Unit)? = null
 ) {
     val composer = state.composer
@@ -202,6 +203,7 @@ internal fun TerminalComposer(
             full,
             onToggleFull,
             view,
+            stopBeside,
             gauge,
             if (full) Modifier.weight(1f) else Modifier
         )
@@ -221,6 +223,7 @@ private fun KeysAndInput(
     full: Boolean,
     onToggleFull: () -> Unit,
     view: TerminalViewChoice?,
+    stopBeside: Boolean,
     gauge: (@Composable (ringOnly: Boolean) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -252,6 +255,7 @@ private fun KeysAndInput(
             modifier = slot,
             full = full,
             onToggleFull = onToggleFull,
+            stopBeside = stopBeside,
             gauge = gauge.takeIf { view?.mode == TerminalViewMode.Conversation }
         )
     }

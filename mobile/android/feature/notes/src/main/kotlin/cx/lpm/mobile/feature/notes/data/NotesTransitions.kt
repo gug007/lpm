@@ -103,13 +103,6 @@ internal fun NotesState.sendRefused(key: String, error: String): NotesState =
 internal fun NotesState.sendTimedOut(key: String): NotesState =
     copy(sending = sending - key, sendError = sendError + (key to SEND_TIMED_OUT))
 
-/** A part of the note the Mac took, which the composer now lets go of. */
-internal fun NotesState.withAcceptedPart(key: String, part: NotePart): NotesState {
-    val tick = (accepted[key]?.tick ?: 0) + 1
-    val sent = NoteSentPart(tick, text = part.text.isNotEmpty(), attachments = part.drafts.size)
-    return copy(accepted = accepted + (key to sent))
-}
-
 /**
  * The link dropped with notes on their way: they may or may not have reached the Mac,
  * so the composer keeps them and says so rather than looking sent.

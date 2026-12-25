@@ -31,6 +31,9 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
     private val mutable = MutableStateFlow(MemoryState())
     val state: StateFlow<MemoryState> = mutable.asStateFlow()
 
+    /** A search over the whole text of the sessions, which the list only previews. */
+    val search = MemorySearchStore(session)
+
     private val client: LpmClient? get() = session.client
     private val timeout = GenerationTimeout<String>(session.scope)
 
@@ -59,6 +62,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
         client.onMemorySave = ::finishSave
         client.onMemoryDelete = ::finishDelete
         client.onMemoryChanged = ::changed
+        client.onMemorySearch = search::apply
     }
 
     override fun reset() {
@@ -71,6 +75,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
         editingKeys.clear()
         creatingKeys.clear()
         pendingSave.clear()
+        search.reset()
         mutable.value = MemoryState()
     }
 
@@ -88,6 +93,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
                 deleting = emptySet()
             )
         }
+        search.onConnectionReset()
         val project = activeProject ?: return
         load(project)
         openName[project]?.let { openSession(project, it) }
@@ -245,6 +251,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
                 )
             }
         }
+        if (list != null) search.listChanged(project)
     }
 
     private fun applySession(project: String, name: String, doc: MemorySession?, error: String?) {

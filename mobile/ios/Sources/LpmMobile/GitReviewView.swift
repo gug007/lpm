@@ -28,7 +28,7 @@ struct GitReviewView: View {
     @State private var asking: AskContext?
     @State private var commenting: ReviewCommentDraft?
     // The file whose Discard waits on the confirmation.
-    @State private var discarding: GitFile?
+    @State private var discarding: DiscardFilePrompt?
     @State private var openTerminal: TerminalInfo?
     @State private var isVisible = false
     @State private var scope = ReviewScope.uncommitted
@@ -50,6 +50,13 @@ struct GitReviewView: View {
 
     private var selectedCount: Int {
         (snapshot?.files ?? []).filter { draft.includes($0.path) }.count
+    }
+
+    /// Where the branch stands while Uncommitted is on show with nothing in it.
+    private var cleanAt: String? {
+        guard scope == .uncommitted, model.connection == .ready, let s = snapshot,
+              s.isRepo, s.files.isEmpty, s.merge == nil else { return nil }
+        return "\(s.branch) \(s.ahead)"
     }
 
     private var scopes: [ReviewScope] {
@@ -114,6 +121,12 @@ struct GitReviewView: View {
             isVisible = false
             model.git.unwatch(name)
         }
+        // With nothing uncommitted, what the other scopes hold is offered instead.
+        .onChange(of: cleanAt, initial: true) { _, at in
+            guard at != nil else { return }
+            model.gitExtras.loadTurn(name)
+            model.gitExtras.loadBranch(name)
+        }
         // A file changed again since it was viewed opens back up.
         .onChange(of: model.git.changedSinceViewed[name]) { _, changed in
             for path in (changed ?? [:]).keys { collapsed[path] = nil }
@@ -129,8 +142,7 @@ struct GitReviewView: View {
             model.git.consumeGeneratedMessage(name)
             autoDraftTried = false
             if draft.message == draftAtGenerate {
-                draft.message = m
-                draft.drafted = m
+                draft.take(m)
             }
             draftAtGenerate = nil
         }
@@ -141,20 +153,21 @@ struct GitReviewView: View {
         // Gated on isVisible: a terminal pushed from this screen hosts the
         // project menu, whose git ops report into the same gitOpError slot —
         // without the gate both screens would try to present this alert. The
-        // commit sheet reports its own failures while it's up.
+        // commit sheet and the pull request sheet report their own failures while
+        // they're up, and one from the CI sheet waits until it's closed.
         .alert(
             model.git.opError[name]?.title ?? "",
-            isPresented: Binding(get: { isVisible && !showCommit && model.git.opError[name] != nil },
+            isPresented: Binding(get: { isVisible && !showCommit && !showPrSheet && !showChecks && model.git.opError[name] != nil },
                                  set: { if !$0 { model.git.opError[name] = nil } })
         ) {
-            Button("OK", role: .cancel) { model.git.opError[name] = nil }
+            GitOpErrorButtons(git: model.git, project: name)
         } message: {
             Text(model.git.opError[name]?.message ?? "")
         }
         // A hook that stopped a commit after its sheet closed brings the sheet
         // back, with its panel.
         .onChange(of: model.git.hookFailures[name]) { _, failure in
-            if failure != nil, !showCommit { showCommit = true }
+            if failure != nil, !showCommit, !showPrSheet { showCommit = true }
         }
         .sheet(isPresented: $showCommit) {
             GitCommitSheet(project: name,
@@ -174,21 +187,17 @@ struct GitReviewView: View {
                 .environment(model)
         }
         .confirmationDialog(
-            "Discard changes to \(discarding?.name ?? "")?",
+            discarding?.title ?? "",
             isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
             titleVisibility: .visible,
             presenting: discarding
-        ) { file in
-            Button("Discard Changes", role: .destructive) {
+        ) { prompt in
+            Button(prompt.confirm, role: .destructive) {
                 Haptics.warning()
-                AppLock.shared.confirm("Discard the changes to \(file.name)") {
-                    model.git.discardFile(name, path: file.path)
-                }
+                AppLock.shared.confirm(prompt.reason) { model.git.discardFile(name, prompt) }
             }
             Button("Cancel", role: .cancel) {}
-        } message: { file in
-            Text("\(file.path) goes back to how it was at the last commit. lpm keeps a copy on the Mac for 7 days, so you can undo it.")
-        }
+        } message: { Text($0.message) }
         .sheet(item: $asking) { ctx in
             AgentAskSheet(project: project, path: ctx.path, diffText: ctx.diffText) { term, prompt in
                 sendToAgent(term, prompt)
@@ -233,7 +242,7 @@ struct GitReviewView: View {
                             },
                             onAsk: { diffText in asking = AskContext(path: file.path, diffText: diffText) },
                             onComment: { commenting = $0 },
-                            onDiscard: model.git.canDiscardFiles ? { discarding = file } : nil,
+                            onDiscard: model.git.canDiscardFiles ? { discarding = DiscardFilePrompt(file) } : nil,
                             pins: pins
                         )
                     }
@@ -327,21 +336,8 @@ struct GitReviewView: View {
                 Text("This project isn't tracked by git, so there's nothing to review.")
             }
         } else if let s = snapshot, s.files.isEmpty, s.merge == nil {
-            ContentUnavailableView {
-                Label("No changes", systemImage: "checkmark.circle")
-            } description: {
-                Text("The working tree is clean.")
-            } actions: {
-                if s.ghCli {
-                    Button {
-                        showPrSheet = true
-                    } label: {
-                        Label("Create Pull Request", systemImage: "arrow.triangle.pull")
-                    }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                }
-            }
+            NothingUncommitted(files: fileCount, onShow: { scope = $0 },
+                               onCreatePr: s.ghCli ? { showPrSheet = true } : nil)
         } else if snapshot == nil {
             if let loadError, !loading {
                 ContentUnavailableView {

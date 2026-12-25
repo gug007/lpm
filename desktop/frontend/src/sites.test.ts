@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  activityDays,
   activityLine,
   belongsLabel,
   lastUsed,
+  replacedLogin,
   siteOfAddress,
   siteProjectKey,
   siteStatus,
@@ -66,6 +68,40 @@ describe("activity lines", () => {
     expect(activityLine(act({ agent: "", site: "linear.app", result: "signed_out", how: "check", login: "" }), "storefront")).toBe(
       "lpm found linear.app signed out",
     );
+  });
+});
+
+describe("activity by day", () => {
+  it("puts each line under its own day, newest first", () => {
+    const at = (day: number, hours: number) => new Date(2026, 11, day, hours, 11).getTime() / 1000;
+    const now = new Date(2026, 11, 25, 9).getTime();
+    const days = activityDays([at(25, 0), at(24, 22), at(24, 0), at(20, 8)].map((ts) => act({ ts })), now);
+    expect(days.map((d) => d.acts.length)).toEqual([1, 2, 1]);
+    expect(days.slice(0, 2).map((d) => d.label)).toEqual(["Today", "Yesterday"]);
+    expect(days[2].label).toContain("20");
+    expect(activityDays([], now)).toEqual([]);
+  });
+});
+
+describe("replacedLogin", () => {
+  const rows = [
+    row({ loginId: "", belongs: "none", site: "localhost:3000", username: "" }),
+    row({ loginId: "theirs", belongs: "shared", owner: "docs", mine: false, site: "github.com" }),
+    row({ loginId: "own", site: "console.acme.dev", username: "dev@acme.dev" }),
+    row({ loginId: "given", belongs: "shared", site: "linear.app", sharedWith: ["*"] }),
+  ];
+  const id = (site: string, username: string) => replacedLogin(rows, site, username)?.loginId;
+
+  it("finds the login a save would replace, shared by this project or not", () => {
+    expect(id(" https://Console.acme.dev/login ", " dev@acme.dev ")).toBe("own");
+    expect(id("linear.app", "acme-bot")).toBe("given");
+  });
+
+  it("finds none for another account, another project's login or a site with no login", () => {
+    expect(id("console.acme.dev", "Dev@acme.dev")).toBeUndefined();
+    expect(id("console.acme.dev", "")).toBeUndefined();
+    expect(id("github.com", "acme-bot")).toBeUndefined();
+    expect(id("localhost:3000", "")).toBeUndefined();
   });
 });
 

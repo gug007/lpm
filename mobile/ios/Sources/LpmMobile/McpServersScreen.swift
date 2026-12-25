@@ -53,7 +53,7 @@ struct McpServersScreen: View {
             ContentUnavailableView {
                 Label("Couldn't read the MCP servers: \(failure)", systemImage: "exclamationmark.triangle")
             } actions: {
-                Button("Try Again") { store.load(project) }
+                Button("Try again") { store.load(project) }
                     .buttonStyle(.borderedProminent)
             }
         } else {
@@ -80,7 +80,7 @@ struct McpServersScreen: View {
                 Section {
                     ForEach(rows) { row in
                         McpServerRowView(row: row, hasProject: list.hasProject, onOpen: { open(row) },
-                                         onSetOn: { await setOn(row, $0, agent: $1) },
+                                         onSetOn: { await store.flip(project, row, on: $0, agent: $1) },
                                          onCopyJson: { copyJson(row) }, onRemove: { confirm = .remove(row) },
                                          onProblem: { problem = $0 })
                     }
@@ -128,16 +128,6 @@ struct McpServersScreen: View {
             return
         }
         editing = .server(row.key)
-    }
-
-    private func setOn(_ row: McpServerRow, _ on: Bool, agent: McpAgent?) async {
-        do {
-            try await store.setOn(project, row, on: on, agent: agent)
-            let place = agent != nil || row.everywhere ? "in every project" : "in this project"
-            store.show("\(row.name) is \(on ? "on" : "off") \(place). Restart agents to pick it up.")
-        } catch {
-            store.show(McpServersStore.errorText(error), failed: true)
-        }
     }
 
     private func copyJson(_ row: McpServerRow) {

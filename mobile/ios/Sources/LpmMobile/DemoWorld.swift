@@ -48,6 +48,9 @@ struct DemoWorld {
         var about: String = ""
         var running: Bool
         var isRemote: Bool = false
+        var sshHost: String? = nil
+        // A synced copy still on its way, as the wire says it.
+        var unfinishedSync: [String: Any]? = nil
         var parentName: String = ""
         var worktree: Bool = false
         // The person-set work status, as the raw wire dict the Mac would send.
@@ -158,6 +161,9 @@ struct DemoWorld {
     var sidebarOrder: [String] = []
     var folders: [Folder] = []
     var pins: [String] = []
+    // The Mac mini this Mac connects to (DemoMachines).
+    var macMiniTrouble: [String: Any] = ["text": "Not responding", "tone": "error", "step": "wake"]
+    var macMiniSeen = false
 
     // The desktop's persisted duplicate-modal toggle defaults.
     var duplicateExcludeUncommitted = false
@@ -180,6 +186,8 @@ struct DemoWorld {
         var pinned: Bool = false
         var emoji: String = ""
         var cli: String = ""
+        // The project action that opened it, by name.
+        var action: String = ""
         // Recent scrollback replayed on subscribe; the terminal engine appends to it.
         var buffer: String = ""
         // Set once a per-terminal live script (dev log / Claude session) has begun,
@@ -284,6 +292,8 @@ struct DemoWorld {
 
     struct GitRepo {
         var isRepo: Bool = true
+        // Its .git is broken, so Git fails on it.
+        var unreadable: Bool = false
         var branch: String
         var detached: Bool = false
         var hasUpstream: Bool = true
@@ -378,6 +388,9 @@ struct DemoWorld {
         var nextFireAt: Int? = nil
         var running: Bool = false
         var runningSince: Int? = nil
+        // The entry the run is a reply to, with its message unless that's an answer.
+        var liveFollows: Int? = nil
+        var liveQuestion: String = ""
         var agent: String = ""
         var model: String = ""
         var effort: String = ""
@@ -496,6 +509,7 @@ struct DemoWorld {
         seedConfig()
         seedHistory(nowMs: nowMs)
         seedSeenAgents(nowMs: nowMs)
+        seedModelStop(nowMs: nowMs)
         seedAgentAtWork(nowMs: nowMs)
     }
 
@@ -577,13 +591,15 @@ struct DemoWorld {
                 claudeAccount: "work",
                 services: [Svc(name: "storybook", cmd: "npm run storybook", port: 6006, running: false)]
             ),
+            Project(name: "photo-sorter-sync", label: "photo-sorter-sync", running: false,
+                    unfinishedSync: ["from": "Mac mini", "state": "waiting"]),
         ]
     }
 
     private mutating func seedSidebar() {
         folders = [Folder(id: "client-work", name: "Client Work", collapsed: false,
                           members: ["blog", "design-system"])]
-        sidebarOrder = ["storefront", "api-gateway", "mobile-app", "group:client-work"]
+        sidebarOrder = ["storefront", "api-gateway", "mobile-app", "group:client-work", "photo-sorter-sync"]
     }
 
     private mutating func seedTerminals() {
@@ -892,6 +908,8 @@ extension DemoWorld {
             "actions": p.actions,
             "zones": p.zones,
         ]
+        if let host = p.sshHost { d["sshHost"] = host }
+        if let sync = p.unfinishedSync { d["unfinishedSync"] = sync }
         if !p.lastProfile.isEmpty { d["lastProfile"] = p.lastProfile }
         if !p.about.isEmpty { d["about"] = p.about }
         if let ws = p.workStatus { d["workStatus"] = ws }
@@ -949,6 +967,7 @@ extension DemoWorld {
             "closesWhenDone": t.closesWhenDone,
             "canSwitchAccount": agent && !t.remote,
         ]
+        if !t.action.isEmpty { d["action"] = t.action }
         if agent && !t.remote { d["claudeAccount"] = t.claudeAccount }
         if let to = t.switchingTo { d["switchingTo"] = to }
         if let from = t.switchedFrom { d["switchedFrom"] = from }
@@ -988,6 +1007,9 @@ extension DemoWorld {
         guard let r = git[project] else {
             return ["t": "git", "project": project, "ok": true, "isRepo": false]
         }
+        guard !r.unreadable else {
+            return ["t": "git", "project": project, "ok": true, "isRepo": false, "unreadable": true]
+        }
         var d: [String: Any] = [
             "t": "git", "project": project, "ok": true,
             "isRepo": r.isRepo, "branch": r.branch, "detached": r.detached,
@@ -998,7 +1020,17 @@ extension DemoWorld {
         if let autoPulled = r.autoPulled { d["autoPulled"] = autoPulled }
         if let issue = r.issueByBranch[r.branch] { d["issue"] = issue }
         if let merge = r.merge { d["merge"] = gitMergeDict(merge) }
+        if let onlyHere = onlyHere(project, r) { d["onlyHere"] = onlyHere }
         return d
+    }
+
+    private func liveRunDict(_ j: Job) -> [String: Any] {
+        var o: [String: Any] = ["project": j.project]
+        if let v = j.runningSince { o["since"] = v }
+        if j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = j.project }
+        if let v = j.liveFollows { o["follows"] = v }
+        if !j.liveQuestion.isEmpty { o["question"] = j.liveQuestion }
+        return o
     }
 
     func jobDict(_ j: Job) -> [String: Any] {
@@ -1032,6 +1064,8 @@ extension DemoWorld {
         if let v = j.nextFireAt { o["nextFireAt"] = v }
         if let v = j.runningSince { o["runningSince"] = v }
         if j.running, j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = j.project }
+        if j.running { o["liveRuns"] = [liveRunDict(j)] }
+        o["holds"] = [[String: Any]]()
         o["unread"] = jobUnreadCount(j)
         if let ask = openAsk(j) { o["ask"] = ask }
         return o
@@ -1061,7 +1095,7 @@ extension DemoWorld {
     ]
 
     func jobsPayload() -> [String: Any] {
-        ["t": "jobs", "ok": true, "jobs": jobs.map(jobDict)]
+        ["t": "jobs", "ok": true, "jobs": jobs.map(jobDict), "defaultAgent": "claude"]
     }
 
     func jobRunDict(_ r: JobRun, seenAt: Int = 0) -> [String: Any] {

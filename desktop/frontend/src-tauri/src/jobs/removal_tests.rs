@@ -51,8 +51,8 @@ fn removing_a_job_stops_its_run_and_nothing_else() {
     assert!(mark_inflight(key));
     assert!(end_run(key));
     assert!(is_cancel_requested(key));
-    clear_inflight(key);
     assert!(take_canceled(key));
+    clear_inflight(key);
 
     assert!(!end_run(key));
     assert!(

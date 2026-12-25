@@ -18,11 +18,13 @@ import { ComposerNewInputButton } from "./ComposerNewInputButton";
 import { ComposerSaveCommandButton } from "./ComposerSaveCommandButton";
 import { ComposerToolbarSlot } from "./ComposerToolbarSlot";
 import { SquarePenIcon } from "./icons";
+import { useDictationStore } from "../store/dictation";
 import { ComposerStopButton, type ComposerStopButtonProps } from "./ComposerStopButton";
-import { stopSeatClass } from "./composerSendStyles";
+import { sendBesideStopClass, stopSeatClass } from "./composerSendStyles";
 import { SendSplitButton, type SendSplitButtonProps } from "./SendSplitButton";
 import { TerminalHistoryButton, type TerminalHistoryButtonProps } from "./TerminalHistoryButton";
 import { TerminalHistoryPanel } from "./TerminalHistoryPanel";
+import { ScheduledHistoryPanel } from "./ScheduledHistoryPanel";
 import { DICTATION_AVAILABLE } from "../hooks/useVoiceDictation";
 import { useDictationHost } from "../hooks/useDictationHost";
 import { DictationStrip } from "./dictation/DictationStrip";
@@ -61,8 +63,8 @@ interface ComposerToolbarProps {
   // asked for, each kind's tool, and the agent the hover cards name.
   answer: { kind: AnswerKind | null; tools: ComposerAnswerTools; turnOff: () => void; agent: AICLI | null };
   send: SendSplitButtonProps;
-  // Stops the terminal's agent while it works; Send takes its place again once
-  // something is typed, to queue it.
+  // Stops the terminal's agent while it works; Send joins it once something is
+  // typed, to add it to the turn.
   stop?: ComposerStopButtonProps;
   // History › Drafts asked for from outside the row (a toast's Open Drafts),
   // wherever the Drafts tool sits.
@@ -95,6 +97,7 @@ export function ComposerToolbar({
   // keeps the strip but gives Send back.
   const dictationPhase = useDictationHost(boxRef);
   const dictating = dictationPhase !== null;
+  const asking = useDictationStore((s) => s.discardAsked !== null) && dictating;
   const recording = dictating && dictationPhase !== "error";
   // Nothing Send can do: an empty field, unless video is on and asks for a recap.
   const sendIdle = send.disabled && !send.subjects;
@@ -207,8 +210,8 @@ export function ComposerToolbar({
   // Model and the mic keep their seats at the right edge beside Send; every
   // other button sits on the left, in canonical order, with the More menu
   // after them. Send's seat never empties, so nothing beside it moves: Stop
-  // holds it while the agent works with nothing typed, and Send waits there
-  // dimmed otherwise.
+  // holds it while the agent works with nothing typed and shares it once
+  // something is, and Send waits there dimmed otherwise.
   // The answer asked for wears its pressed button in its seat beside Video
   // while it's on, even when its tool lives in the More menu, so it stays in
   // sight and one click from undone.
@@ -270,12 +273,19 @@ export function ComposerToolbar({
           </span>
         )}
         {!dictating && aside}
-        {layout.toolbar.includes("model") && slot("model")}
+        {layout.toolbar.includes("model") && (
+          // Room for the recorder's question about throwing the take away.
+          <span className={asking ? "contents @max-[32rem]:hidden" : "contents"}>{slot("model")}</span>
+        )}
         {micBesideSend ? slot("mic") : recording && <ComposerMicButton into={editorRef} />}
-        {stop && sendIdle && !recording ? (
-          <ComposerStopButton {...stop} />
-        ) : (
-          <SendSplitButton {...send} busy={send.busy || recording} seat={stop && stopSeatClass(stop.keys)} />
+        {stop && !recording && <ComposerStopButton {...stop} compact={!sendIdle} />}
+        {!(stop && sendIdle && !recording) && (
+          <SendSplitButton
+            {...send}
+            busy={send.busy || recording}
+            seat={stop && (recording ? stopSeatClass(stop.keys) : sendBesideStopClass(stop.keys))}
+            onEscape={() => editorRef.current?.focus()}
+          />
         )}
       </div>
       <TerminalHistoryPanel
@@ -286,6 +296,7 @@ export function ComposerToolbar({
         scheduled
         initialCollection={COLLECTION_DRAFTS}
       />
+      <ScheduledHistoryPanel {...history} boxRef={boxRef} />
     </div>
   );
 }

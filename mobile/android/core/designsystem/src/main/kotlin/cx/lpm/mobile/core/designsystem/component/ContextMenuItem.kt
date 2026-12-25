@@ -25,6 +25,7 @@ fun ContextMenuItem(
     iconDescription: String? = null,
     iconTint: Color? = null,
     subtitle: String? = null,
+    subtitleLines: Int = 1,
     trailingIcon: Painter? = null,
     destructive: Boolean = false,
     enabled: Boolean = true,
@@ -43,6 +44,7 @@ fun ContextMenuItem(
         iconDescription = iconDescription,
         iconTint = iconTint,
         subtitle = subtitle,
+        subtitleLines = subtitleLines,
         destructive = destructive,
         enabled = enabled,
         trailing = trailingIcon?.let {

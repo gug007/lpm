@@ -28,23 +28,36 @@ final class StartCheckStore {
             model?.launch(project.name, profile: profile)
             return
         }
-        asking = HeldStart(project: project.name, label: project.label, profile: profile, items: [])
-        client.checkStart(project.name, profile: profile)
+        ask(HeldStart(project: project.name, label: project.label, profile: profile, items: []), client)
+    }
+
+    /// The same before one service starts, for the ports it and what it depends on need.
+    func begin(_ project: Project, service: String) {
+        guard let client, client.hostFeatures.contains(LpmClient.startCheckServiceFeature), !project.isRemote else {
+            model?.launchService(project.name, service: service)
+            return
+        }
+        ask(HeldStart(project: project.name, label: project.label, profile: "", service: service, items: []), client)
+    }
+
+    private func ask(_ start: HeldStart, _ client: LpmClient) {
+        asking = start
+        client.checkStart(start.project, profile: start.profile, service: start.service)
         timeout.arm("ask", seconds: Self.answerWithin) { [weak self] in self?.answer(nil) }
     }
 
-    func apply(project: String, profile: String, items: [StartItem]?) {
-        if let asking, asking.project == project, asking.profile == profile {
+    func apply(project: String, profile: String, service: String, items: [StartItem]?) {
+        if let asking, asking.project == project, asking.profile == profile, asking.service == service {
             answer(items)
         } else {
-            update(project: project, profile: profile, items: items)
+            update(project: project, profile: profile, service: service, items: items)
         }
     }
 
     func applyFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?) {
         timeout.cancel("fix")
         fixing = nil
-        update(project: project, profile: profile, items: items)
+        update(project: project, profile: profile, service: "", items: items)
         guard held?.project == project else { return }
         self.error = error
         if let open { opened = FilePreviewTarget(project: project, path: open) }
@@ -56,13 +69,21 @@ final class StartCheckStore {
         asking = nil
         start.items = unknown(start.project, items ?? [])
         error = nil
-        if start.items.isEmpty { model?.launch(start.project, profile: start.profile) } else { held = start }
+        if start.items.isEmpty { launch(start) } else { held = start }
+    }
+
+    private func launch(_ start: HeldStart) {
+        if start.service.isEmpty {
+            model?.launch(start.project, profile: start.profile)
+        } else {
+            model?.launchService(start.project, service: start.service)
+        }
     }
 
     /// No list means there was no telling, which leaves the one on screen.
-    private func update(project: String, profile: String, items: [StartItem]?) {
+    private func update(project: String, profile: String, service: String, items: [StartItem]?) {
         checking = false
-        guard let items, held?.project == project, held?.profile == profile else { return }
+        guard let items, held?.project == project, held?.profile == profile, held?.service == service else { return }
         held?.items = unknown(project, items)
     }
 
@@ -75,7 +96,7 @@ final class StartCheckStore {
 
     func recheck() {
         guard let held else { return }
-        client?.checkStart(held.project, profile: held.profile)
+        client?.checkStart(held.project, profile: held.profile, service: held.service)
     }
 
     func checkAgain() {
@@ -102,7 +123,7 @@ final class StartCheckStore {
         guard let held else { return }
         anyway.remember(key(held.project), held.items)
         self.held = nil
-        model?.launch(held.project, profile: held.profile)
+        launch(held)
     }
 
     /// The socket was replaced: nothing in flight can still answer.

@@ -455,6 +455,8 @@ export function useTerminals(
 
   return {
     tree,
+    treeRef,
+    applyTree,
     focusedPaneId,
     restoreSettled,
     createTerminal,

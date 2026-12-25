@@ -121,6 +121,38 @@ class ComposerStoreTest {
     }
 
     @Test
+    fun `a closed prompt comes back in its place with what it held`() = runTest {
+        val store = composer(link, media)
+        store.setText("a")
+        val id = store.appendAttachment(Attachment(Attachment.Kind.File, "log.txt", "text/plain"))
+        store.newTab()
+        store.setText("b")
+        store.closePrompt(0)
+        assertEquals("a", store.current.closed?.preview)
+        store.updateAttachment(id) { it.copy(status = Attachment.Status.Uploaded("/tmp/log.txt")) }
+        store.reopenPrompt()
+        assertEquals(listOf("a", "b"), store.current.tabs.map { it.text })
+        assertEquals("/tmp/log.txt", store.current.attachments.single().macPath)
+        assertEquals(null, store.current.closed)
+    }
+
+    @Test
+    fun `an empty prompt closes without a word`() = runTest {
+        val store = composer(link, media)
+        store.newTab()
+        store.closePrompt(0)
+        assertEquals(null, store.current.closed)
+        assertEquals(1, store.current.tabs.size)
+    }
+
+    @Test
+    fun `a path row names the file before its folder`() {
+        assertEquals("card.tsx" to "app/checkout", pathParts("app/checkout/card.tsx"))
+        assertEquals("ui/" to "src", pathParts("src/ui/"))
+        assertEquals("README.md" to "", pathParts("README.md"))
+    }
+
+    @Test
     fun `a remote draft applies by revision and never echoes`() = runTest {
         val store = composer(link, media)
         store.applyRemoteDraft("from mac", rev = 2, origin = "mac", isSeed = false)

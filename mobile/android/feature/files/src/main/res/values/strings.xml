@@ -5,6 +5,10 @@
     <string name="files_share_toolbar">Share…</string>
     <string name="files_retry">Retry</string>
     <string name="files_open_failed">Couldn\'t open the file</string>
+    <string name="files_missing">This file is no longer here</string>
+    <string name="files_missing_message">%1$s was moved, renamed or deleted, or isn\'t on this branch.</string>
+    <string name="files_missing_outside">%1$s was moved, renamed or deleted.</string>
+    <string name="files_find_by_name">Find by Name</string>
     <string name="files_progress">%1$s of %2$s</string>
     <string name="files_view_preview">Preview</string>
     <string name="files_view_source">Source</string>

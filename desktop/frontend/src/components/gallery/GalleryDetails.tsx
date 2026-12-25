@@ -1,6 +1,6 @@
 import { AtSign, Copy, FolderOpen, Trash2 } from "lucide-react";
 import { agentName } from "../../agentHandoff";
-import type { GalleryItem } from "../../gallery/galleryModel";
+import { trashHint, type GalleryItem } from "../../gallery/galleryModel";
 import { costLabel } from "../../generate";
 import { revealLabel } from "../../machineWords";
 import { stripMarker } from "../../peer/markers";
@@ -113,7 +113,7 @@ export function GalleryDetails({
             <button
               type="button"
               onClick={onTrash}
-              title={item.kind === "video" ? "Moves the video’s folder, with its captions and chapters" : undefined}
+              title={trashHint(item)}
               className={ACTION}
             >
               <Trash2 size={12} />

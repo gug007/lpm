@@ -47,8 +47,29 @@ export function onLimitsChanged(host: string | null, callback: (m: unknown) => v
 
 const NO_LIMITS: AgentLimitsMap = {};
 
+// Each machine's snapshot, for as long as some view on it keeps it current.
+const watched = new Map<string, { views: number; limits?: AgentLimitsMap }>();
+
+function watch(key: string): () => void {
+  const entry = watched.get(key) ?? { views: 0 };
+  entry.views += 1;
+  watched.set(key, entry);
+  return () => {
+    entry.views -= 1;
+    if (entry.views === 0) watched.delete(key);
+  };
+}
+
+/** A machine's readings if a view already on screen follows them, for one that
+ *  has to be complete from its first paint. */
+export function currentLimits(host: string | null): AgentLimitsMap | undefined {
+  return watched.get(host ?? "")?.limits;
+}
+
 // Files machine `key`'s snapshot among the others.
 function filed(key: string, m: unknown) {
+  const entry = watched.get(key);
+  if (entry) entry.limits = (m ?? {}) as AgentLimitsMap;
   return (prev: Record<string, AgentLimitsMap>) => ({ ...prev, [key]: (m ?? {}) as AgentLimitsMap });
 }
 
@@ -94,6 +115,7 @@ export function useAgentLimits(host: string | null = null): AgentLimitsState {
   }, [host, key]);
 
   useEffect(() => {
+    const unwatch = watch(key);
     void refresh();
     const off = onLimitsChanged(host, (m) => {
       token.current += 1;
@@ -103,6 +125,7 @@ export function useAgentLimits(host: string | null = null): AgentLimitsState {
     });
     return () => {
       if (typeof off === "function") off();
+      unwatch();
     };
   }, [host, key, refresh]);
 

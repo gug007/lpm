@@ -1,6 +1,6 @@
 import type { CommandMap } from "../backend";
 import { portIn } from "./copyPorts";
-import { serviceCommands } from "./services";
+import { serviceCommands, withDeps } from "./services";
 import { project, projects, type Project } from "./state";
 
 // Two running projects on one port clash, as ports.rs check_services finds:
@@ -52,10 +52,13 @@ function profileServices(name: unknown, profile: unknown): string[] | undefined 
 
 export const portConflictCommands: CommandMap = {
   check_port_conflicts: ({ name, profile }) => conflictsOf(name, profileServices(name, profile)),
-  check_port_conflicts_for_services: ({ name, services }) => conflictsOf(name, services as string[]),
+  check_port_conflicts_for_services: ({ name, services }) => {
+    const p = project(String(name));
+    return p ? conflictsOf(name, withDeps(p, services as string[])) : [];
+  },
   resolve_port_conflict: ({ c }) => {
     const held = holderOf((c as Conflict).port);
-    if (held) serviceCommands.stop_project_service({ name: held.holder.name, serviceName: held.service });
+    if (held) serviceCommands.stop_project({ name: held.holder.name });
     return null;
   },
 };

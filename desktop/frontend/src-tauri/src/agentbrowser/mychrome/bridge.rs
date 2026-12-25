@@ -236,6 +236,7 @@ fn welcome(mut stream: TcpStream) {
     let welcome = json!({ "event": "welcome", "version": super::extension_version() });
     let _ = out.send(Frame::Text(welcome.to_string()));
     bridge.linked.notify_all();
+    super::link_changed();
     listen(&mut reader, &link);
     {
         let mut current = bridge.link.lock().unwrap();
@@ -245,6 +246,7 @@ fn welcome(mut stream: TcpStream) {
     }
     link.end();
     tabs::browser_gone();
+    super::link_changed();
 }
 
 fn listen(reader: &mut Reader, link: &Arc<Link>) {

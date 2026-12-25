@@ -7,8 +7,10 @@ import cx.lpm.mobile.core.data.automations.automationKey
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.core.navigation.AutomationRunKey
 import cx.lpm.mobile.feature.automations.format.AutomationClock
+import cx.lpm.mobile.feature.automations.format.AutomationReplyWatch
 import cx.lpm.mobile.feature.automations.format.automationMatching
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -21,13 +23,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -49,12 +52,12 @@ class AutomationConversationViewModel @AssistedInject constructor(
         get() = session?.store<ProjectsStore>()?.state?.value?.projectLabel(key.project)
             ?: key.project
 
-    /** The reply sent, and how many messages the run had when it went. */
-    private val pending = MutableStateFlow<Pair<String, Int>?>(null)
+    /** The reply to show at the end: sent from here, or under way when the page opened. */
+    private val watch = MutableStateFlow(AutomationReplyWatch())
 
     /** When the run opened on [AUTOMATION_LIVE_RUN] started; the run it lands in ends after it. */
     private val liveSince: Long = store?.state?.value
-        ?.let { automationMatching(it.jobs, key.project, key.jobId)?.runningSince }
+        ?.let { automationMatching(it.jobs, key.project, key.jobId)?.runHere(key.project)?.since }
         ?: 0
 
     val uiState: StateFlow<AutomationConversationUiState> = sessions.session(key.session)
@@ -72,30 +75,36 @@ class AutomationConversationViewModel @AssistedInject constructor(
         val failure = automationKey(key.project, key.jobId)
         store?.state
             ?.onEach { a ->
-                val (_, base) = pending.value ?: return@onEach
-                val count =
-                    a.thread(key.project, key.jobId, key.rootAt, liveSince)?.entries?.size ?: 0
-                if (count > base || failure in a.followupError) pending.value = null
+                val thread = a.thread(key.project, key.jobId, key.rootAt, liveSince)
+                val scene = a.replyScene(key.project, key.jobId, thread)
+                watch.update {
+                    (if (failure in a.followupError) it.failed() else it).seeing(scene)
+                }
             }
             ?.launchIn(viewModelScope)
         // A run that ends lands in the history, which the page then shows.
         store?.state
-            ?.map { a -> automationMatching(a.jobs, key.project, key.jobId)?.running == true }
+            ?.map { a ->
+                automationMatching(a.jobs, key.project, key.jobId)?.runHere(key.project)
+                    ?.takeIf { it.running }?.let { it.since ?: 0 }
+            }
             ?.distinctUntilChanged()
-            ?.drop(1)
-            ?.onEach { running -> if (!running) store?.loadHistory(key.project, key.jobId) }
+            ?.runningFold(null as Long? to null as Long?) { (_, last), now -> last to now }
+            ?.onEach { (was, _) ->
+                if (was != null) store?.loadHistory(key.project, key.jobId)
+            }
             ?.launchIn(viewModelScope)
     }
 
     private fun conversationState(s: MacSession) = combine(
         s.store<AutomationsStore>().state,
-        pending
-    ) { a, p ->
+        watch
+    ) { a, watch ->
         a.conversationState(
             key.project,
             key.jobId,
             key.rootAt,
-            p?.first,
+            watch,
             AutomationClock(clock.instant(), clock.zone),
             liveSince
         )
@@ -125,7 +134,7 @@ class AutomationConversationViewModel @AssistedInject constructor(
         val state = s.state.value
         val job = automationMatching(state.jobs, key.project, key.jobId) ?: return
         val thread = state.thread(key.project, key.jobId, key.rootAt, liveSince) ?: return
-        pending.value = message to thread.entries.size
+        watch.value = AutomationReplyWatch.sending(message, after = thread)
         s.sendFollowup(
             key.project,
             key.jobId,
@@ -135,6 +144,11 @@ class AutomationConversationViewModel @AssistedInject constructor(
             job.model,
             job.effort
         )
+    }
+
+    /** Stops the run going here: this conversation's own. */
+    fun stop() {
+        uiState.value.job?.let { store?.stop(it, key.project) }
     }
 
     /** Answer the run's question; the first answer from any device wins. */

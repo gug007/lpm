@@ -16,7 +16,7 @@ struct SpeechBar: View {
                     Text(store.displayTitle)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text(store.placeText)
+                    Text(store.barText)
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -27,7 +27,7 @@ struct SpeechBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open player")
-            .accessibilityValue("\(store.title), \(store.placeText)")
+            .accessibilityValue("\(store.title), \(store.barText)")
             rateMenu
             SpeechTransportButton(systemImage: "xmark", size: 15, label: "Stop reading", tint: .secondary) {
                 store.stop()

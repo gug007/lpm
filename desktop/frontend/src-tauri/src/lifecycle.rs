@@ -2,7 +2,8 @@
 // keep running. macOS brings it back from the Dock; Linux and Windows have no
 // Dock, so launching lpm again shows the running instance's window instead, and
 // quitting is an explicit action (Ctrl+Shift+Q or the app menu). An instance a
-// second launch can't reach has no way back to a hidden window, so closing quits it.
+// second launch can't reach has no way back to a hidden window, so closing quits
+// it, as the app menu's Quit does: agents at work are asked about first.
 use crate::rt::AppHandle;
 #[cfg(not(target_os = "macos"))]
 use std::sync::atomic::AtomicBool;
@@ -63,8 +64,9 @@ pub fn quit_app(app: AppHandle, keep: bool) {
     app.exit(0);
 }
 
-/// The app menu's Quit: the window checks for agents still at work and asks
-/// before ending them (quitGuard.ts), then calls `quit_app`.
+/// Quit asked for by the app menu, or by closing a window that has no way back:
+/// the window checks for agents still at work and asks before ending them
+/// (quitGuard.ts), then calls `quit_app`.
 pub fn request_quit(app: &AppHandle) {
     let seq = QUIT_ASKED.fetch_add(1, Ordering::SeqCst) + 1;
     show_main(app);

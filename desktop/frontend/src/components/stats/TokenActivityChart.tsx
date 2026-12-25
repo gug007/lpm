@@ -91,7 +91,7 @@ export function TokenActivityChart({ daily, pinned, onPin }: TokenActivityChartP
             })}
           </div>
         </div>
-        <div className="flex items-center divide-x divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-primary)]/60 py-0.5">
+        <div className="flex flex-wrap items-center divide-x divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-primary)]/60 py-0.5">
           {calendarOffered && (
             <ChartSegments label="Chart view" options={VIEWS} value={view} onChange={setView} />
           )}

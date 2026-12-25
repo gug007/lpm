@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { prefixName } from "./markers";
+import { prefixName, prefixRoot } from "./markers";
 
 // A controllable Tauri runtime: `invoke("peer_state")` returns the current
 // state; `listen` records handlers so the test can drive `peer-state-changed`
@@ -83,6 +83,16 @@ describe("start_terminal", () => {
 
 // Whatever is decided by what an agent does has to know when that isn't known.
 describe("a computer that stops answering", () => {
+  it("leaves a copy on it unchecked, not clean, as it is about to be deleted", async () => {
+    invokeMock.mockImplementation(async (cmd: string) => {
+      if (cmd === "peer_state") return h.state.current;
+      throw "peer not connected";
+    });
+    const { checkCopy } = await import("../copyCheck");
+    expect(await checkCopy(prefixRoot("aaaaaaaa", "/r/app-2"))).toEqual({ work: null, merged: null, failed: true });
+    expect(invokeMock).toHaveBeenCalledWith("peer_invoke", expect.objectContaining({ cmd: "git_status" }));
+  });
+
   it("keeps its projects listed, marked as unknown, and drops statuses that got old", async () => {
     vi.useFakeTimers();
     const running = { key: "claude", value: "Running", priority: 0, timestamp: 1, paneID: "t1" };

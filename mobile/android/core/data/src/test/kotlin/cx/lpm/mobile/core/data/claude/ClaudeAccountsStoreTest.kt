@@ -1,12 +1,15 @@
 package cx.lpm.mobile.core.data.claude
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +44,23 @@ class ClaudeAccountsStoreTest {
         h.session.store<ClaudeAccountsStore>().load()
         assertEquals(1, socket.sentOf("claudeAccounts").size)
         assertEquals(1, socket.sentOf("limits").size)
+    }
+
+    @Test
+    fun `only a Mac that says so takes what the person allows`() = runTest {
+        val older = SessionHarness(this)
+        older.connectReady()
+        assertFalse(older.session.store<ClaudeAccountsStore>().canAllowClaudeAccounts)
+
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.ALLOW_CLAUDE_ACCOUNT_FEATURE))
+        val store = h.session.store<ClaudeAccountsStore>()
+        assertTrue(store.canAllowClaudeAccounts)
+        val list = ClaudeAccountChoice.AccountList(listOf("work"))
+        assertTrue(store.setClaudeAccount("storefront", list, listOf("work"), listOf("work")))
+        val sent = socket.sentOf("setClaudeAccount").single()
+        assertEquals("""["work"]""", sent["confirm"].toString())
+        assertEquals("""["work"]""", sent["allow"].toString())
     }
 
     @Test

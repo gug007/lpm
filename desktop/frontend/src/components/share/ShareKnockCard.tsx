@@ -9,6 +9,7 @@ import { viaName, type ShareWaiting } from "../../store/tabShares";
 export function ShareKnockCard({
   waiting,
   label,
+  canType,
   more,
   onDeny,
   onLetIn,
@@ -16,6 +17,8 @@ export function ShareKnockCard({
 }: {
   waiting: ShareWaiting;
   label: string;
+  // The tab lets new people type, so Let in hands over the keyboard too.
+  canType: boolean;
   more: number;
   onDeny: () => void;
   onLetIn: (canType?: boolean) => void;
@@ -37,6 +40,12 @@ export function ShareKnockCard({
             {waiting.name} sees the same four. Ask which ones if you're unsure.
           </span>
         </div>
+      )}
+      {canType && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--accent-amber-text)]">
+          <Keyboard size={13} className="shrink-0" />
+          Let in gives {waiting.name} the keyboard in this tab
+        </p>
       )}
       <div className="relative mt-3 flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-muted)]">

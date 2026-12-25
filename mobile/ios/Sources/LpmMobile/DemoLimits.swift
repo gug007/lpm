@@ -78,6 +78,16 @@ extension DemoServer {
                     "weekly": limitWindow(used: 11, resetsIn: 4 * daySeconds + 10 * hourSeconds, now: now),
                     "updatedAt": nowMs - 240_000,
                 ],
+                // Out of room until its 5-hour window resets, though its week has
+                // plenty: the usage rows and the account menus say so.
+                "claude:personal": [
+                    "provider": "claude",
+                    "accountId": "personal",
+                    "label": "Sonnet 4.6",
+                    "fiveHour": limitWindow(used: 100, resetsIn: hourSeconds + 1_920, now: now),
+                    "weekly": limitWindow(used: 38, resetsIn: 3 * daySeconds, now: now),
+                    "updatedAt": nowMs - 1_500_000,
+                ],
                 // No accountId: the Mac omits it for Codex's main login, so the
                 // phone's optional decode gets exercised here too.
                 "codex": [

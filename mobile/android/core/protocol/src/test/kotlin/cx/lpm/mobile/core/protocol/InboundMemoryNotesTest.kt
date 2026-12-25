@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteMessage
@@ -71,6 +72,18 @@ class InboundMemoryNotesTest {
             Inbound.MemoryDelete("p", "auth", "Couldn't delete the session."),
             Inbound.parse(
                 """{ "t": "memoryDelete", "project": "p", "name": "auth", "ok": false }"""
+            )
+        )
+        assertEquals(
+            Inbound.MemorySearch("p", "run", listOf(MemorySearchHit("auth", "a cold run")), null),
+            Inbound.parse(
+                """{ "t": "memorySearch", "project": "p", "query": "run", "ok": true, "hits": [{ "name": "auth", "line": "a cold run" }] }"""
+            )
+        )
+        assertEquals(
+            Inbound.MemorySearch("p", "run", null, "Search failed."),
+            Inbound.parse(
+                """{ "t": "memorySearch", "project": "p", "query": "run", "ok": false }"""
             )
         )
         assertEquals(

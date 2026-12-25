@@ -46,7 +46,7 @@ export function BuiltInTailscaleRow({
 }) {
   const words = useMachineWords();
   const forMachines = audience === "machines";
-  const { state: s, busy, failure, opened, setEnabled, signIn, signOut } = tailnet;
+  const { state: s, loaded, unread, busy, failure, opened, setEnabled, signIn, signOut } = tailnet;
   const [setupOpen, setSetupOpen] = useState(false);
   const [copied, flashCopied] = useConfirmFlash();
 
@@ -70,7 +70,7 @@ export function BuiltInTailscaleRow({
 
   const signingIn = s.enabled && s.state === "needsLogin";
   const resuming = signingIn && opened;
-  const showSetup = s.available && !pastSignIn && (setupOpen || signingIn);
+  const showSetup = loaded && s.available && !pastSignIn && (setupOpen || signingIn);
   // A connected machine keeps these to itself (see TailnetCommands).
   const turnOff: RowMenuItem[] = setEnabled ? [{ label: "Turn off", onClick: () => void setEnabled(false) }] : [];
   const signOutItem: RowMenuItem[] = signOut
@@ -83,8 +83,11 @@ export function BuiltInTailscaleRow({
   );
 
   const view = ((): RowView => {
+    if (!loaded) {
+      return { tone: "idle", subtitle: unread ? "Couldn't read whether it's on" : "Checking…", menu: [] };
+    }
     if (!s.available) {
-      return { tone: "idle", subtitle: s.error ?? "Not available on this computer.", menu: [] };
+      return { tone: "idle", subtitle: s.error ?? `Not available on ${words.thisComputer}.`, menu: [] };
     }
     if (!s.enabled) {
       return {

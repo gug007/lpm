@@ -1,0 +1,107 @@
+# Send's "Run in duplicates": the sheet says so and opens on the prompt, the copies
+# start what this tab was started from, and the prompt as edited there is what this
+# terminal runs, then leaves the message box.
+appId: cx.lpm.mobile
+name: 253-run-in-duplicates
+tags: [demo, terminal, composer]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "New tab"
+- extendedWaitUntil:
+    visible: "Fix tests"
+    timeout: 5000
+- tapOn: "Fix tests"
+- extendedWaitUntil:
+    visible: "Task for Fix tests \\(optional\\)"
+    timeout: 5000
+- tapOn: "Task for Fix tests \\(optional\\)"
+- inputText: "Start with the checkout suite"
+- tapOn: "Open"
+- extendedWaitUntil:
+    notVisible: "Task for Fix tests.*"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
+- tapOn: "Message"
+- inputText: "check the coupons"
+- tapOn: "Hide keyboard"
+- longPressOn: "Send"
+- extendedWaitUntil:
+    visible: "Run in duplicates"
+    timeout: 5000
+- tapOn: "Run in duplicates"
+- extendedWaitUntil:
+    visible: "Here plus 1 new copy"
+    timeout: 5000
+- tapOn: "Here plus 1 new copy"
+- extendedWaitUntil:
+    visible: "Prompt for both runs"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Run in duplicates"
+- assertVisible: "storefront gets it in its open terminal, the copy once it's ready."
+- assertNotVisible: "Duplicate storefront"
+- assertVisible: ".*Fix tests.*"
+- takeScreenshot: 1-sheet
+# Tests aren't an agent, so only this terminal's run gets the prompt.
+- tapOn: ".*Fix tests.*"
+- extendedWaitUntil:
+    visible: "Lint"
+    timeout: 5000
+- tapOn: "Test"
+- extendedWaitUntil:
+    visible: "Prompt for storefront"
+    timeout: 5000
+- assertVisible: "Only storefront gets this prompt, in its open terminal."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-tests-in-the-copy
+- tapOn: "Nothing"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Prompt for storefront"
+- tapOn: "Command"
+- assertVisible: "Prompt for storefront"
+- tapOn: "Action"
+- tapOn: ".*Test"
+- extendedWaitUntil:
+    visible: "Fix tests"
+    timeout: 5000
+- tapOn: "Fix tests"
+- extendedWaitUntil:
+    visible: "Prompt for both runs"
+    timeout: 5000
+- tapOn: "check the coupons"
+- eraseText: 30
+- extendedWaitUntil:
+    visible: "Nothing is sent while this is blank."
+    timeout: 5000
+- inputText: "check the gift cards"
+- tapOn: "Run"
+- extendedWaitUntil:
+    notVisible: "Prompt for both runs"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 5000
+- runFlow:
+    when:
+      visible: "Hide keyboard"
+    commands:
+      - tapOn: "Hide keyboard"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "History"
+    timeout: 5000
+- tapOn: "History"
+- extendedWaitUntil:
+    visible: "check the gift cards"
+    timeout: 5000
+- assertNotVisible: "check the coupons"
+- takeScreenshot: 3-history

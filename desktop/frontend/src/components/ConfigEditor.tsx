@@ -75,8 +75,12 @@ interface ConfigEditorProps {
   isRemote?: boolean;
   // Why the project's own file doesn't load, as the project page reported it.
   loadError?: string;
-  // Opened from that error: at the line it names, or asking AI for a fix.
+  // The same for the repo's .lpm.yml.
+  repoError?: string;
+  // Opened from one of those errors: at the line it names, or asking AI for a fix.
   startWith?: "line" | "fix";
+  // Which of the two files `startWith` is about.
+  startOn?: "user" | "repo";
   // A drafted config to open in place of the saved one, unsaved; taken once.
   draft?: string;
   onDraftTaken?: () => void;
@@ -88,7 +92,9 @@ export function ConfigEditor({
   back,
   isRemote = false,
   loadError,
+  repoError,
   startWith,
+  startOn = "user",
   draft,
   onDraftTaken,
 }: ConfigEditorProps) {
@@ -98,13 +104,14 @@ export function ConfigEditor({
   // project has no repo file here to edit.
   const targets = isRemote ? [USER_TARGET, GLOBAL_TARGET] : [USER_TARGET, REPO_TARGET, GLOBAL_TARGET];
 
-  const [target, setTarget] = useState<ConfigTarget>("user");
+  const startError = startOn === "repo" ? repoError : loadError;
+  const [target, setTarget] = useState<ConfigTarget>(startOn);
   const [mode, setMode] = useState<"form" | "yaml">(() =>
-    startWith || draft !== undefined ? "yaml" : (getSettings().configEditorMode ?? "form"),
+    (startWith && startOn === "user") || draft !== undefined ? "yaml" : (getSettings().configEditorMode ?? "form"),
   );
   // Where the YAML editor opens, or moves to once open.
   const [goTo, setGoTo] = useState<{ line: number; col: number } | undefined>(() =>
-    startWith ? configProblems(loadError)[0] : undefined,
+    startWith ? configProblems(startError)[0] : undefined,
   );
   const changeTarget = (next: ConfigTarget) => {
     setTarget(next);
@@ -181,10 +188,10 @@ export function ConfigEditor({
   // force YAML for repo and global targets.
   const effectiveMode = target === "user" ? mode : "yaml";
   const activeError = active.validationError ?? active.error;
-  // The project page's error is about the saved user file, so it holds until
-  // that file is edited.
-  const shownError =
-    activeError ?? (target === "user" && active.loaded && !active.dirty ? loadError ?? null : null);
+  // The project page's errors are about the saved files, so each holds until
+  // its file is edited.
+  const savedError = target === "user" ? loadError : target === "repo" ? repoError : undefined;
+  const shownError = activeError ?? (active.loaded && !active.dirty ? savedError ?? null : null);
   const problems = useMemo(() => configProblems(shownError), [shownError]);
   const firstProblem = problems.at(0);
 
@@ -201,12 +208,13 @@ export function ConfigEditor({
     else editor.setContent(fixed);
   };
   const autoFixed = useRef(false);
+  const startEditor = startOn === "repo" ? repoEditor : userEditor;
   useEffect(() => {
-    if (startWith !== "fix" || autoFixed.current || !userEditor.loaded || !loadError) return;
+    if (startWith !== "fix" || autoFixed.current || !startEditor.loaded || !startError) return;
     autoFixed.current = true;
-    void fixWithAI(userEditor, loadError);
+    void fixWithAI(startEditor, startError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startWith, userEditor.loaded, loadError]);
+  }, [startWith, startEditor.loaded, startError]);
 
   useEffect(() => {
     if (draft === undefined || !userEditor.loaded) return;
@@ -286,6 +294,7 @@ export function ConfigEditor({
       <VisualConfigEditor
         projectName={projectName}
         content={active.content}
+        saved={active.original}
         onChange={active.setContent}
         onEditYaml={() => (firstProblem ? goToProblem(firstProblem) : changeMode("yaml"))}
         isRemote={isRemote}

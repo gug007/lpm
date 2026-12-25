@@ -65,7 +65,7 @@ class AutomationsViewModel @AssistedInject constructor(
             s.markAllSeen()
         } else {
             val state = uiState.value
-            (state.unread.map { it.job } + state.hiddenUnread).forEach { s.markSeen(it) }
+            state.unreadJobs.forEach { s.markSeen(it) }
         }
     }
 

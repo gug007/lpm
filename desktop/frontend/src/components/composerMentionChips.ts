@@ -26,6 +26,7 @@ import {
   createChip,
   DOC_ICON,
   FILE_CHIP_LABEL_CLASS,
+  fileChipLabel,
   FOLDER_ICON,
   placeCaretAtSerializedOffset,
 } from "./composerEditor";
@@ -103,7 +104,7 @@ export function createMentionChip(text: string, spec: ChipSpec): HTMLSpanElement
     cursor: "cursor-pointer",
     avatar: ICON[spec.kind],
     noun,
-    label: spec.label,
+    label: fileChipLabel(spec.label),
     labelClass: FILE_CHIP_LABEL_CLASS,
   });
   if (spec.detail) {

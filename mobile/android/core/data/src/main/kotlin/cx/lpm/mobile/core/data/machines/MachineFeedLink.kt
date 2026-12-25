@@ -33,7 +33,11 @@ internal class MachineFeedLink(
     private val onUpdate: (Update) -> Unit
 ) {
     sealed interface Update {
-        data class State(val state: MachineFeed.State) : Update
+        data object Connecting : Update
+
+        data object Ready : Update
+
+        data class Failed(val reason: String) : Update
 
         data class Projects(val projects: List<Project>) : Update
     }
@@ -48,12 +52,16 @@ internal class MachineFeedLink(
     fun start() {
         if (stopped || dialing) return
         dialing = true
-        onUpdate(Update.State(MachineFeed.State.Connecting))
+        onUpdate(Update.Connecting)
         env.scope.launch {
-            val host = reach()
+            val (host, outcomes) = reach()
             if (stopped) return@launch
             dialing = false
-            if (host == null) failed() else connect(host)
+            when {
+                host != null -> connect(host)
+                outcomes.any { it.detail == "refused" } -> failed(LpmClient.REFUSED_ERROR)
+                else -> failed(LpmClient.OFFLINE_HINT)
+            }
         }
     }
 
@@ -73,11 +81,14 @@ internal class MachineFeedLink(
         teardown()
     }
 
-    private suspend fun reach(): String? = env.prober.firstReachable(
-        record.hosts,
-        record.port,
-        HostProber.Identity(pin = env.credentials.loadPin(record.localId))
-    )
+    private suspend fun reach(): HostProber.Race {
+        val identity = HostProber.Identity(pin = env.credentials.loadPin(record.localId))
+        // A race takes a lone address untried.
+        val only = record.hosts.filter { it.isNotEmpty() }.singleOrNull()
+            ?: return env.prober.race(record.hosts, record.port, identity)
+        val outcome = env.prober.open(only, record.port, identity)
+        return HostProber.Race(only.takeIf { outcome.reachable }, listOf(outcome))
+    }
 
     private fun connect(host: String) {
         val localId = record.localId
@@ -94,11 +105,11 @@ internal class MachineFeedLink(
             when (state) {
                 LpmClient.State.Ready -> {
                     failures = 0
-                    onUpdate(Update.State(MachineFeed.State.Ready))
+                    onUpdate(Update.Ready)
                     c.requestProjects()
                 }
 
-                is LpmClient.State.Failed -> failed()
+                is LpmClient.State.Failed -> failed(state.message)
 
                 LpmClient.State.Idle, LpmClient.State.Connecting -> Unit
             }
@@ -122,10 +133,10 @@ internal class MachineFeedLink(
      * Hang up and look for the machine again after a wait that grows, since it may
      * have moved to another network meanwhile.
      */
-    private fun failed() {
+    private fun failed(reason: String) {
         teardown()
         if (stopped) return
-        onUpdate(Update.State(MachineFeed.State.Offline))
+        onUpdate(Update.Failed(reason))
         val wait = (
             RETRY_DELAYS_MS[minOf(failures, RETRY_DELAYS_MS.lastIndex)] *
                 Random.nextDouble(0.85, 1.15)

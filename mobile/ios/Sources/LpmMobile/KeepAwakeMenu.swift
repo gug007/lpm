@@ -6,11 +6,12 @@ struct KeepAwakeMenu: View {
     @Environment(AppModel.self) private var model
 
     private var store: KeepAwakeStore { model.keepAwake }
+    private var macName: String { model.activeRecord?.displayName ?? model.link.macNoun }
 
     var body: some View {
         if let state = store.state, state.supported {
             Menu {
-                Section(state.line(left: store.left(at: .now), now: .now)) {
+                Section(state.pausedNote(macName: macName) ?? state.line(left: store.left(at: .now), now: .now)) {
                     choice("While Agents Work", checked: state.mode == .agents) { store.set(.agents) }
                     ForEach(MacKeepAwake.presets, id: \.self) { minutes in
                         Button(MacKeepAwake.presetTitle(minutes)) { store.set(.timed, minutes: minutes) }

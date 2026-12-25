@@ -48,6 +48,7 @@ fn every_field_is_cut_and_cleaned() {
     let mut tab = Tab::default();
     let mut long = error(0, &"é".repeat(MAX_MESSAGE * 2));
     long["file"] = json!(format!("http://x/{}", "a".repeat(2000)));
+    long["request"] = json!(format!("GET\nhttp://x/{}", "a".repeat(2000)));
     long["stack"] = json!("s\n".repeat(MAX_STACK));
     tab.take(report(&"p".repeat(500), json!([long])));
     tab.take(report(
@@ -59,6 +60,9 @@ fn every_field_is_cut_and_cleaned() {
     };
     assert_eq!(cut.message.chars().count(), MAX_MESSAGE + 1);
     assert_eq!(cut.file.chars().count(), MAX_FILE + 1);
+    assert_eq!(cut.request.chars().count(), MAX_REQUEST + 1);
+    assert!(cut.request.starts_with("GET http://x/a"));
+    assert_eq!(clean.request, "");
     assert!(cut.stack.chars().count() <= MAX_STACK + 1);
     assert_eq!(clean.message, "bad[201~\nnext");
     assert_eq!(empty.message, "An error with no message");

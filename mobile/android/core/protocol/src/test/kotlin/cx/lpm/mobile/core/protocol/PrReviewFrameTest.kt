@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.PrBranchPull
 import cx.lpm.mobile.core.model.PrChecks
 import cx.lpm.mobile.core.model.PrLineNote
 import cx.lpm.mobile.core.model.PrReviewer
@@ -131,9 +132,15 @@ class PrReviewFrameTest {
 
         val updated = decode<PrUpdateBranchReply>(
             """{ "t": "prUpdateBranch", "project": "storefront", "number": 42, "ok": true,
-                 "upToDate": true }"""
+                 "upToDate": true, "pulled": null }"""
         )
         assertTrue(updated.upToDate)
+        assertNull(updated.pulled)
+        val pulled = decode<PrUpdateBranchReply>(
+            """{ "t": "prUpdateBranch", "project": "storefront", "number": 42, "ok": true,
+                 "upToDate": false, "pulled": "changes" }"""
+        )
+        assertEquals(PrBranchPull.CHANGES, pulled.pulled)
         val refused = decode<PrUpdateBranchReply>(
             """{ "t": "prUpdateBranch", "project": "storefront", "number": 42, "ok": false,
                  "error": "Merge conflict" }"""

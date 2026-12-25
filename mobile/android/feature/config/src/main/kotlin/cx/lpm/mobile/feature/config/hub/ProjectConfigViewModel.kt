@@ -10,7 +10,10 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.Profile
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.RepoConfigError
 import cx.lpm.mobile.core.model.Service
+import cx.lpm.mobile.core.model.ServiceRemoval
+import cx.lpm.mobile.core.model.removalOf
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -30,6 +33,8 @@ data class ProjectConfigUiState(
     val actions: List<Action> = emptyList(),
     /** Actions the Mac left out for a config problem, each naming its problem. */
     val actionErrors: List<String> = emptyList(),
+    /** Why the repo's .lpm.yml doesn't load; null while it does. */
+    val repoConfigError: RepoConfigError? = null,
     val mutationError: String? = null
 )
 
@@ -60,9 +65,18 @@ class ProjectConfigViewModel @AssistedInject constructor(
             profiles = p?.profiles.orEmpty(),
             actions = p?.actions.orEmpty(),
             actionErrors = p?.actionErrors.orEmpty(),
+            repoConfigError = p?.repoConfigError,
             mutationError = c.mutationError
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectConfigUiState())
+
+    /** What deleting the service does; the row asks first when it's running. */
+    fun removal(name: String): ServiceRemoval {
+        val projects = session?.store<ProjectsStore>() ?: return ServiceRemoval(name)
+        return projects.state.value.project(key.project)
+            ?.removalOf(name, macStops = projects.stopsDeletedServices)
+            ?: ServiceRemoval(name)
+    }
 
     fun deleteService(name: String) = config?.deleteService(key.project, name)
 

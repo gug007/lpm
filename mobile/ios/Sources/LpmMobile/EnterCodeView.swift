@@ -4,9 +4,7 @@ import SwiftUI
 /// address under it. The port almost never changes, so it sits out of the way.
 struct EnterCodeView: View {
     @Environment(AppModel.self) private var model
-    @State private var code = ""
-    @State private var host: String
-    @State private var port: String
+    @State private var typed: ManualPairing
     @State private var showDetails = false
     // Pair was pressed here. Until then the pairing state is whatever came before
     // this screen — a scanned code that failed — which isn't about what's typed.
@@ -16,29 +14,15 @@ struct EnterCodeView: View {
     private enum Field { case code, host, port }
 
     init(host: String = "", port: Int = Int(MacStore.defaultPort)) {
-        _host = State(initialValue: host)
-        _port = State(initialValue: String(port))
+        _typed = State(initialValue: ManualPairing(host: host, port: String(port)))
     }
 
-    /// The address as typed, accepting the "address:port" lpm shows on the Mac.
-    private var target: (host: String, port: Int) {
-        let typed = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = typed.split(separator: ":")
-        if parts.count == 2, let p = Int(parts[1]), (1...65535).contains(p) {
-            return (String(parts[0]), p)
-        }
-        return (typed, Int(port) ?? Int(MacStore.defaultPort))
-    }
+    /// What's typed, each detail where it belongs: the whole line lpm shows fits in
+    /// either field.
+    private var details: ManualPairing { typed.sorted }
 
-    /// The port field only counts when the address doesn't carry its own port.
-    private var portIsValid: Bool {
-        let parts = host.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ":")
-        if parts.count == 2 { return true }
-        return Int(port).map { (1...65535).contains($0) } ?? false
-    }
-
-    private var cleanCode: String {
-        code.filter { !$0.isWhitespace }.uppercased()
+    private var canPair: Bool {
+        !details.cleanCode.isEmpty && !details.host.isEmpty && details.problem == nil && !pairing
     }
 
     private var pairing: Bool {
@@ -53,7 +37,7 @@ struct EnterCodeView: View {
     var body: some View {
         Form {
             Section("Pairing code") {
-                TextField("AB12-CD34", text: $code)
+                TextField("AB12-CD34", text: $typed.code)
                     .font(.system(.title2, design: .monospaced).weight(.semibold))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
@@ -63,7 +47,7 @@ struct EnterCodeView: View {
             }
 
             Section {
-                TextField("192.168.1.20", text: $host)
+                TextField("192.168.1.20", text: $typed.host)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -71,7 +55,7 @@ struct EnterCodeView: View {
                     .submitLabel(.go)
                     .onSubmit(pair)
                 LabeledContent("Port") {
-                    TextField("8765", text: $port)
+                    TextField("8765", text: $typed.port)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .focused($focus, equals: .port)
@@ -83,8 +67,8 @@ struct EnterCodeView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Shown under the code in lpm (+ above your projects → Phone).")
-                    if !portIsValid {
-                        Text("Port must be a number from 1 to 65535.").foregroundStyle(.red)
+                    if let problem = details.problem {
+                        Text(problem).foregroundStyle(.red)
                     } else if let hint = addressHint {
                         Text(hint).foregroundStyle(hintTint)
                     }
@@ -99,7 +83,7 @@ struct EnterCodeView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 32)
                 }
-                .disabled(cleanCode.isEmpty || target.host.isEmpty || !portIsValid || pairing)
+                .disabled(!canPair)
             }
 
             if let issue {
@@ -107,7 +91,7 @@ struct EnterCodeView: View {
                     IssueCard(issue: issue) { action in
                         switch action {
                         case .retry: pair()
-                        case .enterNewCode: code = ""; focus = .code
+                        case .enterNewCode: typed.code = ""; focus = .code
                         case .details: showDetails.toggle()
                         default: model.perform(action, for: issue)
                         }
@@ -125,13 +109,16 @@ struct EnterCodeView: View {
         }
         .navigationTitle("Enter a Code")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if code.isEmpty { focus = .code } }
+        .onAppear { if typed.code.isEmpty { focus = .code } }
+        .onChange(of: typed.code) { old, new in sortIfPasted(from: old, to: new) }
+        .onChange(of: typed.host) { old, new in sortIfPasted(from: old, to: new) }
+        .onChange(of: focus) { _, _ in typed = details }
     }
 
     /// What the typed address is good for, so a home address isn't mistaken for
     /// one that works away from home.
     private var addressHint: String? {
-        let h = target.host
+        let h = details.host
         guard !h.isEmpty else { return nil }
         switch AddressKind.of(h) {
         case .tailscale: return "Tailscale address — works from anywhere."
@@ -141,14 +128,19 @@ struct EnterCodeView: View {
     }
 
     private var hintTint: Color {
-        AddressKind.of(target.host) == .tailscale ? .green : .orange
+        AddressKind.of(details.host) == .tailscale ? .green : .orange
+    }
+
+    private func sortIfPasted(from old: String, to new: String) {
+        if pastedText(from: old, to: new) != nil { typed = details }
     }
 
     private func pair() {
-        guard !cleanCode.isEmpty, !target.host.isEmpty, portIsValid else { return }
+        guard canPair else { return }
+        typed = details
         focus = nil
         showDetails = false
         submitted = true
-        model.pair(hosts: [target.host], port: target.port, code: cleanCode)
+        model.pair(hosts: [details.host], port: details.portNumber, code: details.cleanCode)
     }
 }

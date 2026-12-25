@@ -1,0 +1,66 @@
+# Leaving a new MCP server that has a secret written in it: Save in the question
+# goes on to the one about the secret, and the form closes only once it's saved.
+appId: cx.lpm.mobile
+name: 259-unsaved-mcp-server
+tags: [demo, commands]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Skills"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Skills"
+      - extendedWaitUntil:
+          visible: "MCP servers"
+          timeout: 5000
+- tapOn: "MCP servers"
+- extendedWaitUntil:
+    visible: "context7"
+    timeout: 5000
+- tapOn: "New"
+- extendedWaitUntil:
+    visible: "New MCP server"
+    timeout: 5000
+- tapOn: "Paste JSON"
+- extendedWaitUntil:
+    visible: "Paste a server's JSON or its mcp add command."
+    timeout: 5000
+- inputText: "claude mcp add github --env GITHUB_TOKEN=not-a-real-one -- npx -y github-mcp"
+- tapOn: "Fill in"
+- extendedWaitUntil:
+    visible: "Unsaved"
+    timeout: 3000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Save the new server?"
+    timeout: 5000
+- assertVisible: "If you don't, it's lost."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-leaving
+- tapOn:
+    text: "Save"
+    below: "If you don't, it's lost."
+- extendedWaitUntil:
+    visible: "Save a secret in the project's files?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-secret
+- tapOn: "Save anyway"
+- extendedWaitUntil:
+    notVisible: "New MCP server"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "github"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-saved

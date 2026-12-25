@@ -36,6 +36,9 @@ export interface FollowingMenuState {
   onResume: () => void;
   onStop: () => void;
   onRemoveCopy: () => void;
+  // Not all of the project is here yet: it is seen through or undone, and there
+  // is nothing to pause or to keep.
+  unfinished?: { onShow?: () => void; onCancel: () => void };
 }
 
 interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
@@ -259,7 +262,21 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
               onClick={close(following.onOpenCopy)}
             />
           )}
-          {following.paused ? (
+          {following.unfinished ? (
+            <>
+              <ContextMenuItem
+                label={following.paused ? "Finish Setting Up" : "Show Sync Progress…"}
+                icon={<DownloadIcon />}
+                onClick={close(following.unfinished.onShow ?? following.onResume)}
+              />
+              <ContextMenuItem
+                label={following.paused ? "Remove Unfinished Copy" : "Cancel Sync"}
+                icon={following.paused ? <TrashIcon /> : <DetachIcon />}
+                destructive={following.paused}
+                onClick={close(following.unfinished.onCancel)}
+              />
+            </>
+          ) : following.paused ? (
             <ContextMenuItem
               label="Resume Syncing"
               icon={<DownloadIcon />}
@@ -272,17 +289,21 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
               onClick={close(following.onPause)}
             />
           )}
-          <ContextMenuItem
-            label="Stop Syncing"
-            icon={<DetachIcon />}
-            onClick={close(following.onStop)}
-          />
-          <ContextMenuItem
-            label="Remove Synced Copy…"
-            icon={<TrashIcon />}
-            destructive
-            onClick={close(following.onRemoveCopy)}
-          />
+          {!following.unfinished && (
+            <>
+              <ContextMenuItem
+                label="Stop Syncing"
+                icon={<DetachIcon />}
+                onClick={close(following.onStop)}
+              />
+              <ContextMenuItem
+                label="Remove Synced Copy…"
+                icon={<TrashIcon />}
+                destructive
+                onClick={close(following.onRemoveCopy)}
+              />
+            </>
+          )}
         </>
       )}
       <ContextMenuSeparator />

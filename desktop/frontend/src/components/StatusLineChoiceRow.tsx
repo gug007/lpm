@@ -55,7 +55,7 @@ export function StatusLineChoiceRow({
       {sample !== null && (
         <span
           aria-hidden
-          className="col-start-2 flex min-h-8 flex-wrap items-center gap-y-0.5 rounded-md px-2.5 py-1.5 font-mono text-[11px] leading-5"
+          className="col-start-2 block min-w-0 rounded-md px-2.5 py-1.5 font-mono text-[11px] leading-5 [overflow-wrap:anywhere]"
           style={{ ...sampleStyle, background: "var(--terminal-bg)", color: "var(--terminal-fg)" }}
         >
           {sample}

@@ -109,7 +109,9 @@ fn settle(app: &AppHandle, slug: &str, asked: u64, requests: Vec<Request>) {
                 let needs_them = r.stage == CODE || r.stage == APPROVING;
                 match before {
                     None => r.stage == ASKING || needs_them,
-                    Some(b) => needs_them && b.stage != r.stage,
+                    Some(b) => {
+                        needs_them && (b.stage, b.refused_codes) != (r.stage, r.refused_codes)
+                    }
                 }
             })
             .cloned()
@@ -200,6 +202,10 @@ struct Wire {
     #[serde(default)]
     note: String,
     #[serde(default)]
+    refused_codes: usize,
+    #[serde(default)]
+    can_cancel: bool,
+    #[serde(default)]
     machine: String,
 }
 
@@ -230,6 +236,7 @@ impl Wire {
             agent: self.agent,
             project: self.project,
             site: self.site,
+            address: super::address::shown(&self.url),
             url: self.url,
             reason: self.reason,
             browser: crate::agentbrowser::mode_name(self.browser == "my-chrome"),
@@ -255,6 +262,8 @@ impl Wire {
                 via: l.via,
             }),
             note: self.note,
+            refused_codes: self.refused_codes,
+            can_cancel: self.can_cancel,
             machine: if own { there.to_string() } else { self.machine },
             sign_in_there: own,
         }

@@ -116,7 +116,8 @@ internal fun liveUsageMac(
                 label = row.label,
                 mark = marks.of(row),
                 weekly = row.data?.weekly?.let(UsageWidgetWindow::of),
-                fiveHour = row.data?.fiveHour?.let(UsageWidgetWindow::of),
+                fiveHour = row.data?.takeUnless { it.noFiveHour }?.fiveHour
+                    ?.let(UsageWidgetWindow::of),
                 tokens = row.tokens,
                 // The Mac stamped it; the widget only has the phone's clock.
                 updatedAt = row.data?.let { (it.updatedAt - usage.clockOffsetMs).roundToLong() }

@@ -137,6 +137,20 @@ describe("PageErrorsButton", () => {
     expect(rows()).toHaveLength(0);
   });
 
+  it("lists and sends the crash ahead of the warnings that came before it", async () => {
+    await mount();
+    const warnings = [0, 1, 2, 3, 4].map((key) => error(key, { kind: "console", message: `Warning ${key}` }));
+    await reported({ errors: [...warnings, error(5, { message: "TypeError: plan is undefined" })], more: 0 });
+    await openList();
+    expect(rows()[0].textContent).toContain("TypeError: plan is undefined");
+    expect(rows()[1].textContent).toContain("Warning 0");
+    act(() => fix().click());
+    const prompt = h.startFix.mock.calls[0][2];
+    expect(prompt).toContain("TypeError: plan is undefined");
+    expect(prompt).toContain("Warning 3");
+    expect(prompt).not.toContain("Warning 4");
+  });
+
   it("sends just the one that's open", async () => {
     await mount();
     await reported({ errors: [error(0), error(1)], more: 0 });

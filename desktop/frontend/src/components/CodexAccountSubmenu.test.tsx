@@ -9,6 +9,7 @@ vi.mock("../../bridge/commands", () => ({ CodexAccounts: () => Promise.resolve(m
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../hooks/useAgentLimits", () => ({
   useAgentLimits: () => ({ limits: {}, loading: false, error: "", refresh: () => {} }),
+  currentLimits: () => ({}),
 }));
 
 import { useCodexAccountsStore } from "../store/codexAccounts";

@@ -51,5 +51,14 @@ class AutomationsSlots(
      */
     val blockReading: @Composable (sourceId: String) -> BlockReading? = { null },
     /** Whether the reader left what's read aloud, and the drag that leaves it. */
-    val readingFollow: @Composable () -> ReadingFollow? = { null }
+    val readingFollow: @Composable () -> ReadingFollow? = { null },
+    /**
+     * "Remove this copy?" with the work only it holds, as the projects list asks it
+     * (`:feature:projects`).
+     */
+    val removeCopyQuestion: @Composable (
+        session: SessionKey,
+        copy: String,
+        onDismiss: () -> Unit
+    ) -> Unit = { _, _, _ -> }
 )

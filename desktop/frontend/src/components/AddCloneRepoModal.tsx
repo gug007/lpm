@@ -1,18 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ClipboardEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Modal } from "./ui/Modal";
 import { RemoteFolderBrowserModal } from "./RemoteFolderBrowserModal";
+import { CloneFolderTaken } from "./CloneFolderTaken";
 import { CloneProgressPanel } from "./CloneProgressPanel";
 import { XIcon } from "./icons";
 import { slugify } from "../slugify";
 import { useAppStore } from "../store/app";
+import { cloneInput } from "../clone/cloneInput";
 import { useCloneOffer } from "../clone/cloneOffer";
 import { remoteHost, repoNameFromUrl } from "../clone/gitRemote";
+import { useCloneDestination } from "../clone/useCloneDestination";
 import { useCloneRun } from "../clone/useCloneRun";
 import { BrowseFolder } from "../../bridge/commands";
 import { getSettings } from "../store/settings";
+import { shortPath } from "../toolkit";
 import { gitUrlSchema, projectNameSchema } from "../forms/schemas";
 import {
   modalErrorBannerClass,
@@ -61,6 +65,7 @@ export function AddCloneRepoModal() {
     handleSubmit,
     watch,
     setValue,
+    setFocus,
     reset,
     formState: { errors, dirtyFields },
   } = useForm<FormValues>({
@@ -86,16 +91,39 @@ export function AddCloneRepoModal() {
 
   useEffect(() => {
     if (!open) return;
-    const url = takePrefill();
-    if (url) setValue("url", url, { shouldValidate: true });
+    const prefill = takePrefill();
+    if (!prefill) return;
+    setValue("url", prefill.url, { shouldValidate: true });
+    setValue("branch", prefill.branch);
+    if (prefill.branch) setShowAdvanced(true);
   }, [open, takePrefill, setValue]);
 
-  const url = watch("url");
+  // A whole `git clone …` command, or an address without https://, becomes the
+  // address it names. True when that changed the text.
+  const cleanUrl = (text: string): boolean => {
+    const { url: address, branch } = cloneInput(text);
+    if (address === text.trim()) return false;
+    setValue("url", address, { shouldDirty: true, shouldValidate: true });
+    if (branch) {
+      setValue("branch", branch, { shouldDirty: true });
+      setShowAdvanced(true);
+    }
+    return true;
+  };
+  const onPasteUrl = (e: ClipboardEvent<HTMLInputElement>) => {
+    const field = e.currentTarget;
+    const replacesAll = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+    if (replacesAll && cleanUrl(e.clipboardData.getData("text"))) e.preventDefault();
+  };
+
+  const url = cloneInput(watch("url")).url;
   const nameDirty = !!dirtyFields.name;
   useEffect(() => {
     if (nameDirty) return;
     setValue("name", repoNameFromUrl(url), { shouldDirty: false });
   }, [url, nameDirty, setValue]);
+
+  const destination = useCloneDestination(watch("destParent"), slugify(watch("name")), target?.slug ?? null);
 
   const setDest = (dir: string) =>
     setValue("destParent", dir, { shouldDirty: true, shouldValidate: true });
@@ -117,18 +145,23 @@ export function AddCloneRepoModal() {
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError("");
     setStopError("");
+    if (await destination.recheck()) {
+      setFocus("name");
+      return;
+    }
+    const input = cloneInput(values.url);
     try {
       const outcome = await run.start((cloneId) =>
         onCreate({
           name: slugify(values.name),
-          url: values.url,
-          branch: values.branch,
+          url: input.url,
+          branch: values.branch || input.branch,
           destParent: values.destParent,
           cloneId,
         }),
       );
       if (outcome === "cancelled") onClose();
-      else dismissOffer(values.url.trim());
+      else dismissOffer(input.url);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : String(err ?? "Clone failed");
@@ -144,13 +177,15 @@ export function AddCloneRepoModal() {
   };
   const closeOrCancel = busy ? cancelClone : onClose;
 
+  const folderTaken = destination.taken && !busy;
+
   const textInputProps = { ...modalInputDefaults, disabled: busy } as const;
 
   const errorText = (msg: string) => (
     <p className={`mt-1 ${modalErrorTextClass}`}>{msg}</p>
   );
   const hintText = (msg: string) => (
-    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{msg}</p>
+    <p className="mt-1 break-words text-[11px] text-[var(--text-muted)]">{msg}</p>
   );
 
   return (
@@ -160,7 +195,7 @@ export function AddCloneRepoModal() {
       closeOnBackdrop={!busy && !browserOpen}
       closeOnEscape={!busy && !browserOpen}
       zIndexClassName="z-[60]"
-      contentClassName="w-[460px] rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-xl"
+      contentClassName="max-h-[calc(100vh-2rem)] w-[460px] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-xl"
     >
       <form onSubmit={onSubmit} noValidate>
         <div className="flex items-start justify-between">
@@ -200,10 +235,11 @@ export function AddCloneRepoModal() {
               placeholder="https://github.com/owner/repo.git"
               aria-invalid={!!errors.url}
               className={`${modalInputClass} ${errors.url ? modalErrorInputClass : ""}`}
-              {...register("url")}
+              {...register("url", { onBlur: (e) => cleanUrl(e.target.value) })}
+              onPaste={onPasteUrl}
               {...textInputProps}
             />
-            {hintText("HTTPS or SSH URL. Uses your existing Git credentials.")}
+            {hintText("URL or a whole git clone command. Uses your existing Git credentials.")}
             {errors.url && errorText(errors.url.message ?? "")}
           </div>
 
@@ -230,7 +266,11 @@ export function AddCloneRepoModal() {
                 Choose…
               </button>
             </div>
-            {hintText("Repository will be cloned into a new subfolder here.")}
+            {hintText(
+              destination.path
+                ? `Clones into ${shortPath(destination.path)}`
+                : "The repository goes into a new subfolder here, named after the project.",
+            )}
             {errors.destParent && errorText(errors.destParent.message ?? "")}
           </div>
 
@@ -240,12 +280,13 @@ export function AddCloneRepoModal() {
             </label>
             <input
               placeholder="my-repo"
-              aria-invalid={!!errors.name}
-              className={`${modalInputClass} ${errors.name ? modalErrorInputClass : ""}`}
+              aria-invalid={!!errors.name || folderTaken}
+              className={`${modalInputClass} ${errors.name || folderTaken ? modalErrorInputClass : ""}`}
               {...register("name")}
               {...textInputProps}
             />
             {errors.name && errorText(errors.name.message ?? "")}
+            {folderTaken && <CloneFolderTaken path={destination.path} />}
           </div>
 
           <div>

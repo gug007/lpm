@@ -50,6 +50,7 @@ import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentToneText
+import cx.lpm.mobile.core.ui.AskListRoom
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
@@ -163,14 +164,18 @@ private fun AskingAgentRow(
     Column {
         DeckAgentRow(row = row, onOpen = onOpen, enabled = enabled, actions = actions)
         asking.asks[row.id]?.takeIf { it.read.dialog?.mcpForm == null }?.let { ask ->
-            AgentAskCard(
-                ask = ask,
-                onPick = { asking.pick(ask.read, it) },
-                onOpen = onOpen,
-                agent = providerMeta(row.provider).short,
-                modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                onWrite = { option, text, approve -> asking.write(ask.read, option, text, approve) }
-            )
+            AskListRoom {
+                AgentAskCard(
+                    ask = ask,
+                    onPick = { asking.pick(ask.read, it) },
+                    onOpen = onOpen,
+                    agent = providerMeta(row.provider).short,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                    onWrite = { option, text, approve ->
+                        asking.write(ask.read, option, text, approve)
+                    }
+                )
+            }
         }
     }
 }

@@ -22,8 +22,10 @@ function readSeen(): number {
 interface GalleryState {
   // What each computer's agents made, by machine slug ("" for this one).
   byMachine: Record<string, GalleryItem[]>;
-  // All of it, newest first.
+  // All of it, newest first, but for what's on its way to the Trash.
   items: GalleryItem[];
+  // Files moved to the Trash whose Undo still shows, or that were just moved.
+  trashing: ReadonlySet<string>;
   peers: ConnectedPeer[];
   loaded: boolean;
   // When the list was last read, in ms.
@@ -36,6 +38,7 @@ interface GalleryState {
   request: string | null;
   load: () => Promise<void>;
   markSeen: () => void;
+  setTrashing: (paths: string[], on: boolean) => void;
 }
 
 let loadSeq = 0;
@@ -43,9 +46,13 @@ let loadSeq = 0;
 // keeps the lists everything is drawn from.
 const lastRead = new Map<string, string>();
 
+const listed = (byMachine: Record<string, GalleryItem[]>, trashing: ReadonlySet<string>) =>
+  newestFirst(Object.values(byMachine).flat().filter((item) => !trashing.has(item.path)));
+
 export const useGalleryStore = create<GalleryState>((set, get) => ({
   byMachine: {},
   items: [],
+  trashing: new Set(),
   peers: [],
   loaded: false,
   loadedAt: 0,
@@ -76,7 +83,7 @@ export const useGalleryStore = create<GalleryState>((set, get) => ({
     const keys = Object.keys(next);
     const same = keys.length === Object.keys(prev).length && keys.every((m) => next[m] === prev[m]);
     set({
-      ...(same && get().loaded ? {} : { byMachine: next, items: newestFirst(Object.values(next).flat()) }),
+      ...(same && get().loaded ? {} : { byMachine: next, items: listed(next, get().trashing) }),
       loaded: true,
       loadedAt: Date.now(),
     });
@@ -87,6 +94,16 @@ export const useGalleryStore = create<GalleryState>((set, get) => ({
     writeLocalJson(SEEN_KEY, seenAt);
     set({ seenAt });
   },
+
+  setTrashing: (paths, on) =>
+    set((s) => {
+      const trashing = new Set(s.trashing);
+      for (const path of paths) {
+        if (on) trashing.add(path);
+        else trashing.delete(path);
+      }
+      return { trashing, items: listed(s.byMachine, trashing) };
+    }),
 }));
 
 export function useNewGalleryCount(): number {

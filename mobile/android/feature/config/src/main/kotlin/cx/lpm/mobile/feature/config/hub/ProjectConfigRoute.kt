@@ -13,10 +13,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
+import cx.lpm.mobile.core.model.ServiceRemoval
 import cx.lpm.mobile.core.navigation.ProjectConfigKey
+import cx.lpm.mobile.core.ui.DeleteServiceDialog
 import cx.lpm.mobile.feature.config.ConfigSlots
 import cx.lpm.mobile.feature.config.R
 import cx.lpm.mobile.feature.config.profile.ProfileEditorSheet
+import cx.lpm.mobile.feature.config.yaml.ConfigLayer
 import cx.lpm.mobile.feature.config.yaml.YamlConfigEditorSheet
 
 /** "Configure…": the configuration sheet, with each editor opening as a sheet over it. */
@@ -33,15 +36,26 @@ fun ProjectConfigRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editor by remember { mutableStateOf<ConfigEditor?>(null) }
+    var removing by remember { mutableStateOf<ServiceRemoval?>(null) }
     ProjectConfigScreen(
         state = state,
         onDone = onDone,
         onOpen = { editor = it },
-        onDeleteService = viewModel::deleteService,
+        onDeleteService = { name ->
+            val removal = viewModel.removal(name)
+            if (removal.running) removing = removal else viewModel.deleteService(name)
+        },
         onDeleteProfile = viewModel::deleteProfile,
         onDeleteAction = viewModel::deleteAction,
         modifier = modifier
     )
+    removing?.let { removal ->
+        DeleteServiceDialog(
+            removal = removal,
+            onDelete = { viewModel.deleteService(removal.service) },
+            onDismiss = { removing = null }
+        )
+    }
     editor?.let { open ->
         key(open) {
             ConfigEditorSheet(open, key, slots, onDismiss = { editor = null })
@@ -70,11 +84,20 @@ private fun ConfigEditorSheet(
     val session = key.session
     when (editor) {
         ConfigEditor.AddService -> slots.serviceEditor(project, null, session, onDismiss)
+
         is ConfigEditor.EditService -> slots.serviceEditor(project, editor.key, session, onDismiss)
+
         ConfigEditor.AddProfile -> ProfileEditorSheet(project, null, session, onDismiss)
+
         is ConfigEditor.EditProfile -> ProfileEditorSheet(project, editor.name, session, onDismiss)
+
         ConfigEditor.AddAction -> slots.actionEditor(project, null, session, onDismiss)
+
         is ConfigEditor.EditAction -> slots.actionEditor(project, editor.key, session, onDismiss)
+
         ConfigEditor.Yaml -> YamlConfigEditorSheet(project, session, onDismiss)
+
+        ConfigEditor.SharedYaml ->
+            YamlConfigEditorSheet(project, session, onDismiss, layer = ConfigLayer.Repo)
     }
 }

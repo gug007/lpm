@@ -25,9 +25,19 @@ fun EntryProviderScope<NavKey>.automationsEntries(
         )
     }
     entry<AutomationKey>(metadata = OwnsBottomEdge.metadata) { key ->
-        AutomationDetailRoute(key = key, onNavigate = navigator::navigate, onBack = navigator::back)
+        AutomationDetailRoute(
+            key = key,
+            onNavigate = navigator::navigate,
+            onBack = navigator::back,
+            slots = slots
+        )
     }
     entry<AutomationRunKey>(metadata = OwnsBottomEdge.metadata) { key ->
-        AutomationConversationRoute(key = key, onBack = navigator::back, slots = slots)
+        AutomationConversationRoute(
+            key = key,
+            onNavigate = navigator::navigate,
+            onBack = navigator::back,
+            slots = slots
+        )
     }
 }

@@ -12,6 +12,8 @@ use std::collections::HashMap;
 use std::time::Duration;
 use tauri::Manager;
 
+mod folders;
+
 pub(crate) const LIST_CMD: &str = "list_listening_ports";
 pub(crate) const KILL_CMD: &str = "kill_port_holder";
 const LOCAL: &str = "local";
@@ -44,6 +46,9 @@ pub struct ListeningPort {
     pub own: bool,
     /// When the holding process started, in Unix seconds; 0 when unknown.
     pub started_at: i64,
+    /// The folder a program outside lpm runs in; empty for a system service's
+    /// and when it can't be read.
+    pub folder: String,
     pub machine: String,
     pub machine_name: String,
 }
@@ -181,6 +186,7 @@ pub(crate) fn local_ports(machine_name: &str) -> Vec<ListeningPort> {
         |pid| crate::osproc::started_unix(pid).unwrap_or(0),
         project_facts,
     );
+    folders::add(&mut rows);
     for row in &mut rows {
         row.machine = LOCAL.into();
         row.machine_name = machine_name.to_string();

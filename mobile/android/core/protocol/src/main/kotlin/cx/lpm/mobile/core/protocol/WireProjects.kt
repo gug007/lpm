@@ -87,8 +87,9 @@ sealed interface WireProjects {
         putStrings("keys", keys)
     }
 
-    fun duplicate(name: String, options: DuplicateOptions): String = frame("duplicate") {
+    fun duplicate(name: String, options: DuplicateOptions, reqId: String) = frame("duplicate") {
         put("name", name)
+        put("reqId", reqId)
         put("count", options.count)
         putStrings("labels", options.labels.take(options.count).map { it.trimmingWhitespace() })
         putStrings("abouts", options.abouts.take(options.count).map { it.trimmingWhitespace() })
@@ -184,15 +185,21 @@ sealed interface WireProjects {
 
     fun claudeAccounts(): String = frame("claudeAccounts")
 
-    /** Set a project's Claude account, first confirming `confirm` as the person's own. */
+    /**
+     * Set a project's Claude account, first confirming `confirm` as the person's own and
+     * letting the organizations' accounts in `allow` take turns, only for a Mac whose
+     * `features` has "allowClaudeAccount".
+     */
     fun setClaudeAccount(
         project: String,
         choice: ClaudeAccountChoice,
-        confirm: List<String>
+        confirm: List<String>,
+        allow: List<String> = emptyList()
     ): String = frame("setClaudeAccount") {
         put("project", project)
         put("choice", choice.wire)
         if (confirm.isNotEmpty()) putStrings("confirm", confirm)
+        if (allow.isNotEmpty()) putStrings("allow", allow)
     }
 
     fun codexAccounts(): String = frame("codexAccounts")

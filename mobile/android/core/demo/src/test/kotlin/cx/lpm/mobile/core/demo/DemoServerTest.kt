@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,6 +82,18 @@ class DemoServerTest {
     }
 
     @Test
+    fun updatingTheBranchLeavesAFolderWithChangesAlone() = runTest {
+        val demo = DemoHarness(this)
+        val request = arrayOf("project" to "storefront", "number" to 42)
+        val first = demo.exchange(1.2, "prUpdateBranch", *request).single("prUpdateBranch")
+        assertEquals(false, first["upToDate"])
+        assertEquals("changes", first["pulled"])
+        val again = demo.exchange(1.2, "prUpdateBranch", *request).single("prUpdateBranch")
+        assertEquals(true, again["upToDate"])
+        assertNull(again.string("pulled"))
+    }
+
+    @Test
     fun ignoresUnknownVerbsAndMalformedFrames() = runTest {
         val demo = DemoHarness(this)
         demo.server.receive("""{"t":"nope"}""")
@@ -148,7 +161,7 @@ class DemoServerTest {
         "forkTerminal", "forkTerminalCopy", "titleTerminal", "closeOtherTerminals",
         "continueInAgent",
         "keepTerminal", "revealTerminal",
-        "switchTerminalAccount", "dismissLimitStop",
+        "switchTerminalAccount", "dismissLimitStop", "continueWithModel", "continueAtReset",
         "slash", "mentions",
         "upload", "composerActions", "composerDraft", "transform", "history", "historyAdd", "git",
         "gitDiff", "gitDiffs", "gitCommit", "gitPush", "gitPull", "gitFetch", "gitBranches",
@@ -158,7 +171,8 @@ class DemoServerTest {
         "gitAutoSwitchBase", "setAutoPull", "gitAutoPullUndo", "claudeAccounts", "setClaudeAccount",
         "codexAccounts", "setCodexAccount",
         "ttsSpeak", "stats", "historyQuery", "historySaveDraft", "historyToggleFavorite",
-        "historySetFolder", "historyDelete", "historyFolders", "historyCreateFolder",
+        "historySetFolder", "historyDelete", "historyRestore", "historyFolders",
+        "historyCreateFolder",
         "historyDeleteFolder", "jobs", "jobHistory", "markJobSeen", "markAllJobsSeen",
         "jobLiveOutput", "runJob", "stopJob", "takeOverJob", "setJobEnabled", "jobConfig",
         "saveJob",
@@ -167,10 +181,12 @@ class DemoServerTest {
         "readConfig", "saveConfig", "serviceBody", "saveService",
         "deleteService", "saveProfile", "deleteProfile", "actionBody", "saveAction", "deleteAction",
         "apnsToken", "liveActivity", "answerAgent", "memory", "memorySession", "memorySave",
-        "memoryDelete", "notesChats", "notesCreateChat", "notesRenameChat", "notesPinChat",
+        "memoryDelete", "memorySearch", "notesChats", "notesCreateChat", "notesRenameChat",
+        "notesPinChat",
         "notesDeleteChat",
         "notesMessages", "notesAddMessage", "notesEditMessage", "notesDeleteMessage", "notesSearch",
         "notesAttachment", "limits", "uploadBegin", "uploadChunk", "uploadDone", "uploadAbort",
+        "machines", "machineStep",
         "weeklyRecap", "limitReminders", "setLimitReminder", "clearLimitReminder", "readUsage",
         "moveTerminal", "sidebarPin",
         "keepAwake", "keepAwakeSet", "power", "lockScreen", "sleepNow", "sleepWhenIdle",
@@ -198,6 +214,6 @@ class DemoServerTest {
         "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel",
         "tellWhen", "tellWhenCancel", "tellWhenList",
         "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
-        "queued", "queuePrompt", "queuedSendNow", "queuedRemove"
+        "queued", "queuePrompt", "queuedSendNow", "queuedRemove", "queuedResume"
     )
 }

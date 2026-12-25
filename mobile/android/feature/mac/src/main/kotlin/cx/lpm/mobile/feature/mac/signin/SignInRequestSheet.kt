@@ -24,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -174,29 +173,10 @@ internal fun SignInRequestSheet(
                 }
             }
 
-            if (request.asking && request.reason.isNotEmpty()) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(colors.secondarySystemBackground, RoundedCornerShape(12.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.signin_reason_quote, request.reason),
-                        style = type.body,
-                        color = colors.label
-                    )
-                    Text(
-                        stringResource(R.string.signin_reason_by, request.who),
-                        style = type.footnote,
-                        color = colors.secondaryLabel
-                    )
-                }
-            }
+            if (request.asking) SignInReasonBox(request)
 
             if (request.asking && request.note.isNotEmpty()) {
-                Warning(request.note, colors.orange)
+                SignInWarning(request.note)
             }
 
             val login = request.login
@@ -224,13 +204,15 @@ internal fun SignInRequestSheet(
                     )
                 }
 
-                "code" -> SignInCodeEntry(
-                    request = request,
-                    macName = macName,
-                    busy = busy,
-                    send = { code -> onAnswer("code", false, code) },
-                    signInOnMac = if (request.elsewhere) null else ({ send("self") })
-                )
+                "code" -> key(request.refusedCodes) {
+                    SignInCodeEntry(
+                        request = request,
+                        macName = macName,
+                        busy = busy,
+                        send = { code -> onAnswer("code", false, code) },
+                        signInOnMac = if (request.elsewhere) null else ({ send("self") })
+                    )
+                }
 
                 "approving" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActivityIndicator()
@@ -246,7 +228,8 @@ internal fun SignInRequestSheet(
 
             error?.let { Text(it, style = type.footnote, color = colors.red) }
 
-            if (request.asking || request.signingIn || request.approving) {
+            val answers = request.asking || request.signingIn || request.approving
+            if (answers || request.canCancel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (request.fillable) {
                         val screenLock = request.login?.faceId == true
@@ -276,7 +259,7 @@ internal fun SignInRequestSheet(
                         stringResource(R.string.signin_sign_in_on, macName)
                     }
                     val onMain = { send(if (request.signingIn) "done" else "self") }
-                    if (request.signingIn || !request.elsewhere) {
+                    if (request.signingIn || (!request.elsewhere && !request.filling)) {
                         if (request.fillable || request.approving) {
                             SecondaryButton(
                                 text = main,
@@ -293,7 +276,7 @@ internal fun SignInRequestSheet(
                             )
                         }
                     }
-                    val cancels = request.signingIn || request.approving
+                    val cancels = !request.asking
                     SecondaryButton(
                         text = stringResource(
                             if (cancels) R.string.signin_cancel else R.string.signin_deny
@@ -371,22 +354,8 @@ private fun LoginBox(
                 )
             }
             if (always && login.sensitive) {
-                Warning(stringResource(R.string.signin_always_sensitive, project), colors.orange)
+                SignInWarning(stringResource(R.string.signin_always_sensitive, project))
             }
         }
-    }
-}
-
-/** iOS `Label(text, systemImage: "exclamationmark.triangle")` in footnote. */
-@Composable
-private fun Warning(text: String, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(
-            painterResource(DesignR.drawable.ic_warning),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.padding(top = 1.dp).size(15.dp)
-        )
-        Text(text, style = LpmTheme.typography.footnote, color = color)
     }
 }

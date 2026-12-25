@@ -180,6 +180,7 @@ internal fun DemoServer.statsPayload(days: Int): Dict {
     }
 
     val providerLabels = mapOf("claude" to "Claude Code", "codex" to "Codex")
+    val modelProviders = included.associate { it.model to it.provider }
     return mapOf(
         "t" to "stats",
         "ok" to true,
@@ -192,7 +193,8 @@ internal fun DemoServer.statsPayload(days: Int): Dict {
             "totals" to totals.tokensDict,
             "providers" to breakdownDicts(included, { it.provider }) { providerLabels[it] ?: it },
             "projects" to breakdownDicts(included, { it.project }) { it },
-            "models" to breakdownDicts(included, { it.model }) { it },
+            "models" to breakdownDicts(included, { it.model }) { it }
+                .map { it + ("provider" to modelProviders[it["key"] as String]) },
             "daily" to daily,
             "recentSessions" to recent,
             "sources" to listOf(

@@ -22,8 +22,12 @@ class YamlConfigViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private fun TestScope.editor(t: TestSession, project: String): YamlConfigViewModel {
-        val vm = YamlConfigViewModel(project, SessionKey.Live, t.sessions)
+    private fun TestScope.editor(
+        t: TestSession,
+        project: String,
+        opensOn: ConfigLayer = ConfigLayer.Project
+    ): YamlConfigViewModel {
+        val vm = YamlConfigViewModel(project, SessionKey.Live, opensOn, t.sessions)
         backgroundScope.launch { vm.uiState.collect() }
         t.settle()
         return vm
@@ -58,6 +62,14 @@ class YamlConfigViewModelTest {
         again.selectLayer(ConfigLayer.Global)
         t.settle()
         assertTrue(again.uiState.value.text.endsWith("# mine\n"))
+    }
+
+    @Test
+    fun `a broken shared file opens on its own layer`() = runTest {
+        val vm = editor(demoSession(), "storefront", ConfigLayer.Repo)
+        assertEquals(ConfigLayer.Repo, vm.uiState.value.layer)
+        assertTrue(vm.uiState.value.available)
+        assertFalse(vm.uiState.value.loading)
     }
 
     @Test

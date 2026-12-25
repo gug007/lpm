@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.FoldedAgents
 import cx.lpm.mobile.core.model.HapticCue
+import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -192,7 +193,11 @@ sealed interface ProjectsListRow {
         val expanded: Boolean,
         /** The agents its projects hold while it is shut, for the list's end lines. */
         val foldedAgents: List<AgentState> = emptyList(),
-        override val waiting: List<ProjectAsk> = emptyList()
+        override val waiting: List<ProjectAsk> = emptyList(),
+        /** Why it isn't answering, or only slowly; takes [detail]'s place. */
+        val trouble: MachineTroubleEntry? = null,
+        /** Something under it to fold away. */
+        val folds: Boolean = !opensOnlyBySwitching
     ) : ProjectsListRow {
         override val key: String get() = "m:$slug"
     }
@@ -203,7 +208,9 @@ sealed interface ProjectsListRow {
         val project: Project,
         val agents: List<ProjectAgentRow>,
         val canOpen: Boolean,
-        val stale: Boolean
+        val stale: Boolean,
+        /** Last seen on a machine that isn't connected: only its name shows. */
+        val away: Boolean = false
     ) : ProjectsListRow {
         override val key: String get() = "m:$slug/" + project.name
 
@@ -215,6 +222,20 @@ sealed interface ProjectsListRow {
             }
     }
 }
+
+/** A machine's trouble as its header says it, with the [step] this phone has a button for. */
+data class MachineTroubleEntry(
+    val trouble: MachineTrouble,
+    /** Not connected, rather than slow. */
+    val away: Boolean,
+    val step: MachineTrouble.Step? = null,
+    val stepEnabled: Boolean = true,
+    /** When its listed projects were last live. */
+    val lastSeen: Instant? = null,
+    /** The live Mac's name, for what can only be fixed on it. */
+    val mac: String? = null,
+    val macNoun: String = "Mac"
+)
 
 /** The line under a machine's name. */
 sealed interface MachineDetail {
@@ -247,8 +268,6 @@ sealed interface MachineDetail {
 
     /** A machine saved here, still finding it (Show All Machines). */
     data object Connecting : MachineDetail
-
-    data object NotAnswering : MachineDetail
 }
 
 /** What the list rows are built from besides the projects themselves. */
@@ -262,9 +281,13 @@ data class RowInputs(
      */
     val expanded: Map<String, Boolean> = emptyMap(),
     val now: Long = 0,
-    /** The live Mac's connected machines, each at its `peer:` slot. */
+    /** The live Mac's machines, each at its `peer:` slot. */
     val machines: List<MachineSection> = emptyList(),
     val activeMacId: String? = null,
+    val macName: String? = null,
+    val macNoun: String = "Mac",
+    /** The live Mac answers, so it can take a step on one of its machines. */
+    val linkReady: Boolean = false,
     /** The Mac archives agents and lists the seen ones it keeps. */
     val archivable: Boolean = false,
     /** The Mac marks a paused agent finished (`finishPaused`). */

@@ -29,7 +29,7 @@ struct TalkAskView: View {
                 }
                 HStack(spacing: 8) {
                     if stripShown {
-                        DictationCancelButton(color: .secondary, label: takeActive ? "Cancel dictation" : "Dismiss",
+                        DictationCancelButton(store: dictation, color: .secondary, label: takeActive ? "Cancel dictation" : "Dismiss",
                                               action: { dictation.cancel() })
                         DictationStrip(store: dictation, owner: owner, ink: .primary, onRetry: startDictation)
                             .frame(height: 22)

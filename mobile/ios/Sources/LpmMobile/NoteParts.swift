@@ -9,11 +9,3 @@ struct NotePart {
         }
     }
 }
-
-/// A part of a note the Mac accepted: whether it carried the text, and how many
-/// of the composer's attachments, from the first.
-struct NoteSentPart: Equatable {
-    let tick: Int
-    let text: Bool
-    let attachments: Int
-}

@@ -202,13 +202,43 @@ class LpmCommandsStoreTest {
         val socket = t.connectReady(features = listOf("lpmCommands"))
         t.commands.open("api")
         t.settle()
-        val reqId = socket.sentOf("lpmCommands").single().string("reqId")
-        socket.receive(
-            """{"t":"lpmCommands","ok":false,"reqId":"$reqId","error":"No such project."}"""
+        fun refuse(error: String) {
+            val reqId = socket.sentOf("lpmCommands").last().string("reqId")
+            socket.receive("""{"t":"lpmCommands","ok":false,"reqId":"$reqId","error":"$error"}""")
+            t.settle()
+        }
+        refuse("No such project.")
+        assertEquals(
+            "Something went wrong while opening their files.",
+            t.commands.state.value.loadError["api"]
         )
-        t.settle()
-        assertEquals("No such project.", t.commands.state.value.loadError["api"])
         assertTrue(t.commands.state.value.loading.isEmpty())
+        // Trying again shows it's reading until that fails too.
+        t.commands.load("api")
+        assertNull(t.commands.state.value.loadError["api"])
+        t.settle()
+        refuse("read /Users/me/.lpm: Permission denied (os error 13)")
+        assertEquals(
+            "lpm isn't allowed to open the folder they're in.",
+            t.commands.state.value.loadError["api"]
+        )
+        assertTrue("api" !in t.commands.state.value.lists)
+    }
+
+    @Test
+    fun `why skills couldn't be read is one plain sentence`() {
+        assertEquals(
+            "lpm isn't allowed to open the folder they're in.",
+            LpmCommandsStore.readFailure("read /Users/me/.lpm: Permission denied (os error 13)")
+        )
+        assertEquals(
+            "Something went wrong while opening their files.",
+            LpmCommandsStore.readFailure("invalid utf-8 at 12")
+        )
+        assertEquals(
+            "Lost the connection to the Mac.",
+            LpmCommandsStore.readFailure(LpmCommandsStore.DISCONNECTED)
+        )
     }
 }
 

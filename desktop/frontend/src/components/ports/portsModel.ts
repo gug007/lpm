@@ -17,6 +17,9 @@ export interface ListeningPort {
   own: boolean;
   // Unix seconds; 0 when unknown.
   startedAt: number;
+  // The folder a program outside lpm runs in, as that computer names it
+  // ("~/code/old-blog"); empty when it says nothing or can't be read.
+  folder: string;
   machine: string;
   machineName: string;
 }
@@ -64,11 +67,11 @@ export function holderName(p: ListeningPort): string {
   return p.process || "unknown";
 }
 
-// "3000", ":3000", a service, project, process or computer name.
+// "3000", ":3000", a service, project, process, folder or computer name.
 export function matchesFilter(p: ListeningPort, query: string): boolean {
   const q = query.trim().toLowerCase().replace(/^:/, "");
   if (!q) return true;
   if (/^\d+$/.test(q)) return String(p.port).startsWith(q);
-  return [p.service, p.terminal, p.projectLabel, p.project, p.process, p.machineName]
+  return [p.service, p.terminal, p.projectLabel, p.project, p.process, p.folder, p.machineName]
     .some((field) => field.toLowerCase().includes(q));
 }

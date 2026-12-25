@@ -7,6 +7,23 @@ struct ClaudeConsentRequest: Identifiable {
     let project: Project
     let ids: [String]
     let accounts: [ClaudeAccountInfo]
+    /// The organizations' accounts among them that a yes also allows to take turns.
+    var allow: [String] = []
+
+    /// The desktop's notice, word for word, after the accounts it asks about.
+    var message: String {
+        let names = accounts.map { a in
+            let name = a.email.isEmpty ? a.label : "\(a.label) (\(a.email))"
+            return a.personal ? name : "\(name)\nNot a personal plan. Its use counts against, and can be billed to, its organization."
+        }
+        return """
+        \(names.joined(separator: "\n"))
+
+        New Claude sessions start on the first account in your list and move to the next one only when an account is close to its 5-hour or weekly limit. Sessions already running stay on their account.
+
+        Every account must be yours alone. Anthropic hasn’t said whether switching accounts when one runs low is allowed, and it can limit or close accounts it believes break its terms. Usage credits or a higher plan are Anthropic’s supported ways to keep working past a limit.
+        """
+    }
 }
 
 private struct ClaudeConsentPrompt: ViewModifier {
@@ -23,26 +40,12 @@ private struct ClaudeConsentPrompt: ViewModifier {
             presenting: request
         ) { r in
             Button(r.accounts.count == 1 ? "It's Only Mine" : "They're Only Mine") {
-                model.setClaudeAccount(r.project, .list(r.ids), confirm: r.accounts.map(\.id))
+                model.setClaudeAccount(r.project, .list(r.ids), confirm: r.accounts.map(\.id), allow: r.allow)
             }
             Button("Cancel", role: .cancel) {}
         } message: { r in
-            Text(message(r))
+            Text(r.message)
         }
-    }
-
-    /// The desktop's notice, word for word, after the accounts it asks about.
-    private func message(_ r: ClaudeConsentRequest) -> String {
-        let names = r.accounts
-            .map { $0.email.isEmpty ? $0.label : "\($0.label) (\($0.email))" }
-            .joined(separator: ", ")
-        return """
-        \(names)
-
-        New Claude sessions start on the first account in your list and move to the next one only when an account is close to its 5-hour or weekly limit. Sessions already running stay on their account.
-
-        Every account must be yours alone. Anthropic hasn’t said whether switching accounts when one runs low is allowed, and it can limit or close accounts it believes break its terms. Usage credits or a higher plan are Anthropic’s supported ways to keep working past a limit.
-        """
     }
 }
 

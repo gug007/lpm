@@ -43,6 +43,7 @@ class DemoMergeWhenReadyTest {
         assertEquals(6_000L + 4_000L, merged.at)
         assertEquals("merged", merged.frame.sub("watch").string("state"))
         assertEquals(true, merged.frame.sub("watch").bool("deletedBranch"))
+        assertEquals("main", merged.frame.sub("watch").string("base"))
 
         val after = demo.exchange(0.3, "gitChecks", "project" to "storefront").single("gitChecks")
         assertNull("merged leaves storefront without CI", after.dict("pr"))

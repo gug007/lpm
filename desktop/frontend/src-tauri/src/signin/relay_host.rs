@@ -7,7 +7,8 @@
 // sign-in, the Mac's card says so and lpm here waits for the page to move on.
 use super::approval::Request;
 use super::progress;
-use crate::logins::{self, fill, Code, Login, Rule, Secret};
+use crate::logins::fill::{self, Stop};
+use crate::logins::{self, Code, Login, Rule, Secret};
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -20,16 +21,20 @@ use zeroize::Zeroizing;
 
 /// Forwarded to every paired Mac: `kind` "ask" (a new request), "code" (the
 /// site wants a code), "approve" (the site waits for the person to approve the
-/// sign-in), "filled" (the fill ended) or "done" (the request ended).
+/// sign-in), "commit" (the agent is about to be signed in: has nobody cancelled
+/// it?), "filled" (the fill ended) or "done" (the request ended).
 pub(crate) const RELAY_EVENT: &str = "signin-relay";
 pub(crate) const FILL_CMD: &str = "signin_relay_fill";
 pub(crate) const CODE_CMD: &str = "signin_relay_code";
+pub(crate) const COMMIT_CMD: &str = "signin_relay_commit";
 pub(crate) const END_CMD: &str = "signin_relay_end";
 
 /// Past each wait a Mac has of its own (an answer, a code, an approval), so the
 /// Mac ends the request and the agent hears why.
 const STEP_WAIT: Duration = Duration::from_secs(6 * 60);
 const CODE_WAIT: Duration = Duration::from_secs(6 * 60);
+/// For the Mac to say whether it was cancelled there.
+const COMMIT_WAIT: Duration = Duration::from_secs(30);
 /// How long the request outlives the last Mac that could answer it.
 const NO_MAC_WAIT: Duration = Duration::from_secs(30);
 const TICK: Duration = Duration::from_secs(5);
@@ -50,6 +55,11 @@ struct Relay {
     code: Option<SyncSender<Option<Zeroizing<String>>>>,
     /// The Mac makes the codes from a key it keeps: nobody has to type one.
     keyed: bool,
+    /// The Mac offers Cancel while lpm types, so it's asked before the end.
+    commits: bool,
+    commit: Option<SyncSender<()>>,
+    /// Ends lpm's typing here once the request has ended.
+    stop: Stop,
 }
 
 fn relays() -> MutexGuard<'static, HashMap<String, Relay>> {
@@ -78,6 +88,9 @@ pub(super) fn ask_macs(
             by: None,
             code: None,
             keyed: false,
+            commits: false,
+            commit: None,
+            stop: Stop::default(),
         },
     );
     let ask = json!({
@@ -90,6 +103,7 @@ pub(super) fn ask_macs(
         "url": req.url,
         "reason": req.reason,
         "browser": req.browser,
+        "commits": true,
     });
     let _ = app.emit(RELAY_EVENT, ask);
     progress(w, "waiting_mac");
@@ -125,7 +139,9 @@ pub(super) fn ask_macs(
             break "timeout";
         }
     };
-    relays().remove(&req.id);
+    if let Some(ended) = relays().remove(&req.id) {
+        ended.stop.stop();
+    }
     let _ = app.emit(RELAY_EVENT, json!({ "kind": "done", "id": req.id }));
     if word == "signed_in" {
         logins::sites::note(&req.project, &req.site, &req.url, true);
@@ -166,15 +182,16 @@ pub(crate) fn serve(
                 totp: None,
             };
             relay.keyed = args["keyed"] == true;
+            relay.commits = args["commits"] == true;
             let _ = relay.steps.try_send(Step::Filling);
             let (project, url) = (relay.project.clone(), relay.url.clone());
-            let (app, id) = (app.clone(), id.to_string());
+            let (app, id, stop) = (app.clone(), id.to_string(), relay.stop.clone());
             std::thread::spawn(move || {
                 let mut mac = TheMac {
                     app: app.clone(),
                     id: id.clone(),
                 };
-                let filled = match fill::sign_in(&project, &url, &login, &secret, &mut mac) {
+                let filled = match fill::sign_in(&project, &url, &login, &secret, &mut mac, &stop) {
                     Ok(()) => json!({ "kind": "filled", "id": id, "ok": true }),
                     Err(fill::Failure::Reason(why)) => {
                         json!({ "kind": "filled", "id": id, "ok": false, "reason": why })
@@ -192,12 +209,19 @@ pub(crate) fn serve(
                 let _ = waiting.try_send(code);
             }
         }
+        COMMIT_CMD => {
+            let waiting = relay.commit.take().ok_or("lpm there stopped waiting")?;
+            let _ = waiting.try_send(());
+        }
         _ => {
             let word = match args["result"].as_str() {
                 Some("signed_in") => "signed_in",
                 Some("timeout") => "timeout",
                 _ => "denied",
             };
+            if word != "signed_in" {
+                relay.stop.stop();
+            }
             let _ = relay.steps.try_send(Step::Ended(word));
         }
     }
@@ -215,8 +239,8 @@ struct TheMac {
 }
 
 impl fill::Person for TheMac {
-    fn code(&mut self) -> fill::CodeAnswer {
-        ask_code(&self.app, &self.id)
+    fn code(&mut self, _site: &str, refused: usize) -> fill::CodeAnswer {
+        ask_code(&self.app, &self.id, refused)
     }
 
     fn approve(&mut self) -> Result<(), fill::Failure> {
@@ -240,22 +264,52 @@ impl fill::Person for TheMac {
             Err(fill::Failure::Gone)
         }
     }
+
+    /// Cancel is answered on the Mac, so whether it was pressed is the Mac's to
+    /// say.
+    fn commit(&mut self) -> Result<(), fill::Failure> {
+        let (tx, rx) = sync_channel(1);
+        {
+            let mut relays = relays();
+            let relay = relays.get_mut(&self.id).ok_or(fill::Failure::Gone)?;
+            if !relay.commits {
+                return Ok(());
+            }
+            relay.commit = Some(tx);
+        }
+        let _ = self
+            .app
+            .emit(RELAY_EVENT, json!({ "kind": "commit", "id": self.id }));
+        match rx.recv_timeout(COMMIT_WAIT) {
+            Ok(()) => Ok(()),
+            Err(RecvTimeoutError::Disconnected) => Err(fill::Failure::Gone),
+            Err(RecvTimeoutError::Timeout) => Err(fill::Failure::Reason(
+                "the Mac answering it went away".into(),
+            )),
+        }
+    }
 }
 
 /// The site wants a code: the Mac makes it from its key or asks the person.
-fn ask_code(app: &AppHandle, id: &str) -> fill::CodeAnswer {
+fn ask_code(app: &AppHandle, id: &str, refused: usize) -> fill::CodeAnswer {
     let (tx, rx) = sync_channel(1);
     {
         let mut relays = relays();
         let Some(relay) = relays.get_mut(id) else {
             return fill::CodeAnswer::Gone;
         };
+        if relay.keyed && refused > 0 {
+            return fill::CodeAnswer::NoOther;
+        }
         relay.code = Some(tx);
         if !relay.keyed {
             let _ = relay.steps.try_send(Step::Code);
         }
     }
-    let _ = app.emit(RELAY_EVENT, json!({ "kind": "code", "id": id }));
+    let _ = app.emit(
+        RELAY_EVENT,
+        json!({ "kind": "code", "id": id, "refused": refused }),
+    );
     match rx.recv_timeout(CODE_WAIT) {
         Ok(Some(code)) if !code.is_empty() => {
             if let Some(relay) = relays().get(id).filter(|r| !r.keyed) {

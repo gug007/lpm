@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { humanizeError, peerDownCopy, peerStatus, rttText } from "./peerStatus";
+import { canReconnect, humanizeError, peerDownCopy, peerFix, peerStatus, rttText } from "./peerStatus";
+import { shortStatus } from "./shortStatus";
 import type { PeerClient } from "./usePeerState";
 
 const peer = (over: Partial<PeerClient> = {}): PeerClient => ({
@@ -32,7 +33,11 @@ describe("humanizeError", () => {
 
 describe("peerStatus", () => {
   it("reads off, live, and connecting straight off the peer", () => {
-    expect(peerStatus(peer({ enabled: false })).text).toBe("Off");
+    expect(peerStatus(peer({ enabled: false }))).toMatchObject({
+      tone: "off",
+      text: "Paused · its projects don't show here",
+      short: "Paused",
+    });
     expect(peerStatus(peer({ connected: true })).tone).toBe("live");
     expect(peerStatus(peer()).tone).toBe("pending");
   });
@@ -43,6 +48,7 @@ describe("peerStatus", () => {
     expect(peerStatus(peer({ connected: true, link: link("slow", 1400) }))).toEqual({
       tone: "pending",
       text: "Slow · 1.4 s round trip",
+      short: "Slow",
       detail: "",
     });
     const silent = peerStatus(peer({ connected: true, link: link("silent", 40) }));
@@ -67,6 +73,47 @@ describe("peerStatus", () => {
   it("blames the tunnel only while the tunnel is what's wrong", () => {
     expect(peerStatus(peer({ sshHost: "srv", tunnel: "connecting" })).text).toMatch(/over SSH/);
     expect(peerStatus(peer({ sshHost: "srv", tunnel: "up" })).text).toBe("Connecting…");
+  });
+});
+
+describe("a server SSH refuses over its identity", () => {
+  const staging = { alias: "staging", platform: "linux", sshHost: "staging", tunnel: "down" };
+  const raw = "staging doesn't match the identity this computer saved for it. …";
+  const changed = peerStatus(
+    peer({ ...staging, lastError: raw, sshIdentity: { kind: "changed", command: "ssh-keygen -R staging" } }),
+  );
+
+  it("says so in one short line, whatever ssh said", () => {
+    expect(changed).toMatchObject({
+      tone: "error",
+      text: "Not connected: this server's identity changed",
+      detail: raw,
+    });
+    expect(peerFix(changed)).toBe("checkIdentity");
+    expect(canReconnect(changed)).toBe(false);
+    expect(peerDownCopy("staging", changed).detail).toMatch(/intercepting/);
+  });
+
+  it("asks for a look at one with none saved, without the warning", () => {
+    const unknown = peerStatus(peer({ ...staging, sshIdentity: { kind: "unknown" } }));
+    expect(unknown.text).toBe("Not connected: check this server's identity first");
+    expect(peerDownCopy("staging", unknown)).toMatchObject({ fix: "checkIdentity", title: "Check staging's identity" });
+  });
+
+  it("is about nothing else that keeps a server away", () => {
+    const status = peerStatus(peer({ ...staging, lastError: "staging didn't answer. Check that it's on." }));
+    expect(status.identity).toBeUndefined();
+    expect(peerFix(status)).toBe("reconnect");
+  });
+});
+
+describe("shortStatus", () => {
+  it("has a few words for each reason, and cuts any other at its first sentence", () => {
+    expect(shortStatus("cloud-1 didn't answer. Check that it's on.")).toBe("Not responding");
+    expect(shortStatus("Can't be reached from this network")).toBe("Can't be reached");
+    expect(shortStatus("No longer authorized — pair again")).toBe("No longer authorized");
+    expect(shortStatus("Something odd happened. Try 10.0.0.2 again.")).toBe("Something odd happened");
+    expect(shortStatus("Connected · 38 ms")).toBe("Connected · 38 ms");
   });
 });
 
@@ -104,10 +151,10 @@ describe("waking", () => {
 });
 
 describe("peerDownCopy", () => {
-  it("offers turning it on for a machine turned off here", () => {
+  it("offers resuming a machine paused here", () => {
     const copy = peerDownCopy("Studio", peerStatus(peer({ enabled: false })));
     expect(copy.fix).toBe("turnOn");
-    expect(copy.title).toMatch(/^Studio is turned off on /);
+    expect(copy.title).toMatch(/^Studio is paused on /);
   });
 
   it("offers pairing again once the machine no longer accepts this one", () => {

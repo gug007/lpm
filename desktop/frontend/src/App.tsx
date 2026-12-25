@@ -101,6 +101,7 @@ import { useCiFixLoopEvents } from "./hooks/useCiFixLoopEvents";
 import { useServiceCrashAlerts } from "./hooks/useServiceCrashAlerts";
 import { useCopyCleanupFailures } from "./hooks/useCopyCleanupFailures";
 import { useCopyPullFailures } from "./hooks/useCopyPullFailures";
+import { useProjectRemoved } from "./hooks/useProjectRemoved";
 import { useRemovalFailures } from "./hooks/useRemovalFailures";
 import { useAutoCleanupNotice } from "./hooks/useAutoCleanupNotice";
 import { useKeepAwakeHeadsUp } from "./hooks/useKeepAwakeHeadsUp";
@@ -109,12 +110,9 @@ import { usePeerState } from "./peer/usePeerState";
 import { useSettingsMachine } from "./components/settings/useSettingsMachine";
 import { isSettingsView, useTrackSettingsReturn } from "./store/settingsReturn";
 import { useShortcutsPageKey } from "./hooks/useShortcutsPageKey";
-import { isLinuxHost } from "./peer/platform";
-import { peerStatus } from "./peer/peerStatus";
 import { isPeerName, peerSlugOf } from "./peer/markers";
-import { PeerLinkStrip } from "./components/PeerLinkStrip";
 import { publishPeerSnapshot } from "./peer/retainedSessions";
-import { PeerDisconnectedBanner } from "./components/PeerDisconnectedBanner";
+import { AwayProjectPage } from "./components/AwayProjectPage";
 import { startSendLaterRunner } from "./sendLater/runner";
 import { openTab, startOpenLinks } from "./openLinks";
 import { startRevealRequests } from "./revealRequest";
@@ -127,7 +125,6 @@ import { TabShareHosts } from "./components/share/TabShareHosts";
 import { IgnoredSyncHost } from "./components/ignored/IgnoredSyncHost";
 import { MuteProjectHost } from "./components/MuteProjectHost";
 import { useIgnoredSyncConflicts } from "./components/ignored/useIgnoredSyncConflicts";
-import { MACHINE } from "./machineWords";
 
 export default function App() {
   const projects = useAppStore((s) => s.projects);
@@ -240,6 +237,7 @@ export default function App() {
   useCopyCleanupFailures();
   useCopyPullFailures();
   useRemovalFailures();
+  useProjectRemoved();
   useCiResultToasts();
   useAnswerVideoToasts();
   usePrMergeWatchEvents();
@@ -273,7 +271,6 @@ export default function App() {
     isPeerName(selected) &&
     !selectedProject &&
     (!peersLoaded || selectedPeer !== undefined);
-  const selectedPeerAlias = selectedPeer?.alias || selectedPeer?.host || MACHINE.Noun;
 
   // A mirror (detached) window can trigger run-in-duplicates but can't create
   // the copies itself — they mount and auto-run in this main window's store.
@@ -452,7 +449,6 @@ export default function App() {
           {view === "shared" && <SharedTabView />}
           {view === "board" && <BoardView />}
           {view === "projects" && selectedProject?.archived && <ArchivedProjectBar project={selectedProject} />}
-          {view === "projects" && selectedProject && <PeerLinkStrip project={selected} peers={peerState.peers} />}
           <ProjectColumns
             mounted={visitedProjects}
             showing={view === "projects"}
@@ -464,14 +460,7 @@ export default function App() {
             onStop={stopProject}
             onRefresh={refreshAfterRename}
           />
-          {view === "projects" && selectedPeerGone && (
-            <PeerDisconnectedBanner
-              slug={selectedPeer?.slug}
-              alias={selectedPeerAlias}
-              status={selectedPeer ? peerStatus(selectedPeer) : null}
-              server={!!selectedPeer && isLinuxHost(selectedPeer)}
-            />
-          )}
+          {view === "projects" && selectedPeerGone && <AwayProjectPage project={selected} peer={selectedPeer} />}
           {view === "projects" && !selectedProject && !selectedPeerGone && projects.length === 0 && (
             projectsLoad === "loaded" ? <EmptyStateNoProjects /> : projectsLoad === "failed" ? <ProjectsLoadFailed /> : <ProjectsLoadingSkeleton />
           )}
@@ -507,7 +496,7 @@ export default function App() {
       <MuteProjectHost />
       <TerminalDropOverlayHost />
       <MiniViewHost />
-      <CommandPaletteHost />
+      <CommandPaletteHost peers={peerState.peers} />
       <TabSwitcher
         active={switcher.active}
         list={switcher.list}

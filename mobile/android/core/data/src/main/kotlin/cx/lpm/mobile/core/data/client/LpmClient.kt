@@ -405,6 +405,9 @@ class LpmClient internal constructor(
         // `switchTerminalAccount`, and each terminal's Claude account fields.
         const val TAB_ACCOUNT_FEATURE = "tabAccount"
 
+        // `continueWithModel` and `continueAtReset`, and what a `limitStop` offers of them.
+        const val LIMIT_WAYS_FEATURE = "limitWays"
+
         // `account`, `agent` and `model` on `gitGenMessage` and `gitGenPr`, and the
         // `limit` and `retried` their replies carry.
         const val AI_LIMIT_FEATURE = "aiLimit"
@@ -428,6 +431,9 @@ class LpmClient internal constructor(
 
         // The Mac says what a start would miss, and sorts it out when asked.
         const val START_CHECK_FEATURE = "startCheck"
+
+        // `startCheck` may name one service, for its ports; deleting one stops it first.
+        const val START_CHECK_SERVICE_FEATURE = "startCheckService"
         const val AGENT_STATUS_FEATURE = "agentStatus"
         const val LIVE_ACTIVITY_FEATURE = "liveActivity"
 
@@ -455,6 +461,9 @@ class LpmClient internal constructor(
         // `codexAccounts` and `setCodexAccount`.
         const val CODEX_ACCOUNTS_FEATURE = "codexAccounts"
 
+        // `allow` on `setClaudeAccount`: an organization's account may take turns.
+        const val ALLOW_CLAUDE_ACCOUNT_FEATURE = "allowClaudeAccount"
+
         // `generateRequests` and `answerGenerate`, and the `generateRequests` push.
         const val GENERATE_APPROVAL_FEATURE = "generateApproval"
 
@@ -475,6 +484,9 @@ class LpmClient internal constructor(
 
         // `pinned` on a note chat, and `notesPinChat`.
         const val NOTES_PIN_FEATURE = "notesPin"
+
+        // The Mac looks through the whole text of the memory sessions: `memorySearch`.
+        const val MEMORY_SEARCH_FEATURE = "memorySearch"
 
         // `gitHistory`, `gitCommitFiles` and `gitCommitPatch`.
         const val GIT_HISTORY_FEATURE = "gitHistory"
@@ -602,6 +614,9 @@ class LpmClient internal constructor(
         // `startFromIssue`: an agent started on an issue, in a worktree on its branch.
         const val START_FROM_ISSUE_FEATURE = "startFromIssue"
 
+        // `from` on `startFromIssue`: the branch its worktree starts from.
+        const val WORKTREE_FROM_FEATURE = "worktreeFrom"
+
         // `gitCheckLog`: why a check failed.
         const val GIT_CHECK_LOG_FEATURE = "gitCheckLog"
 
@@ -638,6 +653,11 @@ class LpmClient internal constructor(
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.
         const val QUEUED_PROMPTS_FEATURE = "queuedPrompts"
+
+        // `historyRestore`, `deleted` in `historyDelete`'s answer, and `draft` on the
+        // prompts sent, saved and queued: Undo for a deleted message, and a draft that is
+        // sent once.
+        const val HISTORY_RESTORE_FEATURE = "historyRestore"
 
         // `setProjectAbout` and a duplicate's `abouts`.
         const val PROJECT_ABOUT_FEATURE = "projectAbout"

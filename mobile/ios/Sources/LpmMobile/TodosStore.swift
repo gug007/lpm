@@ -8,7 +8,16 @@ final class TodosStore {
     @ObservationIgnored weak var model: AppModel?
     private var client: LpmClient? { model?.client }
 
-    var items: [TodoItem] = []
+    /// The Mac's list as it last said it.
+    private var listed: [TodoItem] = []
+    /// Deleted here and waiting on Undo: the Mac hasn't heard yet.
+    var removing: [TodoItem] = []
+    @ObservationIgnored let removal = UndoWindow()
+    var items: [TodoItem] {
+        guard !removing.isEmpty else { return listed }
+        let gone = Set(removing.map(\.id))
+        return listed.filter { !gone.contains($0.id) }
+    }
     var loaded = false
     var error: String?
     /// The Mac answered without to-dos. Until one answers nothing says so, and the
@@ -33,7 +42,7 @@ final class TodosStore {
     func noteReady(features: Set<String>) {
         unsupported = !features.contains(LpmClient.todosFeature)
         guard features.contains(LpmClient.todosFeature) else {
-            items = []
+            listed = []
             loaded = false
             return
         }
@@ -49,7 +58,7 @@ final class TodosStore {
     func apply(rev: Int, items list: [TodoItem], error failure: String?) {
         if rev > self.rev {
             self.rev = rev
-            items = list
+            listed = list
             loaded = true
         }
         if let failure {
@@ -75,10 +84,9 @@ final class TodosStore {
         Haptics.tap()
     }
 
-    func remove(_ todo: TodoItem) {
-        error = nil
-        items.removeAll { $0.id == todo.id }
-        client?.todoRemove(id: todo.id)
+    func sendRemove(_ id: String) {
+        listed.removeAll { $0.id == id }
+        client?.todoRemove(id: id)
     }
 
     /// Puts a waiting one first among the ones `scope` lists.

@@ -29,7 +29,13 @@ fun YamlConfigRoute(
     modifier: Modifier = Modifier,
     viewModel: YamlConfigViewModel =
         hiltViewModel<YamlConfigViewModel, YamlConfigViewModel.Factory>(
-            creationCallback = { it.create(key.project, key.session) }
+            creationCallback = {
+                it.create(
+                    key.project,
+                    key.session,
+                    if (key.shared) ConfigLayer.Repo else ConfigLayer.Project
+                )
+            }
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,20 +59,22 @@ fun YamlConfigEditorSheet(
     project: String,
     session: SessionKey,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    layer: ConfigLayer = ConfigLayer.Project
 ) {
-    PresentationScope { YamlConfigSheetContent(project, session, onDismiss, modifier) }
+    PresentationScope { YamlConfigSheetContent(project, session, layer, onDismiss, modifier) }
 }
 
 @Composable
 private fun YamlConfigSheetContent(
     project: String,
     session: SessionKey,
+    layer: ConfigLayer,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: YamlConfigViewModel =
         hiltViewModel<YamlConfigViewModel, YamlConfigViewModel.Factory>(
-            creationCallback = { it.create(project, session) }
+            creationCallback = { it.create(project, session, layer) }
         )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

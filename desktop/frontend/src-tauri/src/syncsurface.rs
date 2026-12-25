@@ -303,6 +303,25 @@ mod tests {
         );
     }
 
+    // Settings › Backup & transfer names these as left out (src/configExport.ts).
+    #[test]
+    fn export_leaves_out_what_the_page_says_it_does() {
+        let export: Vec<&str> = export_top_level_files()
+            .chain(export_global_dirs())
+            .collect();
+        for kept in [
+            "notes",
+            "todos.json",
+            "memory",
+            "composer-actions.json",
+            "groups.json",
+            "claude-accounts",
+            "codex-accounts",
+        ] {
+            assert!(!export.contains(&kept), "{kept}");
+        }
+    }
+
     #[test]
     fn terminals_is_export_only_and_settings_is_sync_only() {
         // The two files that gave the surfaces their asymmetry stay put.

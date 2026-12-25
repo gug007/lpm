@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useOutsideClick } from "../../hooks/useOutsideClick";
+import { useButtonMenu } from "../../hooks/useButtonMenu";
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon, TrashIcon } from "../icons";
 import { QuestionSettings } from "./ActionQuestionSettings";
 import {
@@ -304,13 +304,13 @@ function TypeMenu({
   value: InputType;
   onChange: (type: InputType) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutsideClick<HTMLDivElement>(() => setOpen(false), open);
+  const { open, setOpen, menuRef, buttonRef } = useButtonMenu();
   const current = TYPE_OPTIONS.find((option) => option.value === value);
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={menuRef} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Answer type"

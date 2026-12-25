@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.historyCreateFolder
 import cx.lpm.mobile.core.data.client.historyDelete
 import cx.lpm.mobile.core.data.client.historyDeleteFolder
+import cx.lpm.mobile.core.data.client.historyRestore
 import cx.lpm.mobile.core.data.client.historySaveDraft
 import cx.lpm.mobile.core.data.client.historySetFolder
 import cx.lpm.mobile.core.data.client.historyToggleFavorite
@@ -19,40 +20,43 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.JsonObject
 
 data class HistoryState(
     val items: List<HistoryItem> = emptyList(),
     val hasMore: Boolean = false,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val folders: List<HistoryFolder> = emptyList()
+    val folders: List<HistoryFolder> = emptyList(),
+    /** What a search that found nothing in its project matches in every one. */
+    val elsewhere: HistoryElsewhere? = null,
+    val notice: HistoryNotice? = null
 )
 
 /**
  * The message-history screen's data (paged `historyQuery`). A reply carries no echo
  * of its parameters, so each request queues a generation saying whether its reply
- * replaces (first page) or appends (next page); replies come back in request
- * order, and only the newest generation's may change the list.
+ * replaces (first page), appends (next page) or counts matches in the other projects;
+ * replies come back in request order, and only the newest generation's may change the
+ * list.
  */
 class HistoryStore(private val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(HistoryState())
     val state: StateFlow<HistoryState> = mutable.asStateFlow()
 
-    private data class Query(
-        val project: String? = null,
-        val search: String? = null,
-        val favoritesOnly: Boolean = false,
-        val folder: String? = null
-    )
+    private enum class Page { First, Next, Elsewhere }
 
-    private data class Pending(val generation: Int, val paging: Boolean)
+    private data class Pending(val generation: Int, val page: Page)
 
-    private var query = Query()
+    private var query = HistoryQuery()
     private var generation = 0
     private val pending = ArrayDeque<Pending>()
 
     // Whether the screen is open, so a reconnect re-issues its query.
     private var active = false
+
+    // The list moved on from the one a message came back to: it's asked for again.
+    private var reloads = false
 
     private val client: LpmClient? get() = session.client
 
@@ -63,6 +67,8 @@ class HistoryStore(private val session: MacSession) : SessionStore {
             if (error == null) updateItem(id) { it.copy(favorite = favorite) }
         }
         client.onHistoryMutated = { _, _ -> this.client?.requestHistoryFolders() }
+        client.onHistoryDeleted = ::deleted
+        client.onHistoryRestored = ::restored
         client.onHistoryFolders = { folders -> mutable.update { it.copy(folders = folders) } }
         client.onHistoryCreateFolder = { folder, _ ->
             if (folder != null) {
@@ -76,7 +82,8 @@ class HistoryStore(private val session: MacSession) : SessionStore {
 
     override fun reset() {
         mutable.value = HistoryState()
-        query = Query()
+        query = HistoryQuery()
+        reloads = false
         generation = 0
         pending.clear()
         active = false
@@ -87,18 +94,39 @@ class HistoryStore(private val session: MacSession) : SessionStore {
         pending.clear()
         mutable.update { it.copy(loadingMore = false) }
         if (active) {
-            loadFirst(query.project, query.search, query.favoritesOnly, query.folder)
+            reload()
         } else {
             mutable.update { it.copy(loading = false) }
         }
     }
 
-    fun loadFirst(project: String?, search: String?, favoritesOnly: Boolean, folder: String?) {
+    fun loadFirst(
+        project: String?,
+        search: String?,
+        favoritesOnly: Boolean,
+        folder: String?,
+        draftsOnly: Boolean = false
+    ) {
+        query = HistoryQuery(project, search, favoritesOnly, folder, draftsOnly)
+        reload()
+    }
+
+    private fun reload() {
         active = true
-        mutable.update { it.copy(loading = true, loadingMore = false) }
-        query = Query(project, search, favoritesOnly, folder)
-        pending.addLast(Pending(++generation, paging = false))
-        client?.requestHistoryQuery(project, search, favoritesOnly, folder, before = null)
+        mutable.update { it.copy(loading = true, loadingMore = false, elsewhere = null) }
+        generation += 1
+        ask(Page.First, query)
+    }
+
+    private fun ask(page: Page, query: HistoryQuery, after: HistoryItem? = null) {
+        pending.addLast(Pending(generation, page))
+        client?.requestHistoryQuery(
+            query.project,
+            query.search,
+            query.favoritesOnly,
+            query.folder,
+            after?.let { HistoryCursor(it.at, it.seq, it.machine) }
+        )
     }
 
     fun loadMore() {
@@ -106,29 +134,49 @@ class HistoryStore(private val session: MacSession) : SessionStore {
         val last = s.items.lastOrNull() ?: return
         if (!s.hasMore || s.loading || s.loadingMore) return
         mutable.update { it.copy(loadingMore = true) }
-        pending.addLast(Pending(++generation, paging = true))
-        client?.requestHistoryQuery(
-            query.project,
-            query.search,
-            query.favoritesOnly,
-            query.folder,
-            HistoryCursor(last.at, last.seq, last.machine)
-        )
+        generation += 1
+        ask(Page.Next, query, after = last)
+    }
+
+    /**
+     * The project has nothing the search matches: the same search runs in every project,
+     * for the count its way there shows.
+     */
+    private fun searchElsewhere(after: HistoryItem? = null) {
+        val s = state.value
+        if (query.project == null || query.search.isNullOrEmpty() || s.elsewhere != null) return
+        if (s.hasMore || query.shown(s.items).isNotEmpty()) return
+        ask(Page.Elsewhere, query.copy(project = null), after)
+    }
+
+    private fun countElsewhere(items: List<HistoryItem>, hasMore: Boolean) {
+        val count = query.shown(items).size
+        val last = items.lastOrNull()
+        if (count == 0 && hasMore && last != null) return searchElsewhere(after = last)
+        val found = HistoryElsewhere(query.search.orEmpty(), count, hasMore)
+        mutable.update { it.copy(elsewhere = found) }
     }
 
     /** The screen closed: its query is no longer live, and a straggler reply can't spin it. */
     fun screenDidClose() {
         active = false
         pending.clear()
-        mutable.update { it.copy(loading = false, loadingMore = false) }
+        mutable.update { it.copy(loading = false, loadingMore = false, notice = null) }
     }
 
     fun loadFolders() {
         client?.requestHistoryFolders()
     }
 
-    fun saveDraft(message: String, project: String?, id: String?, label: String?) {
-        client?.historySaveDraft(message, project, id, label, images = null)
+    /** [draft] is the saved draft the prompt was opened from, updated instead of saved twice. */
+    fun saveDraft(
+        message: String,
+        project: String?,
+        id: String?,
+        label: String?,
+        draft: String? = null
+    ) {
+        client?.historySaveDraft(message, project, id, label, images = null, draft = draft)
     }
 
     fun toggleFavorite(id: String) {
@@ -149,6 +197,50 @@ class HistoryStore(private val session: MacSession) : SessionStore {
         removeItem(id)
         client?.historyDelete(id)
     }
+
+    /** [message] is null where there's nothing to put back: an older Mac's answer too. */
+    private fun deleted(message: JsonObject?, error: String?) {
+        client?.requestHistoryFolders()
+        if (!active) return
+        if (error != null) {
+            mutable.update { it.copy(notice = HistoryNotice.DeleteFailed(error)) }
+            return reload()
+        }
+        val s = state.value
+        if (!s.loading && !s.loadingMore) searchElsewhere()
+        val gone = DeletedMessage(message ?: return, query)
+        mutable.update { s ->
+            val before = (s.notice as? HistoryNotice.Deleted)?.messages.orEmpty()
+            s.copy(notice = HistoryNotice.Deleted(before + gone))
+        }
+    }
+
+    fun undoDelete() {
+        val gone = (state.value.notice as? HistoryNotice.Deleted)?.messages ?: return
+        dismissNotice()
+        for (deleted in gone) {
+            val s = state.value
+            if (deleted.query != query || s.loading || s.loadingMore) {
+                reloads = true
+            } else {
+                val item = HistoryItem.parse(deleted.message)
+                mutable.update { it.copy(items = putBack(it.items, item, it.hasMore)) }
+            }
+            client?.historyRestore(deleted.message)
+        }
+    }
+
+    private fun restored(error: String?) {
+        client?.requestHistoryFolders()
+        if (!active) return
+        if (error != null) {
+            mutable.update { it.copy(notice = HistoryNotice.RestoreFailed(error)) }
+        }
+        if (error != null || reloads) reload()
+        reloads = false
+    }
+
+    fun dismissNotice() = mutable.update { it.copy(notice = null) }
 
     fun setFolder(id: String, folder: String?) {
         if (state.value.items.any { it.id == id }) {
@@ -177,14 +269,16 @@ class HistoryStore(private val session: MacSession) : SessionStore {
         // A superseded filter's reply is dropped; the newest one, after it in order,
         // clears the loading flags.
         if (request.generation != generation) return
+        if (request.page == Page.Elsewhere) return countElsewhere(items, hasMore)
         mutable.update {
             it.copy(
-                items = if (request.paging) it.items + items else items,
+                items = if (request.page == Page.Next) it.items + items else items,
                 hasMore = hasMore,
                 loading = false,
                 loadingMore = false
             )
         }
+        searchElsewhere()
     }
 
     private fun updateItem(id: String, change: (HistoryItem) -> HistoryItem) = mutable.update { s ->

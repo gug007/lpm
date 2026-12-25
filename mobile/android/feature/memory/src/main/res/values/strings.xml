@@ -18,8 +18,23 @@
     <string name="memory_skill_hint">or ask an agent to run</string>
     <string name="memory_skill_command">%1$s &lt;name&gt;</string>
     <string name="memory_skill_copy">Copy command</string>
+    <string name="memory_search">Search titles and goals</string>
+    <string name="memory_search_text">Search titles, goals and text</string>
+    <string name="memory_search_failed">Search failed</string>
+    <string name="memory_search_none">No results</string>
+    <string name="memory_search_none_description">No session matches “%1$s”.</string>
     <string name="memory_delete_title">Delete session?</string>
     <string name="memory_delete_message">“%1$s” will be gone for good — agents won\'t be able to pick this work up again.</string>
+    <string name="memory_shared_one">%1$s shares this memory, so it goes from there too.</string>
+    <string name="memory_shared_two">%1$s and %2$s share this memory, so it goes from them too.</string>
+    <plurals name="memory_shared_original_and_copies">
+        <item quantity="one">%1$s and its %2$d other copy share this memory, so it goes from them too.</item>
+        <item quantity="other">%1$s and its %2$d other copies share this memory, so it goes from them too.</item>
+    </plurals>
+    <plurals name="memory_shared_copies">
+        <item quantity="one">%1$s\'s %2$d copy shares this memory, so it goes from it too.</item>
+        <item quantity="other">%1$s\'s %2$d copies share this memory, so it goes from them too.</item>
+    </plurals>
     <string name="memory_delete_failed">Couldn\'t delete session</string>
 
     <!-- MemorySessionView -->
@@ -55,6 +70,4 @@
     <string name="memory_picker_empty">Nothing saved yet</string>
     <string name="memory_picker_empty_description">Sessions you save show up here.</string>
     <string name="memory_picker_delete_message">%1$s will be gone for good — agents won\'t be able to pick this work up again.</string>
-    <string name="memory_picker_no_results">No Results for “%1$s”</string>
-    <string name="memory_picker_no_results_description">Check the spelling or try a new search.</string>
 </resources>

@@ -20,7 +20,14 @@ struct ConversationPartView: View {
     private let foldedLines: Int
     private let tail: Bool
 
-    init(part: ConversationPart, ext: String = "", fold: Int = 24, tail: Bool = false,
+    static let fold = 24
+
+    /// How many lines of `part` it leaves out until they're asked for.
+    static func foldedAway(_ part: ConversationPart) -> Int {
+        part.style == .markdown ? 0 : max(0, part.text.components(separatedBy: "\n").count - fold)
+    }
+
+    init(part: ConversationPart, ext: String = "", fold: Int = Self.fold, tail: Bool = false,
          file: ConversationDiffFile? = nil, onOpenPath: @escaping (String) -> Void = { _ in }) {
         self.part = part
         self.ext = ext

@@ -17,10 +17,12 @@ import { ActionContextMenu } from "./project-detail/ActionContextMenu";
 import { ActionRunAfterItems } from "./project-detail/ActionRunAfterItems";
 import { canRunAfter } from "../runAfter/options";
 import { Header } from "./project-detail/Header";
+import { headerSlack } from "./project-detail/headerSlack";
 import { HeaderActions } from "./project-detail/HeaderActions";
 import { Modals } from "./project-detail/Modals";
 import { ProfileContextMenu } from "./project-detail/ProfileContextMenu";
 import { ProfileForm } from "./project-detail/ProfileForm";
+import { DeleteServiceDialog } from "./project-detail/DeleteServiceDialog";
 import { ServiceContextMenu } from "./project-detail/ServiceContextMenu";
 import { ServiceForm } from "./project-detail/ServiceForm";
 import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
@@ -35,7 +37,7 @@ import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { deleteAction } from "../actionConfig";
 import { nextActionPosition } from "../actionsLayoutModel";
 import { deleteProfile } from "../profileConfig";
-import { deleteService } from "../serviceConfig";
+import { removeService } from "../serviceRemoval";
 import { createZoneAround } from "../zoneActions";
 import { EMPTY_SERVICES } from "./project-detail/constants";
 import { useActionsByDisplay } from "../hooks/useActionsByDisplay";
@@ -77,6 +79,7 @@ import { loadLevelMap, levelOf as levelOfMap, type LevelMap } from "../actionLev
 import { type StructuralOp, structuralSubject } from "../actionsGesture";
 import { resolveRunnableAction } from "../actionTree";
 import { actionFromConfig } from "../queuedAction";
+import { unusedPrompt } from "../unusedPrompt";
 import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import {
   type ActionInfo,
@@ -84,11 +87,11 @@ import {
   type ProfileInfo,
   type ProjectInfo,
   type ServiceInfo,
-  type ZoneDisplay,
   type ZoneInfo,
 } from "../types";
 import { projectStartProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
+import { RepoConfigErrorBar } from "./project-detail/RepoConfigErrorBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
 import { RepoSetupBar } from "./project-detail/RepoSetupBar";
 import { NoServicesBar } from "./project-detail/NoServicesBar";
@@ -144,7 +147,8 @@ export function ProjectDetail({
   const { state: peerState } = usePeerState();
   const follow = follows.get(project.name);
   // The row a new action starts in; null while the create form is closed.
-  const [newActionRow, setNewActionRow] = useState<ZoneDisplay | null>(null);
+  // Where the form's new button starts out: "header", "footer" or a zone's list key.
+  const [newActionAt, setNewActionAt] = useState<string | null>(null);
   const [editingAction, setEditingAction] = useState<ActionInfo | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [actionMenu, setActionMenu] = useState<{ x: number; y: number; action: ActionInfo } | null>(null);
@@ -168,7 +172,7 @@ export function ProjectDetail({
   const serviceEditor = useEntityEditor<ServiceInfo>({
     projectName: project.name,
     entityLabel: "service",
-    deleteFn: deleteService,
+    deleteFn: removeService,
     onChanged: onRefresh,
   });
   const profileEditor = useEntityEditor<ProfileInfo>({
@@ -179,6 +183,8 @@ export function ProjectDetail({
   });
   const placeholder = placeholderService(project.allServices);
   const [configDraft, setConfigDraft] = useState<string>();
+  // How the config page was opened from the broken .lpm.yml's bar.
+  const [repoFix, setRepoFix] = useState<"line" | "fix">();
 
   const [terminalCount, setTerminalCount] = useState(() => {
     const saved = getProjectTerminals(project.name);
@@ -235,7 +241,7 @@ export function ProjectDetail({
   const { runningAction, handleRunAction, modals: actionModals } = projectActions;
   const runFromPage = usePageRunner(project.actions, handleRunAction);
 
-  const actionWizardOpen = newActionRow !== null || editingAction !== null;
+  const actionWizardOpen = newActionAt !== null || editingAction !== null;
   const runFromShortcut = useShortcutRun(project.name, handleRunAction);
   useActionShortcuts(
     project.actions,
@@ -273,7 +279,12 @@ export function ProjectDetail({
           .then((tab) =>
             report?.(
               tab
-                ? { tab, cmd: task.command, prompted: !!prompt?.length }
+                ? {
+                    tab,
+                    cmd: task.command,
+                    prompted: !!prompt?.length,
+                    warning: unusedPrompt(task, { cmd: task.command, type: "terminal" }),
+                  }
                 : { error: `couldn't open a terminal in ${project.name}` },
             ),
           );
@@ -317,7 +328,7 @@ export function ProjectDetail({
               prompt: spawnPrompt(task, action.cmd),
               launchModel: task.launchModel,
               fixedAccount: task.fixedAccount,
-              onTab: report,
+              onTab: report && ((opened) => report({ ...opened, warning: unusedPrompt(task, action) })),
             });
             return;
           }
@@ -354,14 +365,16 @@ export function ProjectDetail({
       if (!background) switchDetailView("terminal");
       if (action) {
         const found = resolveRunnableAction(project.actions ?? [], action);
-        if (found)
+        if (found) {
           handleRunAction(found, {
             inputValues: inputValues ?? {},
             skipPrompts: confirmed ?? false,
             background,
             prompt: tab?.prompt,
           });
-        else
+          const unused = unusedPrompt({ prompt: tab?.prompt }, found);
+          if (unused) toast(unused);
+        } else
           toast.error(
             `Couldn't run "${action}" in ${shownName(project.name)} — no matching action.`,
           );
@@ -494,6 +507,7 @@ export function ProjectDetail({
   const displayName = projectDisplayName(project, parentProject);
   const projectPeerSlug = peerSlugOf(project.root);
   const machineName = projectPeerSlug ? peerAlias(peerState.peers, projectPeerSlug) : undefined;
+  const machinePeer = projectPeerSlug ? peerState.peers.find((p) => p.slug === projectPeerSlug) : undefined;
 
   const reorderActions = useAppStore((s) => s.reorderActions);
   const previewReorderActions = useAppStore((s) => s.previewReorderActions);
@@ -698,6 +712,10 @@ export function ProjectDetail({
     actionsModel.nextHeaderPosition,
     actionsModel.nextFooterPosition,
   );
+  useEffect(() => {
+    if (detailView !== "config") setRepoFix(undefined);
+  }, [detailView]);
+
   const showEmptyState = !project.running && detailView === "terminal" && terminalCount === 0;
   useEffect(() => {
     if (!showEmptyState) setNewTabAsked(false);
@@ -735,6 +753,7 @@ export function ProjectDetail({
       project.allServices.length,
     ],
     actionsDragging,
+    (row) => headerSlack(row, !!machineName),
   );
 
   const handleActionContextMenu = useCallback((e: MouseEvent, action: ActionInfo) => {
@@ -817,7 +836,7 @@ export function ProjectDetail({
       onRun={handleRunAction}
       onContextMenu={handleActionContextMenu}
       onZoneContextMenu={handleZoneContextMenu}
-      onAddAction={() => setNewActionRow("header")}
+      onAddAction={() => setNewActionAt("header")}
     />
   );
 
@@ -907,6 +926,8 @@ export function ProjectDetail({
           <Header
             projectName={displayName}
             machineName={machineName}
+            machinePeer={machinePeer}
+            sshHost={project.isRemote ? (project.sshHost ?? "") : undefined}
             wslDistro={isWindows ? wslDistroOf(project.root) : null}
             badges={
               <ProjectGalleryChip
@@ -933,11 +954,21 @@ export function ProjectDetail({
             <SyncedBar follow={follow} macName={peerAlias(peerState.peers, follow.slug)} />
           )}
 
+          {project.repoConfigError && detailView !== "config" && (
+            <RepoConfigErrorBar
+              problem={project.repoConfigError}
+              onOpen={(how) => {
+                setRepoFix(how);
+                switchDetailView("config");
+              }}
+            />
+          )}
+
           {project.heldCommands?.length ? (
             <HeldCommandsBar projectName={project.name} commands={project.heldCommands} />
           ) : null}
 
-          {project.isRemote ? noServicesBar : (
+          {project.repoConfigError ? null : project.isRemote ? noServicesBar : (
             <RepoSetupBar projectName={project.name} services={project.allServices} otherwise={noServicesBar} />
           )}
 
@@ -995,6 +1026,9 @@ export function ProjectDetail({
                 onSaved={onRefresh}
                 back={subpageBack}
                 isRemote={project.isRemote}
+                repoError={project.repoConfigError?.error}
+                startWith={repoFix}
+                startOn={repoFix ? "repo" : "user"}
                 draft={configDraft}
                 onDraftTaken={() => setConfigDraft(undefined)}
               />
@@ -1028,10 +1062,10 @@ export function ProjectDetail({
             projectRoot={project.root}
             isRemote={project.isRemote}
             zones={project.zones ?? []}
-            initialDisplay={newActionRow ?? "header"}
+            initialDisplay={newActionAt ?? "header"}
             editing={editingAction}
             onClose={() => {
-              setNewActionRow(null);
+              setNewActionAt(null);
               setEditingAction(null);
             }}
             onSaved={() => onRefresh()}
@@ -1095,6 +1129,7 @@ export function ProjectDetail({
             layout={actionsLayout}
             menu={zoneMenu}
             onClose={() => setZoneMenu(null)}
+            onNewAction={setNewActionAt}
           />
 
           <RowMenus
@@ -1102,7 +1137,7 @@ export function ProjectDetail({
             snapshot={actionsSnapshot}
             menu={rowMenu.menu}
             onClose={rowMenu.close}
-            onNewAction={setNewActionRow}
+            onNewAction={setNewActionAt}
           />
 
           <ConfirmDialog
@@ -1151,21 +1186,10 @@ export function ProjectDetail({
             />
           )}
 
-          <ConfirmDialog
-            open={serviceEditor.toDelete !== null}
-            title="Delete service?"
-            body={
-              <>
-                Remove{" "}
-                <span className="font-medium text-[var(--text-primary)]">
-                  {serviceEditor.toDelete?.name}
-                </span>{" "}
-                from this project's config. Any profile that referenced it will be updated.
-              </>
-            }
-            confirmLabel="Delete"
-            variant="destructive"
-            disabled={serviceEditor.deleting}
+          <DeleteServiceDialog
+            project={project}
+            service={serviceEditor.toDelete}
+            deleting={serviceEditor.deleting}
             onCancel={serviceEditor.cancelDelete}
             onConfirm={serviceEditor.confirmDelete}
           />

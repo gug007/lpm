@@ -8,6 +8,7 @@ import { AI_CLI_OPTIONS, type AICLI } from "../../types";
 import { projectLayer, queueWrite } from "../../yamlQueue";
 import { AIGenerateModal } from "../AIGenerateModal";
 import { BarButton } from "../BarButton";
+import { ProjectBar } from "../ProjectBar";
 
 const AGENT_NAMES: Record<AICLI, string> = {
   claude: "Claude",
@@ -78,7 +79,7 @@ export function NoServicesBar({ projectName, placeholder, onAddService, onEditDr
   };
 
   return (
-    <div className="mt-1 flex items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)]/40 px-3 py-1.5 text-[12px]">
+    <ProjectBar>
       <SearchX size={13} className="shrink-0 text-[var(--text-muted)]" />
       <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
         <span className="font-medium text-[var(--text-primary)]">No services found.</span> lpm looks for them in
@@ -110,6 +111,6 @@ export function NoServicesBar({ projectName, placeholder, onAddService, onEditDr
           onApply={(yaml, save) => void apply(yaml, save)}
         />
       )}
-    </div>
+    </ProjectBar>
   );
 }

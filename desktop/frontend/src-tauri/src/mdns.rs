@@ -161,8 +161,9 @@ static BROWSE_GEN: AtomicU64 = AtomicU64::new(0);
 /// full current list on every add/remove. Any prior browse is retired first (a
 /// `stop_browse` on the daemon wakes its thread with `SearchStopped`), so a second
 /// call re-seeds cleanly. Non-blocking: the receiver loop runs on a dedicated
-/// thread; the daemon's browse channel is a flume receiver.
-pub fn start_browse(on_change: impl Fn(Vec<DiscoveredPeer>) + Send + 'static) {
+/// thread; the daemon's browse channel is a flume receiver. False when this
+/// computer won't let lpm listen for others at all.
+pub fn start_browse(on_change: impl Fn(Vec<DiscoveredPeer>) + Send + 'static) -> bool {
     let generation = BROWSE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     // Retire a prior browse before registering the new one. FIFO on the daemon
     // queue means the stop notifies the old listener first, then this browse
@@ -173,7 +174,7 @@ pub fn start_browse(on_change: impl Fn(Vec<DiscoveredPeer>) + Send + 'static) {
     })
     .flatten();
     let Some(receiver) = receiver else {
-        return;
+        return false;
     };
     std::thread::spawn(move || {
         let mut found: HashMap<String, DiscoveredPeer> = HashMap::new();
@@ -202,6 +203,7 @@ pub fn start_browse(on_change: impl Fn(Vec<DiscoveredPeer>) + Send + 'static) {
             }
         }
     });
+    true
 }
 
 /// Stop browsing. Only enqueues a stop command (which wakes the receiver thread

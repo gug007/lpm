@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSuggestions,
+  commandsInUse,
   detectPackageManager,
   filterStaticTemplates,
   parseJustfileRecipes,
   parseMakefileTargets,
   parsePackageJsonScripts,
+  pickSuggestions,
+  suggestionCandidates,
   type ActionTemplate,
   type LockPresence,
   type SuggestionSources,
 } from "./projectSuggestions";
+import type { ActionInfo } from "../../types";
+
+const buildSuggestions = (sources: SuggestionSources) => pickSuggestions(suggestionCandidates(sources));
 
 const noLocks: LockPresence = {
   bun: false,
@@ -685,5 +690,43 @@ describe("ecosystem suggestions", () => {
     );
     expect(suggestions).toHaveLength(9);
     expect(suggestions[0].cmd).toBe("claude");
+  });
+});
+
+describe("suggestions already added", () => {
+  const candidates = suggestionCandidates({
+    scripts: ["dev", "test", ...Array.from({ length: 10 }, (_, i) => `task${i}`)],
+    makeTargets: [],
+    justRecipes: [],
+    hasCompose: false,
+    hasClaude: true,
+    hasCodex: false,
+    hasGemini: false,
+    hasOpencode: false,
+    hasCargo: false,
+    hasGoMod: false,
+    hasPyproject: false,
+    hasUvLock: false,
+    locks: noLocks,
+  });
+  const action = (cmd: string, over: Partial<ActionInfo> = {}) => ({ name: cmd, label: cmd, cmd, ...over }) as ActionInfo;
+
+  it("leaves out what a button, or a menu's item, already runs, and offers the next ones", () => {
+    const used = commandsInUse([
+      action(" npm run dev "),
+      action("", { name: "menu", children: [action("npm run test")] }),
+      action("claude"),
+    ]);
+    const offered = pickSuggestions(candidates, used).map((s) => s.cmd);
+    expect(offered).toEqual(Array.from({ length: 9 }, (_, i) => `npm run task${i}`));
+  });
+
+  it("still offers a command that only runs in another folder", () => {
+    const used = commandsInUse([action("npm run dev", { cwd: "./web" }), action("npm run test", { cwd: "." })]);
+    expect([...used]).toEqual(["npm run test"]);
+  });
+
+  it("offers nothing once everything is added", () => {
+    expect(pickSuggestions(candidates, commandsInUse(candidates.map((c) => action(c.cmd))))).toEqual([]);
   });
 });

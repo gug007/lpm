@@ -3,17 +3,20 @@ name: 35-usage-row-detail
 tags: [demo, usage]
 ---
 - runFlow: subflows/enter-demo.yaml
-# The account in use and the one near its limit show; the others are folded.
+# The account in use shows with the ones at their limit or near it, Personal's 5-hour one
+# in place of its weekly one; the others are folded.
 - scrollUntilVisible:
-    element: "5 more accounts"
+    element: "4 more accounts"
     direction: DOWN
+    timeout: 60000
 # The list's last row: the rest of the way, so the bottom bar isn't over it.
 - scroll
 - assertVisible: "Claude, in use"
 - assertVisible: "Codex, in use"
+- assertVisible: "Personal"
 - assertNotVisible: "Work, pool"
 - takeScreenshot: 0-folded
-- tapOn: "5 more accounts"
+- tapOn: "4 more accounts"
 # A usage row reads out its account and tag ("Work, pool"); tapping it opens
 # both of its windows, which the desktop shows on hover. The row comes to the
 # middle first: just scrolled into view at the foot, Android doesn't open it.
@@ -66,5 +69,5 @@ tags: [demo, usage]
 - tapOn: "Show fewer"
 - waitForAnimationToEnd:
     timeout: 3000
-- assertVisible: "5 more accounts"
+- assertVisible: "4 more accounts"
 - assertNotVisible: "Work, pool"

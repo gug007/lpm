@@ -60,6 +60,8 @@ export interface MergeStatus {
   now: boolean;
   /** Can merge as it stands past the base branch's rules ("Bypass requirements"). */
   bypass: boolean;
+  /** Only held back for being behind its base, which lpm can bring into it. */
+  behind?: true;
 }
 
 const MERGES_AS_IS = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
@@ -84,8 +86,11 @@ export function mergeStatus(info: PullRequestMergeInfo): MergeStatus {
   if (MERGES_AS_IS.has(merge.state)) return { kind: "ready", ...none, now: true };
   const bypassHint = bypass ? " You can bypass them from the arrow beside the merge button." : "";
   switch (merge.state) {
-    case "BEHIND":
-      return { kind: "blocked", note: `This branch is behind ${base}. Update it before merging.`, ...none, bypass };
+    case "BEHIND": {
+      const note = `This branch is behind ${base}.`;
+      if (info.host === "gitlab") return { kind: "blocked", note: `${note} Update it before merging.`, ...none, bypass };
+      return { kind: "blocked", note, ...none, bypass, behind: true };
+    }
     case "BLOCKED":
       if (merge.review === "CHANGES_REQUESTED" || merge.review === "REVIEW_REQUIRED") {
         return { kind: "blocked", ...none, bypass };

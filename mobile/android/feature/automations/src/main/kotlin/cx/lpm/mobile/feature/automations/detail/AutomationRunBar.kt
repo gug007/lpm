@@ -35,7 +35,10 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.canRunNow
+import cx.lpm.mobile.core.model.openTargets
 import cx.lpm.mobile.feature.automations.R as AutomationsR
+import cx.lpm.mobile.feature.automations.format.AutomationStopChoice
 
 /**
  * The page's one action — stop the run, start one, or turn the job back on — pinned
@@ -46,12 +49,15 @@ fun AutomationRunBar(
     job: AutomationJob,
     pending: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** What Stop reaches while it runs; null from an older Mac. */
+    stop: AutomationStopChoice? = null,
+    label: (String) -> String = { it }
 ) {
     val colors = LpmTheme.colors
-    // A question waiting for its answer holds the next run back.
-    val waiting = job.held && !job.running && job.enabled
-    val enabled = !pending && !(job.enabled && !job.valid) && !waiting
+    val waiting = !job.running && job.enabled && !job.canRunNow
+    val enabled =
+        !pending && stop?.disabled != true && !(job.enabled && !job.valid) && !waiting
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val container = when {
@@ -105,7 +111,7 @@ fun AutomationRunBar(
                 )
             }
             Text(
-                text = runTitle(job),
+                text = stop?.label ?: runTitle(job, label),
                 style = LpmTheme.typography.body.copy(fontWeight = FontWeight.SemiBold),
                 color = content
             )
@@ -114,7 +120,7 @@ fun AutomationRunBar(
 }
 
 @Composable
-private fun runTitle(job: AutomationJob): String = when {
+private fun runTitle(job: AutomationJob, label: (String) -> String): String = when {
     job.running && job.runningCount > 1 ->
         pluralStringResource(AutomationsR.plurals.run_stop_many, job.runningCount, job.runningCount)
 
@@ -122,8 +128,15 @@ private fun runTitle(job: AutomationJob): String = when {
 
     !job.enabled -> stringResource(AutomationsR.string.run_turn_on)
 
-    job.runsIn.size > 1 ->
-        pluralStringResource(AutomationsR.plurals.run_in_projects, job.runsIn.size, job.runsIn.size)
+    job.runsIn.size > 1 -> {
+        val open = job.openTargets
+        val n = open.size.takeIf { it > 0 } ?: job.runsIn.size
+        if (open.size == 1) {
+            stringResource(AutomationsR.string.run_in_one, label(open[0]))
+        } else {
+            pluralStringResource(AutomationsR.plurals.run_in_projects, n, n)
+        }
+    }
 
     else -> stringResource(AutomationsR.string.run_now)
 }

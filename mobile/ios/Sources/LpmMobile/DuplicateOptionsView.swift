@@ -41,6 +41,9 @@ struct DuplicateOptions {
 struct DuplicateOptionsView: View {
     let project: Project
     let onConfirm: (DuplicateOptions) -> Void
+    /// Opened from a composer's "Run in duplicates", whose terminal runs the prompt too.
+    private let run: DuplicateRun?
+    private var runsHere: Bool { run != nil }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -48,46 +51,40 @@ struct DuplicateOptionsView: View {
     @State private var scripts = CopyScriptsDraft()
 
     init(project: Project, defaults: DuplicateOptions,
-         seedPrompt: String? = nil, seedCount: Int? = nil,
+         run: DuplicateRun? = nil, again: DuplicateOptions? = nil,
          onConfirm: @escaping (DuplicateOptions) -> Void) {
         self.project = project
         self.onConfirm = onConfirm
+        self.run = run
         // count/label/run normally start fresh; the git toggles seed from the
         // desktop's persisted duplicate settings.
         var seed = DuplicateOptions()
         seed.excludeUncommitted = defaults.excludeUncommitted
         seed.reinstallDeps = defaults.reinstallDeps
         seed.pullLatest = defaults.pullLatest
-        // From the composer's "Run in N duplicates": pre-seed the composed prompt
-        // and copy count, and pick a run mode that carries the prompt into each copy
-        // (an action if the project has one, else a command the user fills in).
-        if let seedPrompt {
-            seed.prompt = seedPrompt
-            if let seedCount {
-                seed.count = max(1, min(50, seedCount))
-                seed.labels = Array(repeating: "", count: seed.count)
-                seed.abouts = Array(repeating: "", count: seed.count)
-            }
-            let actions = project.actions.flatMap { $0.runnableLeaves }.filter { $0.app == nil }
-            if let first = actions.first {
-                seed.runMode = .action
-                seed.actionName = first.name
-            } else {
-                seed.runMode = .command
-            }
+        // From the composer's "Run in N duplicates": the composed prompt and copy
+        // count, and the copies run what the composer's terminal does.
+        if let run {
+            seed.prompt = run.prompt
+            seed.count = max(1, min(50, run.copies))
+            seed.labels = Array(repeating: "", count: seed.count)
+            seed.abouts = Array(repeating: "", count: seed.count)
+            seed.match(run, in: project)
         }
-        _options = State(initialValue: seed)
+        _options = State(initialValue: again ?? seed)
     }
 
     private var single: Bool { options.count == 1 }
 
-    private var runnableActions: [Action] { project.actions.flatMap { $0.runnableLeaves }.filter { $0.app == nil } }
+    private var runnableActions: [Action] { project.copyActions }
 
     private var runModes: [RunMode] {
         runnableActions.isEmpty ? [.none, .command] : RunMode.allCases
     }
 
     private var confirmLabel: String {
+        // Not only on the copies, and short enough to leave the title whole.
+        if runsHere { return "Run" }
         if options.runMode != .none {
             return single ? "Run on the copy" : "Run on \(options.count) copies"
         }
@@ -97,6 +94,12 @@ struct DuplicateOptionsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let run {
+                    RunPromptSection(words: RunPromptWords(name: project.label, copies: options.count,
+                                                           copiesPrompted: options.promptsCopies(of: run, in: project),
+                                                           files: run.files.count),
+                                     prompt: $options.prompt)
+                }
                 copiesSection
                 if !single {
                     labelsSection
@@ -106,7 +109,7 @@ struct DuplicateOptionsView: View {
                 optionsSection
                 CopyScriptsSection(project: project, draft: $scripts)
             }
-            .navigationTitle("Duplicate \(project.label)")
+            .navigationTitle(runsHere ? "Run in duplicates" : "Duplicate \(project.label)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -186,6 +189,18 @@ struct DuplicateOptionsView: View {
         }
     }
 
+    /// The agent the copies start in place of what is picked.
+    private var standIn: String? {
+        guard let agent = run.flatMap({ options.standIn(for: $0, in: project) }) else { return nil }
+        return HandoffAgent.all.first { $0.cli == agent }?.name ?? agent
+    }
+
+    private var standInNote: String? {
+        guard let standIn else { return nil }
+        let action = options.runMode == .action ? runnableActions.first { $0.name == options.actionName } : nil
+        return "\(action?.label ?? "This command") can't take a prompt, so \(standIn) starts on \(single ? "the copy" : "each copy") instead. Requires the lpm app open on your Mac."
+    }
+
     private var runSection: some View {
         Section {
             Picker("Run", selection: $options.runMode) {
@@ -196,11 +211,7 @@ struct DuplicateOptionsView: View {
             .pickerStyle(.segmented)
 
             if options.runMode == .action {
-                Picker("Action", selection: $options.actionName) {
-                    ForEach(runnableActions) { a in
-                        Text(a.emoji.isEmpty ? a.label : "\(a.emoji) \(a.label)").tag(a.name)
-                    }
-                }
+                CopyActionRow(actions: runnableActions, picked: $options.actionName, starts: standIn)
             }
             if options.runMode == .command {
                 TextField("Command", text: $options.command, axis: .vertical)
@@ -208,7 +219,7 @@ struct DuplicateOptionsView: View {
                     .textInputAutocapitalization(.never)
                     .font(.system(.body, design: .monospaced))
             }
-            if options.runMode != .none {
+            if options.agentTakesPrompt(in: project), !runsHere {
                 TextField("Prompt for an AI agent (optional)", text: $options.prompt, axis: .vertical)
                     .lineLimit(1...4)
             }
@@ -216,7 +227,7 @@ struct DuplicateOptionsView: View {
             Text("Run on each copy")
         } footer: {
             if options.runMode != .none {
-                Text("Runs in each new copy's terminal once it's ready. The prompt is sent only if the command starts an AI agent. Requires the lpm app open on your Mac.")
+                Text(standInNote ?? "Runs in each new copy's terminal once it's ready. Requires the lpm app open on your Mac.")
             }
         }
     }

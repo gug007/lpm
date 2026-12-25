@@ -27,6 +27,15 @@ describe("announceJobResult", () => {
     );
   });
 
+  it("says why a run couldn't start", () => {
+    const detail = "Couldn't duplicate the project: No space left on device";
+    announceJobResult({ ...finished, result: "error", detail });
+    expect(shown.error).toHaveBeenCalledWith(
+      "Nightly tests",
+      expect.objectContaining({ description: "Hit a problem", quote: detail }),
+    );
+  });
+
   it("doesn't show a run whose checks failed as a success", () => {
     announceJobResult({ ...finished, checksFailed: true });
     expect(shown.success).not.toHaveBeenCalled();

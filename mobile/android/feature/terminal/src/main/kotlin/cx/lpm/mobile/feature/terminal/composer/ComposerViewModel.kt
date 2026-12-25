@@ -110,7 +110,12 @@ class ComposerViewModel @AssistedInject constructor(
     private val field = object : CommandField {
         override val text: String get() = currentText
 
-        override fun replace(text: String) = replaceText(text)
+        // A command's prompt in its place, or a picked one after what's typed.
+        override fun replace(text: String) {
+            val draft = store?.current?.activeTab?.draft
+            replaceText(text)
+            store?.tie(draft)
+        }
 
         override fun send(way: SendWay) {
             sendComposed(onSend = null, askReply(null), way)
@@ -150,8 +155,8 @@ class ComposerViewModel @AssistedInject constructor(
         prefill = ::replaceText,
         warn = { warning.value = it },
         settle = ::settleSent,
-        onSent = { body ->
-            noteSent(body)
+        onSent = { body, draft ->
+            noteSent(body, draft)
             historyPicks.dismiss()
             dictation.noteSent()
         }
@@ -526,23 +531,17 @@ class ComposerViewModel @AssistedInject constructor(
         way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend)
     ): Boolean {
-        if (!dispatch(
-                body,
-                onSend,
-                way,
-                reply,
-                todo = store?.current?.activeTab?.todo
-            )
-        ) {
+        val tab = store?.current?.activeTab
+        if (!dispatch(body, onSend, way, reply, todo = tab?.todo, draft = tab?.draft)) {
             return false
         }
         retireSent()
         return true
     }
 
-    /** The prompt went out, so it leaves the field. */
-    private fun retireSent() {
-        store?.afterSend()
+    /** The prompt went out, so it leaves the field, down to whatever [sent] left out. */
+    private fun retireSent(sent: SentDraft? = null) {
+        if (sent != null) settleSent(sent) else store?.afterSend()
         answers.turnOff()
         historyPicks.dismiss()
         dictation.noteSent()
@@ -555,7 +554,8 @@ class ComposerViewModel @AssistedInject constructor(
      * Sends a prompt, or has it wait on the Mac, or with [waits] on the phone; false when it
      * can't go. Every message sent now comes through here, and while the agent's question
      * waits it stays, as Enter in the terminal would pick the highlighted answer. [todo] is
-     * the to-do the prompt is, which runs once it's sent.
+     * the to-do the prompt is, which runs once it's sent, and [draft] the saved draft it was
+     * opened from, which that message then is.
      */
     private fun dispatch(
         body: String,
@@ -563,20 +563,23 @@ class ComposerViewModel @AssistedInject constructor(
         way: SendWay = SendWay.Now,
         reply: AskReply = askReply(onSend),
         waits: Boolean = true,
-        todo: String? = null
+        todo: String? = null,
+        draft: String? = null
     ): Boolean {
-        if (way != SendWay.WhenDone) chatCommand(body, onSend)?.let { return askChat(it, body) }
+        if (way != SendWay.WhenDone) {
+            chatCommand(body, onSend)?.let { return askChat(it, body, draft) }
+        }
         when {
-            way == SendWay.WhenDone -> queue.queue(body, todo)
+            way == SendWay.WhenDone -> queue.queue(body, todo, draft)
 
             reply != AskReply.Prompt -> {
                 warning.value = null
                 return askAnswer.hold()
             }
 
-            sendNow(body, onSend, stay = way == SendWay.Staying, todo) -> noteSent(body)
+            sendNow(body, onSend, stay = way == SendWay.Staying, todo) -> noteSent(body, draft)
 
-            waits && waiting.queueIfAway(body, todo) -> Unit
+            waits && waiting.queueIfAway(body, todo, draft) -> Unit
 
             else -> {
                 warning.value = R.string.composer_not_sent
@@ -613,7 +616,7 @@ class ComposerViewModel @AssistedInject constructor(
         ?.let { agentRow(it, target.termId, System.currentTimeMillis())?.state }
 
     /** The chat opens [command]; a rewind waits for a turn under way to end. */
-    private fun askChat(command: ChatCommand, body: String): Boolean {
+    private fun askChat(command: ChatCommand, body: String, draft: String?): Boolean {
         val state = agentState()
         if (command == ChatCommand.Rewind &&
             (state == AgentState.Working || state == AgentState.NeedsYou)
@@ -622,7 +625,7 @@ class ComposerViewModel @AssistedInject constructor(
             return false
         }
         chatCommands?.ask(command, target.termId)
-        noteSent(body)
+        noteSent(body, draft)
         return true
     }
 
@@ -637,9 +640,9 @@ class ComposerViewModel @AssistedInject constructor(
     }
 
     /** What a prompt that went out leaves behind: history and Most used. */
-    private fun noteSent(body: String) {
+    private fun noteSent(body: String, draft: String?) {
         if (body.isNotBlank()) {
-            terminals?.recordHistory(target.project, target.termId, target.label, body)
+            terminals?.recordHistory(target.project, target.termId, target.label, body, draft)
         }
         noteSentCommand(body)
     }
@@ -649,18 +652,36 @@ class ComposerViewModel @AssistedInject constructor(
     fun retryWaiting(id: String) = waiting.retry(id)
 
     /** Text straight into the terminal, leaving the tab alone ("Send now"). */
-    fun sendRaw(text: String, onSend: ((String) -> Unit)? = null) {
-        if (text.isNotBlank()) dispatch(text, onSend, waits = false)
+    fun sendRaw(text: String, draft: String? = null, onSend: ((String) -> Unit)? = null) {
+        if (text.isNotBlank()) dispatch(text, onSend, waits = false, draft = draft)
     }
 
-    /** The duplicates' first copy: this terminal runs the prompt too, and it leaves the field once sent. */
-    fun sendFirstCopy(text: String) {
-        val todo = store?.current?.activeTab?.todo
-        if (text.isNotBlank() &&
-            dispatch(text, onSend = null, waits = false, todo = todo)
-        ) {
-            retireSent()
+    /** What "Run in duplicates" runs here and in the copies; null while a file is on its way. */
+    fun firstCopy(total: Int): FirstCopy? {
+        pushInput(input.text.toString())
+        val tab = store?.current?.activeTab ?: return null
+        if (tab.attachments.any { it.isPending }) {
+            warning.value = R.string.composer_still_uploading
+            return null
         }
+        val terminal = terminals?.state?.value.terminal(target)
+        return FirstCopy(tab, total - 1, terminal?.action.orEmpty(), terminal?.cli.orEmpty())
+    }
+
+    /**
+     * The first run of "Run in duplicates": this terminal gets the prompt too, [body] as
+     * edited in the sheet. What it wasn't sent stays in the field: all of it when the prompt
+     * is blank or can't go.
+     */
+    fun sendFirstCopy(first: FirstCopy, body: String) {
+        val tab = first.tab
+        if (body.isBlank() ||
+            !dispatch(body, onSend = null, waits = false, todo = tab.todo, draft = tab.draft)
+        ) {
+            return
+        }
+        retireSent(SentDraft.uploaded(tab))
+        if (tab.attachments.any { it.isFailed }) warning.value = R.string.composer_dropped_failures
     }
 
     /** Counts a sent message that runs one of the agent's commands; an lpm skill counts on expanding. */
@@ -678,7 +699,14 @@ class ComposerViewModel @AssistedInject constructor(
     fun saveDraft() {
         val text = currentText
         if (text.isBlank()) return
-        history?.saveDraft(text, target.project, target.termId, target.label)
+        pushInput(text)
+        history?.saveDraft(
+            text,
+            target.project,
+            target.termId,
+            target.label,
+            draft = store?.current?.activeTab?.draft
+        )
         warning.value = R.string.composer_saved_to_drafts
     }
 
@@ -748,6 +776,8 @@ class ComposerViewModel @AssistedInject constructor(
 
     fun sendQueuedNow(prompt: QueuedPrompt) = queue.sendNow(prompt)
 
+    fun resumeQueue(tabKey: String) = queue.resume(tabKey)
+
     fun dismissSlowLink() {
         session?.link?.markSlowHintShown()
     }
@@ -786,8 +816,11 @@ class ComposerViewModel @AssistedInject constructor(
         store?.appendText(contextBlock(pending.label, text), spaced = false)
     }
 
-    fun loadFromHistory(picked: String) {
+    /** In an empty field, the prompt is the saved draft [draft] it was opened from, if any. */
+    fun loadFromHistory(picked: String, draft: String? = null) {
+        val empty = currentText.isBlank()
         if (historyPicks.pick(picked, store?.current?.activeTab?.id)) warning.value = null
+        if (empty) store?.tie(draft)
     }
 
     fun restore(restore: ComposerRestore) = store?.restoreText(restore.text, restore.tab)
@@ -802,7 +835,12 @@ class ComposerViewModel @AssistedInject constructor(
 
     fun switchTab(index: Int) = store?.switchTab(index)
 
-    fun closeTab(index: Int) = store?.closeTab(index)
+    fun closeTab(index: Int) = store?.closePrompt(index)
+
+    /** Undo of a closed prompt. */
+    fun reopenPrompt() = store?.reopenPrompt()
+
+    fun forgetClosed() = store?.forgetClosed()
 
     fun addPicked(sources: List<PickedUri>) = store?.addPicked(sources)
 

@@ -6,6 +6,7 @@
 
 import { basename } from "../path";
 import { isImagePath } from "../composerValue";
+import { middleTruncate } from "../middleTruncate";
 import { ansiColors } from "./terminal-utils";
 import type { ComposerClipboardPayload } from "./composerClipboard";
 import {
@@ -42,11 +43,14 @@ const IMAGE_CHIP_BASE_CLASS =
 export const IMAGE_CHIP_CLASS = `select-none ${IMAGE_CHIP_BASE_CLASS}`;
 export const IMAGE_CHIP_THUMB_CLASS =
   "relative h-[18px] w-[18px] shrink-0 overflow-hidden rounded-md bg-[var(--bg-secondary)] ring-1 ring-inset ring-black/15";
-// A file chip's label is the dropped file's basename, which can run long; cap its
-// width and ellipsize so one long name never stretches the pill across the
-// composer. Shared with the read-only history mirror (MessageFileChip) so the
-// editable and rendered chips truncate identically.
-export const FILE_CHIP_LABEL_CLASS = "max-w-[160px] truncate";
+// A file chip's label is the dropped file's basename, which can run long; cut its
+// middle so one long name never stretches the pill across the composer while its
+// ending and file type stay readable. The width is a backstop for wide letters.
+// Shared with the read-only history mirror (MessageFileChip) so the editable and
+// rendered chips truncate identically.
+export const FILE_CHIP_LABEL_CLASS = "max-w-[24ch] truncate";
+const FILE_CHIP_LABEL_CHARS = 23;
+export const fileChipLabel = (name: string) => middleTruncate(name, FILE_CHIP_LABEL_CHARS);
 
 // A labeled image token, like the CLIs' inline "[Image #N]" — kept as an "Image
 // N" pill, modernized: a real thumbnail avatar leads (a muted glyph until it
@@ -133,7 +137,7 @@ export function renderFileChip(chip: HTMLElement, path: string): void {
   chip.dataset.file = "1";
   const label = chip.querySelector<HTMLElement>("[data-img-label]");
   if (label) {
-    label.textContent = basename(path);
+    label.textContent = fileChipLabel(basename(path));
     label.title = path;
     label.classList.add(...FILE_CHIP_LABEL_CLASS.split(" "));
   }

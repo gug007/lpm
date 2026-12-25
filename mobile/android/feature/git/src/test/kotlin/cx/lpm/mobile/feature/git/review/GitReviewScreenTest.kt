@@ -26,6 +26,7 @@ import cx.lpm.mobile.core.model.CommitChange
 import cx.lpm.mobile.core.model.CommitPick
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
+import cx.lpm.mobile.core.model.SecretFinding
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -63,7 +64,8 @@ class GitReviewScreenTest {
                     openCommit = { events += "open commit" },
                     createPullRequest = { events += "pr" },
                     undoDiscard = { events += "undo $it" },
-                    discardFile = { events += "discard $it" }
+                    setScope = { events += "scope $it" },
+                    discardFile = { events += "discard ${it.path}" }
                 )
             )
         }
@@ -79,7 +81,9 @@ class GitReviewScreenTest {
                     toggleSelected = { events += "select $it" },
                     selectAll = { events += "all $it" },
                     commit = { events += "commit" },
-                    commitAndPush = { events += "commit and push" }
+                    commitAndPush = { events += "commit and push" },
+                    putMessageBack = { events += "put back" },
+                    openFinding = { events += "open ${it.path} ${it.line}" }
                 ),
                 secrets = SecretCheck("storefront", null, null),
                 hook = CommitHookCheck("storefront", null, null, null) {
@@ -212,17 +216,32 @@ class GitReviewScreenTest {
     @Test
     fun aFilesChangesAreDiscardedOnceConfirmed() {
         show(loaded().copy(canDiscardFiles = true))
-        compose.onAllNodesWithContentDescription("More")[1].performClick()
+        compose.onAllNodesWithContentDescription("More")[0].performClick()
         compose.onNodeWithText("Discard Changes…").performClick()
-        compose.onNodeWithText("Discard changes to logo.png?").assertExists()
+        compose.onNodeWithText("Discard changes to app.ts?").assertExists()
         compose.onNodeWithText(
-            "assets/logo.png goes back to how it was at the last commit. lpm keeps a copy on " +
+            "src/app.ts goes back to how it was at the last commit. lpm keeps a copy on " +
                 "the Mac for 7 days, so you can undo it."
         ).assertExists()
         compose.onNodeWithText("Discard Changes").performClick()
         compose.waitForIdle()
+        assertEquals(listOf("discard src/app.ts"), events)
+        compose.onNodeWithText("Discard changes to app.ts?").assertDoesNotExist()
+    }
+
+    @Test
+    fun discardingANewFileSaysItDeletesIt() {
+        show(loaded().copy(canDiscardFiles = true))
+        compose.onAllNodesWithContentDescription("More")[1].performClick()
+        compose.onNodeWithText("Discard Changes…").performClick()
+        compose.onNodeWithText("Delete logo.png?").assertExists()
+        compose.onNodeWithText(
+            "assets/logo.png is a new file, so discarding it deletes it. lpm keeps a copy on " +
+                "the Mac for 7 days, so you can undo it."
+        ).assertExists()
+        compose.onNodeWithText("Delete File").performClick()
+        compose.waitForIdle()
         assertEquals(listOf("discard assets/logo.png"), events)
-        compose.onNodeWithText("Discard changes to logo.png?").assertDoesNotExist()
     }
 
     @Test
@@ -248,10 +267,11 @@ class GitReviewScreenTest {
     }
 
     @Test
-    fun aFailedDiffOffersRetry() {
+    fun aFailedDiffSaysWhyAndTriesAgain() {
         show(loaded())
+        compose.onNodeWithText("Couldn't load this diff").assertExists()
         compose.onNodeWithText("too big").assertExists()
-        compose.onNodeWithText("Retry").performClick()
+        compose.onNodeWithText("Try Again").performClick()
         assertEquals(listOf("retry assets/logo.png"), events)
     }
 
@@ -336,6 +356,26 @@ class GitReviewScreenTest {
     }
 
     @Test
+    fun aDraftOverATypedMessageOffersThatBack() {
+        showSheet(loaded(message = "feat: x").copy(drafted = true, replacedTyped = true))
+        compose.onNodeWithText("AI replaced the message you typed").assertExists()
+        compose.onNodeWithText("Drafted from the diff").assertDoesNotExist()
+        compose.onNodeWithText("Regenerate").assertExists()
+        compose.onNodeWithText("Put mine back").performClick()
+        assertEquals(listOf("put back"), events)
+    }
+
+    @Test
+    fun aFindingOpensItsFileAtTheLine() {
+        val finding = SecretFinding("lib/stripe.ts", 12, "Stripe secret key", "sk_live_••••Qx")
+        showSheet(loaded(message = "feat: x").copy(findings = listOf(finding), flaggedFiles = 1))
+        compose.onNodeWithText("Stripe secret key").assertExists()
+        compose.onNodeWithText("sk_live_••••Qx").assertExists()
+        compose.onNodeWithContentDescription("Open lib/stripe.ts:12").performClick()
+        assertEquals(listOf("open lib/stripe.ts 12"), events)
+    }
+
+    @Test
     fun theButtonTappedShowsItsProgress() {
         showSheet(loaded(message = "feat: x").copy(busy = CommitBusy.Pushing))
         compose.onNode(hasText("Pushing…") and hasClickAction()).assertIsNotEnabled()
@@ -372,11 +412,27 @@ class GitReviewScreenTest {
     @Test
     fun noChangesStillOffersAPullRequest() {
         show(GitReviewUiState(overlay = ReviewOverlay.NoChanges, ghCli = true))
-        compose.onNodeWithText("No changes").assertExists()
-        compose.onNodeWithText("The working tree is clean.").assertExists()
+        compose.onNodeWithText("No uncommitted changes").assertExists()
+        compose.onNodeWithText("Everything here is committed.").assertExists()
         compose.onNodeWithText("Commit", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Create Pull Request").performClick()
         assertEquals(listOf("pr"), events)
+    }
+
+    @Test
+    fun withNothingUncommittedTheScopesThatHoldFilesAreOffered() {
+        show(
+            GitReviewUiState(
+                overlay = ReviewOverlay.NoChanges,
+                turnFiles = 0,
+                branchFiles = 3
+            )
+        )
+        compose.onNodeWithText("Everything here is committed. You can still review:")
+            .assertExists()
+        compose.onNodeWithContentDescription("Last Turn", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Branch, 3 files").performClick()
+        assertEquals(listOf("scope Branch"), events)
     }
 
     @Test

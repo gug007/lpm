@@ -36,7 +36,8 @@ class KeptPromptsStore(private val session: MacSession, private val outbox: Prom
         terminal: String,
         project: String,
         label: String,
-        todo: String?
+        todo: String?,
+        draft: String? = null
     ): Boolean {
         val mac = session.state.value.activeMacId ?: return false
         val tab = tab(terminal, project)?.takeIf { it.agentRunning } ?: return false
@@ -52,6 +53,7 @@ class KeptPromptsStore(private val session: MacSession, private val outbox: Prom
                 agent = tab.cli,
                 text = text,
                 todo = todo,
+                draft = draft,
                 queuedAt = session.env.clock.millis()
             )
         )

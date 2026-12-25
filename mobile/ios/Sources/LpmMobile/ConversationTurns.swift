@@ -82,6 +82,7 @@ extension ConversationRow {
     /// - a failed call that a later run of the same step in its turn put right is
     ///   retried, the live turn's too, so it reads the same everywhere, and one
     ///   another step worked after is one the agent got past;
+    /// - an edit says its folder when its turn edited another file of the same name;
     /// - a day divider where the date changes, and a gap where a prompt comes over
     ///   an hour after what came before.
     /// - a rule where this chat and a fork of it part (`ConversationForkPlacer`).
@@ -96,7 +97,7 @@ extension ConversationRow {
         let starts = items.indices.filter { $0 == 0 || items[$0].startsTurn }
         var lastAt: Date?
         for (n, start) in starts.enumerated() {
-            let turn = markFailures(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)]))
+            let turn = markSharedNames(markFailures(Array(items[start..<(n + 1 < starts.count ? starts[n + 1] : items.count)])))
             let finished = (n < starts.count - 1 || !live) && !unfolded.contains(turn[0].id)
             let prompt = turn[0].startsTurn ? turn[0] : nil
             rows += forked.before(turn).map(ConversationRow.fork)

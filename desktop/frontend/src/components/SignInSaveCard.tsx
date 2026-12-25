@@ -20,6 +20,7 @@ import { useAppStore } from "../store/app";
 import {
   chosenFields,
   CODE_CHOICES,
+  droppedKeyText,
   ruleChoices,
   SELF_CHOICE,
   shareChoices,
@@ -33,6 +34,7 @@ import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SignInProjectPicker } from "./SignInProjectPicker";
 import { SignInSegmented } from "./SignInSegmented";
 import { SignInSettingRow } from "./SignInSettingRow";
+import { LoginWarning } from "./sites/LoginWarning";
 
 type Row = "share" | "rule" | "code" | "login";
 
@@ -67,6 +69,11 @@ export function SignInSaveCard({
 
   const fills = rule !== "self";
   const needsKey = fills && code === "key" && !offer.hasKey && !key.trim();
+  // Under another username the saved login, and its key, stay as they are.
+  const dropsKey =
+    offer.hasKey &&
+    username.trim() === offer.username.trim() &&
+    (!fills || code !== "key");
   const ready =
     !busy &&
     username.trim().length > 0 &&
@@ -185,6 +192,9 @@ export function SignInSaveCard({
                     Agents could sign in to it with no one watching.
                   </span>
                 )}
+                {dropsKey && !fills && (
+                  <LoginWarning>{droppedKeyText(false)}</LoginWarning>
+                )}
               </>
             }
             {...row("rule")}
@@ -213,6 +223,9 @@ export function SignInSaveCard({
                   )}
                   {needsKey && (
                     <span className={AMBER}>{" · paste its setup key"}</span>
+                  )}
+                  {dropsKey && (
+                    <LoginWarning>{droppedKeyText(true)}</LoginWarning>
                   )}
                 </>
               }

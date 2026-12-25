@@ -3,7 +3,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../../bridge/commands", () => ({ AgentLimits: () => Promise.resolve({}) }));
+const mocks = vi.hoisted(() => ({ setPool: vi.fn() }));
+vi.mock("../../bridge/commands", () => ({
+  AgentLimits: () => Promise.resolve({}),
+  SetClaudePool: mocks.setPool,
+  StopTerminal: () => Promise.resolve(),
+  StartClaudeLogin: () => new Promise(() => {}),
+  ClaudeAccountsStatus: () => Promise.resolve({ statuses: [] }),
+  ClaudeAccountUsage: () => Promise.resolve({ usage: {} }),
+  ClaudePoolState: () => Promise.resolve(useClaudePoolStore.getState().pool),
+}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
 import { useAccountsStore } from "../store/accounts";
@@ -66,5 +75,46 @@ it("starts from the list several projects share, and from none when they differ"
   expect(work().checked).toBe(true);
   act(() => useClaudePoolStore.getState().openListDialog(["web", "docs"]));
   expect(work().checked).toBe(false);
+  act(() => useClaudePoolStore.getState().closeListDialog());
+});
+
+const box = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="Use ${name}"]`)!;
+const button = (label: string) =>
+  [...document.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === label)!;
+const click = (el: HTMLElement) => act(async () => el.click());
+
+async function choose() {
+  useAppStore.setState({ projects: [{ name: "web", claudeAccounts: ["default"] } as ProjectInfo] });
+  useAccountsStore.setState({ accounts: ["work", "out"].map((id) => ({ id, label: id })), statuses: {} });
+  useClaudePoolStore.setState((s) => ({
+    pool: { ...s.pool!, enabled: false, main: ["default"], accounts: [...s.pool!.accounts, { id: "out", signedIn: false }] } as ClaudePool,
+  }));
+  act(() => root.render(<ClaudeAccountDialogs />));
+  act(() => useClaudePoolStore.getState().openListDialog(["web"]));
+}
+
+it("allows an organization's account from its row, and ticks it once the person confirms", async () => {
+  mocks.setPool.mockImplementation(async (patch) => ({ ...useClaudePoolStore.getState().pool, allowed: patch.allowed }));
+  await choose();
+  expect(box("work").disabled).toBe(true);
+  expect(document.body.textContent).toContain("Can be billed to its organization");
+  await click(button("Allow work"));
+  expect(box("work").checked).toBe(false);
+  expect(button("Add").disabled).toBe(true);
+  await click(document.querySelector<HTMLInputElement>("label input[type=checkbox]")!);
+  await click(button("Add"));
+  expect(mocks.setPool).toHaveBeenCalledWith({ allowed: ["work"], consent: true, confirm: ["work"] });
+  expect([box("Main login").checked, box("work").checked]).toEqual([true, true]);
+  act(() => useClaudePoolStore.getState().closeListDialog());
+});
+
+it("comes back from a cancelled sign-in with the same accounts ticked", async () => {
+  await choose();
+  await click(button("Sign in to out"));
+  expect(document.body.textContent).toContain("Sign in — out");
+  await click([...document.querySelectorAll("button")].filter((b) => b.textContent === "Cancel").at(-1)!);
+  expect(document.body.textContent).not.toContain("Sign in — out");
+  expect(box("Main login").checked).toBe(true);
+  expect(box("out").disabled).toBe(true);
   act(() => useClaudePoolStore.getState().closeListDialog());
 });

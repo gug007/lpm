@@ -53,6 +53,7 @@ import cx.lpm.mobile.core.model.MacUpdateCheck
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.MachinePairOffer
 import cx.lpm.mobile.core.model.MemoryList
+import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
@@ -173,7 +174,12 @@ abstract class LpmClientCallbacks {
         (project: String, entries: List<StatusEntry>, seen: List<StatusEntry>) -> Unit
     )? = null
     var onJobs: (
-        (jobs: List<AutomationJob>, machines: List<AutomationMachine>, error: String?) -> Unit
+        (
+            jobs: List<AutomationJob>,
+            machines: List<AutomationMachine>,
+            defaultAgent: String?,
+            error: String?
+        ) -> Unit
     )? = null
     var onJobHistory: (
         (
@@ -204,7 +210,7 @@ abstract class LpmClientCallbacks {
         (excludeUncommitted: Boolean, reinstallDeps: Boolean, pullLatest: Boolean) -> Unit
     )? = null
     var onDuplicateProgress: ((done: Int, total: Int, name: String) -> Unit)? = null
-    var onDuplicateDone: ((error: String?, warning: String?) -> Unit)? = null
+    var onDuplicateDone: ((Inbound.Duplicate) -> Unit)? = null
     var onProjectsChanged: (() -> Unit)? = null
     var onStatusChanged: ((project: String) -> Unit)? = null
 
@@ -469,6 +475,13 @@ abstract class LpmClientCallbacks {
     var onHistorySaveDraft: ((ok: Boolean) -> Unit)? = null
     var onHistoryToggleFavorite: ((id: String, favorite: Boolean, error: String?) -> Unit)? = null
     var onHistoryMutated: ((ok: Boolean, error: String?) -> Unit)? = null
+
+    /**
+     * The message a delete took, for Undo to hand back unchanged; null when there's none to
+     * put back. Then the answer to that Undo.
+     */
+    var onHistoryDeleted: ((message: JsonObject?, error: String?) -> Unit)? = null
+    var onHistoryRestored: ((error: String?) -> Unit)? = null
     var onHistoryFolders: ((folders: List<HistoryFolder>) -> Unit)? = null
     var onHistoryCreateFolder: ((folder: HistoryFolder?, error: String?) -> Unit)? = null
     var onRenameProject: ((project: String, error: String?) -> Unit)? = null
@@ -552,6 +565,9 @@ abstract class LpmClientCallbacks {
     var onMemorySave: ((project: String, name: String, error: String?) -> Unit)? = null
     var onMemoryDelete: ((project: String, name: String, error: String?) -> Unit)? = null
     var onMemoryChanged: ((project: String) -> Unit)? = null
+    var onMemorySearch: (
+        (project: String, query: String, hits: List<MemorySearchHit>?, error: String?) -> Unit
+    )? = null
 
     // lpm commands: every reply and the `lpmCommandsChanged` push.
     var onLpmCommands: ((frame: LpmCommandsInbound) -> Unit)? = null

@@ -7,8 +7,10 @@ import {
   SERVER_SETUP_EVENT,
   applyProgress,
   failActive,
+  failureOf,
   initialSteps,
   type SetupAnswers,
+  type SetupFailure,
   type SetupNeed,
   type SetupProgress,
   type StepView,
@@ -21,7 +23,7 @@ import {
 export function useServerSetup() {
   const [steps, setSteps] = useState<StepView[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SetupFailure | null>(null);
   const [need, setNeed] = useState<SetupNeed | null>(null);
   const answers = useRef<SetupAnswers>({});
   const job = useRef<{ target: SshTarget; install: boolean } | null>(null);
@@ -46,8 +48,14 @@ export function useServerSetup() {
     const mine = () => live.current && current.current === id;
     if (fresh) setSteps(initialSteps());
     setBusy(true);
-    setError(null);
+    setFailure(null);
     setNeed(null);
+    const fail = (why: SetupFailure) => {
+      answers.current = {};
+      if (!mine()) return;
+      setFailure({ ...why, target: task.target });
+      setSteps((s) => (s ? failActive(s) : s));
+    };
     const off = await EventsOnReady(SERVER_SETUP_EVENT, (p: SetupProgress) => {
       if (p.id === id && mine()) setSteps((s) => applyProgress(s ?? initialSteps(), p));
     });
@@ -57,14 +65,14 @@ export function useServerSetup() {
         if (mine()) setNeed(outcome.needs);
         return null;
       }
+      if (outcome.stopped) {
+        fail(outcome.stopped);
+        return null;
+      }
       answers.current = {};
       return outcome.paired?.slug ?? null;
     } catch (err) {
-      answers.current = {};
-      if (mine()) {
-        setError(errorText(err));
-        setSteps((s) => (s ? failActive(s) : s));
-      }
+      fail(failureOf(errorText(err), task.target.host));
       return null;
     } finally {
       off();
@@ -96,9 +104,9 @@ export function useServerSetup() {
     setBusy(false);
     setNeed(null);
     setSteps(null);
-    setError(null);
+    setFailure(null);
   }, []);
 
   // Nothing can be typed or started while a run, or its question, is open.
-  return { steps, busy, locked: busy || !!need, error, need, start, answer, cancel };
+  return { steps, busy, locked: busy || !!need, failure, need, start, answer, cancel };
 }

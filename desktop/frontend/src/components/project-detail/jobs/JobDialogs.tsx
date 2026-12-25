@@ -1,13 +1,14 @@
 import type { ActionInfo, ProjectInfo } from "../../../types";
 import type { JobInfo } from "../../../jobsFormat";
 import type { ScheduledJob } from "../../../hooks/useJobs";
+import type { AutomationEditSpot } from "../../../store/automationOpen";
 import { JobEditorModal } from "./JobEditorModal";
 import { RemoveJobDialog } from "./RemoveJobDialog";
 import { RunProjectsDialog } from "./RunProjectsDialog";
 
 export type JobEditing =
   | { mode: "new"; project?: string }
-  | { mode: "edit"; project: string; job: JobInfo }
+  | { mode: "edit"; project: string; job: JobInfo; at?: AutomationEditSpot }
   | null;
 
 interface JobDialogsProps {
@@ -58,6 +59,7 @@ export function JobDialogs({
             ? { project: editing.project, job: editing.job }
             : null
         }
+        startAt={editing?.mode === "edit" ? editing.at : undefined}
         running={editingRunning}
         newProject={editing?.mode === "new" ? editing.project : undefined}
         onClose={onCloseEditor}

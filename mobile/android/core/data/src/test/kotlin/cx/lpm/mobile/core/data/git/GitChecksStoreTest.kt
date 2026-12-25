@@ -23,7 +23,8 @@ class GitChecksStoreTest {
             """"title":"Two-step checkout flow","isDraft":false,""" +
             """"checks":[{"name":"test","workflow":"CI","state":"pass","url":""}],""" +
             """"merge":{"mergeable":"MERGEABLE","state":"CLEAN","review":"APPROVED",""" +
-            """"head":"4b8e2f1","methods":["merge","squash"],"deletesBranch":false}}}"""
+            """"head":"4b8e2f1","base":"main","methods":["merge","squash"],""" +
+            """"deletesBranch":false}}}"""
 
     private fun TestScope.connected(
         features: List<String> = listOf(
@@ -61,7 +62,13 @@ class GitChecksStoreTest {
         val state = store.state.value
         assertFalse("storefront" in state.merging)
         assertEquals(
-            MergedPullRequest(42, "Two-step checkout flow", deletedBranch = true),
+            MergedPullRequest(
+                42,
+                "Two-step checkout flow",
+                deletedBranch = true,
+                branch = "feat/x",
+                base = "main"
+            ),
             state.merged["storefront"]
         )
         assertEquals(checksBefore + 1, socket.sentOf("gitChecks").size)

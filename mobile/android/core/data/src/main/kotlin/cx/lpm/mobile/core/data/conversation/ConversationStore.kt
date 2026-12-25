@@ -462,7 +462,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
      * says so until it's put away.
      */
     fun noteSent(terminal: String, text: String, stay: Boolean = false) {
-        session.stores.filterIsInstance<StopAgentStore>().singleOrNull()?.sent(terminal)
+        session.stores.filterIsInstance<StopAgentStore>().singleOrNull()?.stopped(terminal)
         val project = watched[terminal]?.project ?: return
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
         val busy = isWorking(project, terminal) &&

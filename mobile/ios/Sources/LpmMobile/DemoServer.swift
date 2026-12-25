@@ -25,6 +25,7 @@ final class DemoServer {
 
     init() {
         registerProjectsHandlers()
+        registerMachinesHandlers()
         registerStartCheckHandlers()
         registerCopyPortsHandlers()
         registerCopyScriptsHandlers()
@@ -36,6 +37,7 @@ final class DemoServer {
         registerMcpServerHandlers()
         registerAgentStatusHandlers()
         registerQueuedHandlers()
+        registerLimitWaysHandlers()
         registerGitHandlers()
         registerGitDiscardHandlers()
         registerMergeConflictHandlers()

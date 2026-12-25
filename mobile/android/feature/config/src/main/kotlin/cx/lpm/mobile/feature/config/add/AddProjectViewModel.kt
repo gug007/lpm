@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SshHostInfo
@@ -53,7 +54,12 @@ data class AddProjectUiState(
 class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel() {
     private val config: ProjectConfigStore? = sessions[SessionKey.Live]?.store()
     private val mode = MutableStateFlow(AddProjectMode.Local)
-    private val draft = MutableStateFlow(AddProjectDraft())
+    private val draft = MutableStateFlow(
+        AddProjectDraft(
+            takenNames = sessions[SessionKey.Live]?.store<ProjectsStore>()?.state?.value
+                ?.projects.orEmpty().map { it.name }.toSet()
+        )
+    )
 
     // The done-token at the last Create; a higher one means the Mac added it.
     private var pendingToken: Int? = null
@@ -89,10 +95,22 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
     }
 
     fun editCloneUrl(value: String) = draft.update {
-        it.copy(cloneUrl = value).rederived(mode.value)
+        it.editingCloneUrl(value).rederived(mode.value)
     }
 
-    fun pickCloneParent(path: String) = draft.update { it.copy(cloneParent = path) }
+    fun leaveCloneUrl() = draft.update { it.tidyingCloneUrl() }
+
+    fun pickCloneParent(path: String) = draft.update {
+        val siblings = config?.state?.value?.dirListing?.dirs.orEmpty()
+        it.copy(cloneParent = path, cloneSiblings = siblings)
+    }
+
+    /** Adds the folder already where the clone would go, in place of cloning. */
+    fun addTakenFolder() {
+        val taken = draft.value.cloneDestination?.taken ?: return
+        draft.update { it.copy(localRoot = taken) }
+        selectMode(AddProjectMode.Local)
+    }
 
     fun editBranch(value: String) = draft.update { it.copy(branch = value) }
 
@@ -106,9 +124,13 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
 
     fun editIdentityFile(value: String) = draft.update { it.copy(identityFile = value) }
 
-    fun editRemoteDir(value: String) = draft.update { it.copy(remoteDir = value) }
+    fun editRemoteDir(value: String) = draft.update {
+        it.copy(remoteDir = value).rederived(mode.value)
+    }
 
     fun editName(value: String) = draft.update { it.copy(name = value, nameEdited = true) }
+
+    fun leaveName() = draft.update { it.leavingName(mode.value) }
 
     fun create() {
         val store = config ?: return
@@ -119,12 +141,15 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
         when (mode.value) {
             AddProjectMode.Local -> store.createProject(name, d.localRoot.trimmingWhitespace())
 
-            AddProjectMode.Clone -> store.cloneProject(
-                name = name,
-                url = d.cloneUrl.trimmingWhitespace(),
-                branch = d.branch.trimmingWhitespace(),
-                destParent = d.cloneParent.trimmingWhitespace()
-            )
+            AddProjectMode.Clone -> {
+                val input = cloneInput(d.cloneUrl)
+                store.cloneProject(
+                    name = name,
+                    url = input.url,
+                    branch = d.branch.trimmingWhitespace().ifEmpty { input.branch },
+                    destParent = d.cloneParent.trimmingWhitespace()
+                )
+            }
 
             AddProjectMode.Ssh -> store.createSshProject(name, d.sshPayload())
         }

@@ -6,7 +6,9 @@ import { DirtyDot } from "../treeRow";
 import { DiffConflictBanner } from "./DiffConflictBanner";
 import { BinaryFilePlaceholder } from "./BinaryFilePlaceholder";
 import { isChangedImage, type ImageReview } from "./changedImage";
-import { EMPTY_ROW, type DiffRowsStore } from "./diffPoolRows";
+import { DiffLoadFailed } from "./DiffLoadFailed";
+import { DEFAULT_SLOT_HEIGHT, EMPTY_ROW, type DiffRowsStore } from "./diffPoolRows";
+import { DiffRowPath } from "./DiffRowPath";
 import { ImageDiff } from "./ImageDiff";
 import { useImageDiffWay } from "./imageDiffWay";
 import { isPathEditable, type ReviewMode } from "./reviewSource";
@@ -31,6 +33,8 @@ interface DiffPoolRowProps {
   bodyRef: (el: HTMLDivElement | null) => void;
   onSave: (path: string) => void;
   onResolve: (path: string, kind: ConflictResolution) => void;
+  // Reads a file again whose diff didn't load.
+  onRetry: (path: string) => void;
   // Absent where files aren't ticked off.
   onToggleViewed?: (path: string) => void;
 }
@@ -53,16 +57,17 @@ function DiffPoolRowInner({
   bodyRef,
   onSave,
   onResolve,
+  onRetry,
   onToggleViewed,
 }: DiffPoolRowProps) {
   const row = useStore(store, (s) => s.rows[path]) ?? EMPTY_ROW;
-  const { dirty, binary, tooLarge, sameText, theirs, height } = row;
+  const { dirty, binary, tooLarge, sameText, theirs, height, failure, retrying = false } = row;
   const editable = isPathEditable(mode, status, binary || tooLarge);
   const { dot } = STATUS_DISPLAY[status] ?? DEFAULT_STATUS;
   const svg = isSourceImage(path) && !binary && !tooLarge;
   const svgPicture = useImageDiffWay((s) => svg && s.svgPicture);
   const picture = svgPicture || ((binary || tooLarge) && isChangedImage(path));
-  const body = <div ref={bodyRef} className="relative w-full" style={{ minHeight: height }} />;
+  const failed = failure !== undefined && !picture;
   return (
     <div
       data-path={path}
@@ -77,9 +82,7 @@ function DiffPoolRowInner({
           title={status}
           aria-label={status}
         />
-        <span className="truncate text-[11px] font-medium text-[var(--text-secondary)]">
-          {path}
-        </span>
+        <DiffRowPath path={path} />
         {excluded && (
           <span className="shrink-0 text-[10px] font-normal text-[var(--text-muted)]">
             (excluded)
@@ -128,16 +131,20 @@ function DiffPoolRowInner({
       )}
       {/* The diff's full height: its editor is a window over it, out of flow.
           Behind a picture it stays where it is, taking no room. */}
-      {!viewed &&
-        !binary &&
-        !tooLarge &&
-        (svg ? (
-          <div inert={svgPicture} className={svgPicture ? "h-0 overflow-hidden" : undefined}>
-            {body}
-          </div>
-        ) : (
-          body
-        ))}
+      {!viewed && !binary && !tooLarge && (
+        <div inert={svgPicture} className={svgPicture ? "h-0 overflow-hidden" : "relative"}>
+          <div
+            ref={bodyRef}
+            className="relative w-full"
+            style={{ minHeight: failed ? DEFAULT_SLOT_HEIGHT : height }}
+          />
+          {failed && (
+            <div className="absolute inset-0">
+              <DiffLoadFailed root={images.root} path={path} message={failure} retrying={retrying} onRetry={onRetry} />
+            </div>
+          )}
+        </div>
+      )}
       {!viewed && picture && <ImageDiff review={images} path={path} status={status} oldPath={oldPath} />}
     </div>
   );

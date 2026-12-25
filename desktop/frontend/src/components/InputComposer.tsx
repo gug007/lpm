@@ -10,6 +10,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { showImageSaveError } from "./terminal/imageSaveError";
 import { toast } from "../notifications/toast";
 import {
   FileExists,
@@ -25,6 +26,7 @@ import {
 } from "../store/composerActions";
 import { rewriteWithAction } from "../composerVariants";
 import { useAIGeneration } from "../hooks/useAIGeneration";
+import { useFieldToast } from "../hooks/useFieldToast";
 import { ComposerActionsButton } from "./ComposerActionsButton";
 import { ComposerMicButton } from "./ComposerMicButton";
 import { DICTATION_AVAILABLE } from "../hooks/useVoiceDictation";
@@ -108,6 +110,9 @@ interface InputComposerProps {
   // remounted (e.g. after being hidden). Not a controlled value: re-renders
   // don't reset the editor, so the caret is never disturbed.
   defaultValue?: ComposerValue;
+  // Another field's value, shown here as it changes there until the host stops
+  // passing it. `defaultValue` still seeds the first render.
+  follows?: ComposerValue;
   onChange?: (value: ComposerValue) => void;
   placeholder?: string;
   autoFocus?: boolean;
@@ -160,6 +165,7 @@ function blobToBase64(blob: Blob): Promise<string | null> {
 
 export function InputComposer({
   defaultValue,
+  follows,
   onChange,
   placeholder,
   autoFocus,
@@ -193,6 +199,9 @@ export function InputComposer({
   // AI-edit: the action transform in flight (locks the field), if any.
   const [transformingId, setTransformingId] = useState<string | null>(null);
   const gen = useAIGeneration(history?.projectName ?? aiCwd);
+  // A field that goes away mid-rewrite has nowhere to put the answer.
+  useEffect(() => gen.cancel, [gen.cancel]);
+  const failedToast = useFieldToast();
   const [actionsModalOpen, setActionsModalOpen] = useState(false);
   // Set while the multi-result variant picker is open; holds the rewrites plus
   // the image map to rehydrate whichever one the user commits.
@@ -339,7 +348,8 @@ export function InputComposer({
         return typeof path === "string" && path
           ? registerImagePath(path)
           : null;
-      } catch {
+      } catch (err) {
+        showImageSaveError(err, "Couldn't add the image");
         return null;
       }
     },
@@ -460,7 +470,7 @@ export function InputComposer({
   // swap the rewrite back in. The field is locked while it's in flight — and,
   // for a multi-result run, stays locked until a variant is committed.
   const runAction = useCallback(
-    async (action: ComposerAction, count = 1) => {
+    async (action: ComposerAction, count = 1, account?: string) => {
       const editor = editorRef.current;
       if (!editor || transforming.current || !aiCwd) return;
       const value = serializeEditor(editor);
@@ -480,6 +490,9 @@ export function InputComposer({
         value,
         count,
         titled,
+        account,
+        again: (a) => void runActionRef.current(action, count, a),
+        toastId: failedToast,
         onText: (text) => replaceField(text, images),
         onVariants: (list) => {
           openedPicker = true;
@@ -488,8 +501,10 @@ export function InputComposer({
       });
       if (!openedPicker) endTransform();
     },
-    [aiCwd, ai, gen, replaceField, endTransform, titled],
+    [aiCwd, ai, gen, replaceField, endTransform, titled, failedToast],
   );
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
 
   const chooseVariant = useCallback(
     (text: string) => {
@@ -506,21 +521,18 @@ export function InputComposer({
     endTransform();
   }, [endTransform]);
 
+  // Fill the field from outside it, leaving focus and the caret where they are.
+  const seed = (editor: HTMLDivElement, value: ComposerValue) => {
+    imgCounter.current = value.images.reduce((m, im) => Math.max(m, im.token), 0);
+    imagePaths.current = new Map(value.images.map((im) => [im.token, im.path]));
+    setEditorContent(editor, value.text);
+  };
+
   // Seed from defaultValue (mount only) and report the initial state.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
-    if (defaultValue && defaultValue.text) {
-      imgCounter.current = defaultValue.images.reduce(
-        (m, im) => Math.max(m, im.token),
-        0,
-      );
-      defaultValue.images.forEach((im) =>
-        imagePaths.current.set(im.token, im.path),
-      );
-      setEditorContent(editor, defaultValue.text);
-      hydrateChips();
-    }
+    if (defaultValue && defaultValue.text) seed(editor, defaultValue);
     if (autoFocus) {
       editor.focus();
       placeCaretAtEnd(editor);
@@ -530,6 +542,15 @@ export function InputComposer({
     // Mount-only: defaultValue is a seed, never re-applied.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !follows || busy || serializeEditor(editor) === follows.text) return;
+    seed(editor, follows);
+    syncState();
+    edits.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- edits is stable
+  }, [follows, busy, syncState]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -787,7 +808,7 @@ export function InputComposer({
           onStop={gen.generating ? gen.cancel : undefined}
           canRun={canRun && !disabled}
           cliLabel={ai.cliLabel}
-          onRun={runAction}
+          onRun={(action, count) => void runAction(action, count)}
           onManage={() => setActionsModalOpen(true)}
         />
       )}

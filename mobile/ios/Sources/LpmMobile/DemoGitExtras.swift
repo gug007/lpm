@@ -111,7 +111,7 @@ extension DemoServer {
         ["kind": "review", "author": "samlee", "body": "A couple of things before this goes in.",
          "state": "COMMENTED", "path": "", "line": NSNull(), "createdAt": "2026-11-18T09:12:00Z"],
         ["kind": "line", "author": "samlee",
-         "body": "Disable the button while the payment intent is being created, or a double tap charges twice.",
+         "body": DemoReviewThread.doubleTap,
          "state": "", "path": "components/CheckoutForm.tsx", "line": 42, "createdAt": "2026-11-18T09:12:01Z"],
         ["kind": "line", "author": "samlee", "body": "This swallows the error. Return it so the form can show it.",
          "state": "", "path": "lib/payments.ts", "line": 18, "createdAt": "2026-11-18T09:12:02Z"],
@@ -138,7 +138,7 @@ extension DemoServer {
 
     Discussion:
     - samlee commented: A couple of things before this goes in.
-    - samlee on components/CheckoutForm.tsx:42: Disable the button while the payment intent is being created, or a double tap charges twice.
+    - samlee on components/CheckoutForm.tsx:42: \(DemoReviewThread.doubleTap)
     - samlee on lib/payments.ts:18: This swallows the error. Return it so the form can show it.
     - priyan: Can the old one-page flow stay behind a flag for a week?
     - samlee approved

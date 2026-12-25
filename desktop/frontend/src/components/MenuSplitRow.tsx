@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "./icons";
+import { MenuRowShortcut } from "./MenuRowShortcut";
 
 export function MenuSplitRow({
   icon,
@@ -8,6 +9,7 @@ export function MenuSplitRow({
   onConfigure,
   disabled = false,
   hasDefault = true,
+  shortcut,
 }: {
   icon: ReactNode;
   label: ReactNode;
@@ -15,6 +17,7 @@ export function MenuSplitRow({
   onConfigure: () => void;
   disabled?: boolean;
   hasDefault?: boolean;
+  shortcut?: string;
 }) {
   if (!hasDefault) {
     return (
@@ -36,10 +39,11 @@ export function MenuSplitRow({
       <button
         onClick={onRun}
         disabled={disabled}
-        className="flex flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+        className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
       >
         {icon}
-        {label}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {shortcut && <MenuRowShortcut keys={shortcut} />}
       </button>
       <button
         onClick={onConfigure}

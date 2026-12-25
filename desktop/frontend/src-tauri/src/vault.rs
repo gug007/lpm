@@ -66,6 +66,8 @@ const EXPORT_KIND: &str = "lpm-vault-key";
 const ARGON2_MEMORY: u32 = 64 * 1024; // KiB
 const ARGON2_TIME: u32 = 3;
 const ARGON2_PAR: u32 = 4;
+const MAX_ARGON2_MEMORY: u32 = 1024 * 1024; // KiB
+const MAX_ARGON2_TIME: u32 = 32;
 const SALT_LEN: usize = 16;
 const MIN_PASSPHRASE_LEN: usize = 8;
 const KDF_ALGO: &str = "argon2id";
@@ -84,6 +86,8 @@ pub enum VaultError {
     NotesLocked,
     /// A backup whose key opens none of the notes here.
     OtherNotesKey,
+    /// A file that isn't a key backup, or a damaged one, whatever the passphrase.
+    NotABackup(String),
     Other(String),
 }
 
@@ -134,7 +138,7 @@ impl std::fmt::Display for VaultError {
                 f,
                 "That backup is for other notes, so nothing was restored. Pick the one made with this computer's key."
             ),
-            VaultError::Other(s) => write!(f, "{s}"),
+            VaultError::NotABackup(s) | VaultError::Other(s) => write!(f, "{s}"),
         }
     }
 }
@@ -158,6 +162,11 @@ pub fn key() -> Result<[u8; KEY_LEN], VaultError> {
         Err(VaultError::NotFound) => create_key(&NOTES),
         stored => stored,
     }
+}
+
+/// The notes key that is stored now, never making one. None when it can't be read.
+pub(crate) fn stored_key() -> Option<[u8; KEY_LEN]> {
+    fetch_stored_key(&NOTES).ok()
 }
 
 fn notes_root() -> std::path::PathBuf {
@@ -281,54 +290,62 @@ pub(crate) fn wrap_key(passphrase: &str, key: &[u8; KEY_LEN]) -> Result<String, 
 
 pub(crate) fn unwrap_key(passphrase: &str, data: &[u8]) -> Result<[u8; KEY_LEN], VaultError> {
     let ek: ExportedKey = serde_json::from_slice(data)
-        .map_err(|e| VaultError::Other(format!("vault: parse export: {e}")))?;
+        .map_err(|e| VaultError::NotABackup(format!("vault: parse export: {e}")))?;
     if ek.v != EXPORT_VERSION {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: unsupported export version {}",
             ek.v
         )));
     }
     if ek.kind != EXPORT_KIND {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: unexpected export kind {:?}",
             ek.kind
         )));
     }
     if ek.kdf.alg != KDF_ALGO {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: unsupported kdf {:?}",
             ek.kdf.alg
         )));
     }
     if ek.enc.alg != ENC_ALGO {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: unsupported cipher {:?}",
             ek.enc.alg
         )));
     }
     if ek.kdf.l as usize != KEY_LEN {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: unsupported key length {}",
             ek.kdf.l
         )));
     }
     let salt = B64
         .decode(ek.kdf.salt.as_bytes())
-        .map_err(|e| VaultError::Other(format!("vault: bad salt: {e}")))?;
+        .map_err(|e| VaultError::NotABackup(format!("vault: bad salt: {e}")))?;
     let nonce = B64
         .decode(ek.enc.nonce.as_bytes())
-        .map_err(|e| VaultError::Other(format!("vault: bad nonce: {e}")))?;
+        .map_err(|e| VaultError::NotABackup(format!("vault: bad nonce: {e}")))?;
     let ciphertext = B64
         .decode(ek.enc.ciphertext.as_bytes())
-        .map_err(|e| VaultError::Other(format!("vault: bad ciphertext: {e}")))?;
+        .map_err(|e| VaultError::NotABackup(format!("vault: bad ciphertext: {e}")))?;
 
-    let mut kek = argon2_kek(passphrase, &salt, ek.kdf.m, ek.kdf.t, ek.kdf.p, ek.kdf.l)?;
+    let nonce = Nonce::try_from(nonce.as_slice())
+        .map_err(|_| VaultError::NotABackup("vault: bad nonce length".into()))?;
+    // A damaged or crafted file mustn't ask for more memory or time than a real one.
+    if ek.kdf.m > MAX_ARGON2_MEMORY || ek.kdf.t > MAX_ARGON2_TIME {
+        return Err(VaultError::NotABackup("vault: kdf cost too high".into()));
+    }
+
+    let mut kek = argon2_kek(passphrase, &salt, ek.kdf.m, ek.kdf.t, ek.kdf.p, ek.kdf.l)
+        .map_err(|e| VaultError::NotABackup(e.to_string()))?;
     let cipher = Aes256Gcm::new_from_slice(&kek)
         .map_err(|_| VaultError::Other("vault: new cipher".into()))?;
     kek.zeroize();
     let plain = cipher
         .decrypt(
-            &Nonce::try_from(nonce.as_slice()).expect("nonce is 12 bytes"),
+            &nonce,
             Payload {
                 msg: &ciphertext,
                 aad: AAD_PREFIX,
@@ -336,7 +353,7 @@ pub(crate) fn unwrap_key(passphrase: &str, data: &[u8]) -> Result<[u8; KEY_LEN],
         )
         .map_err(|_| VaultError::WrongPassphrase)?;
     if plain.len() != KEY_LEN {
-        return Err(VaultError::Other(format!(
+        return Err(VaultError::NotABackup(format!(
             "vault: decrypted key has wrong length {}",
             plain.len()
         )));
@@ -346,15 +363,16 @@ pub(crate) fn unwrap_key(passphrase: &str, data: &[u8]) -> Result<[u8; KEY_LEN],
     Ok(key)
 }
 
-/// Export the vault key wrapped under a passphrase (Argon2id + AES-256-GCM).
-pub fn export_key(passphrase: &str) -> Result<String, VaultError> {
+/// Export the vault key wrapped under a passphrase (Argon2id + AES-256-GCM), and
+/// the key it holds.
+pub fn export_key(passphrase: &str) -> Result<(String, [u8; KEY_LEN]), VaultError> {
     if passphrase.len() < MIN_PASSPHRASE_LEN {
         return Err(VaultError::Other(format!(
             "vault: passphrase must be at least {MIN_PASSPHRASE_LEN} characters"
         )));
     }
     let key = key()?;
-    wrap_key(passphrase, &key)
+    Ok((wrap_key(passphrase, &key)?, key))
 }
 
 /// Import a wrapped key. No-op when the keychain already holds the same key;
@@ -390,6 +408,43 @@ mod tests {
         assert!(matches!(
             unwrap_key("wrong pass", json.as_bytes()).unwrap_err(),
             VaultError::WrongPassphrase
+        ));
+    }
+
+    #[test]
+    fn a_broken_or_foreign_file_is_not_a_wrong_passphrase() {
+        let backup = wrap_key("hunter2pass", &[9u8; KEY_LEN]).unwrap();
+        let with = |change: &dyn Fn(&mut serde_json::Value)| {
+            let mut v: serde_json::Value = serde_json::from_str(&backup).unwrap();
+            change(&mut v);
+            v.to_string()
+        };
+        for bad in [
+            String::new(),
+            "not json".into(),
+            "{}".into(),
+            r#"{"projects":{}}"#.into(),
+            backup[..backup.len() / 2].into(),
+            with(&|v| v["kind"] = "something-else".into()),
+            with(&|v| v["v"] = 2.into()),
+            with(&|v| v["enc"]["nonce"] = "AAAA".into()),
+            with(&|v| v["enc"]["ciphertext"] = "not base64!".into()),
+            with(&|v| v["kdf"]["salt"] = "".into()),
+            with(&|v| v["kdf"]["p"] = 0.into()),
+            with(&|v| v["kdf"]["m"] = u32::MAX.into()),
+            with(&|v| v["kdf"]["t"] = u32::MAX.into()),
+        ] {
+            assert!(
+                matches!(
+                    unwrap_key("hunter2pass", bad.as_bytes()),
+                    Err(VaultError::NotABackup(_))
+                ),
+                "{bad}"
+            );
+        }
+        assert!(matches!(
+            unwrap_key("hunter2pas", backup.as_bytes()),
+            Err(VaultError::WrongPassphrase)
         ));
     }
 

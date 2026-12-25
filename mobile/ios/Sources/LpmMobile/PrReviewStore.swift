@@ -299,15 +299,19 @@ final class PrReviewStore {
             }
             let base = model?.gitChecks.checks(key.project)?.pr?.merge?.base ?? ""
             let current = o["upToDate"] as? Bool ?? false
+            let pulled = current ? nil : (o["pulled"] as? String).flatMap(PrBranchPull.init)
             if menu {
                 let into = base.isEmpty ? "" : " with \(base)"
-                model?.git.announce(key.project, current ? "Already up to date\(into)" : "Branch updated\(into)")
+                model?.git.announce(key.project, current ? "Already up to date\(into)" : "Branch updated\(into)",
+                                    detail: pulled?.text)
             } else {
                 let from = base.isEmpty ? "its base branch" : base
                 updated[key.project] = current
                     ? "Already up to date with \(from)."
-                    : "Brought in the latest changes from \(from). Checks run again."
+                    : ["Brought in the latest changes from \(from). Checks run again.", pulled?.text]
+                        .compactMap { $0 }.joined(separator: " ")
             }
+            if pulled == .here { model?.git.load(key.project) }
             model?.gitChecks.load(key.project)
         default:
             break

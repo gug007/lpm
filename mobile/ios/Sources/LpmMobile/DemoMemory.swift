@@ -10,6 +10,7 @@ import Foundation
 extension DemoServer {
     func registerMemoryHandlers() {
         seedMemoryFixtures()
+        registerMemorySearchHandler()
 
         register("memory") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
@@ -72,7 +73,7 @@ extension DemoServer {
 
     /// The folder a project's sessions live in: its original's when it is a
     /// duplicate, its own otherwise.
-    private func memoryOwner(_ project: String) -> String {
+    func memoryOwner(_ project: String) -> String {
         let parent = world.project(named: project)?.parentName ?? ""
         return parent.isEmpty ? project : parent
     }
@@ -81,14 +82,18 @@ extension DemoServer {
 
     private func memoryListPayload(_ project: String) -> [String: Any] {
         let owner = memoryOwner(project)
-        let docs = (world.memoryDocs[owner] ?? [])
-            .sorted { $0.updatedAt == $1.updatedAt ? $0.name < $1.name : $0.updatedAt > $1.updatedAt }
         return [
             "t": "memory", "project": project, "ok": true,
             "exists": world.memoryDocs[owner] != nil,
             "dir": memoryDir(owner),
-            "sessions": docs.map { memorySessionDict($0, owner: owner, preview: true) },
+            "sessions": sortedMemoryDocs(owner).map { memorySessionDict($0, owner: owner, preview: true) },
         ]
+    }
+
+    /// Newest first, as the Mac lists them.
+    func sortedMemoryDocs(_ owner: String) -> [DemoWorld.MemoryDoc] {
+        (world.memoryDocs[owner] ?? [])
+            .sorted { $0.updatedAt == $1.updatedAt ? $0.name < $1.name : $0.updatedAt > $1.updatedAt }
     }
 
     /// One session as the wire carries it. On a list `content` is the first 1200
@@ -227,6 +232,23 @@ extension DemoServer {
                         "- Done: Reproduced on a cold load; a warm load is always correct",
                         "- Learned: The badge subscribes after hydration finishes, so the first change is missed",
                         "- Next: Subscribe before hydration and seed from the hydrated value",
+                    ]),
+                ]),
+            memoryDoc(
+                name: "product-search", title: "Product search",
+                goal: "Let shoppers find a product by name, brand or SKU from the header.",
+                state: """
+                The header field asks the gateway as you type and shows the first eight products. \
+                Typo tolerance is still off.
+                """,
+                entries: [
+                    (10_300, "claude", [
+                        "- Done: Header search field with keyboard navigation through the results",
+                        "- Decided: Debounce to 150 ms — shorter flooded the gateway, longer felt slow",
+                    ]),
+                    (8_900, "codex", [
+                        "- Done: Matching on SKU landed in the gateway",
+                        "- Next: Turn on typo tolerance and measure it against last month's empty searches",
                     ]),
                 ]),
         ]

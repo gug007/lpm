@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteSearchHit
+import cx.lpm.mobile.feature.notes.ui.NoteUndoBar
 import cx.lpm.mobile.feature.notes.ui.NotesErrorBanner
 
 /** What the list's rows, field and bar do. */
@@ -34,7 +35,8 @@ class NotesActions(
     val rename: (NoteChat) -> Unit = {},
     val pin: (NoteChat) -> Unit = {},
     val delete: (NoteChat) -> Unit = {},
-    val dismissError: () -> Unit = {}
+    val dismissError: () -> Unit = {},
+    val undoDelete: () -> Unit = {}
 )
 
 /**
@@ -94,5 +96,6 @@ fun NotesScreen(
             }
             NotesOverlayView(state.overlay)
         }
+        NoteUndoBar(state.deleting, actions.undoDelete)
     }
 }

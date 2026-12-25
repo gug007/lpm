@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.demo
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -69,6 +70,49 @@ class DemoUsageTest {
             changed.sub("limits").sub("claude:default").sub("fiveHour").long("usedPercent")
         )
         assertEquals(98L, changed.sub("limits").sub("codex").sub("weekly").long("usedPercent"))
+    }
+
+    @Test
+    fun aDeletedMessageComesBackInItsPlace() = runTest {
+        val demo = DemoHarness(this)
+        val before = demo.request("historyQuery", "project" to "storefront").single("historyQuery")
+        val third = before.dictList("items")[2]
+        val reply = demo.request("historyDelete", "id" to third["id"]).single("historyDelete")
+        assertEquals(third, reply["deleted"])
+        val gone = demo.request("historyDelete", "id" to third["id"]).single("historyDelete")
+        assertEquals(JsonNull, gone["deleted"])
+        demo.request("historyRestore", "message" to reply["deleted"])
+        assertEquals(
+            before,
+            demo.request("historyQuery", "project" to "storefront").single("historyQuery")
+        )
+    }
+
+    @Test
+    fun aDraftStaysOneMessage() = runTest {
+        val demo = DemoHarness(this)
+        fun latest() = demo.request("historyQuery").single("historyQuery").dictList("items").first()
+        val draft = latest()
+        assertEquals("draft", draft["kind"])
+        demo.advance(1.0)
+        demo.send("historySaveDraft", "message" to "One", "draft" to draft["id"])
+        assertEquals(draft["id"] to "One", latest().let { it["id"] to it["text"] })
+        demo.send(
+            "historyAdd",
+            "project" to "storefront",
+            "text" to "Two",
+            "draft" to draft["id"]
+        )
+        assertEquals(draft["id"] to "sent", latest().let { it["id"] to it["kind"] })
+        assertEquals("Two", latest()["text"])
+        demo.advance(1.0)
+        demo.send(
+            "historyAdd",
+            "project" to "storefront",
+            "text" to "Again",
+            "draft" to draft["id"]
+        )
+        assertFalse("sent already, it's a message of its own", latest()["id"] == draft["id"])
     }
 
     @Test

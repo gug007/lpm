@@ -1,26 +1,31 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { moveAllAgents } from "../agentMoves";
+import type { PlannedMove } from "../agentMovePlan";
+import { askToMoveAgents, moveListedAgents } from "../agentMoves";
 import { toast } from "../notifications/toast";
 import { ServerIcon } from "./icons";
 import { LaptopIcon } from "./connections/LaptopIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { DisconnectPeerDialog } from "./connections/DisconnectPeerDialog";
+import { MoveAgentsDialog } from "./MoveAgentsDialog";
 import { RenameModal } from "./RenameModal";
 import { PairingModal } from "./PairingModal";
 import { usePairingFlow } from "./mobile/usePairingFlow";
 import { peerCommands } from "./settings/machineCommands";
 import { peerSlugOf } from "../peer/markers";
-import { SidebarHeaderShell } from "./SidebarHeaderShell";
+import { SidebarHeaderShell, type HeaderLine2Action } from "./SidebarHeaderShell";
 import { SidebarRollupLine } from "./SidebarRollupLine";
 import { PeerContextMenu } from "./PeerContextMenu";
 import { peerPlateClass } from "./peerPlate";
-import { ROLLUP_SEPARATOR_CLASS, rollupSegments } from "./sidebarRollup";
+import { rollupSegments } from "./sidebarRollup";
+import { SidebarPeerState } from "./SidebarPeerState";
 import { SortableItem } from "./ui/SortableList";
 import type { MirrorRow } from "./peerSections";
 import { canReconnect, peerFix, type PeerStatus } from "../peer/peerStatus";
+import { NEXT_STEP_LABEL, peerNextStep, type PeerNextStep } from "../peer/sidebarStatus";
 import { wakePeer } from "../peer/wakePeer";
+import type { AwayProject } from "../peer/awayProjects";
 import { usePeerRecovery } from "../peer/usePeerRecovery";
 import type { PeerNoun } from "../peer/platform";
-import { isMac } from "../platform";
 import { isPeerSectionCollapsed, setPeerSectionCollapsed } from "../peer/peerSectionCollapse";
 import { PeerReconnect, PeerRemove, PeerSetAlias } from "../../bridge/commands";
 import { useAppStore } from "../store/app";
@@ -41,6 +46,8 @@ import { foldsOf, type EdgeAgents } from "../sidebarAgentEdges";
 // Only ONE of the two halves may be elastic. Flexbox distributes a shortfall
 // across every shrinkable child in proportion, so if both can give way, a
 // fraction of a pixel of deficit puts an ellipsis on both at once.
+const NO_AWAY: AwayProject[] = [];
+
 const ADDRESS = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 function splitAlias(alias: string): { head: string; tail: string; address: boolean } {
@@ -61,8 +68,8 @@ function splitAlias(alias: string): { head: string; tail: string; address: boole
 // drag among themselves (see peerRowOrder), while the synced copies below them
 // are pinned, since they are here only for as long as that Mac is away.
 //
-// A Mac that is away keeps its section only for the copies synced here, so those
-// stay runnable while it sleeps.
+// A Mac that is away keeps its section and its last known rows, dimmed, with the
+// copies synced here among them, since those stay runnable while it sleeps.
 export function SidebarPeerSection({
   sortableId,
   slug,
@@ -76,9 +83,11 @@ export function SidebarPeerSection({
   selfUpdate,
   updateChannel,
   projects,
+  away = NO_AWAY,
   strays,
   selected,
   edgeAgents,
+  keepsAccess,
   children,
 }: {
   /// The section's slot in the sidebar order, making its header draggable.
@@ -100,12 +109,16 @@ export function SidebarPeerSection({
   selfUpdate: boolean;
   updateChannel?: UpdateChannel;
   projects: ProjectInfo[];
+  /// What it listed last, while it is away: never counted, only looked at.
+  away?: AwayProject[];
   /// Copies with no row of this Mac's own to mark.
   strays: MirrorRow[];
   selected: string | null;
   /// The agents its projects hold, for the line at the end of the list once
   /// folding the section leaves the header to speak for them.
   edgeAgents?: EdgeAgents;
+  /// It can open this machine's projects too, which disconnecting leaves alone.
+  keepsAccess?: boolean;
   /// The section's rows, shown while it is open.
   children: ReactNode;
 }) {
@@ -115,6 +128,8 @@ export function SidebarPeerSection({
   const [collapsed, setCollapsed] = useState(() => isPeerSectionCollapsed(slug));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
+  // The agents "Move agents" asks about, while it does.
+  const [moving, setMoving] = useState<PlannedMove[] | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   // The QR minted by this machine for a phone to scan, and why one couldn't be.
   const phonePairing = usePairingFlow();
@@ -131,6 +146,16 @@ export function SidebarPeerSection({
 
   const fix = peerFix(status);
   const { turnOn, openConnections } = usePeerRecovery(slug, alias, linuxHost);
+  const wake = () => wakePeer(slug, alias);
+  const reconnect = () => void PeerReconnect(slug);
+  const nextStep = peerNextStep(status);
+  const takeStep: Record<PeerNextStep, () => void> = {
+    resume: turnOn,
+    pairAgain: openConnections,
+    settings: openConnections,
+    wake,
+    reconnect,
+  };
 
   const toggle = () => {
     setCollapsed((prev) => {
@@ -150,13 +175,14 @@ export function SidebarPeerSection({
   const rowCount = projects.length + strays.length;
   // Said only once the machine has answered, so a list still on its way never
   // reads as an empty one.
-  const empty = rowCount === 0 && status.tone === "live" && hasPeerListing(slug);
+  const empty = rowCount === 0 && away.length === 0 && status.tone === "live" && hasPeerListing(slug);
   // Folded away, the header is the only thing left to say the open project is in
   // here — the same job a collapsed folder's background does.
   const holdsSelection =
     collapsed &&
     selected !== null &&
     (projects.some((p) => p.name === selected) ||
+      away.some((p) => p.name === selected) ||
       strays.some((stray) => stray.project.name === selected));
   // A copy is a project of this Mac's just as much as a row of its own is, so
   // the header speaks for both.
@@ -217,6 +243,8 @@ export function SidebarPeerSection({
   // it. The one exception is a failure: folded, the plate is already red, and a
   // line of red under the name costs the count of what is hidden to repeat it.
   // What its projects are doing is only news while they are hidden.
+  const showsState =
+    !updateLine && (status.tone === "off" || status.tone === "pending" || (status.tone === "error" && !collapsed));
   const line2 = (() => {
     if (updateLine)
       return updateLine.kind === "done" ? (
@@ -224,25 +252,30 @@ export function SidebarPeerSection({
       ) : (
         <span>{updateLine.text}</span>
       );
-    if (status.tone === "error" && !collapsed)
-      return <span className="text-[var(--accent-red-text)]">{status.text}</span>;
-    if (status.tone === "pending") return <span>{status.text}</span>;
-    if (status.tone === "off")
-      return (
-        <>
-          {/* Not amber: amber is what a blocked agent wears, and a machine
-              turned off here is not asking for anything. */}
-          <span>Off</span>
-          {strays.length > 0 && (
-            <>
-              <span className={ROLLUP_SEPARATOR_CLASS}>·</span>
-              <span>{strays.length === 1 ? "1 copy here" : `${strays.length} copies here`}</span>
-            </>
-          )}
-        </>
-      );
+    if (status.tone === "off") {
+      // Not amber: amber is what a blocked agent wears, and a machine paused
+      // here is not asking for anything.
+      const copies = strays.length === 1 ? "1 copy here" : `${strays.length} copies here`;
+      return <SidebarPeerState status={status} note={strays.length > 0 ? copies : undefined} beforeAction />;
+    }
+    if (showsState)
+      return <SidebarPeerState status={status} beforeAction={nextStep !== null} />;
     if (!collapsed || segments.length === 0) return undefined;
     return <SidebarRollupLine segments={segments} />;
+  })();
+
+  const line2Action = ((): HeaderLine2Action | undefined => {
+    if (updateLine)
+      return (
+        updateLine.action && {
+          label: updateLine.action.label,
+          tone: updateLine.action.kind === "update" ? "accent" : "muted",
+          onClick: onUpdateAction,
+        }
+      );
+    if (!nextStep || !showsState) return undefined;
+    const label = NEXT_STEP_LABEL[nextStep];
+    return { label, description: `${label} ${alias}`, tone: "strong", onClick: takeStep[nextStep] };
   })();
 
   const header = (
@@ -252,13 +285,7 @@ export function SidebarPeerSection({
       expanded={!collapsed}
       line1={line1}
       line2={line2}
-      line2Action={
-        updateLine?.action && {
-          label: updateLine.action.label,
-          tone: updateLine.action.kind === "update" ? "accent" : "muted",
-          onClick: onUpdateAction,
-        }
-      }
+      line2Action={line2Action}
       trailing={
         collapsed && rowCount > 0 ? (
           <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{rowCount}</span>
@@ -293,10 +320,10 @@ export function SidebarPeerSection({
           canReconnect={canReconnect(status)}
           onTurnOn={fix === "turnOn" ? turnOn : undefined}
           onPairAgain={fix === "pairAgain" ? openConnections : undefined}
-          onWake={status.wake && status.wake !== "waking" ? () => wakePeer(slug, alias) : undefined}
+          onWake={status.wake && status.wake !== "waking" ? wake : undefined}
           onConnectionSettings={openConnections}
           onAddProject={() => addProjectForPeer(slug, alias)}
-          onMoveAgents={() => void moveAllAgents(slug, alias)}
+          onMoveAgents={() => void askToMoveAgents(slug, alias).then(setMoving)}
           onPairPhone={() => void pairPhone()}
           onSettings={() => openMachineSettings(slug)}
           updateLabel={
@@ -304,28 +331,33 @@ export function SidebarPeerSection({
           }
           onUpdate={onUpdateAction}
           onRename={() => setRenameOpen(true)}
-          onReconnect={() => void PeerReconnect(slug)}
+          onReconnect={reconnect}
           onDisconnect={() => setConfirmOpen(true)}
           onClose={() => setMenu(null)}
         />
       )}
 
-      <ConfirmDialog
+      <DisconnectPeerDialog
         open={confirmOpen}
-        // On macOS a server's section keeps the title it has always had.
-        title={isMac && noun === "server" ? "Disconnect Mac" : `Disconnect ${noun}`}
-        variant="destructive"
-        confirmLabel="Remove"
-        body={
-          <>
-            Disconnect from{" "}
-            <span className="font-medium text-[var(--text-primary)]">{alias}</span>? Its projects
-            will no longer appear here, and {MACHINE.thisMachine} is removed there too.
-          </>
-        }
+        name={alias}
+        noun={noun}
+        keepsAccess={keepsAccess}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={confirmRemove}
       />
+
+      {moving && (
+        <MoveAgentsDialog
+          slug={slug}
+          alias={alias}
+          listed={moving}
+          onCancel={() => setMoving(null)}
+          onMove={() => {
+            setMoving(null);
+            void moveListedAgents(slug, alias, moving);
+          }}
+        />
+      )}
 
       <RenameModal
         open={renameOpen}

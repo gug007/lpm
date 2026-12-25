@@ -190,6 +190,45 @@ describe("ScheduleWeekView", () => {
     expect(() => render([])).not.toThrow();
   });
 
+  it("badges only the runs nobody has read", () => {
+    const audit = JOBS.find((j) => j.id === "audit")!;
+    const run = (day: number, unread: number) => ({ at: at(day, 2), result: "completed", unread });
+    const badged = () =>
+      [...grid()!.querySelectorAll("button")].filter((b) => /new message/.test(b.title)).map((b) => b.title);
+    render([{ ...audit, unread: 1, recentRuns: [run(0, 0), run(1, 1)] }]);
+    expect(badged()).toHaveLength(1);
+    expect(badged()[0]).toContain("Tue");
+    render([{ ...audit, unread: 0, recentRuns: [run(0, 0), run(1, 0)] }]);
+    expect(badged()).toHaveLength(0);
+  });
+
+  it("says Checks failed wherever a run that failed its checks shows", () => {
+    const audit = JOBS.find((j) => j.id === "audit")!;
+    const upgrade = JOBS.find((j) => j.id === "upgrade")!;
+    const failed = { lastResult: "completed", lastVerified: false, unread: 1 };
+    const recentRuns = [
+      { at: at(0, 2), result: "completed", verified: true, unread: 0 },
+      { at: at(1, 2), result: "completed", verified: false, unread: 1 },
+    ];
+    render([{ ...audit, ...failed, recentRuns }, { ...upgrade, ...failed }]);
+    const blocks = [...grid()!.querySelectorAll("button")].filter((b) => /Checks failed/.test(b.title));
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].textContent).toContain("Checks failed");
+    const outside = [...container.querySelectorAll("button")].filter(
+      (b) => !grid()!.contains(b) && /Checks failed/.test(b.textContent ?? ""),
+    );
+    expect(outside).toHaveLength(3);
+    render([{ ...audit, lastResult: "completed", recentRuns: [{ at: at(1, 2), result: "completed" }] }]);
+    expect(container.textContent).not.toContain("Checks failed");
+  });
+
+  it("marks today's date and still says Today", () => {
+    render();
+    const headers = [...grid()!.children].filter((el) => /Today/.test(el.textContent ?? ""));
+    expect(headers).toHaveLength(1);
+    expect(headers[0].querySelector(".sr-only")?.textContent).toBe("Today");
+  });
+
   it("steps to another week without losing the board", () => {
     render();
     const next = container.querySelector<HTMLButtonElement>("[aria-label='Next week']");

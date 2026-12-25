@@ -5,16 +5,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.FilePreviewKey
-import cx.lpm.mobile.feature.actions.R
+import cx.lpm.mobile.core.ui.RunConfirmAlert
 import cx.lpm.mobile.feature.actions.popup.ActionAppSheet
 
 /**
@@ -49,13 +45,11 @@ fun ActionRunHost(
             onDismiss = { viewModel.dismiss(step) }
         )
 
-        is RunStep.Confirm -> LpmAlert(
-            title = stringResource(R.string.actions_run_confirm, step.action.label),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.actions_run)) { viewModel.confirm(onSpawn) },
-                AlertButton(stringResource(R.string.cancel), AlertRole.Cancel)
-            ),
-            onDismissRequest = { viewModel.dismiss(step) }
+        is RunStep.Confirm -> RunConfirmAlert(
+            action = step.action,
+            values = step.values,
+            onRun = { viewModel.confirm(onSpawn) },
+            onDismiss = { viewModel.dismiss(step) }
         )
 
         is RunStep.App -> ActionAppSheet(

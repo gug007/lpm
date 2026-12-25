@@ -12,8 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod drafts;
 mod keyfit;
 mod pins;
+pub(crate) use drafts::{Draft, DraftFile};
 pub(crate) use keyfit::{databases, key_fits};
 
 pub const DEFAULT_CHAT_TITLE: &str = "General";
@@ -35,7 +37,7 @@ pub struct Message {
     pub attachments: Option<Vec<Attachment>>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
     pub hash: String,
@@ -165,6 +167,7 @@ impl Store {
         self.ensure_chat_id_column()?;
         self.ensure_chat_pinned_column()?;
         self.ensure_attachment_name_key()?;
+        self.ensure_draft_tables()?;
         self.backfill_default_chat()
     }
 
@@ -350,8 +353,9 @@ impl Store {
         let candidates: Vec<String> = {
             let mut stmt = tx
                 .prepare(
-                    "SELECT DISTINCT hash FROM attachments \
-                     WHERE message_id IN (SELECT id FROM messages WHERE chat_id = ?)",
+                    "SELECT hash FROM attachments \
+                     WHERE message_id IN (SELECT id FROM messages WHERE chat_id = ?1) \
+                     UNION SELECT hash FROM draft_files WHERE chat_id = ?1",
                 )
                 .map_err(|e| format!("notes: read chat attachments: {e}"))?;
             let rows = stmt
@@ -551,7 +555,7 @@ impl Store {
     pub fn all_attachment_hashes(&self) -> Result<std::collections::HashSet<String>, String> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare("SELECT DISTINCT hash FROM attachments")
+            .prepare("SELECT hash FROM attachments UNION SELECT hash FROM draft_files")
             .map_err(|e| format!("notes: list attachment hashes: {e}"))?;
         let rows = stmt
             .query_map([], |r| r.get::<_, String>(0))
@@ -648,21 +652,24 @@ fn load_attachments(conn: &Connection, msgs: &mut [Message]) -> Result<(), Strin
     Ok(())
 }
 
-/// Of `candidates`, the hashes with no remaining attachment row (run inside the
+/// Of `candidates`, the hashes no note or draft holds any more (run inside the
 /// delete tx, after the cascade).
 fn orphans_among(tx: &rusqlite::Transaction, candidates: &[String]) -> Result<Vec<String>, String> {
     if candidates.is_empty() {
         return Ok(Vec::new());
     }
     let placeholders = vec!["?"; candidates.len()].join(",");
-    let sql = format!("SELECT DISTINCT hash FROM attachments WHERE hash IN ({placeholders})");
+    let sql = format!(
+        "SELECT hash FROM attachments WHERE hash IN ({placeholders}) \
+         UNION SELECT hash FROM draft_files WHERE hash IN ({placeholders})"
+    );
     let mut still_ref = std::collections::HashSet::new();
     {
         let mut stmt = tx
             .prepare(&sql)
             .map_err(|e| format!("notes: count orphan refs: {e}"))?;
         let args: Vec<rusqlite::types::Value> =
-            candidates.iter().map(|h| h.clone().into()).collect();
+            [candidates, candidates].concat().into_iter().map(Into::into).collect();
         let rows = stmt
             .query_map(params_from_iter(args.iter()), |r| r.get::<_, String>(0))
             .map_err(|e| format!("notes: count orphan refs: {e}"))?;

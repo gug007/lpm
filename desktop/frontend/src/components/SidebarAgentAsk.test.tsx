@@ -97,6 +97,18 @@ describe("SidebarAgentAsk", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("shows a long command whole, the lines the dialog has more of too", () => {
+    const long = "rm -rf public/api .next/cache && npm run build && git push -f origin main";
+    screen.dialog = { ...BASH, details: ["Bash command", "Publishes the docs", long], more: ["echo done"] };
+    render();
+    const about = container.querySelector(".whitespace-pre-wrap.font-mono")!;
+    expect([...about.children].map((part) => part.textContent)).toEqual([
+      "Bash command\nPublishes the docs",
+      `${long}\necho done`,
+    ]);
+    expect(container.innerHTML).not.toContain("truncate");
+  });
+
   it("answers with the picked option's number", async () => {
     render();
     await act(async () => buttonByText("No")!.click());

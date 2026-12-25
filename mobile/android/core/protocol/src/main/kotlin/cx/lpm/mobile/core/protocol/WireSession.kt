@@ -392,6 +392,12 @@ sealed interface WireSession {
     /** Ask the Mac to have one of its machines arm a pairing code for this phone. */
     fun machinePair(slug: String): String = frame("machinePair") { put("slug", slug) }
 
+    /** Take the step a machine's `trouble` offered. No reply; `machines` pushes follow. */
+    fun machineStep(slug: String, step: String): String = frame("machineStep") {
+        put("slug", slug)
+        put("step", step)
+    }
+
     /** [machine]: "all", "local" or a paired computer's slug; none = this Mac alone. */
     fun stats(days: Int, machine: String? = null, fresh: Boolean = false): String = frame("stats") {
         put("days", days)

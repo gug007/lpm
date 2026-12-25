@@ -19,7 +19,12 @@ data class RemoteMachine(
     /** Its own projects as the Mac's sidebar shows them; null when the Mac didn't send them. */
     val projects: List<Project>?,
     /** The Mac can carry this phone to it, so it opens without being added here. */
-    val relay: Boolean
+    val relay: Boolean,
+    /**
+     * Why it isn't answering, or only slowly; null while it's fine, and from a Mac that
+     * predates saying.
+     */
+    val trouble: MachineTrouble? = null
 ) {
     enum class State(val rawValue: String) {
         /** The Mac is connected to it and can get this phone a pairing code. */
@@ -41,6 +46,12 @@ data class RemoteMachine(
     val isLinuxHost: Boolean get() = platform == "linux"
     val isConnected: Boolean get() = state != State.Offline
 
+    /**
+     * Whether the projects list has it. One that isn't connected needs its reason: a Mac
+     * that doesn't send one leaves it out.
+     */
+    val isListed: Boolean get() = isConnected || trouble != null
+
     companion object {
         fun parse(o: JsonObject): RemoteMachine = RemoteMachine(
             slug = o.string("slug").orEmpty(),
@@ -49,7 +60,8 @@ data class RemoteMachine(
             serverId = o["serverId"].trimmedOrNull(),
             state = State.of(o.string("state").orEmpty()) ?: State.Offline,
             projects = o.objects("projects")?.map(Project::parse),
-            relay = o.bool("relay") ?: false
+            relay = o.bool("relay") ?: false,
+            trouble = o.obj("trouble")?.let(MachineTrouble::parse)
         )
     }
 }

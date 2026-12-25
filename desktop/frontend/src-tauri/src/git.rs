@@ -230,6 +230,9 @@ pub struct GitStatus {
     // Whether any remote is configured, so a branch with no upstream can offer
     // a first push. Implied by an upstream; probed only without one.
     pub has_remote: bool,
+    // Git failed on a folder that has a repository, so nothing here says what's in it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unreadable: bool,
 }
 
 #[derive(Serialize)]
@@ -317,7 +320,7 @@ pub fn git_status(cwd: String) -> GitStatus {
     // counts as one entry here; the file list (git_changed_files) expands it.
     let out = match git_out(&cwd, &[STATUS_PORCELAIN, &["--branch"]].concat()) {
         Ok(o) => o,
-        Err(_) => return GitStatus::default(),
+        Err(_) => return crate::git_unreadable::status(&cwd),
     };
     let mut st = GitStatus {
         is_git_repo: true,
@@ -531,7 +534,7 @@ pub fn git_status_and_files(cwd: &str) -> (GitStatus, Vec<ChangedFile>) {
     .output();
     let raw = match out {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
-        _ => return (GitStatus::default(), Vec::new()),
+        _ => return (crate::git_unreadable::status(cwd), Vec::new()),
     };
     let (mut st, files) = parse_status_and_files(&raw, cwd);
     fill_has_remote(&mut st, cwd);
@@ -756,7 +759,20 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
         return Vec::new();
     }
     let names: Vec<&str> = paths.iter().map(String::as_str).collect();
-    let tracked = tracked_files(cwd, &names).unwrap_or_default();
+    // Without this answer a file that has changes would read as a new one.
+    let tracked = match tracked_files(cwd, &names) {
+        Ok(tracked) => tracked,
+        Err(error) => {
+            return paths
+                .iter()
+                .map(|p| BatchDiff {
+                    path: p.clone(),
+                    diff: String::new(),
+                    error: Some(error.clone()),
+                })
+                .collect()
+        }
+    };
 
     let tracked_paths: Vec<&str> = names
         .iter()
@@ -777,19 +793,22 @@ pub fn git_diffs(cwd: &str, paths: &[String]) -> Vec<BatchDiff> {
     paths
         .iter()
         .map(|p| {
-            let diff = if tracked.contains(p.as_str()) {
+            let (diff, error) = if tracked.contains(p.as_str()) {
                 match matched.remove(p) {
-                    Some(d) => d,
+                    Some(d) => (d, None),
                     // Ambiguous header or no changes: cheap per-file fallback.
-                    None => diff_head(cwd, &[], &[p]).unwrap_or_default(),
+                    None => match diff_head(cwd, &[], &[p]) {
+                        Ok(d) => (d, None),
+                        Err(e) => (String::new(), Some(e)),
+                    },
                 }
             } else {
-                new_file_diff(cwd, p)
+                (new_file_diff(cwd, p), None)
             };
             BatchDiff {
                 path: p.clone(),
                 diff,
-                error: None,
+                error,
             }
         })
         .collect()
@@ -1011,35 +1030,43 @@ pub(crate) fn cat_file_spec_ok(spec: &str) -> bool {
 /// Fetch one blob from a running `cat-file --batch`: write its spec, read the
 /// header, then exactly `size` bytes plus the trailing newline. Missing/unreadable
 /// specs yield empty bytes (matching `git_bytes`). Write-one-read-one keeps the
-/// single pipe from deadlocking on a large blob.
+/// single pipe from deadlocking on a large blob. An error means git, or the SSH
+/// connection it runs over, is gone: no answer must not read as an empty file.
 fn cat_file_blob(
     stdin: &mut std::process::ChildStdin,
     stdout: &mut std::io::BufReader<std::process::ChildStdout>,
     spec: &str,
-) -> Vec<u8> {
+) -> std::io::Result<Vec<u8>> {
     use std::io::{BufRead, Read, Write};
     if !cat_file_spec_ok(spec) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    if writeln!(stdin, "{spec}")
-        .and_then(|_| stdin.flush())
-        .is_err()
-    {
-        return Vec::new();
+    writeln!(stdin, "{spec}").and_then(|_| stdin.flush())?;
+    let mut header = Vec::new();
+    if stdout.read_until(b'\n', &mut header)? == 0 {
+        return Err(std::io::ErrorKind::UnexpectedEof.into());
     }
-    let mut header = String::new();
-    if stdout.read_line(&mut header).is_err() {
-        return Vec::new();
-    }
-    let Some(size) = cat_file_size(&header) else {
-        return Vec::new();
+    let Some(size) = cat_file_size(&String::from_utf8_lossy(&header)) else {
+        return Ok(Vec::new());
     };
     let mut buf = vec![0u8; size];
-    if stdout.read_exact(&mut buf).is_err() {
-        return Vec::new();
-    }
+    stdout.read_exact(&mut buf)?;
     let _ = stdout.read_exact(&mut [0u8; 1]); // trailing newline
-    buf
+    Ok(buf)
+}
+
+/// What a `cat-file --batch` that stopped answering said on its way out.
+fn cat_file_gone(mut child: std::process::Child) -> String {
+    use std::io::Read;
+    let mut said = Vec::new();
+    if let Some(mut stderr) = child.stderr.take() {
+        let _ = stderr.read_to_end(&mut said);
+    }
+    let _ = child.wait();
+    match String::from_utf8_lossy(&said).trim() {
+        "" => "git stopped before it read the file".into(),
+        said => said.to_string(),
+    }
 }
 
 /// What each side of a review is read from, unless one is the working tree. An
@@ -1080,7 +1107,7 @@ pub fn git_file_diffs(
     let mut child = git_command(&cwd, &["cat-file", "--batch"], &[])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| e.to_string())?;
     let mut stdin = child.stdin.take().ok_or("cat-file stdin unavailable")?;
@@ -1088,33 +1115,42 @@ pub fn git_file_diffs(
         std::io::BufReader::new(child.stdout.take().ok_or("cat-file stdout unavailable")?);
 
     let mut renames = None;
-    for f in &files {
+    let mut read = |f: &FileDiffRequest| -> std::io::Result<FileDiff> {
         let path = &f.path;
         let (orig, modi) = match &sides {
             Some((from, to)) => {
                 let was = f.old_path.as_ref().unwrap_or(path);
                 (
-                    cat_file_blob(&mut stdin, &mut stdout, &blob(from, was)),
-                    cat_file_blob(&mut stdin, &mut stdout, &blob(to, path)),
+                    cat_file_blob(&mut stdin, &mut stdout, &blob(from, was))?,
+                    cat_file_blob(&mut stdin, &mut stdout, &blob(to, path))?,
                 )
             }
             None => {
                 let work = std::path::Path::new(&cwd).join(path);
                 let modi = std::fs::read(&work).unwrap_or_default();
-                let mut orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", path));
+                let mut orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", path))?;
                 // A rename's original lives under its old path; probe only when the
                 // new path has no HEAD blob but a working file exists, once a batch.
                 if f.status.as_deref() == Some("renamed") && orig.is_empty() && work.exists() {
                     let renames = renames
                         .get_or_insert_with(|| crate::gitdiscards::staged_renames(&cwd));
                     if let Some((src, _)) = renames.iter().find(|(_, new)| new == path) {
-                        orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", src));
+                        orig = cat_file_blob(&mut stdin, &mut stdout, &blob("HEAD", src))?;
                     }
                 }
                 (orig, modi)
             }
         };
-        out.insert(path.clone(), file_diff_from_blobs(orig, modi));
+        Ok(file_diff_from_blobs(orig, modi))
+    };
+    for f in &files {
+        match read(f) {
+            Ok(diff) => out.insert(f.path.clone(), diff),
+            Err(_) => {
+                drop(stdin);
+                return Err(cat_file_gone(child));
+            }
+        };
     }
 
     drop(stdin); // EOF so cat-file exits before we reap it
@@ -2171,5 +2207,27 @@ mod tests {
         let batch =
             git_file_diffs(cwd.into(), vec![req], "working".into(), String::new(), None);
         assert_eq!(batch.unwrap()["new name.sh"].original, "echo hi\n");
+    }
+
+    #[test]
+    fn a_git_that_stops_answering_is_no_empty_diff() {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_str().unwrap();
+        let req = || FileDiffRequest {
+            path: "a.txt".into(),
+            status: Some("untracked".into()),
+            old_path: None,
+        };
+        std::fs::write(dir.path().join("a.txt"), "hi\n").unwrap();
+        let read = || git_file_diffs(cwd.into(), vec![req()], "working".into(), String::new(), None);
+        assert!(read().err().unwrap().contains("not a git repository"));
+        let phone = super::git_diffs(cwd, &["a.txt".into()]);
+        assert!(phone[0].error.as_deref().unwrap().contains("not a git repository"));
+        git_out(cwd, &["init", "-q"]).unwrap();
+        let diffs = read().unwrap();
+        assert_eq!(
+            (diffs["a.txt"].original.as_str(), diffs["a.txt"].modified.as_str()),
+            ("", "hi\n")
+        );
     }
 }

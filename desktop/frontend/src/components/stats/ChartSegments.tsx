@@ -24,7 +24,7 @@ export function ChartSegments<T extends string>({
           aria-pressed={option.value === value}
           title={`${label}: ${option.label}`}
           onClick={() => onChange(option.value)}
-          className={`rounded-[5px] px-2 py-[3px] text-[11px] font-medium transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] ${
+          className={`rounded-[5px] px-1.5 py-[3px] @min-[420px]/stats:px-2 text-[11px] font-medium transition-colors duration-[120ms] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] ${
             option.value === value
               ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"

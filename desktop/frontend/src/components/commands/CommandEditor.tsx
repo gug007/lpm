@@ -180,7 +180,7 @@ export function CommandEditor({ draft, lists, projectName, projectLabel, files, 
           )}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
+      <div data-toast-floor className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
         <SkillPathButton label={commandPath(draft, saved)} path={draftFile(draft, saved)} scope={draft.scope} files={files} />
         {dirty && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">Unsaved</span>}
         {!isNew && (

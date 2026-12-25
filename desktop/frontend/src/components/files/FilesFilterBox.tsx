@@ -1,6 +1,5 @@
-import type { KeyboardEvent, RefObject } from "react";
-import { PlusIcon, SearchIcon, XIcon } from "../icons";
-import { Tooltip } from "../ui/Tooltip";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { SearchIcon, XIcon } from "../icons";
 import { TEXT_INPUT, fieldInputClass } from "./searchFieldStyles";
 
 interface FilesFilterBoxProps {
@@ -8,9 +7,12 @@ interface FilesFilterBoxProps {
   query: string;
   onQueryChange: (query: string) => void;
   onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void;
+  onFocusChange: (focused: boolean) => void;
+  // The row that Enter opens, while there is one.
+  enterRowId?: string;
   changesOnly: boolean;
-  // The New file button beside the box; left out where the tree can't change.
-  newFile?: { blocked: string | null; onCreate: () => void };
+  // Beside the box: the New file button, where the tree can change.
+  children?: ReactNode;
 }
 
 export function FilesFilterBox({
@@ -18,8 +20,10 @@ export function FilesFilterBox({
   query,
   onQueryChange,
   onKeyDown,
+  onFocusChange,
+  enterRowId,
   changesOnly,
-  newFile,
+  children,
 }: FilesFilterBoxProps) {
   return (
     <div className="flex shrink-0 items-center gap-1 px-2 pb-1 pt-2">
@@ -33,6 +37,9 @@ export function FilesFilterBox({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={onKeyDown}
+          onFocus={() => onFocusChange(true)}
+          onBlur={() => onFocusChange(false)}
+          aria-activedescendant={enterRowId}
           placeholder={changesOnly ? "Filter changed files…" : "Filter files…"}
           aria-label="Filter files"
           className={`${fieldInputClass(false)} pl-7 pr-6`}
@@ -51,19 +58,7 @@ export function FilesFilterBox({
           </button>
         )}
       </div>
-      {newFile && (
-        <Tooltip content={newFile.blocked ?? "New file"} side="bottom">
-          <button
-            type="button"
-            onClick={newFile.onCreate}
-            disabled={newFile.blocked !== null}
-            aria-label="New file"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:hover:bg-transparent [&>svg]:h-3.5 [&>svg]:w-3.5"
-          >
-            <PlusIcon />
-          </button>
-        </Tooltip>
-      )}
+      {children}
     </div>
   );
 }

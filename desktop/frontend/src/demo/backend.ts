@@ -1,5 +1,7 @@
 import { actionCommands } from "./commands/actions";
 import { archiveCommands } from "./commands/archive";
+import { browserCommands } from "./commands/browser";
+import { browserPageCommands } from "./commands/browserPages";
 import { cloneCommands } from "./commands/clone";
 import { conversationCommands } from "./commands/conversation";
 import { sendLaterCommands } from "./commands/sendLater";
@@ -20,6 +22,7 @@ import { jobCommands } from "./commands/jobs";
 import { generateCommands } from "./commands/generate";
 import { speechCommands } from "./commands/speech";
 import { mailCommands } from "./commands/mail";
+import { mobileCommands } from "./commands/mobile";
 import { talkCommands } from "./commands/talk";
 import { keepAwakeCommands } from "./commands/keepAwake";
 import { lpmCommandCommands } from "./commands/lpmCommands";
@@ -37,6 +40,7 @@ import { reminderCommands } from "./commands/reminders";
 import { runAfterCommands } from "./commands/runAfter";
 import { serviceCommands } from "./commands/services";
 import { serverSetupCommands } from "./commands/serverSetup";
+import { sshFolderCommands } from "./commands/sshFolders";
 import { settingsCommands } from "./commands/settings";
 import { statusCommands } from "./commands/status";
 import { signinCommands } from "./commands/signin";
@@ -45,6 +49,7 @@ import { sitesCommands } from "./commands/sites";
 import { terminalCommands } from "./commands/terminals";
 import { toolCommands } from "./commands/tools";
 import { usageCommands } from "./commands/usage";
+import { vaultCommands } from "./commands/vault";
 import { todoCommands } from "./commands/todos";
 import { workSharingCommands } from "./commands/workSharing";
 import { DEFAULTS } from "./defaults";
@@ -55,8 +60,11 @@ export const HANDLERS: CommandMap = {
   ...settingsCommands,
   ...projectCommands,
   ...archiveCommands,
+  ...browserCommands,
+  ...browserPageCommands,
   ...cloneCommands,
   ...serverSetupCommands,
+  ...sshFolderCommands,
   ...serviceCommands,
   ...terminalCommands,
   ...conversationCommands,
@@ -82,6 +90,7 @@ export const HANDLERS: CommandMap = {
   ...diskCommands,
   ...actionCommands,
   ...usageCommands,
+  ...vaultCommands,
   ...reminderCommands,
   ...runAfterCommands,
   ...jobCommands,
@@ -92,6 +101,7 @@ export const HANDLERS: CommandMap = {
   ...generateCommands,
   ...speechCommands,
   ...mailCommands,
+  ...mobileCommands,
   ...talkCommands,
   ...lpmCommandCommands,
   ...mcpServerCommands,

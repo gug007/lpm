@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.Project
 import kotlinx.serialization.json.Json
@@ -43,7 +44,8 @@ class CodexAccountMenuTest {
     private fun show(
         project: Project = project("""{"name": "storefront"}"""),
         accounts: CodexAccounts = this.accounts,
-        parentAccount: String? = null
+        parentAccount: String? = null,
+        limits: Map<String, AccountLimit> = emptyMap()
     ) = compose.setContent {
         LpmTheme {
             Box {
@@ -56,7 +58,8 @@ class CodexAccountMenuTest {
                             usage = mapOf(
                                 "default" to "5h 19% · 7d 96%",
                                 "team" to "5h 8% · 7d 23%"
-                            )
+                            ),
+                            limits = limits
                         ),
                         onPick = { picks += it }
                     )
@@ -93,6 +96,25 @@ class CodexAccountMenuTest {
 
         compose.onNodeWithText("Team").performClick()
         assertEquals(listOf<String?>("team"), picks)
+    }
+
+    @Test
+    fun anAccountAtItsLimitSaysSoTheCheckedOneToo() {
+        show(
+            limits = mapOf(
+                "default" to AccountLimit("96% of weekly limit, resets in 2d 10h", hit = false),
+                "team" to AccountLimit("5-hour limit hit, resets in 1h 45m", hit = true)
+            )
+        )
+        open()
+        compose.onNode(
+            hasText("5h 8% · 7d 23%\n5-hour limit hit, resets in 1h 45m") and
+                hasContentDescription("warning")
+        ).assertExists()
+        compose.onNode(
+            checked("Main login") and
+                hasText("5h 19% · 7d 96%\n96% of weekly limit, resets in 2d 10h")
+        ).assertExists()
     }
 
     @Test

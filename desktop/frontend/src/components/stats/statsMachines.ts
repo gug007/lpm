@@ -25,17 +25,23 @@ export function isCounted(machine: UsageMachine): boolean {
   return machine.connected && !machine.error;
 }
 
+/** "3 Macs", or "2 of your 3 Macs" while one can't be counted. */
+export function countedMachines(machines: UsageMachine[]): string {
+  const { many } = machinesNoun(machines);
+  const counted = machines.filter(isCounted).length;
+  return counted === machines.length
+    ? `${counted} ${many}`
+    : `${counted} of your ${machines.length} ${many}`;
+}
+
 export function statsSubtitle(scope: string, machines: UsageMachine[]): string {
   const picked = machines.find((m) => m.id === scope);
   if (machines.length < 2 || scope === LOCAL_MACHINE) {
     return "Local token usage across your lpm projects";
   }
   if (picked) return `Token usage on ${picked.name}`;
-  const { many } = machinesNoun(machines);
-  const counted = machines.filter(isCounted).length;
-  return counted === machines.length
-    ? `Token usage across your ${machines.length} ${many}`
-    : `Token usage across ${counted} of your ${machines.length} ${many}`;
+  const all = machines.every(isCounted);
+  return `Token usage across ${all ? "your " : ""}${countedMachines(machines)}`;
 }
 
 export function machineStatus(machine: UsageMachine): string {

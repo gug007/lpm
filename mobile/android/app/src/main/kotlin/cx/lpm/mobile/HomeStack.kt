@@ -52,8 +52,10 @@ import cx.lpm.mobile.core.designsystem.component.LocalSidebarToggle
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTabBarDefaults
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.HomeTab
 import cx.lpm.mobile.core.navigation.LocalOpenProject
+import cx.lpm.mobile.core.navigation.LocalPullRequestSheet
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.OwnsBottomEdge
 import cx.lpm.mobile.core.navigation.PlainGround
@@ -107,8 +109,10 @@ internal fun HomeStack(
     val open = navigator.openProject?.project
         .takeIf { twoPanes && navigator.tab == HomeTab.Projects }
     val screen = shown.last { it.metadata[SheetPresentation] != true }
+    val pullRequest = navigator.stack(navigator.tab).filterIsInstance<GitPullRequestKey>()
     CompositionLocalProvider(
         LocalOpenProject provides open,
+        LocalPullRequestSheet provides pullRequest.lastOrNull(),
         LocalSidebarToggle provides sidebar
     ) {
         Box(modifier.background(LpmTheme.colors.systemGroupedBackground)) {

@@ -16,6 +16,7 @@ import { ancestorsOf } from "./treeModel";
 import type { FileView, FileViewOption } from "./useFileView";
 import { DiffStackControls } from "../review/DiffStackControls";
 import { ViewedToggle } from "../review/ViewedToggle";
+import { WrapToggle } from "../review/WrapToggle";
 import type { ViewedFiles } from "./useViewedFiles";
 
 interface FilesHeaderProps {
@@ -41,6 +42,8 @@ interface FilesHeaderProps {
   onSideBySide: (sideBySide: boolean) => void;
   wordWrap: boolean;
   onWordWrap: (wordWrap: boolean) => void;
+  // The open file's own wrapping; `set` is null where it has no lines to wrap.
+  fileWrap: { on: boolean; set: ((on: boolean) => void) | null };
   dirty: boolean;
   saving: boolean;
   readOnly: boolean;
@@ -54,6 +57,8 @@ interface FilesHeaderProps {
   onClose?: () => void;
   // What the stack of every change is called; "All changes" by default.
   allChangesLabel?: string;
+  // What stands for the file while none is open.
+  noFileLabel?: string;
 }
 
 const CRUMB_CLASS =
@@ -72,12 +77,14 @@ export function FilesHeader({
   ticks,
   allChanges,
   allChangesLabel = "All changes",
+  noFileLabel = "Select a file",
   zoom,
   sideBySide,
   canSplit,
   onSideBySide,
   wordWrap,
   onWordWrap,
+  fileWrap,
   dirty,
   saving,
   readOnly,
@@ -164,7 +171,7 @@ export function FilesHeader({
               {dirty && <DirtyDot />}
             </span>
           ) : (
-            <span className="shrink-0 px-1 text-xs text-[var(--text-muted)]">Select a file</span>
+            <span className="shrink-0 px-1 text-xs text-[var(--text-muted)]">{noFileLabel}</span>
           )}
         </div>
       </nav>
@@ -206,6 +213,7 @@ export function FilesHeader({
           />
         )
       )}
+      {!allChanges && fileWrap.set && <WrapToggle on={fileWrap.on} onChange={fileWrap.set} />}
       {readOnly && path && !allChanges && (
         <span
           className="shrink-0 rounded bg-[var(--bg-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"

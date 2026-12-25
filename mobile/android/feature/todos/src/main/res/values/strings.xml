@@ -21,6 +21,12 @@
     <string name="todos_ok">OK</string>
     <string name="todos_finished">%1$s finished</string>
     <string name="todos_agent_age">%1$s · %2$s</string>
+    <string name="todos_needs_you">%1$s needs you</string>
+    <string name="todos_deleted">Deleted “%1$s”</string>
+    <plurals name="todos_deleted_count">
+        <item quantity="one">Deleted %1$d to-do</item>
+        <item quantity="other">Deleted %1$d to-dos</item>
+    </plurals>
     <string name="todos_next_on">Next on %1$s</string>
     <string name="todos_next_on_today">Next on today</string>
     <string name="todos_today">Today</string>
@@ -36,6 +42,7 @@
     <string name="todo_run_on">Run on %1$s</string>
     <string name="todo_no_project">Pick a project for this to-do on the Mac before running it.</string>
     <string name="todo_open_tab">Open Tab</string>
+    <string name="todo_needs_you_body">It stopped to ask you something. Answer in its tab and it carries on.</string>
     <string name="todo_send_to">Send To</string>
     <string name="todo_tab">Tab</string>
     <string name="todo_send_now">Send Now</string>

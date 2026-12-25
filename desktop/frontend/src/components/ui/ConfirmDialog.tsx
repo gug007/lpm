@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { isImeComposing } from "../../imeComposing";
 import { Modal } from "./Modal";
 
 export type ConfirmVariant = "default" | "destructive";
@@ -16,6 +17,8 @@ interface ConfirmDialogProps {
   // A single string requires one typed confirmation; an array requires a
   // separate input matching each entry (e.g. one per project in a batch).
   confirmText?: string | string[];
+  // For a plain word rather than a name, which has to match exactly.
+  confirmIgnoresCase?: boolean;
   // Raise above a taller host modal (default sits above the standard z-50).
   zIndexClassName?: string;
   // Room for longer button labels than the default width fits on one line.
@@ -23,6 +26,8 @@ interface ConfirmDialogProps {
   // A milder alternative to the confirm action, offered beside it; never gated
   // by the typed confirmation.
   secondaryLabel?: string;
+  // "destructive" when it's the one that loses something.
+  secondaryVariant?: ConfirmVariant;
   onSecondary?: () => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -38,9 +43,11 @@ export function ConfirmDialog({
   disabled = false,
   confirmDisabled = false,
   confirmText,
+  confirmIgnoresCase = false,
   zIndexClassName = "z-[60]",
   widthClassName,
   secondaryLabel,
+  secondaryVariant = "default",
   onSecondary,
   onCancel,
   onConfirm,
@@ -51,8 +58,9 @@ export function ConfirmDialog({
   useEffect(() => setTyped(required.map(() => "")), [open, required.length]);
 
   const mustType = required.length > 0;
+  const asTyped = (text: string) => (confirmIgnoresCase ? text.toLowerCase() : text);
   const typedOk =
-    !mustType || required.every((t, i) => (typed[i] ?? "").trim() === t);
+    !mustType || required.every((t, i) => asTyped((typed[i] ?? "").trim()) === asTyped(t));
   const confirmBlocked = disabled || confirmDisabled || !typedOk;
   const confirmClass =
     variant === "destructive"
@@ -70,7 +78,7 @@ export function ConfirmDialog({
       contentClassName={`${width} rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] ${padding} shadow-xl`}
     >
       {title && (
-        <h3 className="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
+        <h3 className="break-words text-base font-semibold text-[var(--text-primary)]">{title}</h3>
       )}
       <div
         className={`${title ? "mt-2" : ""} select-text text-sm text-[var(--text-secondary)]`}
@@ -97,11 +105,12 @@ export function ConfirmDialog({
               })
             }
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !confirmBlocked) {
+              if (e.key === "Enter" && !confirmBlocked && !isImeComposing(e)) {
                 e.preventDefault();
                 onConfirm();
               }
             }}
+            aria-label={`Type ${req} to confirm`}
             placeholder={req}
             spellCheck={false}
             autoCapitalize="off"
@@ -110,7 +119,7 @@ export function ConfirmDialog({
           />
         </div>
       ))}
-      <div className={`${title ? "mt-5" : "mt-4"} flex justify-end gap-2`}>
+      <div data-toast-clear className={`${title ? "mt-5" : "mt-4"} flex justify-end gap-2`}>
         <button
           autoFocus={!mustType}
           onClick={onCancel}
@@ -122,7 +131,7 @@ export function ConfirmDialog({
           <button
             onClick={onSecondary}
             disabled={disabled}
-            className={`rounded-lg border border-[var(--border)] ${title ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"} font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40`}
+            className={`rounded-lg border border-[var(--border)] ${title ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"} font-medium ${secondaryVariant === "destructive" ? "text-[var(--accent-red-text)]" : "text-[var(--text-primary)]"} transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40`}
           >
             {secondaryLabel}
           </button>

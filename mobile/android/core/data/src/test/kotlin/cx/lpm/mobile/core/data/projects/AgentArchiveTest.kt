@@ -1,7 +1,7 @@
 package cx.lpm.mobile.core.data.projects
 
 import cx.lpm.mobile.core.data.client.LpmClient
-import cx.lpm.mobile.core.data.terminals.UNDO_CLOSE_MS
+import cx.lpm.mobile.core.data.session.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.AgentReply

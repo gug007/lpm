@@ -32,6 +32,22 @@ class DemoGitTest {
     }
 
     @Test
+    fun aCopyWhoseGitFolderIsBrokenCantBeRead() = runTest {
+        val demo = DemoHarness(this)
+        demo.exchange(5.0, "duplicate", "name" to "storefront", "count" to 1)
+        val copy = demo.server.world.projects.last { it.parentName == "storefront" }.name
+        val before = demo.exchange(0.3, "git", "project" to copy).single("git")
+        assertEquals(true, before.bool("isRepo"))
+        assertEquals(null, before["unreadable"])
+        val shell = demo.server.world.terminals.getValue(copy).first { it.cli.isEmpty() }
+        demo.send("in", "id" to shell.id, "d" to "rm .git/HEAD\r")
+        val after = demo.exchange(0.3, "git", "project" to copy).single("git")
+        assertEquals(false, after.bool("isRepo"))
+        assertEquals(true, after.bool("unreadable"))
+        assertEquals(null, after["onlyHere"])
+    }
+
+    @Test
     fun diffsComeFromTheCannedFixtures() = runTest {
         val demo = DemoHarness(this)
         val diff = demo.request("gitDiff", "project" to "storefront", "path" to "lib/payments.ts")

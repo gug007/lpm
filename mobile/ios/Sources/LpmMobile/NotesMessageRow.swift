@@ -53,7 +53,9 @@ struct NotesMessageRow: View, Equatable {
         }
         .contextMenu {
             Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
-            Button(action: onCopy) { Label("Copy", systemImage: "doc.on.doc") }
+            if !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(action: onCopy) { Label("Copy", systemImage: "doc.on.doc") }
+            }
             Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
         }
     }

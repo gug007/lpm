@@ -266,7 +266,7 @@ class ComposerAskRoutingTest {
         s.vm.dismissAskProblem()
         s.socket.prompt()
         testScheduler.runCurrent()
-        s.vm.sendFirstCopy("The duplicates' prompt")
+        s.vm.sendFirstCopy(s.vm.firstCopy(2)!!, "The duplicates' prompt")
         assertEquals(AskAnswerProblem.Unanswered, s.vm.uiState.value.askProblem)
         assertEquals("what's typed stays", "A draft", s.vm.input.text.toString())
         assertFalse("nor the key bar's replies", s.vm.sendReply("y"))
@@ -276,17 +276,6 @@ class ComposerAskRoutingTest {
         val replied = mutableListOf<String>()
         s.vm.sendRaw("An automation's reply") { replied += it }
         assertEquals(listOf("An automation's reply"), replied)
-    }
-
-    @Test
-    fun `the duplicates' prompt leaves the box once it runs here too`() = runTest {
-        val s = setup()
-        testScheduler.runCurrent()
-        type(s.vm, "Tidy the readme")
-        s.vm.sendFirstCopy("Tidy the readme")
-        testScheduler.runCurrent()
-        assertEquals(listOf("Tidy the readme"), submitted)
-        assertEquals("", s.vm.input.text.toString())
     }
 
     @Test

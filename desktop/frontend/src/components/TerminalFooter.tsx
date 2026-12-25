@@ -1,6 +1,7 @@
-import type { MouseEvent } from "react";
+import { useRef, type MouseEvent } from "react";
 import { useGitStatus } from "../hooks/useGitStatus";
 import { useBranchPullRequest } from "../hooks/useBranchPullRequest";
+import { FooterCompactContext, useIsCompactFooter } from "../hooks/useFooterCompact";
 import { BranchCiPill } from "./BranchCiPill";
 import { BranchPrLink } from "./BranchPrLink";
 import { BranchSwitcher } from "./BranchSwitcher";
@@ -50,9 +51,12 @@ export function TerminalFooter({
   const alignTop = items.some((item) => item.kind === "zone");
   // A reading aloud no composer shows takes the tip's place.
   const reading = useFooterReadAloud();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const compact = useIsCompactFooter(rowRef);
 
   return (
     <div
+      ref={rowRef}
       data-toast-floor
       onContextMenu={onRowContextMenu}
       className={`composer-terminal-surface flex ${alignTop ? "items-start" : "items-center"} gap-2 bg-[var(--terminal-bg)] px-3 py-2`}
@@ -74,35 +78,37 @@ export function TerminalFooter({
         onContextMenu={onActionContextMenu}
         onZoneContextMenu={onZoneContextMenu}
       >
-        {isGitRepo && <WorkSharingButton projectName={projectName} active={active} />}
-        {pullRequest && (
-          <BranchPrLink
-            pr={pullRequest}
-            branch={branch}
-            projectName={projectName}
-            projectPath={projectPath}
-            active={active}
-          />
-        )}
-        {isGitRepo && commit && (
-          <BranchCiPill
-            projectName={projectName}
-            projectPath={projectPath}
-            active={active}
-            branch={branch}
-            commit={commit}
-            ahead={gitState.status?.ahead ?? 0}
-          />
-        )}
-        {isGitRepo && (
-          <BranchSwitcher
-            projectName={projectName}
-            projectPath={projectPath}
-            gitState={gitState}
-            pullRequest={pullRequest}
-            active={active}
-          />
-        )}
+        <FooterCompactContext.Provider value={compact}>
+          {isGitRepo && <WorkSharingButton projectName={projectName} active={active} />}
+          {pullRequest && (
+            <BranchPrLink
+              pr={pullRequest}
+              branch={branch}
+              projectName={projectName}
+              projectPath={projectPath}
+              active={active}
+            />
+          )}
+          {isGitRepo && commit && (
+            <BranchCiPill
+              projectName={projectName}
+              projectPath={projectPath}
+              active={active}
+              branch={branch}
+              commit={commit}
+              ahead={gitState.status?.ahead ?? 0}
+            />
+          )}
+          {isGitRepo && (
+            <BranchSwitcher
+              projectName={projectName}
+              projectPath={projectPath}
+              gitState={gitState}
+              pullRequest={pullRequest}
+              active={active}
+            />
+          )}
+        </FooterCompactContext.Provider>
       </ActionsRow>
     </div>
   );

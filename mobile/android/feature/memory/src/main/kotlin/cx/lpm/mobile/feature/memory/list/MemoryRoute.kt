@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.navigation.MemorySessionKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.memory.R
 import cx.lpm.mobile.feature.memory.create.MemoryCreateSheet
+import cx.lpm.mobile.feature.memory.format.withSharing
 import kotlinx.coroutines.launch
 
 /** The session memory list wired to its ViewModel, the create sheet and navigation. */
@@ -65,7 +66,8 @@ fun MemoryRoute(
             create = { creating = true },
             open = { open(it.name, it.title) },
             delete = { pendingDelete = it },
-            retry = viewModel::retry
+            retry = viewModel::retry,
+            search = viewModel::setQuery
         )
     )
 
@@ -84,7 +86,10 @@ fun MemoryRoute(
     pendingDelete?.let { row ->
         LpmConfirmationDialog(
             title = stringResource(R.string.memory_delete_title),
-            message = stringResource(R.string.memory_delete_message, row.title),
+            message = withSharing(
+                stringResource(R.string.memory_delete_message, row.title),
+                state.sharing
+            ),
             buttons = listOf(
                 AlertButton(stringResource(R.string.delete), AlertRole.Destructive) {
                     viewModel.delete(row.name)

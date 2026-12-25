@@ -39,10 +39,14 @@ fn loopback_addrs(url: &str) -> Vec<SocketAddr> {
     };
     let v4 = IpAddr::V4(Ipv4Addr::LOCALHOST);
     let v6 = IpAddr::V6(Ipv6Addr::LOCALHOST);
-    let ips = match (url.scheme(), url.host_str()) {
-        ("http" | "https", Some("localhost" | "0.0.0.0")) => vec![v4, v6],
-        ("http" | "https", Some("127.0.0.1")) => vec![v4],
-        ("http" | "https", Some("[::1]")) => vec![v6],
+    let ips = match (url.scheme(), url.host_str().unwrap_or_default()) {
+        ("http" | "https", "localhost" | "0.0.0.0" | "[::]") => vec![v4, v6],
+        ("http" | "https", "[::1]") => vec![v6],
+        ("http" | "https", host) if host.ends_with(".localhost") => vec![v4, v6],
+        ("http" | "https", host) => match host.parse::<Ipv4Addr>() {
+            Ok(ip) if ip.is_loopback() => vec![IpAddr::V4(ip)],
+            _ => return Vec::new(),
+        },
         _ => return Vec::new(),
     };
     let port = url.port_or_known_default().unwrap_or(80);
@@ -126,6 +130,8 @@ mod tests {
             "about:blank",
             "file:///tmp/index.html",
             "localhost",
+            "http://localhost.example.com:3000",
+            "http://notlocalhost:3000",
         ] {
             assert!(loopback_addrs(url).is_empty(), "{url}");
         }
@@ -134,5 +140,10 @@ mod tests {
         assert_eq!(ports("http://localhost"), [80, 80]);
         assert_eq!(ports("https://127.0.0.1/a"), [443]);
         assert_eq!(ports("http://[::1]:3000"), [3000]);
+        assert_eq!(ports("http://acme.localhost:3000/a"), [3000, 3000]);
+        assert_eq!(
+            loopback_addrs("http://127.0.0.2:3000"),
+            [SocketAddr::from((Ipv4Addr::new(127, 0, 0, 2), 3000))]
+        );
     }
 }

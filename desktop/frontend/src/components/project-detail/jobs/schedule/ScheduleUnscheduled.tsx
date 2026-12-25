@@ -1,11 +1,10 @@
 import { PlayIcon } from "../../icons";
 import {
   formatSchedule,
-  jobResultLabel,
-  jobResultTone,
   TONE_DOT_CLASS,
   type JobInfo,
 } from "../../../../jobsFormat";
+import { runOutcomeLabel, runOutcomeTone } from "../../../../jobRunOutcome";
 import { relativeAgo } from "../../../../relativeTime";
 import { jobName } from "../../../../scheduleBoard";
 
@@ -73,12 +72,12 @@ export function ScheduleUnscheduled({
                   {job.lastResult && (
                     <span
                       aria-hidden
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT_CLASS[jobResultTone(job.lastResult)]}`}
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT_CLASS[runOutcomeTone(job.lastResult, job.lastVerified)]}`}
                     />
                   )}
                   <span className="min-w-0 truncate">
                     {job.lastResult && job.lastRunAt
-                      ? `${jobResultLabel(job.lastResult)}, ${relativeAgo(job.lastRunAt)}`
+                      ? `${runOutcomeLabel(job.lastResult, job.lastVerified)}, ${relativeAgo(job.lastRunAt)}`
                       : "Never run"}
                   </span>
                 </span>

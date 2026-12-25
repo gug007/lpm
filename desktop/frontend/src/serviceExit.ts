@@ -15,6 +15,11 @@ export function serviceExitText(service: ExitFields): string {
   return service.exitCode === 0 ? "exited" : `exited with code ${service.exitCode}`;
 }
 
+/** The same in few letters, for where a name needs the room: "exit 1". */
+export function serviceExitShort(service: ExitFields): string {
+  return serviceCrashed({ ...service, exited: true }) ? `exit ${service.exitCode}` : serviceExitText(service);
+}
+
 /** The started services of a project that are still running. */
 export function liveServices(project: ProjectServices): ServiceInfo[] {
   return project.running ? (project.services ?? []).filter((s) => !s.exited) : [];
@@ -51,7 +56,7 @@ export function crashSummary(project: ProjectServices): string | null {
 export function crashLine(project: ProjectServices): string | null {
   const crashed = crashedServicesOf(project);
   if (crashed.length === 0) return null;
-  if (crashed.length === 1) return `${crashed[0].name} crashed · exit ${crashed[0].exitCode}`;
+  if (crashed.length === 1) return `${crashed[0].name} crashed · ${serviceExitShort(crashed[0])}`;
   return `${listPhrase(crashed.map((s) => s.name))} crashed`;
 }
 

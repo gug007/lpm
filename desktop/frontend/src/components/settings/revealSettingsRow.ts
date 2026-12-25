@@ -1,4 +1,4 @@
-import { ROWS } from "../../settings-registry";
+import { rowParent } from "../../settings-registry";
 
 const FLASH_MS = 1500;
 // The page holding the row may still be drawing when this is asked.
@@ -8,11 +8,9 @@ const PARENT_AFTER_FRAMES = 12;
 
 const rowElement = (id: string) => document.querySelector<HTMLElement>(`[data-settings-row="${id}"]`);
 
-const parentOf = (id: string) => (ROWS as Record<string, { parent?: string }>)[id]?.parent;
-
 // The row, or while it isn't drawn the nearest one above it that is.
 function drawnRow(id: string): HTMLElement | null {
-  for (let at: string | undefined = id; at; at = parentOf(at)) {
+  for (let at: string | undefined = id; at; at = rowParent(at)) {
     const el = rowElement(at);
     if (el) return el;
   }

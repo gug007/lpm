@@ -37,7 +37,10 @@ data class HeldStart(
     val project: String,
     val label: String,
     val profile: String = "",
-    val items: List<StartItem> = emptyList()
+    val items: List<StartItem> = emptyList(),
+    /** The one service that starts, with what it depends on; empty for the project. */
+    val service: String = ""
 ) {
     val ready: Boolean get() = items.isEmpty()
+    val name: String get() = service.ifEmpty { label }
 }

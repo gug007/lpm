@@ -66,6 +66,12 @@ data class AutomationJob(
      */
     val lastNote: String = "",
     val lastDurationSecs: Int? = null,
+    /**
+     * Whether the last run passed the job's own check, and the command that checked it.
+     * Absent for a run without one, and from older Macs.
+     */
+    val lastVerified: Boolean? = null,
+    val lastVerifyCommand: String = "",
     val nextFireAt: Long?,
     val running: Boolean,
     val runningSince: Long?,
@@ -101,7 +107,13 @@ data class AutomationJob(
      */
     val machines: List<AutomationMachine> = emptyList(),
     /** After [machines], any other computer that has it and is on. */
-    val anyMachine: Boolean = false
+    val anyMachine: Boolean = false,
+    /** The [targets] it is paused in because their project is archived. */
+    val archivedTargets: List<String> = emptyList(),
+    /** Every run going now, one per project. Null when none is, and from an older Mac. */
+    val liveRuns: List<AutomationLiveRun>? = null,
+    /** The copies that hold its next runs up. Null from an older Mac. */
+    val holds: List<AutomationCopyHold>? = null
 ) {
     val key: String get() = runProject + "\n" + id
     val displayName: String get() = label.ifEmpty { id }
@@ -179,6 +191,8 @@ data class AutomationJob(
                 lastResult = o.string("lastResult").orEmpty(),
                 lastNote = o.string("lastNote").orEmpty(),
                 lastDurationSecs = o.int("lastDurationSecs"),
+                lastVerified = o.bool("lastVerified"),
+                lastVerifyCommand = o.string("lastVerifyCommand").orEmpty(),
                 nextFireAt = o.long("nextFireAt"),
                 running = o.bool("running") ?: false,
                 runningSince = o.long("runningSince"),
@@ -200,19 +214,29 @@ data class AutomationJob(
                     }
                         ?: listOfNotNull(ask),
                 machines = o.list("machines", AutomationMachine::parse),
-                anyMachine = o.bool("anyMachine") ?: false
+                anyMachine = o.bool("anyMachine") ?: false,
+                archivedTargets = o.strings("archivedTargets").orEmpty(),
+                liveRuns = o.objects("liveRuns")?.map(AutomationLiveRun::parse),
+                holds = o.objects("holds")?.map(AutomationCopyHold::parse)
             )
         }
     }
 }
 
 /** A computer an automation runs on, named as the Mac knows it. */
-data class AutomationMachine(val id: String, val name: String, val here: Boolean) {
+data class AutomationMachine(
+    val id: String,
+    val name: String,
+    val here: Boolean,
+    /** Whose clock its automations run by. Null until it has said, and from older Macs. */
+    val timeZone: AutomationZone? = null
+) {
     companion object {
         fun parse(o: JsonObject): AutomationMachine = AutomationMachine(
             id = o.string("id").orEmpty(),
             name = o.string("name").orEmpty(),
-            here = o.bool("here") ?: false
+            here = o.bool("here") ?: false,
+            timeZone = AutomationZone.parse(o.obj("timeZone"))
         )
     }
 }

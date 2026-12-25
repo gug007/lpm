@@ -50,6 +50,7 @@ import cx.lpm.mobile.core.model.MacUpdateCheck
 import cx.lpm.mobile.core.model.MacUpdateStep
 import cx.lpm.mobile.core.model.MachinePairOffer
 import cx.lpm.mobile.core.model.MemoryList
+import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.MemorySession as MemoryDoc
 import cx.lpm.mobile.core.model.MentionComputer
 import cx.lpm.mobile.core.model.MentionEntry
@@ -187,7 +188,8 @@ sealed interface Inbound {
     data class Jobs(
         val jobs: List<AutomationJob>,
         val error: String?,
-        val machines: List<AutomationMachine> = emptyList()
+        val machines: List<AutomationMachine> = emptyList(),
+        val defaultAgent: String? = null
     ) : Inbound
 
     data class JobHistory(
@@ -248,7 +250,15 @@ sealed interface Inbound {
     data class DuplicateProgress(val done: Int, val total: Int, val name: String) : Inbound
 
     // `warning` is a non-fatal note (e.g. copies made but the run task needs the Mac app open).
-    data class Duplicate(val name: String, val error: String?, val warning: String?) : Inbound
+    // `left` is how many of the copies asked for, from the end, aren't there after an error;
+    // null from a Mac that doesn't say.
+    data class Duplicate(
+        val name: String,
+        val error: String?,
+        val warning: String?,
+        val reqId: String? = null,
+        val left: Int? = null
+    ) : Inbound
 
     data class DuplicateDefaults(
         val excludeUncommitted: Boolean,
@@ -303,6 +313,9 @@ sealed interface Inbound {
 
     // A Show on <computer> the Mac couldn't do; one it did parses to null.
     data class RevealTerminalFailed(val error: String) : Inbound
+
+    // A limit bar's Switch to or Continue at the Mac couldn't do; one it did parses to null.
+    data class LimitWayFailed(val error: String) : Inbound
 
     // The Mac's Open on <phone>: open this tab here.
     data class OpenTab(val project: String, val id: String) : Inbound
@@ -535,6 +548,10 @@ sealed interface Inbound {
     data class HistoryToggleFavorite(val id: String, val favorite: Boolean, val error: String?) :
         Inbound
     data class HistoryMutated(val ok: Boolean, val error: String?) : Inbound
+
+    // A delete's message as it was; null when it can't be put back.
+    data class HistoryDeleted(val message: JsonObject?, val error: String?) : Inbound
+    data class HistoryRestored(val error: String?) : Inbound
     data class HistoryFolders(val folders: List<HistoryFolder>) : Inbound
     data class HistoryCreateFolder(val folder: HistoryFolder?, val error: String?) : Inbound
     data class ListDirs(val listing: DirListing?, val error: String?) : Inbound
@@ -599,6 +616,13 @@ sealed interface Inbound {
     // A lost compare-and-swap comes back as the bare literal "modified" in `error`.
     data class MemorySave(val project: String, val name: String, val error: String?) : Inbound
     data class MemoryDelete(val project: String, val name: String, val error: String?) : Inbound
+
+    data class MemorySearch(
+        val project: String,
+        val query: String,
+        val hits: List<MemorySearchHit>?,
+        val error: String?
+    ) : Inbound
 
     // `project` is the OWNER folder name, which for a duplicate is its original's.
     data class MemoryChanged(val project: String) : Inbound

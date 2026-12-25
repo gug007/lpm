@@ -77,10 +77,11 @@ class SignInStore(private val session: MacSession) : SessionStore {
     private fun apply(list: List<SignInRequest>) {
         val open = list.map { it.id }.toSet()
         mutable.update { state ->
-            val before = state.requests.associate { it.id to it.stage }
-            // A request swiped away comes back when the site asks for a code or
-            // waits for the person to approve the sign-in.
-            val asksNow = list.filter { it.needsThem && before[it.id] != it.stage }
+            val before = state.requests.associate { it.id to (it.stage to it.refusedCodes) }
+            // A request swiped away comes back when the site asks for a code, or for
+            // another, or waits for the person to approve the sign-in.
+            val asksNow = list
+                .filter { it.needsThem && before[it.id] != (it.stage to it.refusedCodes) }
                 .map { it.id }
             state.copy(
                 requests = list,

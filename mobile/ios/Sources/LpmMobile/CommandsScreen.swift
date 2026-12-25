@@ -103,7 +103,7 @@ struct CommandsScreen: View {
         }
         .navigationTitle("Skills")
         .navigationBarTitleDisplayMode(.inline)
-        .overlay { stateOverlay }
+        .overlay { if lists == nil { SkillsUnread(project: project) } }
         .refreshable { store.load(project) }
         .onAppear { store.open(project) }
         .onDisappear { store.close(project) }
@@ -131,24 +131,6 @@ struct CommandsScreen: View {
             CommandEditorSheet(project: project, draft: draft).environment(model)
         }
         .modifier(CommandFolderDialogs(project: project, scope: scope, parent: nil, dialog: $folderDialog))
-    }
-
-    @ViewBuilder
-    private var stateOverlay: some View {
-        if lists == nil {
-            if let loadError = store.loadError[project] {
-                ContentUnavailableView {
-                    Label("Couldn't load skills", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(loadError)
-                } actions: {
-                    Button("Try Again") { store.load(project) }
-                        .buttonStyle(.borderedProminent)
-                }
-            } else {
-                ProgressView()
-            }
-        }
     }
 }
 

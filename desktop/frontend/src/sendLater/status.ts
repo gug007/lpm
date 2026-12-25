@@ -34,6 +34,7 @@ const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string
   starting: (label) => `Waiting for ${label} to start`,
   settling: (label) => `Waiting for ${label} to start`,
   problem: (_, subject) => `Paused · ${subject} hit a problem`,
+  stopped: (_, subject) => `Paused · You stopped ${subject}`,
   after: (_, subject) => `Next, when ${subject} finishes`,
   gone: (_, subject) => `Paused · ${subject} was closed`,
   upload: () => "An image didn't upload · trying again",
@@ -66,6 +67,7 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
     return { tone: "missed", title, detail: null };
   }
   if (item.state === "due") {
+    if (item.paused) hold = "stopped";
     const held = hold && HOLD_TITLES[hold];
     const title = held
       ? held(label, subject)
@@ -73,7 +75,7 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
         ? `Next, when ${waitSubject(item)} finishes`
         : `Waiting for ${label} to finish`;
     const detail =
-      hold === "problem" || hold === "gone"
+      hold === "problem" || hold === "gone" || hold === "stopped"
         ? SEND_ANYWAY
         : whenDone
           ? `queued ${shortWhenLabel(item.createdAt, now)}`
@@ -88,15 +90,18 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
   };
 }
 
-// What heads the prompts queued behind a tab's agent, and whether something
-// other than its turn holds them. They go in order, so the first one's hold is
-// the one that counts.
+// What heads the prompts queued behind a tab's agent, whether something other
+// than its turn holds them, and whether Resume lets them go. They go in order,
+// so the first one's hold is the one that counts.
 export function queueHeading(
   items: readonly ScheduledPrompt[],
   holds: Record<string, SendLaterHold>,
   label: string,
-): { text: string; paused: boolean } {
+): { text: string; paused: boolean; resumable?: boolean } {
   const name = label || "the agent";
+  if (items.some((item) => item.paused)) {
+    return { text: `${items.length} queued · ${HOLD_TITLES.stopped!(name, name)}`, paused: true, resumable: true };
+  }
   const hold = items[0] && holds[items[0].id];
   if (!hold || !QUEUE_HOLDS.has(hold)) {
     return { text: `${items.length} queued for when ${name} is done`, paused: false };

@@ -41,7 +41,10 @@ import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AILimitReply
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.ClaudeAccounts
+import cx.lpm.mobile.core.model.accountLimits
+import cx.lpm.mobile.core.ui.AccountMenuItem
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.git.R
 
@@ -155,6 +158,12 @@ internal fun AILimitSection(
                 if (accounts != null || agents.isNotEmpty()) {
                     OtherChoices(
                         accounts = accounts,
+                        limits = accountLimits(
+                            context.usage,
+                            "claude",
+                            accounts?.accounts.orEmpty(),
+                            now
+                        ),
                         agents = agents,
                         verb = verb,
                         busy = busy,
@@ -172,6 +181,7 @@ internal fun AILimitSection(
 @Composable
 private fun OtherChoices(
     accounts: ClaudeAccounts?,
+    limits: Map<String, AccountLimit>,
     agents: List<String>,
     verb: String,
     busy: Boolean,
@@ -208,8 +218,9 @@ private fun OtherChoices(
                 accounts.accounts.forEach { account ->
                     val label = accounts.label(account.id)
                     val agent = if (onClaude) "claude" else null
-                    ContextMenuItem(
+                    AccountMenuItem(
                         title = label,
+                        limit = limits[account.id],
                         onClick = {
                             onRetry(AIRetry(account = account.id, agent = agent, by = label))
                         },

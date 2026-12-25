@@ -19,17 +19,23 @@ import { stripMarker } from "../../../peer/markers";
 import { peerAlias, usePeerState } from "../../../peer/usePeerState";
 import { JobRunRow } from "./JobRunRow";
 import { JobRunningRow } from "./JobRunningRow";
+import { JobHoldBanner } from "./JobHoldBanner";
 import { JobOffBanner } from "./JobOffBanner";
 import { JobOnOffToggle } from "./JobOnOffToggle";
 import { JobAskCards } from "./JobAskCards";
 import { JobStopButton } from "./JobStopButton";
 import { askWaitingIn, holdsJob, waitingAsks } from "../../../jobAsk";
 import { jobThreadOpens } from "../../../jobCheck";
+import { copyHoldIn } from "../../../jobHolds";
 import { runningRunAsks } from "../../../jobLive";
+import { holdLabel, jobNext } from "../../../jobStanding";
+import { jobIn, liveRunsOf, liveRunsTitle, stopChoice } from "../../../jobLiveRuns";
 import {
   formatNextRun,
+  formatRunningFor,
   formatSchedule,
   groupJobThreads,
+  isBlockedResult,
   jobThreadTail,
   type JobHistoryEntry,
   type JobInfo,
@@ -44,7 +50,8 @@ interface JobMessagesProps {
   onBack: () => void;
   onEdit: () => void;
   onRunNow: () => void;
-  onStop: () => void;
+  // In one project, or in every project the job runs in.
+  onStop: (project?: string) => void;
   onRemove?: () => void;
   // The job's history changed from inside this page (a run was removed) —
   // lets the list behind it refresh its last-result line.
@@ -133,17 +140,30 @@ export function JobMessages({
 
   const storeProjects = useAppStore((s) => s.projects);
   const scheduleText = job.schedule ? formatSchedule(job.schedule) : "";
-  const nextRunText = job.enabled ? formatNextRun(job.nextFireAt) : "Off";
   const { state: peerState } = usePeerState();
   // A standalone job of a paired machine's is that machine's sentinel, not a project.
   const projectLabel = stripMarker(project) ? displayNameForProjectName(project, storeProjects) : "";
   const machineLabel = job.host ? peerAlias(peerState.peers, job.host) : "";
-  const meta = [projectLabel, machineLabel, scheduleText, nextRunText].filter(Boolean).join(" · ");
   const allWaiting = waitingAsks(job).filter((ask) => askWaitingIn(ask, project));
   const held = allWaiting.some(holdsJob);
+  // A shared job runs in each of its projects on its own; this page is one's.
+  const here = jobIn(job, project);
+  const labelOf = (name: string) => displayNameForProjectName(name, storeProjects);
+  const runs = liveRunsOf(job);
+  const severalRuns = (runs?.length ?? 0) > 1;
+  const stop = stopChoice(job, project, labelOf);
+  const copyHold = here.running ? undefined : copyHoldIn(job, project);
+  const next = jobNext(job, project);
+  const nextRunText = !job.enabled ? "Off" : next?.kind === "hold" ? holdLabel(next) : formatNextRun(job.nextFireAt);
+  const meta = [projectLabel, machineLabel, scheduleText, nextRunText].filter(Boolean).join(" · ");
   // The run still going shows its own question; the rest wait up here.
-  const ownedByRun = new Set(runningRunAsks(job, project).map((ask) => ask.id));
+  const ownedByRun = new Set(runningRunAsks(here, project).map((ask) => ask.id));
   const waiting = allWaiting.filter((ask) => !ownedByRun.has(ask.id));
+  // The bar above says why nothing runs, so the runs it turned away don't.
+  const shownThreads = copyHold ? threads?.filter((t) => !isBlockedResult(t.root.result)) : threads;
+  // A reply still being answered is read in its conversation.
+  const follows = here.run?.follows;
+  const replyingIn = threads?.find((t) => [t.root, ...t.replies].some((e) => e.at === follows));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -177,18 +197,20 @@ export function JobMessages({
             canZoomOut={zoom.canZoomOut}
           />
           {job.running ? (
-            <JobStopButton onStop={onStop} />
+            <JobStopButton label={stop.label} disabled={stop.disabled} onStop={() => onStop(stop.project)} />
           ) : (
             <button
               type="button"
               onClick={onRunNow}
-              disabled={!job.enabled || held}
+              disabled={!job.enabled || held || copyHold !== undefined}
               title={
                 held
                   ? "Answer or skip its question first"
-                  : job.enabled
-                    ? undefined
-                    : "Turn it on to run it"
+                  : copyHold
+                    ? "Remove the last run's copy first"
+                    : job.enabled
+                      ? undefined
+                      : "Turn it on to run it"
               }
               className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors enabled:hover:bg-[var(--bg-hover)] enabled:hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -230,16 +252,17 @@ export function JobMessages({
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-6 pt-4"
       >
         {job.valid && !job.enabled && <JobOffBanner onTurnOn={() => onToggleEnabled(true)} />}
+        {copyHold && <JobHoldBanner hold={copyHold} onOpenCopy={onOpenCopy} />}
         <JobAskCards asks={waiting} project={project} jobId={job.id} className="mb-4" style={{ zoom: zoom.zoom }} />
         {!job.valid ? (
           <p className="py-10 text-center text-[12px] text-[var(--accent-red)]">
             {job.error || "This job can't run — edit it to fix its settings."}
           </p>
-        ) : threads === null ? (
+        ) : !shownThreads ? (
           <p className="py-10 text-center text-[12px] text-[var(--text-muted)]">
             Loading…
           </p>
-        ) : threads.length === 0 && !job.running ? (
+        ) : shownThreads.length === 0 && !job.running ? (
           <p className="py-10 text-center text-[12px] text-[var(--text-muted)]">
             {job.enabled ? "No runs yet — use Run now to try it." : "No runs yet."}
           </p>
@@ -248,14 +271,17 @@ export function JobMessages({
             {job.running && (
               <JobRunningRow
                 project={project}
-                job={job}
-                now={now}
-                onStop={onStop}
+                job={here}
+                title={runs ? liveRunsTitle(project, runs, now, labelOf) : formatRunningFor(job.runningSince, now)}
+                stopLabel={severalRuns ? `Stop in ${labelOf(project)}` : undefined}
+                onStop={here.run && (() => onStop(project))}
                 onOpenCopy={onOpenCopy}
-                onOpen={onOpenLive}
+                onOpen={
+                  here.running ? () => (replyingIn ? onOpenTask(replyingIn.root.at) : onOpenLive()) : undefined
+                }
               />
             )}
-            {threads.map((thread, i) => (
+            {shownThreads.map((thread, i) => (
               <JobRunRow
                 key={`${thread.root.at}-${i}`}
                 thread={thread}

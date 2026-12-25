@@ -157,7 +157,8 @@ class KeptPromptsSender @Inject constructor(
                         prompt.project,
                         id = null,
                         label = prompt.label,
-                        images = null
+                        images = null,
+                        draft = prompt.draft
                     )
                     outbox.remove(prompt.id)
                     announce(News(prompt, mac.serverId, TAB_CLOSED))

@@ -4,11 +4,9 @@ use super::*;
 
 /// The copy the last run made, while it's still around.
 pub(super) fn leftover_copy(st: &JobState) -> Option<String> {
-    st.history
-        .iter()
-        .rev()
-        .find_map(|h| h.copy.clone())
+    holds::last_copy(st)
         .filter(|copy| config::project_exists(copy))
+        .map(str::to_string)
 }
 
 /// How a run that can't do anything ends. `leftover` is the copy in its way.
@@ -49,10 +47,11 @@ pub(super) fn skip(app: &AppHandle, project: &str, job: &JobResolved) -> bool {
         .filter(|_| st.running.is_none())
         .and_then(|copy| outcome(&st, Some(copy)));
     let skipped = held.is_some();
-    if let Some(held) = held {
-        settle_run(app, project, job, &key, Trigger::Schedule, held);
+    let news = held.filter(|h| h.result != SKIPPED_PENDING_COPY || !holds::on_record(&st));
+    match news {
+        Some(held) => settle_run(app, project, job, &key, Trigger::Schedule, held),
+        None => clear_inflight(&key),
     }
-    clear_inflight(&key);
     skipped
 }
 

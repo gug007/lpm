@@ -11,11 +11,13 @@ import { GenerateKeyRow } from "./GenerateKeyRow";
 import { GenerateSpeechRows } from "./GenerateSpeechRows";
 import { GenerateUsageRow } from "./GenerateUsageRow";
 import { useSettingsTarget } from "./settingsTarget";
+import { useMachineWords } from "./useMachineWords";
 
 // Settings › Images & speech: the keys `lpm generate` uses, when it asks first,
 // and what it makes by default.
 export function GeneratePane() {
   const { settings, update, commands } = useSettingsTarget();
+  const { thisComputer } = useMachineWords();
   const { keys, reload: loadKeys } = useSpeechKeys(commands.generate);
   const [options, setOptions] = useState<GenerateOptions | null>(null);
 
@@ -34,7 +36,7 @@ export function GeneratePane() {
     <>
       <SettingsSection
         title="Keys"
-        description="Each key stays on this computer. Agents ask lpm for the file and never see the key."
+        description={`Each key stays on ${thisComputer}. Agents ask lpm for the file and never see the key.`}
       >
         <GenerateKeyRow
           id="generate.geminiKey"

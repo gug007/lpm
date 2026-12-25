@@ -145,8 +145,8 @@ class McpServerFormViewModel @AssistedInject constructor(
         if (moved) viewModelScope.launch { reopen(original.key) }
     }
 
-    /** Saves the form as it is, saying [done] once it's saved. */
-    fun write(done: String) {
+    /** Saves the form as it is, saying [done] once it's saved; [leaving] then closes it. */
+    fun write(done: String, leaving: Boolean = false) {
         val store = store ?: return
         val draft = mutable.value.draft ?: return
         val input = draft.input
@@ -156,24 +156,39 @@ class McpServerFormViewModel @AssistedInject constructor(
                 when (val outcome = store.save(project, input)) {
                     is McpOutcome.Done -> {
                         store.show(done)
-                        reopen("${input.group.wire}:${input.name}")
+                        if (leaving) close() else reopen("${input.group.wire}:${input.name}")
                     }
 
-                    is McpOutcome.Failed -> {
-                        store.show(outcome.error, failed = true)
-                        val original = draft.original
-                        if (outcome.error == McpServersStore.CHANGED_ELSEWHERE &&
-                            original != null
-                        ) {
-                            store.load(project)
-                            reopen(original.key)
-                        }
-                    }
+                    is McpOutcome.Failed -> refused(store, draft, outcome.error)
                 }
             } finally {
                 mutable.update { it.copy(saving = false) }
             }
         }
+    }
+
+    /** Says why [draft] wasn't saved, and reads its server again when its file had changed. */
+    private suspend fun refused(store: McpServersStore, draft: McpDraft, error: String) {
+        val original = draft.original.takeIf { error == McpServersStore.CHANGED_ELSEWHERE }
+        if (original != null && draft.isDirty) {
+            keepEdit(store, original.key)
+            return
+        }
+        store.show(error, failed = true)
+        if (original != null) {
+            store.load(project)
+            reopen(original.key)
+        }
+    }
+
+    /** The edit stays, over the server as its files hold it now. */
+    private suspend fun keepEdit(store: McpServersStore, key: String) {
+        val now = store.reread(project)
+        val gone = now != null && now.servers.none { it.key == key }
+        val form = if (gone) null else (store.form(project, key) as? McpOutcome.Done)?.reply
+        if (gone || form != null) edit { it.rebased(form) }
+        val said = if (gone) McpServersStore.EDIT_KEPT_GONE else McpServersStore.EDIT_KEPT
+        store.show(said, failed = true)
     }
 
     fun remove(row: McpServerRow, done: String) {

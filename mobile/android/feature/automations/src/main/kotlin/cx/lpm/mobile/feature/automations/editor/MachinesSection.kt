@@ -67,28 +67,3 @@ internal fun MachinesSection(state: AutomationEditorUiState, onEdit: DraftEdit) 
         }
     }
 }
-
-@Composable
-private fun CheckRow(title: String, checked: Boolean, onClick: () -> Unit) {
-    ListRow(
-        onClick = onClick,
-        trailing = {
-            if (checked) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_check),
-                    contentDescription = null,
-                    tint = LpmTheme.colors.tint,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    ) {
-        // A button's label takes the tint, as in an iOS form.
-        Text(
-            text = title,
-            style = LpmTheme.typography.body,
-            color = LpmTheme.colors.tint,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}

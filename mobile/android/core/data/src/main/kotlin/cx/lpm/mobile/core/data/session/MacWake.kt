@@ -46,13 +46,18 @@ internal class MacWake(private val s: MacSession) {
         val mac = s.state.value.activeRecord ?: return
         s.link.update { it.copy(wakeSentAt = s.env.clock.millis()) }
         if (s.state.value.demoMode) return
+        send(mac)
+        retryWhileWaking(mac.localId)
+    }
+
+    /** Wake signals from this phone and from every other saved machine that answers. */
+    fun send(mac: MacRecord) {
         val targets = mac.wake.orEmpty()
         if (mac.via == null) {
             val home = mac.hosts.filter { AddressKind.of(it) == AddressKind.Home }
             s.env.scope.launch(Dispatchers.IO) { sendDirectly(targets, home, mac.port) }
         }
         if (targets.isNotEmpty()) askOthers(mac, targets)
-        retryWhileWaking(mac.localId)
     }
 
     private fun askOthers(mac: MacRecord, targets: List<WakeTarget>) {
@@ -106,10 +111,10 @@ internal class MacWake(private val s: MacSession) {
         }
     }
 
-    private companion object {
-        val WOL_PORTS = listOf(9, 7)
-        const val KNOCK_MS = 2_000
-        const val ERRAND_MS = 8_000L
+    companion object {
+        private val WOL_PORTS = listOf(9, 7)
+        private const val KNOCK_MS = 2_000
+        private const val ERRAND_MS = 8_000L
         const val RETRIES = 6
         const val RETRY_GAP_MS = 10_000L
     }

@@ -36,6 +36,15 @@ final class StartCheckTests: XCTestCase {
         XCTAssertEqual(start.title, "Portal is ready to start")
     }
 
+    func testOneServiceIsNamedAndAskedAboutAlone() throws {
+        let start = HeldStart(project: "portal", label: "Portal", profile: "", service: "api", items: Array(try items(two).prefix(1)))
+        XCTAssertEqual(start.title, "1 thing to sort out before api can start")
+
+        let asked = { (frame: String) in try JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: String] }
+        XCTAssertEqual(try asked(Wire.startCheck(project: "portal", profile: "", service: "api"))?["service"], "api")
+        XCTAssertNil(try asked(Wire.startCheck(project: "portal", profile: ""))?["service"])
+    }
+
     func testStartAnywayIsRememberedPerProject() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "start-check-tests"))
         defaults.removePersistentDomain(forName: "start-check-tests")

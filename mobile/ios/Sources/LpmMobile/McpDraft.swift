@@ -141,6 +141,44 @@ struct McpDraft: Equatable {
         return plain(self) != plain(from)
     }
 
+    /// The same edit over the server as its files hold it now, so another save knows
+    /// what it replaces. Gone from them, it's a new server. A value it kept that isn't
+    /// written there any more has to be typed again.
+    func rebased(on now: McpServerForm?) -> McpDraft {
+        func kept(_ list: [McpEntryDraft], _ there: [McpFormEntry]) -> [McpEntryDraft] {
+            list.map { e in
+                guard e.hidden, !there.contains(where: { $0.hidden && $0.key == e.was }) else { return e }
+                var typed = e
+                typed.hidden = false
+                typed.was = nil
+                return typed
+            }
+        }
+        var d = self
+        d.original = now
+        d.env = kept(env, now?.env ?? [])
+        d.headers = kept(headers, now?.headers ?? [])
+        return d
+    }
+
+    /// What the list says is wrong with the server being edited.
+    func problem(in list: McpServerList?) -> McpProblem? {
+        original.flatMap { form in list?.servers.first { $0.key == form.key }?.problem }
+    }
+
+    /// Some Claude Code accounts don't have it: saving is what adds it to them, so
+    /// there's something to save with nothing changed.
+    func missingAccounts(in list: McpServerList?) -> Bool {
+        problem(in: list)?.kind == "accounts" && agents.contains(.claude)
+    }
+
+    /// What saving does about the server's problem, said before it's saved.
+    func note(in list: McpServerList?) -> String? {
+        if missingAccounts(in: list) { return problem(in: list)?.text }
+        guard let problem = problem(in: list), problem.kind == "differs" else { return nil }
+        return "\(problem.text) Saving here changes it there too."
+    }
+
     /// Why `agent` can't be picked for what the form holds, else nil.
     func agentBlock(_ agent: McpAgent) -> String? {
         guard agent == .codex else { return nil }

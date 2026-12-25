@@ -20,6 +20,18 @@ struct LimitStop: Hashable {
         let resetsAt: Int
     }
 
+    /// The Claude model `continueWithModel` switches to.
+    struct SwitchTo: Hashable {
+        let model: String
+        let label: String
+    }
+
+    /// What is set for the reset, off with `queuedRemove`.
+    struct Continues: Hashable {
+        let id: String
+        let at: Double
+    }
+
     /// "limit", "hold" or "model".
     let kind: String
     let account: String
@@ -33,6 +45,11 @@ struct LimitStop: Hashable {
     let firstFree: FirstFree?
     /// The agent that ran out ("codex"); nil for a Claude account.
     let agent: String?
+    /// The rest come from a Mac with "limitWays". With "model": where Switch to goes.
+    private(set) var switchTo: SwitchTo?
+    /// With "limit": when `continueAtReset` would go on, in unix millis.
+    private(set) var continueAt: Double?
+    private(set) var continues: Continues?
 
     init?(_ o: [String: Any]?) {
         guard let o, let kind = o["kind"] as? String, !kind.isEmpty else { return nil }
@@ -56,6 +73,24 @@ struct LimitStop: Hashable {
             return FirstFree(account: account, label: f["label"] as? String ?? account,
                              resetsAt: f["resetsAt"] as? Int ?? 0)
         }
+        switchTo = (o["switchTo"] as? [String: Any]).flatMap { s in
+            guard let model = s["model"] as? String, !model.isEmpty else { return nil }
+            return SwitchTo(model: model, label: s["label"] as? String ?? model)
+        }
+        continueAt = (o["continueAt"] as? NSNumber).map(\.doubleValue).flatMap { $0 > 0 ? $0 : nil }
+        continues = (o["continues"] as? [String: Any]).flatMap { c in
+            guard let id = c["id"] as? String, !id.isEmpty, let at = c["at"] as? NSNumber else { return nil }
+            return Continues(id: id, at: at.doubleValue)
+        }
+    }
+
+    /// The stop alone, as a Mac without "limitWays" lists it.
+    var plain: LimitStop {
+        var stop = self
+        stop.switchTo = nil
+        stop.continueAt = nil
+        stop.continues = nil
+        return stop
     }
 
     /// "Main login hit its weekly limit", "Main login was put on hold".
@@ -80,7 +115,7 @@ struct LimitStop: Hashable {
         case "hold":
             return "Account switching is paused. Conversations stay on their account until you turn switching back on."
         case "model":
-            return "This account still works with other models. Type /model to switch."
+            return "This account still works with other models." + (switchTo == nil ? " Type /model to switch." : "")
         default:
             if agent != nil { return "Another AI can write it instead." }
             if let offer {
@@ -105,5 +140,22 @@ struct LimitStop: Hashable {
     /// no reset, lasts until the Mac says otherwise.
     func holds(now: Double) -> Bool {
         resetsAt == 0 || Double(resetsAt) * 1000 > now
+    }
+
+    /// When the bar offers to continue at the reset; nil while it `moves` to an account
+    /// with room, or is set already.
+    func continuesAt(moves: Bool) -> Double? {
+        kind == "limit" && !moves && continues == nil ? continueAt : nil
+    }
+
+    /// "at 3:00 PM" today, "tomorrow 3:00 PM" after, "Thu 3:00 PM" further on.
+    static func whenWords(_ at: Double, now: Double) -> String {
+        let date = Date(timeIntervalSince1970: at / 1000)
+        let clock = date.formatted(date: .omitted, time: .shortened)
+        switch TalkPlan.dayLabel(date, now: Date(timeIntervalSince1970: now / 1000)) {
+        case "Today": return "at \(clock)"
+        case "Tomorrow": return "tomorrow \(clock)"
+        case let day: return "\(day) \(clock)"
+        }
     }
 }

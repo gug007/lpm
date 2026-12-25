@@ -29,6 +29,8 @@ tags: [demo, projects, usage]
     text: "selected"
     above: "Team.*"
 - assertVisible: "(Team, )?5h .*"
+# It is close to its weekly limit, which its row says though it is checked.
+- assertVisible: "(?s)(Main login, )?5h .*9[68]% of weekly limit, resets in .*"
 # storefront is no copy, so it has no parent to follow.
 - assertNotVisible: "Same as parent.*"
 - waitForAnimationToEnd:

@@ -93,7 +93,7 @@ internal fun CommitChangesPage(file: CommitFile, picking: CommitPicking, onBack:
                         ListRow { Note(stringResource(R.string.git_commit_whole_only)) }
                     } else {
                         val failed = (shown as? FileChangesState.Failed)?.message
-                        FileNoteRow(
+                        DiffNoteRow(
                             failed?.let(FileNote::Failed) ?: FileNote.Loading,
                             onRetry = picking::retry
                         )

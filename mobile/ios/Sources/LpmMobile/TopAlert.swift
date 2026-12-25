@@ -9,9 +9,10 @@ enum TopAlert {
     }
 
     /// A question whose answer, when it's yes, runs `then`.
-    static func ask(_ title: String, _ message: String, confirm: String, then: @escaping () -> Void) {
+    static func ask(_ title: String, _ message: String, confirm: String, cancel: String = "Cancel",
+                    then: @escaping () -> Void) {
         let yes = UIAlertAction(title: confirm, style: .default) { _ in then() }
-        present(title, message, [UIAlertAction(title: "Cancel", style: .cancel), yes])
+        present(title, message, [UIAlertAction(title: cancel, style: .cancel), yes])
     }
 
     private static func present(_ title: String, _ message: String, _ actions: [UIAlertAction]) {

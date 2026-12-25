@@ -1,5 +1,6 @@
 import type { CommandMap } from "../backend";
 import type { NewScheduledPrompt, ScheduledPrompt, ScheduledPromptKind } from "../../store/sendLater";
+import { queuedIn, reordered } from "../../sendLater/queue";
 import { emitEvent } from "../ipc";
 
 // Send later in Demo Mode, kept in memory: a prompt queued while an agent
@@ -69,9 +70,11 @@ export const sendLaterCommands: CommandMap = {
       state: dueAt > now ? "scheduled" : "due",
       kind,
       force: false,
+      paused: kind === "done" && !prompt.after && queuedIn(items, str(prompt.historyKey)).some((other) => other.paused),
       repeatMs: num(prompt.repeatMs),
       ...(kind === "done" && prompt.after ? { after: prompt.after } : {}),
       ...(prompt.todoId ? { todoId: prompt.todoId } : {}),
+      ...(prompt.draftId ? { draftId: prompt.draftId } : {}),
     };
     items.push(item);
     arm(item);
@@ -93,6 +96,7 @@ export const sendLaterCommands: CommandMap = {
     const item = find(args.id);
     item.state = "due";
     item.force = true;
+    item.paused = false;
     arm(item);
     changed();
     return null;
@@ -108,4 +112,21 @@ export const sendLaterCommands: CommandMap = {
     return null;
   },
   send_later_remove: (args) => take(args.id),
+  send_later_pause_queue: (args) => {
+    for (const item of queuedIn(items, str(args.historyKey))) item.paused = !item.force;
+    changed();
+    return null;
+  },
+  send_later_resume_queue: (args) => {
+    for (const item of queuedIn(items, str(args.historyKey))) item.paused = false;
+    changed();
+    return null;
+  },
+  send_later_reorder_queue: (args) => {
+    const ids = Array.isArray(args.ids) ? (args.ids as string[]) : [];
+    const places = reordered(queuedIn(items, str(args.historyKey)), ids);
+    for (const item of items) item.createdAt = places.get(item.id) ?? item.createdAt;
+    changed();
+    return null;
+  },
 };

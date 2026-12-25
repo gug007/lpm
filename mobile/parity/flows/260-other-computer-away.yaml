@@ -1,0 +1,34 @@
+appId: cx.lpm.mobile
+name: 260-other-computer-away
+tags: [demo, projects, machines]
+---
+- runFlow: subflows/enter-demo.yaml
+# The Mac mini the demo Mac connects to went to sleep: it stays listed with the
+# projects last seen on it, and so does the copy still waiting for it.
+- scrollUntilVisible:
+    element: "home-lab.*"
+- assertVisible: "Mac mini"
+- assertVisible: "Not responding · Last seen.*"
+- assertVisible: "photo-sorter, not connected"
+- assertVisible: ".*Waiting for Mac mini.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-away
+- tapOn:
+    text: "Wake Mac mini"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Waking it….*"
+    timeout: 5000
+- takeScreenshot: 2-waking
+- extendedWaitUntil:
+    visible: "Didn't wake.*"
+    timeout: 15000
+- takeScreenshot: 3-didnt-wake
+- tapOn: ".*photo-sorter-sync.*"
+- extendedWaitUntil:
+    visible: "Waiting for Mac mini. The rest of the project comes once it's connected."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-unfinished-sync

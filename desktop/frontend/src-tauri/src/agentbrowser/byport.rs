@@ -156,7 +156,12 @@ impl Tab for PortTab {
     fn events(&mut self, wait: Duration) -> Vec<Value> {
         let deadline = Instant::now() + wait;
         let Commands { socket, events, .. } = &mut self.page;
-        drain(events, || read(socket, deadline))
+        let heard = drain(events, || read(socket, deadline));
+        // A closed tab answers at once: a caller listening on waits all the same.
+        if !socket.can_read() {
+            std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+        }
+        heard
     }
 
     fn close(mut self: Box<Self>) {

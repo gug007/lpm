@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { AgentBrowserAct } from "../../../bridge/commands";
+import { peerSlugOf } from "../../peer/markers";
 import { copiesWord, plural } from "../../projectArchive";
 import type {
   AgentBrowserAction,
@@ -13,6 +14,7 @@ import { CARD_CLASS } from "../ui/fields";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { StatusChip, type StatusTone } from "../ui/StatusChip";
 import { BrowserModeOption } from "./BrowserModeOption";
+import { ChromeExtensionSteps } from "./ChromeExtensionSteps";
 import { SitesSectionTitle } from "./SitesSectionTitle";
 
 // What the browser is doing, as a chip, and what that means beside it.
@@ -77,6 +79,7 @@ export function AgentBrowserSection({
   const [extension, setExtension] = useState("");
   const mode = info.mode ?? "lpm";
   const line = runningLine(info);
+  if (extension && info.myChrome?.connected) setExtension("");
 
   const act = async (action: AgentBrowserAction, next?: AgentBrowserMode) => {
     setBusy(true);
@@ -195,13 +198,10 @@ export function AgentBrowserSection({
         )}
       </div>
       {extension && mode === "my-chrome" && (
-        <p className="text-[12px] leading-relaxed text-[var(--text-muted)]">
-          In Chrome, open chrome://extensions, turn on Developer mode, choose
-          Load unpacked and pick{" "}
-          <span className="select-text break-all font-mono text-[11.5px] text-[var(--text-secondary)]">
-            {extension}
-          </span>
-        </p>
+        <ChromeExtensionSteps
+          folder={extension}
+          elsewhere={!!peerSlugOf(project)}
+        />
       )}
       <ConfirmDialog
         open={clearing}

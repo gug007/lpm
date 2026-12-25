@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, LogIn, TriangleAlert } from "lucide-react";
+import { Loader2, LogIn } from "lucide-react";
 import type { SignInDecision, SignInRequest } from "../signin";
 import { isMac } from "../platform";
 import { useAppStore } from "../store/app";
@@ -8,8 +8,11 @@ import { hasPrimaryMod } from "../keyEvents";
 import { BTN_PRIMARY, BTN_QUIET, BTN_SECONDARY } from "./ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
 import { SignInCodeForm } from "./SignInCodeForm";
+import { SignInFilling } from "./SignInFilling";
+import { SignInReason } from "./SignInReason";
 import { SignInSavedLogin } from "./SignInSavedLogin";
 import { SignInStageTrack } from "./SignInStageTrack";
+import { SignInWarning } from "./SignInWarning";
 import { signInSteps } from "../signInSteps";
 
 const PRIMARY_KEYS = isMac ? "⌘↩" : "Ctrl+Enter";
@@ -50,6 +53,8 @@ export function SignInRequestCard({
   const canSelf = !remote;
   const where = `${mine ? "your Chrome" : "the agent browser"}${remote ? ` on ${request.machine}` : ""}`;
   const track = signInSteps(request);
+  // Behind an app's "Continue with …" it's the provider that asks for the code.
+  const codeSite = login?.via || request.site;
 
   const send = async (
     decision: SignInDecision,
@@ -69,7 +74,7 @@ export function SignInRequestCard({
   const title = {
     asking: `${who} wants to sign in to ${request.site}`,
     filling: `Signing ${request.agent || "the agent"} in to ${request.site}`,
-    code: `${request.site} asks for a sign-in code`,
+    code: `${codeSite} asks for a sign-in code`,
     approving: `Approve the sign-in to ${request.site}`,
     signingIn: `Signing in to ${request.site}`,
   }[stage];
@@ -115,22 +120,10 @@ export function SignInRequestCard({
         </div>
       </div>
 
-      {stage === "asking" && request.reason && (
-        <figure className="rounded-lg bg-[var(--bg-primary)] px-3 py-2">
-          <blockquote className="max-h-28 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--text-primary)]">
-            {`“${request.reason}”`}
-          </blockquote>
-          <figcaption className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-            {`— ${who}`}
-          </figcaption>
-        </figure>
-      )}
+      {stage === "asking" && <SignInReason request={request} who={who} />}
 
-      {stage === "asking" && request.note && (
-        <p className="flex items-start gap-1.5 text-[12px] leading-snug text-[var(--accent-amber)]">
-          <TriangleAlert size={13} className="mt-px shrink-0" />
-          {request.note}
-        </p>
+      {(stage === "asking" || stage === "signingIn") && request.note && (
+        <SignInWarning>{request.note}</SignInWarning>
       )}
 
       {fillable && login && (
@@ -144,15 +137,18 @@ export function SignInRequestCard({
       )}
 
       {stage === "filling" && (
-        <p className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
-          <Loader2 size={13} className="shrink-0 animate-spin" />
-          {`lpm is typing the saved login in. ${waiter} only hears whether it worked.`}
-        </p>
+        <SignInFilling
+          waiter={waiter}
+          busy={busy}
+          onCancel={request.canCancel ? () => void send("cancel") : undefined}
+        />
       )}
 
       {stage === "code" && (
         <SignInCodeForm
-          site={request.site}
+          key={request.refusedCodes}
+          site={codeSite}
+          refusal={request.refusedCodes > 0 ? request.note : ""}
           busy={busy}
           onCode={(code) => void send("code", { code })}
           onSelf={canSelf ? () => void send("self") : undefined}
@@ -200,6 +196,16 @@ export function SignInRequestCard({
           >
             {stage === "signingIn" ? "Cancel" : "Deny"}
           </button>
+          {stage === "signingIn" && canSelf && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void send("show")}
+              className={BTN_SECONDARY}
+            >
+              Show browser
+            </button>
+          )}
           {fillable && canSelf && (
             <button
               type="button"

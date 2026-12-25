@@ -27,6 +27,7 @@ vi.mock("../platform", async (original) => ({
   isWindows: false,
 }));
 vi.mock("./browser/PickButton", () => ({ PickButton: () => null }));
+vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ picking: false }) }));
 vi.mock("../peer/projectPorts", () => ({ projectAddress: async (_p: string, url: string) => url }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));
@@ -36,8 +37,8 @@ import { useInterfaceZoom } from "../interfaceZoom";
 import { useBrowserWidths } from "../store/browserWidths";
 import { BrowserPane } from "./BrowserPane";
 
-const PANE = 1010;
 const HANDLE = 10;
+let PANE = 1010;
 let container: HTMLDivElement;
 let root: Root;
 
@@ -96,6 +97,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   h.bounds.length = 0;
+  PANE = 1010;
   useBrowserWidths.setState({ widths: {} });
   useInterfaceZoom.setState({ zoom: 1 });
   sessionStorage.clear();
@@ -151,6 +153,33 @@ describe("a browser tab's page width", () => {
     await tick();
     expect(handle()).toBeNull();
     expect(useBrowserWidths.getState().widths).toEqual({});
+  });
+
+  it("says how wide the page really is when the pane has no room for the width", async () => {
+    const label = () => container.querySelector('[aria-label="Page width"]')!.textContent;
+    await open();
+    await press("Tablet");
+    expect(label()).toBe("768");
+
+    PANE = 506;
+    await tick();
+    expect(label()).toContain("496 of 768");
+    expect(label()).toContain("The page is 496 px wide. This pane has no room for 768.");
+    expect(button("Tablet").getAttribute("aria-pressed")).toBe("true");
+    await press("Phone");
+    expect(label()).toBe("390");
+
+    await press("Tablet");
+    PANE = 1010;
+    await tick();
+    expect(label()).toBe("768");
+  });
+
+  it("isn't called narrower for the pixel a zoomed interface rounds off", async () => {
+    useInterfaceZoom.setState({ zoom: 1.1 });
+    await open();
+    await press("Tablet");
+    expect(container.querySelector('[aria-label="Page width"]')!.textContent).toBe("768");
   });
 
   it("moves with the arrow keys", async () => {

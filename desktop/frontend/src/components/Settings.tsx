@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePeerState } from "../peer/usePeerState";
 import { useAppStore, type View } from "../store/app";
+import { NO_SETTINGS_SEARCH } from "../store/settingsSearch";
 import { LocalSettings } from "./settings/LocalSettings";
 import { PeerSettings } from "./settings/PeerSettings";
 import { SettingsMachinePicker } from "./settings/SettingsMachinePicker";
@@ -23,6 +24,8 @@ export function Settings({
   useEffect(() => {
     if (slug && loaded && !peer) setSettingsMachine(null);
   }, [slug, loaded, peer, setSettingsMachine]);
+
+  useEffect(() => () => useAppStore.getState().setSettingsSearch(NO_SETTINGS_SEARCH), []);
 
   const picker = (
     <SettingsMachinePicker

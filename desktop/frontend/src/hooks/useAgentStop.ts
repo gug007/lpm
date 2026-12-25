@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { stopAgent } from "../agentStop";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../conversation/ownAnswer";
@@ -35,7 +35,9 @@ export function useAgentStop(
   working: boolean,
   takeBack: boolean,
   agent?: string,
-): AgentStop {
+): AgentStop & { stopping: boolean } {
+  // Pressed and not stopped yet, for as long as another press is dropped.
+  const [stopping, setStopping] = useState(false);
   const stoppedAt = useRef<number | null>(null);
   const prompt = useRef<ComposerHistoryEntry | null>(null);
   const backToComposer = useRef(takeBack);
@@ -45,13 +47,21 @@ export function useAgentStop(
     if (working) return;
     stoppedAt.current = null;
     prompt.current = null;
+    setStopping(false);
   }, [working]);
+
+  useEffect(() => {
+    if (!stopping) return;
+    const landed = window.setTimeout(() => setStopping(false), LANDS_MS);
+    return () => window.clearTimeout(landed);
+  }, [stopping]);
 
   const agentStop = useMemo<AgentStop>(
     () => ({
       sent: (sent) => {
         prompt.current = sent;
         stoppedAt.current = null;
+        setStopping(false);
         forgetOwnAnswers(terminalId);
         noteHandedBack(terminalId, null);
       },
@@ -60,6 +70,7 @@ export function useAgentStop(
         const at = stoppedAt.current;
         if (at !== null && (now - at < LANDS_MS || now - interactivePaneOutputAt(terminalId) > DRAWING_MS)) return;
         stoppedAt.current = now;
+        setStopping(true);
         stopAgent(terminalId, agent);
         const sent = prompt.current;
         if (!backToComposer.current || handBackOwnAnswer(terminalId) || !sent) return;
@@ -80,5 +91,5 @@ export function useAgentStop(
     };
   }, [terminalId, agentStop]);
 
-  return agentStop;
+  return useMemo(() => ({ ...agentStop, stopping }), [agentStop, stopping]);
 }

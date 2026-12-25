@@ -167,6 +167,7 @@ impl Engine {
     /// Check now rather than at the next cycle — a follow was just set up, or a
     /// peer reconnected and its backoff should not outlive the outage.
     pub fn nudge(&self) {
+        crate::gitfirstsync::wake();
         let mut inner = self.core.inner.lock().unwrap();
         inner.runtimes.values_mut().for_each(Runtime::wake);
         // A reconnected Mac remembers nothing about what we follow, so whatever we
@@ -236,6 +237,13 @@ impl Engine {
         let mut ready: Vec<Follow> = Vec::new();
         for follow in live.iter().filter(|f| !f.is_paused()) {
             match self.core.hub.require_git_follow(&follow.slug) {
+                Ok(()) if follow.never_synced() => {
+                    if follow.last_error.is_some() {
+                        let _ = store::update(&follow.project, |f| f.last_error = None);
+                        noted = true;
+                    }
+                    crate::gitsync::finish_first_sync(&self.core.app, &self.core.hub, follow);
+                }
                 Ok(()) => ready.push(follow.clone()),
                 Err(reason) => {
                     if let Some(note) = pending_note(follow, &availability_note(&reason)) {
@@ -480,6 +488,11 @@ pub fn follows_changed(app: &AppHandle) {
     e.emit_state();
 }
 
+/// [`follows_changed`] without having the scheduler look again.
+pub(crate) fn announce(app: &AppHandle) {
+    engine(app).emit_state();
+}
+
 /// Every follow on this Mac, for the sidebar and the dialog.
 #[tauri::command(async)]
 pub fn follow_list(app: AppHandle) -> Vec<FollowView> {
@@ -488,15 +501,37 @@ pub fn follow_list(app: AppHandle) -> Vec<FollowView> {
 
 #[tauri::command(async)]
 pub fn follow_pause(app: AppHandle, project: String) -> Result<(), String> {
-    let project = crate::gitbring::unmark(project.trim()).to_string();
-    store::update(&project, |f| f.pause(PAUSED_BY_USER.to_string()))?;
-    engine(&app).emit_state();
+    pause(
+        &app,
+        crate::gitbring::unmark(project.trim()),
+        PAUSED_BY_USER,
+    )
+}
+
+/// Pause a sync at once: one that is bringing something now stops short of
+/// putting it in place.
+pub(crate) fn pause(app: &AppHandle, project: &str, reason: &str) -> Result<(), String> {
+    store::update(project, |f| f.pause(reason.to_string()))?;
+    crate::gitbring::cancel_transfer(project);
+    engine(app).emit_state();
     Ok(())
 }
 
+/// Stopped before its first sync is through, a copy is half a project: that sync
+/// is cancelled, which undoes it, rather than left looking like one of its own.
 #[tauri::command(async)]
 pub fn follow_stop(app: AppHandle, project: String) -> Result<(), String> {
-    store::remove(crate::gitbring::unmark(project.trim()))?;
+    let project = crate::gitbring::unmark(project.trim());
+    if crate::gitfirstsync::cancel_for(project) {
+        return Ok(());
+    }
+    let unfinished = store::load()
+        .into_iter()
+        .find(|f| f.project == project && f.never_synced());
+    match unfinished {
+        Some(follow) => crate::gitsyncend::discard_unfinished(&app, &follow),
+        None => store::remove(project)?,
+    }
     let e = engine(&app);
     e.nudge();
     e.emit_state();

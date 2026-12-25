@@ -6,5 +6,11 @@ export function collapsedTitleInset(isFullscreen: boolean): string {
   return isFullscreen ? "pl-[78px]" : "pl-[146px] native-chrome:pl-[78px]";
 }
 
+// Where a bar that covers the whole window starts: past the traffic lights, or
+// at the window's edge in fullscreen and with native chrome.
+export function windowButtonsInset(isFullscreen: boolean): string {
+  return isFullscreen ? "pl-3.5" : "pl-[81px] native-chrome:pl-3.5";
+}
+
 // The same room for a project's header, whose row starts 12px left of the page.
 export const COLLAPSED_HEADER_INSET = "pl-[134px] native-chrome:pl-[66px]";

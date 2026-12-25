@@ -1,25 +1,32 @@
 import { useMemo, useState } from "react";
-import { GenerateCommitSplit, GitCommit, GitMergeState, GitPush } from "../../bridge/commands";
-import { commitChecked, hookHeadline } from "../commitHook";
-import type { PickedParts } from "../commitParts";
-import { commitGroups, type CommitGroup } from "../commitSplit";
+import { GenerateCommitSplit, GitMergeState } from "../../bridge/commands";
+import { commitChecked, type HookFailure } from "../commitHook";
+import { leavesSome, lostTicksText, rereadPicks, toPickedParts, type CarryBy, type FilePick } from "../commitParts";
+import { commitGroups, moveFile, type CommitGroup } from "../commitSplit";
 import { count } from "../count";
 import { DEFAULT_PUSH_CONFIG, pushFlags } from "../gitOptions";
-import { pullAndPush, toastPushError } from "../gitPushErrors";
+import { pushCommitted } from "../gitPushErrors";
 import { toast } from "../notifications/toast";
-import { announcePush } from "../pushNextSteps";
 import { getSettings } from "../store/settings";
 import { aiLimitStop, type AIRetry } from "../aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "../aiLimitToast";
 import { isCanceledError, type AIGeneration } from "./useAIGeneration";
 import { aiRunPick, type AIPicker } from "./useAIPicker";
+import { useCommitHookFailure, type CommitHookStop } from "./useCommitHookFailure";
 
 export interface CommitSplit {
+  /** The commits still to make, in order. */
   groups: CommitGroup[] | null;
+  /** How many were made before them, which their numbers go on from. */
+  landed: number;
   busy: false | "commit" | "push";
   /** The files that go in with only some of their changes. */
   partial: ReadonlySet<string>;
+  /** The hook that stopped the first of `groups`. */
+  hook: CommitHookStop;
   setGroups: (groups: CommitGroup[] | null) => void;
+  /** Moves a file to the commit at `to` of `groups`, or into a new last one. */
+  move: (file: string, to: number) => void;
   /** Asks the AI for a split of `files`, and of the changes picked in others.
    *  One group comes back as a message for the plain commit instead. `retry` is
    *  a run after a limit. */
@@ -27,11 +34,12 @@ export interface CommitSplit {
     files: string[],
     task: string,
     onSingle: (message: string) => void,
-    parts?: PickedParts[],
+    picks?: FilePick[],
     retry?: AIRetry,
   ) => Promise<void>;
-  /** Commits every group in order. True once all of them landed. */
-  commitAll: (andPush: boolean) => Promise<boolean>;
+  /** Commits every group in order. True once all of them landed. `skipHooks`
+   *  is for the first one alone. */
+  commitAll: (andPush: boolean, skipHooks?: boolean) => Promise<boolean>;
 }
 
 export function useCommitSplit(
@@ -40,11 +48,24 @@ export function useCommitSplit(
   gen: AIGeneration,
   ai: AIPicker,
 ): CommitSplit {
-  const [groups, setGroups] = useState<CommitGroup[] | null>(null);
+  const [groups, showGroups] = useState<CommitGroup[] | null>(null);
+  const [landed, setLanded] = useState(0);
   const [busy, setBusy] = useState<false | "commit" | "push">(false);
+  const [picks, setPicks] = useState<FilePick[]>([]);
+  const partial = useMemo(() => new Set(picks.filter(leavesSome).map((p) => p.path)), [picks]);
+  const hook = useCommitHookFailure(groups !== null, projectName);
 
-  const [parts, setParts] = useState<PickedParts[]>([]);
-  const partial = useMemo(() => new Set(parts.map((p) => p.path)), [parts]);
+  const setGroups: CommitSplit["setGroups"] = (next) => {
+    showGroups(next);
+    if (!next) setLanded(0);
+  };
+
+  const move: CommitSplit["move"] = (file, to) => {
+    if (!groups) return;
+    const [first] = groups;
+    if (to !== 0 && first.files.length === 1 && first.files[0] === file) hook.clear();
+    showGroups(moveFile(groups, file, to));
+  };
 
   const plan: CommitSplit["plan"] = async (files, task, onSingle, picked = [], retry) => {
     const merge = await GitMergeState(projectPath).catch(() => null);
@@ -54,16 +75,18 @@ export function useCommitSplit(
     }
     const pick = aiRunPick(ai, retry);
     if (pick.account) gen.onAccount(pick.account);
+    const parts = picked.map(toPickedParts);
     try {
       const planned = ((await gen.run((genId) =>
-        GenerateCommitSplit(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, files, task, genId, picked),
+        GenerateCommitSplit(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, files, task, genId, parts),
       )) ?? []) as CommitGroup[];
       if (planned.length === 1) {
         onSingle(planned[0].message);
         toast("These changes read as one commit, so the message is filled in.");
       } else if (planned.length > 1) {
-        setParts(picked);
-        setGroups(planned);
+        setPicks(picked);
+        setLanded(0);
+        showGroups(planned);
       }
     } catch (err) {
       if (isCanceledError(err)) return;
@@ -75,47 +98,73 @@ export function useCommitSplit(
     }
   };
 
-  const commitOne = async (message: string, paths: string[]) => {
-    const own = parts.filter((p) => paths.includes(p.path));
-    if (own.length === 0) return GitCommit(projectPath, message, paths);
-    const files = paths.filter((path) => !partial.has(path));
-    const failure = await commitChecked({ cwd: projectPath, message, files, parts: own });
-    if (failure) throw [hookHeadline(failure), failure.summary].filter(Boolean).join(": ");
+  /** Reads the picked files again. One with a tick that has nowhere to go keeps
+   *  its old reading, which git's side refuses: never the whole file instead. */
+  const reread = async (before: FilePick[], by: CarryBy) => {
+    const { picks: read, lost } = await rereadPicks(projectPath, before, by);
+    const now = before.map((pick) => (!lost.includes(pick.path) && read.find((r) => r.path === pick.path)) || pick);
+    setPicks(now);
+    if (lost.length > 0) toast.error(lostTicksText(lost));
+    return { now, lost };
   };
 
-  const commitAll: CommitSplit["commitAll"] = async (andPush) => {
+  const commitOne = (message: string, paths: string[], own: FilePick[], skipHooks: boolean) => {
+    const parts = own.filter((pick) => paths.includes(pick.path));
+    const files = paths.filter((path) => !parts.some((pick) => pick.path === path));
+    return commitChecked({ cwd: projectPath, message, files, parts: parts.map(toPickedParts), skipHooks });
+  };
+
+  const stop = async (failure: HookFailure, group: CommitGroup, own: FilePick[], andPush: boolean) => {
+    const rewrote = own.some((pick) => failure.changed.includes(pick.path));
+    const lost = rewrote ? (await reread(own, "place")).lost : [];
+    hook.setStopped({
+      failure: { ...failure, changed: failure.changed.filter((path) => !lost.includes(path)) },
+      message: group.message.trim(),
+      files: group.files,
+      partial,
+      amend: false,
+      andPush,
+    });
+  };
+
+  const commitAll: CommitSplit["commitAll"] = async (andPush, skipHooks = false) => {
     if (!groups || busy) return false;
     setBusy("commit");
+    hook.clear();
     try {
-      const total = groups.length;
-      const result = await commitGroups(groups, commitOne);
-      if (result.error !== undefined) {
-        setGroups(groups.slice(result.done));
-        toast.error(
-          result.done > 0
-            ? `Committed ${result.done} of ${total}. The next commit failed: ${result.error}`
-            : `Commit failed: ${result.error}`,
-        );
+      // The first commits, or whoever fixed what a hook found, may have changed them.
+      const { now: own, lost } = picks.length > 0 ? await reread(picks, "text") : { now: picks, lost: [] };
+      if (lost.length > 0) return false;
+      const total = landed + groups.length;
+      const { done, error, failure } = await commitGroups(groups, (message, files, i) =>
+        commitOne(message, files, own, skipHooks && i === 0),
+      );
+      if (done < groups.length) {
+        const made = landed + done;
+        setLanded(made);
+        showGroups(groups.slice(done));
+        if (failure) await stop(failure, groups[done], own, andPush);
+        else
+          toast.error(
+            made > 0
+              ? `Committed ${made} of ${total}. The next commit failed: ${error}`
+              : `Commit failed: ${error}`,
+          );
         return false;
       }
+      const committed = `Committed ${count(total, "commit", "commits")}`;
       if (!andPush) {
-        toast.success(`Committed ${count(total, "commit", "commits")}`);
+        toast.success(committed);
         return true;
       }
       setBusy("push");
-      try {
-        await GitPush(projectPath, pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG));
-        void announcePush(`Committed ${count(total, "commit", "commits")} and pushed`, projectPath);
-      } catch (err) {
-        toastPushError(err, `Committed ${count(total, "commit", "commits")}, but the push failed: ${String(err)}`, {
-          pullAndPush: () => void pullAndPush(projectPath),
-        });
-      }
+      const flags = pushFlags(getSettings().gitPush ?? DEFAULT_PUSH_CONFIG);
+      await pushCommitted({ projectPath, committed, flags });
       return true;
     } finally {
       setBusy(false);
     }
   };
 
-  return { groups, busy, partial, setGroups, plan, commitAll };
+  return { groups, landed, busy, partial, hook, setGroups, move, plan, commitAll };
 }

@@ -12,23 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.data.git.GitNextStep
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
-import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.TerminalKey
+import cx.lpm.mobile.core.navigation.coveredByPullRequestSheet
 import cx.lpm.mobile.feature.git.GitSlots
-import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ask.AgentAskSheet
 import kotlinx.coroutines.launch
 
@@ -69,13 +65,15 @@ fun GitReviewRoute(
         if (backgrounded) viewModel.resume()
         onStopOrDispose { backgrounded = true }
     }
+    val covered = coveredByPullRequestSheet(key.project, key.session)
     LaunchedEffect(state.opError) {
-        if (state.opError != null) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        if (state.opError == null || covered) return@LaunchedEffect
+        haptics.performHapticFeedback(HapticFeedbackType.Reject)
     }
     // A hook that stopped a commit after its sheet closed brings the sheet back, with
     // its panel.
     LaunchedEffect(state.hook) {
-        if (state.hook == null) return@LaunchedEffect
+        if (state.hook == null || covered) return@LaunchedEffect
         haptics.performHapticFeedback(HapticFeedbackType.Reject)
         committing = true
     }
@@ -124,10 +122,11 @@ fun GitReviewRoute(
                         onNavigate(GitPullRequestKey(key.project, key.session))
                 }
             },
-            discardFile = { path ->
-                confirmRisky.confirm("Discard the changes to ${lastPathComponent(path)}") {
-                    viewModel.discardFile(path)
-                }
+            discardFile = { file ->
+                val name = file.name
+                confirmRisky.confirm(
+                    if (file.isNew) "Delete $name" else "Discard the changes to $name"
+                ) { viewModel.discardFile(file) }
             },
             clearDraft = viewModel::clearDraft,
             focusShown = viewModel::focusShown,
@@ -158,37 +157,14 @@ fun GitReviewRoute(
     )
 
     if (committing) {
-        GitCommitSheet(
+        ReviewCommitSheet(
+            key = key,
             state = state,
-            actions = CommitActions(
-                setMessage = viewModel::setMessage,
-                generateMessage = { viewModel.generateMessage() },
-                retryMessage = viewModel::generateMessage,
-                dismissLimit = viewModel::dismissAILimit,
-                loadAccounts = viewModel::loadClaudeAccounts,
-                toggleSelected = viewModel::toggleSelected,
-                selectAll = viewModel::selectAll,
-                commit = viewModel::commit,
-                commitAndPush = {
-                    confirmRisky.confirm("Commit and push ${viewModel.projectLabel}") {
-                        viewModel.commitAndPush()
-                    }
-                }
-            ),
-            secrets = viewModel.secrets,
-            hook = viewModel.hook,
-            picking = viewModel.picking,
-            onDismiss = { committing = false },
-            fixRows = { onStart ->
-                slots.fixRows(
-                    key.session,
-                    key.project,
-                    R.string.git_hook_fix_detail,
-                    viewModel.hook::prompt,
-                    onStart
-                ) { onNavigate(TerminalKey(key.project, it.id, key.session)) }
-            },
-            limitContext = limitContext
+            parts = viewModel.commitSheetParts(key, confirmRisky, onNavigate),
+            limitContext = limitContext,
+            slots = slots,
+            onSpawnedTerminal = { onNavigate(TerminalKey(key.project, it.id, key.session)) },
+            onDismiss = { committing = false }
         )
     }
 
@@ -219,12 +195,7 @@ fun GitReviewRoute(
             onDismiss = { asking = null }
         )
     }
-    state.opError?.let { error ->
-        LpmAlert(
-            title = error.title,
-            message = error.message,
-            buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
-            onDismissRequest = viewModel::dismissOpError
-        )
+    state.opError?.takeUnless { covered }?.let {
+        GitOpErrorAlert(it, viewModel::pushAgain, viewModel::dismissOpError)
     }
 }

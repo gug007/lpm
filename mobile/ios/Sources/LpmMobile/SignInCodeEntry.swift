@@ -12,10 +12,16 @@ struct SignInCodeEntry: View {
     @State private var code = ""
     @FocusState private var focused: Bool
 
+    private var refused: Bool { request.refusedCodes > 0 && !request.note.isEmpty }
     private var ready: Bool { !code.trimmingCharacters(in: .whitespaces).isEmpty && !busy }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if refused {
+                Label(request.note, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
             Text("\(request.site) asks for the code it sent you, so \(request.waiter) can sign in. It goes to \(macName), and nothing keeps it.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -27,6 +33,9 @@ struct SignInCodeEntry: View {
                 .font(.title3.monospaced())
                 .padding(12)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    if refused { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange) }
+                }
                 .focused($focused)
                 .submitLabel(.send)
                 .onSubmit { if ready { send(code.trimmingCharacters(in: .whitespaces)) } }

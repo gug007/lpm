@@ -1,6 +1,10 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.HistoryCursor
+import cx.lpm.mobile.core.model.KeptPrompt
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Test
 
 class WireComposerTest {
@@ -93,6 +97,39 @@ class WireComposerTest {
     }
 
     @Test
+    fun aPromptNamesTheDraftItWasOpenedFrom() {
+        assertFrame(
+            """{ "t": "historyAdd", "project": "api", "id": "api-1", "label": "Terminal 1", "text": "ship it", "draft": "m-1" }""",
+            Wire.historyAdd("api", "api-1", "Terminal 1", "ship it", draft = "m-1")
+        )
+        assertFrame(
+            """{ "t": "historySaveDraft", "message": "wip", "draft": "m-1" }""",
+            Wire.historySaveDraft("wip", null, null, null, null, draft = "m-1")
+        )
+        assertFrame(
+            """{ "t": "queuePrompt", "project": "api", "terminalId": "api-1", "text": "ship it", "draft": "m-1" }""",
+            Wire.queuePrompt("api", "api-1", "ship it", draft = "m-1")
+        )
+        val kept = KeptPrompt(
+            id = "k-1",
+            mac = "mac",
+            project = "api",
+            terminal = "api-1",
+            tab = "tab-1",
+            label = "Claude",
+            agent = "claude",
+            text = "ship it",
+            draft = "m-1",
+            queuedAt = 0
+        )
+        assertFrame(
+            """{ "t": "queuePrompt", "project": "api", "terminalId": "api-1", "text": "ship it",
+                "tabKey": "tab-1", "id": "k-1", "reqId": "r-1", "draft": "m-1" }""",
+            Wire.queuePrompt(kept, "r-1")
+        )
+    }
+
+    @Test
     fun historyEdits() {
         assertFrame(
             """{ "t": "historyToggleFavorite", "id": "m-1" }""",
@@ -107,6 +144,16 @@ class WireComposerTest {
             Wire.historySetFolder("m-1", null)
         )
         assertFrame("""{ "t": "historyDelete", "id": "m-1" }""", Wire.historyDelete("m-1"))
+        assertFrame(
+            """{ "t": "historyRestore", "message": { "id": "m-1", "folder": null, "seq": 4 } }""",
+            Wire.historyRestore(
+                buildJsonObject {
+                    put("id", "m-1")
+                    put("folder", JsonNull)
+                    put("seq", 4)
+                }
+            )
+        )
         assertFrame("""{ "t": "historyFolders" }""", Wire.historyFolders())
         assertFrame(
             """{ "t": "historyCreateFolder", "name": "Ideas" }""",

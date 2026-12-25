@@ -7,8 +7,7 @@ import SwiftUI
 /// In a conversation the card shows the step the agent waits on whole, as the
 /// desktop's ConversationAsk does: `title` says what it wants, `counts` what its
 /// edit adds and removes, and `step` draws its command or diff in place of the
-/// dialog's details, which otherwise show whole when `clampDetails` is off, with
-/// what Claude says about it under the step (`remarks`). Its
+/// dialog's details, with what Claude says about it under the step (`remarks`). Its
 /// `header` says who asks and for how long, over a plain card whose answers read as
 /// the conversation words them (ConversationAsk.optionText). In a pick-many
 /// question each answer shows its box, and `submit` moves on. A form of several
@@ -31,8 +30,9 @@ struct AgentAskCard: View {
     var header: AnyView? = nil
     var title: String? = nil
     var counts: (added: Int, removed: Int)? = nil
-    var clampDetails = true
     var step: AnyView? = nil
+    /// Lines of the step its parts fold away.
+    var stepFolded = 0
     /// After an option is sent on its way.
     var onPicked: ((AgentDialogOption) -> Void)? = nil
     /// After a form's Cancel is sent on its way.
@@ -40,9 +40,6 @@ struct AgentAskCard: View {
     /// Moves the writing of a text box's answer to the message box; false when no
     /// box is there to take it, and the card's own field opens instead.
     var answerInComposer: ((AgentDialogOption) -> Bool)? = nil
-    /// Details shown in full; the rest stop at three lines. For a command prompt
-    /// the last detail is the command itself.
-    @State private var expanded: Set<Int> = []
     @State private var noting = false
     /// The text box whose field is open.
     @State private var writing: String?
@@ -81,7 +78,6 @@ struct AgentAskCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(heading)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(clampDetails ? 12 : nil)
                         .fixedSize(horizontal: false, vertical: true)
                     if let counts {
                         DiffStat(added: counts.added, removed: counts.removed)
@@ -90,9 +86,9 @@ struct AgentAskCard: View {
                     }
                 }
             }
-            let details = clampDetails ? dialog.details : dialog.details + dialog.more
+            let about = dialog.about
             if let step {
-                AskCardSubject { step }
+                AskCardSubject(folded: stepFolded) { step }
                 if !dialog.remarks.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(dialog.remarks.enumerated()), id: \.offset) { _, remark in
@@ -103,16 +99,14 @@ struct AgentAskCard: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 }
-            } else if !details.isEmpty {
-                AskCardSubject(spacing: inConversation ? 10 : 8) {
-                    ForEach(Array(details.enumerated()), id: \.offset) { index, detail in
-                        Text(detail)
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(!clampDetails || expanded.contains(index) ? nil : 3)
-                            .onTapGesture { expanded.formSymmetricDifference([index]) }
+            } else if !about.what.isEmpty {
+                AskCardSubject(spacing: 6) {
+                    if !about.why.isEmpty {
+                        Text(about.why.joined(separator: "\n")).foregroundStyle(.secondary)
                     }
+                    Text(about.what.joined(separator: "\n"))
                 }
+                .font(.footnote.monospaced())
             }
             let inBox = inBox
             ForEach(dialog.options) { option in
@@ -176,10 +170,7 @@ struct AgentAskCard: View {
                 .strokeBorder(Color.orange.opacity(inConversation ? 0.32 : 0.3))
         }
         .accessibilityElement(children: .contain)
-        .onChange(of: dialog.id) { _, _ in
-            expanded = []
-            noting = false
-        }
+        .onChange(of: dialog.id) { _, _ in noting = false }
     }
 
     private func act(_ action: AgentDialogFormAction) {

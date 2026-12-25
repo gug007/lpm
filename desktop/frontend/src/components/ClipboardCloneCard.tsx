@@ -19,7 +19,7 @@ export function ClipboardCloneCard({ className = "" }: { className?: string }) {
   const where = target ? `on ${target.alias}` : defaultDir ? `into ${shortPath(defaultDir)}` : "";
 
   const clone = () => {
-    prefill(remote.url);
+    prefill(remote.url, remote.branch);
     void pick("clone");
   };
 

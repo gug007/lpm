@@ -1,9 +1,11 @@
 import * as commands from "../bridge/commands";
 
 // Setting a folder up runs through these phases. The middle four are the transfer,
-// which is also what later syncs do; "creating" and "seeding" only ever happen once.
+// which is also what later syncs do; "creating" and "seeding" only ever happen once,
+// and "waiting" is for a connection that went, until it is back.
 export type SyncPhase =
   | "creating"
+  | "waiting"
   | "preparing"
   | "transferring"
   | "indexing"
@@ -30,12 +32,19 @@ export interface SyncDone {
   // git can't carry, and how many things were cloned from it.
   twin?: string;
   seeded?: number;
+  // What was asked for, on the run that was: not on one taken up again after lpm quit.
+  source?: { slug: string; sourceRoot: string; remoteName: string };
+  // It failed, but the unfinished copy stays to be gone on with.
+  kept?: boolean;
+  // It was undone, but its folder may hold someone's work, so it wasn't deleted: it
+  // is in the Trash, or still where it was for `reason`.
+  folder?: { path: string; trashed: boolean; reason?: string };
 }
 
 // Presence check so an app shell built before these commands existed still loads
 // this UI, and gets a hidden menu item rather than a crash.
 const bridge = commands as unknown as Partial<{
-  SyncProjectStart(id: string, slug: string, sourceRoot: string, remoteName: string): Promise<void>;
+  SyncProjectStart(slug: string, sourceRoot: string, remoteName: string): Promise<string>;
   SyncProjectCancel(id: string): Promise<void>;
 }>;
 
@@ -45,15 +54,14 @@ export function syncSupported(): boolean {
   return typeof bridge.SyncProjectStart === "function";
 }
 
-/// The run's `sync-progress` and `sync-done` events carry `id`.
+/// Returns the run id that `sync-progress` and `sync-done` events carry.
 export async function syncProjectStart(
-  id: string,
   slug: string,
   sourceRoot: string,
   remoteName: string,
-): Promise<void> {
+): Promise<string> {
   if (!bridge.SyncProjectStart) throw new Error(UNSUPPORTED);
-  await bridge.SyncProjectStart(id, slug, sourceRoot, remoteName);
+  return bridge.SyncProjectStart(slug, sourceRoot, remoteName);
 }
 
 export async function syncProjectCancel(id: string): Promise<void> {

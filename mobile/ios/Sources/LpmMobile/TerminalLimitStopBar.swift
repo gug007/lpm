@@ -3,7 +3,8 @@ import SwiftUI
 /// Above the composer when a Claude tab stopped at a usage limit, as the
 /// desktop's bar: which account ran out, when it resets, and the account the
 /// conversation can carry on with, moved only on a tap. With no account to
-/// offer, another agent can continue it.
+/// offer, Claude can continue by itself at the reset, or another agent now;
+/// where only one model ran out, another model can.
 struct TerminalLimitStopBar: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
@@ -49,11 +50,21 @@ struct TerminalLimitStopBar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss")
             }
+            if let to = stop.switchTo {
+                LimitModelButton(to: to) { model.continueWithModel(term) }
+            }
+            if let continues = stop.continues {
+                LimitContinuesRow(at: continues.at, now: now) { model.cancelContinue(continues) }
+            }
+            let at = stop.continuesAt(moves: offer != nil)
+            if let at {
+                LimitBarButton(title: "Continue \(LimitStop.whenWords(at, now: now))") { model.continueAtReset(term) }
+            }
             if offer == nil {
-                agentChoices(model.continueTargets(term))
+                agentChoices(model.continueTargets(term), beside: at != nil || stop.continues != nil)
             }
             if let offer {
-                primaryChoice("Continue on \(offer.label)") {
+                LimitBarButton(title: "Continue on \(offer.label)") {
                     model.switchTerminalAccount(term, to: offer.account, label: offer.label)
                 }
                 .accessibilityIdentifier("limit-stop-continue")
@@ -76,36 +87,27 @@ struct TerminalLimitStopBar: View {
         .accessibilityIdentifier("terminal-limit-stop")
     }
 
+    /// The first agent is a button of its own, plain `beside` the reset's; a model that
+    /// can take over leaves them all to the menu.
     @ViewBuilder
-    private func agentChoices(_ agents: [HandoffAgent]) -> some View {
-        if let first = agents.first {
-            primaryChoice("Continue in \(first.name)") {
+    private func agentChoices(_ agents: [HandoffAgent], beside: Bool) -> some View {
+        let first = stop.switchTo == nil ? agents.first : nil
+        if let first {
+            LimitBarButton(title: "Continue in \(first.name)", plain: beside) {
                 model.continueInAgent(term, agent: first, onSpawn: onSpawned)
             }
             .accessibilityIdentifier("limit-stop-continue-agent")
-            let others = agents.dropFirst()
-            if !others.isEmpty {
-                Menu {
-                    ForEach(Array(others), id: \.cli) { agent in
-                        Button("Continue in \(agent.name)") { model.continueInAgent(term, agent: agent, onSpawn: onSpawned) }
-                    }
-                } label: {
-                    otherLabel("Other agent")
+        }
+        let others = agents.filter { $0 != first }
+        if !others.isEmpty {
+            Menu {
+                ForEach(others, id: \.cli) { agent in
+                    Button("Continue in \(agent.name)") { model.continueInAgent(term, agent: agent, onSpawn: onSpawned) }
                 }
+            } label: {
+                otherLabel("Other agent")
             }
         }
-    }
-
-    private func primaryChoice(_ text: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(text)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(Color.primary, in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(Color(.systemBackground))
-        }
-        .buttonStyle(.plain)
     }
 
     private func otherLabel(_ text: LocalizedStringKey) -> some View {

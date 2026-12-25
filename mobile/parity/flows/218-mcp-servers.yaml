@@ -1,7 +1,9 @@
 # MCP servers, the Skills screen's second view: this project's postgres and the
 # global servers with their agents and switches; context7 switched off in this
-# project; postgres opened with its written values kept back as dots; and a new
-# server pasted as its `mcp add` line and saved into the project.
+# project, then in Codex too from the message that says Codex still has it;
+# postgres opened with its written values kept back as dots, and left with a change
+# in it; figma, which some Claude Code accounts miss, saved as it is; a new server
+# pasted as its `mcp add` line and saved into the project; and context7 removed.
 appId: cx.lpm.mobile
 name: 218-mcp-servers
 tags: [demo, commands]
@@ -37,10 +39,15 @@ tags: [demo, commands]
     text: "context7: On in this project"
     waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
-    visible: "context7 is off in this project. Restart agents to pick it up."
+    visible: "context7 is off in Claude Code here."
     timeout: 5000
+- assertVisible: "Codex still uses it in every project. Restart agents to pick it up."
 - assertVisible: "context7: Off in this project"
 - takeScreenshot: 2-switched-off
+- tapOn: "Turn off in Codex too"
+- extendedWaitUntil:
+    visible: "context7 is off in Codex in every project. Restart agents to pick it up."
+    timeout: 5000
 - tapOn: "postgres"
 - extendedWaitUntil:
     visible: "Value of PGPASSWORD"
@@ -50,10 +57,40 @@ tags: [demo, commands]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 3-postgres
+- tapOn: "npx"
+- inputText: "x"
+- extendedWaitUntil:
+    visible: "Unsaved"
+    timeout: 3000
 - tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Save your changes to postgres?"
+    timeout: 5000
+- assertVisible: "If you don't, they're lost."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3b-leaving
+- tapOn: "Discard"
 - extendedWaitUntil:
     notVisible: "Value of PGPASSWORD"
     timeout: 5000
+- assertVisible: "Some accounts"
+- tapOn: "figma"
+- extendedWaitUntil:
+    visible: "Only in some of your Claude Code accounts. Save it to add it to all of them."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3c-some-accounts
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Only in some of your Claude Code accounts. Save it to add it to all of them."
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Saved in ~/.claude.json and ~/.codex/config.toml"
+    timeout: 5000
+- assertNotVisible: "Some accounts"
 - tapOn: "New"
 - extendedWaitUntil:
     visible: "New MCP server"
@@ -78,3 +115,23 @@ tags: [demo, commands]
     visible: "Saved github. Restart the agents in this project to use it."
     timeout: 5000
 - takeScreenshot: 5-saved
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Saved in .mcp.json and .codex/config.toml"
+    timeout: 5000
+- tapOn: "More for context7"
+- extendedWaitUntil:
+    visible: "Remove"
+    timeout: 5000
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Remove context7 from every project?"
+    timeout: 5000
+- assertVisible: "It's taken out of ~/.claude.json and ~/.codex/config.toml, with any keys written there. Agents already running keep it until they restart."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-remove
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Removed context7."
+    timeout: 5000

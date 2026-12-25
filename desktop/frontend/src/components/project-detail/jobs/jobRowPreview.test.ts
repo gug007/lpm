@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobRowPreview, lastRunFailed } from "./jobRowPreview";
+import { jobRowAction, jobRowChip, jobRowPreview } from "./jobRowPreview";
 import type { JobInfo } from "../../../jobsFormat";
 
 const job = (over: Partial<JobInfo>): JobInfo => ({
@@ -47,7 +47,7 @@ describe("jobRowPreview", () => {
       text: "Reply to Alice?",
       tone: "warning",
     });
-    expect(lastRunFailed(job({ asks, lastResult: "error" }))).toBe(false);
+    expect(jobRowChip(job({ asks }))?.label).toBe("2 questions");
   });
 
   it("counts several unread messages in front of the preview", () => {
@@ -86,6 +86,23 @@ describe("jobRowPreview", () => {
     });
   });
 
+  it("names the copy that holds it up, for as long as it does", () => {
+    const hold = { project: "web", copy: "web-2", copyName: "web-2" };
+    const held = job({ targets: ["web"], lastResult: "skipped-pending-copy", holds: [hold] });
+    expect(jobRowPreview(held, "").text).toBe("On hold until you remove web-2, the last run's copy");
+    const gone = { ...held, lastMessage: "Bumped 14 packages" };
+    expect(jobRowPreview({ ...gone, holds: [] }, "")).toEqual({ prefix: "", text: "Bumped 14 packages", tone: "muted" });
+    expect(jobRowPreview({ ...gone, holds: undefined }, "").text).toBe("Skipped — the last run's copy was still there");
+  });
+
+  it("counts only the tab's own project there", () => {
+    const hold = { project: "web", copy: "web-2", copyName: "web-2" };
+    const shared = job({ targets: ["web", "api"], lastMessage: "Bumped 14 packages", holds: [hold] });
+    expect(jobRowPreview(shared, "").text).toBe("Bumped 14 packages");
+    expect(jobRowPreview(shared, "", "web").text).toContain("web-2");
+    expect(jobRowPreview(shared, "", "api").text).toBe("Bumped 14 packages");
+  });
+
   it("says how long a failed run ran and why it failed", () => {
     const failed = job({
       lastResult: "error",
@@ -103,11 +120,27 @@ describe("jobRowPreview", () => {
     );
   });
 
-  it("offers a retry only for a failed run that isn't running or asking", () => {
-    expect(lastRunFailed(job({ lastResult: "error" }))).toBe(true);
-    expect(lastRunFailed(job({ lastResult: "error", running: true }))).toBe(false);
-    expect(lastRunFailed(job({ lastResult: "completed" }))).toBe(false);
-    expect(lastRunFailed(job({ lastResult: "error", valid: false }))).toBe(false);
-    expect(lastRunFailed(job({ lastResult: "error", enabled: false }))).toBe(false);
+  it("starts with the check that failed, then what the run said", () => {
+    const checked = { lastResult: "completed", lastVerified: false, unread: 1, lastMessage: "An older answer" };
+    expect(
+      jobRowPreview(job({ ...checked, lastVerifyCommand: "pnpm  test\n", lastNote: "Updated **zod** to 4.2." }), ""),
+    ).toEqual({ prefix: "", text: "pnpm test failed after the run · Updated zod to 4.2.", tone: "error" });
+    expect(jobRowPreview(job(checked), "").text).toBe(
+      "The check failed after the run. Open it to see what happened.",
+    );
+    const long = jobRowPreview(job({ ...checked, lastVerifyCommand: "x".repeat(300), lastNote: "Done" }), "").text;
+    expect(long).toMatch(/x…x+ failed after the run · Done$/);
+    expect(long.length).toBeLessThan(90);
+  });
+
+  it("wears the chip and offers the button its standing calls for", () => {
+    const worn = (over: Partial<JobInfo>) => [jobRowChip(job(over))?.label, jobRowAction(job(over))];
+    const ask = { id: "a", askedAt: 1, status: "open", questions: [] };
+    expect(worn({ ask, lastResult: "error" })).toEqual(["Needs you", "answer"]);
+    expect(worn({ valid: false, enabled: false })).toEqual(["Can't run", "fix"]);
+    expect(worn({ lastResult: "completed", lastVerified: false })).toEqual(["Checks failed", "retry"]);
+    expect(worn({ lastResult: "error" })).toEqual(["Failed", "retry"]);
+    expect(worn({ lastResult: "completed", lastVerified: true })).toEqual([undefined, null]);
+    expect(worn({ lastResult: "error", enabled: false })).toEqual([undefined, null]);
   });
 });

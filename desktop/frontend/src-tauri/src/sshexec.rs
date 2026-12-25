@@ -54,7 +54,18 @@ pub fn remote_output(
     program: &str,
     args: &[&str],
 ) -> Result<Vec<u8>, String> {
-    let out = remote_command(ssh, dir, program, args, &[])
+    remote_output_env(ssh, dir, program, args, &[])
+}
+
+/// Like `remote_output`, with extra environment variables set on the program.
+pub fn remote_output_env(
+    ssh: &SshSettings,
+    dir: &str,
+    program: &str,
+    args: &[&str],
+    envs: &[(&str, &str)],
+) -> Result<Vec<u8>, String> {
+    let out = remote_command(ssh, dir, program, args, envs)
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {

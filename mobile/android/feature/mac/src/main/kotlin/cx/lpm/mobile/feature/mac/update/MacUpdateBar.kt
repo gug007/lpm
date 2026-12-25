@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +58,7 @@ import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.mac.R
 import cx.lpm.mobile.feature.mac.data.MacUpdateLookup
 import cx.lpm.mobile.feature.mac.data.MacUpdatePhase
+import cx.lpm.mobile.feature.mac.data.releasePage
 
 /** What the bar's buttons do. */
 @Immutable
@@ -96,8 +98,9 @@ fun MacUpdateBarRoute(modifier: Modifier = Modifier) {
 
 /**
  * Under the projects list: a newer lpm for the live Mac and whether now is a good time
- * for it, the install of it once one runs or waits there, whoever started it — or the
- * answer to a check asked for from the menu (iOS `MacUpdateBar`).
+ * for it, the install of it once one runs or waits there, whoever started it, what that
+ * did once it landed — or the answer to a check asked for from the menu (iOS
+ * `MacUpdateBar`).
  */
 @Composable
 fun MacUpdateBar(
@@ -160,10 +163,11 @@ private fun barTitle(state: MacUpdateUiState): String {
         is MacUpdateLookup.Failed -> return stringResource(R.string.mac_update_check_failed)
         null -> Unit
     }
+    update.updatedTo?.let { return stringResource(R.string.mac_update_updated_to_lpm, it) }
     if (update.failure != null) return stringResource(R.string.mac_update_failed)
     val target = update.newer?.let { stringResource(R.string.mac_update_lpm_release, it) }
         ?: stringResource(R.string.mac_update_lpm)
-    return when (val phase = update.phase) {
+    return when (update.phase) {
         MacUpdatePhase.Checking, is MacUpdatePhase.Downloading ->
             stringResource(R.string.mac_update_updating_to, target)
 
@@ -171,12 +175,7 @@ private fun barTitle(state: MacUpdateUiState): String {
 
         MacUpdatePhase.Restarting -> stringResource(R.string.mac_update_restarting)
 
-        is MacUpdatePhase.Updated -> stringResource(
-            R.string.mac_update_updated_to_lpm,
-            phase.release
-        )
-
-        null -> update.scheduled?.let {
+        is MacUpdatePhase.Updated, null -> update.scheduled?.let {
             stringResource(R.string.mac_update_scheduled_title, it.version)
         } ?: stringResource(R.string.mac_update_available, target)
     }
@@ -206,7 +205,9 @@ private fun BarDetail(state: MacUpdateUiState) {
             drawStopIndicator = {}
         )
 
-        else -> barSubtitle(state).takeIf { it.isNotEmpty() }?.let { DetailText(it, maxLines = 2) }
+        else -> barSubtitle(state).takeIf { it.isNotEmpty() }?.let {
+            DetailText(it, maxLines = if (update.updatedTo == null) 2 else 4)
+        }
     }
 }
 
@@ -228,21 +229,18 @@ private fun barSubtitle(state: MacUpdateUiState): String {
         stringResource(R.string.mac_update_runs, LocalMachineNoun.current, it)
     }.orEmpty()
     if (update.lookup != null) return runs
-    if (update.cancelling) return stringResource(R.string.mac_update_cancelling)
-    return when (val phase = update.phase) {
-        MacUpdatePhase.Checking -> stringResource(R.string.mac_update_checking)
-
-        is MacUpdatePhase.Downloading -> stringResource(R.string.mac_update_downloading)
-
-        MacUpdatePhase.Installing -> stringResource(R.string.mac_update_restarts_when_done)
-
-        MacUpdatePhase.Restarting -> stringResource(R.string.mac_update_reconnects)
-
-        is MacUpdatePhase.Updated -> update.restartSummary(phase.release).ifEmpty {
+    update.updatedTo?.let { release ->
+        return update.restartSummary(release).ifEmpty {
             stringResource(R.string.mac_update_reconnected)
         }
-
-        null -> update.scheduled?.waitingLine ?: runs
+    }
+    if (update.cancelling) return stringResource(R.string.mac_update_cancelling)
+    return when (update.phase) {
+        MacUpdatePhase.Checking -> stringResource(R.string.mac_update_checking)
+        is MacUpdatePhase.Downloading -> stringResource(R.string.mac_update_downloading)
+        MacUpdatePhase.Installing -> stringResource(R.string.mac_update_restarts_when_done)
+        MacUpdatePhase.Restarting -> stringResource(R.string.mac_update_reconnects)
+        is MacUpdatePhase.Updated, null -> update.scheduled?.waitingLine ?: runs
     }
 }
 
@@ -259,6 +257,8 @@ private fun BarIcon(state: MacUpdateUiState) {
 
         update.lookup is MacUpdateLookup.Failed -> DesignR.drawable.ic_warning_fill to colors.orange
 
+        update.updatedTo != null -> DesignR.drawable.ic_check_circle_fill to colors.green
+
         update.failure != null -> DesignR.drawable.ic_warning_fill to colors.orange
 
         update.phase == null && update.scheduled != null ->
@@ -266,10 +266,6 @@ private fun BarIcon(state: MacUpdateUiState) {
                 colors.tint
 
         update.phase == null -> DesignR.drawable.ic_arrow_circle_down_fill to colors.tint
-
-        update.phase is MacUpdatePhase.Updated ->
-            DesignR.drawable.ic_check_circle_fill to
-                colors.green
 
         else -> null to colors.gray
     }
@@ -293,9 +289,10 @@ private fun BarTrailing(
     modifier: Modifier = Modifier
 ) {
     val update = state.update
-    val phase = update.phase
-    if (phase == null && update.lookup == MacUpdateLookup.Checking) return
+    val phase = update.phase?.takeIf { it.inProgress }
+    if (update.lookup == MacUpdateLookup.Checking) return
     if (phase != null && !phase.cancellable) return
+    val updatedTo = update.updatedTo
     Row(
         modifier = modifier.padding(start = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -310,6 +307,11 @@ private fun BarTrailing(
 
             update.lookup != null -> CloseButton(actions.dismiss)
 
+            updatedTo != null -> {
+                WhatsNewButton(updatedTo, actions.dismiss)
+                CloseButton(actions.dismiss)
+            }
+
             update.scheduled != null && update.error == null -> CapsuleButton(
                 text = stringResource(R.string.mac_update_cancel),
                 onClick = actions.unschedule
@@ -321,6 +323,16 @@ private fun BarTrailing(
             }
         }
     }
+}
+
+/** Opens the release's page, which reads the note and closes it. */
+@Composable
+private fun WhatsNewButton(release: String, onRead: () -> Unit) {
+    val uri = LocalUriHandler.current
+    CapsuleButton(text = stringResource(R.string.mac_update_whats_new), onClick = {
+        onRead()
+        uri.openUri(releasePage(release))
+    })
 }
 
 /**

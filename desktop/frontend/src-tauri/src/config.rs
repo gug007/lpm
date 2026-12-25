@@ -11,6 +11,7 @@ pub(crate) mod identity;
 mod lenient;
 pub(crate) mod os_cmd;
 pub(crate) mod popup;
+mod repo_load;
 pub(crate) mod repo_reach;
 pub(crate) mod repo_trust;
 use serde_json::{json, Value};
@@ -2414,7 +2415,8 @@ fn merge_service(dst: &mut ServiceFull, src: &ServiceFull) {
 
 /// Parse <root>/.lpm.yml as a project-shaped doc for its `services`/`profiles`
 /// (actions/terminals/extends are read separately by resolve_action_map).
-/// Missing or invalid -> empty. config.LoadRepo equivalent (services+profiles).
+/// Missing or invalid -> empty, and `repo_load::error` says why it was invalid.
+/// config.LoadRepo equivalent (services+profiles).
 fn load_repo_yaml(root: &str) -> ProjectYaml {
     if root.is_empty() {
         return ProjectYaml::default();
@@ -2962,6 +2964,9 @@ fn to_project_info(
     let dropped = check::project_dropped_actions(file_name, &expand_home(&yaml.root), is_remote);
     if !dropped.is_empty() {
         info["actionErrors"] = json!(dropped);
+    }
+    if let Some(broken) = repo_load::error(&root, is_remote) {
+        info["repoConfigError"] = json!(broken);
     }
     held.extend(repo_reach::entries(actions.1));
     if !held.is_empty() {

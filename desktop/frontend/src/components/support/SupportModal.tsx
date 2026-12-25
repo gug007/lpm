@@ -1,13 +1,14 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { TakeSupportScreenshot } from "../../../bridge/commands";
 import { agentLabel } from "../../aiLimit";
 import { useAppStore } from "../../store/app";
 import { isLive, useSupportChat } from "../../support/supportChatStore";
 import { joinReport } from "../../support/supportIssues";
-import { dropKeptReport, keptReport } from "../../support/supportReportKept";
 import { steppedAside } from "../../support/supportAside";
+import { useSupportDraft } from "../../support/supportDraft";
 import { useSupportAgent } from "../../support/useSupportAgent";
 import { useSupportRecording } from "../../support/useSupportRecording";
+import { useSupportSeen } from "../../support/useSupportSeen";
 import { useSupportSession } from "../../support/useSupportSession";
 import { feedbackTitle } from "../feedbackDraft";
 import { Modal } from "../ui/Modal";
@@ -30,7 +31,6 @@ export function SupportModal() {
   const chat = useSupportChat((s) => s.chat);
   const agent = useSupportAgent(open && !chat);
   const { start, keepGoing, end } = useSupportSession();
-  const draft = useRef("");
   // The window steps out of the picture while the user takes one of lpm, or
   // records it, when lpm behind stays live to show the bug in.
   const [capturing, setCapturing] = useState(false);
@@ -50,6 +50,7 @@ export function SupportModal() {
   const name = agentLabel(chat?.cli ?? agent.cli);
   const noAgent = !!agent.installed && !Object.values(agent.installed).some(Boolean);
   const live = chat && isLive(chat) ? chat : null;
+  useSupportSeen(open && !aside && live ? live.terminalId : null);
 
   return (
     <>
@@ -85,7 +86,9 @@ export function SupportModal() {
                 onKeepGoing={keepGoing}
               />
               <SupportComposer
-                placeholder={chat.phase === "matched" ? "Pick how to go on above" : "Starting support…"}
+                placeholder={
+                  chat.phase === "matched" || chat.phase === "failed" ? "Pick how to go on above" : "Starting support…"
+                }
                 locked
                 onSend={async () => false}
               />
@@ -96,21 +99,17 @@ export function SupportModal() {
                 agent={name}
                 isDefault={agent.cli === agent.saved.cli}
                 noAgent={noAgent}
-                onOpenIssue={() => openFeedbackWith(draft.current)}
+                onOpenIssue={() => openFeedbackWith(useSupportDraft.getState().value.text)}
               />
               <SupportComposer
                 placeholder="Describe the bug, question or idea…"
-                defaultText={keptReport()}
                 locked={noAgent}
-                onDraft={(text) => (draft.current = text)}
                 onScreenshot={screenshot}
                 onRecord={recorder.can ? recorder.record : undefined}
                 aside={<SupportAgentPickers agent={agent} locked={noAgent} />}
                 onSend={async (value, attachments) => {
                   const report = value.text.trim();
                   if (!report) return false;
-                  draft.current = "";
-                  dropKeptReport();
                   void start({
                     report,
                     pick: { cli: agent.cli, model: agent.model, effort: agent.effort },

@@ -34,6 +34,8 @@ struct ProjectConfigView: View {
     let project: Project
 
     @State private var route: ConfigRoute?
+    /// A running service a swipe asked to delete.
+    @State private var removing: ServiceRemoval?
     @ScaledMetric(relativeTo: .body) private var markSide: CGFloat = 20
 
     // The live project, re-read each render so the lists reflect edits the
@@ -45,6 +47,7 @@ struct ProjectConfigView: View {
     var body: some View {
         NavigationStack {
             List {
+                RepoConfigErrorSection(project: live)
                 servicesSection
                 profilesSection
                 actionsSection
@@ -64,6 +67,13 @@ struct ProjectConfigView: View {
         // Surface a swipe-delete failure here; a child editor sheet owns its own
         // copy of this alert, so gate on no sheet being presented to avoid two
         // presentations of the same shared error.
+        .confirmationDialog(removing?.title ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { removal in
+            Button(removal.button, role: .destructive) { delete(removal.service) }
+            Button("Cancel", role: .cancel) {}
+        } message: { removal in
+            Text(removal.message)
+        }
         .alert("Couldn't update configuration", isPresented: hubErrorPresented) {
             Button("OK", role: .cancel) { model.configMutationError = nil }
         } message: {
@@ -85,7 +95,8 @@ struct ProjectConfigView: View {
                 .buttonStyle(.plain)
                 .swipeActions {
                     Button(role: .destructive) {
-                        delete { model.deleteService(project: live.name, key: service.name) }
+                        let removal = model.removal(of: service.name, in: live)
+                        if removal.running { removing = removal } else { delete(service.name) }
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -188,6 +199,10 @@ struct ProjectConfigView: View {
     private var hubErrorPresented: Binding<Bool> {
         Binding(get: { route == nil && model.configMutationError != nil },
                 set: { if !$0 { model.configMutationError = nil } })
+    }
+
+    private func delete(_ service: String) {
+        delete { model.deleteService(project: live.name, key: service) }
     }
 
     private func delete(_ perform: () -> Void) {

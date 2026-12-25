@@ -4,9 +4,11 @@ import SwiftUI
 /// clock), paused, broken, or waiting for a moment it names.
 struct AutomationStatusPill: View {
     let job: AutomationJob
+    let project: String
+    var machines: [AutomationMachine] = []
 
     var body: some View {
-        if job.running, job.ask == nil, let since = job.runningSince {
+        if job.running, !job.isStopping, job.ask == nil, let since = job.runHere(project).since ?? job.runningSince {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 pill(text: "Running for \(automationElapsedText(since: since, now: context.date))")
             }
@@ -33,21 +35,26 @@ struct AutomationStatusPill: View {
         .foregroundStyle(job.valid ? Color.primary : Color.red)
     }
 
+    private var onHold: Bool { job.copyHold(in: project) != nil }
+
     private var text: String {
         if !job.valid { return "Can't run" }
         if job.ask != nil { return automationWaitingLabel }
+        if job.isStopping { return "Stopping…" }
         if job.running { return "Running" }
         if !job.enabled { return "Off" }
-        if let next = job.nextFireAt { return "Next run \(automationNextRunText(next))" }
-        if job.scheduleMode == "event" { return automationScheduleText(job) }
+        if onHold { return "On hold" }
+        if let next = AutomationNextRun(job, known: machines) { return "Next run \(next.relative())" }
+        if job.scheduleMode == "event" || job.nextFireAt != nil { return automationScheduleText(job) }
         return "No run scheduled"
     }
 
     private var tint: Color {
         if !job.valid { return .red }
         if job.ask != nil { return .orange }
+        if job.isStopping { return .secondary }
         if job.running { return .blue }
-        if !job.enabled { return .orange }
+        if !job.enabled || onHold { return .orange }
         return job.nextFireAt == nil ? .secondary : .green
     }
 }
@@ -107,7 +114,7 @@ struct AutomationHistoryRow: View {
             parts.append(automationDurationText(duration))
         }
         if let cost = entry.costUsd, cost > 0 { parts.append(formatUsd(cost)) }
-        if entry.count > 1 { parts.append("×\(entry.count)") }
+        if entry.count > 1, entry.result != automationSkippedForCopy { parts.append("×\(entry.count)") }
         if !thread.replies.isEmpty {
             parts.append("\(thread.replies.count) repl\(thread.replies.count == 1 ? "y" : "ies")")
         }
@@ -156,9 +163,13 @@ struct AutomationHistoryRow: View {
 /// tool steps folded onto one line so what the agent said stays in view.
 struct AutomationLiveTail: View {
     let text: String
+    /// A command's output keeps its lines and spaces.
+    var command = false
 
     var body: some View {
-        if text.isEmpty {
+        if command, let printed = automationCommandTail(text) {
+            AutomationCommandBox(text: printed)
+        } else if command || text.isEmpty {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("Waiting for output…").font(.subheadline).foregroundStyle(.secondary)

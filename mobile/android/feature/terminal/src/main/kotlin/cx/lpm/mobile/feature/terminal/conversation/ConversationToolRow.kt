@@ -54,7 +54,8 @@ internal fun ConversationToolRow(
     val removed = tool.removed
     val tone = MarkTone.of(tool.state, running = live && tool.isRunning, retried = tool.retried)
     val stopped = tone == MarkTone.Stopped
-    val spoken = spoken(tool, stopped)
+    val folder = if (tool.sharesName) sharedFolder(tool, actions.projectPath) else ""
+    val spoken = spoken(tool, stopped, folder)
     // A command the agent is still running, timed and followed under its line.
     val command = live && tool.isRunning && tool.what == "run"
     val since = item.at
@@ -93,12 +94,27 @@ internal fun ConversationToolRow(
         ) {
             Text(
                 text = words(tool, stopped),
-                modifier = Modifier.weight(1f, fill = command),
+                // The folder gives way to the name, so it's what takes the room left.
+                modifier = if (folder.isEmpty()) {
+                    Modifier.weight(1f, fill = command)
+                } else {
+                    Modifier
+                },
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.label,
                 maxLines = if (expanded) Int.MAX_VALUE else stepLineLimit(),
                 overflow = TextOverflow.Ellipsis
             )
+            if (folder.isNotEmpty()) {
+                Text(
+                    text = folder,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis
+                )
+            }
             if (added != null && removed != null) DiffStat(added, removed)
             if (command && since != null) ConversationStepClock(since)
         }
@@ -271,6 +287,12 @@ internal fun stepWords(
     }
 }
 
+/** "app/blog/": the folder of an edit whose turn edited another file of its name. */
+private fun sharedFolder(tool: ConversationTool, projectPath: (String) -> String?): String {
+    val path = projectPath(tool.path) ?: tool.path
+    return path.dropLast(path.substringAfterLast('/').length)
+}
+
 /** Left running by an agent no longer at it, a call reads as over. */
 private fun verb(tool: ConversationTool, stopped: Boolean): String =
     if (stopped && tool.past.isNotEmpty()) tool.past else tool.verb
@@ -284,7 +306,7 @@ private fun note(tool: ConversationTool, stopped: Boolean): String {
 }
 
 @Composable
-private fun spoken(tool: ConversationTool, stopped: Boolean): String {
+private fun spoken(tool: ConversationTool, stopped: Boolean, folder: String): String {
     val added = tool.added
     val removed = tool.removed
     val changes = if (added != null && removed != null) {
@@ -294,6 +316,7 @@ private fun spoken(tool: ConversationTool, stopped: Boolean): String {
     }
     return listOfNotNull(
         listOf(verb(tool, stopped), tool.subject).filter { it.isNotEmpty() }.joinToString(" "),
+        folder.ifEmpty { null }?.let { stringResource(R.string.conversation_in_folder, it) },
         note(tool, stopped).ifEmpty { null },
         changes
     ).joinToString(", ")

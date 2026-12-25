@@ -13,6 +13,7 @@ const port = (over: Partial<ListeningPort>): ListeningPort => ({
   terminal: "",
   own: false,
   startedAt: 0,
+  folder: "",
   machine: "local",
   machineName: "Mac",
   ...over,

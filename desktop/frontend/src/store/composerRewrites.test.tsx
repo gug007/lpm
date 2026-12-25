@@ -5,16 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transformText = vi.hoisted(() => vi.fn());
 const cancelAIGenerate = vi.hoisted(() => vi.fn(async () => true));
-const toastError = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn() }));
 vi.mock("../../bridge/commands", () => ({
   TransformText: (...args: unknown[]) => transformText(...args),
   CancelAIGenerate: cancelAIGenerate,
+  UseAIAccount: vi.fn(async () => {}),
 }));
-vi.mock("../notifications/toast", () => ({ toast: { error: toastError } }));
-vi.mock("./settings", () => ({ getSettings: () => ({}) }));
+vi.mock("../notifications/toast", () => ({ toast }));
+const settings = vi.hoisted(() => ({ aiOnLimit: undefined as string | undefined }));
+vi.mock("./settings", () => ({ getSettings: () => settings }));
 
 import type { AIPicker } from "../hooks/useAIPicker";
+import { AILimitError } from "../aiLimitError";
 import type { ComposerAction } from "./composerActions";
+import { saveComposerDraft, type ComposerInputTab } from "./composerDrafts";
 import {
   composerRewriteOf,
   endComposerRewrite,
@@ -28,7 +32,7 @@ const ai = { selectedCLI: "claude", selectedModel: "", selectedEffort: "", selec
 const action: ComposerAction = { id: "improve", icon: "sparkles", label: "Improve prompt", instruction: "Improve", enabled: true };
 
 function request(over: Partial<RewriteRequest> = {}): RewriteRequest {
-  return { projectName: "web", cwd: "/web", ai, action, value: "fix teh bug", count: 1, promptId: "p1", images: { "1": "/a.png" }, ...over };
+  return { projectName: "web", cwd: "/web", ai, action, value: "fix teh bug", count: 1, terminalId: "pty-1", promptId: "p1", images: { "1": "/a.png" }, ...over };
 }
 
 // A TransformText call that stays in flight until the test answers it.
@@ -45,13 +49,21 @@ function pendingRun() {
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
+// The tab's composer drafts, as the composer parks them.
+function park(text: string): void {
+  const prompt = { id: "p1", text, imagePaths: new Map([[2, "/b.png"]]) } as ComposerInputTab;
+  saveComposerDraft("pty-1", { tabs: [prompt], activeTabId: "p1", history: [] }, tab);
+}
+
 let key = 0;
 let tab = "";
 beforeEach(() => {
   tab = `tab-${++key}`;
   transformText.mockReset();
   cancelAIGenerate.mockClear();
-  toastError.mockClear();
+  toast.mockClear();
+  toast.error.mockClear();
+  settings.aiOnLimit = undefined;
 });
 
 describe("a rewrite with no composer holding it", () => {
@@ -86,7 +98,7 @@ describe("a rewrite with no composer holding it", () => {
     run.resolve("too late");
     await settle();
     expect(endComposerRewrite(tab)?.outcome).toEqual({ kind: "none" });
-    expect(toastError).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("reports a failure and ends with nothing to apply", async () => {
@@ -94,8 +106,61 @@ describe("a rewrite with no composer holding it", () => {
     startComposerRewrite(tab, request());
     run.reject(new Error("claude failed"));
     await settle();
-    expect(toastError).toHaveBeenCalledWith("Action failed: Error: claude failed");
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn't rewrite the prompt: claude failed",
+      expect.objectContaining({ retry: expect.any(Function) }),
+    );
     expect(endComposerRewrite(tab)?.outcome).toEqual({ kind: "none" });
+  });
+
+  it("retries the same action and count on the prompt as it is by then", async () => {
+    transformText.mockRejectedValue(new Error("claude failed"));
+    startComposerRewrite(tab, request({ count: 2 }));
+    await settle();
+    endComposerRewrite(tab);
+    transformText.mockReset();
+    transformText.mockResolvedValue("better");
+    park("fix teh other bug");
+    toast.error.mock.calls[0][1].retry();
+    await settle();
+    expect(transformText).toHaveBeenCalledTimes(2);
+    expect(transformText.mock.calls[0].slice(6, 8)).toEqual([expect.stringMatching(/^Improve/), "fix teh other bug"]);
+    expect(endComposerRewrite(tab)).toMatchObject({
+      promptId: "p1",
+      images: { "2": "/b.png" },
+      outcome: { kind: "variants", list: ["better", "better"] },
+    });
+  });
+
+  it("says so when the prompt a retry was for is gone", async () => {
+    transformText.mockRejectedValueOnce(new Error("claude failed"));
+    startComposerRewrite(tab, request());
+    await settle();
+    endComposerRewrite(tab);
+    park("");
+    toast.error.mock.calls[0][1].retry();
+    expect(transformText).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith("Nothing to rewrite", expect.anything());
+  });
+
+  it("applies the answer of a run that moved to the account with room by itself", async () => {
+    settings.aiOnLimit = "switch";
+    transformText
+      .mockRejectedValueOnce(
+        new AILimitError("Main hit its limit", {
+          kind: "limit",
+          account: "default",
+          accountLabel: "Main",
+          window: "fiveHour",
+          resetsAt: 0,
+          offer: { account: "work", label: "Work", fiveHour: 1, weekly: 1, near: false },
+        }),
+      )
+      .mockResolvedValueOnce("Fix the bug");
+    startComposerRewrite(tab, request());
+    await settle();
+    expect(endComposerRewrite(tab)?.outcome).toEqual({ kind: "text", text: "Fix the bug" });
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("stops the AI when its tab is closed mid-run, and drops the late answer", async () => {

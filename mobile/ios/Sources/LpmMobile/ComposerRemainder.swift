@@ -11,6 +11,14 @@ struct SentDraft {
         text = tab.text
         attachments = Set(tab.attachments.map(\.id))
     }
+
+    /// `tab`'s message with only the files that reached the Mac: one whose upload failed
+    /// wasn't sent, so it stays.
+    init(uploaded tab: ComposerTab) {
+        self.tab = tab.id
+        text = tab.text
+        attachments = Set(tab.attachments.filter { $0.macPath != nil }.map(\.id))
+    }
 }
 
 /// What a message box keeps once its message has gone: nothing when it still holds just
