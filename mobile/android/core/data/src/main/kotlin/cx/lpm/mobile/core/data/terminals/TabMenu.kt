@@ -21,8 +21,6 @@ import kotlinx.coroutines.launch
  * title, and closing every other tab — what the desktop's tab menu offers.
  */
 
-const val UNDO_CLOSE_MS = 5_000L
-
 /** The Mac takes fork / title / close-others (`tabMenu`). */
 val TerminalsStore.canUseTabMenu: Boolean
     get() = client?.hostFeatures?.contains(LpmClient.TAB_MENU_FEATURE) == true
@@ -55,11 +53,7 @@ fun TerminalsStore.closeTerminal(project: String, id: String) {
         return
     }
     setPendingTabClose(PendingTabClose(list[index], index))
-    pendingTabCloseJob = session.scope.launch {
-        delay(UNDO_CLOSE_MS)
-        pendingTabCloseJob = null
-        finishPendingTabClose()
-    }
+    tabCloseWindow.restart { finishPendingTabClose() }
 }
 
 fun TerminalsStore.undoTabClose() {
@@ -183,8 +177,7 @@ fun TerminalsStore.closeOtherTerminals(term: TerminalInfo, busy: Set<String>? = 
 }
 
 private fun TerminalsStore.takePendingTabClose(): PendingTabClose? {
-    pendingTabCloseJob?.cancel()
-    pendingTabCloseJob = null
+    tabCloseWindow.cancel()
     val pending = state.value.pendingTabClose
     setPendingTabClose(null)
     return pending

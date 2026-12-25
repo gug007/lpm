@@ -19,18 +19,13 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cx.lpm.mobile.core.designsystem.component.AlertButton
-import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NoteChatKey
 import cx.lpm.mobile.core.ui.dictation.FieldDictation
 import cx.lpm.mobile.core.ui.dictation.rememberDictationStart
-import cx.lpm.mobile.feature.notes.R
 import cx.lpm.mobile.feature.notes.attachment.NoteAttachmentActions
 import cx.lpm.mobile.feature.notes.attachment.NoteImageViewer
 import cx.lpm.mobile.feature.notes.attachment.shareNoteAttachment
@@ -51,7 +46,6 @@ fun NoteChatRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val take by viewModel.dictationState.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<NoteMessage?>(null) }
-    var deleting by remember { mutableStateOf<NoteMessage?>(null) }
     var viewing by remember { mutableStateOf<NoteAttachment?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -113,8 +107,12 @@ fun NoteChatRoute(
                     }
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
-                delete = { deleting = it }
+                delete = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    viewModel.delete(it)
+                }
             ),
+            undoDelete = viewModel::undoDelete,
             attachments = NoteAttachmentActions(
                 bytes = viewModel::attachmentBytes,
                 fetch = viewModel::fetch,
@@ -154,20 +152,6 @@ fun NoteChatRoute(
             text = message.text,
             onSave = { viewModel.edit(message.id, it) },
             onDismiss = { editing = null }
-        )
-    }
-    deleting?.let { message ->
-        LpmConfirmationDialog(
-            title = stringResource(R.string.notes_note_delete_title),
-            message = stringResource(R.string.notes_note_delete_message),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.notes_delete), AlertRole.Destructive) {
-                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                    viewModel.delete(message.id)
-                },
-                AlertButton(stringResource(R.string.notes_cancel), AlertRole.Cancel)
-            ),
-            onDismissRequest = { deleting = null }
         )
     }
     viewing?.let { attachment ->

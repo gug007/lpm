@@ -25,6 +25,12 @@ export function shareChoices(project: string): SignInChoice<SignInShare>[] {
   ];
 }
 
+/** What saving a login without the authenticator key lpm keeps for it does. */
+export const droppedKeyText = (keepsPassword: boolean): string =>
+  keepsPassword
+    ? "Saving deletes the authenticator key lpm keeps for this login. The site may not show it to you again."
+    : "Saving deletes the password and authenticator key lpm keeps for this login. The site may not show the key to you again.";
+
 export const CODE_CHOICES: SignInChoice<SignInCode>[] = [
   {
     value: "none",

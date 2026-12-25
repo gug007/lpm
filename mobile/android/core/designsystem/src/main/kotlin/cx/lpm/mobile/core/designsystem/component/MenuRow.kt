@@ -46,6 +46,7 @@ internal fun MenuRow(
     iconDescription: String? = null,
     iconTint: Color? = null,
     subtitle: String? = null,
+    subtitleLines: Int = 1,
     destructive: Boolean = false,
     enabled: Boolean = true,
     emphasized: Boolean = false,
@@ -114,7 +115,7 @@ internal fun MenuRow(
                     text = subtitle,
                     style = LpmTheme.typography.subheadline,
                     color = colors.secondaryLabel,
-                    maxLines = 1,
+                    maxLines = subtitleLines,
                     overflow = TextOverflow.Ellipsis
                 )
             }

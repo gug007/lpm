@@ -8,6 +8,7 @@ import {
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { accountLabel, skipSentence } from "../claudePoolText";
+import { acceptPools } from "./acceptPools";
 import { useSettingsStore } from "./settings";
 import { useAppStore } from "./app";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
@@ -96,7 +97,7 @@ export interface Switched {
 
 interface ClaudePoolStore {
   pool: ClaudePool | null;
-  // Pool key -> the suggestion ("current>pick") the user said "Not now" to.
+  // Pool key -> the suggestion (putOff) the user said "Not now" to.
   dismissed: Record<string, string>;
   // Set while the consent dialog is open (from Settings or a project list).
   consentFor: ConsentRequest | null;
@@ -104,13 +105,26 @@ interface ClaudePoolStore {
   listDialogFor: string[] | null;
   hydrate: () => Promise<void>;
   update: (patch: PoolPatch) => Promise<void>;
-  accept: (key: string) => Promise<void>;
-  dismiss: (key: string) => void;
+  // Both answer every pool one question covered.
+  accept: (views: PoolView[], to: string) => Promise<void>;
+  dismiss: (views: PoolView[]) => void;
   resume: () => Promise<void>;
   askConsent: (request: ConsentRequest) => void;
   closeConsent: () => void;
   openListDialog: (projects: string[]) => void;
   closeListDialog: () => void;
+}
+
+const move = (view: PoolView, pick: PoolPick) => `${view.current}>${pick.id}`;
+
+/** What "Not now" puts off, kept by pool key: the move, and for an account that
+ *  is itself at a limit, only while it is. */
+export function putOff(views: PoolView[]): Record<string, string> {
+  return Object.fromEntries(
+    views.flatMap((v) =>
+      v.pick && v.current ? [[v.key, move(v, v.pick) + (v.pick.kind === "soonestReset" ? " at a limit" : "")]] : [],
+    ),
+  );
 }
 
 /** A pool's suggestion waiting on the user in ask mode, or null. */
@@ -122,7 +136,8 @@ export function pendingSuggestion(
   if (!pool.active || pool.mode !== "ask" || pool.paused) return null;
   const pick = view.pick;
   if (!pick || !view.current || pick.id === view.current) return null;
-  if (dismissed[view.key] === `${view.current}>${pick.id}`) return null;
+  const no = dismissed[view.key];
+  if (no && (no === move(view, pick) || no === putOff([view])[view.key])) return null;
   return pick;
 }
 
@@ -132,14 +147,6 @@ export function poolForProjectKey(pool: ClaudePool | null, key: string): PoolVie
 
 export function poolForProject(pool: ClaudePool | null, project: string): PoolView | undefined {
   return pool?.pools.find((p) => p.project === project);
-}
-
-/** Signed-in accounts among `ids` not yet confirmed as the user's own. */
-export function unconfirmedAccounts(pool: ClaudePool, ids: string[]): string[] {
-  return ids.filter((id) => {
-    const account = pool.accounts.find((a) => a.id === id);
-    return account?.signedIn && !account.confirmed;
-  });
 }
 
 export const useClaudePoolStore = create<ClaudePoolStore>((set, get) => ({
@@ -165,19 +172,14 @@ export const useClaudePoolStore = create<ClaudePoolStore>((set, get) => ({
     }
   },
 
-  accept: async (key) => {
-    try {
-      set({ pool: (await AcceptClaudePoolPick(key)) as ClaudePool });
-    } catch (err) {
-      toast.error(String(err));
-    }
-  },
+  accept: (views, to) =>
+    acceptPools(views, to, async (key) => {
+      const pool = (await AcceptClaudePoolPick(key)) as ClaudePool;
+      set({ pool });
+      return pool;
+    }),
 
-  dismiss: (key) => {
-    const view = poolForProjectKey(get().pool, key);
-    if (!view?.pick || !view.current) return;
-    set({ dismissed: { ...get().dismissed, [key]: `${view.current}>${view.pick.id}` } });
-  },
+  dismiss: (views) => set({ dismissed: { ...get().dismissed, ...putOff(views) } }),
 
   resume: async () => {
     try {

@@ -50,32 +50,3 @@ export function Row({
 
 export const TIME_INPUT_CLASS =
   "border-none bg-transparent text-right text-[13px] text-[var(--text-secondary)] outline-none transition-colors hover:text-[var(--text-primary)] focus:text-[var(--text-primary)]";
-
-// The quiet right-aligned number field the rows use for counts and lengths.
-export function RowNumber({
-  value,
-  min,
-  max,
-  onChange,
-  width = "w-12",
-}: {
-  value: number;
-  min: number;
-  max?: number;
-  onChange: (value: number) => void;
-  width?: string;
-}) {
-  return (
-    <input
-      type="number"
-      min={min}
-      max={max}
-      value={value}
-      onChange={(e) => {
-        const n = Math.floor(Number(e.target.value) || min);
-        onChange(Math.min(max ?? Number.MAX_SAFE_INTEGER, Math.max(min, n)));
-      }}
-      className={`${width} border-none bg-transparent text-right text-[13px] text-[var(--text-secondary)] outline-none transition-colors hover:text-[var(--text-primary)] focus:text-[var(--text-primary)]`}
-    />
-  );
-}

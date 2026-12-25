@@ -114,6 +114,17 @@ describe("composerDraftPersist", () => {
     expect(loadPersistedDraft("hk")?.tabs[0]).toMatchObject({ text: "Fix the cart", todoId: "todo-1" });
   });
 
+  it("keeps the saved draft a prompt was opened from", async () => {
+    const { schedulePersistDraft, loadPersistedDraft } = await import("./composerDraftPersist");
+    schedulePersistDraft("hk", draft([
+      tab({ text: "Fix the cart", draftId: "d-1" }),
+      tab({ id: "t2", text: "sent", histIdx: 0, stash: { text: "Ship it", images: {}, draftId: "d-2" } }),
+    ]));
+    vi.advanceTimersByTime(500);
+
+    expect(loadPersistedDraft("hk")?.tabs.map((t) => t.draftId)).toEqual(["d-1", "d-2"]);
+  });
+
   it("restores an empty tab for a recalled message with nothing parked", async () => {
     const { schedulePersistDraft, loadPersistedDraft } = await import("./composerDraftPersist");
     schedulePersistDraft("hk", draft([tab({ text: "sent", histIdx: 1, stash: null })]));

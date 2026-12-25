@@ -89,7 +89,10 @@ describe("mergeStatus", () => {
   });
 
   it("names the base branch when it is behind or its rules say no", () => {
-    expect(mergeStatus(info({ state: "BEHIND" })).note).toBe("This branch is behind main. Update it before merging.");
+    expect(mergeStatus(info({ state: "BEHIND" }))).toMatchObject({ note: "This branch is behind main.", behind: true });
+    const gitlab = mergeStatus(info({ state: "BEHIND" }, { host: "gitlab" }));
+    expect(gitlab.note).toBe("This branch is behind main. Update it before merging.");
+    expect(gitlab.behind).toBeUndefined();
     expect(mergeStatus(info({ state: "BLOCKED", base: "" })).note).toBe(
       "The rules on its base branch don't allow merging yet.",
     );

@@ -145,7 +145,7 @@ data class ScheduledUpdate(
     }
 }
 
-/** The update lpm on the Mac came back from, told for ten minutes after. */
+/** The update lpm on the Mac came back from. */
 data class LandedUpdate(
     val from: String,
     val to: String,

@@ -1,5 +1,5 @@
 import { basename } from "../path";
-import { FILE_CHIP_LABEL_CLASS, IMAGE_CHIP_CLASS, IMAGE_CHIP_THUMB_CLASS } from "./composerEditor";
+import { FILE_CHIP_LABEL_CLASS, fileChipLabel, IMAGE_CHIP_CLASS, IMAGE_CHIP_THUMB_CLASS } from "./composerEditor";
 import { FileIcon } from "./icons";
 
 interface MessageFileChipProps {
@@ -17,7 +17,7 @@ export function MessageFileChip({ path }: MessageFileChipProps) {
         <FileIcon size={12} />
       </span>
       <span className={FILE_CHIP_LABEL_CLASS} title={path}>
-        {basename(path)}
+        {fileChipLabel(basename(path))}
       </span>
     </span>
   );

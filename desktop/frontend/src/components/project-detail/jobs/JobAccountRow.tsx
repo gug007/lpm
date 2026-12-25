@@ -1,4 +1,5 @@
 import type { AccountUsage } from "../../../sidebarUsage";
+import { AccountLimitLine } from "../../AccountLimitLine";
 import { AccountUsageBar } from "../../AccountUsageBar";
 import { AccountUsageNumbers } from "../../AccountUsageNumbers";
 import { CheckIcon } from "../../icons";
@@ -37,6 +38,7 @@ export function JobAccountRow({
         {detail && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{detail}</span>}
         {usage && <AccountUsageNumbers usage={usage} />}
       </span>
+      {usage?.limit && <AccountLimitLine limit={usage.limit} className="pl-[22px]" />}
       {usage && <AccountUsageBar usage={usage} className="pl-[22px]" />}
     </button>
   );

@@ -108,7 +108,7 @@ export function textToPrompt(text: string, win = isWindows): ComposerValue {
 
 // The seed is typed into a terminal as one line then submitted, so newlines
 // flatten to spaces.
-function flattenSeedText(text: string): string {
+export function flattenSeedText(text: string): string {
   return text
     .replace(/\s*\n\s*/g, " ")
     .replace(/[ \t]{2,}/g, " ")

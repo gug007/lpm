@@ -17,10 +17,10 @@ const offer = (
 ) => offeredCopies(projects, { entries, dismissed, skip }).map((p) => p.name);
 
 describe("readMergedCopy", () => {
-  const read = async (offHead: number, files: unknown[] = []) => {
+  const read = async (offHead: number, files: unknown[] = [], stashes = 0) => {
     vi.mocked(BranchPullRequest).mockResolvedValue({ number: 7, title: "t", state: "MERGED", headMerged: true } as never);
     vi.mocked(GitChangedFiles).mockResolvedValue(files);
-    vi.mocked(CopyOnlyHere).mockResolvedValue({ commits: offHead + 2, offHead });
+    vi.mocked(CopyOnlyHere).mockResolvedValue({ commits: offHead + 2, offHead, stashes });
     return (await readMergedCopy("/app-2"))?.clean;
   };
 
@@ -28,9 +28,10 @@ describe("readMergedCopy", () => {
     expect(await read(0)).toBe(true);
   });
 
-  it("isn't with changed files, or commits only its other branches have", async () => {
+  it("isn't with changed files, a stash, or commits only its other branches have", async () => {
     expect(await read(0, [{}])).toBe(false);
     expect(await read(1)).toBe(false);
+    expect(await read(0, [], 1)).toBe(false);
   });
 });
 

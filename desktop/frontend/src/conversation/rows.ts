@@ -3,6 +3,7 @@ import { markFailures } from "./failures";
 import { forkPlacer, type ForkMark } from "./forkMarks";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
 import { markOver } from "./stepsOver";
+import { markSharedNames } from "./sharedNames";
 import { stopRecap, type StopRecap } from "./stopRecap";
 import { turnEnd, workedOf, type TurnEnd } from "./turnEnd";
 import { tally, type WorkTally } from "./workTally";
@@ -107,6 +108,7 @@ const proposalRow = (item: ToolItem): ConversationRow => ({ kind: "proposal", id
 // - a failed call that a later run of the same step in its turn put right is
 //   retried, the live turn's too, so it reads the same everywhere, and one
 //   another step worked after is one the agent got past;
+// - an edit whose file shares its name with another the turn edited says its folder;
 // - a day divider where the date changes, and a gap where a prompt comes over
 //   an hour after what came before;
 // - where this chat and a fork of it part (`forks`), a mark before the first
@@ -133,7 +135,7 @@ export function conversationRows(
   const starts = items.flatMap((item, i) => (i === 0 || startsTurn(item) ? [i] : []));
   let lastAt: number | undefined;
   starts.forEach((start, n) => {
-    const turn = markFailures(items.slice(start, starts[n + 1] ?? items.length));
+    const turn = markSharedNames(markFailures(items.slice(start, starts[n + 1] ?? items.length)));
     const finished = (n < starts.length - 1 || !live) && !unfolded?.has(turn[0].id);
     const prompt = startsTurn(turn[0]) ? turn[0] : undefined;
     rows.push(...forked.before(turn).map(forkRow));

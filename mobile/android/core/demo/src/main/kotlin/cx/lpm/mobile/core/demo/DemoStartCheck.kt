@@ -9,12 +9,14 @@ private const val ENV = "env:.env"
 internal fun DemoServer.registerStartCheckHandlers() {
     register("startCheck") { o ->
         val project = o.string("project") ?: return@register
+        val service = o.string("service").orEmpty()
         push(
             mapOf(
                 "t" to "startCheck",
                 "project" to project,
                 "profile" to o.string("profile").orEmpty(),
-                "items" to world.missing(project)
+                "service" to service,
+                "items" to if (service.isEmpty()) world.missing(project) else emptyList()
             )
         )
     }

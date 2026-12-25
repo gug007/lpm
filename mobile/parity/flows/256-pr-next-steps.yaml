@@ -1,0 +1,119 @@
+# The usual next steps around storefront's pull request: opening a comment that is cut,
+# what Update Branch says of the folder, committing what a new pull request would leave
+# out from its own sheet, and going back to main once #42 is merged.
+appId: cx.lpm.mobile
+name: 256-pr-next-steps
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Review on #42.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Review on #42.*"
+- extendedWaitUntil:
+    visible: "Show more of samlee's comment"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-cut
+- tapOn: "Show more of samlee's comment"
+- extendedWaitUntil:
+    visible: "Show less of samlee's comment"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-whole
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Reviewers….*"
+    timeout: 5000
+# Update Branch is cut by the menu's end until it scrolls.
+- swipe:
+    start: "70%, 58%"
+    end: "70%, 44%"
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Update Branch.*"
+- extendedWaitUntil:
+    visible: ".*This folder has uncommitted changes, so the new commit wasn't pulled\\. Pull it when you're ready\\."
+    timeout: 10000
+- takeScreenshot: 3-updated
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Create Pull Request…"
+    timeout: 5000
+- tapOn: "Create Pull Request…"
+- extendedWaitUntil:
+    visible: "4 changed files aren't committed, so they won't be in this pull request\\."
+    timeout: 10000
+- tapOn: "Generate with AI"
+- extendedWaitUntil:
+    visible: "Redesign the checkout flow"
+    timeout: 10000
+- takeScreenshot: 4-uncommitted
+- tapOn: "Commit them"
+- extendedWaitUntil:
+    visible: "feat\\(checkout\\): redesign the checkout form and add a payments module"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-commit
+- tapOn: "Commit only"
+- extendedWaitUntil:
+    visible: "Generate with AI"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+# What was written stays, and the note is gone.
+- assertVisible: "Redesign the checkout flow"
+- assertNotVisible: "Commit them"
+- takeScreenshot: 6-committed
+- tapOn: "Cancel"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "CI on #42.*"
+- extendedWaitUntil:
+    visible: "Re-run failed jobs"
+    timeout: 5000
+- tapOn: "Re-run failed jobs"
+- extendedWaitUntil:
+    visible: "Ready to merge.*"
+    timeout: 70000
+- tapOn: "Merge #42"
+- extendedWaitUntil:
+    visible: "Switch to main"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 7-merged
+- tapOn: "Switch to main"
+- extendedWaitUntil:
+    visible: "Switched to main and pulled the latest changes"
+    timeout: 10000
+- assertNotVisible: "Merged #42.*"
+- takeScreenshot: 8-switched

@@ -59,10 +59,19 @@ extension DemoServer {
                 self.pushAfter(0.5, reply)
                 return
             }
+            let from = (o["from"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let known = self.world.git[project]?.branches.map { $0.remote.isEmpty ? $0.name : "\($0.remote)/\($0.name)" }
+            guard from.isEmpty || known?.contains(from) == true else {
+                reply["ok"] = false
+                reply["error"] = "This project has no branch called \(from)."
+                self.pushAfter(0.5, reply)
+                return
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
                 guard let self else { return }
                 let target = o["where"] as? String == "here"
-                    ? project : self.issueWorktree(of: project, issue: issue, closes: o["closeIssue"] as? Bool != false)
+                    ? project : self.issueWorktree(of: project, issue: issue, closes: o["closeIssue"] as? Bool != false,
+                                                   url: o["url"] as? String ?? "")
                 self.demoOpenTab(o, project: target)
                 self.push(self.world.terminalsPayload(target))
                 reply["ok"] = true
@@ -72,11 +81,11 @@ extension DemoServer {
         }
     }
 
-    /// A worktree of `project` on the issue's own branch, linked to the issue when
-    /// its pull request is to close it.
-    private func issueWorktree(of project: String, issue: DemoIssue, closes: Bool) -> String {
+    /// A worktree of `project` on the issue's own branch, named after the issue with its
+    /// link in the About, and linked to it when its pull request is to close it.
+    private func issueWorktree(of project: String, issue: DemoIssue, closes: Bool, url: String) -> String {
         let copy = duplicateName(of: project, label: "")
-        createDuplicate(of: project, named: copy, label: "", excludeUncommitted: true,
+        createDuplicate(of: project, named: copy, label: issueLabel(issue), about: url, excludeUncommitted: true,
                         pullLatest: true, groupName: nil, runCmd: "")
         if let index = world.projectIndex(copy) { world.projects[index].worktree = true }
         world.git[copy]?.branch = issue.branch
@@ -84,6 +93,18 @@ extension DemoServer {
         if closes { world.git[copy]?.issueByBranch[issue.branch] = issue.number }
         push(["t": "projects-changed"])
         return copy
+    }
+
+    private func issueLabel(_ issue: DemoIssue) -> String {
+        let label = "#\(issue.number) \(issue.title)"
+        let taken = world.projects.map(\.label)
+        var free = label
+        var n = 2
+        while taken.contains(free) {
+            free = "\(label) \(n)"
+            n += 1
+        }
+        return free
     }
 
     private static let demoIssues = [

@@ -1,9 +1,8 @@
 import {
-  jobResultLabel,
-  jobResultTone,
   TONE_DOT_CLASS,
   type JobInfo,
 } from "../../../../jobsFormat";
+import { runOutcomeLabel, runOutcomeTone, runTrouble } from "../../../../jobRunOutcome";
 import { relativeAgo } from "../../../../relativeTime";
 import { formatClock, jobName, type RecentRun } from "../../../../scheduleBoard";
 
@@ -56,7 +55,10 @@ export function ScheduleRecent({ runs, now, onOpen }: ScheduleRecentProps) {
         runs.map((run) => {
           const job = run.job;
           const unread = run.unread;
-          const outcome = jobResultLabel(run.result) || "Finished";
+          const outcome = runOutcomeLabel(run.result, run.verified) || "Finished";
+          // What went wrong says more than how many messages it left.
+          const trouble = runTrouble(run.result, run.verified) !== null;
+          const news = unread > 0 && !trouble;
           return (
             <button
               key={run.key}
@@ -84,21 +86,23 @@ export function ScheduleRecent({ runs, now, onOpen }: ScheduleRecentProps) {
               </span>
               <span
                 className={`flex min-w-0 max-w-[55%] items-center gap-1.5 text-[11px] tabular-nums ${
-                  unread > 0
-                    ? "font-medium text-[var(--accent-blue-text)]"
-                    : "text-[var(--text-muted)]"
+                  trouble
+                    ? "font-medium text-[var(--accent-red-text)]"
+                    : news
+                      ? "font-medium text-[var(--accent-blue-text)]"
+                      : "text-[var(--text-muted)]"
                 }`}
               >
                 <span
                   aria-hidden
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                    unread > 0
+                    news
                       ? "bg-[var(--accent-blue)]"
-                      : TONE_DOT_CLASS[jobResultTone(run.result)]
+                      : TONE_DOT_CLASS[runOutcomeTone(run.result, run.verified)]
                   }`}
                 />
                 <span className="min-w-0 truncate">
-                  {unread > 0 ? `${unread > 9 ? "9+" : unread} new` : outcome}
+                  {news ? `${unread > 9 ? "9+" : unread} new` : outcome}
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">
                   · {relativeAgo(run.at)}

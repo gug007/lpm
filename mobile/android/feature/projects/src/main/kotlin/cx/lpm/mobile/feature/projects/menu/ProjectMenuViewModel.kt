@@ -288,6 +288,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
 
     fun dismissOpError() = git?.dismissOpError(project)
 
+    fun pushAgain(repush: GitOpError.Repush) = git?.pushAgain(project, repush)
+
     @AssistedFactory
     interface Factory {
         fun create(project: String, sessionKey: SessionKey): ProjectMenuViewModel

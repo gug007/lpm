@@ -1,7 +1,9 @@
 import { TransformText } from "../bridge/commands";
 import { isCanceledError, type AIGenerationRunner } from "./hooks/useAIGeneration";
-import { retryOnAccountOrToast } from "./aiLimitToast";
+import { aiLimitStop } from "./aiLimit";
+import { aiLimitAutoRetry, toastAIError } from "./aiLimitToast";
 import { toast } from "./notifications/toast";
+import type { ToastId } from "./notifications/types";
 import { keepTitle, titleNote } from "./composerTitle";
 import type { ComposerAction } from "./store/composerActions";
 import { getSettings } from "./store/settings";
@@ -99,12 +101,17 @@ interface ActionRewrite {
   titled?: boolean;
   // A retry after a Claude limit, on this account.
   account?: string;
+  // The same action again on the prompt as it is by then, on `account` after a
+  // Claude limit.
+  again: (account?: string) => void;
+  // The failure's toast, for a caller that takes it down with its field.
+  toastId?: ToastId;
 }
 
 // Runs a composer action over `value`: one rewrite goes to `onText`, several to
 // `onVariants`. An empty answer or a failure reads as a toast; a stop is silent.
 export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
-  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, account } = rewrite;
+  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, account, again, toastId } = rewrite;
   const instruction = titled ? action.instruction + titleNote(value) : action.instruction;
   const kept = (text: string) => (titled ? keepTitle(value, text) : text);
   if (account) gen.onAccount(account);
@@ -136,10 +143,18 @@ export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
     }
   } catch (err) {
     if (isCanceledError(err)) return;
-    retryOnAccountOrToast(err, `Action failed: ${err}`, {
+    const why = err instanceof Error ? err.message : String(err);
+    const stop = aiLimitStop(err);
+    if (!stop) {
+      toast.error(`Couldn't rewrite the prompt: ${why}`, { id: toastId, retry: () => again() });
+      return;
+    }
+    const auto = account ? null : aiLimitAutoRetry(stop, ai.aiCLIs);
+    if (auto?.account) return rewriteWithAction({ ...rewrite, account: auto.account });
+    toastAIError(err, why, {
       installed: ai.aiCLIs,
-      retried: !!account,
-      again: (a) => void rewriteWithAction({ ...rewrite, account: a }),
+      accountsOnly: true,
+      retry: (r) => r.account && again(r.account),
     });
   }
 }

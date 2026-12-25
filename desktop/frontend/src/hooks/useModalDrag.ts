@@ -9,7 +9,7 @@ import { useDragBodyAttribute } from "./useDragBodyAttribute";
 
 // Keep at least this much of the modal inside the viewport on every edge, so it
 // can never be dragged fully out of reach.
-const MARGIN = 12;
+export const MODAL_MARGIN = 12;
 
 // Controls that own their own pointer interactions — a press on one of these
 // inside the drag handle (e.g. the close button) must not start a drag.
@@ -46,15 +46,15 @@ function baseRect(el: HTMLElement, offset: Offset): BaseRect {
 // viewport there is no room past the start margin, so max collapses to min and
 // it pins to the top-left.
 function clampToViewport(base: BaseRect, x: number, y: number): Offset {
-  const minX = MARGIN - base.left;
-  const minY = MARGIN - base.top;
+  const minX = MODAL_MARGIN - base.left;
+  const minY = MODAL_MARGIN - base.top;
   const maxX = Math.max(
     minX,
-    window.innerWidth - MARGIN - base.width - base.left,
+    window.innerWidth - MODAL_MARGIN - base.width - base.left,
   );
   const maxY = Math.max(
     minY,
-    window.innerHeight - MARGIN - base.height - base.top,
+    window.innerHeight - MODAL_MARGIN - base.height - base.top,
   );
   return {
     x: Math.min(Math.max(x, minX), maxX),

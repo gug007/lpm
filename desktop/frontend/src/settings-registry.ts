@@ -4,13 +4,16 @@ import { builtinShortcutGroups } from "./builtinShortcuts";
 import { HOTKEYS } from "./hotkeys";
 import { chordLabel } from "./keys";
 import { MACHINE } from "./machineWords";
+import { AGENT_ALERT_NAMES } from "./notifications/agentAlertNames";
 import { queryTokens, scoreText } from "./palette/match";
 import { isMac } from "./platform";
 import { removeAppDescription } from "./removeAppCopy";
 import { terminalThemeLabel, terminalThemeNames } from "./terminal-themes";
 import {
   LOCAL_MACHINE,
+  machineNames,
   reaches,
+  type MachineNames,
   type SettingsMachine,
   type SettingsReach,
 } from "./settingsMachine";
@@ -47,6 +50,14 @@ export type SettingsViewEntry = {
 };
 
 export type SettingsSearchEntry = SettingsRowEntry | SettingsViewEntry;
+
+// A row's text names the machine it sets, which may be a connected one.
+type RowText = string | ((names: MachineNames) => string);
+
+type RowSpec = Omit<SettingsRowEntry, "label" | "description"> & {
+  label: RowText;
+  description?: RowText;
+};
 
 export type SettingsNavItem =
   | { kind: "tab"; tab: SettingsTab; label: string; flag?: SettingsFlag }
@@ -142,7 +153,7 @@ export const ROWS = {
     id: "general.theme",
     reach: "attended",
     label: "Theme",
-    description: `System follows ${MACHINE.thisMachine}'s light or dark mode`,
+    description: ({ thisMachine }) => `System follows ${thisMachine}'s light or dark mode`,
     keywords: ["appearance", "dark", "light", "mode", "color"],
   },
   "general.interfaceSize": {
@@ -188,13 +199,24 @@ export const ROWS = {
     description: "Where Add project and Clone look first, and where global terminals open",
     keywords: ["folder", "location", "path"],
   },
+  "general.keepAwake": {
+    kind: "row",
+    tab: "general",
+    id: "general.keepAwake",
+    reach: "attended",
+    label: ({ thisMachine }) => `Keep ${thisMachine} awake`,
+    // The page says where Keep awake is now; this holds wherever it is.
+    description: "While agents work, or until you turn it off. For a set time, use Keep awake in the sidebar",
+    keywords: ["keep awake", "sleep", "on", "off", "power", "caffeinate", "amphetamine", "insomnia", "coffee", "cup"],
+  },
   "general.keepAwakeTail": {
     kind: "row",
     tab: "general",
     id: "general.keepAwakeTail",
     reach: "attended",
     label: "After agents finish, stay awake",
-    description: `How long Keep awake while agents work holds ${MACHINE.thisMachine} after the last one finishes`,
+    description: ({ thisMachine }) =>
+      `How long Keep awake while agents work holds ${thisMachine} after the last one finishes`,
     keywords: ["keep awake", "awake", "sleep", "agents", "idle", "power", "caffeinate", "amphetamine", "insomnia"],
   },
   "general.keepAwakeScreen": {
@@ -203,7 +225,7 @@ export const ROWS = {
     id: "general.keepAwakeScreen",
     reach: "attended",
     label: "Keep the screen on too",
-    description: `Otherwise the display sleeps as usual while ${MACHINE.thisMachine} stays awake`,
+    description: ({ thisMachine }) => `Otherwise the display sleeps as usual while ${thisMachine} stays awake`,
     keywords: ["keep awake", "display", "screen", "monitor", "sleep", "dim"],
   },
   "general.keepAwakeBattery": {
@@ -212,7 +234,7 @@ export const ROWS = {
     id: "general.keepAwakeBattery",
     reach: "attended",
     label: "Keep awake on battery",
-    description: `Otherwise Keep awake holds only while ${MACHINE.thisMachine} is plugged in`,
+    description: ({ thisMachine }) => `Otherwise Keep awake holds only while ${thisMachine} is plugged in`,
     keywords: ["keep awake", "battery", "power", "laptop", "unplugged", "sleep"],
   },
   "general.keepAwakeFloor": {
@@ -305,6 +327,15 @@ export const ROWS = {
     description: "For each kind of news: a toast in the app, a sound, or a system banner",
     keywords: ["sound", "banner", "toast", "alert", "chime", "system", "desktop", "away", "agent", "automation", "ci", "checks", "github actions", "build failed"],
   },
+  "notifications.testBanner": {
+    kind: "row",
+    tab: "notifications",
+    id: "notifications.testBanner",
+    label: "Test a banner",
+    description:
+      "It comes after 5 seconds, so you can switch to another app. Nothing there? Let lpm show notifications in your system's settings.",
+    keywords: ["banner", "notification", "try", "check", "blocked", "permission", "focus", "do not disturb", "system settings", "missing"],
+  },
   "notifications.projects": {
     kind: "row",
     tab: "notifications",
@@ -396,7 +427,7 @@ export const ROWS = {
     id: "terminal.fontFamily",
     reach: "attended",
     label: "Font",
-    description: `Any monospaced font installed on ${MACHINE.thisMachine}`,
+    description: ({ thisMachine }) => `Any monospaced font installed on ${thisMachine}`,
     keywords: ["font", "typeface", "monospace", "font family"],
   },
   "terminal.fontSize": {
@@ -467,7 +498,8 @@ export const ROWS = {
     id: "terminal.openInDefaultApp",
     reach: "attended",
     label: "Open files in default app",
-    description: `Clicking a file path opens it in the app ${MACHINE.thisMachine} normally uses, instead of lpm's preview`,
+    description: ({ thisMachine }) =>
+      `Clicking a file path opens it in the app ${thisMachine} normally uses, instead of lpm's preview`,
     keywords: ["file", "preview", "editor"],
   },
   "terminal.filesTreeSide": {
@@ -593,7 +625,7 @@ export const ROWS = {
     id: "tts.engine",
     reach: "attended",
     label: "Engine",
-    description: "Kokoro on this computer, or OpenAI's or Google's voices",
+    description: ({ thisComputer }) => `Kokoro on ${thisComputer}, or OpenAI's or Google's voices`,
     keywords: ["speech", "kokoro", "openai", "google", "gemini", "engine", "voice", "cloud"],
     parent: "tts.enable",
   },
@@ -633,9 +665,10 @@ export const ROWS = {
     id: "tts.key",
     reach: "attended",
     label: "API key",
-    description: isMac
-      ? "The key the cloud voice bills, in the macOS Keychain"
-      : "The key the cloud voice bills, stored on this computer",
+    description: ({ thisComputer, peer }) =>
+      isMac && !peer
+        ? "The key the cloud voice bills, in the macOS Keychain"
+        : `The key the cloud voice bills, stored on ${thisComputer}`,
     keywords: ["speech", "openai", "google", "gemini", "api key", "keychain", "secret"],
     parent: "tts.engine",
   },
@@ -702,8 +735,8 @@ export const ROWS = {
     tab: "agents",
     id: "terminal.autoCloseComposer",
     reach: "attended",
-    label: "Close a draft once it's sent",
-    description: "With several drafts open, sending one closes its tab",
+    label: "Close a prompt once it's sent",
+    description: "With several prompts open, sending one closes its tab",
     keywords: ["auto close composer on send", "composer", "send", "draft"],
   },
   "agents.quickActions": {
@@ -805,6 +838,16 @@ export const ROWS = {
     description: "Every Claude login lpm knows here. Sign in, sign in again, rename or remove each one",
     keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "claude", "ai & integrations"],
   },
+  "ai.addClaudeAccount": {
+    kind: "row",
+    tab: "accounts",
+    id: "ai.addClaudeAccount",
+    reach: "any",
+    label: "Add a Claude account",
+    description: "Another Claude login, like Work or Personal, for some projects or for switching near a limit",
+    keywords: ["new account", "second login", "second account", "another account", "add login", "sign in", "log in", "multiple"],
+    parent: "ai.accounts",
+  },
   "ai.codexAccounts": {
     kind: "row",
     tab: "accounts",
@@ -813,6 +856,16 @@ export const ROWS = {
     label: "Codex accounts",
     description: "Every Codex login lpm knows here. Pick the one a project uses in its menu, under More",
     keywords: ["login", "sign in", "account", "accounts", "multiple", "switch", "codex", "chatgpt", "openai"],
+  },
+  "ai.addCodexAccount": {
+    kind: "row",
+    tab: "accounts",
+    id: "ai.addCodexAccount",
+    reach: "any",
+    label: "Add a Codex account",
+    description: "Another ChatGPT login, like Work or Personal, for some projects",
+    keywords: ["new account", "second login", "second account", "another account", "add login", "sign in", "log in", "multiple", "openai"],
+    parent: "ai.codexAccounts",
   },
   "ai.askOrgAccount": {
     kind: "row",
@@ -1082,7 +1135,8 @@ export const ROWS = {
     id: "mobile.tailscale",
     reach: "any",
     label: "Built-in Tailscale",
-    description: `Reach ${MACHINE.thisMachine} from your phone on any network, without the Tailscale app`,
+    description: ({ thisMachine }) =>
+      `Reach ${thisMachine} from your phone on any network, without the Tailscale app`,
     keywords: ["tailscale", "tailnet", "vpn", "cellular", "away", "anywhere", "remote"],
   },
   "mobile.keepAwake": {
@@ -1090,7 +1144,7 @@ export const ROWS = {
     tab: "mobile",
     id: "mobile.keepAwake",
     reach: "any",
-    label: `Keep ${MACHINE.thisMachine} awake`,
+    label: ({ thisMachine }) => `Keep ${thisMachine} awake`,
     description: "While remote control or Allow control is on and it's plugged in",
     keywords: ["sleep", "awake", "power", "battery", "port", "caffeinate", "security code", "identity"],
   },
@@ -1153,7 +1207,7 @@ export const ROWS = {
     description: "Mirror projects and settings between connected machines",
     keywords: ["sync", "transfer", "mirror", "config", "peer", "mac", "linux"],
   },
-} satisfies Record<string, SettingsRowEntry>;
+} satisfies Record<string, RowSpec>;
 
 export type SettingsRowId = keyof typeof ROWS;
 
@@ -1176,17 +1230,25 @@ export const SOUND_EVENTS: {
   event: "done" | "waiting" | "error";
   label: string;
   description: string;
+  keywords: string[];
 }[] = [
-  { event: "done", label: "Finished sound", description: "Plays when an agent finishes" },
   {
     event: "waiting",
-    label: "Needs approval sound",
+    label: AGENT_ALERT_NAMES.agentWaiting,
     description: "Plays when an agent is waiting for you",
+    keywords: ["needs approval sound"],
+  },
+  {
+    event: "done",
+    label: AGENT_ALERT_NAMES.agentDone,
+    description: "Plays when an agent finishes",
+    keywords: ["finished sound"],
   },
   {
     event: "error",
-    label: "Error sound",
+    label: AGENT_ALERT_NAMES.agentError,
     description: "Plays when an agent stops with an error",
+    keywords: ["error sound"],
   },
 ];
 
@@ -1197,9 +1259,17 @@ function soundEntries(): SettingsRowEntry[] {
     id: `sound.${s.event}`,
     label: s.label,
     description: s.description,
-    keywords: ["sound", "audio", "notification"],
+    keywords: ["sound", "audio", "notification", ...s.keywords],
+    // Hidden while its Sound box in the table is off.
+    parent: "notifications.channels",
     reach: "attended",
   }));
+}
+
+/** The row that will do while `id` isn't drawn. */
+export function rowParent(id: string): string | undefined {
+  const rows: { id: string; parent?: string }[] = [...Object.values(ROWS), ...soundEntries()];
+  return rows.find((row) => row.id === id)?.parent;
 }
 
 function shortcutEntries(): SettingsRowEntry[] {
@@ -1228,24 +1298,37 @@ function builtinShortcutEntries(tts: boolean): SettingsRowEntry[] {
   );
 }
 
-function rowEntries(): SettingsRowEntry[] {
-  return [...Object.values(ROWS), ...soundEntries(), ...shortcutEntries()];
+const textFor = (text: RowText, names: MachineNames) => (typeof text === "string" ? text : text(names));
+
+function namedRow({ label, description, ...row }: RowSpec, names: MachineNames): SettingsRowEntry {
+  return {
+    ...row,
+    label: textFor(label, names),
+    ...(description && { description: textFor(description, names) }),
+  };
+}
+
+function rowEntries(names = machineNames()): SettingsRowEntry[] {
+  const rows: RowSpec[] = Object.values(ROWS);
+  return [...rows.map((row) => namedRow(row, names)), ...soundEntries(), ...shortcutEntries()];
 }
 
 export function rowReaches(id: SettingsRowId, machine: SettingsMachine): boolean {
-  const row: SettingsRowEntry = ROWS[id];
+  const row: RowSpec = ROWS[id];
   return reaches(machine, row.reach);
 }
 
 export function rowProps(
   id: SettingsRowId,
-  overrides?: { description?: string },
+  // `names` is for a row whose text names its machine, on a page a connected
+  // one has too.
+  { names, ...overrides }: { description?: string; names?: MachineNames } = {},
 ): { id: string; label: string; description?: string } {
-  const row: SettingsRowEntry = ROWS[id];
+  const row = namedRow(ROWS[id], names ?? machineNames());
   return {
     id: row.id,
     label: row.label,
-    description: overrides?.description ?? row.description,
+    description: overrides.description ?? row.description,
   };
 }
 
@@ -1257,7 +1340,7 @@ export function buildSearchEntries(ctx: {
   const mac = ctx.mac ?? isMac;
   const machine = ctx.machine ?? LOCAL_MACHINE;
   const entries: SettingsSearchEntry[] = [
-    ...rowEntries(),
+    ...rowEntries(machineNames(machine)),
     ...builtinShortcutEntries(ctx.experimentalTTS),
     ...VIEW_ENTRIES,
   ];

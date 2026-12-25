@@ -41,7 +41,8 @@ class FilePreviewSheetTest {
                 state = state,
                 onDone = { events += "done" },
                 onShare = { events += "share ${it.name}" },
-                onRetry = { events += "retry" }
+                onRetry = { events += "retry" },
+                onFind = { events += "find" }
             ) { FilePreviewContent(it, state, line, actions, Modifier) }
         }
     }
@@ -63,6 +64,32 @@ class FilePreviewSheetTest {
         compose.onNodeWithText("No such file").assertExists()
         compose.onNodeWithText("Retry").performClick()
         assertEquals(listOf("retry"), events)
+    }
+
+    @Test
+    fun aMissingFileCanBeLookedForByName() {
+        val gone = FilePreviewUiState(
+            "src/a.ts",
+            phase = FileFetch.Phase.Failed("No such file"),
+            missing = true,
+            canFind = true
+        )
+        show(gone)
+        compose.onNodeWithText("This file is no longer here").assertExists()
+        compose.onNodeWithText(
+            "src/a.ts was moved, renamed or deleted, or isn't on this branch."
+        ).assertExists()
+        compose.onNodeWithText("Find by Name").performClick()
+        compose.onNodeWithText("Retry").performClick()
+        assertEquals(listOf("find", "retry"), events)
+    }
+
+    @Test
+    fun aMissingFileOutsideTheProjectIsOnNoBranch() {
+        val gone = FileFetch.Phase.Failed("No such file")
+        show(FilePreviewUiState("/tmp/shot.png", phase = gone, missing = true))
+        compose.onNodeWithText("/tmp/shot.png was moved, renamed or deleted.").assertExists()
+        compose.onNodeWithText("Find by Name").assertDoesNotExist()
     }
 
     @Test

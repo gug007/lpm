@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, CircleAlert, CircleStop, Copy, Loader2, RotateCcw, Square, X } from "lucide-react";
-import { AnsiLine } from "../AnsiLine";
+import { RunOutputLines } from "../RunOutputLines";
+import { stripAnsi } from "../terminal/filterLines";
 import { failureText } from "../backgroundRunToastText";
 import { copyToClipboard } from "../../copyToClipboard";
 import { useConfirmFlash } from "../../hooks/useConfirmFlash";
@@ -116,20 +117,8 @@ export function ActionRunCard({
     };
   }, [autoClose]);
 
-  // Kept across the clock's ticks and hovers, which would otherwise redraw
-  // every line each second.
-  const output = useMemo(
-    () =>
-      lines.map((line, i) => (
-        <div key={(dropped ?? 0) + i} className="whitespace-pre-wrap break-all">
-          {line ? <AnsiLine text={line} /> : " "}
-        </div>
-      )),
-    [lines, dropped],
-  );
-
   const copyOutput = async () => {
-    if (await copyToClipboard(lines.join("\n"))) flashCopied();
+    if (await copyToClipboard(stripAnsi(lines.join("\n")))) flashCopied();
   };
 
   const state = runState(done);
@@ -218,7 +207,7 @@ export function ActionRunCard({
           {lines.length === 0 ? (
             <span className="text-[var(--text-muted)]">{state === "running" ? "Waiting for output…" : "No output"}</span>
           ) : (
-            output
+            <RunOutputLines lines={lines} from={dropped} />
           )}
         </div>
       )}

@@ -50,6 +50,41 @@ function follows(...list: FollowState[]): Map<string, FollowState> {
 
 const copy = project("lpm-sync", "/Users/me/Projects/lpm-sync");
 
+describe("a computer that is away", () => {
+  const listed = (...names: string[]) => ({
+    bySlug: { [SLUG]: { projects: names.map((n) => remote(n, `/code/${n}`)) } },
+    current: {},
+  });
+  const awayNames = (p: PeerClient, known: Parameters<typeof buildPeerSections>[3], projects: ProjectInfo[] = []) =>
+    buildPeerSections(projects, new Map(), [p], known).sections[0]?.away.map((a) => a.name) ?? null;
+  const web = prefixName(SLUG, "web");
+
+  it("keeps the rows it listed last, apart from its real ones", () => {
+    const { sections } = buildPeerSections([], new Map(), [peer({ connected: false })], listed("web"));
+    expect(sections[0].away.map((a) => a.name)).toEqual([web]);
+    expect(sections[0].projects).toEqual([]);
+  });
+
+  it("shows none of them for one paused here", () => {
+    expect(awayNames(peer({ connected: false, enabled: false }), listed("web")) ?? []).toEqual([]);
+  });
+
+  it("holds them after it connects until its rows are back", () => {
+    expect(awayNames(peer(), listed("web"))).toEqual([web]);
+    expect(awayNames(peer(), { ...listed("web"), current: { [SLUG]: true } })).toEqual([]);
+    expect(awayNames(peer(), listed("web"), [remote("web", "/code/web")])).toEqual([]);
+  });
+
+  it("puts a copy synced here in its project's place", () => {
+    const known = { bySlug: { [SLUG]: { projects: [remote("lpm", REMOTE_ROOT)] } }, current: {} };
+    const list = follows(follow("lpm-sync", REMOTE_ROOT));
+    const { sections } = buildPeerSections([copy], list, [peer({ connected: false })], known);
+    expect(sections[0].strays.map((stray) => stray.inPlace)).toEqual([true]);
+    const without = buildPeerSections([copy], list, [peer({ connected: false })]);
+    expect(without.sections[0].strays.map((stray) => stray.inPlace)).toEqual([false]);
+  });
+});
+
 describe("buildPeerSections", () => {
   it("marks the remote row a copy belongs to, and hides the copy locally", () => {
     const { sections, hostedRemotely } = buildPeerSections(
@@ -87,7 +122,7 @@ describe("buildPeerSections", () => {
     );
     expect(sections[0].connected).toBe(false);
     expect(sections[0].strays).toEqual([
-      { project: copy, label: "lpm", follow: follow("lpm-sync", REMOTE_ROOT) },
+      { project: copy, label: "lpm", inPlace: false, follow: follow("lpm-sync", REMOTE_ROOT) },
     ]);
     expect(hostedRemotely.has("lpm-sync")).toBe(true);
   });
@@ -159,7 +194,7 @@ describe("buildPeerSections", () => {
     const { sections } = buildPeerSections([], new Map(), [peer({ platform: "linux" })]);
     expect(sections[0].linuxHost).toBe(true);
     expect(sections[0].noun).toBe("server");
-    expect(sections[0].status).toEqual({ tone: "live", text: "Connected", detail: "" });
+    expect(sections[0].status).toMatchObject({ tone: "live", text: "Connected", detail: "" });
   });
 
   it("heads a Linux or Windows desktop like a machine, not a server", () => {

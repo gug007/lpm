@@ -1,23 +1,23 @@
-import { findingKey, findingPlace, type SecretFinding } from "../secretScan";
+import { findingKey, type SecretFinding } from "../secretScan";
 import { AlertCircleIcon, XIcon } from "./icons";
+import { SecretFindingRow } from "./SecretFindingRow";
 
 interface SecretFindingsPanelProps {
   findings: SecretFinding[];
+  projectPath: string;
   busy: boolean;
-  /** What going ahead does, such as "Commit anyway". */
-  anyway: string;
+  /** What going ahead does, such as "Commit anyway"; null when no commit waits. */
+  anyway: string | null;
   onLeaveOut: (path: string) => void;
   onIgnore: (finding: SecretFinding) => void;
   onCommitAnyway: () => void;
   onDismiss: () => void;
 }
 
-const ACTION_CLASS =
-  "shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40";
-
 /** What the secret check found in the commit, each with a way past it. */
 export function SecretFindingsPanel({
   findings,
+  projectPath,
   busy,
   anyway,
   onLeaveOut,
@@ -46,37 +46,30 @@ export function SecretFindingsPanel({
           <XIcon />
         </button>
       </div>
-      <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+      <ul className="flex max-h-40 flex-col gap-2 overflow-y-auto">
         {findings.map((f) => (
-          <li key={findingKey(f)} className="flex items-center gap-2 text-[12px]">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="text-[var(--text-primary)]">{f.rule}</span>
-              <span className="ml-2 font-mono text-[11px] text-[var(--text-muted)]" title={findingPlace(f)}>
-                {findingPlace(f)}
-              </span>
-              {f.masked && (
-                <span className="ml-2 font-mono text-[11px] text-[var(--text-secondary)]">{f.masked}</span>
-              )}
-            </span>
-            <button type="button" disabled={busy} onClick={() => onLeaveOut(f.path)} className={ACTION_CLASS}>
-              Leave file out
-            </button>
-            <button type="button" disabled={busy} onClick={() => onIgnore(f)} className={ACTION_CLASS}>
-              {f.line > 0 ? "Ignore line" : "Ignore"}
-            </button>
-          </li>
+          <SecretFindingRow
+            key={findingKey(f)}
+            finding={f}
+            projectPath={projectPath}
+            busy={busy}
+            onLeaveOut={onLeaveOut}
+            onIgnore={onIgnore}
+          />
         ))}
       </ul>
-      <div className="flex justify-end">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCommitAnyway}
-          className="rounded-md px-2.5 py-1 text-[12px] font-medium text-[var(--accent-amber-text)] transition-colors hover:bg-[var(--accent-amber)]/15 disabled:opacity-40"
-        >
-          {anyway}
-        </button>
-      </div>
+      {anyway && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCommitAnyway}
+            className="rounded-md px-2.5 py-1 text-[12px] font-medium text-[var(--accent-amber-text)] transition-colors hover:bg-[var(--accent-amber)]/15 disabled:opacity-40"
+          >
+            {anyway}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

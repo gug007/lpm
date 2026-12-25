@@ -35,7 +35,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.notes.R
 
 /**
- * One chat: its title and last activity; Rename and Delete swiped from the right, and
+ * One chat: its title and last activity, or Draft while something written in it waits to
+ * be sent; Rename and Delete swiped from the right, and
  * Pin to top or Unpin from the left when [onPin] is given. The [first] row carries the
  * list's top separator.
  */
@@ -113,9 +114,13 @@ internal fun NoteChatRow(
                     }
                 }
                 Text(
-                    text = row.time,
-                    style = LpmTheme.typography.caption1,
-                    color = colors.secondaryLabel
+                    text = if (row.draft) stringResource(R.string.notes_draft) else row.time,
+                    style = if (row.draft) {
+                        LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium)
+                    } else {
+                        LpmTheme.typography.caption1
+                    },
+                    color = if (row.draft) colors.orange else colors.secondaryLabel
                 )
             }
             if (row.busy) ActivityIndicator(size = ActivityIndicatorSize.Small)

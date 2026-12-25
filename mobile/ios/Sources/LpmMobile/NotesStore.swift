@@ -48,19 +48,22 @@ final class NotesStore {
     // Posting a note, and per-chat post failures.
     var sending: Set<String> = []
     var sendError: [String: String] = [:]
-    /// The last part of a note the Mac accepted, per chat key, for the composer
-    /// to let go of: only then is what it carried really on the Mac.
-    var accepted: [String: NoteSentPart] = [:]
     /// The parts of a note still to go per chat key, the first on its way.
     @ObservationIgnored private var parts: [String: [NotePart]] = [:]
-    // Edit/delete of a single note, keyed by key(project, messageId).
+    // Edit of a single note, and why one or a delete failed, keyed by
+    // key(project, messageId).
     var noteMutating: Set<String> = []
     var noteError: [String: String] = [:]
+    // Notes deleted here (see NoteUndo.swift): those that can still be undone, and
+    // those the Mac was told about but hasn't answered for, by key(project, messageId).
+    var deleting: [DeletedNote] = []
+    var deletesSent: [String: DeletedNote] = [:]
+    @ObservationIgnored let deletion = UndoWindow()
 
     // The project whose notes screen is showing and the chat it has open, so a
     // reconnect replays exactly what the user is looking at.
     @ObservationIgnored private var activeProject: String?
-    @ObservationIgnored private var activeChat: [String: String] = [:]
+    @ObservationIgnored private(set) var activeChat: [String: String] = [:]
     // The `beforeId` of the page in flight per chat key. A reply whose echoed
     // beforeId doesn't match (or whose chat is closed) is a superseded page.
     @ObservationIgnored private var pendingPage: [String: String] = [:]
@@ -76,7 +79,7 @@ final class NotesStore {
     func chatList(_ project: String) -> [NoteChat] { chats[project] ?? [] }
     /// The chat's notes oldest-first, the order a transcript reads in.
     func orderedMessages(_ project: String, chatId: String) -> [NoteMessage] {
-        (messages[key(project, chatId)] ?? []).reversed()
+        (messages[key(project, chatId)] ?? []).filter { !isDeleted(project, id: $0.id) }.reversed()
     }
     func canLoadMore(_ project: String, chatId: String) -> Bool {
         hasMore[key(project, chatId)] ?? false
@@ -145,6 +148,7 @@ final class NotesStore {
     func deleteChat(_ project: String, chatId: String) {
         let k = key(project, chatId)
         guard !chatMutating.contains(k) else { return }
+        finishDeleting()
         chatMutating.insert(k)
         chatError[project] = nil
         client?.notesDeleteChat(project: project, chatId: chatId)
@@ -238,18 +242,6 @@ final class NotesStore {
         }
     }
 
-    func deleteNote(_ project: String, id: String) {
-        let k = key(project, id)
-        guard !noteMutating.contains(k) else { return }
-        noteMutating.insert(k)
-        noteError[k] = nil
-        client?.notesDeleteMessage(project: project, id: id)
-        armTimeout("deleteNote", k, seconds: 30) { [weak self] in
-            guard let self, self.noteMutating.remove(k) != nil else { return }
-            self.noteError[k] = "Deleting the note timed out. Try again."
-        }
-    }
-
     // MARK: reply handlers (driven by AppModel.wireNotes)
 
     func applyChats(_ project: String, _ list: [NoteChat], error: String?) {
@@ -281,6 +273,7 @@ final class NotesStore {
         chats[project]?.removeAll { $0.id == chatId }
         messages[k] = nil
         hasMore[k] = nil
+        NoteDraftStore.shared.drop(model?.activeRecord?.draftsId, project, chatId: chatId)
         chatDidClose(project, chatId: chatId)
     }
 
@@ -312,8 +305,7 @@ final class NotesStore {
         }
         sendError[k] = nil
         if let part = left.first {
-            accepted[k] = NoteSentPart(tick: (accepted[k]?.tick ?? 0) + 1, text: !part.text.isEmpty,
-                                       attachments: part.drafts.count)
+            draft(project, chatId: chatId).accepted(text: !part.text.isEmpty, files: part.drafts.count)
         }
         let rest = Array(left.dropFirst())
         if let next = rest.first {
@@ -335,17 +327,6 @@ final class NotesStore {
         if let text { applyEditedText(project, id: id, text: text) }
     }
 
-    func finishDeleteNote(_ project: String, id: String, error: String?) {
-        let k = key(project, id)
-        clearTimeout("deleteNote", k)
-        noteMutating.remove(k)
-        if let error { noteError[k] = error; return }
-        for mk in Array(messages.keys) where mk.hasPrefix(project + "\n") {
-            messages[mk]?.removeAll { $0.id == id }
-        }
-        search.removeHit(project, id: id)
-    }
-
     /// The socket was replaced: nothing in flight can still answer, so drop the
     /// spinners and re-issue whatever the user is actually looking at.
     func handleConnectionReset() {
@@ -362,6 +343,7 @@ final class NotesStore {
         sending = []
         parts = [:]
         noteMutating = []
+        resendDeletes()
         pendingPage = [:]
         search.handleConnectionReset(active: activeProject)
         attachments.handleConnectionReset()

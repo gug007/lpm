@@ -19,7 +19,7 @@ use crate::label_template::{render, Part};
 const FILE: &str = "allowed-repo-commands.json";
 
 type Allowed = BTreeMap<String, BTreeSet<String>>;
-type Memo<T> = Mutex<HashMap<PathBuf, (Vec<u8>, Arc<T>)>>;
+pub(super) type Memo<T> = Mutex<HashMap<PathBuf, (Vec<u8>, Arc<T>)>>;
 
 static REPO_COMMANDS: LazyLock<Memo<BTreeSet<String>>> = LazyLock::new(Default::default);
 static ALLOWED: LazyLock<Memo<Allowed>> = LazyLock::new(Default::default);
@@ -27,7 +27,11 @@ static ALLOWED: LazyLock<Memo<Allowed>> = LazyLock::new(Default::default);
 /// What `path` holds, parsed again only when its bytes change: every project
 /// listing asks, and a file reads far quicker than it parses. Compares the bytes
 /// and not a timestamp, so a held command can't slip through on a stale answer.
-fn parsed<T: Default>(memo: &Memo<T>, path: PathBuf, parse: impl FnOnce(&[u8]) -> T) -> Arc<T> {
+pub(super) fn parsed<T: Default>(
+    memo: &Memo<T>,
+    path: PathBuf,
+    parse: impl FnOnce(&[u8]) -> T,
+) -> Arc<T> {
     let Ok(bytes) = std::fs::read(&path) else {
         memo.lock().unwrap().remove(&path);
         return Arc::default();

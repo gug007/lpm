@@ -99,6 +99,46 @@ final class HomePlaceTests: XCTestCase {
         XCTAssertNil(place.picked)
     }
 
+    func testACopyRemovedHereGivesWayToItsOriginalAndComesBackIfItStays() {
+        let removed = ["storefront-2": "storefront"]
+        var place = HomePlace()
+        place.pick(.project("storefront-2"))
+        place.projectsChanged(["storefront", "storefront-2"], removedHere: removed)
+        XCTAssertEqual(place.picked, "storefront-2", "still listed")
+        place.projectsChanged(["storefront"], removedHere: removed)
+        XCTAssertEqual(place.picked, "storefront")
+        place.projectsChanged(["storefront", "storefront-2"], removedHere: removed)
+        XCTAssertEqual(place.picked, "storefront-2", "it couldn't be removed")
+
+        place.projectsChanged(["blog"], removedHere: removed)
+        XCTAssertNil(place.picked, "its original is gone too")
+    }
+
+    func testACopyThatComesBackLeavesTheReaderWhereTheyWent() {
+        let removed = ["storefront-2": "storefront"]
+        var gone = HomePlace()
+        gone.pick(.project("storefront-2"))
+        gone.projectsChanged(["storefront", "blog"], removedHere: removed)
+        let names = ["storefront", "blog", "storefront-2"]
+
+        var picked = gone
+        picked.pick(.project("storefront"))
+        picked.projectsChanged(names, removedHere: removed)
+        XCTAssertEqual(picked.picked, "storefront")
+
+        var reading = gone
+        reading.projects.append(NotificationRoute.usage)
+        reading.projectsChanged(names, removedHere: removed)
+        XCTAssertEqual(reading.picked, "storefront")
+        XCTAssertEqual(reading.projects, path(nil, .usage))
+
+        var elsewhere = gone
+        elsewhere.select(.todos)
+        elsewhere.projectsChanged(names, removedHere: removed)
+        XCTAssertEqual(elsewhere.picked, "storefront")
+        XCTAssertEqual(elsewhere.tab, .todos)
+    }
+
     @MainActor func testOnlyAMacKnownToLackToDosHasNoTabForThem() {
         let model = AppModel()
         XCTAssertEqual(model.homeTabs, [.projects, .automations, .todos])

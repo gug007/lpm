@@ -37,6 +37,8 @@ export interface ReadinessInput {
   // Queued for when the agent is done, and the turn it waited for ended in a
   // problem: "now commit it" mustn't follow a failure.
   stoppedOnProblem: boolean;
+  // Queued, and you stopped the agent since: it waits for Resume.
+  paused: boolean;
 }
 
 export type Readiness =
@@ -64,6 +66,7 @@ function agentReadiness(input: ReadinessInput): Readiness {
     return hold("settling", now + (SETTLED_QUIET_MS - input.quietMs));
   }
   if (input.force) return { ready: true };
+  if (input.paused) return hold("stopped", null);
   if (input.stoppedOnProblem) return hold("problem", null);
   if (!input.forAgent && input.foreground === "program") return hold("busy", now + OCCUPIED_RETRY_MS);
   if (input.lastSentAt !== null && now - input.lastSentAt < SENT_SETTLE_MS) {

@@ -9,6 +9,7 @@ import {
   draftOf,
   isDirty,
   newDraft,
+  rebased,
   savedIn,
   withPasted,
   type McpDraft,
@@ -170,6 +171,27 @@ describe("withPasted", () => {
   it("keeps a name already typed", () => {
     const d = withPasted(stdio({ name: "mine" }), { name: "theirs", transport: "stdio", command: "x", args: ["y"], url: "", env: [], headers: [], others: 0 });
     expect(d).toMatchObject({ name: "mine", command: "x", args: "y" });
+  });
+});
+
+describe("rebased", () => {
+  it("keeps the edit over the server as it is now, and saves against that", () => {
+    const edit = { ...draftOf(FORM), command: "node" };
+    const now = { ...FORM, command: "bunx", base: { "claude:project:": "f9" } };
+    const next = rebased(edit, now);
+    expect(next.command).toBe("node");
+    expect(isDirty(next)).toBe(true);
+    expect(draftInput(next)).toMatchObject({ previous: FORM.key, base: now.base });
+    expect(draftInput(next).env[0]).toMatchObject({ key: "PGPASSWORD", value: null, was: "PGPASSWORD" });
+  });
+
+  it("asks for a kept value again once it isn't written there any more", () => {
+    const without = rebased(draftOf(FORM), { ...FORM, env: FORM.env.slice(1) });
+    expect(without.env[0]).toMatchObject({ key: "PGPASSWORD", hidden: false, was: null });
+    expect(draftIssue(without, LIST)?.text).toContain("PGPASSWORD");
+    const gone = rebased(draftOf(FORM), null);
+    expect(draftInput(gone).previous).toBeNull();
+    expect(draftIssue(gone, LIST)?.text).toContain("PGPASSWORD");
   });
 });
 

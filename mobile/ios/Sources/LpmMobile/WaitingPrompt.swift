@@ -8,6 +8,8 @@ struct WaitingPrompt: Identifiable, Equatable {
     let text: String
     /// The to-do it is, if any, which runs once it goes in.
     var todo: String?
+    /// The saved draft it was opened from, if any, which leaves Drafts once it goes in.
+    var draft: String?
     var queuedAt = Date()
     var expired = false
     /// It's an agent's, kept on the phone (PromptOutbox.swift).
@@ -15,15 +17,17 @@ struct WaitingPrompt: Identifiable, Equatable {
 
     var lifetime: TimeInterval { kept ? KeptPrompt.lifetime : QueuedAction.lifetime }
 
-    init(text: String, todo: String? = nil) {
+    init(text: String, todo: String? = nil, draft: String? = nil) {
         self.text = text
         self.todo = todo
+        self.draft = draft
     }
 
     init(_ prompt: KeptPrompt) {
         id = prompt.id
         text = prompt.text
         todo = prompt.todo
+        draft = prompt.draft
         queuedAt = prompt.queuedAt
         expired = prompt.failure != nil
         kept = true
@@ -55,10 +59,10 @@ extension ComposerStore {
     /// bracketed paste, before the paste lands.
     private static let afterSeed: TimeInterval = 0.5
 
-    func queue(_ text: String, todo: String? = nil) {
-        let kept = model?.keptPrompt(text, terminal: termId, project: project, label: label, todo: todo)
+    func queue(_ text: String, todo: String? = nil, draft: String? = nil) {
+        let kept = model?.keptPrompt(text, terminal: termId, project: project, label: label, todo: todo, draft: draft)
         if let kept { model?.outbox.add(kept) }
-        let prompt = kept.map(WaitingPrompt.init) ?? WaitingPrompt(text: text, todo: todo)
+        let prompt = kept.map(WaitingPrompt.init) ?? WaitingPrompt(text: text, todo: todo, draft: draft)
         waiting.append(prompt)
         armWaitingExpiry(prompt)
     }
@@ -77,13 +81,13 @@ extension ComposerStore {
               model?.outbox.sending.contains(id) != true else { return }
         waiting.removeAll { $0.id == id }
         if prompt.kept { model?.outbox.remove(id) }
-        takeBack(prompt.text, todo: prompt.todo)
+        takeBack(prompt.text, todo: prompt.todo, draft: prompt.draft)
     }
 
     /// Words back in the field, in a tab of their own when it holds a draft.
-    func takeBack(_ words: String, todo: String? = nil, queuedAt: Double? = nil) {
+    func takeBack(_ words: String, todo: String? = nil, queuedAt: Double? = nil, draft: String? = nil) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { newTab() }
-        text = words
+        open(words, draft: draft)
         tabs[activeIndex].todo = todo
         tabs[activeIndex].queuedAt = queuedAt
     }
@@ -112,16 +116,17 @@ extension ComposerStore {
             }
             waiting.removeAll { $0.id == prompt.id }
             if prompt.kept { model.outbox.remove(prompt.id) }
-            noteSent(prompt.text, label: label)
+            noteSent(prompt.text, label: label, draft: prompt.draft)
             Haptics.tap()
         }
     }
 
     /// What a prompt that went out leaves behind: history and the slash menu's Most
-    /// used. `label` is the tab's name as it shows now.
-    func noteSent(_ text: String, label: String) {
+    /// used. `label` is the tab's name as it shows now, and `draft` the saved draft it was
+    /// opened from.
+    func noteSent(_ text: String, label: String, draft: String? = nil) {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            model?.recordHistory(project: project, id: termId, label: label, text: text)
+            model?.recordHistory(project: project, id: termId, label: label, text: text, draft: draft)
         }
         model?.noteSentCommand(text, termId: termId, project: project)
     }

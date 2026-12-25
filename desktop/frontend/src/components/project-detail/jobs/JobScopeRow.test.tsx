@@ -57,10 +57,12 @@ function Harness({
   initial,
   lockedScope,
   claude = true,
+  options = OPTIONS,
 }: {
   initial: JobDraft;
   lockedScope?: string;
   claude?: boolean;
+  options?: { value: string; label: string }[];
 }) {
   const [draft, setDraft] = useState<JobDraft>(initial);
   latest = draft;
@@ -70,11 +72,11 @@ function Harness({
       draft={draft}
       patch={(values) => setDraft((d) => ({ ...d, ...values }))}
       onScope={(targets) => setDraft((d) => ({ ...d, targets }))}
-      options={OPTIONS}
+      options={options}
       lockedScope={lockedScope}
       canDuplicate={draft.targets.length > 0 || draft.everyProject}
       skippedCopies={[]}
-      problem={false}
+      defaultAgent="claude"
       onConnect={onConnect}
       onAccountDialog={onAccountDialog}
       claude={claude}
@@ -100,6 +102,17 @@ const menuButton = (label: string) => {
   if (!found) throw new Error(`no menu button "${label}"`);
   return found;
 };
+
+// A row that says under its name what it means.
+const menuRow = (label: string) =>
+  [...document.body.querySelectorAll("button")].find(
+    (b) => !host.contains(b) && b.textContent?.startsWith(label),
+  )!;
+
+const press = (key: string) =>
+  act(() =>
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
+  );
 
 const open = (name: string) => act(() => trigger(name)!.click());
 const pick = (label: string) => act(() => menuButton(label).click());
@@ -151,11 +164,51 @@ describe("JobScopeRow", () => {
     render();
     expect(trigger("Access")!.textContent).toBe("Full access");
     open("Access");
-    pick("Read only");
+    act(() => menuRow("Read only").click());
     expect(latest.access).toBe("read");
 
     render({ ...defaultJobDraft(), runMode: "cmd" });
     expect(trigger("Access")).toBeNull();
+  });
+
+  it("marks a read-only run its agent would ignore, and puts it right", () => {
+    render({ ...defaultJobDraft(), agent: "opencode", access: "read" });
+    expect(host.textContent).toContain("OpenCode always runs with full access, so it can't run read only.");
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Use Full access")!.click());
+    expect(latest.access).toBe("full");
+    expect(host.textContent).not.toContain("always runs with full access");
+  });
+
+  it("finds a project by typing once there are more than eight", () => {
+    const names = ["web", "api", "docs", "infra", "mail", "jobs", "auth", "blog"];
+    const many = (list: string[]) => list.map((value) => ({ value, label: value }));
+    const show = (list: string[]) =>
+      act(() => root.render(<Harness key={++renders} initial={defaultJobDraft()} options={many(list)} />));
+    const search = () => document.body.querySelector<HTMLInputElement>("input[aria-label='Find a project']");
+    show(names);
+    open("Runs in");
+    expect(search()).toBeNull();
+
+    show([...names, "docs-api"]);
+    open("Runs in");
+    expect(document.activeElement).toBe(search());
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), "docs");
+      search()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(() => menuButton("web")).toThrow();
+    press("ArrowDown");
+    press("ArrowDown");
+    expect(document.activeElement).toBe(menuButton("docs-api"));
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(document.activeElement).toBe(search());
+    press("Enter");
+    expect(latest.targets).toEqual(["docs"]);
+    expect(menuButton("A fresh copy of it")).toBeTruthy();
+    press("Escape");
+    expect(search()).toBeNull();
+    expect(document.activeElement).toBe(trigger("Runs in"));
   });
 
   it("connects Telegram from the menu, picking it for the job", async () => {

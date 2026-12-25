@@ -40,7 +40,7 @@ struct TabClaudeAccountChoices: View {
                 Button { model.switchTerminalAccount(term, to: a) } label: {
                     ClaudeChoiceLabel(title: a.label,
                                       subtitle: accounts.detail(a, usage: usage(a.id)),
-                                      on: current)
+                                      on: current, limit: model.limit(of: a))
                 }
                 .disabled(!a.signedIn && !current)
             }

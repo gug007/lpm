@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useIsFullscreen } from "../../hooks/useIsFullscreen";
 import { useViewerArrows } from "../../hooks/useViewerArrows";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
-import { basename } from "../../path";
+import { trashGalleryItem } from "../../gallery/galleryTrash";
+import { windowButtonsInset } from "../collapsedInset";
 import { mentionTarget } from "../files/mentionInAgent";
 import { useMediaPreview } from "../mediaPreview";
 import { Modal } from "../ui/Modal";
-import { mentionInPrompt, trashGalleryItem } from "./galleryActions";
+import { mentionHint, mentionInPrompt } from "./galleryActions";
 import { GalleryDetails } from "./GalleryDetails";
 import { GalleryFilmstrip } from "./GalleryFilmstrip";
 import { GalleryStage } from "./GalleryStage";
@@ -32,6 +34,7 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
   const index = items.findIndex((i) => i.path === path);
   const item = index >= 0 ? items[index] : null;
   const video = useMediaPreview(path, item?.kind === "video" ? "video" : null);
+  const isFullscreen = useIsFullscreen();
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const [loaded, setLoaded] = useState<{ path: string; w: number; h: number } | null>(null);
 
@@ -53,14 +56,10 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
           : null;
   const project = item.project || fallbackProject;
   const canMention = project !== null && mentionTarget(project) !== null;
-  const mentionHint = !project
-    ? "Open a project to mention this file to its agent."
-    : canMention
-      ? `Adds @${basename(item.path)} to the agent’s message box in ${projectName(project)}.`
-      : `Open a terminal in ${projectName(project)} to mention this file.`;
-  const trash = async () => {
+  const hint = mentionHint(item, project, canMention, projectName);
+  const trash = () => {
     const next = items[index + 1] ?? items[index - 1] ?? null;
-    if (!(await trashGalleryItem(item))) return;
+    trashGalleryItem(item);
     if (next) onPick(next.path);
     else onClose();
   };
@@ -74,7 +73,7 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
       contentClassName="flex h-full w-full overflow-hidden"
     >
       <div className="flex min-w-0 flex-1 flex-col bg-[rgba(10,10,10,0.95)] text-white">
-        <div className="flex items-center gap-2.5 px-3.5 py-3">
+        <div className={`flex items-center gap-2.5 py-3 pr-3.5 ${windowButtonsInset(isFullscreen)}`}>
           <button type="button" onClick={onClose} aria-label="Close" title="Close (Esc)" className={`${BUTTON} h-7 w-7 shrink-0`}>
             <X size={14} />
           </button>
@@ -125,11 +124,11 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
         projectLabel={item.project ? projectName(item.project) : null}
         video={videoEl}
         canMention={canMention}
-        mentionHint={mentionHint}
+        mentionHint={hint}
         onMention={() => {
           if (project && mentionInPrompt(item, project)) onClose();
         }}
-        onTrash={() => void trash()}
+        onTrash={trash}
       />
     </Modal>
   );

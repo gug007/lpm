@@ -58,10 +58,15 @@ class ProjectsViewModelTest {
                 "mobile-app",
                 "[Client Work 2]",
                 "  blog",
-                "  design-system"
+                "  design-system",
+                "photo-sorter-sync",
+                "<Mac mini>",
+                "  demo-mini:photo-sorter",
+                "  demo-mini:home-lab"
             ),
             state.labels
         )
+        assertEquals(1, state.title.shownCount)
         assertTrue(state.demoMode)
         assertTrue(state.loaded)
         assertFalse(state.listIsEmpty)
@@ -77,12 +82,12 @@ class ProjectsViewModelTest {
         vm.toggleFolder(folder.folder, expandedNow = folder.expanded)
         t.settle()
         val shut = vm.uiState.value
-        assertEquals("[Client Work 2]", shut.labels.last())
+        assertFalse("  design-system" in shut.labels)
         assertFalse(shut.rows.filterIsInstance<ProjectsListRow.FolderEntry>().single().expanded)
 
         vm.toggleFolder(folder.folder, expandedNow = false)
         t.settle()
-        assertEquals("  design-system", vm.uiState.value.labels.last())
+        assertTrue("  design-system" in vm.uiState.value.labels)
     }
 
     @Test

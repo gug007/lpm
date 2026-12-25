@@ -165,6 +165,16 @@ describe("deliverPromptDraft", () => {
     expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].todoId).toBeUndefined();
   });
 
+  it("lets the saved draft go once its prompt is emptied", async () => {
+    const m = await import("./composerDrafts");
+    m.deliverPromptDraft("term-1", "hk-1", "Fix the cart", {}, { draftId: "d-1" });
+
+    m.applyRemoteDraft("term-1", "Fix the cart today", "hk-1");
+    expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].draftId).toBe("d-1");
+    m.applyRemoteDraft("term-1", "", "hk-1");
+    expect(m.loadComposerDraft("term-1", "hk-1")?.tabs[0].draftId).toBeUndefined();
+  });
+
   it("stops delivering once the composer unsubscribes", async () => {
     const m = await import("./composerDrafts");
     const seen: string[] = [];

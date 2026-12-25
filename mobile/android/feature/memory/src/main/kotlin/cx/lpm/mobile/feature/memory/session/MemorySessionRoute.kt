@@ -24,12 +24,14 @@ import cx.lpm.mobile.core.navigation.MemorySessionKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.memory.R
 import cx.lpm.mobile.feature.memory.editor.MemoryEditorSheet
+import cx.lpm.mobile.feature.memory.format.withSharing
 import kotlinx.coroutines.launch
 
 /**
  * One session's page wired to its ViewModel, the editor and the delete prompts. It
  * closes itself once the session is deleted. [windowInsets] are the bar's: none inside
- * the composer's sheet.
+ * the composer's sheet. [continueBar] is what offers to go on from the session: none
+ * inside that sheet, over a tab whose composer is already picking one.
  */
 @Composable
 fun MemorySessionRoute(
@@ -37,6 +39,7 @@ fun MemorySessionRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = WindowInsets.statusBars,
+    continueBar: (@Composable (MemorySessionUiState) -> Unit)? = null,
     viewModel: MemorySessionViewModel =
         hiltViewModel<MemorySessionViewModel, MemorySessionViewModel.Factory>(
             creationCallback = { it.create(key) }
@@ -68,6 +71,7 @@ fun MemorySessionRoute(
         modifier = modifier,
         editing = editing,
         windowInsets = windowInsets,
+        continueBar = continueBar,
         actions = MemorySessionActions(
             back = onBack,
             edit = { editing = true },
@@ -83,7 +87,10 @@ fun MemorySessionRoute(
     if (confirmDelete) {
         LpmConfirmationDialog(
             title = stringResource(R.string.memory_delete_title),
-            message = stringResource(R.string.memory_delete_message, state.title),
+            message = withSharing(
+                stringResource(R.string.memory_delete_message, state.title),
+                state.sharing
+            ),
             buttons = listOf(
                 AlertButton(
                     stringResource(R.string.delete),

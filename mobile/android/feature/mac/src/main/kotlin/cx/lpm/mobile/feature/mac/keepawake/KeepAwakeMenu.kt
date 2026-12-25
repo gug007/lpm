@@ -45,7 +45,10 @@ fun KeepAwakeMenu(state: KeepAwakeUiState, onSet: (MacKeepAwake.Mode, Int?) -> U
         ),
         subtitle = keepAwake.badge(left)
     ) {
-        ContextMenuSectionHeader(keepAwake.line(left, now, ZoneId.systemDefault()))
+        val macName = state.macLabel.ifEmpty { stringResource(R.string.keep_awake_your_mac) }
+        ContextMenuSectionHeader(
+            keepAwake.pausedNote(macName) ?: keepAwake.line(left, now, ZoneId.systemDefault())
+        )
         Choice(
             stringResource(R.string.keep_awake_menu_agents),
             keepAwake.mode == MacKeepAwake.Mode.Agents

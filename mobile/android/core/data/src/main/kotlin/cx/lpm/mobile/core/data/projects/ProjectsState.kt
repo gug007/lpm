@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.data.projects
 
 import cx.lpm.mobile.core.model.AutoPullMode
+import cx.lpm.mobile.core.model.CopiesRequest
+import cx.lpm.mobile.core.model.CopiesStopped
 import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DuplicateOptions
@@ -45,8 +47,13 @@ data class ProjectsState(
     /** The duplicate sheet's initial toggles, mirrored from the desktop's settings. */
     val duplicateDefaults: DuplicateOptions = DuplicateOptions(),
     val duplicateProgress: DuplicateProgress? = null,
+    /** Copies the Mac stopped making, to tell once; and what the sheet opens again with. */
+    val copiesStopped: CopiesStopped? = null,
+    val copiesAgain: CopiesRequest? = null,
     /** project → the scripts its copies run, once read. */
-    val copyScripts: Map<String, CopyScripts> = emptyMap()
+    val copyScripts: Map<String, CopyScripts> = emptyMap(),
+    /** The copies this device asked to remove, with what each was made from. */
+    val removedHere: Map<String, String> = emptyMap()
 ) {
     /** The Status menu: what the app ships with, then the user's own, in their order. */
     val workStatusMenu: List<WorkStatusChoice> get() = workStatusMenu(workStatuses, workStatusOrder)

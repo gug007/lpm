@@ -6,6 +6,7 @@ import { loadNewTabMemory } from "../../newTabPick";
 import { toast } from "../../notifications/toast";
 import type { PaneNode } from "../../paneTree";
 import { agentTabCommand } from "../../remoteAgentTabs";
+import { dropContinueAtReset } from "../../sendLater/limitContinue";
 import type { ActionInfo, AICLI } from "../../types";
 import { terminalTabOf } from "./replaceTabTerminal";
 import type { StartedTab, TerminalStartOpts } from "./types";
@@ -53,11 +54,12 @@ export function useContinueInAgent({ projectName, tree, actions, createTerminalW
         prompt: handoffPrompt(agent, source.provider, saved),
       });
       if (!launch) return;
-      await createTerminalWithCmd(launch.label, launch.cmd, {
+      const opened = await createTerminalWithCmd(launch.label, launch.cmd, {
         ...launch.opts,
         paneId: at.paneId,
         memory: { session: saved.name },
       });
+      if (opened) dropContinueAtReset(projectName, at.tab.historyKey ?? termId);
       toast.success(`Saved to memory as “${saved.name}” and opened ${agentName(agent)}`);
     },
     [projectName, actions, createTerminalWithCmd],

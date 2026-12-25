@@ -29,11 +29,18 @@ export interface AIRetry {
   model?: string;
 }
 
-/** Another Claude model, for a run that hit one model's weekly limit. */
+const SONNET = { value: "sonnet", label: "Sonnet" };
+const OPUS = { value: "opus", label: "Opus" };
+
+/** Another Claude model, for a run or a tab that hit one model's weekly limit;
+ *  the phone is told the same (other_model in limit_ways.rs). */
 export function otherClaudeModel(model?: string): { value: string; label: string } {
   const name = (model ?? "").toLowerCase();
-  return name === "opus" || name === "fable" ? { value: "sonnet", label: "Sonnet" } : { value: "opus", label: "Opus" };
+  return name === "opus" || name === "fable" ? SONNET : OPUS;
 }
+
+/** The one of those a phone asked for by its value. */
+export const claudeModelChoice = (value: string) => (value === SONNET.value ? SONNET : OPUS);
 
 /** What the settings say to do without asking, mirroring retry_for in
  *  aigen_limit.rs: switch to the account with room, or once every account is

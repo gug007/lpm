@@ -28,9 +28,16 @@ struct McpServerFormScreen: View {
     @State private var saving = false
     @State private var pasting = false
     @State private var confirm: McpConfirm?
+    @State private var asking = false
+    /// The save being asked about closes the form once it worked.
+    @State private var leaving = false
 
     private var store: McpServersStore { model.mcpServers }
     private var list: McpServerList? { store.lists[project] }
+    private var unsaved: UnsavedEdit? {
+        guard let draft, draft.isDirty else { return nil }
+        return UnsavedEdit(name: draft.original?.name, noun: "server", blocked: draft.issue(in: list)?.text)
+    }
 
     var body: some View {
         NavigationStack {
@@ -48,6 +55,7 @@ struct McpServerFormScreen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { close() }
+                        .disabled(saving)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button { withAnimation { pasting.toggle() } } label: {
@@ -57,12 +65,12 @@ struct McpServerFormScreen: View {
                 }
             }
         }
-        .interactiveDismissDisabled(draft?.isDirty == true)
+        .asksToSave(unsaved, busy: saving, asking: $asking, onSwipe: close, onDiscard: { dismiss() },
+                    onSave: { save(leaving: true) })
         .task { await start() }
         .onChange(of: list) { follow() }
         .mcpConfirm($confirm) { c in
             switch c {
-            case .discard: dismiss()
             case .remove(let row): remove(row)
             case .secret: if let draft { write(draft) }
             }
@@ -71,7 +79,7 @@ struct McpServerFormScreen: View {
 
     private func footer(_ draft: McpDraft) -> some View {
         let dirty = draft.isDirty
-        let canSave = dirty && draft.issue(in: list) == nil && !saving
+        let canSave = (dirty || draft.missingAccounts(in: list)) && draft.issue(in: list) == nil && !saving
         return HStack(spacing: 10) {
             Text(draft.savedIn)
                 .font(.system(.caption2, design: .monospaced))
@@ -95,7 +103,7 @@ struct McpServerFormScreen: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Remove server")
             }
-            Button(saving ? "Saving…" : "Save") { save() }
+            Button(saving ? "Saving…" : "Save") { save(leaving: false) }
                 .buttonStyle(.borderedProminent)
                 .disabled(!canSave)
         }
@@ -144,11 +152,12 @@ struct McpServerFormScreen: View {
     }
 
     private func close() {
-        if draft?.isDirty == true { confirm = .discard } else { dismiss() }
+        if unsaved != nil { asking = true } else { dismiss() }
     }
 
-    private func save() {
+    private func save(leaving: Bool) {
         guard let draft else { return }
+        self.leaving = leaving
         let secrets = draft.committedSecrets
         if secrets.isEmpty { write(draft) } else { confirm = .secret(secrets) }
     }
@@ -163,9 +172,13 @@ struct McpServerFormScreen: View {
                 let hint = input.group == .project
                     ? "Restart the agents in this project to use it." : "Restart your agents to use it."
                 store.show("Saved \(input.name). \(hint)")
-                await reopen("\(input.group.rawValue):\(input.name)")
+                if leaving { dismiss() } else { await reopen("\(input.group.rawValue):\(input.name)") }
             } catch {
                 let text = McpServersStore.errorText(error)
+                if text == McpServersStore.changedElsewhere, d.isDirty, let original = d.original {
+                    await keepEdit(of: original.key)
+                    return
+                }
                 store.show(text, failed: true)
                 if text == McpServersStore.changedElsewhere, let original = d.original {
                     store.load(project)
@@ -173,6 +186,15 @@ struct McpServerFormScreen: View {
                 }
             }
         }
+    }
+
+    /// The edit stays, over the server as its files hold it now.
+    private func keepEdit(of key: String) async {
+        let now = await store.reread(project)
+        let gone = now.map { !$0.servers.contains { $0.key == key } } ?? false
+        let form = gone ? nil : try? await store.form(project, key: key)
+        if gone || form != nil { draft = draft?.rebased(on: form) }
+        store.show(gone ? McpServersStore.editKeptGone : McpServersStore.editKept, failed: true)
     }
 
     private func remove(_ row: McpServerRow) {

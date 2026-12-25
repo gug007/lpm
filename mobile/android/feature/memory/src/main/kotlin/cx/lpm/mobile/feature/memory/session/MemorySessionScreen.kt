@@ -60,7 +60,8 @@ fun MemorySessionScreen(
     modifier: Modifier = Modifier,
     editing: Boolean = false,
     windowInsets: WindowInsets = WindowInsets.statusBars,
-    actions: MemorySessionActions = MemorySessionActions()
+    actions: MemorySessionActions = MemorySessionActions(),
+    continueBar: (@Composable (MemorySessionUiState) -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     Column(
@@ -124,6 +125,7 @@ fun MemorySessionScreen(
             }
             if (state.content == null) SessionOverlay(state, actions.retry)
         }
+        if (state.content != null) continueBar?.invoke(state)
     }
 }
 

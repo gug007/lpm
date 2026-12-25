@@ -11,6 +11,9 @@ export const BTN_QUIET =
   "rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)]";
 export const BTN_SECONDARY_SM =
   "rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] disabled:opacity-50";
+// On a note's tinted box: Update branch, Commit them.
+export const BTN_ON_NOTE =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-0.5 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] disabled:opacity-50";
 
 export const TEXT_ACTION =
   "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";

@@ -1,7 +1,6 @@
 package cx.lpm.mobile.feature.usage.stats
 
 import cx.lpm.mobile.core.model.AgentStats
-import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.UsageDaily
 import cx.lpm.mobile.core.model.UsageTokens
 import java.math.BigDecimal
@@ -84,27 +83,8 @@ fun mostActiveDay(daily: List<UsageDaily>): UsageDaily? {
     return peak
 }
 
-/** Count of distinct models among the given rows. */
-fun distinctModelCount(models: List<UsageBreakdown>): Int = models.map { it.key }.toSet().size
-
 /** The days the activity chart draws: all of them, or the last four weeks of all time. */
 fun chartDays(stats: AgentStats, days: Int): List<UsageDaily> =
     if (days == 0) stats.daily.takeLast(ALL_TIME_CHART_DAYS) else stats.daily
 
 private const val ALL_TIME_CHART_DAYS = 28
-
-/**
- * A model's name without its maker's prefix, as the desktop's session list shows it:
- * "fable-5" for "claude-fable-5".
- */
-fun shortModelName(model: String): String = if (model.startsWith(
-        CLAUDE_PREFIX,
-        ignoreCase = true
-    )
-) {
-    model.drop(CLAUDE_PREFIX.length)
-} else {
-    model
-}
-
-private const val CLAUDE_PREFIX = "claude-"

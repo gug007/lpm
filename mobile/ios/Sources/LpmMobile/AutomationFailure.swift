@@ -1,21 +1,5 @@
 import SwiftUI
 
-/// The results a run ends in when it failed; their dot is red.
-let automationFailedResults: Set<String> = ["error", "timed-out", "context-full"]
-
-/// The last run failed, and nothing about the job matters more right now: it's
-/// valid, enabled, not running and not waiting on an answer.
-func automationLastRunFailed(_ job: AutomationJob) -> Bool {
-    job.valid && job.ask == nil && !job.running && job.enabled
-        && automationFailedResults.contains(job.lastResult)
-}
-
-/// A question of the job's waits for your answer: the list's "Needs you"
-/// filter keeps it.
-func automationNeedsAnswer(_ job: AutomationJob) -> Bool {
-    job.valid && !job.asks.isEmpty
-}
-
 /// The automations list's filter, as the desktop's.
 enum AutomationListFilter: Hashable {
     case all, needsYou, failed
@@ -24,45 +8,81 @@ enum AutomationListFilter: Hashable {
         switch self {
         case .all: true
         case .needsYou: automationNeedsAnswer(job)
-        case .failed: automationLastRunFailed(job)
+        case .failed: automationFailed(job)
         }
     }
 }
 
+/// What the row waits on the user for, as the button that does it.
+enum AutomationRowAction {
+    case answer, fix, retry
+
+    init?(_ job: AutomationJob) {
+        switch automationStanding(job) {
+        case .needsYou: self = .answer
+        case .cantRun: self = .fix
+        case .checksFailed, .failed: self = .retry
+        case nil: return nil
+        }
+    }
+}
+
+let automationChecksFailedLabel = "Checks failed"
+
 /// What a row needs from you, as the desktop list marks it: a question waiting
 /// ("Needs you"), a failed last run, or a job that can't run — a tinted word
-/// ahead of the line, which stays in the body color.
+/// ahead of the line, which stays in the body color. One that's off has none.
 struct AutomationRowChip {
     let label: String
     let color: Color
     let text: String
-    let answering: Bool
 
     init?(_ job: AutomationJob) {
-        if !job.valid {
+        if job.valid, !job.enabled { return nil }
+        switch automationStanding(job) {
+        case .cantRun:
             label = "Can't run"
             color = .red
             text = automationInvalidText(job)
-            answering = false
-        } else if let ask = job.asks.first, job.enabled {
+        case .needsYou:
             label = job.asks.count > 1 ? "\(job.asks.count) questions" : "Needs you"
             color = .orange
-            text = ask.summary
-            answering = true
-        } else if automationLastRunFailed(job) {
+            text = job.asks.first?.summary ?? ""
+        case .checksFailed:
+            label = automationChecksFailedLabel
+            color = .red
+            text = automationChecksFailedText(job)
+        case .failed:
             label = "Failed"
             color = .red
             text = automationFailureText(job)
-            answering = false
-        } else {
+        case nil:
             return nil
         }
     }
 }
 
+/// The run did its work, but the command that checks it said no: "pnpm test failed
+/// after the run · Updated zod to 4.2".
+func automationChecksFailedText(_ job: AutomationJob) -> String {
+    let command = job.lastVerifyCommand.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let text = "\(command.isEmpty ? "The check" : automationMiddleCut(command, max: 48)) failed after the run"
+    guard let note = job.lastNote.map({ automationNoteLine($0) }), !note.isEmpty else { return text }
+    return "\(text) · \(note)"
+}
+
+/// Cuts the middle out of a long command so both ends stay readable, as the
+/// desktop's `middleTruncate`.
+func automationMiddleCut(_ text: String, max: Int) -> String {
+    guard text.count > max else { return text }
+    let head = Int(Double(max - 1) * 0.45)
+    return "\(text.prefix(head))…\(text.suffix(max - 1 - head))"
+}
+
 /// A failed row says how long the run went and why it stopped, as the desktop
 /// does: "Problem during the run after 1m 1s · The check couldn't run: …".
 func automationFailureText(_ job: AutomationJob) -> String {
+    if automationLastRunTrouble(job) == .checksFailed { return automationChecksFailedText(job) }
     var text = automationResultLabel(job.lastResult)
     if let secs = job.lastDurationSecs, secs > 0 { text += " after \(automationRunLengthText(secs))" }
     guard let note = job.lastNote.map({ automationNoteLine($0) }), !note.isEmpty else { return text }
@@ -81,22 +101,18 @@ func automationRunLengthText(_ secs: Int) -> String {
     return rest > 0 ? "\(mins / 60)h \(rest)m" : "\(mins / 60)h"
 }
 
-/// A run's words on one line: citation markers, code blocks and markdown
-/// markers dropped, links reduced to their text, whitespace collapsed.
+/// A run's words on one line: citation markers and code blocks dropped, markdown
+/// read as the text it says.
 func automationNoteLine(_ text: String, max: Int = 240) -> String {
     let rules: [(String, String)] = [
         ("[ \\t]*\\uE200[^\\uE201]*\\uE201", ""),
         ("[\\uE200-\\uE2FF]", ""),
-        ("```[\\s\\S]*?(```|$)", " "),
-        ("\\[([^\\]]*)\\]\\([^)]*\\)", "$1"),
-        ("[#*_>`|]", ""),
-        ("\\s+", " "),
     ]
     var flat = text
     for (pattern, template) in rules {
         flat = flat.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
     }
-    flat = flat.trimmingCharacters(in: .whitespaces)
+    flat = automationPlainText(flat, read: max * 10)
     guard flat.count > max else { return flat }
     return String(flat.prefix(max)).trimmingCharacters(in: .whitespaces) + "…"
 }

@@ -9,9 +9,11 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.CodexAccounts
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.accountLimits
 import cx.lpm.mobile.core.model.codexUsageLine
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -34,7 +36,9 @@ data class CodexAccountMenuUiState(
     /** What a copy's parent chooses, which "Same as parent" names. */
     val parentAccount: String? = null,
     /** Each account's "5h 72% · 7d 41%", for those with a current reading. */
-    val usage: Map<String, String> = emptyMap()
+    val usage: Map<String, String> = emptyMap(),
+    /** The limit an account has reached or is close to. */
+    val limits: Map<String, AccountLimit> = emptyMap()
 )
 
 /**
@@ -83,7 +87,8 @@ class CodexAccountMenuViewModel @AssistedInject constructor(
             parentAccount = live?.let(projects::parentProject)?.codexAccount,
             usage = accounts?.accounts.orEmpty().mapNotNull { a ->
                 codexUsageLine(usage.snapshot, a.id, now)?.let { a.id to it }
-            }.toMap()
+            }.toMap(),
+            limits = accountLimits(usage.snapshot, "codex", accounts?.accounts.orEmpty(), now)
         )
     }
 

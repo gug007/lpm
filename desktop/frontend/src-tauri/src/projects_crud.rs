@@ -13,6 +13,7 @@ use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
 use crate::rt::AppHandle;
 use crate::sys::TRASH;
+use crate::worktree_start;
 use serde::Deserialize;
 use serde_norway::{Mapping, Value as Yaml};
 use std::path::{Path, PathBuf};
@@ -591,7 +592,7 @@ fn git_output_message(output: &std::process::Output) -> String {
     clean_git_output(&String::from_utf8_lossy(&combined))
 }
 
-fn ensure_worktree_source(root: &Path) -> Result<(), String> {
+fn ensure_repository_root(root: &Path) -> Result<(), String> {
     let inside = crate::osproc::command("git")
         .arg("-C")
         .arg(root)
@@ -615,6 +616,11 @@ fn ensure_worktree_source(root: &Path) -> Result<(), String> {
     if !top_level.status.success() || !is_top_level {
         return Err("Git worktrees require the project root to be the repository root.".into());
     }
+    Ok(())
+}
+
+fn ensure_worktree_source(root: &Path) -> Result<(), String> {
+    ensure_repository_root(root)?;
     let head = crate::osproc::command("git")
         .arg("-C")
         .arg(root)
@@ -654,8 +660,9 @@ fn create_linked_worktree(
     source_root: &Path,
     worktree_root: &Path,
     branch: &str,
+    start: &str,
 ) -> Result<(), String> {
-    add_worktree(source_root, worktree_root, &["-b", branch])
+    add_worktree(source_root, worktree_root, &["-b", branch], start)
 }
 
 /// A worktree at the source's last commit, on no branch yet.
@@ -663,17 +670,22 @@ pub(crate) fn add_detached_worktree(
     source_root: &Path,
     worktree_root: &Path,
 ) -> Result<(), String> {
-    add_worktree(source_root, worktree_root, &["--detach"])
+    add_worktree(source_root, worktree_root, &["--detach"], "HEAD")
 }
 
-fn add_worktree(source_root: &Path, worktree_root: &Path, on: &[&str]) -> Result<(), String> {
+fn add_worktree(
+    source_root: &Path,
+    worktree_root: &Path,
+    on: &[&str],
+    start: &str,
+) -> Result<(), String> {
     let output = crate::osproc::command("git")
         .arg("-C")
         .arg(source_root)
         .args(["worktree", "add"])
         .args(on)
         .arg(worktree_root)
-        .arg("HEAD")
+        .arg(start)
         .output()
         .map_err(|e| format!("could not create Git worktree: {e}"))?;
     if output.status.success() {
@@ -1016,13 +1028,21 @@ pub(crate) fn settle_copy(
     open_copy(app, plan, trusted, reinstall_deps)
 }
 
+/// The plan, and the commit the worktree starts at: the source's own, or the tip
+/// of the branch `from`, which a project with nothing committed yet can have.
 fn prepare_worktree_duplicate(
     name: &str,
     folder_id: Option<&str>,
-) -> Result<DuplicatePlan, String> {
+    from: Option<&str>,
+) -> Result<(DuplicatePlan, String), String> {
     let plan = prepare_duplicate(name, folder_id)?;
-    ensure_worktree_source(Path::new(&plan.src_root))?;
-    Ok(plan)
+    let root = plan.source_root();
+    match worktree_start::picked(from) {
+        Some(_) => ensure_repository_root(root)?,
+        None => ensure_worktree_source(root)?,
+    }
+    let start = worktree_start::commit(root, from)?;
+    Ok((plan, start))
 }
 
 /// A copy's plan under `<project>-<suffix>`, numbered while that is taken.
@@ -1097,13 +1117,14 @@ fn run_worktree_duplicate(
     marks: CopyMarks,
     reinstall_deps: bool,
     issue: Option<&IssueStart>,
+    start: &str,
 ) -> Result<(), String> {
     let source_root = Path::new(&plan.src_root);
     let branch = match issue {
         Some(i) => issue_branch::free(source_root, &i.branch),
         None => worktree_branch_name(&plan.new_name),
     };
-    create_linked_worktree(source_root, &plan.new_root, &branch)?;
+    create_linked_worktree(source_root, &plan.new_root, &branch, start)?;
 
     let write = write_worktree_config(plan, marks, issue.map(|_| branch.as_str()));
     if let Err(error) = write {
@@ -1206,9 +1227,10 @@ pub(crate) fn duplicate_worktree_one(
     reinstall_deps: bool,
     folder_id: Option<&str>,
     issue: Option<&IssueStart>,
+    from: Option<&str>,
 ) -> Result<String, CopyFailure> {
-    let plan = prepare_worktree_duplicate(name, folder_id)?;
-    run_worktree_duplicate(app, &plan, marks, reinstall_deps, issue)
+    let (plan, start) = prepare_worktree_duplicate(name, folder_id, from)?;
+    run_worktree_duplicate(app, &plan, marks, reinstall_deps, issue, &start)
         .map_err(|e| CopyFailure::of(&plan, e))?;
     Ok(plan.new_name)
 }
@@ -1249,6 +1271,7 @@ pub fn duplicate_worktree_project(
     reinstall_deps: bool,
     folder_id: Option<String>,
     issue: Option<IssueStart>,
+    from: Option<String>,
 ) -> Result<String, String> {
     duplicate_worktree_one(
         &app,
@@ -1260,6 +1283,7 @@ pub fn duplicate_worktree_project(
         reinstall_deps,
         folder_id.as_deref(),
         issue.as_ref(),
+        from.as_deref(),
     )
     .map_err(String::from)
 }
@@ -1393,14 +1417,15 @@ pub fn start_duplicate_worktree_project(
     reinstall_deps: bool,
     folder_id: Option<String>,
     issue: Option<IssueStart>,
+    from: Option<String>,
 ) -> Result<String, String> {
-    let plan = prepare_worktree_duplicate(&name, folder_id.as_deref())?;
+    let (plan, start) = prepare_worktree_duplicate(&name, folder_id.as_deref(), from.as_deref())?;
     Ok(duplicate_in_background(app, plan, move |app, plan| {
         let marks = CopyMarks {
             label: label.as_deref(),
             about: about.as_deref(),
         };
-        run_worktree_duplicate(app, plan, marks, reinstall_deps, issue.as_ref())
+        run_worktree_duplicate(app, plan, marks, reinstall_deps, issue.as_ref(), &start)
     }))
 }
 
@@ -1657,12 +1682,14 @@ fn ensure_unlocked(root: &str) -> Result<(), String> {
 
 /// Tear down a single project: stop its session/forwards/sync, delete its
 /// folder if it's a duplicate (originals keep their source folder), and drop
-/// its config + settings references. Does not emit; callers emit once. Answers
-/// with what went wrong in a copy's `cleanup` script, which doesn't stop it.
+/// its config + settings references. Emits `project-removed` alone; callers emit
+/// `projects-changed` once. `together` are the projects going in the same call.
+/// Answers with what went wrong in a copy's `cleanup` script, which doesn't stop it.
 fn remove_one(
     app: &AppHandle,
     name: &str,
     cleanup: Option<Cleanup>,
+    together: &[String],
 ) -> Result<Option<String>, String> {
     let info = load_root_and_parent(name).ok();
     let is_duplicate = info.as_ref().and_then(|i| i.parent.as_ref()).is_some();
@@ -1740,9 +1767,28 @@ fn remove_one(
     crate::agentbrowser::forget(name);
     crate::logins::forget(name);
     std::fs::remove_file(config::project_path(name)).map_err(|e| e.to_string())?;
+    // Before a listing without it can reach a window, which then has nothing open.
+    let parent = info.as_ref().and_then(|i| i.parent.as_deref());
+    let _ = app.emit(REMOVED_EVENT, removed_payload(name, parent, together));
     clean_settings_references(name);
     clean_group_references(name);
+    if is_duplicate {
+        crate::jobs::holds::copy_gone(app, name);
+    }
     Ok(cleanup_failed)
+}
+
+/// A project is gone, whoever deleted it: each window showing it leaves for its
+/// original.
+pub(crate) const REMOVED_EVENT: &str = "project-removed";
+
+/// `original` is there for a copy whose original stays.
+fn removed_payload(name: &str, parent: Option<&str>, together: &[String]) -> serde_json::Value {
+    let mut payload = serde_json::json!({ "name": name });
+    if let Some(original) = parent.filter(|p| !together.iter().any(|n| n == p)) {
+        payload["original"] = serde_json::json!(original);
+    }
+    payload
 }
 
 #[tauri::command(async)]
@@ -1760,7 +1806,7 @@ pub(crate) fn remove_project_noted(app: AppHandle, name: String) -> Result<Optio
             dups.join(", ")
         ));
     }
-    let cleanup_failed = remove_one(&app, &name, copy_scripts::cleanup_of(&name))?;
+    let cleanup_failed = remove_one(&app, &name, copy_scripts::cleanup_of(&name), &[])?;
     let _ = app.emit("projects-changed", ());
     Ok(cleanup_failed)
 }
@@ -1829,10 +1875,11 @@ fn cascade_remove(
     name: &str,
     cleanup_of: impl Fn(&str) -> Option<Cleanup>,
 ) -> Result<(), String> {
+    let together = [name.to_string()];
     for copy in copy_worktrees::worktrees_first(config::duplicates_of(name)?) {
-        remove_one(app, &copy, cleanup_of(&copy))?;
+        remove_one(app, &copy, cleanup_of(&copy), &together)?;
     }
-    remove_one(app, name, None)?;
+    remove_one(app, name, None, &[])?;
     let _ = app.emit("projects-changed", ());
     Ok(())
 }
@@ -1867,9 +1914,10 @@ pub(crate) const REMOVAL_FAILED_EVENT: &str = "project-removal-failed";
 /// `remove_projects`, answering with the ones that stayed and why.
 pub(crate) fn remove_several(app: &AppHandle, names: Vec<String>) -> Vec<(String, String)> {
     let mut failed = Vec::new();
-    for name in copy_worktrees::worktrees_first(names) {
-        if let Err(why) = remove_one(app, &name, copy_scripts::cleanup_of(&name)) {
-            failed.push((name, why));
+    let names = copy_worktrees::worktrees_first(names);
+    for name in &names {
+        if let Err(why) = remove_one(app, name, copy_scripts::cleanup_of(name), &names) {
+            failed.push((name.clone(), why));
         }
     }
     let _ = app.emit("projects-changed", ());
@@ -2062,6 +2110,18 @@ mod tests {
         let (services, names) = services_for(tmp.path());
         assert!(services.is_none());
         assert_eq!(names, vec!["api".to_string(), "serve".to_string()]);
+    }
+
+    #[test]
+    fn a_removed_copy_names_its_original_unless_that_goes_too() {
+        let gone = |parent, together: &[String]| removed_payload("web-2", parent, together);
+        assert_eq!(
+            gone(Some("web"), &["web-3".into()]),
+            serde_json::json!({ "name": "web-2", "original": "web" })
+        );
+        let alone = serde_json::json!({ "name": "web-2" });
+        assert_eq!(gone(Some("web"), &["web-2".into(), "web".into()]), alone);
+        assert_eq!(gone(None, &[]), alone);
     }
 
     #[test]
@@ -2322,7 +2382,7 @@ mod tests {
         assert!(ensure_worktree_source(&nested)
             .unwrap_err()
             .contains("repository root"));
-        create_linked_worktree(&repository, &worktree, &branch).unwrap();
+        create_linked_worktree(&repository, &worktree, &branch, "HEAD").unwrap();
 
         assert!(worktree.join(".git").is_file());
         let current = Command::new("git")
@@ -2343,5 +2403,35 @@ mod tests {
             .status()
             .unwrap();
         assert!(!branch_exists.success());
+    }
+
+    #[test]
+    fn a_worktree_starts_at_the_picked_branch_without_tracking_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let repository = temp.path().join("repository");
+        std::fs::create_dir_all(&repository).unwrap();
+        git_in(&repository, &["init", "--quiet", "-b", "main"]).unwrap();
+        git_in(&repository, &["config", "user.email", "test@example.com"]).unwrap();
+        git_in(&repository, &["config", "user.name", "Test"]).unwrap();
+        write_file(&repository.join("a.txt"), "a");
+        git_in(&repository, &["add", "."]).unwrap();
+        git_in(&repository, &["commit", "--quiet", "-m", "one"]).unwrap();
+        let url = repository.to_string_lossy().into_owned();
+        git_in(&repository, &["remote", "add", "origin", &url]).unwrap();
+        git_in(
+            &repository,
+            &["update-ref", "refs/remotes/origin/main", "main"],
+        )
+        .unwrap();
+        git_in(&repository, &["checkout", "--quiet", "--orphan", "fresh"]).unwrap();
+        assert!(ensure_worktree_source(&repository).is_err());
+
+        for (from, name) in [("main", "wt-a"), ("origin/main", "wt-b")] {
+            let start = worktree_start::commit(&repository, Some(from)).unwrap();
+            let worktree = temp.path().join(name);
+            create_linked_worktree(&repository, &worktree, name, &start).unwrap();
+            assert!(worktree.join("a.txt").is_file());
+            assert!(git_in(&worktree, &["rev-parse", "--verify", "@{upstream}"]).is_err());
+        }
     }
 }

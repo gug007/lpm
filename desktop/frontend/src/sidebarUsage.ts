@@ -1,3 +1,4 @@
+import { accountLimit, blockedUntil, type AccountLimit } from "./accountLimit";
 import type { AccountTool } from "./accountTools";
 import { providerMeta } from "./agentStatus";
 import { formatTokenCount } from "./agentUsageFormat";
@@ -64,6 +65,8 @@ export interface UsageRow {
   detail: string;
   /** How much of the window is gone, empty for a row with no window. */
   percentText: string;
+  /** All of the window is gone: nothing goes through until it resets. */
+  reached: boolean;
   windowLabel: string;
   /** "5h" beside the reset when the numbers are about the 5-hour window;
    *  empty for the weekly one, which needs no label. */
@@ -160,6 +163,10 @@ function live(win: LimitWindow | undefined, now: number): LimitWindow | undefine
   return win.resetsAt > 0 && win.resetsAt * 1000 <= now ? undefined : win;
 }
 
+function liveWindows(data: ProviderLimits | undefined, now: number) {
+  return { fiveHour: data?.noFiveHour ? undefined : live(data?.fiveHour, now), weekly: live(data?.weekly, now) };
+}
+
 /** Where the bar draws its pace tick (0–1), or null without a window clock. */
 function paceTick(win: LimitWindow | undefined, windowMs: number, now: number): number | null {
   const pace = computePace(win, windowMs, now);
@@ -174,11 +181,14 @@ interface PickedWindow {
 }
 
 /** The window the row's numbers are about, and the other one for its lower lane;
- *  no other one for a plan without a 5-hour window. */
+ *  no other one for a plan without a 5-hour window. A used-up window goes
+ *  before the chosen one, the one that lasts longer when both are, unless
+ *  `asChosen`. */
 function pickWindow(
   data: ProviderLimits | undefined,
   choice: UsageWindowChoice,
   now: number,
+  asChosen = false,
 ): PickedWindow & { other: PickedWindow | null } {
   const five: PickedWindow = {
     win: live(data?.fiveHour, now),
@@ -194,6 +204,10 @@ function pickWindow(
   };
   const lead = (main: PickedWindow, other: PickedWindow | null) => ({ ...main, other });
   if (data?.noFiveHour) return lead(week, null);
+  const wait = { five: blockedUntil(five.win), week: blockedUntil(week.win) };
+  if (!asChosen && (wait.five || wait.week)) {
+    return wait.five > wait.week ? lead(five, week) : lead(week, five);
+  }
   if (choice === "weekly") return week.win ? lead(week, five) : lead(five, week);
   if (choice === "higher" && five.win && week.win) {
     return week.win.usedPercent > five.win.usedPercent ? lead(week, five) : lead(five, week);
@@ -206,7 +220,10 @@ function laneFor(win: LimitWindow | undefined): UsageLane {
 }
 
 /** A window in numbers and bars, the same in a sidebar row and an account menu. */
-type WindowView = Pick<UsageRow, "fraction" | "fill" | "pace" | "lane" | "percentText" | "detail" | "windowShort">;
+type WindowView = Pick<
+  UsageRow,
+  "fraction" | "fill" | "pace" | "lane" | "percentText" | "reached" | "detail" | "windowShort"
+>;
 
 function windowView(win: LimitWindow, row: PickedWindow & { other: PickedWindow | null }, now: number): WindowView {
   return {
@@ -214,6 +231,7 @@ function windowView(win: LimitWindow, row: PickedWindow & { other: PickedWindow 
     pace: paceTick(win, row.windowMs, now),
     lane: row.other && laneFor(row.other.win),
     percentText: fmtPct(win.usedPercent),
+    reached: blockedUntil(win) > 0,
     // Just the duration — "resets in" costs half the row and the hover card
     // spells it out anyway.
     detail: resetDurationShort(win.resetsAt, now),
@@ -296,6 +314,7 @@ export function usageRows(
           pace: null,
           lane: row.other && row.tokens === 0 ? laneFor(other) : null,
           percentText: "",
+          reached: false,
           // The day's spend keeps its unit, which is the word that makes it a
           // token count rather than a countdown.
           detail: row.tokens > 0 ? `${formatTokenCount(row.tokens)} today` : "—",
@@ -319,7 +338,8 @@ export function usageRows(
       weekly: row.data?.weekly,
       data: row.data,
       updatedAt: row.data?.updatedAt ?? 0,
-      stale: !!row.data && isStale(row.data, now),
+      // An account at its limit has nothing newer to report until the reset.
+      stale: !!row.data && !view.reached && isStale(row.data, now),
     };
   });
 }
@@ -342,7 +362,17 @@ export function accountMeters(limits: AgentLimitsMap, accountId: string, now: nu
 export interface AccountUsage extends WindowView {
   /** Both windows in words, since the thin lane carries no number. */
   summary: string;
+  /** A limit it has reached or is close to, whichever window the numbers are of. */
+  limit: AccountLimit | null;
   stale: boolean;
+}
+
+export interface AccountUsageOptions {
+  /** Keeps to the chosen window when another is used up, for a row that says
+   *  so in words (`limit`). */
+  asChosen?: boolean;
+  /** The share of a limit that counts as close to it. */
+  nearAt?: number;
 }
 
 /** The usage of one account of `provider` (`default` is the main login) for a
@@ -353,14 +383,21 @@ export function accountUsage(
   now: number,
   choice: UsageWindowChoice,
   provider: AccountTool,
+  { asChosen, nearAt }: AccountUsageOptions = {},
 ): AccountUsage | null {
   const data = byAccount(entriesFor(limits, provider)).get(accountId);
-  const main = pickWindow(data, choice, now);
+  const main = pickWindow(data, choice, now, asChosen);
   if (!data || !main.win) return null;
   const used = [main, main.other].flatMap((w) =>
     w?.win ? [`${w.windowLabel} ${fmtPct(w.win.usedPercent)} used`] : [],
   );
-  return { ...windowView(main.win, main, now), summary: used.join(" · "), stale: isStale(data, now) };
+  const limit = accountLimit(liveWindows(data, now), now, nearAt);
+  return {
+    ...windowView(main.win, main, now),
+    summary: used.join(" · "),
+    limit,
+    stale: limit?.tone !== "red" && isStale(data, now),
+  };
 }
 
 export function tokensToday(stats: AgentUsageStats | null | undefined): number {

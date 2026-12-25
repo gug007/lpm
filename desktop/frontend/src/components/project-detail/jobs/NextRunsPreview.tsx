@@ -1,20 +1,32 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { slotsAhead } from "../../../jobsFirstRun";
+import { clockIn, dateIn, hereTime, type HostZone } from "../../../hostZone";
+import { clockOf, slotsAhead } from "../../../jobsFirstRun";
 import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import { draftToSchedule } from "../../../jobsScheduleDraft";
-import { formatClock } from "../../../scheduleBoard";
 
 const SHOWN = 4;
 
 // The next few runs the draft would make, so a schedule can be checked against
-// a calendar before it's saved. Folded behind its label until asked for.
-export function NextRunsPreview({ draft, saved }: { draft: JobDraft; saved?: JobInfo }) {
+// a calendar before it's saved. Folded behind its label until asked for. A run
+// on a computer whose clock is another (`otherZone`) says both times.
+export function NextRunsPreview({
+  draft,
+  saved,
+  otherZone,
+}: {
+  draft: JobDraft;
+  saved?: JobInfo;
+  otherZone?: HostZone;
+}) {
   const [open, setOpen] = useState(false);
-  const runs = useMemo(() => {
+  const { runs, zone } = useMemo(() => {
     const schedule = draftToSchedule(draft);
-    return schedule ? slotsAhead(schedule, new Date(), saved).slice(0, SHOWN) : [];
-  }, [draft, saved]);
+    return {
+      runs: schedule ? slotsAhead(schedule, new Date(), saved, otherZone).slice(0, SHOWN) : [],
+      zone: clockOf(schedule, otherZone),
+    };
+  }, [draft, saved, otherZone]);
 
   if (runs.length === 0) return null;
 
@@ -34,27 +46,25 @@ export function NextRunsPreview({ draft, saved }: { draft: JobDraft; saved?: Job
       </button>
       {open && (
         <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-          {runs.map((run) => (
-            <div
-              key={run.at}
-              className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-secondary)]/40 px-3 py-1.5 text-[12px] tabular-nums"
-            >
-              <span className="text-[var(--text-secondary)]">
-                {new Date(run.at * 1000).toLocaleDateString(undefined, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
-              <span className="font-medium text-[var(--text-primary)]">
-                {run.approximate ? "~" : ""}
-                {formatClock(run.at)}
-                {run.untilAt !== undefined
-                  ? `–${formatClock(run.untilAt)}`
-                  : ""}
-              </span>
-            </div>
-          ))}
+          {runs.map((run) => {
+            const here = hereTime(run.at, run.untilAt, zone);
+            return (
+              <div
+                key={run.at}
+                className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-secondary)]/40 px-3 py-1.5 text-[12px] tabular-nums"
+              >
+                <span className="text-[var(--text-secondary)]">
+                  {dateIn(run.at, zone, { weekday: "short", month: "short", day: "numeric" })}
+                </span>
+                <span className="font-medium text-[var(--text-primary)]">
+                  {run.approximate ? "~" : ""}
+                  {clockIn(run.at, zone)}
+                  {run.untilAt !== undefined ? `–${clockIn(run.untilAt, zone)}` : ""}
+                  {here && <span className="font-normal text-[var(--text-muted)]"> ({here} here)</span>}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -20,7 +20,7 @@ interface PeerContextMenuProps {
   canReconnect: boolean;
   /// Set while the machine is behind and can be updated from here.
   updateLabel?: string;
-  /// Set while it is turned off here, or no longer accepts this machine: what
+  /// Set while it is paused here, or no longer accepts this machine: what
   /// brings it back.
   onTurnOn?: () => void;
   onPairAgain?: () => void;
@@ -29,7 +29,7 @@ interface PeerContextMenuProps {
   /// Where its connection is set up here, offered while it isn't connected.
   onConnectionSettings: () => void;
   onAddProject: () => void;
-  /// Every agent of this computer's own projects, moved there to carry on.
+  /// Asks which of this computer's agents move there to carry on.
   onMoveAgents?: () => void;
   onPairPhone: () => void;
   onSettings: () => void;
@@ -67,7 +67,7 @@ export function PeerContextMenu({
   };
   return (
     <ContextMenuShell x={x} y={y} minWidth={180} onClose={onClose}>
-      {onTurnOn && <ContextMenuItem label={`Turn on ${alias}`} icon={<Power size={13} />} onClick={close(onTurnOn)} />}
+      {onTurnOn && <ContextMenuItem label={`Resume ${alias}`} icon={<Power size={13} />} onClick={close(onTurnOn)} />}
       {onPairAgain && <ContextMenuItem label="Pair again…" icon={<Link size={13} />} onClick={close(onPairAgain)} />}
       {onWake && <ContextMenuItem label={`Wake ${alias}`} icon={<Power size={13} />} onClick={close(onWake)} />}
       {connected && (
@@ -79,7 +79,7 @@ export function PeerContextMenu({
       )}
       {connected && onMoveAgents && (
         <ContextMenuItem
-          label={`Move agents to ${alias}`}
+          label={`Move agents to ${alias}…`}
           icon={<MonitorUp size={13} />}
           onClick={close(onMoveAgents)}
         />

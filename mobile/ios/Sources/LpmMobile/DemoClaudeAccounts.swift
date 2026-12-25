@@ -21,6 +21,7 @@ extension DemoWorld {
             Account(id: "laptop", label: "Old laptop", signedIn: false, email: "", plan: ""),
         ]
         var confirmed: Set<String> = [claudeMainLogin, "work"]
+        var allowed: [String] = []
     }
 }
 
@@ -39,7 +40,11 @@ extension DemoServer {
                            "error": "That project isn't on this Mac."])
                 return
             }
-            self.world.claude.confirmed.formUnion(o["confirm"] as? [String] ?? [])
+            let confirm = o["confirm"] as? [String] ?? []
+            self.world.claude.confirmed.formUnion(confirm)
+            for id in o["allow"] as? [String] ?? [] where confirm.contains(id) && !self.world.claude.allowed.contains(id) {
+                self.world.claude.allowed.append(id)
+            }
             let own = choice.own(isCopy: !self.world.projects[idx].parentName.isEmpty)
             self.world.projects[idx].claudeAccount = own.account
             self.world.projects[idx].claudeAccounts = own.accounts
@@ -72,7 +77,7 @@ extension DemoServer {
                 "enabled": true,
                 "active": true,
                 "paused": NSNull(),
-                "allowed": [String](),
+                "allowed": claude.allowed,
                 "maxMembers": 3,
                 "pools": pools,
             ],

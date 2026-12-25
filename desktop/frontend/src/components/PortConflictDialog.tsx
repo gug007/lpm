@@ -2,18 +2,27 @@ import { useAppStore } from "../store/app";
 import { openPortsView } from "./ports/portsActions";
 import { Modal } from "./ui/Modal";
 import { PortConflictOwnPorts } from "./PortConflictOwnPorts";
+import { PortConflictRow } from "./PortConflictRow";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
+import { holderProject } from "../portConflictHolder";
 
 export function PortConflictDialog() {
   const portConflict = useAppStore((s) => s.portConflict);
   const busy = useAppStore((s) => s.resolvingPortConflict);
+  const projects = useAppStore((s) => s.projects);
   const onCancel = useAppStore((s) => s.cancelPortConflict);
   const onConfirm = useAppStore((s) => s.confirmPortConflict);
 
   if (!portConflict) return null;
 
-  const { title, conflicts } = portConflict;
+  const { title, conflicts, projectName } = portConflict;
   const hasUnknown = conflicts.some((c) => !c.lpmProject && c.pid <= 0);
   const plural = conflicts.length > 1;
+  // One project holds every port: the button says which one it stops.
+  const first = conflicts[0]?.lpmProject;
+  const only = first && conflicts.every((c) => c.lpmProject === first) ? first : null;
+  const holder = only && holderProject(conflicts[0], projectName, projects);
+  const stops = holder ? displayNameForProjectName(holder.name, projects) : only;
 
   return (
     <Modal
@@ -30,30 +39,12 @@ export function PortConflictDialog() {
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {hasUnknown
             ? "Some ports are held by processes we couldn't identify. Free them manually before continuing."
-            : `Stop the ${plural ? "holders" : "holder"} below to start the project.`}
+            : `Stop the ${plural ? "holders" : "holder"} below to start it.`}
         </p>
 
         <div className="mt-5 max-h-[280px] space-y-1.5 overflow-y-auto">
           {conflicts.map((c) => (
-            <div
-              key={`${c.service}-${c.port}`}
-              className="rounded-lg bg-[var(--bg-secondary)] px-3.5 py-2.5"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                  {c.port}
-                </span>
-                <span className="text-xs text-[var(--text-muted)]">
-                  {c.service}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs">
-                <span className="text-[var(--text-muted)]">used by </span>
-                <span className="text-[var(--text-secondary)]">
-                  {c.description}
-                </span>
-              </p>
-            </div>
+            <PortConflictRow key={`${c.service}-${c.port}`} conflict={c} projectName={projectName} />
           ))}
         </div>
         <PortConflictOwnPorts prompt={portConflict} />
@@ -82,7 +73,19 @@ export function PortConflictDialog() {
           disabled={busy || hasUnknown}
           className="rounded-lg bg-[var(--accent-red)] px-3.5 py-1.5 text-sm font-medium text-white shadow-sm transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {busy ? "Stopping…" : "Stop & start"}
+          {busy ? (
+            "Stopping…"
+          ) : stops ? (
+            <span className="flex">
+              <span className="whitespace-pre">Stop </span>
+              <span className="max-w-[150px] truncate" title={stops}>
+                {stops}
+              </span>
+              <span className="whitespace-pre"> &amp; start</span>
+            </span>
+          ) : (
+            "Stop & start"
+          )}
         </button>
       </div>
     </Modal>

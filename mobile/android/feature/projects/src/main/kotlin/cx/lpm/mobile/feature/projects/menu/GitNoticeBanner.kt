@@ -9,10 +9,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +42,11 @@ import androidx.compose.ui.window.PopupProperties
 import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.data.git.GitNotice
 import cx.lpm.mobile.core.designsystem.R
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
+import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.GitNoticePill
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
 /**
@@ -71,60 +76,14 @@ fun GitNoticeBanner(
             },
             label = "notice"
         ) { shown ->
-            Row(
-                modifier = modifier
-                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
-                    .padding(
-                        start = 14.dp,
-                        end = if (shown.hasButton) 5.dp else 14.dp,
-                        top = if (shown.hasButton) 5.dp else 8.dp,
-                        bottom = if (shown.hasButton) 5.dp else 8.dp
-                    )
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check_circle_fill),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = shown.text,
-                    style = LpmTheme.typography.footnote,
-                    color = Color.White,
-                    maxLines = 1
-                )
-                val undo = shown.undo
-                val next = shown.next
-                if (undo != null) {
-                    NoticeButton(stringResource(ProjectsR.string.notice_undo)) { onUndo(undo) }
-                } else if (next != null) {
-                    NoticeButton(next.label) { onNext(next) }
-                }
-            }
+            GitNoticePill(
+                notice = shown,
+                onUndo = onUndo,
+                onNext = onNext,
+                modifier = modifier.padding(horizontal = 16.dp)
+            )
         }
     }
-}
-
-/** Undo, or what comes next: a white capsule at the banner's end. */
-@Composable
-private fun NoticeButton(text: String, onClick: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
-    LinkButton(
-        text = text,
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-            onClick()
-        },
-        modifier = Modifier
-            .background(Color.White, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        color = Color.Black,
-        textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
-    )
 }
 
 /** Centered in the window, [gap] below the bar its anchor sits in. */

@@ -30,7 +30,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.R
 
-private val Seat = 36.dp
+internal val Seat = 36.dp
 private val DiscSize = 32.dp
 
 /** Keeps the mic and Send apart, so a thumb aiming for one doesn't land on the other. */
@@ -133,34 +133,6 @@ fun DictationStopButton(
                 modifier = Modifier.size(20.dp)
             )
         }
-    }
-}
-
-/** In the "+" seat during a take, or to dismiss a failed one's notice. */
-@Composable
-fun DictationCancelButton(
-    active: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    seat: Dp = Seat
-) {
-    val label = stringResource(
-        if (active) R.string.ui_dictation_cancel else R.string.ui_dictation_dismiss
-    )
-    Box(
-        modifier
-            .size(seat)
-            .semantics { contentDescription = label }
-            .clickableNoIndication(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_close),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(22.dp)
-        )
     }
 }
 

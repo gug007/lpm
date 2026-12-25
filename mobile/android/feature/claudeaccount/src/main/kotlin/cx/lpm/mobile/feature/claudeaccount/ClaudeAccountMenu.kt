@@ -18,10 +18,12 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
+import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.detail
+import cx.lpm.mobile.core.model.needsAllowing
 
 /**
  * "Claude Account ▸" in a project's menu, while the Mac has an account beyond the main
@@ -106,10 +108,11 @@ private fun ColumnScope.Choices(
     ContextMenuSectionHeader(stringResource(R.string.claudeaccount_always_one))
     accounts.accounts.forEach { a ->
         val id = if (a.id == CLAUDE_MAIN_LOGIN) "" else a.id
-        Choice(
+        AccountChoice(
             title = a.label,
             subtitle = accounts.detail(a, state.usage[a.id]),
             on = own.account == id,
+            limit = state.limits[a.id],
             onClick = { onPick(ClaudeAccountChoice.Pin(id)) }
         )
     }
@@ -164,15 +167,18 @@ private fun ColumnScope.ListChoices(
     val ordinals = stringArrayResource(R.array.claudeaccount_ordinals)
     val newSessions = stringResource(R.string.claudeaccount_new_sessions)
     members.forEachIndexed { i, a ->
+        val limit = state.limits[a.id]
+        // An iOS menu row fits three lines, so there a limit takes the place of the usage.
         val parts = listOfNotNull(
             ordinals[minOf(i, ordinals.lastIndex)],
             newSessions.takeIf { a.id == current },
-            state.usage[a.id]
+            state.usage[a.id].takeIf { limit == null }
         )
-        Choice(
+        AccountChoice(
             title = a.label,
             subtitle = parts.joinToString(" · "),
             on = true,
+            limit = limit,
             enabled = list.size != 1,
             onClick = { onSetList(list.filter { it != a.id }) }
         )
@@ -183,16 +189,34 @@ private fun ColumnScope.ListChoices(
         switching.maxMembers
     )
     rest.forEach { a ->
-        val blocked = accounts.blocked(a) ?: fullNote.takeIf { full }
-        Choice(
-            title = a.label,
-            subtitle = blocked ?: state.usage[a.id],
-            on = false,
-            enabled = blocked == null,
-            onClick = { onSetList(list + a.id) }
-        )
+        val blocked = accounts.blocked(a, state.canAllow) ?: fullNote.takeIf { full }
+        val add = { onSetList(list + a.id) }
+        if (blocked == null && accounts.needsAllowing(a)) {
+            ContextMenuItem(
+                title = stringResource(R.string.claudeaccount_allow, a.label),
+                subtitle = allowDetail(a),
+                subtitleLines = 2,
+                onClick = add
+            )
+        } else {
+            AccountChoice(
+                title = a.label,
+                subtitle = blocked ?: state.usage[a.id],
+                on = false,
+                limit = state.limits[a.id].takeIf { blocked == null },
+                enabled = blocked == null,
+                onClick = add
+            )
+        }
     }
 }
+
+/** What the row that allows an organization's account says under its name. */
+@Composable
+private fun allowDetail(account: ClaudeAccountInfo): String =
+    listOf(account.email, stringResource(R.string.claudeaccount_allow_billed))
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
 
 /**
  * A choice with its checkmark when it's the one in effect. iOS draws a checked

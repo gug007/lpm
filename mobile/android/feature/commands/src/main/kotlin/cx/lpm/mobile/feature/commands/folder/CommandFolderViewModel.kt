@@ -15,6 +15,7 @@ import cx.lpm.mobile.feature.commands.list.FolderRowUi
 import cx.lpm.mobile.feature.commands.list.subfolderRows
 import cx.lpm.mobile.feature.commands.other.SkillSourcesUi
 import cx.lpm.mobile.feature.commands.other.sourcesUi
+import cx.lpm.mobile.feature.commands.ui.SkillsReading
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -40,6 +41,9 @@ class CommandFolderViewModel @AssistedInject constructor(
     internal val watch = CommandsWatch(sessions, session, project)
 
     private val folderChanges = FolderChanges(watch, viewModelScope) { scope }
+
+    /** Whether the project's skills have been read: an empty folder isn't one not read yet. */
+    val reading: StateFlow<SkillsReading> = watch.reading(viewModelScope)
 
     /** A refused folder change, to show. */
     val changeError: StateFlow<String?> = folderChanges.error
@@ -76,6 +80,10 @@ class CommandFolderViewModel @AssistedInject constructor(
 
     /** Where the skills shown here came from: Update available marks a row. */
     val sources: StateFlow<SkillSourcesUi> = sessions.sourcesUi(session, scope, viewModelScope)
+
+    fun retry() {
+        watch.store?.load(project)
+    }
 
     fun createFolder(name: String) = folderChanges.create(childFolder(folder, name))
 

@@ -111,6 +111,18 @@ describe("variables in the Config form", () => {
     expect(config().services.web.env).toEqual({ URL: "https://api.test" });
   });
 
+  it("turns .env lines pasted into a name into a row each", async () => {
+    await click(button("web"));
+    await click(button("Add variable"));
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    const text = '# from .env\nAPI=https://api.live\nPORT=3000\nNAME="Acme Shop"\n';
+    Object.defineProperty(event, "clipboardData", { value: { getData: () => text } });
+    await act(async () => void inputs("KEY")[1].dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(inputs("KEY").map((i) => i.value)).toEqual(["API", "PORT", "NAME"]);
+    expect(config().services.web.env).toEqual({ API: "https://api.live", PORT: "3000", NAME: "Acme Shop" });
+  });
+
   it("reads the file again when it changes elsewhere", async () => {
     await click(button("web"));
     await click(button("Add variable"));

@@ -18,6 +18,8 @@ data class TerminalInfo(
     val cli: String,
     // That agent quit or crashed, and the tab is back at its shell.
     val agentEnded: Boolean = false,
+    // The project action that opened the tab; empty for any other and from an older server.
+    val action: String = "",
     // What the desktop's tab menu offers for this tab; false from an older server.
     val canFork: Boolean = false,
     val canForkCopy: Boolean = false,
@@ -63,6 +65,7 @@ data class TerminalInfo(
             emoji = o.string("emoji").orEmpty(),
             cli = o.string("cli").orEmpty(),
             agentEnded = o.bool("agentEnded") ?: false,
+            action = o.string("action").orEmpty(),
             canFork = o.bool("canFork") ?: false,
             canForkCopy = o.bool("canForkCopy") ?: false,
             canContinueIn = o.bool("canContinueIn") ?: false,

@@ -250,6 +250,12 @@ describe("jobOutputSnippet", () => {
     expect(jobOutputSnippet("x".repeat(200), 10)).toBe(`${"x".repeat(10)}…`);
   });
 
+  it("keeps issue numbers, file names and variables as the agent wrote them", () => {
+    expect(jobOutputSnippet("Set `customer_id` in billing_worker.ts for **#431**.")).toBe(
+      "Set customer_id in billing_worker.ts for #431.",
+    );
+  });
+
   it("drops Codex citation markers", () => {
     expect(
       jobOutputSnippet("Volume rose **37.1%**. citeturn3view0\n- Next point"),
@@ -304,7 +310,7 @@ describe("job result copy", () => {
       "Found work — running in app-abc123",
     );
     expect(jobResultLabel("skipped-pending-copy")).toBe(
-      "Waiting — the copy from the last run is still open",
+      "Skipped — the last run's copy was still there",
     );
     expect(jobResultTone("error")).toBe("error");
     expect(jobResultTone("found-work")).toBe("success");

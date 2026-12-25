@@ -102,7 +102,8 @@ class NotesStoreDemoTest {
         t.settle()
         assertEquals(listOf(note.id), t.notes.search.state.value.hits["storefront"]?.map { it.id })
 
-        t.notes.deleteNote("storefront", note.id)
+        t.notes.deletes.remove("storefront", note)
+        t.notes.deletes.flush()
         t.settle()
         assertTrue(
             t.notes.state.value.orderedMessages("storefront", general).none {

@@ -1,53 +1,55 @@
 import {
-  memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type ReactNode,
+  type MouseEvent as ReactMouseEvent,
   type RefObject,
 } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useQuery } from "@tanstack/react-query";
 import {
   clearHistory,
   deleteFolder,
-  deleteMessage,
   listFolders,
-  queryHistory,
-  toggleFavorite,
   COLLECTION_ALL,
-  COLLECTION_DRAFTS,
-  COLLECTION_FAVORITES,
   COLLECTION_SCHEDULED,
   FOLDERS_KEY,
-  HISTORY_PAGE_SIZE,
-  MESSAGE_HISTORY_KEY,
   type Folder,
-  type HistoryCursor,
   type HistoryFilter,
   type HistoryMessage,
   type HistoryScope,
 } from "../store/messageHistory";
-import { peerSlugOf } from "../peer/markers";
-import { useAppStore } from "../store/app";
-import { displayNameForProjectName } from "./ProjectNameDisplay";
-import { relativeTime } from "../relativeTime";
-import { isImagePath, splitByImageTokens } from "./composerEditor";
-import { FolderIcon, HistoryIcon, PlusIcon, SearchIcon, SendIcon, SquarePenIcon, StarIcon, TrashIcon, XIcon } from "./icons";
+import type { PromptTies } from "../store/composerDrafts";
+import { deleteMessageWithUndo } from "../messageDelete";
+import { SearchIcon, TrashIcon } from "./icons";
+import { HistoryCollectionBar } from "./messageHistory/HistoryCollectionBar";
+import { HistoryKeyHints } from "./messageHistory/HistoryKeyHints";
+import { HistoryList } from "./messageHistory/HistoryList";
+import { HistoryNoMatches } from "./messageHistory/HistoryNoMatches";
+import { HistoryNothing } from "./messageHistory/HistoryNothing";
+import { HISTORY_LIST_ID, historyRowId } from "./messageHistory/historyRowId";
+import { HistoryScopeTab } from "./messageHistory/HistoryScopeTab";
+import { useHistoryCursor } from "./messageHistory/useHistoryCursor";
+import { useHistoryKeys } from "./messageHistory/useHistoryKeys";
+import { useHistoryPages } from "./messageHistory/useHistoryPages";
 import { MessageFolderMenu } from "./MessageFolderMenu";
-import { MessageFileChip } from "./MessageFileChip";
-import { MessageImageChip } from "./MessageImageChip";
-import { NewFolderInput } from "./NewFolderInput";
 import { ScheduledPromptList } from "./ScheduledPromptList";
-import { AlarmClock, BookmarkPlus } from "lucide-react";
 import { useCommandsOpen } from "../store/commandsOpen";
 import { useSendLater } from "../store/sendLater";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
-import { Kbd } from "./ui/Kbd";
-import { enterHint } from "../shortcutHints";
+
+// What a message is taken out of history with: a draft stays that draft in the
+// prompt it is opened in, until it's sent.
+export type HistoryPick = (text: string, images: Record<string, string>, ties?: PromptTies) => void;
+
+const tiesTo = (message: HistoryMessage): PromptTies | undefined =>
+  message.isDraft ? { draftId: message.id } : undefined;
+
+// Shorter than this the key hints would take a row's place.
+const ROOM_FOR_HINTS = 260;
 
 interface TerminalHistoryPopoverProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -55,9 +57,9 @@ interface TerminalHistoryPopoverProps {
   terminalId: string;
   projectName: string;
   terminalLabel: string;
-  onPick: (text: string, images: Record<string, string>) => void;
+  onPick: HistoryPick;
   // When set, each row gains a one-click "send to terminal" action.
-  onSend?: (text: string, images: Record<string, string>) => void;
+  onSend?: HistoryPick;
   // Collection the popover opens on; defaults to the unfiltered "All" view.
   initialCollection?: string;
   // Close the popover: a scheduled prompt's Edit or New time moves on to the input.
@@ -78,7 +80,7 @@ export function TerminalHistoryPopover({
   onClose,
   scheduled = false,
 }: TerminalHistoryPopoverProps) {
-  const [scope, setScope] = useState<HistoryScope>("project");
+  const [scope, setScope] = useState<HistoryScope>(initialCollection === COLLECTION_SCHEDULED ? "all" : "project");
   const [collection, setCollection] = useState(initialCollection);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -86,6 +88,7 @@ export function TerminalHistoryPopover({
   const [confirmingFolderDelete, setConfirmingFolderDelete] = useState<Folder | null>(null);
   const [folderMenu, setFolderMenu] = useState<{ message: HistoryMessage; anchor: DOMRect } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const folders = useQuery({ queryKey: [FOLDERS_KEY], queryFn: listFolders }).data ?? [];
   const scheduledCount = useSendLater((s) => s.items.length);
@@ -105,37 +108,15 @@ export function TerminalHistoryPopover({
     [scope, terminalId, projectName, terminalLabel, collection, search],
   );
 
-  const query = useInfiniteQuery({
-    queryKey: [MESSAGE_HISTORY_KEY, filter],
-    queryFn: ({ pageParam }) => queryHistory(filter, pageParam),
-    enabled: collection !== COLLECTION_SCHEDULED,
-    initialPageParam: null as HistoryCursor | null,
-    getNextPageParam: (last) => {
-      if (last.length !== HISTORY_PAGE_SIZE) return undefined;
-      const { at, seq, machine } = last[last.length - 1];
-      return { at, seq, machine };
-    },
-    // Collect abandoned search/scope permutations quickly instead of the 5-min default.
-    gcTime: 60_000,
-  });
+  const { query, items } = useHistoryPages(filter, collection !== COLLECTION_SCHEDULED);
+  const cursor = useHistoryCursor(items, filter);
+  const { fetchNextPage } = query;
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
-  const items = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
-
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 48,
-    overscan: 8,
-  });
-  const virtualItems = virtualizer.getVirtualItems();
-
-  // Load the next page when the last row scrolls into view.
-  const last = virtualItems[virtualItems.length - 1];
-  useEffect(() => {
-    if (last && last.index >= items.length - 1 && query.hasNextPage && !query.isFetchingNextPage) {
-      void query.fetchNextPage();
-    }
-  }, [last, items.length, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
+  // Another search or tab starts at its top, where the highlight is.
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [filter]);
 
   // Picking a collection resets the scope to that collection's default: the
   // unfiltered "All" view opens on the current project, while the curated
@@ -144,6 +125,35 @@ export function TerminalHistoryPopover({
   const selectCollection = (next: string) => {
     setCollection(next);
     setScope(next === COLLECTION_ALL ? "project" : "all");
+    searchRef.current?.focus();
+  };
+
+  const pick = useCallback(
+    (message: HistoryMessage) => onPick(message.text, message.images, tiesTo(message)),
+    [onPick],
+  );
+  const send = useMemo(
+    () => onSend && ((message: HistoryMessage) => onSend(message.text, message.images, tiesTo(message))),
+    [onSend],
+  );
+  const remove = useCallback((message: HistoryMessage) => {
+    void deleteMessageWithUndo(message);
+    searchRef.current?.focus();
+  }, []);
+
+  const onKeyDown = useHistoryKeys({
+    searchRef,
+    cursor,
+    settled: searchInput.trim() === filter.search && !query.isLoading,
+    searchNow: () => setSearch(searchInput),
+    onPick: pick,
+    disabled: folderMenu !== null || confirmingClear || confirmingFolderDelete !== null,
+  });
+
+  // The field keeps the focus, and the keys with it, as the panel is clicked.
+  const keepSearchFocused = (e: ReactMouseEvent) => {
+    if (document.activeElement !== searchRef.current || e.target === scrollRef.current) return;
+    if (!(e.target as Element).closest("input, textarea")) e.preventDefault();
   };
 
   const openFolderMenu = useCallback(
@@ -174,40 +184,8 @@ export function TerminalHistoryPopover({
     setConfirmingClear(false);
   };
 
-  const emptyState: EmptyStateProps = search.trim()
-    ? {
-        icon: <SearchIcon />,
-        title: "No matching messages",
-        hint: `Nothing matches “${search.trim()}”. Try a different search.`,
-      }
-    : collection === COLLECTION_FAVORITES
-      ? {
-          icon: <StarIcon />,
-          title: "No favorites yet",
-          hint: "Hover a message and click the star to keep it here.",
-        }
-      : collection === COLLECTION_DRAFTS
-        ? {
-            icon: <SquarePenIcon />,
-            title: "No drafts yet",
-            hint: (
-              <>
-                Write a prompt in the composer and press <Kbd>{enterHint({ meta: true })}</Kbd> to save it here for later
-                instead of sending it.
-              </>
-            ),
-          }
-        : collection !== COLLECTION_ALL
-          ? {
-              icon: <FolderIcon />,
-              title: "Folder is empty",
-              hint: "Hover a message and use the folder button to file it here.",
-            }
-          : {
-              icon: <HistoryIcon />,
-              title: "Nothing sent yet",
-              hint: "Prompts you send from the composer will show up here.",
-            };
+  const listed = collection !== COLLECTION_SCHEDULED && items.length > 0;
+  const roomy = typeof style?.maxHeight !== "number" || style.maxHeight >= ROOM_FOR_HINTS;
 
   return (
     <div
@@ -215,6 +193,8 @@ export function TerminalHistoryPopover({
       role="dialog"
       aria-label="Message history"
       data-history-overlay
+      onKeyDown={onKeyDown}
+      onMouseDown={keepSearchFocused}
       style={style}
       className="z-[9999] flex flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-[0_16px_48px_-12px_rgba(0,0,0,0.55)]"
     >
@@ -223,9 +203,17 @@ export function TerminalHistoryPopover({
           <SearchIcon />
         </span>
         <input
+          ref={searchRef}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search history"
+          aria-label="Search history"
+          role="combobox"
+          aria-haspopup="grid"
+          aria-expanded={listed}
+          aria-controls={listed ? HISTORY_LIST_ID : undefined}
+          aria-activedescendant={listed && cursor.message ? historyRowId(cursor.message.id) : undefined}
+          autoComplete="off"
           spellCheck={false}
           autoFocus
           className="w-full bg-transparent text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
@@ -234,15 +222,15 @@ export function TerminalHistoryPopover({
 
       <div className="flex items-center gap-2 px-3.5 pb-2.5">
         <div className="flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--border)] p-0.5">
-          <ScopeTab active={scope === "project"} onClick={() => setScope("project")}>
+          <HistoryScopeTab active={scope === "project"} onClick={() => setScope("project")}>
             This project
-          </ScopeTab>
-          <ScopeTab active={scope === "all"} onClick={() => setScope("all")}>
+          </HistoryScopeTab>
+          <HistoryScopeTab active={scope === "all"} onClick={() => setScope("all")}>
             All projects
-          </ScopeTab>
+          </HistoryScopeTab>
         </div>
 
-        <CollectionBar
+        <HistoryCollectionBar
           collection={collection}
           scheduledCount={scheduled ? scheduledCount : null}
           folders={folders}
@@ -267,52 +255,49 @@ export function TerminalHistoryPopover({
         </button>
       </div>
 
-      <div ref={scrollRef} data-history-scroll className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--border)] p-1.5">
+      <div
+        ref={scrollRef}
+        data-history-scroll
+        onWheel={cursor.follow}
+        className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--border)] p-1.5"
+      >
         {collection === COLLECTION_SCHEDULED ? (
           <ScheduledPromptList
             scope={scope}
             projectName={projectName}
             search={search.trim()}
             fromHistoryKey={terminalId}
+            onShowAll={() => setScope("all")}
             onLeave={() => onClose?.()}
           />
         ) : items.length === 0 ? (
           query.isLoading ? (
             <div className="px-3 py-10 text-center text-xs text-[var(--text-muted)]">Loading…</div>
+          ) : filter.search ? (
+            <HistoryNoMatches filter={filter} onShowAll={() => setScope("all")} />
           ) : (
-            <EmptyState {...emptyState} />
+            <HistoryNothing collection={collection} />
           )
         ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualItems.map((vi) => {
-              const message = items[vi.index];
-              return (
-                <div
-                  key={message.id}
-                  data-index={vi.index}
-                  ref={virtualizer.measureElement}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    transform: `translateY(${vi.start}px)`,
-                  }}
-                >
-                  <HistoryRow
-                    message={message}
-                    source={scope === "all" ? "full" : "terminal"}
-                    onPick={onPick}
-                    onSend={onSend}
-                    onOpenFolderMenu={openFolderMenu}
-                    onSaveAsCommand={saveAsCommand}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <HistoryList
+            scrollRef={scrollRef}
+            items={items}
+            cursor={cursor}
+            hasMore={query.hasNextPage}
+            loadingMore={query.isFetchingNextPage}
+            onMore={loadMore}
+            showProject={scope === "all"}
+            search={filter.search}
+            onPoint={cursor.point}
+            onPick={pick}
+            onSend={send}
+            onOpenFolderMenu={openFolderMenu}
+            onSaveAsCommand={saveAsCommand}
+            onDelete={remove}
+          />
         )}
       </div>
+      {roomy && <HistoryKeyHints picks={listed} />}
 
       {folderMenu && (
         <MessageFolderMenu
@@ -361,379 +346,3 @@ export function TerminalHistoryPopover({
     </div>
   );
 }
-
-interface EmptyStateProps {
-  icon: ReactNode;
-  title: string;
-  hint: ReactNode;
-}
-
-function EmptyState({ icon, title, hint }: EmptyStateProps) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-1 px-6 py-9 text-center">
-      <span className="mb-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--bg-secondary)] text-[var(--text-muted)] [&>svg]:h-4 [&>svg]:w-4">
-        {icon}
-      </span>
-      <span className="text-xs font-medium text-[var(--text-secondary)]">{title}</span>
-      <span className="max-w-[300px] text-[11px] leading-relaxed text-[var(--text-muted)]">{hint}</span>
-    </div>
-  );
-}
-
-function CollectionBar({
-  collection,
-  scheduledCount,
-  folders,
-  onSelect,
-  onDeleteFolder,
-}: {
-  collection: string;
-  // Null when the Scheduled collection isn't offered here.
-  scheduledCount: number | null;
-  folders: Folder[];
-  onSelect: (c: string) => void;
-  onDeleteFolder: (folder: Folder) => void;
-}) {
-  const [creating, setCreating] = useState(false);
-
-  return (
-    <div className="flex min-w-0 items-center gap-1">
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-        <Chip active={collection === COLLECTION_ALL} onClick={() => onSelect(COLLECTION_ALL)} icon={<HistoryIcon />}>
-          All
-        </Chip>
-        <Chip
-          active={collection === COLLECTION_FAVORITES}
-          onClick={() => onSelect(COLLECTION_FAVORITES)}
-          icon={<StarIcon filled={collection === COLLECTION_FAVORITES} />}
-        >
-          Favorites
-        </Chip>
-        <Chip
-          active={collection === COLLECTION_DRAFTS}
-          onClick={() => onSelect(COLLECTION_DRAFTS)}
-          icon={<SquarePenIcon />}
-        >
-          Drafts
-        </Chip>
-        {scheduledCount !== null && (
-        <Chip
-          active={collection === COLLECTION_SCHEDULED}
-          onClick={() => onSelect(COLLECTION_SCHEDULED)}
-          icon={<AlarmClock strokeWidth={1.75} />}
-          count={scheduledCount}
-        >
-          Scheduled
-        </Chip>
-        )}
-        {folders.map((f) => (
-          <Chip
-            key={f.id}
-            active={collection === f.id}
-            onClick={() => onSelect(f.id)}
-            icon={<FolderIcon />}
-            count={f.count}
-            onDelete={() => onDeleteFolder(f)}
-          >
-            {f.name}
-          </Chip>
-        ))}
-      </div>
-      {creating ? (
-        <NewFolderInput
-          className="h-[26px] w-28 shrink-0 rounded-lg border border-[var(--border)] bg-transparent px-2.5 text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
-          onCreated={(folder) => {
-            setCreating(false);
-            onSelect(folder.id);
-          }}
-          onCancel={() => setCreating(false)}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          title="New folder"
-          className="flex h-[26px] shrink-0 items-center justify-center rounded-lg px-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&>svg]:h-3.5 [&>svg]:w-3.5"
-        >
-          <PlusIcon />
-        </button>
-      )}
-    </div>
-  );
-}
-
-// A filter pill. Folders (onDelete) show a count and swap their leading icon
-// to a delete button on hover; the rest are plain pills (All / Favorites).
-function Chip({
-  active,
-  onClick,
-  icon,
-  count,
-  onDelete,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon?: ReactNode;
-  count?: number;
-  onDelete?: () => void;
-  children: ReactNode;
-}) {
-  const tone = active
-    ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
-    : "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]";
-  const text = (
-    <>
-      <span className="max-w-[140px] truncate">{children}</span>
-      {count !== undefined && count > 0 && (
-        <span className="text-[10px] tabular-nums">{count}</span>
-      )}
-    </>
-  );
-  const label = (
-    <>
-      {icon}
-      {text}
-    </>
-  );
-  if (!onDelete) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className={`flex h-[26px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors [&>svg]:h-3 [&>svg]:w-3 ${tone}`}
-      >
-        {label}
-      </button>
-    );
-  }
-  return (
-    <div
-      className={`group flex h-[26px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium transition-colors ${tone}`}
-    >
-      <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
-        <span className="flex transition-opacity group-hover:opacity-0 [&>svg]:h-3 [&>svg]:w-3">{icon}</span>
-        <button
-          type="button"
-          onClick={onDelete}
-          title="Delete folder"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity hover:text-[var(--accent-red)] group-hover:pointer-events-auto group-hover:opacity-100 [&>svg]:h-3 [&>svg]:w-3"
-        >
-          <XIcon />
-        </button>
-      </span>
-      <button type="button" onClick={onClick} className="flex items-center gap-1.5">
-        {text}
-      </button>
-    </div>
-  );
-}
-
-// A two-state scope switch — the "where" axis, visually distinct from the
-// collection chips (the "what" axis) so the two never read as one filter set.
-function ScopeTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex h-5 items-center rounded-md px-2.5 text-[11px] font-medium transition-colors ${
-        active
-          ? "bg-[var(--bg-active)] text-[var(--text-primary)]"
-          : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-// Renders real "[Image #N]" tokens (those with a mapped path) as compact chips
-// matching the composer — an image avatar for an image, a file glyph + basename
-// for any other attachment; a token the user typed literally (no mapped path)
-// stays text, mirroring how loadFromHistory rebuilds the field.
-function MessageText({
-  text,
-  images,
-  slug,
-}: {
-  text: string;
-  images: Record<string, string>;
-  slug: string | null;
-}) {
-  // Images are numbered by position, like the composer labels them.
-  let imageNumber = 0;
-  return (
-    <>
-      {splitByImageTokens(text).map((seg, i) => {
-        if (seg.image === null || !images[seg.image]) return <span key={i}>{seg.text}</span>;
-        const path = images[seg.image];
-        return isImagePath(path) ? (
-          <MessageImageChip key={i} index={++imageNumber} path={path} slug={slug} />
-        ) : (
-          <MessageFileChip key={i} path={path} />
-        );
-      })}
-    </>
-  );
-}
-
-// Memoized so unrelated popover state (search, folder menu, confirm-clear)
-// doesn't re-render every visible row; props are stable per message.
-const HistoryRow = memo(function HistoryRow({
-  message,
-  source,
-  onPick,
-  onSend,
-  onOpenFolderMenu,
-  onSaveAsCommand,
-}: {
-  message: HistoryMessage;
-  source: "terminal" | "full";
-  onPick: (text: string, images: Record<string, string>) => void;
-  onSend?: (text: string, images: Record<string, string>) => void;
-  onOpenFolderMenu: (message: HistoryMessage, anchor: DOMRect) => void;
-  onSaveAsCommand: (text: string) => void;
-}) {
-  const project = useAppStore((s) =>
-    source === "full" ? displayNameForProjectName(message.projectName, s.projects) : "",
-  );
-  return (
-    <div className="group relative flex items-start gap-2 rounded-lg pl-2.5 pr-2 transition-colors hover:bg-[var(--bg-hover)]">
-      <button
-        type="button"
-        onClick={() => onPick(message.text, message.images)}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 py-1.5 text-left"
-      >
-        <span className="line-clamp-2 whitespace-pre-wrap break-words text-[13px] leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">
-          {message.isDraft && (
-            <span className="mr-1.5 rounded bg-[var(--accent-blue)]/15 px-1 py-px align-[1px] text-[9px] font-semibold uppercase tracking-wide text-[var(--accent-blue)]">
-              Draft
-            </span>
-          )}
-          {/* A message sent to a peer project carries host paths; its slug routes
-              their thumbnails back to the machine they live on. */}
-          <MessageText
-            text={message.text}
-            images={message.images}
-            slug={peerSlugOf(message.projectName)}
-          />
-        </span>
-        <span className="truncate text-[10px] text-[var(--text-muted)]">
-          {[message.machineName, project, message.terminalLabel]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </button>
-
-      {/* Rest state: persistent folder/star status glyphs + timestamp, top-aligned
-          to the first line so time never floats mid-row on a 2-line message. Stays
-          in flow (only opacity toggles) so the body's flex width is identical
-          whether hovered or not — no reflow. */}
-      <div className="pointer-events-none flex shrink-0 items-center gap-1.5 pt-2 transition-opacity group-hover:opacity-0">
-        {message.folderId && (
-          <span className="text-[var(--accent-blue)] [&>svg]:h-3 [&>svg]:w-3">
-            <FolderIcon />
-          </span>
-        )}
-        {message.favorite && (
-          <span className="text-amber-400">
-            <StarIcon filled size={12} />
-          </span>
-        )}
-        <span className="text-[10px] leading-none tabular-nums text-[var(--text-muted)]">
-          {relativeTime(Math.floor(message.at / 1000))}
-        </span>
-      </div>
-
-      {/* Hover state: the action toolbar overlays the right edge — absolute, so it
-          reserves no width and causes no reflow. A left gradient dissolves long
-          text sliding under it; both the fade and the strip reference --bg-hover
-          (the row's own hover tint) so the seam vanishes in light + dark. The
-          container is pointer-events-none; only the buttons re-enable hits on
-          hover, so at rest clicks fall straight through to the row body (onPick). */}
-      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-        <div className="h-full w-10 bg-gradient-to-l from-[var(--bg-hover)] to-transparent" />
-        <div className="flex h-full items-center gap-0.5 bg-[var(--bg-hover)] pr-2">
-          {onSend && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSend(message.text, message.images);
-              }}
-              title="Send to terminal"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-blue)]/15 hover:text-[var(--accent-blue)] group-hover:pointer-events-auto [&>svg]:h-3.5 [&>svg]:w-3.5"
-            >
-              <SendIcon />
-            </button>
-          )}
-          {/* Folders are each computer's own. */}
-          {!message.machine && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenFolderMenu(message, e.currentTarget.getBoundingClientRect());
-              }}
-              title="Move to folder"
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors group-hover:pointer-events-auto ${
-                message.folderId
-                  ? "text-[var(--accent-blue)] hover:bg-[var(--accent-blue)]/15"
-                  : "text-[var(--text-muted)] hover:bg-[var(--bg-active)] hover:text-[var(--text-secondary)]"
-              }`}
-            >
-              <FolderIcon />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSaveAsCommand(message.text);
-            }}
-            title="Save as skill"
-            aria-label="Save as skill"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-active)] hover:text-[var(--accent-cyan)] group-hover:pointer-events-auto"
-          >
-            <BookmarkPlus size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleFavorite(message.id);
-            }}
-            aria-pressed={message.favorite}
-            title={message.favorite ? "Remove favorite" : "Mark as favorite"}
-            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors group-hover:pointer-events-auto ${
-              message.favorite
-                ? "text-amber-400 hover:bg-amber-400/15"
-                : "text-[var(--text-muted)] hover:bg-[var(--bg-active)] hover:text-[var(--text-secondary)]"
-            }`}
-          >
-            <StarIcon filled={message.favorite} size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              deleteMessage(message.id);
-            }}
-            title="Delete message"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-red)]/10 hover:text-[var(--accent-red)] group-hover:pointer-events-auto"
-          >
-            <TrashIcon size={13} />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-});

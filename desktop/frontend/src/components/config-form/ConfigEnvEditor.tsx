@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { ENV_PASTE_HINT, parseEnvLines, withPastedEnv } from "../../envPaste";
 import { nameProblem } from "../../visualConfigYaml";
 import { EnvValueField } from "../env-secret/EnvValueField";
 import { TrashIcon } from "../icons";
@@ -36,6 +37,12 @@ export function ConfigEnvEditor({ projectName, entries, onChange }: ConfigEnvEdi
                 type="text"
                 value={k}
                 onChange={(e) => set(i, [e.target.value, v])}
+                onPaste={(e) => {
+                  const pasted = parseEnvLines(e.clipboardData.getData("text"));
+                  if (pasted.length === 0) return;
+                  e.preventDefault();
+                  onChange(withPastedEnv(entries, i, pasted));
+                }}
                 placeholder="KEY"
                 spellCheck={false}
                 autoFocus={i === added}
@@ -60,10 +67,13 @@ export function ConfigEnvEditor({ projectName, entries, onChange }: ConfigEnvEdi
             <ConfigNameNote problem={k || v ? nameProblem(names, i) : null} name={k} />
           </div>
         ))}
-        <button type="button" onClick={add} className={`-ml-1.5 self-start ${TEXT_ACTION}`}>
-          <Plus size={13} strokeWidth={2} />
-          Add variable
-        </button>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <button type="button" onClick={add} className={`-ml-1.5 ${TEXT_ACTION}`}>
+            <Plus size={13} strokeWidth={2} />
+            Add variable
+          </button>
+          <span className="text-[11px] text-[var(--text-muted)]">{ENV_PASTE_HINT}</span>
+        </div>
       </div>
     </ConfigField>
   );

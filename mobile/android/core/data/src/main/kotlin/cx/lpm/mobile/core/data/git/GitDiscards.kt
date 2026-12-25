@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.client.gitDiscardFiles
 import cx.lpm.mobile.core.data.client.gitRestoreDiscarded
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.lastPathComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -26,6 +27,9 @@ internal class GitDiscards(
 ) {
     private val client: LpmClient? get() = session.client
 
+    // Projects whose running discard deletes a new file, for its notice.
+    private val deleting = mutableSetOf<String>()
+
     fun wire(c: LpmClient) {
         c.onGitDiscardAll = { project, undo, error ->
             finish(GitOpCopy.Discard, project, error)
@@ -37,10 +41,12 @@ internal class GitDiscards(
             finish(GitOpCopy.RestoreDiscarded, project, error)
         }
         c.onGitDiscardFiles = { project, paths, undo, error ->
+            val deleted = project in deleting
             finish(GitOpCopy.Discard, project, error)
             if (error == null) {
                 val name = paths.singleOrNull()?.let(::lastPathComponent) ?: "${paths.size} files"
-                notices.show(project, GitNotice("Discarded changes to $name", undo))
+                val done = if (deleted) "Deleted $name" else "Discarded changes to $name"
+                notices.show(project, GitNotice(done, undo))
             }
         }
     }
@@ -53,8 +59,9 @@ internal class GitDiscards(
         it.gitDiscardAll(project)
     }
 
-    fun discardFile(project: String, path: String) = start(GitOpCopy.Discard, project) {
-        it.gitDiscardFiles(project, listOf(path))
+    fun discardFile(project: String, file: GitFile) = start(GitOpCopy.Discard, project) {
+        if (file.isNew) deleting += project
+        it.gitDiscardFiles(project, listOf(file.path))
     }
 
     /** Undo on the discard's notice: put back the copy the Mac kept ([GitNotice.undo]). */
@@ -80,6 +87,7 @@ internal class GitDiscards(
      */
     private fun finish(copy: GitOpCopy, project: String, error: String?) {
         timeout.cancel(gitTimeoutKey(copy.op.name, project))
+        if (copy == GitOpCopy.Discard) deleting -= project
         state.update { copy.op.mark(it, project, false) }
         if (error != null) {
             state.update {

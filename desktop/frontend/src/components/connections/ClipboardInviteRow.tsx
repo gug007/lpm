@@ -1,4 +1,5 @@
 import type { PeerInvite } from "../../peer/invite";
+import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { LaptopIcon } from "./LaptopIcon";
 
 // An invite in the clipboard is someone mid-way through connecting: the machine
@@ -38,8 +39,7 @@ export function ClipboardInviteRow({
       <button
         onClick={onConnect}
         disabled={busy}
-        className="shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium text-white transition-colors hover:opacity-90 disabled:opacity-60"
-        style={{ backgroundColor: "var(--accent-green)" }}
+        className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium disabled:cursor-default disabled:opacity-40 ${BTN_PRIMARY_TONE}`}
       >
         {busy ? "Connecting…" : "Connect"}
       </button>

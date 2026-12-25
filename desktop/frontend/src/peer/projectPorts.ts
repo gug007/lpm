@@ -3,12 +3,26 @@ import { PeerPortForward, SetClipboardText } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { peerSlugOf } from "./markers";
 
-const LOOPBACK_URL = /^(https?:\/\/)(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d+)(.*)$/i;
+const LOOPBACK_URL =
+  /^(https?:\/\/)(localhost|[^\s/?#:@]+\.localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):(\d+)(.*)$/i;
+
+// The paired machine's port behind each tunnel opened here, by "slug:local port".
+const tunnelled = new Map<string, number>();
 
 // The port on this Mac that reaches `port` on the paired machine `slug`, or on
 // this Mac when null: a local port tunnelled to the machine (porttunnel.rs).
 async function localPortOn(slug: string | null, port: number): Promise<number> {
-  return slug ? Number(await PeerPortForward(slug, port)) : port;
+  if (!slug) return port;
+  const local = Number(await PeerPortForward(slug, port));
+  tunnelled.set(`${slug}:${local}`, port);
+  return local;
+}
+
+// The project's own port that `localPort` reaches on this Mac, or null for a
+// tunnel this window didn't open.
+export function projectPortBehind(projectName: string, localPort: number): number | null {
+  const slug = peerSlugOf(projectName);
+  return slug ? (tunnelled.get(`${slug}:${localPort}`) ?? null) : localPort;
 }
 
 // The port on this Mac that reaches a project's `port`.
@@ -50,10 +64,12 @@ export function copyProjectPortUrl(projectName: string, port: number, scheme?: s
 }
 
 // An address typed into a project's browser: a paired machine's project means
-// that machine's localhost.
+// that machine's localhost. A tunnel's own address, as its page has, stays.
 export async function projectAddress(projectName: string, url: string): Promise<string> {
   const m = LOOPBACK_URL.exec(url);
   if (!m || !peerSlugOf(projectName)) return url;
-  const [, scheme, port, rest] = m;
-  return `${scheme}localhost:${await projectLocalPort(projectName, Number(port))}${rest}`;
+  const [, scheme, host, port, rest] = m;
+  const name = /\.localhost$/i.test(host) ? host : "localhost";
+  const here = projectPortBehind(projectName, Number(port)) !== null;
+  return `${scheme}${name}:${here ? port : await projectLocalPort(projectName, Number(port))}${rest}`;
 }

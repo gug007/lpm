@@ -209,7 +209,8 @@ export interface ActionInfo {
 // composer send.
 export type SpawnTask =
   // `fixedAccount`: a scheduled job's run, which never switches Claude accounts.
-  // `agentOnly`: the prompt holds someone else's text (see spawnPrompt).
+  // `agentOnly`: the prompt holds someone else's text, or a phone said only an
+  // agent gets it (see spawnPrompt).
   // `request`: an `lpm run` waiting to hear which tab it opened (openedTab.ts).
   | {
       kind: "action";
@@ -269,13 +270,13 @@ export interface PendingDuplicate {
 }
 
 // A copy's per-run override of the shared default. `null` at the call site means
-// the copy inherits the default; an override carries its own prompt — the same
-// composer value as the shared default, including any attached images.
+// the copy inherits the default. Its prompt is `null` while it's the shared one,
+// until someone edits it for this copy.
 export interface CopyOverride {
   mode: RunMode;
   actionName: string;
   command: string;
-  prompt: ComposerValue;
+  prompt: ComposerValue | null;
 }
 
 // A copy's run-mode choice in the duplicate UI, including the "default" sentinel
@@ -300,6 +301,13 @@ export interface CustomWorkStatus {
   emoji: string;
   // Asks for a line about the copy each time it is applied, as Blocked does.
   withNote?: boolean;
+}
+
+export interface RepoConfigError {
+  // The problem in words, naming its line.
+  error: string;
+  // The file still gives its actions; only its services and profiles are lost.
+  actions: boolean;
 }
 
 export interface ProjectInfo {
@@ -336,6 +344,8 @@ export interface ProjectInfo {
   configError?: string;
   // Actions left out because they don't parse, each naming where and why.
   actionErrors?: string[];
+  // Why the repo's .lpm.yml doesn't load; absent while it does.
+  repoConfigError?: RepoConfigError;
   // Commands the repo's .lpm.yml would run by itself (labels, labelSvg,
   // popups, automations), held until the user allows them.
   heldCommands?: string[];
@@ -693,6 +703,8 @@ export interface PrMergeWatch {
   state: "waiting" | "merged" | "stopped" | "cancelled";
   reason?: string;
   deletedBranch: boolean;
+  // The branch it merges into. Absent until read, and from an older paired computer.
+  base?: string;
   // Stopped by a failed check: what a Fix with … agent is told.
   fixPrompt?: string;
 }

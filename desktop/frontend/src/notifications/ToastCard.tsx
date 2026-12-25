@@ -12,21 +12,31 @@ interface ToastCardProps {
   onClose: () => void;
 }
 
-/** A lone action sits beside the title; anything richer gets a row of buttons. */
+const LONGEST_INLINE_LABEL = 20;
+
+/** A lone action sits beside the title; anything richer, or a label that would
+ * squeeze the text beside it, gets a row of buttons. */
 function inlineAction(model: ToastModel): ToastAction | undefined {
   const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content;
-  return plain && model.actions.length === 1 && model.kind !== "error" ? model.actions[0] : undefined;
+  const [action, ...more] = model.actions;
+  if (!action || more.length > 0 || !plain || model.kind === "error") return undefined;
+  return model.description && action.label.length > LONGEST_INLINE_LABEL ? undefined : action;
 }
 
 const errorText = (model: ToastModel) =>
-  errorCopyText(plainText(model.title), plainText(model.description), model.details);
+  model.copy ??
+  errorCopyText(
+    plainText(model.title),
+    [plainText(model.description), model.quote].filter(Boolean).join("\n"),
+    model.details,
+  );
 
 export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
   const model = useLiveToasts((s) => s.toasts.find((t) => t.id === id));
   if (!model) return null;
 
   const run = (action: ToastAction) => {
-    onClose();
+    if (!action.staysOpen) onClose();
     action.onClick();
   };
   const { retry, cancel, detailsOpen } = model;

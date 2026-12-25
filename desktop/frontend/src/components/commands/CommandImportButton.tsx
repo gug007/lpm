@@ -3,6 +3,7 @@ import { Download } from "lucide-react";
 import type { CommandScope } from "../../lpmCommands";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { useNarrowTab } from "./narrowTab";
 
 interface CommandImportButtonProps {
   hasProject: boolean;
@@ -14,6 +15,7 @@ interface CommandImportButtonProps {
 export function CommandImportButton({ hasProject, onImport }: CommandImportButtonProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrowTab();
   const pick = (scope: CommandScope) => {
     setOpen(false);
     onImport(scope);
@@ -24,10 +26,12 @@ export function CommandImportButton({ hasProject, onImport }: CommandImportButto
         ref={ref}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+        aria-label={narrow ? "Import" : undefined}
+        title={narrow ? "Import" : undefined}
+        className={`flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${narrow ? "h-[26px]" : ""}`}
       >
         <Download size={12} />
-        Import
+        {!narrow && "Import"}
       </button>
       {open && ref.current && (
         <ContextMenuShell anchor={ref.current} trigger={ref.current} align="end" onClose={() => setOpen(false)}>

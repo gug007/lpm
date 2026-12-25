@@ -5,17 +5,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SecondaryButton
@@ -119,6 +123,24 @@ private fun Join(share: TabShare, waiting: ShareWaiting, busy: Boolean, actions:
                     stringResource(R.string.share_knock_same_four, waiting.name),
                     style = LpmTheme.typography.footnote,
                     color = LpmTheme.colors.secondaryLabel
+                )
+            }
+        }
+        if (share.canType) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_keyboard_alt),
+                    contentDescription = null,
+                    tint = LpmTheme.colors.orange,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    stringResource(R.string.share_let_in_types, waiting.name),
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.orange
                 )
             }
         }

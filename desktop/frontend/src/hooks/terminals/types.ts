@@ -51,6 +51,9 @@ export interface StartedTab {
 
 export interface UseTerminalsResult {
   tree: PaneNode | null;
+  // The same tree, current between renders, and what replaces it.
+  treeRef: RefObject<PaneNode | null>;
+  applyTree: (next: PaneNode | null, focus?: string | null) => void;
   focusedPaneId: string | null;
   // Settles once the saved tabs are back; until then `tree` is not the real one.
   restoreSettled: RefObject<Promise<void>>;

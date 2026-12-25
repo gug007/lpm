@@ -64,6 +64,11 @@ impl Follow {
         }
     }
 
+    /// Its first sync isn't through, so the folder is not a whole project yet.
+    pub fn never_synced(&self) -> bool {
+        self.last_synced_at == 0
+    }
+
     pub fn is_paused(&self) -> bool {
         self.paused.is_some()
     }
@@ -220,17 +225,16 @@ fn repoint(follows: &mut [Follow], old: &str, new: &str) -> Vec<String> {
 
 fn move_refs(root: &str, old: &str, new: &str) {
     use crate::git::git_out;
-    for name in [
-        crate::gitbringapply::bring_ref,
-        crate::gitworkstate::discarded_ref,
-    ] {
-        let (from, to) = (name(old), name(new));
-        let Ok(sha) = git_out(root, &["rev-parse", "--verify", "--quiet", &from]) else {
-            continue;
-        };
-        if git_out(root, &["update-ref", &to, &sha, ""]).is_ok() {
-            let _ = git_out(root, &["update-ref", "-d", &from, &sha]);
-        }
+    crate::gitkept::rename(root, old, new);
+    let (from, to) = (
+        crate::gitbringapply::bring_ref(old),
+        crate::gitbringapply::bring_ref(new),
+    );
+    let Ok(sha) = git_out(root, &["rev-parse", "--verify", "--quiet", &from]) else {
+        return;
+    };
+    if git_out(root, &["update-ref", &to, &sha, ""]).is_ok() {
+        let _ = git_out(root, &["update-ref", "-d", &from, &sha]);
     }
 }
 
@@ -340,13 +344,16 @@ mod tests {
         .unwrap();
         let bring = crate::gitbringapply::bring_ref;
         git_out(root, &["update-ref", &bring("old"), &sha]).unwrap();
+        let earlier = crate::gitkept::old_ref("old");
+        git_out(root, &["update-ref", &earlier, &sha]).unwrap();
 
         move_refs(root, "old", "new");
 
         assert_eq!(git_out(root, &["rev-parse", &bring("new")]).unwrap(), sha);
         assert!(git_out(root, &["rev-parse", "--verify", "--quiet", &bring("old")]).is_err());
-        let set_aside = crate::gitworkstate::discarded_ref("new");
-        assert!(git_out(root, &["rev-parse", "--verify", "--quiet", &set_aside]).is_err());
+        assert_eq!(crate::gitkept::all(root, "new").len(), 1);
+        assert!(crate::gitkept::all(root, "old").is_empty());
+        assert!(git_out(root, &["rev-parse", "--verify", "--quiet", &earlier]).is_err());
     }
 
     #[test]

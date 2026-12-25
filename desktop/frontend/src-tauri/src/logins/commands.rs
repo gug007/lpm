@@ -81,6 +81,45 @@ pub fn site_sign_out(app: AppHandle, project: String, site: String) -> Result<()
     health::sign_out(&app, &project, &site)
 }
 
+/// "Remove from this list" on a site with no saved login.
+#[tauri::command(async)]
+pub fn site_remove(app: AppHandle, project: String, site: String) -> Result<(), String> {
+    match crate::peerclient::parse_prefixed(&project) {
+        Some((slug, raw)) => super::afar::remove_site(&app, &slug, &raw, &site),
+        None => health::remove(&app, &project, &site),
+    }
+}
+
+/// What's wrong with the fields of a login being typed, in words shown under
+/// each.
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct LoginProblems {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    site: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
+}
+
+/// Look at a typed site and authenticator setup key (empty when there's none)
+/// before the login is saved.
+#[tauri::command]
+pub fn login_check(site: String, key: String) -> LoginProblems {
+    let key = key.trim();
+    LoginProblems {
+        site: site_named(&site).err(),
+        key: (!key.is_empty()).then(|| Totp::parse(key).err()).flatten(),
+    }
+}
+
+/// The host a typed address names.
+fn site_named(address: &str) -> Result<String, String> {
+    crate::agentbrowser::web_address(address.trim())
+        .ok()
+        .map(|url| crate::signin::site_of(&url))
+        .filter(|site| !site.is_empty())
+        .ok_or_else(|| super::NO_ADDRESS.to_string())
+}
+
 /// A login typed in on the page. `password` and `key` left empty keep what an
 /// edited login had.
 #[derive(Deserialize)]
@@ -115,11 +154,8 @@ fn parse(project: &str, input: LoginInput) -> Result<Change, String> {
     } else {
         Share::chosen(&input.share, input.projects)?
     };
-    let site = crate::agentbrowser::web_address(input.site.trim())
-        .map(|url| crate::signin::site_of(&url))
-        .map_err(|_| "name the site by its address, such as console.acme.dev".to_string())?;
     Ok(Change {
-        site,
+        site: site_named(&input.site)?,
         username: input.username.trim().to_string(),
         password: (!input.password.is_empty()).then(|| Zeroizing::new(input.password)),
         totp,
@@ -212,4 +248,25 @@ pub fn stop_everything(app: &AppHandle) -> usize {
 
 pub(crate) fn changed(app: &AppHandle, project: &str) {
     health::sites_changed(app, &crate::session_memory_scope::memory_owner(project));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_which_field_of_a_login_is_wrong() {
+        let fine = login_check(" https://Console.acme.dev/login ".into(), String::new());
+        assert_eq!(fine, LoginProblems::default());
+        let key = login_check("localhost:3000".into(), "482 913".into());
+        assert!(key.site.is_none());
+        assert!(key
+            .key
+            .is_some_and(|why| why.starts_with("That's not a setup key.")));
+        for site in ["my console", "ftp://acme.dev", "https://", ""] {
+            let site = login_check(site.into(), "JBSW Y3DP EHPK 3PXP".into());
+            assert_eq!(site.site.as_deref(), Some(super::super::NO_ADDRESS));
+            assert!(site.key.is_none());
+        }
+    }
 }

@@ -14,18 +14,17 @@ data class CommitHookFailure(
     /** What it printed, without colours. */
     val output: String,
     /** The picked files the hook rewrote (a formatter) and left unstaged. */
-    val changed: List<String>
-) {
+    val changed: List<String>,
     /**
-     * The lines the folded output shows: the ones that report something, else the
-     * last few (the desktop's `outputPreview`).
+     * The project's folder on the Mac, which the paths it printed start with; empty from a
+     * Mac that doesn't say.
      */
-    val preview: List<String> = output.split("\n")
-        .filter { line -> line.any { !it.isSpaceOrTab() } && !isNoise(line) }
-        .let { lines ->
-            val findings = lines.filter(::reportsSomething)
-            if (findings.isEmpty()) lines.takeLast(PREVIEW_LINES) else findings.take(PREVIEW_LINES)
-        }
+    val root: String = "",
+    /** The commit's files, by which the preview names the ones it's about. */
+    val files: List<String> = emptyList()
+) {
+    /** The lines the folded output shows (the desktop's `outputPreview`). */
+    val preview: List<CommitHookLine> = hookPreview(output, root, files)
 
     val lineCount: Int = if (output.isEmpty()) 0 else output.count { it == '\n' } + 1
 
@@ -71,22 +70,8 @@ data class CommitHookFailure(
     }
 
     companion object {
-        private const val PREVIEW_LINES = 6
         private const val PROMPT_FILES = 30
         private const val PROMPT_LINES = 120
-
-        // lint-staged's and listr's progress rows, and a hook manager's own exit line.
-        private val NOISE = listOf(
-            "[STARTED]",
-            "[COMPLETED]",
-            "[SKIPPED]",
-            "[SUCCESS]",
-            "[TITLE]",
-            "husky - ",
-            "hint: "
-        )
-        private val FINDINGS = listOf("error", "warning", "failed", "✖", "×")
-        private val PLACE = Regex("""\d+:\d+""")
 
         /** Null without a hook's name: an older Mac, or a commit no hook stopped. */
         fun parse(o: JsonObject?): CommitHookFailure? {
@@ -95,22 +80,9 @@ data class CommitHookFailure(
                 hook = hook,
                 summary = o.string("summary")?.takeIf { it.isNotEmpty() },
                 output = o.string("output").orEmpty(),
-                changed = o.strings("changed").orEmpty()
+                changed = o.strings("changed").orEmpty(),
+                root = o.string("root").orEmpty()
             )
         }
-
-        private fun isNoise(line: String): Boolean {
-            val trimmed = line.trimStart(' ', '\t')
-            return NOISE.any { trimmed.startsWith(it) }
-        }
-
-        private fun reportsSomething(line: String): Boolean {
-            val lower = line.lowercase()
-            return FINDINGS.any { it in lower } || PLACE.containsMatchIn(line)
-        }
-
-        // Swift's `CharacterSet.whitespaces`: tab and the space separators.
-        private fun Char.isSpaceOrTab(): Boolean =
-            this == '\t' || Character.getType(this).toByte() == Character.SPACE_SEPARATOR
     }
 }

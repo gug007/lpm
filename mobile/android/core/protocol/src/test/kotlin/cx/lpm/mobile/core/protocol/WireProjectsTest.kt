@@ -79,9 +79,9 @@ class WireProjectsTest {
     @Test
     fun duplicateWithDefaults() {
         assertFrame(
-            """{ "t": "duplicate", "name": "api", "count": 1, "labels": [""], "abouts": [""], "excludeUncommitted": false,
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 1, "labels": [""], "abouts": [""], "excludeUncommitted": false,
                  "reinstallDeps": false, "pullLatest": true, "groupName": "", "runMode": "none" }""",
-            Wire.duplicate("api", DuplicateOptions())
+            Wire.duplicate("api", DuplicateOptions(), "d1")
         )
         assertFrame("""{ "t": "duplicateDefaults" }""", Wire.duplicateDefaults())
     }
@@ -100,11 +100,11 @@ class WireProjectsTest {
             prompt = "  Fix the login bug "
         )
         assertFrame(
-            """{ "t": "duplicate", "name": "api", "count": 2, "labels": ["fix A", "fix B"],
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 2, "labels": ["fix A", "fix B"],
                  "abouts": ["", "Ticket https://x.io/A-1"], "excludeUncommitted": true,
                  "reinstallDeps": false, "pullLatest": true, "groupName": "Sprint", "runMode": "action",
                  "action": " claude ", "prompt": "Fix the login bug" }""",
-            Wire.duplicate("api", options)
+            Wire.duplicate("api", options, "d1")
         )
     }
 
@@ -113,9 +113,9 @@ class WireProjectsTest {
         val options =
             DuplicateOptions(runMode = RunMode.Command, command = " npm test ", prompt = "  ")
         assertFrame(
-            """{ "t": "duplicate", "name": "api", "count": 1, "labels": [""], "abouts": [""], "excludeUncommitted": false,
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 1, "labels": [""], "abouts": [""], "excludeUncommitted": false,
                  "reinstallDeps": false, "pullLatest": true, "groupName": "", "runMode": "command", "command": "npm test" }""",
-            Wire.duplicate("api", options)
+            Wire.duplicate("api", options, "d1")
         )
         val noRun =
             DuplicateOptions(
@@ -125,10 +125,10 @@ class WireProjectsTest {
                 labels = listOf("a")
             )
         assertFrame(
-            """{ "t": "duplicate", "name": "api", "count": 3, "labels": ["a"], "abouts": [""],
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 3, "labels": ["a"], "abouts": [""],
                  "excludeUncommitted": false,
                  "reinstallDeps": false, "pullLatest": true, "groupName": "", "runMode": "none" }""",
-            Wire.duplicate("api", noRun)
+            Wire.duplicate("api", noRun, "d1")
         )
     }
 
@@ -203,12 +203,13 @@ class WireProjectsTest {
             Wire.setClaudeAccount("api", ClaudeAccountChoice.Pin(""), confirm = emptyList())
         )
         assertFrame(
-            """{ "t": "setClaudeAccount", "project": "api", "choice": { "kind": "list", "ids": ["work", "side"] },
-                 "confirm": ["side"] }""",
+            """{ "t": "setClaudeAccount", "project": "api", "choice": { "kind": "list", "ids": ["work", "side", "team"] },
+                 "confirm": ["side", "team"], "allow": ["team"] }""",
             Wire.setClaudeAccount(
                 "api",
-                ClaudeAccountChoice.AccountList(listOf("work", "side")),
-                confirm = listOf("side")
+                ClaudeAccountChoice.AccountList(listOf("work", "side", "team")),
+                confirm = listOf("side", "team"),
+                allow = listOf("team")
             )
         )
         assertFrame(

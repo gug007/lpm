@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import androidx.compose.ui.graphics.ImageBitmap
+import cx.lpm.mobile.core.model.promptWithFiles
 import java.util.UUID
 
 /**
@@ -60,14 +61,26 @@ data class ComposerTab(
      * Since when this prompt was queued before it was taken off to edit: Send when done puts
      * it back in that place.
      */
-    val queuedAt: Long? = null
+    val queuedAt: Long? = null,
+    /**
+     * The saved draft this prompt was opened from (its history id), until it's cleared or
+     * written over: sent, it is that draft, which leaves Drafts.
+     */
+    val draft: String? = null
 ) {
-    /** This prompt saying [text]; one that was cleared is no to-do's and has no place. */
+    /**
+     * This prompt saying [text]; one that was cleared is no to-do's and has no place, and
+     * one written over is no draft's either.
+     */
     fun saying(text: String) = copy(
         text = text,
         todo = todo.takeIf { text.isNotBlank() },
-        queuedAt = queuedAt.takeIf { text.isNotBlank() }
+        queuedAt = queuedAt.takeIf { text.isNotBlank() },
+        draft = draft?.takeIf { text.isNotBlank() && !writtenOver(this.text, text) }
     )
+
+    /** The same prompt in other words, the draft it was opened from still its own. */
+    fun reworded(text: String) = saying(text).copy(draft = draft)
 
     val preview: String
         get() {
@@ -123,8 +136,22 @@ data class ComposerState(
     /** Prompts sent while the Mac was away, in the order they were sent. */
     val waiting: List<WaitingPrompt> = emptyList(),
     /** Counts the asks to focus the field from elsewhere: the agent was told no. */
-    val focusAsked: Int = 0
+    val focusAsked: Int = 0,
+    /** A prompt closed a moment ago, while its toast offers it back. */
+    val closed: ClosedPrompt? = null
 ) {
+    /** Every attachment a prompt holds, the one closed a moment ago's among them. */
+    val heldAttachments: List<Attachment>
+        get() = (tabs + listOfNotNull(closed?.tab)).flatMap { it.attachments }
+
+    /** Every prompt, the one closed a moment ago too, with its attachments changed. */
+    internal fun attaching(change: (List<Attachment>) -> List<Attachment>) = copy(
+        tabs = tabs.map { it.copy(attachments = change(it.attachments)) },
+        closed = closed?.let {
+            it.copy(tab = it.tab.copy(attachments = change(it.tab.attachments)))
+        }
+    )
+
     val activeTab: ComposerTab get() = tabs.getOrNull(activeIndex) ?: ComposerTab()
 
     /** The sent prompt the prompt on screen takes the place of. */
@@ -142,15 +169,7 @@ data class ComposerState(
             if (tab.attachments.any { it.isPending }) return SendState.Pending
             val paths = tab.attachments.mapNotNull { it.macPath }
             val hadFailures = tab.attachments.any { it.isFailed }
-            var body = tab.text
-            if (paths.isNotEmpty()) {
-                val joined = paths.joinToString(" ")
-                body = if (body.isBlank()) {
-                    joined
-                } else {
-                    body + (if (body.endsWith(" ") || body.endsWith("\n")) "" else " ") + joined
-                }
-            }
+            val body = promptWithFiles(tab.text, paths)
             if (body.isBlank()) return SendState.Empty
             return if (hadFailures) SendState.DroppedFailures(body) else SendState.Ready(body)
         }

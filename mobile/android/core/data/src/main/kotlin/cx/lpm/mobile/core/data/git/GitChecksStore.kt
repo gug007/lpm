@@ -258,11 +258,14 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
 
             "merged" -> {
                 mutable.update { s ->
+                    val known = s.own(project, watch.number)
                     val merged = MergedPullRequest(
                         watch.number,
                         watch.title,
                         watch.deletedBranch,
-                        isGitLab = s.results[project]?.pr?.isGitLab ?: false
+                        isGitLab = s.results[project]?.pr?.isGitLab ?: false,
+                        branch = known?.branch.orEmpty(),
+                        base = watch.base.ifEmpty { known?.pr?.merge?.base.orEmpty() }
                     )
                     s.copy(
                         results = s.results.withWatch(project, null),
@@ -300,12 +303,15 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
             return
         }
         mutable.update { s ->
-            val pr = s.results[project]?.pr?.takeIf { it.number == number }
+            val known = s.own(project, number)
+            val pr = known?.pr
             val merged = MergedPullRequest(
                 number,
                 pr?.title.orEmpty(),
                 deletedBranch,
-                isGitLab = pr?.isGitLab ?: false
+                isGitLab = pr?.isGitLab ?: false,
+                branch = known?.branch.orEmpty(),
+                base = pr?.merge?.base.orEmpty()
             )
             s.copy(merging = s.merging - project, merged = s.merged + (project to merged))
         }
@@ -323,6 +329,10 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
         session.store<MergedCopiesStore>().ask(fresh = project)
     }
 }
+
+/** The checks of the branch checked out, when [number] is its pull request. */
+private fun GitChecksState.own(project: String, number: Int): GitChecks? =
+    results[project]?.takeIf { it.pr?.number == number }
 
 /** [project]'s checks with [watch] as their armed wait; unchanged when there are none. */
 private fun Map<String, GitChecks>.withWatch(

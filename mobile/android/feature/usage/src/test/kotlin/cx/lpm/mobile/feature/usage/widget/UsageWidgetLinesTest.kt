@@ -55,6 +55,28 @@ class UsageWidgetLinesTest {
     }
 
     @Test
+    fun `a 5-hour limit that is used up takes the line, however old its reading`() {
+        val line = usageWidgetLines(
+            listOf(
+                row(
+                    "a",
+                    weekly = window(30.0, 10 * hour),
+                    fiveHour = window(100.0, 2 * hour),
+                    updatedAt = now.toLong() - 60 * 60_000
+                )
+            ),
+            now,
+            3
+        ).single()
+        assertEquals(
+            listOf("5h", "2h", "100%"),
+            listOf(line.windowShort, line.detail, line.percentText)
+        )
+        assertTrue(line.reached)
+        assertFalse(line.stale)
+    }
+
+    @Test
     fun `rows without a window are measured against each other`() {
         val lines = usageWidgetLines(
             listOf(row("a", tokens = 2_000_000), row("b", tokens = 500_000), row("c")),

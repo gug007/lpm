@@ -1,26 +1,32 @@
-import { useUnsavedWork } from "../hooks/useUnsavedWork";
-import { unsavedWorkPills } from "../removalGroups";
-import { withoutMerged, worktreeBranch } from "../unsavedWork";
+import { isSettled, riskPills, type CopyCheck } from "../copyCheck";
+import { worktreeBranch } from "../unsavedWork";
 import type { ProjectInfo } from "../types";
 
 interface RemovalCopyRowProps {
   project: ProjectInfo;
   label: string;
-  // Its pull request has merged.
-  merged?: boolean;
+  // Absent while it's being checked.
+  check: CopyCheck | undefined;
 }
 
 const PILL = "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4";
 const RED_PILL = `${PILL} bg-[color-mix(in_srgb,var(--accent-red)_14%,transparent)] text-[var(--accent-red-text)]`;
 const MUTED_PILL = `${PILL} bg-[var(--bg-hover)] text-[var(--text-muted)]`;
 
+// Where the check stands once nothing in the copy is known to be lost.
+function calmPill(check: CopyCheck | undefined): string | null {
+  if (!isSettled(check)) return "checking…";
+  if (check.failed) return "couldn't check";
+  return check.work && (check.merged ? "merged" : "clean");
+}
+
 // A copy or worktree in a batch delete, with the work that dies with its folder.
-export function RemovalCopyRow({ project, label, merged = false }: RemovalCopyRowProps) {
-  const work = useUnsavedWork(project.root);
-  const pills = work ? unsavedWorkPills(merged ? withoutMerged(work) : work) : [];
+export function RemovalCopyRow({ project, label, check }: RemovalCopyRowProps) {
+  const pills = check ? riskPills(check) : [];
+  const calm = pills.length === 0 || !isSettled(check) ? calmPill(check) : null;
   return (
     <li className="flex items-center gap-2 px-3 py-1.5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-auto">
         <div className="truncate text-[13px] text-[var(--text-primary)]" title={label}>
           {label}
         </div>
@@ -30,17 +36,15 @@ export function RemovalCopyRow({ project, label, merged = false }: RemovalCopyRo
           </div>
         )}
       </div>
-      {work === undefined ? (
-        <span className={MUTED_PILL}>checking…</span>
-      ) : pills.length > 0 ? (
-        pills.map((pill) => (
+      {/* Gives way before the name does: its pills go one under the other. */}
+      <div className="flex shrink-[999] flex-wrap justify-end gap-1">
+        {pills.map((pill) => (
           <span key={pill} className={RED_PILL}>
             {pill}
           </span>
-        ))
-      ) : (
-        work && <span className={MUTED_PILL}>{merged ? "merged" : "clean"}</span>
-      )}
+        ))}
+        {calm && <span className={MUTED_PILL}>{calm}</span>}
+      </div>
     </li>
   );
 }

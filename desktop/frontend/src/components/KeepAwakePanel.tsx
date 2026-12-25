@@ -1,4 +1,5 @@
 import type { KeepAwakeSession } from "../hooks/useKeepAwakeSession";
+import { KEEP_AWAKE_LABELS } from "../keepAwakeModes";
 import { KeepAwakeLidNote } from "./KeepAwakeLidNote";
 import { KeepAwakeModeRow } from "./KeepAwakeModeRow";
 import { KeepAwakeOptions } from "./KeepAwakeOptions";
@@ -32,13 +33,13 @@ export function KeepAwakePanel({
           <div role="radiogroup" aria-label={title} className="flex flex-col gap-0.5">
             <KeepAwakeModeRow
               checked={state.mode === "off"}
-              label="Off"
+              label={KEEP_AWAKE_LABELS.off}
               detail="Sleeps on its usual schedule"
               onSelect={() => set("off")}
             />
             <KeepAwakeModeRow
               checked={state.mode === "agents"}
-              label="While agents work"
+              label={KEEP_AWAKE_LABELS.agents}
               detail={state.mode === "agents" ? undefined : "Stays awake while any agent works"}
               onSelect={() => set("agents")}
             >
@@ -46,7 +47,7 @@ export function KeepAwakePanel({
                 <KeepAwakeTailChips value={state.tailMinutes} onChange={(tailMinutes) => setPrefs({ tailMinutes })} />
               )}
             </KeepAwakeModeRow>
-            <KeepAwakeModeRow checked={state.mode === "timed"} label="For a set time">
+            <KeepAwakeModeRow checked={state.mode === "timed"} label={KEEP_AWAKE_LABELS.timed}>
               <KeepAwakeTime
                 endsAt={state.mode === "timed" ? endsAt : null}
                 onPick={(minutes) => set("timed", minutes)}
@@ -55,7 +56,7 @@ export function KeepAwakePanel({
             </KeepAwakeModeRow>
             <KeepAwakeModeRow
               checked={state.mode === "always"}
-              label="Until I turn it off"
+              label={KEEP_AWAKE_LABELS.always}
               detail="Also ends when you quit lpm"
               onSelect={() => set("always")}
             />

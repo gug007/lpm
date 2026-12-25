@@ -153,9 +153,10 @@
     schedule();
   };
 
-  const note = (kind, message, at, stack) => {
+  // `request` is what a failed one asked for, apart from what went wrong.
+  const note = (kind, message, at, stack, request = "") => {
     const said = clip(message, MAX_TEXT);
-    const id = `${kind}\n${said}\n${at.file}:${at.line}:${at.column}`;
+    const id = `${kind}\n${said}\n${request}\n${at.file}:${at.line}:${at.column}`;
     const known = groups.get(id);
     if (known) {
       repeated(known);
@@ -166,7 +167,7 @@
       schedule();
       return null;
     }
-    const group = { id, key: nextKey++, kind, message: said, ...at, stack: stack.join("\n"), count: 0, sent: false };
+    const group = { id, key: nextKey++, kind, message: said, request, ...at, stack: stack.join("\n"), count: 0, sent: false };
     groups.set(id, group);
     repeated(group);
     return group;
@@ -213,7 +214,7 @@
         watch("request", () => {
           const url = from.currentSrc || from.src || from.href;
           if (typeof url !== "string" || !url) return null;
-          return note("request", `Couldn't load <${from.localName}> ${clip(url, 500)}`, place("", 0, 0), []);
+          return note("request", `Couldn't load <${from.localName}>`, place("", 0, 0), [], clip(url, 500));
         });
         return;
       }
@@ -251,9 +252,51 @@
 
   const failedRequest = (method, url, what, made) => {
     const lines = frames(made);
-    return note("request", `${clip(method, 20)} ${clip(url, 500)} ${what}`, placeIn(lines), lines);
+    return note("request", what, placeIn(lines), lines, `${clip(method, 20)} ${clip(url, 500)}`);
   };
-  const answered = (status, words) => `answered ${status}${words ? ` ${clip(words, 100)}` : ""}`;
+  // HTTP/2 and later answer with the number alone.
+  const STATUS = {
+    400: "Bad Request",
+    401: "Unauthorized",
+    402: "Payment Required",
+    403: "Forbidden",
+    404: "Not Found",
+    405: "Method Not Allowed",
+    406: "Not Acceptable",
+    407: "Proxy Authentication Required",
+    408: "Request Timeout",
+    409: "Conflict",
+    410: "Gone",
+    411: "Length Required",
+    412: "Precondition Failed",
+    413: "Content Too Large",
+    414: "URI Too Long",
+    415: "Unsupported Media Type",
+    416: "Range Not Satisfiable",
+    417: "Expectation Failed",
+    418: "I'm a teapot",
+    421: "Misdirected Request",
+    422: "Unprocessable Content",
+    423: "Locked",
+    424: "Failed Dependency",
+    425: "Too Early",
+    426: "Upgrade Required",
+    428: "Precondition Required",
+    429: "Too Many Requests",
+    431: "Request Header Fields Too Large",
+    451: "Unavailable For Legal Reasons",
+    500: "Internal Server Error",
+    501: "Not Implemented",
+    502: "Bad Gateway",
+    503: "Service Unavailable",
+    504: "Gateway Timeout",
+    505: "HTTP Version Not Supported",
+    507: "Insufficient Storage",
+    508: "Loop Detected",
+    511: "Network Authentication Required",
+  };
+  const answered = (status, words) =>
+    `${status} ${clip(String(words || "").trim(), 100) || STATUS[status] || (status < 500 ? "Client Error" : "Server Error")}`;
 
   wrap(W, "fetch", (call, _self, args) => {
     const made = new Error();
@@ -280,7 +323,7 @@
           if (isError(reason)) told.add(reason);
           watch("request", () => {
             const { method, url } = asked();
-            return failedRequest(method, url, `failed: ${text(reason)}`, made);
+            return failedRequest(method, url, `Failed: ${text(reason)}`, made);
           });
         }
         throw reason;
@@ -302,8 +345,8 @@
     self.addEventListener("load", () => {
       if (self.status >= 400) failed(answered(self.status, self.statusText));
     });
-    self.addEventListener("error", () => failed("failed"));
-    self.addEventListener("timeout", () => failed("timed out"));
+    self.addEventListener("error", () => failed("Failed with no answer"));
+    self.addEventListener("timeout", () => failed("Timed out"));
     return opened;
   });
 

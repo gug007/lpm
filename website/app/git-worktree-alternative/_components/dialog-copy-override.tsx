@@ -43,9 +43,7 @@ export default function DialogCopyOverride({
         onChange={onChange}
       />
       {override === null ? (
-        <p className={`mt-2 ${HELPER_TEXT}`}>
-          Inherits the shared default above.
-        </p>
+        <p className={`mt-2 ${HELPER_TEXT}`}>Inherits the shared default.</p>
       ) : override === "none" ? (
         <p className={`mt-2 ${HELPER_TEXT}`}>Nothing runs on this copy.</p>
       ) : (

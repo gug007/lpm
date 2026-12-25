@@ -95,7 +95,7 @@ class GitDiffsTest {
         assertNull(git.state.value.diffError[GitDiffKey("storefront", "a.ts")])
         settle(1)
         assertEquals(
-            "Couldn't load the diff. Try again.",
+            "Your Mac didn't answer.",
             git.state.value.diffError[GitDiffKey("storefront", "a.ts")]
         )
     }

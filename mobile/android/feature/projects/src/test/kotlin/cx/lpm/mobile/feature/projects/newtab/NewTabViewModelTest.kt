@@ -254,6 +254,25 @@ class NewTabViewModelTest {
         }
 
     @Test
+    fun `a task typed before an action that can't take it stays out of its run`() = runTest {
+        val sum = """{"name":"sum","label":"Sum up","type":"terminal",""" +
+            """"cmd":"git log | claude -p \"Sum this up\""}"""
+        val (t, socket) = connected(actions = agentActions.dropLast(1) + ",$sum]")
+        val vm = subscribed(t)
+        ready(socket)
+
+        vm.pickOption(vm.option("claude:opus"))
+        vm.setPrompt("Fix checkout")
+        vm.pickOption(vm.option("sum"))
+        testScheduler.runCurrent()
+        assertFalse(vm.uiState.value.option!!.takesTask)
+        assertEquals("Fix checkout", vm.uiState.value.prompt)
+        assertTrue(vm.open {})
+        testScheduler.runCurrent()
+        assertNull(socket.runs().single()["prompt"])
+    }
+
+    @Test
     fun `an action asks for its inputs, then confirmation, before it runs`() = runTest {
         val (t, socket) = connected(actions = agentActions)
         val vm = subscribed(t)

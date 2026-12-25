@@ -70,7 +70,7 @@ export function AgentsPane({ onNavigate }: { onNavigate: (view: View) => void })
           {shows("terminal.autoCloseComposer") && (
             <SettingsRow {...rowProps("terminal.autoCloseComposer")}>
               <Toggle
-                aria-label="Close a draft once it's sent"
+                aria-label="Close a prompt once it's sent"
                 enabled={settings.autoCloseComposerOnSend ?? true}
                 onChange={(v) => void update({ autoCloseComposerOnSend: v })}
               />

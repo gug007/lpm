@@ -191,7 +191,8 @@ private fun EnvSection(
     val style = LpmTheme.typography.callout.copy(fontFamily = FontFamily.Monospace)
     ListSection(
         header = stringResource(ProjectsR.string.service_env),
-        headerStyle = ListHeaderStyle.Title
+        headerStyle = ListHeaderStyle.Title,
+        footer = stringResource(ProjectsR.string.service_env_paste)
     ) {
         draft.env.forEach { row ->
             fun change(next: EnvRow) = onEdit { d ->
@@ -218,10 +219,13 @@ private fun EnvSection(
                 ListRow {
                     PlainTextField(
                         value = row.key,
-                        onValueChange = { change(row.copy(key = it)) },
+                        onValueChange = { typed ->
+                            onEdit { it.copy(env = it.env.withEditedKey(row.id, typed)) }
+                        },
                         placeholder = "KEY",
                         textStyle = style,
                         keyboardOptions = PlainKeyboard,
+                        maxLines = Int.MAX_VALUE,
                         modifier = Modifier.weight(1f)
                     )
                     Box(

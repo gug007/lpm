@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.data.client.todoRunOpenTab
 import cx.lpm.mobile.core.data.client.todoUpdate
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.session.UndoWindow
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
@@ -19,10 +20,13 @@ import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.next
 import cx.lpm.mobile.core.protocol.TodoList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class TodosState(
     /** The Mac keeps to-dos. */
@@ -41,7 +45,10 @@ data class TodosState(
      * for one the phone had already sent it to.
      */
     val sendsToOpenTabs: Boolean = false,
-    val items: List<Todo> = emptyList(),
+    /** The Mac's list as it last said it. */
+    val listed: List<Todo> = emptyList(),
+    /** Deleted here and waiting on Undo: the Mac hasn't heard yet. */
+    val removing: List<Todo> = emptyList(),
     val loaded: Boolean = false,
     /** Why the last change didn't go through, for an alert. */
     val error: String? = null,
@@ -49,6 +56,14 @@ data class TodosState(
     /** The list's rev: only a newer one is taken, since a change's reply and its push carry the same one. */
     val rev: Int = -1
 ) {
+    /** The list as it shows, without the ones a delete waiting on its undo hides. */
+    val items: List<Todo> = if (removing.isEmpty()) {
+        listed
+    } else {
+        val gone = removing.mapTo(mutableSetOf()) { it.id }
+        listed.filter { it.id !in gone }
+    }
+
     val openCount: Int get() = TodoListing.openCount(items)
 }
 
@@ -67,7 +82,10 @@ class TodosStore(private val session: MacSession) : SessionStore {
         client.onTodos = { if (client === session.client) apply(it) }
     }
 
+    private val removal = UndoWindow(session.scope)
+
     override fun reset() {
+        removal.cancel()
         mutable.value = TodosState()
     }
 
@@ -118,9 +136,27 @@ class TodosStore(private val session: MacSession) : SessionStore {
         client?.todoUpdate(todo.id, nextOn = day)
     }
 
+    /**
+     * Deletes it: it leaves the list at once but reaches the Mac only once the undo window
+     * passes, which another delete restarts, so Undo has nothing to put back.
+     */
     fun remove(todo: Todo) {
-        mutable.update { s -> s.copy(error = null, items = s.items.filter { it.id != todo.id }) }
-        client?.todoRemove(todo.id)
+        mutable.update { it.copy(error = null, removing = it.removing + todo) }
+        removal.restart(::flushPending)
+    }
+
+    fun undoRemove() {
+        removal.cancel()
+        mutable.update { it.copy(removing = emptyList()) }
+    }
+
+    /** Sends the deletes still waiting on their undo now. */
+    override fun flushPending() {
+        val gone = state.value.removing.map { it.id }
+        if (gone.isEmpty()) return
+        undoRemove()
+        mutable.update { s -> s.copy(listed = s.listed.filter { it.id !in gone }) }
+        gone.forEach { client?.todoRemove(it) }
     }
 
     /** Puts a waiting one first among the ones [scope] lists. */
@@ -174,7 +210,7 @@ class TodosStore(private val session: MacSession) : SessionStore {
             val fresh = list.rev > s.rev
             s.copy(
                 rev = if (fresh) list.rev else s.rev,
-                items = if (fresh) list.items else s.items,
+                listed = if (fresh) list.items else s.listed,
                 loaded = s.loaded || fresh,
                 error = list.error ?: s.error,
                 feedback = if (list.error != null) s.feedback.next(Haptic.Error) else s.feedback

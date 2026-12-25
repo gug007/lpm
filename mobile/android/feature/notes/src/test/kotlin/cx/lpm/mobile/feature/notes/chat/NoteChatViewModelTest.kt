@@ -175,6 +175,38 @@ class NoteChatViewModelTest {
     }
 
     @Test
+    fun `what was written is there again, files and all, when the chat reopens`() = runTest {
+        val t = demoSession()
+        val vm = chat(t, "Ideas")
+        t.settle()
+        vm.setText("half a thought")
+        vm.addPhotos(listOf("content://p/1"))
+        t.settle(0)
+        vm.close()
+        media.release("content://p/1", byteArrayOf(1))
+        t.settle(0)
+
+        assertEquals("", chat(t, "General").uiState.value.draft.text)
+        val draft = chat(t, "Ideas").uiState.value.draft
+        assertEquals("half a thought", draft.text)
+        assertTrue(draft.pending.single().ready)
+    }
+
+    @Test
+    fun `a deleted note leaves at once and comes back on undo`() = runTest {
+        val t = demoSession()
+        val vm = chat(t, "General")
+        t.settle()
+        val note = (vm.uiState.value.items.first() as NoteChatItem.Note).message
+        vm.delete(note)
+        assertEquals(1, vm.uiState.value.deleting)
+        assertFalse(vm.uiState.value.newestId == note.id)
+        vm.undoDelete()
+        assertEquals(0, vm.uiState.value.deleting)
+        assertEquals(note.id, vm.uiState.value.newestId)
+    }
+
+    @Test
     fun `dictated words join what's in the note`() = runTest {
         val t = demoSession()
         val vm = chat(t, "General")

@@ -99,6 +99,17 @@ pub(crate) fn update_bring_ref(root: &str, slug: &str, sha: &str) -> Result<(), 
 /// and its uncommitted work sits in the working tree unstaged — an exact mirror,
 /// with the user's previous branch one `git switch` away.
 pub(crate) fn apply_state(l: &Landing) -> Result<(), String> {
+    check(l)?;
+    checkout(l)?;
+    if l.has_snapshot {
+        git_out(l.root, &["reset", "--mixed", l.head])
+            .map_err(|e| format!("could not restore the uncommitted changes: {e}"))?;
+    }
+    Ok(())
+}
+
+/// What a landing would destroy, for the user to move first.
+pub(crate) fn check(l: &Landing) -> Result<(), String> {
     if branch_would_lose_commits(l) {
         return Err(format!(
             "{} already has commits of its own here — move or delete that branch, then resume syncing",
@@ -113,11 +124,6 @@ pub(crate) fn apply_state(l: &Landing) -> Result<(), String> {
             "these ignored files would be overwritten: {} — move them aside first",
             preview(&clobbered)
         ));
-    }
-    checkout(l)?;
-    if l.has_snapshot {
-        git_out(l.root, &["reset", "--mixed", l.head])
-            .map_err(|e| format!("could not restore the uncommitted changes: {e}"))?;
     }
     Ok(())
 }
@@ -177,22 +183,54 @@ impl<'a> Landing<'a> {
 
 /// A sync run arrives with its own previous state still spread across the working
 /// tree, which a plain checkout would refuse to discard. So it forces past that
-/// and then drops the files that state added which the new one does not have. `clean` stays off ignored files, so
-/// build output and local env files are never touched; the untracked files it
-/// does remove are only those leftovers, since everything the new state carries
-/// is tracked at that point.
+/// and then drops the files that state added which the new one does not have. They
+/// are named beforehand rather than left to `git clean`: a file only ignored by
+/// rules the new state doesn't have would count as untracked by then, and it was
+/// never set aside.
 fn checkout(l: &Landing) -> Result<(), String> {
     let replacing = l.replaces.is_some();
+    let landed_before = commit_id(l.root, "HEAD").is_ok();
+    let before = match replacing && landed_before {
+        true => here(l.root, &["--cached", "--others"])
+            .map_err(|e| format!("could not read the previous changes: {e}"))?,
+        false => Vec::new(),
+    };
     let mut args = vec!["checkout"];
     if replacing {
         args.push("--force");
     }
     args.extend(["-B", l.branch, l.target]);
     git_out(l.root, &args).map_err(|e| format!("could not create {}: {e}", l.branch))?;
-    if replacing {
-        git_out(l.root, &["clean", "-fd"])
+    if !before.is_empty() {
+        clear_leftovers(l.root, &before)
             .map_err(|e| format!("could not clear the previous changes: {e}"))?;
     }
+    Ok(())
+}
+
+fn here(root: &str, which: &[&str]) -> Result<Vec<String>, String> {
+    let args = [&["ls-files", "-z", "--exclude-standard"], which].concat();
+    crate::gitkept::listed(root, &args)
+}
+
+fn clear_leftovers(root: &str, before: &[String]) -> Result<(), String> {
+    let before: std::collections::HashSet<&String> = before.iter().collect();
+    let untracked = here(root, &["--others"])?;
+    let leftovers: Vec<&str> = untracked
+        .iter()
+        // A repository of its own is named as a folder, and stays.
+        .filter(|path| before.contains(path) && !path.ends_with('/'))
+        .map(String::as_str)
+        .collect();
+    for path in &leftovers {
+        match std::fs::remove_file(Path::new(root).join(path)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("{path}: {e}"))
+            }
+            _ => {}
+        }
+    }
+    crate::gitdiscards::remove_emptied_folders(root, &leftovers);
     Ok(())
 }
 
@@ -239,7 +277,7 @@ fn commit_id(root: &str, rev: &str) -> Result<String, String> {
 /// the one the user cannot get back. Narrowed to incoming paths that are present
 /// and untracked locally before asking git about each, so the ignore check runs
 /// over a handful of files rather than the whole tree.
-fn ignored_collisions(root: &str, target: &str) -> Vec<String> {
+pub(crate) fn ignored_collisions(root: &str, target: &str) -> Vec<String> {
     let Ok(incoming) = git_out(root, &["ls-tree", "-r", "-z", "--name-only", target]) else {
         return Vec::new();
     };
@@ -254,7 +292,7 @@ fn ignored_collisions(root: &str, target: &str) -> Vec<String> {
         .collect()
 }
 
-fn preview(paths: &[String]) -> String {
+pub(crate) fn preview(paths: &[String]) -> String {
     let shown = paths.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
     if paths.len() > 5 {
         return format!("{shown} and {} more", paths.len() - 5);

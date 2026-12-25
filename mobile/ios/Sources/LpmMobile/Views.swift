@@ -288,7 +288,12 @@ struct ProjectsView: View {
             Section {
                 if open {
                     ForEach(section.rows) { row in
-                        machineProjectLink(row, in: section)
+                        if section.isAway {
+                            AwayProjectRow(project: row.project)
+                                .tracksListRow(ListEdgeRow.projectID(row.project.name, machine: section.id))
+                        } else {
+                            machineProjectLink(row, in: section)
+                        }
                     }
                 }
             } header: {
@@ -996,6 +1001,9 @@ struct ProjectRow: View {
                 }
                 if let status = project.workStatus {
                     WorkStatusLine(status: status)
+                }
+                if let sync = project.unfinishedSync {
+                    UnfinishedSyncLine(sync: sync)
                 }
                 if showsQueued {
                     ForEach(model.link.queued(for: project.name)) { action in

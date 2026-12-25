@@ -101,7 +101,9 @@ fun SpeechBar(
 private fun Info(state: SpeechState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.speech_open_player)
     val title = titleText(state)
-    val place = placeText(state)
+    // Whose answer it is, then where the voice is in it.
+    val place = listOf(state.subtitle, placeText(state)).filter { it.isNotEmpty() }
+        .joinToString(" · ")
     Column(
         modifier
             .fillMaxHeight()

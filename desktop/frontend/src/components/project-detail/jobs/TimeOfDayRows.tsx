@@ -1,6 +1,7 @@
 import { RowSelect } from "./RowSelect";
 import { TimeChips } from "./TimeChips";
-import { Row, RowNumber, TIME_INPUT_CLASS } from "./JobFormRows";
+import { Row, TIME_INPUT_CLASS } from "./JobFormRows";
+import { RowNumber } from "./RowNumber";
 import type { JobDraft } from "../../../jobsFormat";
 
 // When in the day a calendar job runs: one or more set times, or a window the
@@ -50,6 +51,7 @@ export function TimeOfDayRows({
               <RowNumber
                 value={draft.timesPerDay}
                 min={1}
+                ariaLabel="Runs a day"
                 onChange={(timesPerDay) => patch({ timesPerDay })}
               />
               <span className="text-[13px] text-[var(--text-muted)]">a day</span>

@@ -150,8 +150,8 @@ internal fun ComposerSendButton(
                             ContextMenuItem(
                                 title = pluralStringResource(
                                     R.plurals.composer_copies,
-                                    copies,
-                                    copies
+                                    copies - 1,
+                                    copies - 1
                                 ),
                                 onClick = { onRunInDuplicates(copies) },
                                 enabled = menuUseful

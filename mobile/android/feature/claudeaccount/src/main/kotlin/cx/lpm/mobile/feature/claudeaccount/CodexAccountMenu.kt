@@ -66,10 +66,11 @@ fun ColumnScope.CodexAccountMenu(state: CodexAccountMenuUiState, onPick: (String
         }
         accounts.accounts.forEach { a ->
             val id = if (a.id == CODEX_MAIN_LOGIN) "" else a.id
-            Choice(
+            AccountChoice(
                 title = accounts.label(a.id),
                 subtitle = accounts.detail(a, state.usage[a.id]),
                 on = own == id || (own == null && !isCopy && id.isEmpty()),
+                limit = state.limits[a.id],
                 onClick = { onPick(id) }
             )
         }

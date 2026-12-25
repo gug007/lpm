@@ -51,7 +51,7 @@ struct StartCheckSheet: View {
                     Button("Check again") { store.checkAgain() }.disabled(store.checking)
                 }
             }
-            .navigationTitle(start.label)
+            .navigationTitle(start.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

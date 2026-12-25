@@ -1,9 +1,4 @@
-const PERIODS = [
-  { days: 1, label: "Today" },
-  { days: 7, label: "7 days" },
-  { days: 30, label: "30 days" },
-  { days: 0, label: "All time" },
-] as const;
+import { PERIODS } from "./statsPeriods";
 
 interface StatsPeriodPickerProps {
   days: number;

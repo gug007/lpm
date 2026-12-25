@@ -18,6 +18,8 @@ struct GitCreatedMergeSections: View {
     let project: Project
     let url: String
     @Binding var state: CreatedMerge
+    /// False on a sheet that offers to switch to the base branch itself.
+    var offersSwitch = true
 
     private var site: String { url.contains("/-/merge_requests/") ? "GitLab" : "GitHub" }
     private var checks: GitChecks? { model.gitChecks.checks(project.name, ofPullRequest: url) }
@@ -25,7 +27,7 @@ struct GitCreatedMergeSections: View {
     var body: some View {
         if model.gitChecks.canMerge {
             if let merged = state.merged {
-                GitMergedSection(merged: merged)
+                GitMergedSection(project: project, merged: merged, offersSwitch: offersSwitch)
             } else if let checks, let verdict = checks.verdict {
                 Section {
                     checksRow(checks, verdict)

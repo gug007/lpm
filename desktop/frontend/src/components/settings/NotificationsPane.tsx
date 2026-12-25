@@ -10,6 +10,7 @@ import { SoundPicker } from "../SoundPicker";
 import { TelegramRow } from "../TelegramRow";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { Toggle } from "../ui/Toggle";
+import { BannerTestRow } from "./BannerTestRow";
 import { NotificationChannelsTable } from "./NotificationChannelsTable";
 import { ProjectNotifySection } from "./ProjectNotifySection";
 import { QuietHoursSection } from "./QuietHoursSection";
@@ -50,6 +51,7 @@ export function NotificationsPane() {
             description={ROWS["notifications.channels"].description}
           >
             <NotificationChannelsTable settings={settings} update={update} />
+            {shows("notifications.testBanner") && <BannerTestRow />}
           </SettingsSection>
           <p className="mt-2 text-[11px] text-[var(--text-muted)]">
             Phones choose their own in lpm Link, under Settings › Notifications.

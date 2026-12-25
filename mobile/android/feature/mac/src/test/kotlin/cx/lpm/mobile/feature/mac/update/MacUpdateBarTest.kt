@@ -1,5 +1,8 @@
 package cx.lpm.mobile.feature.mac.update
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +29,11 @@ class MacUpdateBarTest {
     val compose = createComposeRule()
 
     private val events = mutableListOf<String>()
+    private val opened = object : UriHandler {
+        override fun openUri(uri: String) {
+            events += uri
+        }
+    }
     private val offered = MacUpdateState(version = "0.6.10", canUpdate = true, newer = "0.6.12")
 
     private fun show(
@@ -34,17 +42,19 @@ class MacUpdateBarTest {
         busy: List<BusyAgentPlace> = emptyList()
     ) = compose.setContent {
         LpmTheme {
-            MacUpdateBar(
-                state = MacUpdateUiState(update, ready = ready, macLabel = "Studio Mac"),
-                actions = MacUpdateBarActions(
-                    install = { events += "install" },
-                    cancel = { events += "cancel" },
-                    dismiss = { events += "dismiss" },
-                    busyPlaces = { busy },
-                    schedule = { events += "schedule" },
-                    unschedule = { events += "unschedule" }
+            CompositionLocalProvider(LocalUriHandler provides opened) {
+                MacUpdateBar(
+                    state = MacUpdateUiState(update, ready = ready, macLabel = "Studio Mac"),
+                    actions = MacUpdateBarActions(
+                        install = { events += "install" },
+                        cancel = { events += "cancel" },
+                        dismiss = { events += "dismiss" },
+                        busyPlaces = { busy },
+                        schedule = { events += "schedule" },
+                        unschedule = { events += "unschedule" }
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -278,6 +288,31 @@ class MacUpdateBarTest {
         )
         compose.onNodeWithText("3 agents kept running · 1 agent stopped mid-task").assertExists()
         compose.onNodeWithText("Restarted and reconnected").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNoteStaysWithWhatsNewAndCloseWhileTheMacIsThere() {
+        val note = LandedUpdate("0.6.10", "2.17.0", LandedUpdate.Outcome(stopped = 1))
+        show(offered.copy(version = "2.17.0", newer = "2.18.0", note = note))
+        compose.onNodeWithText("Updated to lpm 2.17.0").assertExists()
+        compose.onNodeWithText("1 agent stopped mid-task").assertExists()
+        compose.onNodeWithText("Update").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("What's New").performClick()
+        assertEquals(
+            listOf(
+                "dismiss",
+                "dismiss",
+                "https://github.com/gug007/lpm/releases/tag/v2.17.0"
+            ),
+            events
+        )
+    }
+
+    @Test
+    fun aNoteWaitsForTheMacToBeThere() {
+        show(offered.copy(note = LandedUpdate("0.6.9", "0.6.10")), ready = false)
+        compose.onNodeWithText("Updated to lpm 0.6.10").assertDoesNotExist()
     }
 
     @Test

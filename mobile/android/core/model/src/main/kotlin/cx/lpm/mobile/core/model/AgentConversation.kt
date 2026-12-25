@@ -144,7 +144,9 @@ data class ConversationTool(
      */
     val retried: Boolean = false,
     /** On a failed call that wasn't: another step of its turn worked after it. */
-    val gotPast: Boolean = false
+    val gotPast: Boolean = false,
+    /** On an edit: its turn edited another file of the same name. */
+    val sharesName: Boolean = false
 ) {
     enum class State { Running, Done, Failed }
 

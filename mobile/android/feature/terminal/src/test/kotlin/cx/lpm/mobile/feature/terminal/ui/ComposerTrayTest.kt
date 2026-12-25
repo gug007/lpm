@@ -6,11 +6,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.feature.terminal.composer.ClosedPrompt
 import cx.lpm.mobile.feature.terminal.composer.ComposerNoticeActions
 import cx.lpm.mobile.feature.terminal.composer.ComposerNotices
 import cx.lpm.mobile.feature.terminal.composer.ComposerPlusMenu
 import cx.lpm.mobile.feature.terminal.composer.ComposerRestore
 import cx.lpm.mobile.feature.terminal.composer.ComposerState
+import cx.lpm.mobile.feature.terminal.composer.ComposerTab
 import cx.lpm.mobile.feature.terminal.composer.ComposerUiState
 import cx.lpm.mobile.feature.terminal.composer.PlusMenuActions
 import org.junit.Assert.assertEquals
@@ -71,6 +73,8 @@ class ComposerTrayTest {
                         onDismissRestore = { events += "dismiss-restore" },
                         onDismissSlowLink = { events += "dismiss-slow" },
                         onDismissAskProblem = { events += "dismiss-ask" },
+                        onForgetClosed = { events += "forget-closed" },
+                        onReopenClosed = { events += "reopen-closed" },
                         onOpenDrafts = { events += "drafts" },
                         onRestore = { events += "restore:${it.text}" }
                     )
@@ -110,6 +114,16 @@ class ComposerTrayTest {
         compose.onNodeWithText("Saved to your drafts").assertExists()
         compose.onNodeWithText("Open Drafts").performClick()
         assertEquals(listOf("dismiss-warning", "drafts"), events)
+    }
+
+    @Test
+    fun `a closed prompt says which and comes back with Undo alone`() {
+        val closed = ClosedPrompt(ComposerTab(text = "Fix the cart"), 0)
+        notices(ComposerUiState(composer = ComposerState(closed = closed)))
+        compose.onNodeWithText("Prompt closed").assertExists()
+        compose.onNodeWithText("“Fix the cart”").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf("reopen-closed"), events)
     }
 
     @Test

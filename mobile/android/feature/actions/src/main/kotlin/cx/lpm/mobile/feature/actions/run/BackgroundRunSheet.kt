@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +40,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TestReport
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.core.ui.ansiText
 import cx.lpm.mobile.core.ui.rememberAskToNotify
 import cx.lpm.mobile.feature.actions.R
 
@@ -231,9 +233,10 @@ private fun RunOutput(state: BackgroundRunUiState, modifier: Modifier = Modifier
                 )
             }
         } else {
+            val colors = LpmTheme.colors
             SelectionContainer {
                 Text(
-                    text = state.text,
+                    text = remember(state.text, colors) { ansiText(state.text, colors) },
                     style = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
                 )
             }

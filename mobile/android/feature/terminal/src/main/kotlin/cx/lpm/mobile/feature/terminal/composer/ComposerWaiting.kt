@@ -23,6 +23,8 @@ data class WaitingPrompt(
     val id: String = UUID.randomUUID().toString(),
     /** The to-do it is, if any, which runs once it goes in. */
     val todo: String? = null,
+    /** The saved draft it was opened from, if any, which leaves Drafts once it goes in. */
+    val draft: String? = null,
     /** It's an agent's, kept on the phone ([KeptPromptsStore]). */
     val kept: Boolean = false
 ) {
@@ -32,6 +34,7 @@ data class WaitingPrompt(
         expired = prompt.failure != null,
         id = prompt.id,
         todo = prompt.todo,
+        draft = prompt.draft,
         kept = true
     )
 }
@@ -49,7 +52,7 @@ internal class ComposerWaiting(
     private val target: ComposerTarget,
     private val scope: CoroutineScope,
     private val linkReady: () -> Boolean,
-    private val onSent: (String) -> Unit
+    private val onSent: (text: String, draft: String?) -> Unit
 ) {
     private val termId = target.termId
     private val project = target.project
@@ -80,12 +83,14 @@ internal class ComposerWaiting(
     }
 
     /** A send that couldn't go out now: true when it waits for the Mac instead. */
-    fun queueIfAway(text: String, todo: String? = null): Boolean {
+    fun queueIfAway(text: String, todo: String? = null, draft: String? = null): Boolean {
         val store = store ?: return false
         if (terminals?.promptCanWait(termId) != true) return false
         val shell = ComposerShell.runsAsShell(terminals.state.value.cli(target), text)
-        if (!shell && kept?.keep(text, termId, project, target.label, todo) == true) return true
-        val prompt = WaitingPrompt(text, store.now(), todo = todo)
+        if (!shell && kept?.keep(text, termId, project, target.label, todo, draft) == true) {
+            return true
+        }
+        val prompt = WaitingPrompt(text, store.now(), todo = todo, draft = draft)
         store.update { it.copy(waiting = it.waiting + prompt) }
         armExpiry(store, prompt.id)
         return true
@@ -100,6 +105,7 @@ internal class ComposerWaiting(
         if (store.current.text.isNotBlank()) store.newTab()
         store.setText(prompt.text)
         store.nameTodo(prompt.todo)
+        store.tie(prompt.draft)
     }
 
     fun retry(id: String) {
@@ -135,7 +141,7 @@ internal class ComposerWaiting(
             }
             if (prompt.kept) kept?.take(prompt.id)
             drop(store, prompt.id)
-            onSent(prompt.text)
+            onSent(prompt.text, prompt.draft)
         }
     }
 

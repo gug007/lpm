@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.AlertTextField
@@ -52,6 +53,7 @@ fun ProjectMenuDialogs(
     onDiscard: () -> Unit,
     onStatus: (WorkStatusInput) -> Unit,
     onDismissOpError: () -> Unit,
+    onPushAgain: (GitOpError.Repush) -> Unit,
     terminalSettings: @Composable (onDismiss: () -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -110,7 +112,10 @@ fun ProjectMenuDialogs(
         LpmAlert(
             title = error.title,
             message = error.message,
-            buttons = listOf(AlertButton(stringResource(R.string.ok), AlertRole.Cancel)),
+            buttons = listOfNotNull(
+                error.repush?.let { AlertButton(it.label) { onPushAgain(it) } },
+                AlertButton(stringResource(R.string.ok), AlertRole.Cancel)
+            ),
             onDismissRequest = onDismissOpError
         )
     }

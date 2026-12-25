@@ -11,6 +11,10 @@ data class FilePreviewUiState(
     /** The file's path on the Mac (the reading being fetched). */
     val path: String,
     val phase: FileFetch.Phase = FileFetch.Phase.Loading,
+    /** The copy failed because the Mac has no such file. */
+    val missing: Boolean = false,
+    /** The Mac lists the project's files, so a missing one can be looked for by name. */
+    val canFind: Boolean = false,
     val received: Long = 0,
     val total: Long? = null,
     /** A text or Markdown file's contents once read off the copy; null until then. */

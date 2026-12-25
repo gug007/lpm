@@ -98,6 +98,59 @@ describe("FilesTree filter", () => {
     expect(onActivate).toHaveBeenCalledTimes(2);
   });
 
+  // The tree lists src/a.ts first; b.ts is the best-ranked match.
+  const ranked = [indexEntry("src/b.ts", false), indexEntry("src/a.ts", false)];
+  const marked = () => {
+    const rows = [...container.querySelectorAll('[role="treeitem"]')].filter((el) => el.textContent?.includes("Open"));
+    return rows.map((el) => el.querySelector("span.truncate")!.textContent);
+  };
+
+  it("marks the match Enter opens while the box has focus, and lets the arrows move it", () => {
+    const { list, input, onActivate } = render({ query: "ts", results: ranked, selectedPath: "src/a.ts" });
+    expect(marked()).toEqual([]);
+    act(() => input.focus());
+    expect(marked()).toEqual(["b.ts"]);
+    const at = input.getAttribute("aria-activedescendant")!;
+    expect(document.getElementById(at)!.textContent).toContain("b.ts");
+    press(input, "Enter");
+    expect(onActivate).toHaveBeenLastCalledWith(expect.objectContaining({ path: "src/b.ts" }), { focusEditor: true });
+
+    press(input, "ArrowDown");
+    expect(document.activeElement).toBe(list);
+    press(list, "ArrowUp");
+    expect(marked()).toEqual(["a.ts"]);
+    act(() => list.blur());
+    expect(marked()).toEqual([]);
+  });
+
+  it("moves on from the marked match on the first arrow down", () => {
+    const { list, input } = render({ query: "ts", results: [ranked[1], ranked[0]] });
+    act(() => input.focus());
+    expect(marked()).toEqual(["a.ts"]);
+    press(input, "ArrowDown");
+    expect(document.activeElement).toBe(list);
+    expect(marked()).toEqual(["b.ts"]);
+  });
+
+  it("goes back to the best match with each thing typed, not when the files refresh", () => {
+    const { list, input, rerender } = render({ query: "t", results: ranked });
+    act(() => input.focus());
+    press(input, "ArrowDown");
+    press(list, "ArrowUp");
+    expect(marked()).toEqual(["a.ts"]);
+    rerender({ query: "t", results: [...ranked] });
+    expect(marked()).toEqual(["a.ts"]);
+    rerender({ query: "ts", results: ranked });
+    expect(marked()).toEqual(["b.ts"]);
+  });
+
+  it("marks nothing while a typed path takes Enter", () => {
+    const { input } = render({ query: "/api", results: ranked, pathRow: <p>the path</p> });
+    act(() => input.focus());
+    expect(marked()).toEqual([]);
+    expect(input.hasAttribute("aria-activedescendant")).toBe(false);
+  });
+
   it("shows a typed path above the matches, and alone when there are none", () => {
     const { rerender } = render({ query: "/api", results, pathRow: <p>the path</p> });
     expect(container.textContent).toContain("the path");
@@ -282,7 +335,7 @@ describe("FilesTree edits", () => {
     onCancel: vi.fn(),
     ...over,
   });
-  const newFile = () => container.querySelector<HTMLButtonElement>('button[aria-label="New file"]')!;
+  const newFile = () => container.querySelector<HTMLButtonElement>('button[aria-label^="New file"]')!;
   const type = (input: HTMLInputElement, value: string) => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     act(() => {
@@ -294,8 +347,50 @@ describe("FilesTree edits", () => {
   it("makes a new file in the open file's folder from beside the filter", () => {
     const e = edits();
     render({ edits: e, selectedPath: "src/a.ts" });
+    expect(newFile().getAttribute("aria-label")).toBe("New file in src");
     act(() => newFile().click());
     expect(e.create).toHaveBeenCalledWith("src", false);
+  });
+
+  it("makes it in the folder with the ring, or beside the file that has it", () => {
+    const e = edits();
+    const rows = [...ROWS, row("docs", true, 0), row("docs/x.md", false, 1), row("z.ts", false, 0)];
+    const { list, input } = render({ edits: e, rows, selectedPath: "src/a.ts" });
+    act(() => list.focus());
+    for (let i = 0; i < 2; i++) press(list, "ArrowDown");
+    expect(newFile().getAttribute("aria-label")).toBe("New file in docs");
+    act(() => newFile().click());
+    expect(e.create).toHaveBeenLastCalledWith("docs", false);
+
+    press(list, "ArrowDown");
+    act(() => newFile().focus());
+    act(() => newFile().click());
+    expect(e.create).toHaveBeenLastCalledWith("docs", false);
+
+    act(() => list.focus());
+    press(list, "End");
+    expect(newFile().getAttribute("aria-label")).toBe("New file");
+    act(() => newFile().click());
+    expect(e.create).toHaveBeenLastCalledWith("", false);
+
+    act(() => input.focus());
+    act(() => newFile().click());
+    expect(e.create).toHaveBeenLastCalledWith("src", false);
+  });
+
+  it("never makes one in a folder outside the project", () => {
+    const e = edits();
+    const folder = {
+      path: "/var/log",
+      rows: [row("/var/log/api", true, 1)],
+      note: null,
+      onOpen: vi.fn(),
+      onUp: vi.fn(),
+    };
+    const { input } = render({ edits: e, query: "/var/log/", results: [], folder, selectedPath: "src/a.ts" });
+    press(input, "ArrowDown");
+    act(() => newFile().click());
+    expect(e.create).toHaveBeenLastCalledWith("src", false);
   });
 
   it("offers no New file where the tree is read-only", () => {

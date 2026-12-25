@@ -348,8 +348,10 @@ pub(crate) fn save(
     action: &str,
     as_json: bool,
 ) -> Result<(), RunError> {
+    let default_agent = crate::job_default_agent::read_only_warning(ctx, &body);
     let body = Value::Mapping(body);
-    let (errors, warnings) = validate_job_entry(&def.id, &body, &def.source, def.is_remote(ctx));
+    let (errors, mut warnings) = validate_job_entry(&def.id, &body, &def.source, def.is_remote(ctx));
+    warnings.extend(default_agent);
     if !errors.is_empty() {
         if as_json {
             print_json(&json!({ "ok": false, "errors": errors, "warnings": warnings }));

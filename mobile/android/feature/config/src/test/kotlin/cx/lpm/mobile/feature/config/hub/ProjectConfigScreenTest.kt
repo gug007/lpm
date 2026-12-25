@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.Profile
+import cx.lpm.mobile.core.model.RepoConfigError
 import cx.lpm.mobile.core.model.Service
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -32,8 +33,9 @@ class ProjectConfigScreenTest {
 
     private fun action(json: String) = Action.parse(Json.parseToJsonElement(json) as JsonObject)
 
-    private fun show() {
+    private fun show(broken: RepoConfigError? = null) {
         val state = ProjectConfigUiState(
+            repoConfigError = broken,
             services = listOf(Service("web", 3000), Service("worker", 0)),
             profiles = listOf(
                 Profile("frontend", listOf("web")),
@@ -89,5 +91,16 @@ class ProjectConfigScreenTest {
         node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any {
             it.label == "Delete"
         }
+    }
+
+    @Test
+    fun aBrokenSharedFileIsSaidAtTheTopWithTheWayToIt() {
+        show(RepoConfigError("did not find expected key (line 6)", actions = false))
+        compose.onNodeWithText(
+            "This repo's .lpm.yml doesn't load, so its services and actions are missing."
+        ).assertExists()
+        compose.onNodeWithText("did not find expected key (line 6)").assertExists()
+        compose.onNodeWithText("Open the File").performClick()
+        assertEquals(listOf(ConfigEditor.SharedYaml.toString()), events)
     }
 }

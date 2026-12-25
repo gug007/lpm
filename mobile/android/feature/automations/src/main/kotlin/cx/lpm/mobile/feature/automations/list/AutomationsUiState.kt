@@ -5,11 +5,16 @@ import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
+import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.format.AutomationRowChip
 import cx.lpm.mobile.feature.automations.format.AutomationTone
-import cx.lpm.mobile.feature.automations.format.automationLastRunFailed
+import cx.lpm.mobile.feature.automations.format.NOT_PRESSING
+import cx.lpm.mobile.feature.automations.format.automationFailed
 import cx.lpm.mobile.feature.automations.format.automationNeedsAnswer
+import cx.lpm.mobile.feature.automations.format.automationPressing
+import cx.lpm.mobile.feature.automations.format.automationRowAction
 import cx.lpm.mobile.feature.automations.format.automationRowChip
+import cx.lpm.mobile.feature.automations.format.automationRowHold
 import cx.lpm.mobile.feature.automations.format.automationRowStatusText
 import cx.lpm.mobile.feature.automations.format.automationScopeLabel
 import cx.lpm.mobile.feature.automations.format.automationStatusTone
@@ -26,12 +31,15 @@ data class AutomationRowUi(
     val scope: String,
     val status: String,
     val statusTone: AutomationTone,
-    /** Its last run failed: Run reads "Retry", and the Failed filter keeps it. */
-    val failed: Boolean = false,
+    /** The button the row waits on you for: Answer, Fix or Retry. */
+    val action: AutomationRowAction? = null,
     /** What the row needs from you, ahead of its line: a question, a failure. */
-    val chip: AutomationRowChip? = null
+    val chip: AutomationRowChip? = null,
+    /** What its next run waits for, in place of when it is. */
+    val hold: String? = null
 ) {
     val unread: Boolean get() = job.unread > 0
+    val off: Boolean get() = job.valid && !job.enabled
     val emoji: String get() = job.emoji.ifEmpty { "⏱️" }
 }
 
@@ -40,7 +48,9 @@ data class AutomationsUiState(
     val loaded: Boolean = false,
     /** A project's own Automations page, or null for every job. */
     val project: String? = null,
-    /** Everything unread first, newest activity first inside each half. */
+    /** The ones waiting on you: a question to answer, then a setup that can't run. */
+    val pressing: List<AutomationRowUi> = emptyList(),
+    /** Then everything unread, newest activity first inside each part. */
     val unread: List<AutomationRowUi> = emptyList(),
     val read: List<AutomationRowUi> = emptyList(),
     /** How many rows each filter keeps, counted before [filter] narrows the list. */
@@ -53,8 +63,12 @@ data class AutomationsUiState(
     val hiddenUnread: List<AutomationJob> = emptyList(),
     val error: String? = null
 ) {
-    val isEmpty: Boolean get() = unread.isEmpty() && read.isEmpty()
-    val anyUnread: Boolean get() = unread.isNotEmpty() || hiddenUnread.isNotEmpty()
+    val isEmpty: Boolean get() = pressing.isEmpty() && unread.isEmpty() && read.isEmpty()
+    val anyUnread: Boolean get() = unreadJobs.isNotEmpty()
+
+    /** What "Mark all read" reads, whichever part of the list it is in. */
+    val unreadJobs: List<AutomationJob>
+        get() = (pressing.filter { it.unread } + unread).map { it.job } + hiddenUnread
 
     /** The filters worth offering: All, then the ones with something in them. */
     val filters: List<AutomationListFilter>
@@ -73,14 +87,15 @@ data class AutomationsUiState(
 enum class AutomationListFilter(val keeps: (AutomationJob) -> Boolean) {
     All({ true }),
     NeedsYou(::automationNeedsAnswer),
-    Failed(::automationLastRunFailed)
+    Failed(::automationFailed)
 }
 
 /**
  * One flat feed rather than a directory. A project's page lists only the jobs that
  * run in it, and a job that runs only there needs no scope tag. The computers a job
  * runs on follow, once there's more than one to name. [filter] keeps only the rows
- * waiting on an answer or whose last run failed, and lets go once none are left.
+ * waiting on an answer, or the ones that failed or can't run, and lets go once none are
+ * left.
  */
 internal fun AutomationsState.listState(
     project: String?,
@@ -95,6 +110,9 @@ internal fun AutomationsState.listState(
     val filtering = active != AutomationListFilter.All
     val shown = inProject.filter(active.keeps)
     val rows = automationsSortedForList(shown).map { job ->
+        val chip = automationRowChip(job)
+        val hold = automationRowHold(job, project)
+        val held = hold.takeIf { chip == null }
         AutomationRowUi(
             job = job,
             scope = listOfNotNull(
@@ -103,17 +121,20 @@ internal fun AutomationsState.listState(
                 },
                 AutomationMachines.label(job, machines)
             ).joinToString(" · "),
-            status = automationRowStatusText(job, clock),
-            statusTone = automationStatusTone(job),
-            failed = automationLastRunFailed(job),
-            chip = automationRowChip(job)
+            status = held ?: automationRowStatusText(job, clock, machines),
+            statusTone = if (held != null) AutomationTone.Orange else automationStatusTone(job),
+            action = automationRowAction(job),
+            chip = chip,
+            hold = hold
         )
     }
+    val (pressing, rest) = rows.partition { automationPressing(it.job) < NOT_PRESSING }
     return AutomationsUiState(
         loaded = loaded,
         project = project,
-        unread = rows.filter { it.unread },
-        read = rows.filterNot { it.unread },
+        pressing = pressing,
+        unread = rest.filter { it.unread },
+        read = rest.filterNot { it.unread },
         allCount = inProject.size,
         needsCount = needsCount,
         failedCount = failedCount,

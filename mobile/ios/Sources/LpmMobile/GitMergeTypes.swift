@@ -60,6 +60,9 @@ struct GitMergeWatch: Equatable {
     let state: String
     let reason: String?
     let deletedBranch: Bool
+    /// The branch it merges into; empty until the Mac read the pull request, and
+    /// from an older Mac.
+    var base = ""
 
     init?(_ o: [String: Any]?) {
         guard let o, let number = o["number"] as? Int else { return nil }
@@ -71,6 +74,7 @@ struct GitMergeWatch: Equatable {
         state = o["state"] as? String ?? ""
         reason = (o["reason"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         deletedBranch = o["deletedBranch"] as? Bool ?? false
+        base = o["base"] as? String ?? ""
     }
 
     init(number: Int, title: String, method: GitMergeMethod, deleteBranch: Bool, bypass: Bool) {
@@ -115,6 +119,9 @@ struct MergedPullRequest: Equatable, ForgeRef {
     let title: String
     let deletedBranch: Bool
     var isGitLab = false
+    /// The branch it merged, and the one it merged into; empty when not known.
+    var branch = ""
+    var base = ""
 }
 
 /// The number in a pull request's address: `…/pull/42`, or `…/merge_requests/42` on GitLab.

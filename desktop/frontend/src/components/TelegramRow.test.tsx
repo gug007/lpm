@@ -6,7 +6,7 @@ import { TelegramRow } from "./TelegramRow";
 import { useSendToStatus } from "../store/sendToStatus";
 
 type Chat = { key: string; name: string; kind: string };
-const state = { hasToken: false, chats: [] as Chat[] };
+const state = { hasToken: false, chats: [] as Chat[], jobs: [] as object[], peers: [] as object[] };
 const sendTest = vi.fn();
 const toastError = vi.fn();
 vi.mock("../../bridge/commands", () => ({
@@ -24,13 +24,15 @@ vi.mock("../../bridge/commands", () => ({
     state.chats = state.chats.filter((c) => c.key !== key);
     return Promise.resolve();
   },
+  ListAllJobs: () => Promise.resolve(state.jobs),
+  PeerState: () => Promise.resolve({ peers: state.peers }),
   TelegramDisconnect: () => {
     state.hasToken = false;
     state.chats = [];
     return Promise.resolve();
   },
 }));
-vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
+vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: () => {}, EventsOn: () => () => {} }));
 vi.mock("../notifications/toast", () => ({
   toast: Object.assign(() => {}, { success: () => {}, error: (message: string) => toastError(message) }),
 }));
@@ -109,5 +111,32 @@ describe("TelegramRow", () => {
     expect(toastError).toHaveBeenCalledWith("Couldn't send the test message: bot was blocked");
     expect(rowButtons("Sent")).toHaveLength(0);
     expect(rowButtons("Send test")).toHaveLength(1);
+  });
+
+  it("asks what goes before forgetting the bot, and keeps it on Cancel", async () => {
+    state.hasToken = true;
+    state.chats = [
+      { key: "ada", name: "Ada", kind: "private" },
+      { key: "releases", name: "Releases", kind: "channel" },
+    ];
+    state.jobs = [{ id: "n", label: "Nightly", valid: true, enabled: true, sendTo: ["telegram:releases"] }];
+    state.peers = [{ slug: "studio", autoSync: true, connected: true }];
+    await act(async () => root.render(<TelegramRow host={null} />));
+    await settle();
+
+    await act(async () => button("Disconnect")!.click());
+    const dialog = () => document.body.querySelector('[role="dialog"]');
+    expect(dialog()!.textContent).toContain(
+      "lpm forgets @lpm_bot and its 2 chats, on your synced computers too. “Nightly” will have nowhere to post.",
+    );
+    await act(async () => button("Cancel")!.click());
+    expect(dialog()).toBeNull();
+    expect(state.hasToken).toBe(true);
+
+    await act(async () => button("Disconnect")!.click());
+    await act(async () => [...dialog()!.querySelectorAll("button")].find((b) => shown(b) === "Disconnect")!.click());
+    await settle();
+    expect(state.hasToken).toBe(false);
+    expect(host.textContent).toContain("Send automation results to a Telegram chat");
   });
 });

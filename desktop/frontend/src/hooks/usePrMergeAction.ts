@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { MergePullRequest, MergePullRequestWhenReady } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
 import { prWords } from "../gitForge";
@@ -14,6 +14,7 @@ import {
 } from "../prMerge";
 import { usePrMergeWatch } from "../store/prMergeWatch";
 import type { PrMergeMethod, PullRequestMergeInfo } from "../types";
+import { useMounted } from "./useMounted";
 
 export interface PrMergeAction {
   status: MergeStatus;
@@ -48,13 +49,7 @@ export function usePrMergeAction(
   const [deleteBranch, setDeleteBranch] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
 
   const words = prWords(info);
   const methods = allowedMethods(info.merge.methods);

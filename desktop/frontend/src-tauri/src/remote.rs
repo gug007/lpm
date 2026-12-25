@@ -74,17 +74,20 @@ mod dialog;
 mod dictation;
 mod drafts;
 mod duplicate;
+mod env_secrets;
 mod file_write;
 mod generate;
 mod git_pictures;
+mod history_input;
 mod icon_count;
 mod issue_start;
 mod issues;
-mod env_secrets;
 mod last_turn;
+mod limit_ways;
 mod listener;
 mod live;
 mod mac_alert;
+mod mail_push;
 mod mcp_text;
 mod mentions;
 mod merged_copies;
@@ -118,13 +121,15 @@ pub(crate) mod tabs;
 mod talk;
 pub(crate) mod tell_when;
 mod todos;
-mod withdraw;
 mod undo_turn;
+mod unfinished_sync;
+mod withdraw;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sandbox_asks, sees_screens};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
+pub(crate) use mail_push::push_mail_stopped;
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
@@ -264,6 +269,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_history::FEATURE,
     reminders::FEATURE,
     crate::remote_claude::READ_USAGE_FEATURE,
+    crate::remote_claude::ALLOW_FEATURE,
     crate::remote_codex::FEATURE,
     generate::FEATURE,
     signin::FEATURE,
@@ -311,7 +317,11 @@ const PHONE_FEATURES: &[&str] = &[
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
     crate::startcheck::PHONE_FEATURE,
+    crate::startcheck::SERVICE_FEATURE,
     crate::remote_notes::PIN_FEATURE,
+    crate::remote_memory::SEARCH_FEATURE,
+    crate::message_history_undo::PHONE_FEATURE,
+    crate::worktree_start::FEATURE,
 ];
 
 /// `PHONE_FEATURES`, and what depends on this machine as well as this build.
@@ -322,6 +332,9 @@ pub(crate) fn phone_features() -> Vec<&'static str> {
     }
     if queued::available() {
         features.push(queued::FEATURE);
+    }
+    if limit_ways::available() {
+        features.push(limit_ways::FEATURE);
     }
     if open_tab::available() {
         features.push(open_tab::FEATURE);
@@ -503,6 +516,8 @@ struct HubInner {
     // across the new terminals a restart or a move to another account gives it, so
     // a phone keeps the tab's row in place.
     tab_keys: Mutex<HashMap<String, String>>,
+    // Live terminal id -> the project action that opened its tab; absent with none.
+    tab_actions: Mutex<HashMap<String, String>>,
     // Live terminal id -> tab emoji (from the frontend tab tree), so the phone can
     // show the same per-terminal tab icon the desktop does. Empty when unset.
     emojis: Mutex<HashMap<String, String>>,
@@ -1038,7 +1053,11 @@ impl RemoteHub {
             for c in clients.values() {
                 if c.subs.lock().unwrap().contains(id) {
                     // The ring goes with the exit, so what an away phone missed goes first.
-                    if let Some(frame) = c.away.take(id).and_then(|from| away::missed(self, id, from)) {
+                    if let Some(frame) = c
+                        .away
+                        .take(id)
+                        .and_then(|from| away::missed(self, id, from))
+                    {
                         let _ = c.tx.try_send(frame);
                     }
                     let _ = c.tx.try_send(payload.clone());
@@ -1080,7 +1099,11 @@ pub(crate) fn farewell(hub: &RemoteHub, reason: &str) {
     if reason == "quit" {
         hub.inner.quitting.store(true, Ordering::SeqCst);
     }
-    let wait = if reason == "off" { Duration::ZERO } else { WITHDRAW_WAIT };
+    let wait = if reason == "off" {
+        Duration::ZERO
+    } else {
+        WITHDRAW_WAIT
+    };
     withdraw::send_now(hub, wait, reason != "sleep");
     let enabled = hub.inner.enabled.load(Ordering::Relaxed);
     // A relayed phone came in over a peer link, so turning this machine's own
@@ -2342,8 +2365,9 @@ pub fn set_claude_limits_enabled(app: &AppHandle, enabled: bool) {
 }
 
 /// `gitCommit`'s reply: a hook that stopped the commit comes back as
-/// `hookFailure` beside the same text in `error`, for the phone's hook panel.
-fn commit_reply(project: &str, r: Result<(), crate::githook::Stopped>) -> Value {
+/// `hookFailure` beside the same text in `error`, for the phone's hook panel,
+/// with the project's folder, which the paths in its output start with.
+fn commit_reply(project: &str, root: &str, r: Result<(), crate::githook::Stopped>) -> Value {
     use crate::githook::Stopped;
     let (r, hook) = match r {
         Ok(()) => (Ok(()), None),
@@ -2353,6 +2377,7 @@ fn commit_reply(project: &str, r: Result<(), crate::githook::Stopped>) -> Value 
     let mut reply = git_result_reply("gitCommit", project, r);
     if let Some(failure) = hook {
         reply["hookFailure"] = json!(failure);
+        reply["hookFailure"]["root"] = json!(root);
     }
     reply
 }
@@ -2985,7 +3010,8 @@ fn handle_msg(
             Ok(jobs) => send(
                 ws,
                 json!({ "t": "jobs", "ok": true, "jobs": phone_jobs::for_phone(jobs, &v),
-                "machines": crate::jobs::machines::known_machines() }),
+                "machines": crate::jobs::machines::known_machines(),
+                "defaultAgent": crate::jobs::default_ai_cli() }),
             )?,
             Err(e) => send(ws, json!({ "t": "jobs", "ok": false, "error": e }))?,
         },
@@ -3049,7 +3075,7 @@ fn handle_msg(
         "stopJob" => {
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
-            let r = crate::jobs::stop_job_run(project.clone(), job_id.clone());
+            let r = crate::jobs::stop_job_run(app.clone(), project.clone(), job_id.clone());
             let mut reply = result_reply("stopJob", r);
             reply["project"] = json!(project);
             reply["jobId"] = json!(job_id);
@@ -3282,20 +3308,19 @@ fn handle_msg(
         "historyAdd" => {
             // Record a prompt the phone sent so it joins the shared history (and
             // shows up on the desktop too).
+            // `draft`, the one it was opened from, may be another computer's: off the
+            // read loop, before the history the phone asks for next.
             let text = str_field("text").unwrap_or_default();
             if !text.trim().is_empty() {
-                let input = crate::message_history::AddInput {
-                    text,
-                    project_name: str_field("project").unwrap_or_default(),
-                    terminal_id: str_field("id").unwrap_or_default(),
-                    terminal_label: str_field("label").unwrap_or_default(),
-                    images: Default::default(),
-                    original_project: String::new(),
-                };
-                let _ = crate::message_history::message_history_add(
-                    app.state::<crate::message_history::MessageHistoryState>(),
-                    input,
-                );
+                let input = history_input::of(&v, text, Default::default());
+                let app = app.clone();
+                crate::message_history_machines::in_order(move || {
+                    let _ = crate::message_history::message_history_add(
+                        app.clone(),
+                        app.state::<crate::message_history::MessageHistoryState>(),
+                        input,
+                    );
+                });
             }
         }
         "upload" => {
@@ -3520,13 +3545,12 @@ fn handle_msg(
         "toggleService" => {
             let name = str_field("name").unwrap_or_default();
             let service = str_field("service").unwrap_or_default();
-            let r = services::toggle_project_service(
-                app.clone(),
-                app.state::<services::ServiceState>(),
-                name,
-                service,
-            );
-            send(ws, result_reply("toggleService", r))?;
+            // Off the read loop: a start may free a port first and wait for it.
+            let (app, out) = (app.clone(), out.clone());
+            std::thread::spawn(move || {
+                let r = crate::portpolicy::toggle_service(&app, &name, &service);
+                let _ = out.try_send(result_reply("toggleService", r).to_string());
+            });
         }
         // Restart one service (stopping its process first) or stop it outright —
         // what a toggle can't say for a service whose process already ended.
@@ -3899,9 +3923,13 @@ fn handle_msg(
                         // git_status + git_changed_files double scan).
                         let (st, changed) = crate::git::git_status_and_files(&cwd);
                         let reply = if !st.is_git_repo {
-                            json!({ "t": "git", "project": project, "ok": true, "isRepo": false,
+                            let mut reply = json!({ "t": "git", "project": project, "ok": true, "isRepo": false,
                             "branch": "", "detached": false, "hasUpstream": false, "ahead": 0, "behind": 0,
-                            "defaultBranch": "", "ghCli": false, "files": [] })
+                            "defaultBranch": "", "ghCli": false, "files": [] });
+                            if st.unreadable {
+                                reply["unreadable"] = json!(true);
+                            }
+                            reply
                         } else {
                             // Enrich each ChangedFile with a `stamp` (a working-tree
                             // fingerprint) so the phone can skip refetching diffs of
@@ -4050,9 +4078,8 @@ fn handle_msg(
                 .and_then(|parts| config::project_root(&project).map(|(cwd, _)| (cwd, parts)));
             match root {
                 Ok((cwd, parts)) => {
-                    let r =
-                        crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks);
-                    send(ws, commit_reply(&project, r))?;
+                    let r = crate::git::commit_picked(&cwd, &message, &files, &parts, skip_hooks);
+                    send(ws, commit_reply(&project, &cwd, r))?;
                 }
                 Err(e) => send(
                     ws,
@@ -4136,8 +4163,7 @@ fn handle_msg(
                         // `Branch` serializes camelCase and omits `remote` when empty
                         // (serde skip_serializing_if), so a local branch carries no
                         // `remote` field at all.
-                        let branches =
-                            serde_json::to_value(&branches).unwrap_or_else(|_| json!([]));
+                        let branches = crate::worktree_start::listed(&cwd, &branches);
                         let current = crate::git::git_status(cwd).branch;
                         send(
                             ws,
@@ -4626,7 +4652,12 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "serviceLogsWatch" {
-                let stop = crate::remote_service_logs::start(project, pane_index, out.clone(), away.clone());
+                let stop = crate::remote_service_logs::start(
+                    project,
+                    pane_index,
+                    out.clone(),
+                    away.clone(),
+                );
                 watches.insert(
                     key,
                     RemoteWatch {
@@ -4712,7 +4743,8 @@ fn handle_msg(
         }
         // Save the composer's current text as an unsent draft (kept in shared
         // history, badged as a draft). `message` is the draft text; project/id/label/
-        // images are optional context.
+        // images are optional context, and `draft` the draft it was opened from,
+        // which is updated instead.
         "historySaveDraft" => {
             let text = str_field("message")
                 .or_else(|| {
@@ -4732,18 +4764,15 @@ fn handle_msg(
                             .collect()
                     })
                     .unwrap_or_default();
-                let input = crate::message_history::AddInput {
-                    text,
-                    project_name: str_field("project").unwrap_or_default(),
-                    terminal_id: str_field("id").unwrap_or_default(),
-                    terminal_label: str_field("label").unwrap_or_default(),
-                    images,
-                    original_project: String::new(),
-                };
-                let _ = crate::message_history::message_history_save_draft(
-                    app.state::<crate::message_history::MessageHistoryState>(),
-                    input,
-                );
+                let input = history_input::of(&v, text, images);
+                let app = app.clone();
+                crate::message_history_machines::in_order(move || {
+                    let _ = crate::message_history::message_history_save_draft(
+                        app.clone(),
+                        app.state::<crate::message_history::MessageHistoryState>(),
+                        input,
+                    );
+                });
             }
             send(ws, json!({ "t": "historySaveDraft", "ok": true }))?;
         }
@@ -4799,7 +4828,26 @@ fn handle_msg(
                     app.state::<crate::message_history::MessageHistoryState>(),
                     id,
                 );
-                let _ = out.try_send(result_reply("historyDelete", r).to_string());
+                let reply = match r {
+                    Ok(deleted) => json!({ "t": "historyDelete", "ok": true, "deleted": deleted }),
+                    Err(e) => json!({ "t": "historyDelete", "ok": false, "error": e }),
+                };
+                let _ = out.try_send(reply.to_string());
+            });
+        }
+        // Undo of a delete: `message` is what historyDelete answered as `deleted`.
+        "historyRestore" => {
+            let message = serde_json::from_value(v.get("message").cloned().unwrap_or_default());
+            let (app, out) = (app.clone(), out.clone());
+            crate::message_history_machines::in_order(move || {
+                let r = message.map_err(|e| e.to_string()).and_then(|message| {
+                    crate::message_history_undo::message_history_restore(
+                        app.clone(),
+                        app.state::<crate::message_history::MessageHistoryState>(),
+                        message,
+                    )
+                });
+                let _ = out.try_send(result_reply("historyRestore", r).to_string());
             });
         }
         "historyFolders" => {
@@ -5015,7 +5063,10 @@ fn handle_msg(
             let key = str_field("key").unwrap_or_default();
             let (app, out) = (app.clone(), out.clone());
             std::thread::spawn(move || {
-                let r = crate::config_edit::delete_service(&project, &key);
+                // Stopped while the config still has it: after that nothing can.
+                let state = app.state::<services::ServiceState>();
+                let r = services::close_service(&app, &state, &project, &key)
+                    .and_then(|()| crate::config_edit::delete_service(&project, &key));
                 let reply = match &r {
                     Ok(()) => {
                         let _ = app.emit("projects-changed", ());
@@ -5126,7 +5177,7 @@ fn handle_msg(
         }
         // Grouped rather than spelled out here: both families are worker-backed
         // shims over the desktop's own stores, and this match is long enough.
-        "memory" | "memorySession" | "memorySave" | "memoryDelete" => {
+        "memory" | "memorySession" | "memorySearch" | "memorySave" | "memoryDelete" => {
             crate::remote_memory::handle(out, t, &v)
         }
         "lpmCommands"
@@ -5143,7 +5194,9 @@ fn handle_msg(
         "mcpServers" | "mcpServer" | "mcpServerSave" | "mcpServerRemove" | "mcpServerEnabled" => {
             crate::remote_mcp_servers::handle(app, out, t, &v)
         }
-        "machines" | "machinePair" => crate::remote_machines::handle(app, out, t, &v),
+        "machines" | "machinePair" | "machineStep" => {
+            crate::remote_machines::handle(app, out, t, &v)
+        }
         "gitHistory" | "gitCommitFiles" | "gitCommitPatch" => {
             crate::remote_history::handle(out, t, &v)
         }
@@ -5183,9 +5236,7 @@ fn handle_msg(
             env_secrets::handle(out, t, &v)
         }
         "gitScanSecrets" | "gitFileParts" | "gitBranchFiles" | "gitBranchDiffs"
-        | "gitPrDiscussion" => {
-            review::handle(out, t, &v)
-        }
+        | "gitPrDiscussion" => review::handle(out, t, &v),
         "gitIssues" | "gitIssue" => issues::handle(out, t, &v),
         "mergedCopies" => merged_copies::handle(hub, app, out, &v),
         "startFromIssue" => issue_start::handle(hub, app, out, &v),
@@ -5194,8 +5245,11 @@ fn handle_msg(
         "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
             send(ws, todos::handle(hub, app, t, &v))?;
         }
-        "queued" | "queuePrompt" | "queuedSendNow" | "queuedRemove" => {
+        "queued" | "queuePrompt" | "queuedSendNow" | "queuedResume" | "queuedRemove" => {
             send(ws, queued::handle(hub, app, t, &v))?;
+        }
+        "continueWithModel" | "continueAtReset" => {
+            send(ws, limit_ways::handle(hub, app, t, &v))?;
         }
         "gitCheckLog" => check_log::handle(out, &v),
         "gitReviewThreads" | "gitReviewReply" | "gitReviewResolve" => {
@@ -5342,6 +5396,7 @@ fn list_projects_json(app: &AppHandle) -> Value {
         tabs::name_agent_tabs(p, |pane| terminal_label(app, pane));
         drop_label_svgs(p);
     }
+    unfinished_sync::mark(app, &mut projects);
     Value::Array(projects)
 }
 
@@ -5509,8 +5564,7 @@ pub(crate) fn persist_sidebar_layout(order: Vec<Value>, wrap: Value) -> Result<(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let project_order =
-        crate::projectorder::of_layout(&order, &groups, &config::project_order());
+    let project_order = crate::projectorder::of_layout(&order, &groups, &config::project_order());
     crate::commands_real::save_groups(wrap)?;
     config::merge_settings(json!({ "sidebarOrder": order, "projectOrder": project_order }))?;
     Ok(())
@@ -6307,7 +6361,10 @@ fn send_alert_pushes(
         })
         .collect();
     for dev in recipients {
-        for (job, _) in prepared.iter().filter(|(j, _)| dev.wants_in(project, &j.value)) {
+        for (job, _) in prepared
+            .iter()
+            .filter(|(j, _)| dev.wants_in(project, &j.value))
+        {
             hub.inner.withdrawals.alerted(project, &job.key, &dev.id);
         }
     }
@@ -6768,10 +6825,12 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     reminders::install(hub, app);
     todos::install(hub, app);
     queued::install(hub, app);
+    limit_ways::install(app);
     generate::install(hub, app);
     signin::install(hub, app);
     tab_share::install(hub, app);
     conflicts::install(hub, app);
+    unfinished_sync::install(hub, app);
     let h = hub.clone();
     app.listen("projects-changed", move |_| {
         broadcast(&h, json!({ "t": "projects-changed" }));
@@ -7099,7 +7158,12 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
     // Read before the hub's maps are locked: a stop's offer reads account files.
     let stops: HashMap<String, Value> = terms
         .iter()
-        .filter_map(|t| Some((t.id.clone(), json!(crate::claude_limit_stops::view(&t.id)?))))
+        .filter_map(|t| {
+            Some((
+                t.id.clone(),
+                limit_ways::limit_stop(app, hub, project, &t.id)?,
+            ))
+        })
         .collect();
     // Attach the desktop's tab label to each terminal (falling back to the id
     // when the frontend hasn't registered one, e.g. an unopened project).
@@ -7111,6 +7175,7 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
     let accounts = hub.inner.tab_accounts.lock().unwrap();
     let forks = hub.inner.tab_forks.lock().unwrap();
     let tab_keys = hub.inner.tab_keys.lock().unwrap();
+    let tab_actions = hub.inner.tab_actions.lock().unwrap();
     terms
         .iter()
         .map(|t| {
@@ -7143,6 +7208,9 @@ pub fn project_terminals(app: &AppHandle, hub: &RemoteHub, project: &str) -> Vec
                 }
                 if let Some(key) = tab_keys.get(&t.id) {
                     m.insert("tabKey".into(), json!(key));
+                }
+                if let Some(action) = tab_actions.get(&t.id) {
+                    m.insert("action".into(), json!(action));
                 }
                 if let Some(stop) = stops.get(&t.id) {
                     m.insert("limitStop".into(), stop.clone());
@@ -7261,6 +7329,7 @@ pub fn remote_set_terminal_labels(
         account_map,
         fork_map,
     ));
+    tabs::note_actions(&hub, &labels);
     crate::remote_agents::note_tabs(&labels);
     if project.is_empty() {
         return;
@@ -7482,6 +7551,36 @@ pub fn remote_respond_pair_request(hub: State<'_, RemoteHub>, request_id: String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hook_that_stopped_a_commit_reaches_the_phone_with_the_projects_folder() {
+        let failure = crate::githook::HookFailure {
+            hook: "pre-commit".into(),
+            summary: None,
+            output: "/dev/shop/a.ts".into(),
+            changed: vec![],
+        };
+        let reply = commit_reply(
+            "shop",
+            "/dev/shop",
+            Err(crate::githook::Stopped::Hook(failure)),
+        );
+        assert_eq!(reply["ok"], json!(false));
+        assert_eq!(
+            reply["hookFailure"],
+            json!({
+                "hook": "pre-commit",
+                "summary": null,
+                "output": "/dev/shop/a.ts",
+                "changed": [],
+                "root": "/dev/shop",
+            })
+        );
+        assert_eq!(
+            commit_reply("shop", "/dev/shop", Ok(())),
+            json!({ "t": "gitCommit", "project": "shop", "ok": true })
+        );
+    }
 
     #[test]
     fn a_folder_is_the_one_with_the_id_when_two_share_a_name() {
@@ -7754,7 +7853,10 @@ mod tests {
         c.send(Message::text(frame.to_string())).unwrap();
         let reply = c.read().expect("no reply frame");
         let first = server.join().unwrap();
-        (first, serde_json::from_str(reply.to_text().unwrap()).unwrap())
+        (
+            first,
+            serde_json::from_str(reply.to_text().unwrap()).unwrap(),
+        )
     }
 
     // Answering from a notification opens a connection while the app is away: were
@@ -8887,7 +8989,6 @@ mod tests {
             alert_ids,
             vec!["opted".to_string(), "automation".to_string()]
         );
-
     }
 
     #[test]
@@ -9403,7 +9504,10 @@ mod tests {
         ))
         .unwrap();
         assert!(v.get("waiting").is_none(), "a phone that shows no count");
-        assert_eq!((&done["waiting"], &done["waitingAt"]), (&json!(2), &json!(5)));
+        assert_eq!(
+            (&done["waiting"], &done["waitingAt"]),
+            (&json!(2), &json!(5))
+        );
         assert_eq!(done["summary"], "Ship it?");
         assert_eq!(done["changes"]["added"], 9);
         assert_eq!(

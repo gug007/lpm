@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Terminal } from "lucide-react";
 import { HeaderTab } from "./HeaderTab";
-import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -19,36 +20,28 @@ afterEach(() => {
   container.remove();
 });
 
-const NOW = Date.now();
-const working: PaneAgentStatus = { state: "working", since: NOW - 240_000 };
-const paused: PaneAgentStatus = { ...working, pause: { since: NOW - 60_000, shells: ["Run the test suite"], key: "claude_code_a" } };
-
-function render(agentStatus: PaneAgentStatus, flags: { waiting?: boolean } = {}) {
+const show = (props: Partial<React.ComponentProps<typeof HeaderTab>>) =>
   act(() =>
-    root.render(
-      <HeaderTab label="Permissions" active onClick={() => {}} shimmer agentStatus={agentStatus} {...flags} />,
-    ),
+    root.render(<HeaderTab label="Server" icon={<Terminal data-icon />} active={false} onClick={vi.fn()} onClose={vi.fn()} {...props} />),
   );
-  return container.querySelector("button")!;
-}
+const pin = () => container.querySelector('[aria-label="Pinned (right-click to unpin)"]');
 
-describe("HeaderTab", () => {
-  it("shimmers while its agent works", () => {
-    const tab = render(working);
-    expect(tab.querySelector(".sidebar-shimmer")).not.toBeNull();
-    expect(tab.querySelector("[data-agent-shells]")).toBeNull();
-  });
+it("shows a pin after a pinned tab's name, and keeps its own icon on hover", () => {
+  show({ pinned: true });
+  const name = [...container.querySelectorAll("span")].find((s) => s.textContent === "Server")!;
+  expect(name.compareDocumentPosition(pin()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(container.innerHTML).not.toContain("group-hover:hidden");
+});
 
-  it("holds still and names the shells while its agent is paused", () => {
-    const tab = render(paused);
-    expect(tab.querySelector(".sidebar-shimmer")).toBeNull();
-    expect(tab.textContent).toBe("Permissions1 shell");
-    expect(tab.querySelector("[data-agent-shells]")?.querySelector("svg")).toBeNull();
-  });
+it("swaps the icon for a close button on any other tab", () => {
+  show({});
+  expect(pin()).toBeNull();
+  expect(container.innerHTML).toContain("group-hover:hidden");
+});
 
-  it("lets a question on the tab speak over the pause", () => {
-    const tab = render(paused, { waiting: true });
-    expect(tab.querySelector(".sidebar-waiting")).not.toBeNull();
-    expect(tab.querySelector("[data-agent-shells]")).toBeNull();
-  });
+it("colors a tab's state for the terminal it sits on, not for the app theme", () => {
+  show({ waiting: true });
+  expect(container.querySelector("button")!.classList.contains("terminal-accents")).toBe(true);
+  show({ done: true });
+  expect(container.innerHTML).toContain("--accent-blue-text");
 });

@@ -21,6 +21,8 @@ extension DemoWorld {
         var env: [(String, McpValue)] = []
         var headers: [(String, McpValue)] = []
         var agents = ["claude", "codex"]
+        /// Every Claude Code account has it, as a save leaves it.
+        var everyAccount = true
         /// Codex's own `enabled`, which covers every project.
         var codexOn = true
         var version = 1
@@ -29,7 +31,7 @@ extension DemoWorld {
     static let mcpGlobalSeed = [
         McpServer(name: "context7", group: "global", command: "npx", args: ["-y", "@upstash/context7-mcp"]),
         McpServer(name: "figma", group: "global", transport: "http", url: "https://mcp.figma.com/mcp",
-                  headers: [("Authorization", McpValue(text: "Bearer ${FIGMA_TOKEN}"))]),
+                  headers: [("Authorization", McpValue(text: "Bearer ${FIGMA_TOKEN}"))], everyAccount: false),
         McpServer(name: "playwright", group: "global", command: "npx", args: ["@playwright/mcp@latest"],
                   agents: ["codex"]),
     ]
@@ -144,6 +146,9 @@ extension DemoServer {
         let literal = (s.env + s.headers).first { k, v in
             v.literal && k.range(of: Self.secretKey, options: [.regularExpression, .caseInsensitive]) != nil
         }
+        let problem = !s.everyAccount
+            ? ["kind": "accounts", "text": "Only in some of your Claude Code accounts. Save it to add it to all of them."]
+            : literal.map { ["kind": "secret", "text": "\($0.0) is written in the file as plain text."] }
         return [
             "key": "\(s.group):\(s.name)", "name": s.name, "group": s.group, "transport": s.transport,
             "detail": s.transport == "stdio" ? ([s.command] + s.args).joined(separator: " ") : s.url,
@@ -156,8 +161,7 @@ extension DemoServer {
                  "scope": mcpScope(s)]
             },
             "sources": mcpSources(p, s),
-            "problem": literal.map { ["kind": "secret", "text": "\($0.0) is written in the file as plain text."] }
-                ?? NSNull(),
+            "problem": problem ?? NSNull(),
             "editable": true,
         ]
     }

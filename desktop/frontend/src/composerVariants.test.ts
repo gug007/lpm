@@ -101,7 +101,7 @@ describe("rewriteWithAction on a titled value", () => {
   const run = async (count: number, titled: boolean) => {
     const onText = vi.fn();
     const onVariants = vi.fn();
-    await rewriteWithAction({ gen, projectName: null, cwd: ".", ai, action, value, count, onText, onVariants, titled });
+    await rewriteWithAction({ gen, projectName: null, cwd: ".", ai, action, value, count, onText, onVariants, titled, again: vi.fn() });
     return { onText, onVariants };
   };
 

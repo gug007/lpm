@@ -62,6 +62,8 @@ class CodexAccountMenuViewModelTest {
         )
         assertEquals("5h 19% · 7d 96%", state.usage["default"])
         assertEquals("5h 8% · 7d 23%", state.usage["team"])
+        assertEquals("96% of weekly limit, resets in 2d 10h", state.limits["default"]?.text)
+        assertNull(state.limits["team"])
     }
 
     @Test

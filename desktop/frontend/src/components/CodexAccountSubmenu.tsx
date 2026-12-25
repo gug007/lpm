@@ -1,3 +1,4 @@
+import { useAgentLimits } from "../hooks/useAgentLimits";
 import { useCodexAccountsOf } from "../hooks/useCodexAccountsOf";
 import { peerSlugOf } from "../peer/markers";
 import { codexAccountLabel } from "../store/codexAccounts";
@@ -33,6 +34,8 @@ export function CodexAccountSubmenu({
   onClose,
 }: CodexAccountSubmenuProps) {
   const machine = useCodexAccountsOf(projectName);
+  // Read before the submenu opens, so its rows are complete when it does.
+  useAgentLimits(peerSlugOf(projectName));
   if (!machine || machine.accounts.length === 0) return null;
 
   const then = (fn: () => void) => () => {

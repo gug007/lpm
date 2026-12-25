@@ -6,6 +6,7 @@ import {
   MessageHistoryDeleteFolder,
   MessageHistoryFolders,
   MessageHistoryQuery,
+  MessageHistoryRestore,
   MessageHistorySaveDraft,
   MessageHistorySetFolder,
   MessageHistoryToggleFavorite,
@@ -36,6 +37,25 @@ export interface HistoryMessage {
   // for this computer's own messages.
   machine?: string;
   machineName?: string;
+}
+
+// A message as it was when it was deleted or written over, for restoreMessage to
+// put back in its place.
+export interface KeptMessage extends HistoryMessage {
+  originalProject: string;
+}
+
+// A prompt as it's sent or saved. `draftId` is the draft it was opened from,
+// which becomes this message rather than staying beside it.
+export type HistoryEntry = Pick<
+  HistoryMessage,
+  "text" | "projectName" | "terminalId" | "terminalLabel" | "images"
+> & { draftId?: string };
+
+// `before` is the draft it was written over, if it was opened from one.
+export interface SavedDraftRow {
+  id: string;
+  before: KeptMessage | null;
 }
 
 export interface Folder {
@@ -130,12 +150,7 @@ function invalidateFolders(): void {
   void queryClient.invalidateQueries({ queryKey: [FOLDERS_KEY] });
 }
 
-export function recordMessage(
-  entry: Pick<
-    HistoryMessage,
-    "text" | "projectName" | "terminalId" | "terminalLabel" | "images"
-  >,
-): void {
+export function recordMessage(entry: HistoryEntry): void {
   const text = entry.text.trimEnd();
   if (!text.trim()) return;
   // The backend assigns id + timestamp (single source of truth for ordering).
@@ -146,6 +161,7 @@ export function recordMessage(
     terminalId: entry.terminalId,
     terminalLabel: entry.terminalLabel,
     images: entry.images,
+    draftId: entry.draftId,
   })
     .then(invalidateHistory)
     .catch(() => {});
@@ -153,41 +169,49 @@ export function recordMessage(
 
 // Persist the composer's current prompt as an unsent draft. Same shape as a
 // send, but flagged as a draft so it can be reopened later; unlike a send it's
-// never de-duped. Resolves with the draft's id once stored (rejecting on a
-// backend failure) so the caller can keep the prompt in the field until the
-// write actually lands. Empty when there was nothing to store.
-export async function saveDraft(
-  entry: Pick<
-    HistoryMessage,
-    "text" | "projectName" | "terminalId" | "terminalLabel" | "images"
-  >,
-): Promise<string> {
+// never de-duped. Resolves once stored (rejecting on a backend failure) so the
+// caller can keep the prompt in the field until the write actually lands. The
+// id is empty when there was nothing to store.
+export async function saveDraft(entry: HistoryEntry): Promise<SavedDraftRow> {
   const text = entry.text.trimEnd();
-  if (!text.trim()) return "";
-  const id = await MessageHistorySaveDraft({
+  if (!text.trim()) return { id: "", before: null };
+  const saved = (await MessageHistorySaveDraft({
     text,
     projectName: entry.projectName,
     originalProject: originalOf(entry.projectName),
     terminalId: entry.terminalId,
     terminalLabel: entry.terminalLabel,
     images: entry.images,
-  });
+    draftId: entry.draftId,
+  })) as SavedDraftRow | null;
   invalidateHistory();
-  return typeof id === "string" ? id : "";
+  return { id: saved?.id ?? "", before: saved?.before ?? null };
 }
 
 export function toggleFavorite(id: string): void {
   void MessageHistoryToggleFavorite(id).then(invalidateHistory).catch(() => {});
 }
 
-// Permanently removes a single message (regardless of favorite/folder).
-export function deleteMessage(id: string): void {
-  void MessageHistoryDelete(id)
-    .then(() => {
-      invalidateHistory();
-      invalidateFolders();
-    })
-    .catch(() => {});
+// Takes a single message out of history (regardless of favorite/folder).
+// Resolves with what restoreMessage puts back, null from a paired computer
+// whose lpm is too old to hand it over.
+export async function deleteMessage(id: string): Promise<KeptMessage | null> {
+  const kept = (await MessageHistoryDelete(id)) as KeptMessage | null;
+  invalidateHistory();
+  invalidateFolders();
+  return kept ?? null;
+}
+
+export async function restoreMessage(message: KeptMessage): Promise<void> {
+  await MessageHistoryRestore(message);
+  invalidateHistory();
+  invalidateFolders();
+}
+
+// Undoes saveDraft: the draft it was written over comes back.
+export async function unsaveDraft({ id, before }: SavedDraftRow): Promise<void> {
+  if (before) await restoreMessage(before);
+  if (id && id !== before?.id) await deleteMessage(id);
 }
 
 export function clearHistory(filter: HistoryFilter): void {

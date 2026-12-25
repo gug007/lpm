@@ -11,6 +11,7 @@ import { DictationStrip } from "./DictationStrip";
 export function DictationRecorder() {
   const phase = useDictationStore((s) => s.phase);
   const target = useDictationStore((s) => s.target);
+  const asking = useDictationStore((s) => s.discardAsked !== null);
   const { stop } = useDictationStore.getState();
 
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -25,7 +26,7 @@ export function DictationRecorder() {
     <div ref={wrapRef} data-stays-open className="pointer-events-none fixed left-0 top-0 z-[95]">
       <div
         onMouseDown={keepFocus}
-        className="dictation-capsule dictation-tone-app pointer-events-auto flex h-9 w-[300px] max-w-[calc(100vw-16px)] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] px-1 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45),0_2px_6px_-2px_rgba(0,0,0,0.12)]"
+        className={`dictation-capsule dictation-tone-app pointer-events-auto flex h-9 ${asking ? "w-[416px]" : "w-[300px]"} max-w-[calc(100vw-16px)] items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] px-1 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45),0_2px_6px_-2px_rgba(0,0,0,0.12)]`}
       >
         <DictationStrip />
         {phase !== "error" && (

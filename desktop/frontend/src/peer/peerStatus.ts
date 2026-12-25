@@ -1,12 +1,16 @@
 import { MACHINE } from "../machineWords";
 import { type DialFailure, dialFailure } from "./dialFailure";
-import type { PeerClient } from "./usePeerState";
+import { peerNoun } from "./platform";
+import { shortStatus } from "./shortStatus";
+import type { PeerClient, SshIdentity } from "./usePeerState";
 
 export type StatusTone = "live" | "pending" | "error" | "off";
 
 export interface PeerStatus {
   tone: StatusTone;
   text: string;
+  // The same in a few words, for a line that can't hold the whole sentence.
+  short: string;
   // The original message behind a rewritten one, for the row's tooltip. Empty
   // when the text already is the whole story.
   detail: string;
@@ -16,6 +20,9 @@ export interface PeerStatus {
   // It may only be asleep, and lpm can wake it: not tried yet, being woken now,
   // or a minute of it got no answer.
   wake?: "offer" | "waking" | "failed";
+  // SSH refuses the server over its identity: someone may be in between, so what
+  // to check comes before any retry.
+  identity?: SshIdentity;
 }
 
 const TONE_COLORS: Record<StatusTone, string> = {
@@ -61,8 +68,16 @@ export function humanizeError(raw: string): string {
 // sends the user to look at the wrong machine — so only speak about the tunnel
 // while it is actually the thing that's wrong.
 export function peerStatus(peer: PeerClient): PeerStatus {
-  if (!peer.enabled) return { tone: "off", text: "Off", detail: "" };
+  const { short, ...status } = longStatus(peer);
+  return { ...status, short: short ?? shortStatus(status.text) };
+}
+
+type LongStatus = Omit<PeerStatus, "short"> & { short?: string };
+
+function longStatus(peer: PeerClient): LongStatus {
+  if (!peer.enabled) return { tone: "off", text: "Paused · its projects don't show here", short: "Paused", detail: "" };
   if (peer.connected) return connectedStatus(peer);
+  if (peer.sshIdentity) return refusedIdentity(peer, peer.sshIdentity);
   if (peer.waking) return { tone: "pending", text: "Waking it…", detail: "", wake: "waking" };
   if (peer.wakeFailed) {
     const detail = `It didn't answer within a minute. ${wakeHint(peer.platform)}`;
@@ -70,6 +85,14 @@ export function peerStatus(peer: PeerClient): PeerStatus {
   }
   const status = awayStatus(peer);
   return canBeAsleep(peer) ? { ...status, wake: "offer" } : status;
+}
+
+function refusedIdentity(peer: PeerClient, identity: SshIdentity): LongStatus {
+  const [text, short] =
+    identity.kind === "changed"
+      ? [`Not connected: this ${peerNoun(peer)}'s identity changed`, "Identity changed"]
+      : [`Not connected: check this ${peerNoun(peer)}'s identity first`, "Check its identity"];
+  return { tone: "error", text, short, detail: peer.lastError ?? "", identity };
 }
 
 // Whether it going quiet looks like sleep: something that answers, if only to
@@ -85,14 +108,14 @@ function wakeHint(platform?: string): string {
     : "It may be shut down or running on battery, or its network card may not be set to wake it.";
 }
 
-function awayStatus(peer: PeerClient): PeerStatus {
+function awayStatus(peer: PeerClient): LongStatus {
   if (peer.sshHost) {
     if (peer.tunnel === "connecting")
-      return { tone: "pending", text: `Connecting over SSH to ${peer.sshHost}…`, detail: "" };
+      return { tone: "pending", text: `Connecting over SSH to ${peer.sshHost}…`, short: "Connecting…", detail: "" };
     if (peer.tunnel !== "up")
       return peer.lastError
         ? { tone: "error", text: humanizeError(peer.lastError), detail: peer.lastError }
-        : { tone: "error", text: `No SSH connection to ${peer.sshHost}`, detail: "" };
+        : { tone: "error", text: `No SSH connection to ${peer.sshHost}`, short: "No SSH connection", detail: "" };
   }
   if (peer.lastError)
     return { tone: "error", text: humanizeError(peer.lastError), detail: peer.lastError };
@@ -104,7 +127,7 @@ export function rttText(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
 }
 
-function connectedStatus(peer: PeerClient): PeerStatus {
+function connectedStatus(peer: PeerClient): LongStatus {
   const link = peer.link;
   if (link?.health === "silent")
     return {
@@ -115,19 +138,21 @@ function connectedStatus(peer: PeerClient): PeerStatus {
       ...(peer.canWake && { wake: "offer" as const }),
     };
   if (link?.health === "slow" && link.rttMs)
-    return { tone: "pending", text: `Slow · ${rttText(link.rttMs)} round trip`, detail: "" };
+    return { tone: "pending", text: `Slow · ${rttText(link.rttMs)} round trip`, short: "Slow", detail: "" };
   const base = peer.overTailscale ? "Connected over Tailscale" : "Connected";
   return { tone: "live", text: link?.rttMs ? `${base} · ${rttText(link.rttMs)}` : base, detail: "" };
 }
 
-// What brings a paired machine that isn't answering back: turning it on here,
-// pairing again once it stopped accepting this one, or a reconnect.
-export type PeerFix = "turnOn" | "pairAgain" | "reconnect";
+// What brings a paired machine that isn't answering back: resuming it here,
+// pairing again once it stopped accepting this one, checking a changed identity
+// where the warning about it is, or a reconnect.
+export type PeerFix = "turnOn" | "pairAgain" | "checkIdentity" | "reconnect";
 
 const REVOKED = /unauthorized|auth failed|401/i;
 
 export function peerFix(status: PeerStatus | null): PeerFix {
   if (status?.tone === "off") return "turnOn";
+  if (status?.identity) return "checkIdentity";
   if (status?.tone === "error" && REVOKED.test(status.detail)) return "pairAgain";
   return "reconnect";
 }
@@ -140,14 +165,15 @@ export function canReconnect(status: PeerStatus): boolean {
 }
 
 // What to say about a paired machine that isn't answering, wherever its things
-// are missing from, and the one thing that brings it back. Turned off here, or
-// no longer accepting this one, no retry fixes, so the copy says what will.
+// are missing from, and the one thing that brings it back. Paused here, no
+// longer accepting this one, or no longer the machine this one knew: no retry
+// fixes those, so the copy says what will.
 export function peerDownCopy(alias: string, status: PeerStatus | null): { title: string; detail: string; fix: PeerFix } {
   const fix = peerFix(status);
   if (fix === "turnOn") {
     return {
-      title: `${alias} is turned off on ${MACHINE.thisMachine}`,
-      detail: "Turn it on to bring its projects back.",
+      title: `${alias} is paused on ${MACHINE.thisMachine}`,
+      detail: "Resume it to bring its projects back.",
       fix,
     };
   }
@@ -157,6 +183,19 @@ export function peerDownCopy(alias: string, status: PeerStatus | null): { title:
       detail: "Its access was removed there. Pair again to bring its projects back.",
       fix,
     };
+  }
+  if (fix === "checkIdentity") {
+    return status?.identity?.kind === "changed"
+      ? {
+          title: `${alias}'s identity changed`,
+          detail: "Someone may be intercepting the connection. Its connection settings say what to check first.",
+          fix,
+        }
+      : {
+          title: `Check ${alias}'s identity`,
+          detail: `${MACHINE.ThisMachine} has none saved for it. Its connection settings show the one it answers with.`,
+          fix,
+        };
   }
   return { title: `${alias} disconnected`, detail: downDetail(status), fix };
 }

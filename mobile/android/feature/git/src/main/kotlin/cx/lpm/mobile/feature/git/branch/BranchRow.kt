@@ -34,19 +34,20 @@ import java.time.Instant
  * while it's being checked out). The current branch, or any while one is being
  * checked out or the list is refreshing, can't be picked, and is dimmed like a
  * disabled button: until the refresh lands the checkmark can be on the branch it
- * was the last time the sheet opened.
+ * was the last time the sheet opened. A list to start a worktree from keeps every branch
+ * [enabled].
  */
 @Composable
 internal fun BranchRow(
     branch: GitBranch,
     current: Boolean,
-    checkingOut: String?,
-    loading: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    checkingOut: String? = null,
+    loading: Boolean = false,
+    enabled: Boolean = !current && checkingOut == null && !loading
 ) {
     val colors = LpmTheme.colors
-    val enabled = !current && checkingOut == null && !loading
     val dim = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)
     val subtitle = remember(branch.committerDate) {
         branchSubtitle(branch.committerDate, Instant.now())

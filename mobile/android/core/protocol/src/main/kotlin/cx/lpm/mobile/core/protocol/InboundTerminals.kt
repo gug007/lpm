@@ -75,6 +75,17 @@ internal val terminalParsers = parsers {
             )
         }
     }
+    for (t in listOf("continueWithModel", "continueAtReset")) {
+        put(t) { o ->
+            if (o.bool("ok") ?: true) {
+                null
+            } else {
+                Inbound.LimitWayFailed(
+                    o.string("error") ?: "Couldn't reach the lpm app on your Mac."
+                )
+            }
+        }
+    }
     put("openTab") { o -> Inbound.OpenTab(o.str("project"), o.str("id")) }
     put("agentOptions") { o -> Inbound.AgentOptions(o.list("agents", AgentOption::parse)) }
     put("agentSessions") { o -> Inbound.AgentSessions(AgentSessionsPage.parse(o)) }

@@ -25,6 +25,8 @@ interface ActionPickerProps {
   // Where split buttons remember their last-used child — the project whose
   // header shows them.
   scope?: string;
+  // The id of a note beside it saying what's wrong with the pick.
+  problemId?: string;
 }
 
 const GAP = 6;
@@ -37,7 +39,7 @@ function runnablePrimary(menu: ActionInfo, scope: string): ActionInfo | null {
   return child && isRunnableAction(child) ? child : null;
 }
 
-export function ActionPicker({ actions, value, onChange, scope = "global" }: ActionPickerProps) {
+export function ActionPicker({ actions, value, onChange, scope = "global", problemId }: ActionPickerProps) {
   const [open, setOpen] = useState(false);
   // The chain of parents drilled into; the last one's children are shown.
   const [stack, setStack] = useState<ActionInfo[]>([]);
@@ -123,10 +125,14 @@ export function ActionPicker({ actions, value, onChange, scope = "global" }: Act
         ref={triggerRef}
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
+        aria-expanded={open}
+        aria-describedby={problemId}
         className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-[var(--bg-secondary)] px-3 py-2.5 text-left text-sm transition-colors ${
           open
             ? "border-[var(--accent-cyan)]"
-            : "border-[var(--border)] hover:bg-[var(--bg-hover)]"
+            : problemId
+              ? "border-[var(--accent-amber)]/50 hover:bg-[var(--bg-hover)]"
+              : "border-[var(--border)] hover:bg-[var(--bg-hover)]"
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">

@@ -53,6 +53,7 @@ import {
 } from "./terminal/terminalFind";
 import { notePastesMarked } from "../agentStarting";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
+import { showImageSaveError } from "./terminal/imageSaveError";
 import { screenText } from "./terminal/screenText";
 import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
@@ -61,7 +62,6 @@ import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { holdMouseModesWhileDragging } from "./terminal/holdMouseModesWhileDragging";
 import { registerFileDropHandler } from "../fileDrop";
 import { useTerminalFont } from "../hooks/useTerminalFont";
-import { logDiagnostic } from "../diagnostics";
 import { isPeerName, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFiles } from "../peer/uploadFiles";
 import { reclaimPeerSession } from "../peer/retainedSessions";
@@ -455,14 +455,7 @@ function saveImageBlob(terminalId: string, blob: Blob, mimeType: string) {
         // A bare Windows path loses its backslashes to the shell's escaping.
         SaveClipboardImage(b64, mimeType)
           .then((filePath) => pasteToTerminal(terminalId, isWindows ? formatPastedPaths([filePath]) : filePath))
-          .catch((err) =>
-            logDiagnostic(
-              "warn",
-              "clipboard.image_save_failed",
-              "Clipboard image could not be saved",
-              err,
-            ),
-          );
+          .catch((err) => showImageSaveError(err));
       }
     });
   };

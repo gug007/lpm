@@ -181,6 +181,24 @@ class SignInStoreTest {
     }
 
     @Test
+    fun `a swiped request shows again when the site refuses a code`() = runTest {
+        val t = signInSession()
+        val socket = t.ready()
+        val code = withLogin("s11", "ask", "code")
+        socket.receive("""{"t":"signinRequests","requests":[$code]}""")
+        t.settle()
+        t.signin.setAside(t.signin.state.value.shown!!)
+        socket.receive("""{"t":"signinRequests","requests":[$code]}""")
+        t.settle()
+        assertNull(t.signin.state.value.shown)
+
+        val refused = code.replace(""""stage"""", """"refusedCodes":1,"stage"""")
+        socket.receive("""{"t":"signinRequests","requests":[$refused]}""")
+        t.settle()
+        assertEquals("s11", t.signin.state.value.shown?.id)
+    }
+
+    @Test
     fun `a swiped request shows again when the site waits for approval`() = runTest {
         val t = signInSession()
         val socket = t.ready()

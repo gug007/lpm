@@ -86,24 +86,11 @@ fn port(target: &SshTarget, raw: &str) -> u16 {
     }
 }
 
-/// The name ssh saved a changed server under, by its own account: for another port or
-/// an SSH config entry that isn't the name typed here. Only a plain address is taken,
-/// as the person is asked to put it in a command.
-fn saved_name(target: &SshTarget, raw: &str) -> String {
-    let name = raw
-        .split("Host key for ")
-        .skip(1)
-        .find_map(|rest| rest.split_once(" has changed"))
-        .map(|(name, _)| name)
-        .filter(|name| {
-            name.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "[]:.-_%".contains(c))
-        })
-        .unwrap_or_else(|| host(target));
-    if name.contains('[') {
-        crate::config::shell_quote(name)
-    } else {
-        name.to_string()
+/// How the entry this computer saved for a changed server is removed.
+fn forget_words(target: &SshTarget, raw: &str) -> String {
+    match crate::peersshidentity::forget_command(target, raw) {
+        Some(command) => format!("remove the old entry with `{command}`"),
+        None => "remove its old entry from ~/.ssh/known_hosts".to_string(),
     }
 }
 
@@ -114,10 +101,9 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
     match failure {
         SshFailure::ChangedHost => format!(
             "{host} doesn't match the identity this computer saved for it. If the server was \
-             reinstalled, or its address now belongs to another machine, remove the old entry \
-             with `ssh-keygen -R {}` and connect again. If neither is true, don't connect: \
-             someone may be intercepting the connection.",
-            saved_name(target, raw)
+             reinstalled, or its address now belongs to another machine, {} and connect again. \
+             If neither is true, don't connect: someone may be intercepting the connection.",
+            forget_words(target, raw)
         ),
         SshFailure::Refused { password: false } => format!(
             "{host} only accepts SSH keys, and it didn't accept any from this computer. Add your \
@@ -147,12 +133,17 @@ pub fn plain_words(target: &SshTarget, failure: &SshFailure, raw: &str) -> Strin
 /// sentence the setup has for that failure, or ssh's own last line that says
 /// something. `None` when ssh said nothing.
 pub fn tunnel_words(target: &SshTarget, stderr: &str) -> Option<String> {
+    let failure = classify(stderr);
+    // Which entry to remove is in a line above the last one.
+    if failure == SshFailure::ChangedHost {
+        return Some(plain_words(target, &failure, stderr));
+    }
     let said = stderr.lines().rev().map(str::trim).find(|line| {
         !line.is_empty()
             && !line.starts_with('@')
             && !line.starts_with("Warning: Permanently added")
     })?;
-    Some(plain_words(target, &classify(stderr), said))
+    Some(plain_words(target, &failure, said))
 }
 
 /// A password went in through the askpass helper and the server still said no,

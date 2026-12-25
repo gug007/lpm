@@ -1,4 +1,5 @@
 import { MACHINE } from "../machineWords";
+import type { HostZone } from "../hostZone";
 import { machineEntries } from "./machineEntries";
 import { peerAlias, type PeerStateShape } from "./usePeerState";
 
@@ -10,6 +11,8 @@ export interface MachineChoice {
   label: string;
   slug?: string;
   connected: boolean;
+  // The clock an automation there runs by; absent until it has said.
+  timeZone?: HostZone;
 }
 
 // This computer first, then each paired one once, whichever way round they
@@ -24,6 +27,7 @@ export function machineChoices(state: PeerStateShape): MachineChoice[] {
       label: peer ? peerAlias(state.peers, peer.slug) : device?.name || MACHINE.AnotherMachine,
       slug: peer?.slug,
       connected: peer?.connected ?? false,
+      timeZone: peer?.timeZone ?? undefined,
     });
   }
   others.sort((a, b) => a.label.localeCompare(b.label));

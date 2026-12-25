@@ -45,6 +45,7 @@ export function InputComposerMemory({ project, agent, state, editorRef, onInsert
   return (
     <>
       <ComposerMemoryButton
+        projectName={project}
         sessions={state.items}
         infoById={state.byId}
         onOpen={state.reload}

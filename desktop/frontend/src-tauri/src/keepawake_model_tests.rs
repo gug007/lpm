@@ -237,6 +237,43 @@ fn extending_the_countdown_keeps_waiting_for_agents() {
 }
 
 #[test]
+fn holding_until_a_time_adds_to_the_mode_that_is_on() {
+    let mut off = Session::default();
+    off.hold_until(30 * MIN);
+    assert_eq!(off.ends_at(), Some(30 * MIN));
+    off.hold_until(20 * MIN);
+    assert_eq!(off.ends_at(), Some(30 * MIN), "a later end stands");
+    off.hold_until(40 * MIN);
+    off.expire(40 * MIN);
+    assert_eq!(off.saved.mode, Mode::Off);
+
+    let mut always = Session::default();
+    always.set_mode(Mode::Always);
+    always.hold_until(30 * MIN);
+    assert_eq!(always.saved.mode, Mode::Always);
+}
+
+#[test]
+fn holding_until_a_time_goes_back_to_following_agents() {
+    let mut s = agents_mode();
+    s.hold_until(30 * MIN);
+    assert_eq!(s.saved.mode, Mode::Until { at: 30 * MIN });
+    assert_eq!(s.lets_go_at(), Some(30 * MIN));
+    s.set_agents(1, 29 * MIN);
+    assert_eq!(s.lets_go_at(), None, "the agent keeps it awake");
+    let mut back =
+        Session::new(serde_json::from_str(&serde_json::to_string(&s.saved).unwrap()).unwrap());
+    back.set_agents(1, 29 * MIN);
+    back.expire(30 * MIN);
+    assert_eq!(back.saved.mode, Mode::Agents);
+    assert!(back.active(30 * MIN));
+
+    s.set_mode(Mode::Until { at: 50 * MIN });
+    s.expire(50 * MIN);
+    assert_eq!(s.saved.mode, Mode::Off, "a time picked by hand just ends");
+}
+
+#[test]
 fn only_a_countdown_can_be_extended() {
     let mut working = agents_mode();
     working.set_agents(1, 0);

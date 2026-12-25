@@ -72,7 +72,7 @@ internal fun McpServersContent(
                 icon = painterResource(DesignR.drawable.ic_warning),
                 actions = {
                     CapsuleButton(
-                        text = stringResource(R.string.try_again),
+                        text = stringResource(R.string.commands_try_again),
                         onClick = actions.retry,
                         prominent = true,
                         textStyle = LpmTheme.typography.headline

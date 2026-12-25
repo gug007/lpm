@@ -13,6 +13,8 @@ export interface AgentStatus {
 export interface AgentHost {
   write: (data: string) => void;
   status: (status: AgentStatus | null) => void;
+  // A turn at work was cut short by a key.
+  stopped?: () => void;
   // Back to the shell prompt, as when the CLI exits.
   exit: () => void;
   cols: () => number;

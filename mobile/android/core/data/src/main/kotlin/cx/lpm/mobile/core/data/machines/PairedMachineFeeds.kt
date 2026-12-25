@@ -9,12 +9,15 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.session.MacWake
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.RemoteMachine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -33,18 +36,28 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** A saved machine's projects as last listed, and how its link is doing. */
-data class MachineFeed(val projects: List<Project>? = null, val state: State = State.Connecting) {
+data class MachineFeed(
+    val projects: List<Project>? = null,
+    val state: State = State.Connecting,
+    /** Didn't answer the last time it was tried, and hasn't since. */
+    val away: Boolean = false,
+    /** Why, as the link put it. */
+    val failure: String? = null
+) {
     enum class State { Connecting, Ready, Offline }
+
+    fun answered(): MachineFeed = copy(away = false, failure = null)
 }
 
-/** What a saved machine's section says under its name while it isn't answering. */
-enum class MachineFeedNote { Connecting, NotAnswering }
+/** What a saved machine's section says under its name until it has listed its projects. */
+enum class MachineFeedNote { Connecting }
 
 /**
  * The machines ticked in the title menu and the ones cleared there; [showedAll] is
@@ -58,8 +71,8 @@ data class MachineChoices(
     /**
      * Whether the list shows a saved machine: the live Mac always, then what the menu
      * ticked or cleared. One never touched there shows as it did before there was a
-     * choice: the machines connected to the live Mac ([own]), and the rest where Show
-     * All Machines was on.
+     * choice: the machines the live Mac lists ([own]), and the rest where Show All
+     * Machines was on.
      */
     fun shows(mac: MacRecord, s: SessionState, own: List<MachineSection>): Boolean = when {
         mac.localId == s.activeMacId || mac.localId in ticked -> true
@@ -95,6 +108,7 @@ class PairedMachineFeeds @Inject constructor(
 ) {
     private val env = FeedLinkEnvironment(scope, clients, prober, credentials, device.name)
     private val importer: MachineImporter = session.store()
+    private val away = importer.away
     private val links = mutableMapOf<String, MachineFeedLink>()
     private val mutableFeeds = MutableStateFlow<Map<String, MachineFeed>>(emptyMap())
     private val listsUp = MutableStateFlow(0)
@@ -124,8 +138,14 @@ class PairedMachineFeeds @Inject constructor(
 
     /** Every machine section the list shows: the live Mac's own, then the others saved here. */
     val listedSections: Flow<List<MachineSection>> =
-        combine(importer.sections, session.state, choices, feeds) { own, s, choices, feeds ->
-            shownSections(s, own, choices) + pairedSections(s, own, feeds, choices)
+        combine(importer.sections, session.state, choices, feeds, away.state) {
+                own,
+                s,
+                choices,
+                feeds,
+                away
+            ->
+            shownSections(s, own, choices) + pairedSections(s, own, feeds, choices, away)
         }.distinctUntilChanged()
 
     init {
@@ -180,11 +200,46 @@ class PairedMachineFeeds @Inject constructor(
     fun section(slug: String): MachineSection? {
         importer.section(slug)?.let { return it }
         val s = session.state.value
-        return pairedSections(s, ownSections(s), feeds.value, choices.value)
+        return pairedSections(s, ownSections(s), feeds.value, choices.value, away.state.value)
             .firstOrNull { it.id == slug }
     }
 
-    private fun ownSections(s: SessionState) = machineSections(s, importer.state.value)
+    /** Press the step a section offers. */
+    fun take(slug: String) {
+        val section = section(slug) ?: return
+        val step = section.step ?: return
+        val mac = section.record?.takeIf { it.via == null } ?: return importer.take(step, slug)
+        when (step) {
+            MachineTrouble.Step.Wake -> wake(mac, slug)
+
+            MachineTrouble.Step.Reconnect -> {
+                away.start(MachineTrouble.Connecting, slug)
+                links[mac.localId]?.retryNow()
+            }
+
+            MachineTrouble.Step.PairAgain ->
+                session.repairMac(mac.localId, repairReason(feeds.value[mac.localId]?.failure))
+
+            MachineTrouble.Step.Settings -> Unit
+        }
+    }
+
+    /** Wake signals, then trying its link again for a minute while it comes up. */
+    private fun wake(mac: MacRecord, slug: String) {
+        session.wake.send(mac)
+        val following = scope.launch(start = CoroutineStart.LAZY) {
+            repeat(MacWake.RETRIES) {
+                links[mac.localId]?.retryNow()
+                delay(MacWake.RETRY_GAP_MS)
+            }
+            away.start(MachineTrouble.DidntWake, slug)
+        }
+        away.start(MachineTrouble.Waking, slug, following)
+        following.start()
+    }
+
+    private fun ownSections(s: SessionState) =
+        machineSections(s, importer.state.value, away.state.value)
 
     private fun readChoices() = MachineChoices(
         ticked = readIds(PreferenceKeys.SHOWN_MACHINES),
@@ -211,6 +266,7 @@ class PairedMachineFeeds @Inject constructor(
      * ones and closing the rest.
      */
     private fun keep(records: List<MacRecord>, shown: Boolean) {
+        away.load()
         val listed = records.associateBy { it.localId }
         val live = if (shown) listed else emptyMap()
         for (id in links.keys - live.keys) links.remove(id)?.stop()
@@ -218,7 +274,10 @@ class PairedMachineFeeds @Inject constructor(
         for ((id, record) in live) {
             if (id in links) continue
             val credential = credentials.load(id) ?: continue
-            mutableFeeds.update { it + (id to MachineFeed(projects = it[id]?.projects)) }
+            mutableFeeds.update {
+                val feed = it[id] ?: MachineFeed()
+                it + (id to feed.copy(state = MachineFeed.State.Connecting))
+            }
             val link = MachineFeedLink(record, credential, env) { apply(id, it) }
             links[id] = link
             link.start()
@@ -229,16 +288,32 @@ class PairedMachineFeeds @Inject constructor(
 
     private fun apply(id: String, update: MachineFeedLink.Update) {
         if (id !in links) return
-        mutableFeeds.update { feeds ->
-            val feed = feeds[id] ?: MachineFeed()
-            val next = when (update) {
-                is MachineFeedLink.Update.State -> feed.copy(state = update.state)
+        val feed = mutableFeeds.value[id] ?: MachineFeed()
+        val section = savedSection(id)
+        val next = when (update) {
+            MachineFeedLink.Update.Connecting -> feed.copy(state = MachineFeed.State.Connecting)
 
-                is MachineFeedLink.Update.Projects ->
-                    feed.copy(projects = update.projects, state = MachineFeed.State.Ready)
+            // One without a list yet stays as last seen until it has sent it.
+            MachineFeedLink.Update.Ready -> feed.copy(state = MachineFeed.State.Ready)
+                .let { if (it.projects != null) it.answered() else it }
+
+            is MachineFeedLink.Update.Projects -> {
+                away.saw(update.projects, id)
+                feed.copy(projects = update.projects, state = MachineFeed.State.Ready).answered()
             }
-            feeds + (id to next)
+
+            is MachineFeedLink.Update.Failed -> {
+                if (feed.state == MachineFeed.State.Ready) away.left(id)
+                if (away.isTrying(MachineTrouble.Connecting, section)) away.settle(section)
+                feed.copy(
+                    state = MachineFeed.State.Offline,
+                    away = true,
+                    failure = update.reason
+                )
+            }
         }
+        if (feed.away && !next.away) away.settle(section)
+        mutableFeeds.update { it + (id to next) }
     }
 }
 
@@ -287,49 +362,4 @@ fun otherSavedMachines(
     return s.macs.filter { mac ->
         mac.localId != s.activeMacId && mac.via == null && choices.shows(mac, s, own)
     }
-}
-
-/** The other machines' sections, in the order they were saved. */
-fun pairedSections(
-    s: SessionState,
-    own: List<MachineSection>,
-    feeds: Map<String, MachineFeed>,
-    choices: MachineChoices
-): List<MachineSection> = otherSavedMachines(s, own, choices).mapNotNull { mac ->
-    val feed = feeds[mac.localId] ?: return@mapNotNull null
-    // Until its own connection has listed them, the live Mac's word for its
-    // projects stands in.
-    val projects = feed.projects ?: own
-        .firstOrNull { it.machine.serverId != null && it.machine.serverId == mac.serverId }
-        ?.machine?.projects
-    val machine = RemoteMachine(
-        slug = "saved:" + mac.localId,
-        name = mac.displayName,
-        platform = mac.platform,
-        serverId = mac.serverId,
-        state = if (feed.state == MachineFeed.State.Ready) {
-            RemoteMachine.State.Ready
-        } else {
-            RemoteMachine.State.Offline
-        },
-        projects = projects,
-        relay = false
-    )
-    MachineSection(
-        machine = machine,
-        rows = machineRows(projects.orEmpty()),
-        record = mac,
-        pending = null,
-        throughMac = false,
-        note = when (feed.state) {
-            MachineFeed.State.Ready -> null
-
-            MachineFeed.State.Connecting -> MachineFeedNote.Connecting.takeIf {
-                feed.projects ==
-                    null
-            }
-
-            MachineFeed.State.Offline -> MachineFeedNote.NotAnswering
-        }
-    )
 }

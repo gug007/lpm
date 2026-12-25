@@ -54,13 +54,7 @@ struct AutomationAskCard: View {
                             .foregroundColor(.secondary))
                             .font(lead ? .headline : .subheadline.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
-                        if !details.isEmpty {
-                            Text(details)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 4)
-                        }
+                        if !details.isEmpty { AutomationAskDetails(text: details) }
                         if !lead, let d = q.defaultAnswer {
                             Text("Default: \(automationAskDisplay(q, d))")
                                 .font(.caption)
@@ -249,11 +243,15 @@ struct AutomationAskCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(ask.questions) { q in
                     let answer = automationAskDisplay(q, ask.answers[q.id])
-                    (Text(q.text).foregroundStyle(answer.isEmpty ? Color.secondary : Color.primary.opacity(0.75))
-                        + Text(answer.isEmpty ? "" : " → ")
-                        + Text(answer).fontWeight(.semibold))
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
+                    let (headline, details) = automationAskParts(q.text)
+                    VStack(alignment: .leading, spacing: 2) {
+                        (Text(headline).foregroundStyle(answer.isEmpty ? Color.secondary : Color.primary.opacity(0.75))
+                            + Text(answer.isEmpty ? "" : " → ")
+                            + Text(answer).fontWeight(.semibold))
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !details.isEmpty { AutomationAskDetails(text: details) }
+                    }
                 }
             }
         }

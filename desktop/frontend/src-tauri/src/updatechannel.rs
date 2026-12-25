@@ -225,7 +225,13 @@ pub(crate) fn send(url: &str, follow_redirects: bool) -> Result<Response, String
         .map_err(|e| e.to_string())?
         .get(url)
         .send()
-        .map_err(|e| format!("failed to check for updates: {e}"))
+        .map_err(|e| {
+            if e.is_connect() || e.is_timeout() {
+                "Couldn't reach GitHub. Check your connection.".to_string()
+            } else {
+                format!("failed to check for updates: {e}")
+            }
+        })
 }
 
 fn refusal(resp: &Response) -> String {

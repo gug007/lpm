@@ -31,6 +31,7 @@ pub fn run(
     run_command: Option<&str>,
     prompt: Option<&str>,
     issue: Option<u64>,
+    from: Option<&str>,
     exclude_uncommitted: Option<bool>,
     reinstall_deps: bool,
     no_pull: bool,
@@ -113,6 +114,9 @@ pub fn run(
     if let Some(number) = issue {
         line.push_str(&format!(" --issue={number}"));
     }
+    if let Some(branch) = from {
+        line.push_str(&text_opt("from", branch));
+    }
 
     let final_line = statussock::request_lines(&ctx.socket_path(), &line, |payload| {
         if as_json {
@@ -156,6 +160,13 @@ pub fn run(
         })
         .unwrap_or_default();
     let warning = parsed.get("warning").and_then(Value::as_str);
+    let missed = from.filter(|_| parsed.get("from").is_none()).map(missed_from);
+    let warning = [warning, missed.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let warning = (!warning.is_empty()).then_some(warning.as_str());
 
     let copies = build_copies(&names, |name| {
         config::resolve_project(ctx, name)
@@ -178,6 +189,7 @@ pub fn run(
             "group": group,
             "mode": if worktree { "worktree" } else { "copy" },
             "issue": issue,
+            "from": from,
             "task": task_echo(resolved_action.as_deref(), run_command, prompt),
             "warning": warning,
         }));
@@ -217,6 +229,11 @@ pub fn run(
         eprintln!("lpm: {w}");
     }
     Ok(())
+}
+
+/// An app too old for `--from` makes the worktrees all the same.
+fn missed_from(branch: &str) -> String {
+    format!("the running lpm app is too old for --from, so these started at the project's own commit, not {branch}. Update the app, then remove them and try again.")
 }
 
 fn exclude_uncommitted_flag(exclude_uncommitted: Option<bool>) -> Option<&'static str> {
@@ -262,6 +279,11 @@ mod tests {
     fn worktree_mode_uses_the_worktree_socket_verb() {
         assert_eq!(duplicate_command(false), "duplicate_project");
         assert_eq!(duplicate_command(true), "duplicate_worktree");
+    }
+
+    #[test]
+    fn an_app_too_old_for_from_is_named_with_the_branch_it_missed() {
+        assert!(missed_from("origin/main").contains("not origin/main"));
     }
 
     #[test]

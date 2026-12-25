@@ -105,7 +105,7 @@ fn place(name: &str, label: &str, path: &str) -> Place {
 /// A folder there as an agent here names it: `~` and `~/…` inside that
 /// computer's home, the absolute path otherwise (outside the home, a Windows
 /// host, or a home it didn't say).
-fn place_path(root: &str, home: &str) -> String {
+pub(crate) fn place_path(root: &str, home: &str) -> String {
     let home = home.trim_end_matches('/');
     if root.starts_with('/') && home.starts_with('/') {
         let trimmed = root.trim_end_matches('/');

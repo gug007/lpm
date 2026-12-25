@@ -5,34 +5,37 @@ import { IS_MIRROR_WINDOW } from "../mirror";
 import {
   parseSshEnvMismatch,
   parseSshUndeliverable,
-  sshEnvMismatchMessage,
-  sshStatusUndeliverableMessage,
+  sshHostOf,
+  sshStatusWarningText,
+  type SshStatusWarning,
 } from "../sshEnvMismatch";
 
-// Warns when an SSH host's agents can't get their status to lpm: its terminals
-// open in a different environment than lpm's own connection, which strands the
-// notification socket, or it has nothing to deliver a status with (see
-// sshEnvMismatch.ts). The backend probes once per host per app run; the local
-// set guards against re-mounts. Main window only — a mirror window would
-// double-toast.
+const toastId = ({ host, problem }: SshStatusWarning) => `ssh-status:${problem}:${host}`;
+
+// Warns when an SSH host's agents can't get their status to lpm (see
+// sshEnvMismatch.ts). The warning stays until it is closed, or until a status
+// comes through after all. Each server and problem is told once per app run:
+// `told` also guards against re-mounts. Main window only — a mirror window
+// would double-toast.
 export function useSshStatusWarnings(): void {
-  const warned = useRef<Set<string>>(new Set());
+  const told = useRef(new Map<string, SshStatusWarning>());
 
   useEffect(() => {
     if (IS_MIRROR_WINDOW) return;
-    const warnOnce = (id: string, message: string) => {
-      if (warned.current.has(id)) return;
-      warned.current.add(id);
-      toast.warning(message, { duration: 12000 });
+    const warnOnce = (w: SshStatusWarning | null) => {
+      if (!w || told.current.has(toastId(w))) return;
+      told.current.set(toastId(w), w);
+      const { title, description } = sshStatusWarningText(w);
+      toast.warning(title, { id: toastId(w), description });
     };
     const unlistens = [
-      listen("ssh-env-mismatch", (event) => {
-        const m = parseSshEnvMismatch(event.payload);
-        if (m) warnOnce(`env:${m.hostLabel}`, sshEnvMismatchMessage(m));
-      }),
-      listen("ssh-status-undeliverable", (event) => {
-        const u = parseSshUndeliverable(event.payload);
-        if (u) warnOnce(`${u.reason}:${u.hostLabel}`, sshStatusUndeliverableMessage(u));
+      listen("ssh-env-mismatch", (event) => warnOnce(parseSshEnvMismatch(event.payload))),
+      listen("ssh-status-undeliverable", (event) => warnOnce(parseSshUndeliverable(event.payload))),
+      listen("ssh-status-ok", (event) => {
+        const host = sshHostOf(event.payload);
+        for (const [id, w] of told.current) {
+          if (w.host === host) toast.dismiss(id);
+        }
       }),
     ];
     return () => {

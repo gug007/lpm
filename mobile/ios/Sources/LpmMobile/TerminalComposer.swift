@@ -63,7 +63,7 @@ struct TerminalComposer: View {
     @State private var commandDraft: LpmCommandDraft?
     @State private var expandingCommand = false
     @State private var showRewriteHint = false
-    @State private var dupSeed: DupSeed?
+    @State private var firstCopy: FirstCopy?
     @State private var toast: ComposerToast?
     @State private var pendingLog: PendingLog?
     @State private var resend: ComposerResend?
@@ -88,7 +88,7 @@ struct TerminalComposer: View {
     /// One of the sheets this opens is up.
     private var covered: Bool {
         showHistory || showMemory || showActions || showCommands || editingKeys
-            || store.showVariants || commandDraft != nil || dupSeed != nil
+            || store.showVariants || commandDraft != nil || firstCopy != nil
     }
 
     private var termId: String { store.termId }
@@ -315,8 +315,13 @@ struct TerminalComposer: View {
     /// desktop, and Send comes back with the first word, to queue it.
     private var stopInSendSeat: Bool {
         guard case .empty = sendState, !videoIdle, !disabled else { return false }
-        return model.agentRow(terminal: termId, project: project)?.state == .working
+        return agentWorking
     }
+    /// With something typed Stop keeps a small seat beside Send: what's being written may
+    /// be why the agent should stop.
+    private var stopBesideSend: Bool { agentWorking && !stripShown && !stopInSendSeat && !disabled }
+    private var agentWorking: Bool { model.agentRow(terminal: termId, project: project)?.state == .working }
+    private var stopping: Bool { model.stopping.contains(termId) }
     private var micBesideSend: Bool { !stripShown && !micInSendSeat && !disabled }
 
     /// The message starts with "!", which this tab's agent runs as a shell command.
@@ -391,7 +396,10 @@ struct TerminalComposer: View {
                 model.git.loadBranches(project)
                 model.gitExtras.loadIssues(project)
             }
-            .onDisappear { dictation.leave(dictationOwner) }
+            .onDisappear {
+                dictation.leave(dictationOwner)
+                store.forgetClosed(except: nil)
+            }
             .onChange(of: photoItems) { _, items in if !items.isEmpty { loadPhotos(items) } }
             .onChange(of: model.serviceLogsResult) { _, _ in flushPendingLog() }
             .onChange(of: model.queued.refused) { _, refused in
@@ -401,6 +409,7 @@ struct TerminalComposer: View {
             }
             // Recompute memoized mentions on fragment change or a source load.
             .onChange(of: mentionQuery) { _, _ in recomputeMentions() }
+            .onChange(of: agentWorking) { _, working in if !working { model.stopping.remove(termId) } }
             .onChange(of: mentionsCount) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: mentionComputers) { _, _ in if mentionActive { recomputeMentions() } }
             .onChange(of: repoIssues) { _, _ in if mentionActive { recomputeMentions() } }
@@ -419,7 +428,7 @@ struct TerminalComposer: View {
             .sheet(isPresented: $showHistory) {
                 HistoryScreen(project: project, initialFilter: historyStart,
                               onLoad: loadFromHistory,
-                              onSendNow: { text in sendRaw(text) })
+                              onSendNow: { text, draft in sendRaw(text, draft: draft) })
                     .environment(model)
             }
             .sheet(isPresented: $showMemory) {
@@ -435,7 +444,7 @@ struct TerminalComposer: View {
             .sheet(isPresented: $store.showVariants, onDismiss: { store.variantsSheetDismissed() }) {
                 ComposerVariantsSheet(store: store)
             }
-            .sheet(item: $dupSeed) { seed in dupSheet(seed) }
+            .sheet(item: $firstCopy) { dupSheet($0) }
             .sheet(isPresented: $editingKeys) { KeyBarEditorSheet() }
             .yieldsKeyboard(while: covered) { store }
             .modifier(ComposerLpmCommands(project: project, menuOpen: lpmCommandsOn && slashQuery != nil,
@@ -443,7 +452,9 @@ struct TerminalComposer: View {
                                           reloadMenu: { model.loadSlash(termId, project: project) }))
             .modifier(ComposerNotices(toast: $toast, transformError: $store.transformError,
                                       uploadError: $store.uploadError, onOpenDrafts: { openHistory(.drafts) },
-                                      onRestore: { store.restoreText($0.text, tabId: $0.tab) }))
+                                      onRestore: { store.restoreText($0.text, tabId: $0.tab) },
+                                      onReopen: { store.reopenPrompt($0) }))
+            .onChange(of: toast) { _, shown in store.forgetClosed(except: shown?.reopens) }
             .modifier(SlowLinkToast(toast: $toast))
             .modifier(ComposerAskAnswerWatch(store: store))
             .modifier(ComposerResendPrompt(resend: $resend, rewind: { plan, code in
@@ -456,14 +467,31 @@ struct TerminalComposer: View {
             }))
     }
 
-    @ViewBuilder private func dupSheet(_ seed: DupSeed) -> some View {
+    @ViewBuilder private func dupSheet(_ first: FirstCopy) -> some View {
         if let proj = model.projects.first(where: { $0.name == project }) {
             DuplicateOptionsView(project: proj, defaults: model.duplicateDefaults,
-                                 seedPrompt: seed.prompt, seedCount: max(1, seed.count - 1)) { options in
-                model.duplicateProject(proj, options: options)
-                // The current terminal is copy #1: run the same prompt here.
-                if sendRaw(seed.prompt, todo: store.activeTab.todo) { retireSent() }
+                                 run: first.run) { options in
+                model.duplicateProject(proj, options: options.forCopies(of: first.run, in: proj), runsHere: true)
+                runHere(first, options.prompt)
             }
+        }
+    }
+
+    private func runInDuplicates(_ total: Int) {
+        let terminal = model.terminals[project]?.first { $0.id == termId }
+        firstCopy = FirstCopy(store.activeTab, total: total, terminal: terminal)
+        if firstCopy == nil {
+            toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
+        }
+    }
+
+    private func runHere(_ first: FirstCopy, _ prompt: String) {
+        guard store.sendFirstCopy(first, prompt: prompt, send: {
+            sendRaw($0, todo: first.tab.todo, draft: first.tab.draft)
+        }) else { return }
+        putAway()
+        if first.lostFile {
+            toast = ComposerToast(text: "Some attachments failed to upload and were left out.")
         }
     }
 
@@ -491,11 +519,13 @@ struct TerminalComposer: View {
             WaitingPromptsView(store: store)
             QueuedPromptsView(prompts: queuedHere, label: label, terminal: termId, project: project) { prompt in
                 model.queued.remove(prompt)
-                store.takeBack(prompt.text, todo: prompt.todo, queuedAt: prompt.at)
+                store.takeBack(prompt.text, todo: prompt.todo, queuedAt: prompt.at, draft: prompt.draft)
             }
             ComposerTabStrip(items: tabStripItems, activeIndex: store.activeIndex,
                              onSwitch: { store.switchTab($0) },
-                             onClose: { store.closeTab($0) })
+                             onClose: { index in
+                                 if let said = store.closePrompt(index) { toast = said }
+                             })
                 .equatable()
             if askTarget == nil, let openAgent {
                 ComposerAgentBanner(agent: openAgent, main: providerMeta(terminalCli).short,
@@ -574,7 +604,10 @@ struct TerminalComposer: View {
     // inline (plus · field · send); once it soft-wraps or contains a newline the
     // field spans the pill's full width with the controls dropped to a bottom row.
     private let composerCorner: CGFloat = 24
-    private let micRoom: CGFloat = 36 + DictationGhostMic.gapToSend
+    /// What the buttons beside Send take from a one-line message.
+    private var besideSendRoom: CGFloat {
+        CGFloat((micBesideSend ? 1 : 0) + (stopBesideSend ? 1 : 0)) * (36 + DictationGhostMic.gapToSend)
+    }
 
     private var inputRow: some View {
         unifiedField
@@ -600,7 +633,7 @@ struct TerminalComposer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, isExpanded ? 6 : 44)
             .padding(.trailing, isExpanded ? 6 + fullToggleSpace
-                     : 44 + (micBesideSend ? micRoom : 0) + shellRoom + gaugeRoom)
+                     : 44 + besideSendRoom + shellRoom + gaugeRoom)
             .padding(.top, isExpanded ? 4 : 0)
             .padding(.bottom, isExpanded ? 40 : 0)
             .overlay(alignment: .bottomLeading) {
@@ -625,7 +658,7 @@ struct TerminalComposer: View {
             .overlay(alignment: isExpanded ? .bottomTrailing : .trailing) {
                 if shellSign && !stripShown {
                     ComposerShellSign()
-                        .padding(.trailing, 6 + 36 + (micBesideSend ? micRoom : 0) + 8)
+                        .padding(.trailing, 6 + 36 + besideSendRoom + 8)
                         .padding(.bottom, isExpanded ? 8 : 0)
                 }
             }
@@ -684,11 +717,11 @@ struct TerminalComposer: View {
     }
 
     // Pill width minus the compact side gutters (44 each: edge inset + a 36pt
-    // control + gap, plus the mic's room beside Send, the shell sign's and the context
-    // gauge's) and the field's own text insets — the width the field's text actually
+    // control + gap, plus the mic's and Stop's room beside Send, the shell sign's and
+    // the context gauge's) and the field's own text insets — the width the field's text actually
     // gets in the compact layout.
     private var compactTextWidth: CGFloat {
-        max(1, containerWidth - 88 - 16 - (micBesideSend ? micRoom : 0) - shellRoom - gaugeRoom)
+        max(1, containerWidth - 88 - 16 - besideSendRoom - shellRoom - gaugeRoom)
     }
 
     // Pill width minus the expanded horizontal padding (6 each side) and the
@@ -788,7 +821,7 @@ struct TerminalComposer: View {
 
     @ViewBuilder private var leadingControl: some View {
         if stripShown {
-            DictationCancelButton(color: composerControlColor,
+            DictationCancelButton(store: dictation, color: composerControlColor,
                                   label: takeActive ? "Cancel dictation" : "Dismiss",
                                   action: { dictation.cancel() })
         } else {
@@ -800,15 +833,7 @@ struct TerminalComposer: View {
         if takeActive {
             DictationStopButton(store: dictation, glyph: liveSendForeground)
         } else if stopInSendSeat {
-            Button(action: stop) {
-                Image(systemName: "stop.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(.systemBackground))
-                    .frame(width: 32, height: 32)
-                    .background(Color.primary, in: Circle())
-                    .frame(width: 36, height: 36)
-            }
-            .accessibilityLabel("Stop the agent")
+            ComposerStopButton(stopping: stopping, action: stop)
         } else if micInSendSeat {
             DictationDisc(ground: liveSendGround, label: "Dictate", action: startDictation) {
                 Image(systemName: "mic")
@@ -820,6 +845,9 @@ struct TerminalComposer: View {
                 if micBesideSend {
                     DictationGhostMic(color: composerControlColor, action: startDictation)
                         .disabled(store.transforming)
+                }
+                if stopBesideSend {
+                    ComposerStopButton(stopping: stopping, beside: true, action: stop)
                 }
                 sendButton
             }
@@ -980,7 +1008,8 @@ struct TerminalComposer: View {
         Button {
             let text = store.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
-                model.historySaveDraft(message: store.text, project: project, id: termId, label: label)
+                model.historySaveDraft(message: store.text, project: project, id: termId, label: label,
+                                       draft: store.activeTab.draft)
                 toast = ComposerToast(text: "Saved to your drafts", action: "Open Drafts")
             }
         } label: { Label("Save as draft", systemImage: "tray.and.arrow.down") }
@@ -990,7 +1019,7 @@ struct TerminalComposer: View {
         if terminalTools && answerKind == nil && askTarget == nil {
             Menu {
                 ForEach(2...10, id: \.self) { n in
-                    Button("\(n) copies") { dupSeed = DupSeed(count: n, prompt: store.text) }
+                    Button("Here plus \(n - 1) new \(n == 2 ? "copy" : "copies")") { runInDuplicates(n) }
                 }
             } label: { Label("Run in duplicates", systemImage: "plus.square.on.square") }
                 .disabled(store.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -1067,11 +1096,12 @@ struct TerminalComposer: View {
         showHistory = true
     }
 
-    /// A prompt picked in History goes after what's typed, not over it, with Undo.
-    private func loadFromHistory(_ picked: String) {
+    /// A prompt picked in History goes after what's typed, not over it, with Undo. In an
+    /// empty field, the prompt is the saved draft `draft` it was opened from, if any.
+    private func loadFromHistory(_ picked: String, draft: String?) {
         let before = store.text
         if before.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            store.text = picked
+            store.open(picked, draft: draft)
         } else {
             store.text = before + (before.hasSuffix("\n") ? "\n" : "\n\n") + picked
             toast = ComposerToast(text: "Added after your draft", action: "Undo",
@@ -1117,8 +1147,9 @@ struct TerminalComposer: View {
     /// remembered as a sent prompt is.
     private func deliverAnswer(_ target: AskAnswerTarget, _ body: String, approve: Bool) {
         let sent = SentDraft(store.activeTab)
+        let draft = store.activeTab.draft
         model.agentDialogs.answer(target, text: body, approve: approve) {
-            store.noteSent(body, label: label)
+            store.noteSent(body, label: label, draft: draft)
             store.afterSend(sent)
             dictation.noteSent()
             withAnimation(.easeOut(duration: 0.2)) { isFull = false }
@@ -1134,13 +1165,17 @@ struct TerminalComposer: View {
     /// Deliver a composed body and reset the active tab (closing it if others
     /// exist). Sent while the Mac is away, it waits above the composer instead.
     private func deliver(_ body: String, _ way: SendWay = .now) {
-        guard dispatch(body, way, todo: store.activeTab.todo) else { return }
+        guard dispatch(body, way, todo: store.activeTab.todo, draft: store.activeTab.draft) else { return }
         retireSent()
     }
 
     /// The prompt went out, so it leaves the field.
     private func retireSent() {
         store.afterSend()
+        putAway()
+    }
+
+    private func putAway() {
         store.answer = nil
         dictation.noteSent()
         withAnimation(.easeOut(duration: 0.2)) { isFull = false }
@@ -1161,15 +1196,16 @@ struct TerminalComposer: View {
     }
 
     /// Sends a prompt, or has it wait on the Mac or the phone; false when it can't go.
-    /// `todo` is the to-do the prompt is, which runs once it's sent.
-    private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil) -> Bool {
+    /// `todo` is the to-do the prompt is, which runs once it's sent, and `draft` the saved
+    /// draft it was opened from, which that message then is.
+    private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil, draft: String? = nil) -> Bool {
         if way == .whenDone {
             model.queued.queue(project: project, terminal: termId, text: body, todo: todo,
-                               at: store.activeTab.queuedAt)
+                               at: store.activeTab.queuedAt, draft: draft)
         } else {
             switch sendNow(body, stay: way == .staying, todo: todo) {
             case .sent:
-                store.noteSent(body, label: label)
+                store.noteSent(body, label: label, draft: draft)
             case .held:
                 return false
             case .offline:
@@ -1177,7 +1213,7 @@ struct TerminalComposer: View {
                     toast = ComposerToast(text: notSentWarning)
                     return false
                 }
-                store.queue(body, todo: todo)
+                store.queue(body, todo: todo, draft: draft)
             }
         }
         Haptics.tap()
@@ -1188,11 +1224,11 @@ struct TerminalComposer: View {
     /// tab ("Send now" from history); true once it's sent. The duplicate flow's current
     /// copy goes this way too, and then leaves the field.
     @discardableResult
-    private func sendRaw(_ text: String, todo: String? = nil) -> Bool {
+    private func sendRaw(_ text: String, todo: String? = nil, draft: String? = nil) -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         switch sendNow(text, todo: todo) {
         case .sent:
-            store.noteSent(text, label: label)
+            store.noteSent(text, label: label, draft: draft)
             return true
         case .held: break
         case .offline: toast = ComposerToast(text: notSentWarning)
@@ -1284,7 +1320,7 @@ struct TerminalComposer: View {
     /// leaves the prompt in the input to finish by hand.
     private func runLpmCommand(_ name: String, args: String, _ way: SendWay) {
         expandLpmCommand(name, args: args) { expanded in
-            store.text = expanded.text
+            store.reword(expanded.text)
             if expanded.missing.isEmpty {
                 sendComposed(way)
             } else {
@@ -1400,14 +1436,6 @@ struct TerminalComposer: View {
     }
 }
 
-/// Seed for the "Run in N duplicates" flow: the prompt to run and the total copy
-/// count (the current terminal is copy #1, so the sheet gets count − 1).
-private struct DupSeed: Identifiable {
-    let id = UUID()
-    let count: Int
-    let prompt: String
-}
-
 /// The composer's passing messages, factored out of the body to keep its modifier
 /// chain small enough for the Swift type-checker. A failed rewrite or attachment is
 /// reported by the store, however long ago, and shows once the composer is here.
@@ -1417,11 +1445,18 @@ private struct ComposerNotices: ViewModifier {
     @Binding var uploadError: String?
     let onOpenDrafts: () -> Void
     let onRestore: (ComposerRestore) -> Void
+    let onReopen: (UUID) -> Void
 
     func body(content: Content) -> some View {
         content
             .composerToast($toast) { shown in
-                if let restore = shown.restore { onRestore(restore) } else { onOpenDrafts() }
+                if let closed = shown.reopens {
+                    onReopen(closed)
+                } else if let restore = shown.restore {
+                    onRestore(restore)
+                } else {
+                    onOpenDrafts()
+                }
             }
             .onChange(of: transformError, initial: true) { _, error in
                 guard let error else { return }

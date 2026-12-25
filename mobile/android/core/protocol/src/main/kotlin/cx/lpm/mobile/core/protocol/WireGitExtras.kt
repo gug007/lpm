@@ -89,6 +89,8 @@ sealed interface WireGitExtras {
         put("where", r.place.wire)
         put("closeIssue", r.closesIssue)
         put("reqId", reqId)
+        putNonEmpty("url", r.issue.url)
+        r.from?.let { put("from", it.id) }
     }
 
     fun gitIssue(project: String, number: Int, reqId: String): String = frame("gitIssue") {

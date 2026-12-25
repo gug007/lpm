@@ -1,4 +1,5 @@
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
+import { dialogAbout } from "../agentDialogAbout";
 import { AgentAskOptions } from "./AgentAskOptions";
 
 const optionClass = (primary: boolean) =>
@@ -20,6 +21,7 @@ interface SidebarAgentAskCardProps {
 /** What a waiting agent asks, under its sidebar row, with its own choices to
  *  answer from there. */
 export function SidebarAgentAskCard({ dialog, lead, waiting, stuck, onPick, onOpen }: SidebarAgentAskCardProps) {
+  const { why, what } = dialogAbout(dialog);
   return (
     <div className={`${lead} pb-1.5 pr-2`}>
       <div className="ml-4 flex flex-col gap-1.5 rounded-md border border-[var(--accent-amber)]/30 bg-[var(--accent-amber)]/[0.06] px-2 py-1.5">
@@ -28,15 +30,12 @@ export function SidebarAgentAskCard({ dialog, lead, waiting, stuck, onPick, onOp
             {dialog.question}
           </div>
         )}
-        {dialog.details.map((detail) => (
-          <div
-            key={detail}
-            title={detail}
-            className="truncate font-mono text-[10.5px] leading-snug text-[var(--text-secondary)]"
-          >
-            {detail}
+        {what.length > 0 && (
+          <div className="max-h-60 overflow-y-auto whitespace-pre-wrap font-mono text-[10.5px] leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">
+            {why.length > 0 && <div className="mb-1 text-[var(--text-secondary)]">{why.join("\n")}</div>}
+            <div>{what.join("\n")}</div>
           </div>
-        ))}
+        )}
         <div className="flex flex-col gap-0.5" role="group" aria-label="Answers">
           <AgentAskOptions dialog={dialog} disabled={waiting} onPick={onPick} className={optionClass} />
         </div>

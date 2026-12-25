@@ -7,9 +7,11 @@ import type { SignInOutcome } from "./signin";
 import {
   SITES_EVENT,
   importKey,
+  replacedLogin,
   type AgentBrowserInfo,
   type ChromeImportFile,
   type LoginInput,
+  type LoginProblems,
   type SiteActivity,
   type SiteRow,
   type SitesPageData,
@@ -93,7 +95,7 @@ function family(project: string): Family {
       { ts: t - 3 * 3600, project: name, site: "github.com", agent: "Claude", result: "signed_in", how: "phone", login: "shared" },
       { ts: t - 4 * 3600, project: name, site: "billing.stripe.com", agent: "Codex", result: "denied", how: "mac", login: "" },
     ],
-    browser: { ok: true, mode: "lpm", running: true, keptOpen: false, noScreen: false, connected: 2, myChrome: { connected: false, browser: null } },
+    browser: { ok: true, mode: "lpm", running: true, keptOpen: false, noScreen: false, connected: 2, myChrome: { connected: false, browser: null, extension: "/Users/demo/.lpm/chrome-extension" } },
   };
   families.set(name, found);
   return found;
@@ -199,10 +201,34 @@ export const sitesCommands: CommandMap = {
     f.activity.unshift({ ts: now(), project: owner(String(project)), site: String(site), agent: "", result: "signed_out", how: "you", login: "" });
     changed(String(project));
   },
+  site_remove: ({ project, site }) => {
+    const f = family(String(project));
+    const found = f.sites.find((s) => s.site === site && s.belongs === "none");
+    if (!found) return;
+    if (found.status === "in" && f.browser.mode !== "my-chrome") {
+      f.activity.unshift({ ts: now(), project: owner(String(project)), site: found.site, agent: "", result: "signed_out", how: "you", login: "" });
+    }
+    f.sites = f.sites.filter((s) => s !== found);
+    changed(String(project));
+  },
+  login_check: ({ site, key }): LoginProblems => {
+    const secret = String(key).replace(/[\s=-]/g, "");
+    return {
+      ...(/^[^\s-]\S*$/.test(String(site).trim()) ? {} : { site: "Name the site by its address, such as console.acme.dev." }),
+      ...(!secret || (/^[a-z2-7]+$/i.test(secret) && !/^\d+$/.test(secret)) || secret.startsWith("otpauth://totp/")
+        ? {}
+        : {
+            key: "That's not a setup key. It's the long code of letters and numbers the site shows beside its QR code, not the 6 digits that change.",
+          }),
+    };
+  },
   login_add: (args) => {
     const name = owner(String(args.project));
     const login = input(args);
-    family(name).sites.unshift(
+    const f = family(name);
+    const replaced = replacedLogin(f.sites, login.site, login.username);
+    f.sites = f.sites.filter((s) => s !== replaced && !(s.belongs === "none" && s.site === host(login.site)));
+    f.sites.unshift(
       row(name, host(login.site), {
         username: login.username,
         loginId: `demo-${nextId++}`,

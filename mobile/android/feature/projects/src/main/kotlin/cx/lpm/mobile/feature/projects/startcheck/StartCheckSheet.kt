@@ -49,7 +49,7 @@ internal fun StartCheckSheet(
     val sheet = rememberModalSheetState(medium = true)
     ModalSheet(onDismissRequest = onDismiss, state = sheet) {
         LpmTopBar(
-            title = held.label,
+            title = held.name,
             modifier = Modifier.padding(top = 16.dp),
             windowInsets = WindowInsets(0),
             leading = {
@@ -122,13 +122,13 @@ private fun StartCheckTitle(held: HeldStart) {
         )
         Text(
             if (held.ready) {
-                stringResource(R.string.start_check_ready, held.label)
+                stringResource(R.string.start_check_ready, held.name)
             } else {
                 pluralStringResource(
                     R.plurals.start_check_missing,
                     held.items.size,
                     held.items.size,
-                    held.label
+                    held.name
                 )
             },
             style = LpmTheme.typography.headline,

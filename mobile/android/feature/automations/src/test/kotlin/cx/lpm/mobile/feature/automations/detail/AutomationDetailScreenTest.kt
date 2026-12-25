@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.feature.automations.format.AutomationTone
+import cx.lpm.mobile.feature.automations.format.automationStopChoice
 import cx.lpm.mobile.feature.automations.job
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -59,7 +61,10 @@ class AutomationDetailScreenTest {
                     toggleSetup = { events += "setup" },
                     markRead = { events += "mark read" },
                     openRun = { events += "run $it" },
-                    runBar = { events += "run bar" }
+                    runBar = { events += "run bar" },
+                    stopHere = { events += "stop here" },
+                    openCopy = { events += "open $it" },
+                    removeCopy = { events += "remove $it" }
                 )
             )
         }
@@ -117,6 +122,72 @@ class AutomationDetailScreenTest {
         compose.onNodeWithText("line 1\nline 2").assertExists()
         compose.onNodeWithText("Stop 2 runs").performClick()
         assertEquals(listOf("run bar"), events)
+    }
+
+    private val twoRuns = job(
+        """"project":"","targets":["storefront","blog"],"running":true,"runningCount":2,""" +
+            """"liveRuns":[{"project":"storefront","since":1},{"project":"blog","since":1}]"""
+    )
+
+    @Test
+    fun runsInSeveralProjectsStopTogetherOrOneByOne() {
+        show(
+            state.copy(
+                project = "storefront",
+                job = twoRuns,
+                here = twoRuns.runHere("storefront"),
+                live = "line 1",
+                stop = automationStopChoice(twoRuns, "storefront") { it }
+            )
+        )
+        compose.onNodeWithText("Running here and in 1 more project", substring = true)
+            .assertExists()
+        compose.onNodeWithText("Stop in storefront").performScrollTo().performClick()
+        compose.onNodeWithText("Stop all 2").performClick()
+        assertEquals(listOf("stop here", "run bar"), events)
+    }
+
+    @Test
+    fun aRunThatIsStoppingSaysWhenItEnds() {
+        val job = job(
+            """"running":true,"liveRuns":[{"project":"storefront","stopping":true,""" +
+                """"runningStep":"copy","takeOverIn":"storefront"}]"""
+        )
+        show(
+            state.copy(
+                project = "storefront",
+                job = job,
+                here = job.runHere("storefront"),
+                live = "",
+                liveNote = "It ends as soon as the project is copied. The agent won't start.",
+                stop = automationStopChoice(job, "storefront") { it }
+            )
+        )
+        compose.onNodeWithText("Stopping…").assertExists()
+        compose.onNodeWithText("It ends as soon as", substring = true).assertExists()
+        compose.onNodeWithText("Waiting for output…").assertDoesNotExist()
+        compose.onNodeWithText("Take over in terminal").assertDoesNotExist()
+        compose.onNode(hasText("Stop") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun aHeldAutomationOpensOrRemovesItsCopy() {
+        val job = job(
+            """"holds":[{"project":"storefront","copy":"storefront-2",""" +
+                """"copyName":"storefront-2","since":1}]"""
+        )
+        show(
+            state.copy(
+                project = "storefront",
+                job = job,
+                hold = HoldUi("On hold since yesterday", "It runs again once…", "storefront-2")
+            )
+        )
+        compose.onNodeWithText("On hold since yesterday. It runs again once…").assertExists()
+        compose.onNodeWithText("Open Copy").performClick()
+        compose.onNodeWithText("Remove Copy…").performClick()
+        compose.onNode(hasText("Run now") and hasClickAction()).assertIsNotEnabled()
+        assertEquals(listOf("open storefront-2", "remove storefront-2"), events)
     }
 
     @Test

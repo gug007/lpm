@@ -26,7 +26,9 @@ struct NotesScreen: View {
 
     private var notes: NotesStore { model.notes }
     private var chats: [NoteChat] { notes.chatList(project) }
-    private var hits: [NoteSearchHit] { notes.search.hits[project] ?? [] }
+    private var hits: [NoteSearchHit] {
+        (notes.search.hits[project] ?? []).filter { !notes.isDeleted(project, id: $0.id) }
+    }
     private var trimmedSearch: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isSearching: Bool { !trimmedSearch.isEmpty }
 
@@ -41,6 +43,7 @@ struct NotesScreen: View {
         .listStyle(.plain)
         .overlay { emptyState }
         .safeAreaInset(edge: .top, spacing: 0) { errorBanner }
+        .noteUndoBar(notes)
         .navigationTitle("Notes")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
@@ -108,9 +111,15 @@ struct NotesScreen: View {
                             .accessibilityLabel("Pinned")
                     }
                 }
-                Text(Self.relativeTime(chat.updatedAt))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                if notes.hasDraft(project, chatId: chat.id) {
+                    Text("Draft")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.orange)
+                } else {
+                    Text(Self.relativeTime(chat.updatedAt))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 4)
             if busy { ProgressView().controlSize(.small) }

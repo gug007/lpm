@@ -322,9 +322,30 @@ internal fun DemoServer.registerPrReviewHandlers() {
     }
     register("prUpdateBranch") { o ->
         val own = ownPr(o)
-        val extra = if (own) mapOf("upToDate" to world.prBranchUpdated) else emptyMap()
+        val current = world.prBranchUpdated
+        val extra = if (own) {
+            mapOf(
+                "upToDate" to current,
+                "pulled" to if (current) null else demoPulled("storefront")
+            )
+        } else {
+            emptyMap()
+        }
         if (own) world.prBranchUpdated = true
         pushAfter(1.2, prReply("prUpdateBranch", o, found = own) + extra)
+    }
+}
+
+/**
+ * What the Mac says of pulling the updated branch: it leaves a folder with uncommitted
+ * changes or unpushed commits alone.
+ */
+private fun DemoServer.demoPulled(project: String): String {
+    val repo = world.git[project] ?: return "failed"
+    return when {
+        repo.files.isNotEmpty() -> "changes"
+        repo.ahead > 0 -> "unpushed"
+        else -> "here"
     }
 }
 

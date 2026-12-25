@@ -3,6 +3,7 @@ import { ClipboardPaste, Trash2 } from "lucide-react";
 import { TRANSPORT_LABEL, type McpServerList, type McpTransport } from "../../mcpServers";
 import { isMac } from "../../platform";
 import { FIELD_CLASS } from "../ui/fields";
+import { useNarrowTab } from "../commands/narrowTab";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { McpAgentChips } from "./McpAgentChips";
 import { draftIssue, isDirty, savedIn, withPasted, type McpDraft } from "./mcpDraft";
@@ -22,6 +23,8 @@ interface McpServerFormProps {
 }
 
 const LABEL = "text-[11.5px] font-medium text-[var(--text-muted)]";
+const NOTE =
+  "rounded-md bg-[var(--accent-amber)]/10 px-2.5 py-2 text-[11.5px] leading-snug text-[var(--accent-amber-text)]";
 const SAVE_KEYS = isMac ? "⌘S" : "Ctrl+S";
 const TRANSPORTS = (["stdio", "http", "sse"] as const).map((value) => ({ value, label: TRANSPORT_LABEL[value] }));
 
@@ -32,10 +35,14 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
   const nameRef = useRef<HTMLInputElement>(null);
   const isNew = draft.original === null;
   const [pasting, setPasting] = useState(false);
+  const narrow = useNarrowTab();
   const dirty = isDirty(draft);
+  const problem = list.servers.find((r) => r.key === draft.original?.key)?.problem ?? null;
+  // Saving is what adds it to the other accounts, so there's something to save.
+  const missing = problem?.kind === "accounts" && draft.agents.includes("claude");
   const issue = draftIssue(draft, list);
-  const shown = dirty ? issue : null;
-  const canSave = dirty && !issue && !saving;
+  const shown = dirty || missing ? issue : null;
+  const canSave = (dirty || missing) && !issue && !saving;
   const stdio = draft.transport === "stdio";
   const set = (patch: Partial<McpDraft>) => onChange({ ...draft, ...patch });
 
@@ -76,6 +83,8 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
             Paste JSON
           </button>
         </div>
+        {missing && <p className={NOTE}>{problem.text}</p>}
+        {problem?.kind === "differs" && <p className={NOTE}>{problem.text} Saving here changes it there too.</p>}
         {pasting && (
           <McpPasteBox
             onClose={() => setPasting(false)}
@@ -85,8 +94,8 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
             }}
           />
         )}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-          <label className="flex min-w-0 flex-col gap-1.5">
+        <div className={narrow ? "flex flex-wrap items-end gap-3" : "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3"}>
+          <label className={`flex flex-col gap-1.5 ${narrow ? "min-w-[180px] flex-1" : "min-w-0"}`}>
             <span className={LABEL}>Name</span>
             <input
               ref={nameRef}
@@ -181,7 +190,7 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
           </p>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
+      <div data-toast-floor className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] px-4 py-2.5">
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--text-muted)]" title={savedIn(draft)}>
           {savedIn(draft)}
         </p>

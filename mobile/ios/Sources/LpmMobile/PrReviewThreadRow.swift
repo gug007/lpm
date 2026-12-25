@@ -26,12 +26,13 @@ struct PrReviewThreadRow: View {
             if thread.outdated {
                 Text("On lines that have changed since").font(.caption).foregroundStyle(.secondary)
             }
-            Text(first.body).font(.callout).lineLimit(4)
+            PrCommentText(text: Text(first.body), author: first.author, lines: 4).font(.callout)
             ForEach(Array(thread.comments.dropFirst().enumerated()), id: \.offset) { _, reply in
-                (Text(reply.author).fontWeight(.semibold).foregroundStyle(.primary) + Text(" ") + Text(reply.body))
+                PrCommentText(text: Text(reply.author).fontWeight(.semibold).foregroundStyle(.primary)
+                                  + Text(" ") + Text(reply.body),
+                              author: reply.author, lines: 3)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(3)
                     .padding(.leading, 10)
                     .overlay(alignment: .leading) {
                         Capsule().fill(Color(.separator)).frame(width: 2)

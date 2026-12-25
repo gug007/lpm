@@ -26,15 +26,16 @@ afterEach(() => {
 describe("RunKindPicker", () => {
   it("marks the picked kind and reports a new pick", () => {
     const onChange = vi.fn();
-    act(() => root.render(<RunKindPicker value="prompt" onChange={onChange} actionsAvailable />));
+    act(() => root.render(<RunKindPicker value="prompt" onChange={onChange} />));
     expect(tile("AI prompt").getAttribute("aria-pressed")).toBe("true");
     act(() => tile("Command").click());
     expect(onChange).toHaveBeenCalledWith("cmd");
   });
 
-  it("holds Action back until the job runs in exactly one project", () => {
-    act(() => root.render(<RunKindPicker value="cmd" onChange={() => {}} actionsAvailable={false} />));
-    expect(tile("Action").disabled).toBe(true);
-    expect(tile("Action").textContent).toContain("Needs exactly one project");
+  it("offers Action before a project is picked", () => {
+    const onChange = vi.fn();
+    act(() => root.render(<RunKindPicker value="prompt" onChange={onChange} />));
+    act(() => tile("Action").click());
+    expect(onChange).toHaveBeenCalledWith("action");
   });
 });

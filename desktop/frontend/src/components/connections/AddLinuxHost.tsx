@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { parseSshTarget, sshAccount, SSH_TARGET_HINT } from "../../peer/sshTarget";
+import { folderInstead } from "../../peer/serverSetup";
 import { useServerSetup } from "../../peer/useServerSetup";
+import { useAppStore } from "../../store/app";
 import { Row } from "./GroupedList";
 import { AddRow } from "./AddRow";
 import { CheckboxInput } from "../settings/CheckboxInput";
-import { BTN_PRIMARY } from "../ui/buttons";
+import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
 import { FIELD_CLASS } from "./fieldClass";
 import { ServerSetupSteps } from "./ServerSetupSteps";
 import { ServerSetupQuestion } from "./ServerSetupQuestion";
+import { SetupFailureNotice } from "./SetupFailureNotice";
 
 // Adding a server is one field, because the user already has exactly one string
 // for it: what they type after `ssh`. Everything else — installing lpm there,
@@ -18,11 +21,13 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [install, setInstall] = useState(true);
+  const openSSHProjectFor = useAppStore((s) => s.openSSHProjectFor);
   const setup = useServerSetup();
 
   const target = parseSshTarget(value);
   const host = target?.host ?? "the server";
   const unreadable = !target && value.trim() !== "";
+  const folderTarget = folderInstead(setup.failure, target);
 
   // The host names itself during pairing, the same way a pasted invite does,
   // rather than being pinned to the address typed here.
@@ -108,11 +113,16 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
               </div>
             </Row>
           )}
-          {setup.error && (
+          {setup.failure && (
             <Row>
-              <p className="select-text whitespace-pre-line text-[12px] text-[var(--accent-red)]">
-                {setup.error}
-              </p>
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                <SetupFailureNotice failure={setup.failure} folder={!!folderTarget} />
+                {folderTarget && (
+                  <button type="button" onClick={() => openSSHProjectFor(folderTarget)} className={BTN_SECONDARY}>
+                    Open a folder over SSH
+                  </button>
+                )}
+              </div>
             </Row>
           )}
         </>

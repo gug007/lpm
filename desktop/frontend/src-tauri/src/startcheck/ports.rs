@@ -21,9 +21,22 @@ pub(crate) fn check(app: &AppHandle, name: &str, profile: &str) -> Vec<StartItem
     found
 }
 
+/// The ports alone, for one service about to start with what it depends on.
+pub(crate) fn check_service(app: &AppHandle, name: &str, service: &str) -> Vec<StartItem> {
+    items(
+        name,
+        &crate::portpolicy::service_conflicts(app, name, service),
+    )
+}
+
 fn taken(name: &str, profile: &str) -> Vec<StartItem> {
-    let conflicts =
-        crate::ports::check_port_conflicts(name.into(), profile.into()).unwrap_or_default();
+    items(
+        name,
+        &crate::ports::check_port_conflicts(name.into(), profile.into()).unwrap_or_default(),
+    )
+}
+
+fn items(name: &str, conflicts: &[PortConflictInfo]) -> Vec<StartItem> {
     if conflicts.is_empty() {
         return vec![];
     }

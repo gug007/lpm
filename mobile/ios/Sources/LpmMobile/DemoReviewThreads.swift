@@ -13,11 +13,16 @@ struct DemoReviewThread {
          "comments": comments.map { ["author": $0.author, "body": $0.body, "createdAt": $0.createdAt] }]
     }
 
+    /// Long enough to be cut until Show more opens it.
+    static let doubleTap = "Disable the button while the payment intent is being created, or a double tap charges twice. "
+        + "We saw this on the old checkout too: the second request got through before the first one answered, "
+        + "and support had to refund both. Keep it disabled until the intent comes back or fails, "
+        + "and show a spinner in it so it doesn't look stuck."
+
     /// The two line comments the review on storefront's pull request left.
     static let seed = [
         DemoReviewThread(id: "r4201", path: "components/CheckoutForm.tsx", line: 42, comments: [
-            ("samlee", "Disable the button while the payment intent is being created, or a double tap charges twice.",
-             "2026-11-18T09:12:01Z"),
+            ("samlee", doubleTap, "2026-11-18T09:12:01Z"),
         ]),
         DemoReviewThread(id: "r4202", path: "lib/payments.ts", line: 18, comments: [
             ("samlee", "This swallows the error. Return it so the form can show it.", "2026-11-18T09:12:02Z"),

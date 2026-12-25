@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "../../../notifications/toast";
 import {
   DeleteJobHistory,
@@ -16,15 +16,18 @@ import {
 } from "../../../tts/markdownToSpeech";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import type { ContentZoom } from "../../../hooks/useContentZoom";
-import { JobLiveConversation } from "./JobLiveConversation";
-import { JobTakeOverButton } from "./JobTakeOverButton";
 import { JobAskCard } from "./JobAskCard";
-import { JobAskCards } from "./JobAskCards";
+import { JobCommandOutput } from "./JobCommandOutput";
+import { JobMessageBubble } from "./JobMessageBubble";
+import { JobOtherRunBanner } from "./JobOtherRunBanner";
+import { JobReplyUnderWay } from "./JobReplyUnderWay";
+import { otherRunReplyHint } from "./otherRun";
 import { JobCheckFailure, type JobCheckSend } from "./JobCheckFailure";
 import { CopyMessageButton } from "./CopyMessageButton";
 import { JobRunPageHeader } from "./JobRunPageHeader";
 import { JobStopButton } from "./JobStopButton";
 import { useFollowBottom } from "./useFollowBottom";
+import { useReplyUnderWay } from "./useReplyUnderWay";
 import { useThreadSeen } from "./useThreadSeen";
 import { TrashIcon } from "../../icons";
 import { ComposerSendButton } from "../../ComposerSendButton";
@@ -43,7 +46,6 @@ import {
 import {
   formatCost,
   formatDuration,
-  formatRunningFor,
   groupJobThreads,
   isThreadWaiting,
   jobEntryLabel,
@@ -52,15 +54,15 @@ import {
   stripCitationMarkers,
   TONE_DOT_CLASS,
   type JobHistoryEntry,
-  type JobInfo,
 } from "../../../jobsFormat";
 import { isImeComposing } from "../../../imeComposing";
-import { runningRunAsks } from "../../../jobLive";
+import { isCommandOutput } from "../../../jobCommandLog";
+import type { JobHere } from "../../../jobLiveRuns";
 import { jobCheckAgent, jobCheckFailed, jobCheckPrompt } from "../../../jobCheck";
 
 interface JobTaskViewProps {
   project: string;
-  job: JobInfo;
+  job: JobHere;
   // The `at` of the run entry whose conversation this page shows.
   rootAt: number;
   refreshKey: number;
@@ -68,6 +70,9 @@ interface JobTaskViewProps {
   zoom: ContentZoom;
   onBack: () => void;
   onStop: () => void;
+  // Open the run going now, when it isn't part of this conversation: its own
+  // page, or the conversation of the run entry it's a reply in.
+  onWatch: (rootAt?: number) => void;
   onChanged: () => void;
   onOpenCopy: (project: string) => void;
   // Marks the job read up to an entry; absent while the page can't be seen.
@@ -84,12 +89,16 @@ export function JobTaskView({
   zoom,
   onBack,
   onStop,
+  onWatch,
   onChanged,
   onOpenCopy,
   onSeenUpTo,
 }: JobTaskViewProps) {
-  const [entries, setEntries] = useState<JobHistoryEntry[] | null>(null);
   const [reload, setReload] = useState(0);
+  const wanted = `${refreshKey}.${reload}`;
+  // The history, and which refresh it was read for.
+  const [history, setHistory] = useState<{ of: string; entries: JobHistoryEntry[] } | null>(null);
+  const entries = history?.entries ?? null;
   const [draft, setDraft] = useState<ComposerValue>(EMPTY_COMPOSER);
   // The composer is uncontrolled (its defaultValue is a mount-only seed), so a
   // sent reply is cleared by remounting it empty.
@@ -98,11 +107,8 @@ export function JobTaskView({
   const [pick, setPick] = useState(`${job.agent ?? ""}|${job.model ?? ""}`);
   const [effort, setEffort] = useState(job.effort ?? "");
   const [sendError, setSendError] = useState<string | null>(null);
-  // The just-sent message, echoed into the page until its answer entry lands.
-  const [pending, setPending] = useState<{ text: string; baseCount: number } | null>(null);
   const [removing, setRemoving] = useState<{ at: number; whole: boolean } | null>(null);
   const [removeCopy, setRemoveCopy] = useState(false);
-  const sawRunning = useRef(false);
   const page = useFollowBottom(zoom.surfaceRef);
   const scrolledOnce = useRef(false);
   const now = useNow(job.running === true);
@@ -120,42 +126,27 @@ export function JobTaskView({
     let cancelled = false;
     JobHistory(project, job.id)
       .then((rows) => {
-        if (!cancelled) setEntries((rows as JobHistoryEntry[]) ?? []);
+        if (!cancelled) setHistory({ of: wanted, entries: (rows as JobHistoryEntry[]) ?? [] });
       })
       .catch(() => {
-        if (!cancelled) setEntries([]);
+        if (!cancelled) setHistory({ of: wanted, entries: [] });
       });
     return () => {
       cancelled = true;
     };
-  }, [project, job.id, refreshKey, reload]);
+  }, [project, job.id, wanted]);
 
-  const thread =
-    entries === null
-      ? undefined
-      : groupJobThreads(entries).find((t) => t.root.at === rootAt);
+  const threads = useMemo(() => groupJobThreads(entries ?? []), [entries]);
+  const thread = threads.find((t) => t.root.at === rootAt);
   const replies = thread?.replies ?? [];
   useThreadSeen(thread, onSeenUpTo);
+  const { reply: underWay, ours, noteSent } = useReplyUnderWay(thread, job, history?.of === wanted);
+  const otherRun = thread !== undefined && job.running === true && !ours;
 
   // The conversation is gone — removed, or scrolled off the history cap.
   useEffect(() => {
     if (entries !== null && !thread) onBack();
   }, [entries, thread, onBack]);
-
-  useEffect(() => {
-    if (pending && replies.length > pending.baseCount) setPending(null);
-  }, [replies.length, pending]);
-
-  // Backstop: if the run came and went without landing a reply entry, don't
-  // leave a ghost bubble behind.
-  useEffect(() => {
-    if (job.running) {
-      sawRunning.current = true;
-    } else if (sawRunning.current) {
-      sawRunning.current = false;
-      setPending(null);
-    }
-  }, [job.running]);
 
   useEffect(() => {
     if (entries === null) return;
@@ -165,12 +156,11 @@ export function JobTaskView({
       scrolledOnce.current = true;
       el.scrollTop = el.scrollHeight;
     }
-  }, [entries, pending]);
-
+  }, [entries, underWay !== null]);
 
   const [agent, model] = pick.split("|");
   const efforts = effortsFor(agent, model);
-  const locked = job.running === true;
+  const locked = job.running === true || underWay !== null;
   // Every conversation of an AI prompt job stays continuable: a Claude session
   // resumes, anything else continues from the condensed transcript.
   const canReply = job.valid && job.runKind === "prompt";
@@ -181,17 +171,18 @@ export function JobTaskView({
   const reply = async (message: string): Promise<boolean> => {
     if (!thread) return false;
     setSendError(null);
+    const follows = jobThreadTail(thread).at;
     try {
       await SendJobFollowup(
         project,
         job.id,
-        jobThreadTail(thread).at,
+        follows,
         message,
         agent,
         model,
         effort,
       );
-      setPending({ text: message, baseCount: replies.length });
+      noteSent({ text: message, follows });
       return true;
     } catch (err) {
       setSendError(err instanceof Error ? err.message : String(err));
@@ -212,7 +203,7 @@ export function JobTaskView({
   // A failed check goes back to the agent while it's the last word: once
   // something followed it, what it said may no longer be so.
   const checkSend = (entry: JobHistoryEntry) =>
-    canReply && !pending && thread && jobThreadTail(thread).at === entry.at
+    canReply && !underWay && thread && jobThreadTail(thread).at === entry.at
       ? {
           agent: jobCheckAgent(agent, job.host !== undefined),
           disabled: locked,
@@ -225,7 +216,14 @@ export function JobTaskView({
   const waiting = thread ? isThreadWaiting(thread) : false;
   // The answer's own job-status event refreshes the page; this only keeps the
   // run's progress on show until the resumed turn lands.
-  const answered = () => setPending({ text: "", baseCount: replies.length });
+  const answered = () => {
+    if (thread && !underWay) noteSent({ text: "", follows: jobThreadTail(thread).at });
+  };
+  const watch = () => {
+    const follows = job.run?.follows;
+    const conversation = threads.find((t) => [t.root, ...t.replies].some((e) => e.at === follows));
+    onWatch(conversation?.root.at);
+  };
 
   // The copy this conversation worked in, offered for removal with the run.
   const threadCopy = thread
@@ -261,7 +259,7 @@ export function JobTaskView({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <JobRunPageHeader job={job} meta={meta} zoom={zoom} onBack={onBack}>
-        {job.running && <JobStopButton onStop={onStop} />}
+        {underWay && <JobStopButton onStop={onStop} disabled={job.run?.stopping} />}
         <button
           type="button"
           onClick={() => {
@@ -276,6 +274,7 @@ export function JobTaskView({
           <TrashIcon size={13} />
         </button>
       </JobRunPageHeader>
+      {otherRun && <JobOtherRunBanner job={job} onWatch={watch} />}
 
       <div
         ref={page.ref}
@@ -291,7 +290,7 @@ export function JobTaskView({
             <EntryBody
               entry={thread.root}
               project={project}
-              jobId={job.id}
+              job={job}
               onAnswered={answered}
               onOpenCopy={onOpenCopy}
               onOpenProject={() => onOpenCopy(project)}
@@ -303,7 +302,7 @@ export function JobTaskView({
                 key={`${entry.at}-${i}`}
                 entry={entry}
                 project={project}
-                jobId={job.id}
+                job={job}
                 onAnswered={answered}
                 onOpenCopy={onOpenCopy}
                 onOpenProject={() => onOpenCopy(project)}
@@ -313,52 +312,16 @@ export function JobTaskView({
                 }
               />
             ))}
-            {/* Scoped to `pending` (a reply sent from this page): the job's
-                other runs — a scheduled fire, another thread's reply — belong
-                to other conversations and must not render here. */}
-            {pending && (
-              <div className="mt-6">
-                {pending.text && (
-                  <div className="mb-2 flex justify-end">
-                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--bg-secondary)] px-4 py-2.5 text-[13px] leading-relaxed text-[var(--text-primary)]">
-                      {pending.text}
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center gap-2.5 px-1 py-2">
-                  <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[var(--accent-cyan)]" />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--text-secondary)]">
-                    {formatRunningFor(job.runningSince, now)}
-                  </span>
-                  {job.takeOverIn && (
-                    <JobTakeOverButton
-                      project={job.takeOverIn}
-                      jobId={job.id}
-                      className="shrink-0 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50"
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={onStop}
-                    className="shrink-0 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent-red)]"
-                  >
-                    Stop
-                  </button>
-                </div>
-                <JobLiveConversation
-                  project={project}
-                  jobId={job.id}
-                  running={job.running === true && !job.runningStep}
-                  onGrow={page.follow}
-                />
-                <JobAskCards
-                  asks={runningRunAsks(job, project)}
-                  project={project}
-                  jobId={job.id}
-                  onAnswered={answered}
-                  className="mt-3"
-                />
-              </div>
+            {underWay && (
+              <JobReplyUnderWay
+                project={project}
+                job={job}
+                text={underWay.text}
+                now={now}
+                onStop={onStop}
+                onAnswered={answered}
+                onGrow={page.follow}
+              />
             )}
           </div>
         )}
@@ -395,11 +358,13 @@ export function JobTaskView({
               setSendError(null);
             }}
             placeholder={
-              locked
-                ? "Waiting for the run to finish…"
-                : waiting
-                  ? "Answer above, or reply in your own words…"
-                  : "Reply…"
+              otherRun
+                ? otherRunReplyHint(job)
+                : locked
+                  ? "Waiting for the run to finish…"
+                  : waiting
+                    ? "Answer above, or reply in your own words…"
+                    : "Reply…"
             }
             disabled={locked}
             history={composerHistory}
@@ -700,7 +665,7 @@ function WaitingGlyph() {
 function EntryBody({
   entry,
   project,
-  jobId,
+  job,
   onAnswered,
   onOpenCopy,
   onOpenProject,
@@ -710,7 +675,7 @@ function EntryBody({
 }: {
   entry: JobHistoryEntry;
   project: string;
-  jobId: string;
+  job: JobHere;
   onAnswered: () => void;
   onOpenCopy: (project: string) => void;
   onOpenProject?: () => void;
@@ -726,11 +691,7 @@ function EntryBody({
   return (
     <div className={`group ${first ? "" : "mt-6"}`}>
       {entry.question && !entry.answerTo && (
-        <div className="mb-2.5 flex justify-end">
-          <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--bg-secondary)] px-4 py-2.5 text-[13px] leading-relaxed text-[var(--text-primary)]">
-            {entry.question}
-          </div>
-        </div>
+        <JobMessageBubble text={entry.question} className="mb-2.5" />
       )}
       {!quiet && (
         <EntryHeader
@@ -740,11 +701,12 @@ function EntryBody({
           onRemove={onRemove}
         />
       )}
-      {entry.output && <EntryOutput text={entry.output} />}
+      {entry.output &&
+        (isCommandOutput(job, entry) ? <JobCommandOutput raw={entry.output} /> : <EntryOutput text={entry.output} />)}
       {checkFailed && <JobCheckFailure entry={entry} send={checkSend} />}
       {entry.asks?.map((ask) => (
         <div key={ask.id} className="mt-3">
-          <JobAskCard ask={ask} project={project} jobId={jobId} onAnswered={onAnswered} />
+          <JobAskCard ask={ask} project={project} jobId={job.id} onAnswered={onAnswered} />
         </div>
       ))}
       {quiet && (

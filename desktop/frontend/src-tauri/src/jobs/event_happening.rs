@@ -47,9 +47,7 @@ pub(crate) struct Mail {
 
 impl Mail {
     fn is_for(&self, account: &str) -> bool {
-        account.is_empty()
-            || account.eq_ignore_ascii_case(&self.account)
-            || account.eq_ignore_ascii_case(&self.address)
+        super::event_mail::names_account(account, &self.account, &self.address)
     }
 }
 

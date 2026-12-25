@@ -98,18 +98,7 @@ fun ComposerStore.retryUpload(id: String) {
 }
 
 fun ComposerStore.removeAttachment(id: String) {
-    update { s ->
-        s.copy(
-            tabs = s.tabs.map { tab ->
-                tab.copy(
-                    attachments = tab.attachments.filterNot {
-                        it.id ==
-                            id
-                    }
-                )
-            }
-        )
-    }
+    update { s -> s.attaching { held -> held.filterNot { it.id == id } } }
     uploadPayloads.remove(id)
     pendingOrder.remove(id)
     pruneFileSources()
@@ -121,9 +110,7 @@ fun ComposerStore.removeAttachment(id: String) {
  */
 fun ComposerStore.resolveUpload(reqId: String, path: String) {
     val attachmentId = if (reqId.isNotEmpty()) {
-        current.tabs.flatMap {
-            it.attachments
-        }.firstOrNull { it.reqId == reqId && it.isPending }?.id
+        current.heldAttachments.firstOrNull { it.reqId == reqId && it.isPending }?.id
     } else {
         pendingOrder.firstOrNull()
     } ?: return
@@ -149,45 +136,19 @@ fun ComposerStore.failInFlightUploads() {
     pendingOrder.clear()
     fileUploads.values.forEach { it.cancel() }
     fileUploads.clear()
+    val interrupted = Attachment.Status.Failed(UPLOAD_INTERRUPTED)
     update { s ->
-        s.copy(
-            tabs = s.tabs.map { tab ->
-                tab.copy(
-                    attachments = tab.attachments.map {
-                        if (it.isPending) {
-                            it.copy(
-                                status = Attachment.Status.Failed(UPLOAD_INTERRUPTED)
-                            )
-                        } else {
-                            it
-                        }
-                    }
-                )
-            }
-        )
+        s.attaching { held -> held.map { if (it.isPending) it.copy(status = interrupted) else it } }
     }
 }
 
 fun ComposerStore.dismissUploadError() = update { it.copy(uploadError = null) }
 
 internal fun ComposerStore.updateAttachment(id: String, change: (Attachment) -> Attachment) =
-    update { s ->
-        val tabIndex = s.tabs.indexOfFirst { tab -> tab.attachments.any { it.id == id } }
-        if (tabIndex < 0) return@update s
-        s.copy(
-            tabs = s.tabs.replaced(tabIndex) { tab ->
-                tab.copy(attachments = tab.attachments.map { if (it.id == id) change(it) else it })
-            }
-        )
-    }
+    update { s -> s.attaching { held -> held.map { if (it.id == id) change(it) else it } } }
 
 internal fun ComposerStore.setThumbnail(id: String, thumbnail: ImageBitmap?) {
     if (thumbnail != null) updateAttachment(id) { it.copy(thumbnail = thumbnail) }
 }
 
-internal fun ComposerStore.holds(id: String): Boolean = current.tabs.any { tab ->
-    tab.attachments.any {
-        it.id ==
-            id
-    }
-}
+internal fun ComposerStore.holds(id: String): Boolean = current.heldAttachments.any { it.id == id }

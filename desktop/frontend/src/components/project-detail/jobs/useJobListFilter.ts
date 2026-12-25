@@ -1,16 +1,16 @@
 import { useState } from "react";
 import type { JobInfo } from "../../../jobsFormat";
-import { jobNeedsAnswer, lastRunFailed } from "./jobRowPreview";
+import { jobFailed, jobNeedsAnswer } from "../../../jobStanding";
 
 export type JobListFilter = "all" | "needs" | "failed";
 
 const MATCHES: Record<Exclude<JobListFilter, "all">, (job: JobInfo) => boolean> = {
   needs: jobNeedsAnswer,
-  failed: lastRunFailed,
+  failed: jobFailed,
 };
 
 /** The list's filter: every automation, the ones waiting for an answer, or the
- *  ones whose last run failed. A filter with nothing left in it lets go. */
+ *  ones that failed or can't run. A filter with nothing left in it lets go. */
 export function useJobListFilter<T extends JobInfo>(rows: T[]) {
   const [picked, setPicked] = useState<JobListFilter>("all");
   const counts: Record<JobListFilter, number> = {

@@ -8,7 +8,7 @@
 //! a phone whose pings go unanswered hangs up.
 use super::group_copies_into_folder;
 use crate::copy_tasks::CopyTasks;
-use crate::projects_crud::{self, Copied, CopyMarks};
+use crate::projects_crud::{self, Copied, CopyFailure, CopyMarks};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use serde_json::{json, Value};
@@ -26,9 +26,11 @@ fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
     let name = text(v, "name");
     let mut tasks = CopyTasks::new(app, task(v), false);
     let (created, behind, err) = make(app, out, v, name, &mut tasks);
+    let left = err.as_ref().map_or(0, |e| left(v, created.len(), e));
+    let err = err.map(CopyFailure::said);
     if created.is_empty() {
         let error = err.unwrap_or_else(|| "Couldn't duplicate the project.".into());
-        return json!({ "t": "duplicate", "ok": false, "error": error });
+        return answer(v, json!({ "ok": false, "error": error }), left);
     }
     let folder = text(v, "groupName").trim();
     if !folder.is_empty() {
@@ -44,15 +46,39 @@ fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
         warnings.push(format!(
             "Copies created, but open the lpm app on your {MACHINE} to run the task on them."
         ));
+    } else {
+        warnings.extend(tasks.unused_prompt(name));
     }
     if let Some(e) = err {
         warnings.push(format!("Stopped after {} — {}", created.len(), e));
     }
-    let mut reply = json!({ "t": "duplicate", "ok": true, "name": created[0], "names": created });
+    let mut reply = json!({ "ok": true, "name": created[0], "names": created });
     if !warnings.is_empty() {
         reply["warning"] = json!(warnings.join("\n"));
     }
+    answer(v, reply, left)
+}
+
+/// `left` is how many of the copies asked for, from the end, aren't there: what the
+/// phone offers to make again.
+fn answer(v: &Value, mut reply: Value, left: usize) -> Value {
+    reply["t"] = json!("duplicate");
+    if let Some(id) = v.get("reqId") {
+        reply["reqId"] = id.clone();
+    }
+    if left > 0 {
+        reply["left"] = json!(left);
+    }
     reply
+}
+
+fn left(v: &Value, created: usize, stopped: &CopyFailure) -> usize {
+    count(v).saturating_sub(created + usize::from(stopped.made.is_some()))
+}
+
+fn count(v: &Value) -> usize {
+    let asked = v.get("count").and_then(Value::as_u64).unwrap_or(1);
+    asked.clamp(1, 50) as usize
 }
 
 /// The copies made, up to the first that failed, those of them Pull latest left
@@ -63,11 +89,10 @@ fn make(
     v: &Value,
     name: &str,
     tasks: &mut CopyTasks,
-) -> (Vec<String>, Vec<(String, String)>, Option<String>) {
+) -> (Vec<String>, Vec<(String, String)>, Option<CopyFailure>) {
     let flag = |key: &str| v.get(key).and_then(Value::as_bool).unwrap_or(false);
     let (labels, abouts) = (strings(v, "labels"), strings(v, "abouts"));
-    let total = v.get("count").and_then(Value::as_u64).unwrap_or(1);
-    let total = total.clamp(1, 50) as usize;
+    let total = count(v);
     let mut created: Vec<String> = Vec::new();
     let mut behind: Vec<(String, String)> = Vec::new();
     for i in 0..total {
@@ -77,8 +102,17 @@ fn make(
         };
         let reinstall_deps = flag("reinstallDeps");
         let made = if flag("worktree") {
-            projects_crud::duplicate_worktree_one(app, name, marks, reinstall_deps, None, None)
-                .map(|name| Copied { name, behind: None })
+            let from = Some(text(v, "from"));
+            projects_crud::duplicate_worktree_one(
+                app,
+                name,
+                marks,
+                reinstall_deps,
+                None,
+                None,
+                from,
+            )
+            .map(|name| Copied { name, behind: None })
         } else {
             projects_crud::duplicate_one(
                 app,
@@ -92,7 +126,7 @@ fn make(
         };
         let Copied { name: copy, behind: why } = match made {
             Ok(copy) => copy,
-            Err(e) => return (created, behind, Some(e.said())),
+            Err(e) => return (created, behind, Some(e)),
         };
         created.push(copy.clone());
         tasks.copied(&copy);
@@ -113,17 +147,17 @@ fn strings(v: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
+/// The phone says its prompt goes only to an AI agent, so nothing else is typed it.
 fn task(v: &Value) -> Option<Value> {
     let prompt = Some(text(v, "prompt")).filter(|p| !p.trim().is_empty());
-    match text(v, "runMode") {
-        "action" => {
-            Some(json!({ "kind": "action", "actionName": text(v, "action"), "prompt": prompt }))
-        }
-        "command" => {
-            Some(json!({ "kind": "command", "command": text(v, "command"), "prompt": prompt }))
-        }
-        _ => None,
-    }
+    let mut task = match text(v, "runMode") {
+        "action" => json!({ "kind": "action", "actionName": text(v, "action") }),
+        "command" => json!({ "kind": "command", "command": text(v, "command") }),
+        _ => return None,
+    };
+    task["prompt"] = json!(prompt);
+    task["agentOnly"] = json!(true);
+    Some(task)
 }
 
 #[cfg(test)]
@@ -138,11 +172,35 @@ mod tests {
         );
         assert_eq!(
             task(&json!({ "runMode": "action", "action": "fix", "prompt": " " })),
-            Some(json!({ "kind": "action", "actionName": "fix", "prompt": null }))
+            Some(
+                json!({ "kind": "action", "actionName": "fix", "prompt": null, "agentOnly": true })
+            )
         );
         assert_eq!(
             task(&json!({ "runMode": "command", "command": "claude", "prompt": "Fix it" })),
-            Some(json!({ "kind": "command", "command": "claude", "prompt": "Fix it" }))
+            Some(
+                json!({ "kind": "command", "command": "claude", "prompt": "Fix it", "agentOnly": true })
+            )
+        );
+    }
+
+    #[test]
+    fn a_stop_says_how_many_copies_are_left_to_make() {
+        let asked = json!({ "count": 5, "reqId": "d1" });
+        let stopped = |made: Option<&str>| CopyFailure {
+            made: made.map(str::to_string),
+            message: "No space left on device".into(),
+        };
+        assert_eq!(left(&asked, 2, &stopped(None)), 3);
+        assert_eq!(left(&asked, 2, &stopped(Some("web-3"))), 2);
+        assert_eq!(left(&json!({}), 0, &stopped(Some("web-1"))), 0);
+        assert_eq!(
+            answer(&asked, json!({ "ok": false, "error": "No" }), 3),
+            json!({ "t": "duplicate", "reqId": "d1", "ok": false, "error": "No", "left": 3 })
+        );
+        assert_eq!(
+            answer(&json!({}), json!({ "ok": true }), 0),
+            json!({ "t": "duplicate", "ok": true })
         );
     }
 

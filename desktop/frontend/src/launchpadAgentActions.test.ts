@@ -73,7 +73,8 @@ describe("startsOwnTask", () => {
 
   it("keeps such actions off a list for a prompt that is the task", () => {
     const review = action("review", `claude "Review my changes"`);
-    const tabs = launchpadTabs([claudeMax, review, codex], "web", { skipOwnTasks: true });
+    const piped = action("piped", "claude -p | tee notes.md");
+    const tabs = launchpadTabs([claudeMax, review, piped, codex], "web", { skipOwnTasks: true });
     expect(tabs.map((t) => t.key)).toEqual(["claude-max", "codex"]);
     expect(launchpadTabs([review], "web", { skipOwnTasks: true }).map((t) => t.key)).toEqual([
       "claude",

@@ -10,18 +10,21 @@ import { toast } from "../../../notifications/toast";
 import { Modal } from "../../ui/Modal";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { VideoLink } from "../../ui/VideoLink";
-import { ActionPicker } from "../../ActionPicker";
 import { InputComposer } from "../../InputComposer";
 import { EmojiSlotButton } from "../../EmojiPickerButton";
 import { displayNameForProjectName } from "../../ProjectNameDisplay";
 import { ClockIcon, XIcon } from "../../icons";
 import { RowModelSelect } from "./RowModelSelect";
 import { RunKindPicker } from "./RunKindPicker";
+import { JobActionField } from "./JobActionField";
+import { JobCommandInput } from "./JobCommandInput";
+import { useJobDefaultAgent } from "./useJobDefaultAgent";
 import { JobScopeRow } from "./JobScopeRow";
 import { SendToConnectModal } from "./SendToConnectModal";
 import { RemoveCopiesCheckbox } from "./RemoveCopiesCheckbox";
 import { JobAccountDialogs, type JobAccountDialog } from "./JobAccountDialogs";
 import type { ConnectIntent } from "../../../sendToConnectors";
+import type { AutomationEditSpot } from "../../../store/automationOpen";
 import { JobFrequencyCard } from "./JobFrequencyCard";
 import { JobCheckField } from "./JobCheckField";
 import { CheckAIModal } from "./CheckAIModal";
@@ -34,6 +37,7 @@ import {
   readJobPayloadFrom,
 } from "../../../jobsConfig";
 import { useJobHost } from "./useJobHost";
+import { useJobComputer } from "./useJobComputer";
 import { listedMachines } from "../../../jobsMachines";
 import { saveJobDraft, scopeProject } from "../../../jobsSave";
 import {
@@ -48,12 +52,12 @@ import { validateDraftSchedule } from "../../../jobsScheduleDraft";
 import { EMPTY_COMPOSER, type ComposerValue } from "../../../composerValue";
 import { checkTask } from "../../../jobsCheckAI";
 import { findActionByPath } from "../../../actionTree";
+import { actionsReadable, missingAction } from "../../../jobRunProblems";
 import { detectAICLI } from "../../../slashCommands";
 import { isDuplicate, type ActionInfo } from "../../../types";
 import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useAppStore } from "../../../store/app";
 import { okToAutomateOn } from "../../../store/orgAccountQuestion";
-import { useSettingsStore } from "../../../store/settings";
 import { matchesChord } from "../../../keys";
 import { JOBS_VIDEO_LENGTH, JOBS_VIDEO_URL } from "../../../jobsVideo";
 import { isImeComposing } from "../../../imeComposing";
@@ -69,10 +73,16 @@ interface JobEditorModalProps {
   // null = create a new job; otherwise edit that project's job (its body is
   // read from the layer that defines it on open).
   editing: { project: string; job: JobInfo } | null;
+  // Which of the edited job's settings to open it at.
+  startAt?: AutomationEditSpot;
   // The job being edited has a run alive, so its copies have to stay.
   running?: boolean;
   // The project a new job starts scoped to; absent = no project picked yet.
   newProject?: string;
+  // The paired computer a new job is for; absent = this one, or its project's.
+  newHost?: string;
+  // What a new job starts filled in with. The same object until it closes.
+  newDraft?: Partial<JobDraft>;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -94,8 +104,11 @@ export function JobEditorModal({
   actionsFor,
   knownIds,
   editing,
+  startAt,
   running = false,
   newProject,
+  newHost,
+  newDraft,
   onClose,
   onSaved,
 }: JobEditorModalProps) {
@@ -112,7 +125,7 @@ export function JobEditorModal({
   );
   const [accountDialog, setAccountDialog] = useState<JobAccountDialog>(null);
   // Whether the user has edited anything yet — the "what's missing" hint
-  // stays quiet on a freshly opened editor.
+  // stays quiet on a new automation nobody has started on.
   const [touched, setTouched] = useState(false);
   // The composer is uncontrolled (its defaultValue is a mount-only seed), so it
   // is remounted whenever the draft is replaced wholesale — on open, and again
@@ -122,29 +135,32 @@ export function JobEditorModal({
   const promptRef = useRef<ComposerValue>(draft.prompt);
   // The Claude account the saved automation runs on, if it has its own.
   const savedAccountRef = useRef<string | null>(null);
+  // What the saved automation runs, and where.
+  const [saved, setSaved] = useState<JobDraft | null>(null);
 
   const source = editing?.job.source ?? "project";
   // The machine the job runs on; its projects are the only ones it can name.
-  const machine = useJobHost(open, editing, newProject);
+  const machine = useJobHost(open, editing, newProject, newHost);
+  const computer = useJobComputer(draft.machines, machine);
+  const { dateZone } = computer;
   // The scope picker holds the projects the job runs in — for a new job and for
   // one being edited alike; empty = standalone. Exactly one project unlocks the
   // project-scoped features.
   const runProject = scopeProject(draft);
-  // Actions belong to one project, so they need exactly one in scope.
-  const actionsAvailable = runProject !== undefined;
   // A standalone job runs in the home folder, so there is no project to copy.
   const canDuplicate = draft.targets.length > 0 || draft.everyProject;
-  const actions = actionsAvailable && runProject ? actionsFor(runProject) : [];
+  const storeProjects = useAppStore((s) => s.projects);
+  const actionProject = storeProjects.find((p) => p.name === runProject);
+  const actions = actionProject && actionsReadable(actionProject) ? actionsFor(actionProject.name) : null;
   // A terminal action that starts an agent CLI can be handed a prompt to work on.
-  const selectedAction = findActionByPath(actions, draft.action);
+  const selectedAction = findActionByPath(actions ?? [], draft.action);
   const actionAgent =
     selectedAction?.type === "terminal" ? detectAICLI(selectedAction.cmd) : null;
   const actionLaunchesAgent = actionAgent !== null;
-  const defaultAgent = useSettingsStore((s) => s.aiCli) || "claude";
-  const runsClaude = (draft.agent || defaultAgent) === "claude";
+  const defaultAgent = useJobDefaultAgent(open, machine, draft.machines);
+  const runsClaude = (draft.agent || defaultAgent || "claude") === "claude";
   // AI-edit runs in the project the job runs in; a standalone or multi-project
   // job has no single root, so it gets a plain prompt field.
-  const storeProjects = useAppStore((s) => s.projects);
   // "Refine with AI" and prompt history both only need *a* project context — the
   // AI rewrites the prompt text and history can widen to every project. Before
   // one is picked (a new, standalone job) fall back to any local project so both
@@ -171,11 +187,12 @@ export function JobEditorModal({
     setConnecting(null);
     setAccountDialog(null);
     savedAccountRef.current = null;
+    setSaved(null);
     setSaving(false);
     setTouched(false);
     setComposerSession((n) => n + 1);
     if (!editing) {
-      setDraft(newProject ? { ...defaultJobDraft(), targets: [newProject] } : defaultJobDraft());
+      setDraft({ ...defaultJobDraft(), ...newDraft, ...(newProject ? { targets: [newProject] } : {}) });
       setLoading(false);
       setTimeout(() => nameRef.current?.focus(), 50);
       return;
@@ -196,6 +213,7 @@ export function JobEditorModal({
           next.targets = [editing.project];
         }
         setDraft(next);
+        setSaved(next);
         setComposerSession((n) => n + 1);
       })
       .catch((err) => {
@@ -211,7 +229,7 @@ export function JobEditorModal({
     };
     // The saved automation, not the object naming it: a redraw that hands over
     // a new one for the same automation mustn't reload it over the edits.
-  }, [open, editing?.project, editing?.job.source, editing?.job.id, newProject]);
+  }, [open, editing?.project, editing?.job.source, editing?.job.id, newProject, newDraft]);
 
   // A new job runs where it's saved until other computers are picked.
   useEffect(() => {
@@ -241,16 +259,7 @@ export function JobEditorModal({
     patch({ [key]: value } as Partial<JobDraft>);
   };
 
-  // An action needs a single project, so a wider scope falls back to a prompt.
-  const setScope = (next: string[]) => {
-    setTouched(true);
-    setDraft((prev) => ({
-      ...prev,
-      targets: next,
-      runMode:
-        prev.runMode === "action" && next.length !== 1 ? "prompt" : prev.runMode,
-    }));
-  };
+  const setScope = (next: string[]) => set("targets", next);
 
   // Mirrors the prompt for setPrompt to compare against. Written during render so
   // it is already current when the freshly mounted composer reports its seed.
@@ -270,9 +279,20 @@ export function JobEditorModal({
     setDraft((d) => ({ ...d, prompt: value }));
   };
 
-  const isStandalone = !draft.everyProject && draft.targets.length === 0;
-  const scheduleProblem = useMemo(() => validateDraftSchedule(draft), [draft]);
-  const validationError = validateJobDraft(draft, isStandalone);
+  // An action saved for several projects keeps running in them until its scope
+  // or the action changes: the editor itself only offers one project's actions.
+  const sharedAction =
+    saved?.runMode === "action" &&
+    saved.action === draft.action &&
+    (saved.everyProject || saved.targets.length > 1) &&
+    saved.everyProject === draft.everyProject &&
+    saved.targets.join("\n") === draft.targets.join("\n")
+      ? draft.action
+      : null;
+  const missing = missingAction(draft, actions);
+  const scheduleProblem = useMemo(() => validateDraftSchedule(draft, new Date(), dateZone), [draft, dateZone]);
+  const facts = { defaultAgent, actions, keepsSharedAction: sharedAction !== null };
+  const validationError = validateJobDraft(draft, facts, dateZone);
   // Saving mid-save would write a prompt whose image isn't on disk yet.
   const imagesPending = draft.prompt.pending;
   const canSave =
@@ -392,6 +412,10 @@ export function JobEditorModal({
       .map((p) => displayNameForProjectName(p.name, storeProjects));
   }, [draft.everyProject, draft.targets, runProject, storeProjects, machine.onHost]);
 
+  const projectOptions = projects
+    .filter(machine.onHost)
+    .map((p) => ({ value: p, label: displayNameForProjectName(p, storeProjects) }));
+
   return (
     <>
       <Modal
@@ -456,7 +480,6 @@ export function JobEditorModal({
                 <RunKindPicker
                   value={draft.runMode}
                   onChange={(mode) => set("runMode", mode)}
-                  actionsAvailable={actionsAvailable}
                 />
                 {draft.runMode === "prompt" && (
                   <InputComposer
@@ -474,6 +497,7 @@ export function JobEditorModal({
                           agent={draft.agent}
                           model={draft.model}
                           effort={draft.effort}
+                          defaultAgent={defaultAgent}
                           onChange={patch}
                         />
                       </>
@@ -481,32 +505,21 @@ export function JobEditorModal({
                   />
                 )}
                 {draft.runMode === "cmd" && (
-                  <input
-                    value={draft.cmd}
-                    onChange={(e) => set("cmd", e.target.value)}
-                    placeholder="npm run refresh-fixtures"
-                    spellCheck={false}
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    className="w-full rounded-xl border border-transparent bg-[var(--bg-secondary)]/40 px-4 py-3 font-mono text-[13px] text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)]/60"
-                  />
+                  <JobCommandInput value={draft.cmd} onChange={(cmd) => set("cmd", cmd)} />
                 )}
-                {draft.runMode === "action" && actionsAvailable && (
-                  <div className="rounded-xl bg-[var(--bg-secondary)]/40 px-4 py-3">
-                    {actions.length > 0 ? (
-                      <ActionPicker
-                        actions={actions}
-                        value={draft.action}
-                        onChange={(name) => set("action", name)}
-                        scope={runProject}
-                      />
-                    ) : (
-                      <p className="text-[12px] text-[var(--text-muted)]">
-                        This project has no actions yet. Pick a command or AI
-                        prompt instead.
-                      </p>
-                    )}
-                  </div>
+                {draft.runMode === "action" && (
+                  <JobActionField
+                    project={runProject}
+                    projectLabel={displayNameForProjectName(runProject ?? "", storeProjects)}
+                    options={projectOptions}
+                    onProject={(name) => patch({ targets: [name], everyProject: false })}
+                    shared={sharedAction}
+                    actions={actions}
+                    value={draft.action}
+                    missing={missing}
+                    ranIt={missing === saved?.action && runProject === (saved && scopeProject(saved))}
+                    onChange={(name) => set("action", name)}
+                  />
                 )}
                 {draft.runMode === "action" && actionLaunchesAgent && (
                   <InputComposer
@@ -520,14 +533,12 @@ export function JobEditorModal({
                   />
                 )}
                 <JobScopeRow
+                  sendToOpen={startAt === "sendTo" && !loading}
                   host={machine.host ?? null}
                   draft={draft}
                   patch={patch}
                   onScope={setScope}
-                  options={projects.filter(machine.onHost).map((p) => ({
-                    value: p,
-                    label: displayNameForProjectName(p, storeProjects),
-                  }))}
+                  options={projectOptions}
                   machines={
                     machine.choices.length > 1 ||
                     listedMachines(draft.machines).some((id) => id !== machine.myId)
@@ -543,7 +554,7 @@ export function JobEditorModal({
                   lockedScope={lockedScope}
                   canDuplicate={canDuplicate}
                   skippedCopies={skippedCopies}
-                  problem={isStandalone && draft.runMode === "action"}
+                  defaultAgent={defaultAgent}
                   onConnect={(service, intent) => setConnecting({ service, intent })}
                   onAccountDialog={setAccountDialog}
                   claude={runsClaude}
@@ -563,6 +574,7 @@ export function JobEditorModal({
                 problem={scheduleProblem}
                 ai={{ project: contextProject, cwd: aiCwd ?? "" }}
                 event={{ project: runProject, host: machine.host, canDuplicate }}
+                computer={computer}
                 saved={editing?.job}
               />
             </div>
@@ -571,7 +583,8 @@ export function JobEditorModal({
           <JobEditorFooter
             draft={draft}
             saved={editing?.job}
-            hint={touched && !loading ? validationError : null}
+            computer={computer}
+            hint={(touched || isEditing) && !loading ? validationError : null}
             saving={saving}
             imagesPending={imagesPending}
             canSave={canSave}

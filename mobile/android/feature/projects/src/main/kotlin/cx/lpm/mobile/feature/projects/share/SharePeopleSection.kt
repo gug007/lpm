@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.tabshare.TabShareState
@@ -41,6 +42,7 @@ import cx.lpm.mobile.core.designsystem.component.ProminentButtonSize
 import cx.lpm.mobile.core.designsystem.component.SecondaryButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ShareGuest
+import cx.lpm.mobile.core.model.ShareVia
 import cx.lpm.mobile.core.model.ShareWaiting
 import cx.lpm.mobile.core.model.TabShare
 import cx.lpm.mobile.feature.projects.R
@@ -173,7 +175,14 @@ private fun SharePersonRow(
                         TypingBadge(guest, shares)
                     }
                     Text(
-                        stringResource(R.string.share_from_status, guest.via.label, guest.status),
+                        stringResource(
+                            if (guest.via == ShareVia.Browser) {
+                                R.string.share_status_from_browser
+                            } else {
+                                R.string.share_status_from_lpm
+                            },
+                            guest.status
+                        ),
                         style = LpmTheme.typography.caption1,
                         color = LpmTheme.colors.secondaryLabel
                     )
@@ -213,9 +222,11 @@ private fun SharePersonRow(
                         onClick = { actions.declineAsk(share, guest) },
                         textStyle = LpmTheme.typography.subheadline
                     )
+                    val allow = stringResource(R.string.share_let_type, guest.name)
                     ProminentButton(
-                        text = stringResource(R.string.share_let_type, guest.name),
+                        text = stringResource(R.string.share_allow),
                         onClick = { actions.setGuestCanType(share, guest, true) },
+                        modifier = Modifier.semantics { contentDescription = allow },
                         size = ProminentButtonSize.Regular
                     )
                 }

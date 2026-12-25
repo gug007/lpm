@@ -54,6 +54,24 @@ class SignInRequestTest {
     }
 
     @Test
+    fun `reads the page, the refused codes and whether it can still be cancelled`() {
+        val r = request(
+            """{"id":"s12","site":"github.com","address":"github.com/acme/app/settings",
+                "stage":"filling","canCancel":true,"refusedCodes":1}"""
+        )
+        assertEquals("github.com/acme/app/settings", r.page)
+        assertTrue(r.canCancel)
+        assertEquals(1, r.refusedCodes)
+        assertEquals(
+            "",
+            request("""{"id":"s13","site":"github.com","address":"github.com"}""").page
+        )
+        val older = request("""{"id":"s14","site":"github.com","stage":"filling"}""")
+        assertEquals("", older.page)
+        assertFalse(older.canCancel)
+    }
+
+    @Test
     fun `names filling and the code step`() {
         assertEquals(
             "Signing Codex in to github.com",

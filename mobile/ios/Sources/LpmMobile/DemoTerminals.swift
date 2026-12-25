@@ -91,6 +91,7 @@ extension DemoServer {
                                            project: project, remote: old.remote, pinned: old.pinned,
                                            emoji: old.emoji, buffer: self.shellPrompt(project))
             fresh.tabKey = old.tabKey ?? old.id
+            fresh.action = old.action
             self.world.terminals[project]?[index] = fresh
             self.world.composerDrafts[id] = nil
             self.push(self.world.terminalsPayload(project))
@@ -216,7 +217,8 @@ extension DemoServer {
         }
         register("historyAdd") { [weak self] o in
             guard let self, let project = o["project"] as? String,
-                  let text = o["text"] as? String, !text.isEmpty else { return }
+                  let text = o["text"] as? String, !text.isEmpty,
+                  !self.settleDraft(o["draft"] as? String, text: text, project: project, sent: true) else { return }
             let nowMs = Int(Date().timeIntervalSince1970 * 1000)
             let seq = (self.world.historyMessages.map(\.seq).max() ?? 0) + 1
             self.world.historyMessages.append(DemoWorld.HistoryMessage(
@@ -503,6 +505,11 @@ extension DemoServer {
             emit(id, gitStatusOutput(project) + prompt)
         case "git log":
             emit(id, gitLogOutput(project) + prompt)
+        case "rm .git/HEAD":
+            world.git[project]?.isRepo = false
+            world.git[project]?.unreadable = true
+            emit(id, prompt)
+            pushGitChanged(project)
         case "npm test", "npm t", "npm run test":
             demoRunCommand(id, cmd, seconds: Self.demoTestSeconds,
                            first: "\r\n> \(project)@0.4.2 test\r\n> vitest run\r\n\r\n", output: testResults())
@@ -659,6 +666,7 @@ extension DemoServer {
 
     private func queueClaudeInput(_ id: String, _ d: String) {
         guard let term = demoTerminal(id) else { return }
+        if d == "\u{1B}", demoBusy(id) { return demoStopTurn(id) }
         var queued = term.queuedInput
         var submit = term.queuedSubmit
         let chars = Array(d)

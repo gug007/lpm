@@ -1,6 +1,6 @@
 //! What lpm does to a pull request through `gh`: submits a review, with notes
 //! on lines of its diff, from the desktop or the phone, and from the phone also
-//! picks who reviews one and brings its base branch's new commits into it.
+//! picks who reviews one.
 use crate::gitpaths::Place;
 use crate::pr_inbox::Reviewer;
 use crate::pull_request::{gh_command, gh_out};
@@ -131,7 +131,7 @@ fn gh_with_input(cwd: &str, args: &[&str], input: &str) -> Result<(), String> {
 }
 
 /// GitHub's refusal in plain words, else what `gh` said.
-fn plain_error(error: &str) -> String {
+pub(crate) fn plain_error(error: &str) -> String {
     let lower = error.to_lowercase();
     if lower.contains("approve your own pull request") {
         return "You can't approve your own pull request.".into();
@@ -278,29 +278,6 @@ pub fn set_reviewers(
         args.push(&remove);
     }
     gh_out(cwd, &args).map(|_| ()).map_err(|e| plain_error(&e))
-}
-
-/// Merge pull request `number`'s base branch into it, as GitHub's Update branch
-/// button does; whether it already had every commit.
-pub fn update_branch(cwd: &str, number: u64) -> Result<bool, String> {
-    let number = number.to_string();
-    let out = gh_command(cwd, &["pr", "update-branch", &number])?
-        .output()
-        .map_err(|e| e.to_string())?;
-    let said = format!(
-        "{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    if out.status.success() {
-        return Ok(said.contains("already up-to-date") || said.contains("already up to date"));
-    }
-    let said = said.trim();
-    Err(if said.is_empty() {
-        format!("gh exited with status {}", out.status)
-    } else {
-        plain_error(said)
-    })
 }
 
 #[cfg(test)]

@@ -18,12 +18,11 @@ tags: [demo, projects, claude]
       - extendedWaitUntil:
           visible: "Always use one account"
           timeout: 5000
-- tapOn: "Choose Accounts.*"
-- extendedWaitUntil:
-    visible: "Take turns, in this order"
-    timeout: 5000
+- runFlow: subflows/choose-accounts.yaml
 # Personal isn't confirmed as the person's own yet, so the desktop's notice asks first.
-- tapOn: "Personal"
+- tapOn:
+    text: "Personal.*"
+    below: "Take turns, in this order"
 - extendedWaitUntil:
     visible: "Add this account to the list?"
     timeout: 5000
@@ -55,17 +54,18 @@ tags: [demo, projects, claude]
 - assertNotVisible:
     text: "selected"
     above: "Always use one account"
-- tapOn: "Choose Accounts"
-- extendedWaitUntil:
-    visible: "Take turns, in this order"
-    timeout: 5000
+- runFlow: subflows/choose-accounts.yaml
 # Personal leads the list, checked; a list's only account can't be taken out.
 - assertVisible:
     text: "selected"
     below: "Take turns, in this order"
     above: "Main login.*"
+# It is out of room, which its row reads out in place of its usage.
+- assertVisible: "(?s)(Personal, )?1st · New sessions.*5-hour limit hit, resets in .*"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-list
-- tapOn: "Personal"
+- tapOn:
+    text: "Personal.*"
+    below: "Take turns, in this order"
 - assertVisible: "Take turns, in this order"

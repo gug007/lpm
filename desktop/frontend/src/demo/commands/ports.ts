@@ -6,13 +6,14 @@ import { projects } from "./state";
 const MACHINE_NAME = "MacBook Pro";
 const HOUR = 3600;
 
-// Processes the sample workspace's computer runs outside lpm: a database left
-// running from another session, and a port macOS itself keeps.
+// Processes the sample workspace's computer runs outside lpm: an old site's dev
+// server, a database left running from another session, and a port macOS keeps.
 const OUTSIDE: Omit<ListeningPort, "machine" | "machineName" | "startedAt">[] = [
-  { port: 5432, pid: 812, process: "postgres", project: "", projectLabel: "", parent: "", service: "", terminal: "", own: false },
-  { port: 7000, pid: 491, process: "ControlCenter", project: "", projectLabel: "", parent: "", service: "", terminal: "", own: false },
+  { port: 5173, pid: 2204, process: "node", folder: "~/code/old-blog", project: "", projectLabel: "", parent: "", service: "", terminal: "", own: false },
+  { port: 5432, pid: 812, process: "postgres", folder: "", project: "", projectLabel: "", parent: "", service: "", terminal: "", own: false },
+  { port: 7000, pid: 491, process: "ControlCenter", folder: "", project: "", projectLabel: "", parent: "", service: "", terminal: "", own: false },
 ];
-const OUTSIDE_AGE = [3 * 24 * HOUR, 5 * 24 * HOUR];
+const OUTSIDE_AGE = [26 * HOUR, 3 * 24 * HOUR, 5 * 24 * HOUR];
 
 const killed = new Set<number>();
 
@@ -38,6 +39,7 @@ function rows(): ListeningPort[] {
         service: svc.name,
         terminal: "",
         own: false,
+        folder: "",
         startedAt: now - 41 * 60 - out.length * 7 * 60,
         machine: "local",
         machineName: MACHINE_NAME,

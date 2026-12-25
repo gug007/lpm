@@ -43,6 +43,9 @@ pub fn run(
     }
     if cancel {
         println!("Pairing code withdrawn.");
+        if let Some(note) = value["allowControl"].as_bool().map(control_note) {
+            println!("{note}");
+        }
         return Ok(());
     }
 
@@ -74,6 +77,15 @@ pub fn run(
         println!("tunnel or a private network, pair over that address instead.");
     }
     Ok(())
+}
+
+/// How a cancel left Allow control: off again when that code is what turned it on.
+fn control_note(on: bool) -> &'static str {
+    if on {
+        "Allow control is still on."
+    } else {
+        "Allow control is off."
+    }
 }
 
 fn refused_address(error: RunError) -> RunError {
@@ -316,6 +328,12 @@ mod tests {
         let bad = refused("can't listen on 192.0.2.1: this computer has no such address");
         assert!(matches!(bad, RunError::NotFound(_)));
         assert!(matches!(refused("disk full"), RunError::Internal(_)));
+    }
+
+    #[test]
+    fn a_cancel_says_whether_others_can_still_ask() {
+        assert!(control_note(true).contains("still on"));
+        assert_eq!(control_note(false), "Allow control is off.");
     }
 
     #[test]

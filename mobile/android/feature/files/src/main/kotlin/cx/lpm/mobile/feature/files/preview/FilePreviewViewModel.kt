@@ -110,6 +110,8 @@ class FilePreviewViewModel @AssistedInject constructor(
         FilePreviewUiState(
             path = f.path,
             phase = f.phase,
+            missing = f.missing,
+            canFind = f.missing && browsable,
             received = f.received,
             total = f.total,
             text = loaded?.takeIf { it.file == (f.phase as? FileFetch.Phase.Ready)?.file }?.text,
@@ -164,7 +166,11 @@ class FilePreviewViewModel @AssistedInject constructor(
     /** Steps to the folder's previous (-1) or next (1) image. */
     fun step(delta: Int) {
         val steps = uiState.value.steps ?: return
-        val path = (if (delta < 0) steps.previous else steps.next) ?: return
+        (if (delta < 0) steps.previous else steps.next)?.let(::open)
+    }
+
+    /** Another file in this one's place: a step's, or the one a missing file was found as. */
+    fun open(path: String) {
         val next = fetches?.fetch(key.project, listOf(path)) ?: return
         fetch?.close()
         text.value = null
@@ -172,15 +178,14 @@ class FilePreviewViewModel @AssistedInject constructor(
         next.start()
     }
 
+    private val browsable: Boolean
+        get() = projects?.state?.value?.project(key.project)
+            ?.let { files?.canBrowseFiles(it) } == true
+
     /** The folder an image's neighbours are listed from; null for any other file. */
     private fun imageFolder(f: FileFetch.State): String? {
         val store = files ?: return null
-        val project = projects?.state?.value?.project(key.project) ?: return null
-        if (!ImageSteps.isImage(lastPathComponent(f.path)) ||
-            !store.canBrowseFiles(project)
-        ) {
-            return null
-        }
+        if (!ImageSteps.isImage(lastPathComponent(f.path)) || !browsable) return null
         return ImageSteps.folder(
             projectPath = projectPath(f.path, f.projectPath),
             absolutePath = f.absolutePath ?: f.path,

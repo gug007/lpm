@@ -53,7 +53,7 @@ struct SignInRequestSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let track = request.track { SignInStageTrack(track: track) }
                 header
-                if request.asking && !request.reason.isEmpty { reasonBox }
+                if request.asking { SignInReasonBox(request: request) }
                 if request.asking && !request.note.isEmpty {
                     Label(request.note, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
@@ -76,6 +76,7 @@ struct SignInRequestSheet: View {
                         send: { code in store.answer(request, decision: "code", code: code) },
                         signInOnMac: request.elsewhere ? nil : { store.answer(request, decision: "self") }
                     )
+                    .id(request.refusedCodes)
                 case "approving":
                     HStack(alignment: .top, spacing: 8) {
                         ProgressView()
@@ -91,7 +92,7 @@ struct SignInRequestSheet: View {
                 if let error = store.error {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
-                if request.asking || request.signingIn || request.approving { buttons }
+                if request.asking || request.signingIn || request.approving || request.canCancel { buttons }
             }
             .padding(20)
         }
@@ -109,17 +110,6 @@ struct SignInRequestSheet: View {
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var reasonBox: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("“\(request.reason)”").frame(maxWidth: .infinity, alignment: .leading)
-            Text("— \(request.who)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func loginBox(_ login: SignInLogin) -> some View {
@@ -173,7 +163,7 @@ struct SignInRequestSheet: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
             }
-            if request.signingIn || !request.elsewhere {
+            if request.signingIn || (!request.elsewhere && !request.filling) {
                 Button {
                     store.answer(request, decision: request.signingIn ? "done" : "self")
                 } label: {
@@ -182,7 +172,7 @@ struct SignInRequestSheet: View {
                 .modifier(Prominent(on: !request.fillable && !request.approving))
                 .disabled(busy)
             }
-            let cancels = request.signingIn || request.approving
+            let cancels = !request.asking
             Button(role: .destructive) {
                 store.answer(request, decision: cancels ? "cancel" : "deny")
             } label: {

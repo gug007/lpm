@@ -39,26 +39,35 @@ struct MachineHeader: View {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        ComputerHeaderLabel(linuxHost: section.machine.isLinuxHost,
-                                            name: section.machine.name, detail: detailFits ? detail : nil)
-                        if let detail, !detailFits {
+                        ComputerHeaderLabel(linuxHost: section.machine.isLinuxHost, name: section.machine.name,
+                                            detail: detailFits && section.trouble == nil ? detail : nil)
+                        if let trouble = section.trouble {
+                            MachineTroubleLine(section: section, trouble: trouble, mac: liveMacName)
+                        } else if let detail, !detailFits {
                             Text(detail).font(.caption).foregroundStyle(.secondary).textCase(nil)
                                 .multilineTextAlignment(.leading)
                         }
                     }
                     Spacer(minLength: 0)
-                    if !opensOnlyBySwitching {
+                    if folds, section.step == nil {
                         if section.machine.projects != nil {
                             Text("\(section.projectCount)").font(.caption).foregroundStyle(.secondary)
                         }
-                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                            .font(.caption2).foregroundStyle(.secondary)
+                        chevron
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint(expanded ? "Hides its projects" : "Shows its projects")
+            if let step = section.step {
+                MachineStepButton(step: step, section: section)
+                if folds {
+                    Button(action: toggle) { chevron.frame(minWidth: 20).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
+                }
+            }
             if opensOnlyBySwitching {
                 Button("Open") { model.switchToMachine(section) }
                     .buttonStyle(.borderless)
@@ -74,6 +83,16 @@ struct MachineHeader: View {
             }
         }
     }
+
+    private var chevron: some View {
+        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+            .font(.caption2).foregroundStyle(.secondary)
+    }
+
+    /// Something under it to fold away.
+    private var folds: Bool { section.isAway ? !section.rows.isEmpty : !opensOnlyBySwitching }
+
+    private var liveMacName: String { model.activeRecord?.displayName ?? "your \(model.link.noun)" }
 
     private var detail: String? {
         if let note = section.note { return note }
@@ -106,6 +125,6 @@ struct MachineHeader: View {
 
     /// A Mac too old to list a machine's projects still gets you there.
     private var opensOnlyBySwitching: Bool {
-        section.machine.projects == nil && section.record != nil
+        !section.isAway && section.machine.projects == nil && section.record != nil
     }
 }

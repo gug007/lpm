@@ -129,11 +129,17 @@ export function ComposerActionsButton({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [open, installOpen]);
 
-  // Focus the instruction field on open so the menu is type-ready; clear the
-  // draft on close so reopening starts fresh.
+  // The menu is drawn a render after it opens the first time, once it has a
+  // place to go.
+  const drawn = open && style !== null;
+
+  // Focus the instruction field once the menu is up so it's type-ready; clear
+  // the draft on close so reopening starts fresh.
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-    else setCustom("");
+    if (drawn) inputRef.current?.focus();
+  }, [drawn]);
+  useEffect(() => {
+    if (!open) setCustom("");
   }, [open]);
 
   const run = (action: ComposerAction, count: number) => {
@@ -228,8 +234,7 @@ export function ComposerActionsButton({
       </Tooltip>
       )}
 
-      {open &&
-        style &&
+      {drawn &&
         createPortal(
           <div
             ref={panelRef}

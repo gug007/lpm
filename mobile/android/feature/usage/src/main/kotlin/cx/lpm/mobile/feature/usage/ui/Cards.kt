@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.usage.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,24 @@ internal fun Modifier.groupedCard(
     color: Color = LpmTheme.colors.secondarySystemGroupedBackground
 ): Modifier = background(color, RoundedCornerShape(radius))
 
+/** The card one of these screens shows a message on, in place of its figures. */
+@Composable
+internal fun MessageCard(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 12.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .groupedCard()
+            .padding(horizontal = 20.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
+}
+
 /** A screen that couldn't load: a warning, what failed, why, and "Try Again". */
 @Composable
 internal fun ErrorCard(
@@ -41,14 +60,7 @@ internal fun ErrorCard(
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .groupedCard()
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    MessageCard(modifier) {
         Icon(
             painter = painterResource(R.drawable.ic_warning),
             contentDescription = null,

@@ -9,11 +9,12 @@
 use crate::config::{self, SshSettings};
 use crate::osproc;
 use crate::rt::AppHandle;
+use crate::sshstatuswarn::{host_key, warn};
 use std::collections::{HashMap, HashSet};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(8);
 const WATCHDOG_INTERVAL: Duration = Duration::from_secs(20);
@@ -34,21 +35,6 @@ pub struct StatusFwdState {
     // Loopback port of the status relay the Windows forwards target.
     #[cfg(windows)]
     relay_port: Mutex<Option<u16>>,
-}
-
-/// Emitted once per host when the pty session's `$HOME` differs from the exec
-/// channel's, i.e. the forwarded status socket is bound where the terminal can't
-/// reach it.
-#[derive(serde::Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct SshEnvMismatch {
-    host_label: String,
-    exec_home: String,
-    pty_home: String,
-}
-
-fn host_key(ssh: &SshSettings) -> String {
-    format!("{}@{}:{}", ssh.user, ssh.host, ssh.port)
 }
 
 /// The forwarded socket's name on the host. Fixed for the run, so a hostname
@@ -224,8 +210,9 @@ fn forward_alive(state: &StatusFwdState, ssh: &SshSettings) -> bool {
 
 /// `ssh-status-undeliverable`: a host whose agents can't report, and why —
 /// "tools" (nothing to send a status with) or "forwarding" (sshd won't carry it).
-fn undeliverable(host_label: String, reason: &str) -> serde_json::Value {
-    serde_json::json!({ "hostLabel": host_label, "reason": reason })
+fn warn_undeliverable(app: &AppHandle, ssh: &SshSettings, reason: &str) {
+    let why = serde_json::json!({ "reason": reason });
+    warn(app, ssh, "ssh-status-undeliverable", why);
 }
 
 /// What ssh prints when the server won't forward a socket for it
@@ -249,8 +236,7 @@ fn spawn_env_mismatch_probe(app: &AppHandle, ssh: &SshSettings, exec_home: Strin
     let ssh = ssh.clone();
     std::thread::spawn(move || {
         if crate::sshprobe::can_deliver_status(&ssh) == Some(false) {
-            let host = format!("{}@{}", ssh.user, ssh.host);
-            let _ = app.emit("ssh-status-undeliverable", undeliverable(host, "tools"));
+            warn_undeliverable(&app, &ssh, "tools");
         }
         let Some(pty_home) = crate::sshprobe::probe_pty_home(&ssh) else {
             return;
@@ -258,14 +244,9 @@ fn spawn_env_mismatch_probe(app: &AppHandle, ssh: &SshSettings, exec_home: Strin
         if pty_home == exec_home {
             return;
         }
-        let _ = app.emit(
-            "ssh-env-mismatch",
-            SshEnvMismatch {
-                host_label: format!("{}@{}", ssh.user, ssh.host),
-                exec_home,
-                pty_home,
-            },
-        );
+        // The forwarded status socket is bound where the terminal can't reach it.
+        let homes = serde_json::json!({ "execHome": exec_home, "ptyHome": pty_home });
+        warn(&app, &ssh, "ssh-env-mismatch", homes);
     });
 }
 
@@ -292,9 +273,11 @@ fn live_remote_hosts(app: &AppHandle) -> Vec<SshSettings> {
 pub fn start_watchdog(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(WATCHDOG_INTERVAL);
-        for ssh in live_remote_hosts(&app) {
-            ensure_forward_blocking(&app, &ssh);
+        let live = live_remote_hosts(&app);
+        for ssh in &live {
+            ensure_forward_blocking(&app, ssh);
         }
+        crate::sshstatuswarn::forget_unused(&app, &live);
     });
 }
 
@@ -353,7 +336,7 @@ fn ensure_forward_blocking(app: &AppHandle, ssh: &SshSettings) {
     let reap_key = key.clone();
     let stderr = child.stderr.take();
     let app_for_reap = app.clone();
-    let host_label = format!("{}@{}", ssh.user, ssh.host);
+    let reaped = ssh.clone();
     std::thread::spawn(move || {
         let mut said = String::new();
         if let Some(mut stderr) = stderr {
@@ -368,10 +351,7 @@ fn ensure_forward_blocking(app: &AppHandle, ssh: &SshSettings) {
             }
         }
         if forward_refused(&said) && refused.lock().unwrap().insert(reap_key) {
-            let _ = app_for_reap.emit(
-                "ssh-status-undeliverable",
-                undeliverable(host_label, "forwarding"),
-            );
+            warn_undeliverable(&app_for_reap, &reaped, "forwarding");
         }
     });
     let forwards = state.forwards.clone();

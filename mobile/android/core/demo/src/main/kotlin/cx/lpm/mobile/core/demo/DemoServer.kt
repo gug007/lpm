@@ -53,6 +53,8 @@ class DemoServer(
         registerAnswersHandlers()
         registerAgentStatusHandlers()
         registerQueuedHandlers()
+        registerLimitWaysHandlers()
+        registerMachinesHandlers()
         registerGitHandlers()
         registerGitDiscardHandlers()
         registerMergeConflictHandlers()

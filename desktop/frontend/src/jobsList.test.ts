@@ -30,6 +30,17 @@ describe("sortJobsForList", () => {
     expect(sortJobsForList(rows).map((r) => r.id)).toEqual(["waiting", "unread"]);
   });
 
+  it("lists the ones that can't run right after the ones that need an answer", () => {
+    const ask = { id: "a", askedAt: 1, status: "open", questions: [] };
+    const rows = [
+      job({ id: "unread", lastRunAt: 900, unread: 2 }),
+      job({ id: "failed", lastRunAt: 800, lastResult: "error" }),
+      job({ id: "broken", valid: false }),
+      job({ id: "waiting", lastRunAt: 100, ask }),
+    ];
+    expect(sortJobsForList(rows).map((r) => r.id)).toEqual(["waiting", "broken", "unread", "failed"]);
+  });
+
   it("orders each half by newest activity, then by name", () => {
     const rows = [
       job({ id: "b", label: "B" }),

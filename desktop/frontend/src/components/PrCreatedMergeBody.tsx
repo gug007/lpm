@@ -1,5 +1,6 @@
 import { prWords } from "../gitForge";
 import { useFixLoopAt } from "../hooks/useFixLoopAt";
+import type { PrBranchUpdate } from "../hooks/usePrBranchUpdate";
 import { usePrMergeAction } from "../hooks/usePrMergeAction";
 import { baseName } from "../prMerge";
 import type { PrMergeWatch, PullRequestMergeInfo } from "../types";
@@ -17,6 +18,7 @@ import { PrMergeStanding } from "./PrMergeStanding";
 export function PrCreatedMergeBody({
   info,
   armed,
+  update,
   projectName,
   projectPath,
   onMerged,
@@ -24,6 +26,7 @@ export function PrCreatedMergeBody({
 }: {
   info: PullRequestMergeInfo;
   armed: PrMergeWatch | undefined;
+  update: PrBranchUpdate;
   projectName: string;
   projectPath: string;
   onMerged: (deletedBranch: boolean) => void;
@@ -47,7 +50,7 @@ export function PrCreatedMergeBody({
     <>
       <PrMergeStanding info={info} roomy />
       {loop && <PrCreatedFixLoop loop={loop} />}
-      <PrMergeNotes action={action} />
+      <PrMergeNotes action={action} update={update} />
       <div className="flex flex-wrap items-center gap-2">
         <PrFixButton info={info} projectName={projectName} onClose={onClose} />
         <PrMergeButton action={action} />

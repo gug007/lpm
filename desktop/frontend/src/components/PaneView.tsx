@@ -50,7 +50,6 @@ import { isClaudeTab, isCodexTab } from "../claudeTab";
 import { useHasClaudeAccounts } from "../hooks/useHasClaudeAccounts";
 import { ServiceTabContextMenu } from "./terminal/ServiceTabContextMenu";
 import { ServiceExitBar } from "./terminal/ServiceExitBar";
-import { ServicePortLinks } from "./terminal/ServicePortLinks";
 import { ServiceCommand } from "./terminal/ServiceCommand";
 import { LimitStopBar } from "./terminal/LimitStopBar";
 import { TerminalEndedBar } from "./terminal/TerminalEndedBar";
@@ -84,7 +83,7 @@ import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
 import { canSplitOffTab, type PaneEdge } from "../paneMoves";
 import { TerminalComposer } from "./TerminalComposer";
-import type { DuplicatePromptSeed } from "./BulkDuplicateDialog";
+import type { DuplicatePromptSeed, RunPromptHere } from "./BulkDuplicateDialog";
 import { useScrollFade } from "../hooks/useScrollFade";
 import { useSshRoot } from "../hooks/useSshRoot";
 import { useWheelScrollX } from "../hooks/useWheelScrollX";
@@ -112,6 +111,7 @@ import { markTabUnread, unreadAgentOf } from "../tabUnread";
 import { paneAgentStatus, type PaneStatus } from "../hooks/usePaneStatus";
 import { closePaneTooltip, runningAgentCount } from "../paneCloseSummary";
 import { useBrowserUrls } from "../store/browserUrls";
+import { webServices } from "../browserServices";
 import { useFilesView } from "../store/filesView";
 import { canForkSession, forkedFromOf } from "../forkSession";
 import { actionTextColor } from "../actionColors";
@@ -139,12 +139,12 @@ import {
 } from "./terminal/usePaneStripOverflow";
 import { ServiceColumnActions } from "./terminal/ServiceColumnActions";
 import { ServiceStateDot } from "./terminal/ServiceStateDot";
+import { ServiceTabState } from "./terminal/ServiceTabState";
 import { ServiceReadyBadge } from "./terminal/ServiceReadyBadge";
 import type { ServiceReadyState } from "../serviceReadyState";
 import type { ServiceRestartState } from "../serviceRestart";
 import { PaneLayoutsButton } from "./terminal/PaneLayoutsButton";
 import type { SavedLayoutNode } from "../savedLayouts";
-import { ServiceErrorBadge } from "./terminal/ServiceErrorBadge";
 import { ServiceLogFilterBar } from "./terminal/ServiceLogFilterBar";
 import { useServiceLogs } from "../store/serviceLogs";
 import { useShallow } from "zustand/react/shallow";
@@ -347,7 +347,7 @@ export interface PaneViewProps {
   // Open the seeded Duplicate dialog from a composer's split button, carrying
   // the current prompt. On confirm the current project runs it as copy #1
   // (`runHere`) alongside the seed's fresh copies, all in parallel.
-  onRunInDuplicates: (seed: DuplicatePromptSeed, runHere: () => Promise<void>) => void;
+  onRunInDuplicates: (seed: DuplicatePromptSeed, runHere: RunPromptHere) => void;
   // Composer memory list → Memory tab: open the tab (or focus the existing one)
   // on the session the user asked to read.
   onOpenMemorySession: (sessionId: string) => void;
@@ -473,10 +473,7 @@ function PaneViewImpl(props: PaneViewProps) {
 
   const hasMultipleServices = services.length > 1;
   const splitOff = canSplitOffTab(pane);
-  const browserServices = useMemo(
-    () => services.filter((s) => !s.exited).flatMap((s) => (s.ports ?? []).map((port) => ({ name: s.name, port }))),
-    [services],
-  );
+  const browserServices = useMemo(() => webServices(services), [services]);
   const isAllActive =
     pane.activeServiceName === ALL_SERVICES && hasMultipleServices;
   const namedServiceName =
@@ -685,14 +682,18 @@ function PaneViewImpl(props: PaneViewProps) {
   return (
     <div
       className={containerClass}
+      data-terminal-pane
       data-focused-pane={visible && focused ? "" : undefined}
       onMouseDownCapture={() => onFocusPane(pane.id)}
     >
       <div data-pane-header className={headerClass}>
-        <div className="relative flex min-w-0 flex-1 items-center">
+        {/* The tabs are only as wide as they need, so + follows the last one and
+            stays at the end once they scroll. */}
+        <div className="flex min-w-0 flex-1 items-center gap-0.5">
+        <div className="relative flex min-w-0 items-center">
           <div
             ref={scrollRef}
-            className="no-scrollbar flex w-full min-w-0 items-center gap-0.5 overflow-x-auto"
+            className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto"
           >
           {hasMultipleServices && (
             <HeaderTab
@@ -708,7 +709,6 @@ function PaneViewImpl(props: PaneViewProps) {
           )}
           {services.map((svc) => {
             const isActive = activeServiceName === svc.name;
-            const ports = svc.ports ?? [];
             return (
               <HeaderTab
                 key={`svc:${svc.name}`}
@@ -716,34 +716,18 @@ function PaneViewImpl(props: PaneViewProps) {
                 icon={<ZapIcon />}
                 active={isActive}
                 stripKey={serviceStripKey(svc.name)}
+                wideLabel
                 trailing={
-                  <>
-                    <ServiceErrorBadge
-                      sessionKey={svc.sessionKey}
-                      onShow={() => {
-                        onFocusService(pane.id, svc.name);
-                        useServiceLogs.getState().setFilter(svc.sessionKey, "error");
-                      }}
-                    />
-                    <ServiceReadyBadge
-                      readiness={svc.readiness}
-                      waitingFor={svc.waitingFor}
-                      readyError={svc.readyError}
-                    />
-                    {svc.exited ? (
-                      <ServiceStateDot exited exitCode={svc.exitCode} restarting={svc.restarting} />
-                    ) : (
-                      ports.length > 0 && (
-                        <ServicePortLinks
-                          projectName={projectName}
-                          ports={ports}
-                          service={svc.name}
-                          paneId={pane.id}
-                          configuredPort={svc.configuredPort}
-                        />
-                      )
-                    )}
-                  </>
+                  <ServiceTabState
+                    service={svc}
+                    projectName={projectName}
+                    paneId={pane.id}
+                    onShowErrors={() => {
+                      onFocusService(pane.id, svc.name);
+                      useServiceLogs.getState().setFilter(svc.sessionKey, "error");
+                    }}
+                    onOpenMenu={(e) => setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY })}
+                  />
                 }
                 onClick={(e) => {
                   onFocusService(pane.id, svc.name);
@@ -829,16 +813,6 @@ function PaneViewImpl(props: PaneViewProps) {
               );
             })}
           </TabStrip>
-          <AddTerminalButton
-            project={newTabProject}
-            onAddTerminal={(shell) => onAddTerminal(pane.id, shell)}
-            onRunCommand={(command, shell) => onRunCommand(pane.id, command, shell)}
-            onOpenAgent={(launch) => onLaunchAgent(pane.id, launch)}
-            onRunAction={(action, opts) => onRunAction(pane.id, action, opts)}
-            onResumeSession={onResumeSession}
-            openRequested={newTabPaneId === pane.id}
-            onOpenRequestHandled={onNewTabHandled}
-          />
           </div>
           <ScrollFadeEdges
             canScrollLeft={canScrollLeft}
@@ -851,6 +825,17 @@ function PaneViewImpl(props: PaneViewProps) {
           {stripOverflow.right.length > 0 && (
             <TabOverflowChip side="right" entries={stripOverflow.right} onSelect={stripOverflow.select} />
           )}
+        </div>
+        <AddTerminalButton
+          project={newTabProject}
+          onAddTerminal={(shell) => onAddTerminal(pane.id, shell)}
+          onRunCommand={(command, shell) => onRunCommand(pane.id, command, shell)}
+          onOpenAgent={(launch) => onLaunchAgent(pane.id, launch)}
+          onRunAction={(action, opts) => onRunAction(pane.id, action, opts)}
+          onResumeSession={onResumeSession}
+          openRequested={newTabPaneId === pane.id}
+          onOpenRequestHandled={onNewTabHandled}
+        />
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {!pagePanel && (
@@ -984,7 +969,7 @@ function PaneViewImpl(props: PaneViewProps) {
                 sshRoot={sshRoot}
                 label={svc.name}
                 labelLead={
-                  <>
+                  <span className="terminal-accents contents">
                     <ServiceStateDot
                       exited={svc.exited}
                       exitCode={svc.exitCode}
@@ -996,7 +981,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       waitingFor={svc.waitingFor}
                       readyError={svc.readyError}
                     />
-                  </>
+                  </span>
                 }
                 labelHint={svc.cmd}
                 labelDetail={svc.cmd ? <ServiceCommand cmd={svc.cmd} /> : undefined}
@@ -1009,6 +994,11 @@ function PaneViewImpl(props: PaneViewProps) {
                     ports={svc.ports ?? []}
                     configuredPort={svc.configuredPort}
                     exited={svc.exited ?? false}
+                    onShowPorts={
+                      isAllActive
+                        ? (e) => setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY })
+                        : undefined
+                    }
                     onRestart={() => onRestartService(svc.name)}
                     onStop={() => onStopService(svc.name)}
                     onEdit={onEditService ? () => onEditService(svc.name) : undefined}
@@ -1049,7 +1039,7 @@ function PaneViewImpl(props: PaneViewProps) {
             >
               {t.kind === "browser" ? (
                 IS_MIRROR_WINDOW ? (
-                  <BrowserMirrorPlaceholder />
+                  <BrowserMirrorPlaceholder projectName={projectName} tabId={t.id} />
                 ) : (
                   <BrowserPane
                     id={t.id}

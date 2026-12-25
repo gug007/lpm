@@ -40,7 +40,8 @@ private val BarTitleLineHeight = 12.dp
  * above the [name], and the project's uncommitted changes below. A line with nothing
  * to say keeps its room, so the name stays in the middle of the bar. [stale] fades
  * the changes while the Mac is away, as the tree may have moved on since. A chevron
- * after the name says a tap on the title opens a [menu].
+ * after the name says a tap on the title opens a [menu]. [sshHost] is the server of an
+ * SSH project, said beside its name.
  */
 @Composable
 fun BarTitle(
@@ -50,6 +51,7 @@ fun BarTitle(
     stale: Boolean,
     modifier: Modifier = Modifier,
     menu: Boolean = false,
+    sshHost: String? = null,
     top: @Composable () -> Unit
 ) {
     Column(
@@ -64,18 +66,11 @@ fun BarTitle(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = name,
-                style = TextStyle(
-                    fontSize = fixedSp(15f),
-                    lineHeight = fixedSp(20f),
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = LpmTheme.colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
+            if (sshHost == null) {
+                BarTitleName(name, Modifier.weight(1f, fill = false))
+            } else {
+                NameWithSshBadge(sshHost, Modifier.weight(1f, fill = false)) { BarTitleName(name) }
+            }
             if (menu) {
                 Box(Modifier.size(9.dp, 6.dp), contentAlignment = Alignment.Center) {
                     Icon(
@@ -92,6 +87,20 @@ fun BarTitle(
         }
     }
 }
+
+@Composable
+private fun BarTitleName(name: String, modifier: Modifier = Modifier) = Text(
+    text = name,
+    style = TextStyle(
+        fontSize = fixedSp(15f),
+        lineHeight = fixedSp(20f),
+        fontWeight = FontWeight.SemiBold
+    ),
+    color = LpmTheme.colors.label,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = modifier
+)
 
 /** The text of a bar title's top and bottom lines. */
 @Composable

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { PeerInvoke, PeerReconnect, PeerSetAlias, PeerUninstallHost, PeerUpdateHost } from "../../../bridge/commands";
 import type { PeerClient } from "../../peer/usePeerState";
-import { peerFix, peerStatus, type StatusTone } from "../../peer/peerStatus";
+import { peerStatus, type StatusTone } from "../../peer/peerStatus";
+import { rowAction, type RowAction } from "../../peer/rowAction";
 import { StatusLine } from "./StatusLine";
 import { HostActionError } from "./HostActionError";
+import { HostIdentityWarning } from "./HostIdentityWarning";
+import { HostInstallDialogs, type HostInstallQuestion } from "./HostInstallDialogs";
+import { PeerConnectionDialog, type PeerConnectionStep } from "./PeerConnectionDialog";
+import { PeerQuickAction } from "./PeerQuickAction";
 import type { RowMenuItem } from "./RowMenu";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { RenameModal } from "../RenameModal";
 import { useHostSudo } from "./useHostSudo";
 import { isLinuxHost, managesHostInstall, peerNoun } from "../../peer/platform";
@@ -23,9 +27,6 @@ import {
   type HostSkillState,
 } from "../../peer/hostSkills";
 
-const OUTLINE_PILL =
-  "shrink-0 rounded-lg border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-active)] disabled:opacity-60";
-
 // Everything a connected machine's row says and offers, whatever the row looks
 // like: what it is doing, the one action worth a button, the rest for a menu, and
 // the dialogs those open.
@@ -34,21 +35,30 @@ export function usePeerRowActions({
   onRemove,
   refresh,
   appVersion = "",
+  onResume,
+  onPairAgain,
 }: {
   peer: PeerClient;
   onRemove: (peer: PeerClient) => void;
   refresh: () => Promise<void>;
   appVersion?: string;
+  // Absent on a row with an on/off switch of its own.
+  onResume?: () => void;
+  // Where to paste a new invite. A server reached over SSH needs none.
+  onPairAgain: () => void;
 }): {
   name: string;
   live: boolean;
   status: ReactNode;
   quickAction: ReactNode;
-  // `upkeep` and `removal` are only for a machine we manage over SSH.
+  // `upkeep`, `address` and `removal` are only for a machine we reach over SSH.
   upkeep: RowMenuItem[];
   rename: RowMenuItem;
+  address: RowMenuItem[];
   disconnect: RowMenuItem;
   removal: RowMenuItem[];
+  // The status is a warning several lines long, so the row lines up at its top.
+  warning: boolean;
   dialogs: ReactNode;
 } {
   const live = peer.enabled && peer.connected;
@@ -58,13 +68,12 @@ export function usePeerRowActions({
   // Whatever the last thing we ran over SSH failed with — one line, because only
   // one of these can be in flight at a time.
   const [actionError, setActionError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState<HostInstallQuestion>(null);
   const [renaming, setRenaming] = useState(false);
-  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
-  // Deleting the host's ~/.lpm is a separate decision from removing the install,
-  // and it is not one to carry over from a dialog someone already cancelled.
-  const [purgeData, setPurgeData] = useState(false);
+  const [step, setStep] = useState<PeerConnectionStep | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // The warning stays up while a retry finds out whether it still holds.
+  const [heldIdentity, setHeldIdentity] = useState(peer.sshIdentity);
   const [installingSkills, setInstallingSkills] = useState(false);
   // An install that worked, until something else has more to say. See
   // hostSkillDone: without this the row cannot tell the user it did anything.
@@ -183,6 +192,7 @@ export function usePeerRowActions({
   // once a machine has been away for a while.
   const reconnect = async () => {
     setRetrying(true);
+    setHeldIdentity(peer.sshIdentity);
     setActionError(null);
     setSkillsDone(false);
     await PeerReconnect(peer.slug);
@@ -197,11 +207,7 @@ export function usePeerRowActions({
     version: peer.version,
     updateChannel: peer.updateChannel,
   });
-  // Only offer a retry once a dial has actually failed — while it's still
-  // "Connecting…" the button would just interrupt the attempt in flight — and
-  // not to a machine that no longer accepts this Mac: only pairing again helps.
-  const canRetry =
-    (status.tone === "error" && peerFix(status) !== "pairAgain") || !!status.reconnect;
+  const identity = status.identity ?? (retrying ? heldIdentity : undefined);
 
   const statusLine = removing ? (
     <StatusLine tone="pending" text="Removing lpm over SSH…" />
@@ -230,27 +236,27 @@ export function usePeerRowActions({
       tone={status.tone}
       text={status.text}
       detail={status.detail}
-      note={versionNote(peer, behind, skills)}
+      note={status.tone === "error" ? "" : versionNote(peer, behind, skills)}
     />
   );
 
-  const quickAction =
-    canRetry && !installing && !removing && !retrying ? (
-      <span className="flex shrink-0 gap-1.5">
-        {status.wake && (
-          <button onClick={() => wakePeer(peer.slug, name)} className={OUTLINE_PILL}>
-            Wake
-          </button>
-        )}
-        <button onClick={() => void reconnect()} className={OUTLINE_PILL}>
-          Reconnect
-        </button>
-      </span>
-    ) : behind && !installing && !removing ? (
-      <button onClick={() => setConfirming(true)} className={OUTLINE_PILL}>
-        Update
-      </button>
-    ) : null;
+  const act: Record<RowAction, () => void> = {
+    resume: () => onResume?.(),
+    pairAgain: () => (peer.sshTarget ? setStep("pairAgain") : onPairAgain()),
+    checkIdentity: () => setStep("identity"),
+    reconnect: () => void reconnect(),
+    update: () => setAsking("update"),
+  };
+  const action =
+    installing || removing || retrying ? null : rowAction(status, { canResume: !!onResume, behind });
+  const quickAction = action && (
+    <PeerQuickAction
+      action={action}
+      name={name}
+      onAct={(chosen) => act[chosen]()}
+      onWake={action === "reconnect" && status.wake ? () => wakePeer(peer.slug, name) : undefined}
+    />
+  );
 
   const upkeep: RowMenuItem[] = [
     ...(reachable
@@ -258,7 +264,7 @@ export function usePeerRowActions({
           {
             label: behind ? "Update lpm there" : "Reinstall lpm there",
             disabled: installing || removing,
-            onClick: () => setConfirming(true),
+            onClick: () => setAsking("update"),
           },
         ]
       : []),
@@ -277,6 +283,9 @@ export function usePeerRowActions({
       : []),
   ];
   const rename: RowMenuItem = { label: "Rename…", onClick: () => setRenaming(true) };
+  const address: RowMenuItem[] = peer.sshTarget
+    ? [{ label: "Change address…", disabled: installing || removing, onClick: () => setStep("address") }]
+    : [];
   const disconnect: RowMenuItem = { label: "Disconnect…", destructive: true, onClick: () => onRemove(peer) };
   // Only for a machine we can reach: taking lpm off someone else's Mac isn't
   // ours to do, and there is no way to do it there anyway.
@@ -286,74 +295,37 @@ export function usePeerRowActions({
           label: "Remove lpm from this host…",
           destructive: true,
           disabled: installing || removing,
-          onClick: () => {
-            setPurgeData(false);
-            setConfirmingRemoval(true);
-          },
+          onClick: () => setAsking("remove"),
         },
       ]
     : [];
 
   const dialogs = (
     <>
-      <ConfirmDialog
-        open={confirming}
-        title={behind ? `Update ${name}` : `Reinstall lpm on ${name}`}
-        variant="destructive"
-        confirmLabel={actionLabel}
-        body={
-          <>
-            This installs the current release on{" "}
-            <span className="font-medium text-[var(--text-primary)]">{name}</span> and restarts lpm
-            there.{" "}
-            {peer.keepsTerminals
-              ? "Its terminals, agents and services keep running through the restart."
-              : "Its terminals close and agents stop mid-task; Claude Code and Codex tabs can resume their conversations when you reopen the project. Services keep running."}
-          </>
-        }
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          void update();
-        }}
+      <HostInstallDialogs
+        question={asking}
+        name={name}
+        behind={behind}
+        actionLabel={actionLabel}
+        keepsTerminals={!!peer.keepsTerminals}
+        onClose={() => setAsking(null)}
+        onUpdate={() => void update()}
+        onRemove={(purge) => void uninstall(purge)}
       />
-      <ConfirmDialog
-        open={confirmingRemoval}
-        title={`Remove lpm from ${name}`}
-        variant="destructive"
-        confirmLabel="Remove lpm"
-        // Deleting the machine's data is the one step nothing can undo, so it is
-        // the one that asks for the name to be typed. Removing the install alone
-        // is as reversible as reinstalling it.
-        confirmText={purgeData ? name : undefined}
-        body={
-          <div className="space-y-3">
-            <p>
-              This uninstalls lpm from{" "}
-              <span className="font-medium text-[var(--text-primary)]">{name}</span> and disconnects
-              it. Services and agents running there stop. Your projects and files on that machine
-              are left alone.
-            </p>
-            <label className="flex items-start gap-2 text-[12px] text-[var(--text-muted)]">
-              <input
-                type="checkbox"
-                checked={purgeData}
-                onChange={(e) => setPurgeData(e.target.checked)}
-                className="mt-0.5 accent-[var(--accent-cyan)]"
-              />
-              <span>
-                Also delete its lpm data — project configuration, session memory, and the identity
-                it pairs with. Can&rsquo;t be undone.
-              </span>
-            </label>
-          </div>
-        }
-        onCancel={() => setConfirmingRemoval(false)}
-        onConfirm={() => {
-          setConfirmingRemoval(false);
-          void uninstall(purgeData);
-        }}
-      />
+      {step && peer.sshTarget && (
+        <PeerConnectionDialog
+          step={step}
+          slug={peer.slug}
+          name={name}
+          target={peer.sshTarget}
+          paused={!peer.enabled}
+          onClose={() => setStep(null)}
+          onDone={() => {
+            setStep(null);
+            void refresh();
+          }}
+        />
+      )}
       {sudo.dialog}
       <RenameModal
         open={renaming}
@@ -374,14 +346,17 @@ export function usePeerRowActions({
     status: (
       <>
         {statusLine}
+        {identity?.kind === "changed" && <HostIdentityWarning name={name} command={identity.command} />}
         {shownError && <HostActionError text={shownError} />}
       </>
     ),
     quickAction,
     upkeep,
     rename,
+    address,
     disconnect,
     removal,
+    warning: identity?.kind === "changed",
     dialogs,
   };
 }
@@ -392,7 +367,8 @@ function macLineTone(kind: MacUpdateLine["kind"], connection: StatusTone): Statu
 }
 
 // Shown whenever we know it, not only when there's something to do about it: it's
-// how you tell what a server is running without opening a terminal on it. Hosts
+// how you tell what a server is running without opening a terminal on it. Not
+// behind the reason one is away, which is the whole line then. Hosts
 // only — someone else's Mac keeps itself up to date and isn't yours to mind.
 function versionNote(peer: PeerClient, behind: boolean, skills: HostSkillState): string {
   if (!isLinuxHost(peer) || !peer.version) return "";

@@ -134,14 +134,7 @@ private fun AskForm(
                             LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold)
                         }
                     )
-                    if (details.isNotEmpty()) {
-                        Text(
-                            text = details,
-                            style = LpmTheme.typography.subheadline,
-                            color = LpmTheme.colors.secondaryLabel,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
+                    if (details.isNotEmpty()) AskDetails(details)
                     val default = q.defaultAnswer
                     if (!lead && default != null) {
                         Text(
@@ -335,20 +328,24 @@ private fun AskClosed(ask: AutomationAsk, whenText: String) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ask.questions.forEach { q ->
                 val answer = automationAskDisplay(q, ask.answers[q.id])
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = LpmTheme.colors.secondaryLabel)) {
-                            append(q.text)
-                        }
-                        if (answer.isNotEmpty()) {
-                            append(" → ")
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                                append(answer)
+                val (headline, details) = automationAskParts(q.text)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = LpmTheme.colors.secondaryLabel)) {
+                                append(headline)
                             }
-                        }
-                    },
-                    style = LpmTheme.typography.subheadline
-                )
+                            if (answer.isNotEmpty()) {
+                                append(" → ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                                    append(answer)
+                                }
+                            }
+                        },
+                        style = LpmTheme.typography.subheadline
+                    )
+                    if (details.isNotEmpty()) AskDetails(details)
+                }
             }
         }
     }

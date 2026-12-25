@@ -3,7 +3,7 @@
 // button. lpm presses only the button naming the provider whose login it holds,
 // picks the saved account where the provider lists the ones it knows, and then
 // signs in on the provider's own page as anywhere else.
-use super::{reason, script, wait_for, Failure, Page, ENTER_WAIT, STEP_WAIT};
+use super::{reason, script, wait_for, Failure, Page, Person, ENTER_WAIT, STEP_WAIT};
 use crate::agentbrowser::Tab;
 use serde_json::json;
 
@@ -132,9 +132,14 @@ impl Provider {
     pub(super) fn go_through(
         &self,
         tab: &mut dyn Tab,
+        person: &mut dyn Person,
         before: &Page,
         site: &str,
     ) -> Result<Option<Page>, Failure> {
+        // Signed in to the provider already, that button alone lets them in.
+        if tab.lets_agents_in() && self.offered(tab) {
+            person.commit()?;
+        }
         if !press(tab, &self.button(), before)? {
             return Ok(None);
         }
@@ -163,16 +168,26 @@ impl Provider {
 /// Where the provider lists the accounts it knows ("Choose an account"),
 /// press the saved one, or "Use another account" when it isn't listed: the
 /// page that leads to, None when there's neither.
-pub(super) fn pick_account(tab: &mut dyn Tab, username: &str, page: &Page) -> Option<Page> {
+pub(super) fn pick_account(
+    tab: &mut dyn Tab,
+    person: &mut dyn Person,
+    username: &str,
+    page: &Page,
+) -> Result<Option<Page>, Failure> {
     if username.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let pressed = press(tab, &format!("account:{username}"), page).ok()?
-        || press(tab, "other:", page).ok()?;
-    if !pressed {
-        return None;
+    if tab.lets_agents_in() {
+        person.commit()?;
     }
-    Some(wait_for(tab, STEP_WAIT, |now| now.moved_on_from(page)).unwrap_or_else(|| page.clone()))
+    let pressed = press(tab, &format!("account:{username}"), page)
+        .and_then(|listed| Ok(listed || press(tab, "other:", page)?));
+    if !pressed.unwrap_or(false) {
+        return Ok(None);
+    }
+    Ok(Some(
+        wait_for(tab, STEP_WAIT, |now| now.moved_on_from(page)).unwrap_or_else(|| page.clone()),
+    ))
 }
 
 /// Press what `what` names, as a person would, and with a script's click when

@@ -8,13 +8,14 @@ struct ProjectTitle: View {
     let project: String
     let title: String
     let status: String
+    var sshHost: String?
     /// The bar's middle, in global coordinates.
     let axis: CGFloat?
 
     private var offline: Bool { !model.demoMode && !model.link.isReady }
 
     var body: some View {
-        BarTitle(name: title, project: project, stale: offline, axis: axis) {
+        BarTitle(name: title, project: project, stale: offline, axis: axis, sshHost: sshHost) {
             if offline {
                 BarConnectionLine(line: model.link.statusLine)
             } else {

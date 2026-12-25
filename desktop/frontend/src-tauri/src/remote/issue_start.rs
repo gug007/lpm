@@ -3,7 +3,8 @@
 //! From issue…, or in the project itself. Making the worktree can take a while,
 //! so it answers on a worker through the out-queue.
 use super::RemoteHub;
-use crate::issue_branch::{name_for, IssueStart};
+use crate::issue_branch::{label_for, name_for, IssueStart};
+use crate::projects_crud::CopyMarks;
 use crate::remote_agents::{launch_request, new_terminal_request, text};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -44,18 +45,22 @@ fn start(app: &AppHandle, v: &Value) -> Result<(String, Value), String> {
         crate::config::project_root(&project)?;
         project
     } else {
-        let issue = issue_start(
-            number,
-            &text(v, "title"),
-            v["closeIssue"].as_bool() != Some(false),
-        );
+        let title = text(v, "title");
+        let issue = issue_start(number, &title, v["closeIssue"].as_bool() != Some(false));
+        let label = label_for(number, &title);
+        let url = text(v, "url");
+        let marks = CopyMarks {
+            label: Some(&label),
+            about: Some(url.as_str()).filter(|url| is_web_link(url)),
+        };
         crate::projects_crud::duplicate_worktree_one(
             app,
             &project,
-            crate::projects_crud::CopyMarks::default(),
+            marks,
             reinstall_deps(),
             None,
             Some(&issue),
+            Some(&text(v, "from")),
         )?
     };
     let tab = new_terminal_request(&target, v);
@@ -70,6 +75,10 @@ fn issue_start(number: u64, title: &str, closes: bool) -> IssueStart {
     } else {
         IssueStart::on_branch(name_for(number, title))
     }
+}
+
+fn is_web_link(url: &str) -> bool {
+    url.starts_with("https://") || url.starts_with("http://")
 }
 
 /// As the desktop's New worktree dialog last left it.

@@ -68,6 +68,27 @@ describe("useDictationKeys", () => {
     expect(composerKeys).toEqual([]);
   });
 
+  it("asks before throwing away a long take, and discards it on the second Esc", () => {
+    act(() => useDictationStore.setState({ phase: "recording", startedAt: Date.now() - 84_000 }));
+    press("Escape");
+    expect(commands.VoiceToTextCancel).not.toHaveBeenCalled();
+    expect(useDictationStore.getState().discardAsked).toBeGreaterThanOrEqual(84_000);
+    expect(useDictationStore.getState().phase).toBe("recording");
+    act(() => useDictationStore.getState().keep());
+    press("Escape");
+    expect(commands.VoiceToTextCancel).not.toHaveBeenCalled();
+    press("Escape");
+    expect(commands.VoiceToTextCancel).toHaveBeenCalledOnce();
+    expect(useDictationStore.getState()).toMatchObject({ phase: "idle", discardAsked: null });
+  });
+
+  it("Return still finishes a long take while it asks", () => {
+    act(() => useDictationStore.setState({ phase: "recording", startedAt: Date.now() - 84_000 }));
+    press("Escape");
+    press("Enter");
+    expect(commands.VoiceToTextStop).toHaveBeenCalledOnce();
+  });
+
   it("swallows Return while transcribing so a half-done prompt isn't sent", () => {
     act(() => useDictationStore.setState({ phase: "transcribing" }));
     press("Enter");

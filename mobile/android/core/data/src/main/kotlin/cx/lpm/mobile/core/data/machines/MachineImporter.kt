@@ -2,13 +2,16 @@ package cx.lpm.mobile.core.data.machines
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.requestMachinePair
+import cx.lpm.mobile.core.data.client.requestMachineStep
 import cx.lpm.mobile.core.data.client.requestMachines
 import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.AdoptedMachine
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.demo.DemoServer
 import cx.lpm.mobile.core.model.MachinePairOffer
+import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.asStringMap
 import kotlinx.coroutines.CompletableDeferred
@@ -44,9 +47,12 @@ class MachineImporter(private val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(MachineImportState())
     val state: StateFlow<MachineImportState> = mutable.asStateFlow()
 
-    /** The live Mac's connected machines with their projects, as the projects list shows them. */
+    /** What this phone last saw on the computers that are away. */
+    val away = AwayComputers(session.preferences, session.env.clock)
+
+    /** The live Mac's machines with their projects, as the projects list shows them. */
     val sections: Flow<List<MachineSection>> =
-        combine(session.state, state, ::machineSections).distinctUntilChanged()
+        combine(session.state, state, away.state, ::machineSections).distinctUntilChanged()
 
     private val prefs get() = session.preferences
     private val clock get() = session.env.clock
@@ -67,7 +73,8 @@ class MachineImporter(private val session: MacSession) : SessionStore {
         if (session.isVisit) return
         client.onMachines = { machines ->
             val source = session.state.value.activeRecord?.serverId
-            if (client === session.client && !session.state.value.demoMode && source != null) {
+            if (client === session.client && source != null) {
+                away.listed(machines, before = state.value.machines, source = source)
                 update(machines, source)
             }
         }
@@ -76,11 +83,31 @@ class MachineImporter(private val session: MacSession) : SessionStore {
         }
     }
 
-    override fun reset() = detach()
+    override fun reset() {
+        detach()
+        if (session.state.value.demoMode) away.forget { it.startsWith(DemoServer.SERVER_ID + "/") }
+    }
 
     /** One section, as it stands now. */
-    fun section(slug: String): MachineSection? =
-        machineSections(session.state.value, state.value).firstOrNull { it.id == slug }
+    fun section(slug: String): MachineSection? = current().firstOrNull { it.id == slug }
+
+    fun current(): List<MachineSection> =
+        machineSections(session.state.value, state.value, away.state.value)
+
+    /**
+     * Have the live Mac take the step a machine's trouble offers. Its next list says how
+     * it went.
+     */
+    fun take(step: MachineTrouble.Step, slug: String) {
+        val now = when (step) {
+            MachineTrouble.Step.Wake -> MachineTrouble.Waking
+            MachineTrouble.Step.Reconnect -> MachineTrouble.Connecting
+            MachineTrouble.Step.PairAgain, MachineTrouble.Step.Settings -> return
+        }
+        if (!session.state.value.isReady) return
+        away.start(now, slug)
+        session.client?.requestMachineStep(slug, step)
+    }
 
     /** The live Mac (`source` is its serverId) listed its machines: add every new one. */
     fun update(list: List<RemoteMachine>, source: String) {
@@ -212,10 +239,7 @@ class MachineImporter(private val session: MacSession) : SessionStore {
     private fun save(machine: AdoptedMachine, source: String, slug: String) {
         val id = session.adoptMachine(machine)
         val ledger = readLedger() + (MachineImportState.key(source, slug) to id)
-        prefs.setString(
-            PreferenceKeys.MACHINE_IMPORTS,
-            JsonObject(ledger.mapValues { JsonPrimitive(it.value) }).toString()
-        )
+        prefs.setStringMap(PreferenceKeys.MACHINE_IMPORTS, ledger)
         mutable.update { it.copy(ledger = ledger) }
     }
 
@@ -274,10 +298,7 @@ class MachineImporter(private val session: MacSession) : SessionStore {
         return result ?: OfferResult.Failed(NO_ANSWER)
     }
 
-    private fun readLedger(): Map<String, String> {
-        val raw = prefs.string(PreferenceKeys.MACHINE_IMPORTS) ?: return emptyMap()
-        return runCatching { Json.parseToJsonElement(raw) }.getOrNull().asStringMap().orEmpty()
-    }
+    private fun readLedger(): Map<String, String> = prefs.stringMap(PreferenceKeys.MACHINE_IMPORTS)
 
     private fun readRevoked(): Set<String> {
         val raw = prefs.string(PreferenceKeys.MACHINE_IMPORTS_REVOKED) ?: return emptySet()

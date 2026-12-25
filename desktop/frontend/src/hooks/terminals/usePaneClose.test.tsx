@@ -136,3 +136,57 @@ describe("closing a pane", () => {
     expect(isPendingClose("t3")).toBe(false);
   });
 });
+
+describe("closing the other tabs", () => {
+  const pane = makePaneLeaf(
+    "p1",
+    [
+      makeTerminal("t1", "Claude", { historyKey: "h1" }),
+      { ...makeTerminal("t2", "Server", { historyKey: "h2" }), pinned: true },
+      makeTerminal("t3", "Shell", { historyKey: "h3" }),
+      makeTerminal("t4", "Tests", { historyKey: "h4" }),
+    ],
+    3,
+  );
+  const ids = () => (treeRef.current as typeof pane).tabs.map((t) => t.id);
+
+  it("holds them behind one toast, and undo puts them back in their places", () => {
+    treeRef.current = pane;
+    api.closeOtherTerminals("p1", 2);
+    expect(ids()).toEqual(["t2", "t3"]);
+    expect((treeRef.current as typeof pane).activeTabIdx).toBe(1);
+    expect(bridge.StopTerminal).not.toHaveBeenCalled();
+    expect(isPendingClose("t1")).toBe(true);
+    expect(toast.show).toHaveBeenCalledTimes(1);
+    expect(lastToast()).toMatchObject({ title: "2 tabs closed", detail: "1 agent running" });
+
+    lastToast().onUndo();
+    expect(treeRef.current).toEqual(pane);
+    expect(bridge.ReleasePaneStatus).toHaveBeenCalledTimes(2);
+    lastToast().onFinalize();
+    expect(bridge.StopTerminal).not.toHaveBeenCalled();
+  });
+
+  it("ends them together once the undo window is over, or the project goes away", () => {
+    treeRef.current = pane;
+    api.closeOtherTerminals("p1", 2);
+    lastToast().onFinalize();
+    lastToast().onUndo();
+    expect(bridge.StopTerminal.mock.calls.map(([id]) => id)).toEqual(["t1", "t4"]);
+    expect(ids()).toEqual(["t2", "t3"]);
+
+    bridge.StopTerminal.mockClear();
+    treeRef.current = pane;
+    api.closeOtherTerminals("p1", 2);
+    api.finalizePendingClosesForProject();
+    lastToast().onFinalize();
+    expect(bridge.StopTerminal.mock.calls.map(([id]) => id)).toEqual(["t1", "t4"]);
+  });
+
+  it("names a single one", () => {
+    treeRef.current = makePaneLeaf("p1", [makeTerminal("t3", "Shell"), makeTerminal("t4", "Tests")]);
+    api.closeOtherTerminals("p1", 0);
+    expect(lastToast()).toMatchObject({ title: "Tests closed", detail: undefined });
+    lastToast().onFinalize();
+  });
+});

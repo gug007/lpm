@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SettingsRow } from "./SettingsRow";
 import { TelegramChatList } from "./TelegramChatList";
+import { TelegramDisconnectDialog } from "./TelegramDisconnectDialog";
 import { SendToConnectModal } from "./project-detail/jobs/SendToConnectModal";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { ConfirmLabel } from "./ui/ConfirmLabel";
@@ -20,6 +21,7 @@ export function TelegramRow({ host }: { host: string | null }) {
   const link = useTelegramLink({ host });
   const { status, waiting, busy, bot } = link;
   const [dialog, setDialog] = useState<ConnectIntent | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [testedKey, flashTested] = useConfirmFlashFor<string>();
 
   const sendTest = async (key: string) => {
@@ -68,7 +70,7 @@ export function TelegramRow({ host }: { host: string | null }) {
             <button onClick={() => setDialog("add")} disabled={busy} className={BTN_SECONDARY}>
               Add chat
             </button>
-            <button onClick={link.disconnect} disabled={busy} className={BTN_SECONDARY}>
+            <button onClick={() => setDisconnecting(true)} disabled={busy} className={BTN_SECONDARY}>
               Disconnect
             </button>
           </div>
@@ -84,6 +86,18 @@ export function TelegramRow({ host }: { host: string | null }) {
         intent={dialog ?? "connect"}
         onClose={() => setDialog(null)}
       />
+      {disconnecting && (
+        <TelegramDisconnectDialog
+          host={host}
+          bot={bot}
+          chats={status?.chats.length ?? 0}
+          onCancel={() => setDisconnecting(false)}
+          onConfirm={() => {
+            setDisconnecting(false);
+            void link.disconnect();
+          }}
+        />
+      )}
     </>
   );
 }

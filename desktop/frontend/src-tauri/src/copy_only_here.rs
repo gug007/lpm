@@ -10,13 +10,18 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Stdio;
 
-#[derive(Serialize, Debug, PartialEq, Clone, Copy, Default)]
+#[derive(Serialize, Debug, PartialEq, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlyHere {
     pub commits: u64,
     /// Those of them that what's checked out in the copy doesn't have, so its merged
     /// pull request says nothing about them.
     pub off_head: u64,
+    /// Stashes its original doesn't have. A worktree's are its repository's, which stays.
+    pub stashes: u64,
+    /// The commit checked out, so a later look can tell whether it's still the one
+    /// that was looked at.
+    pub head: String,
 }
 
 /// `None` when the folder is no copy's, or when Git can't tell.
@@ -47,7 +52,22 @@ pub(crate) fn of_project(name: &str) -> Option<OnlyHere> {
         .ok()
         .map(|(root, _)| root)
         .filter(|root| Path::new(root).is_dir());
-    Kept::of_copy(&root, original.as_deref())?.answer(&root, original.as_deref())
+    let stashes = stashes_only_in(&root, original.as_deref())?;
+    let answer = Kept::of_copy(&root, original.as_deref())?.answer(&root, original.as_deref())?;
+    Some(OnlyHere { stashes, ..answer })
+}
+
+fn stashes_only_in(root: &str, original: Option<&str>) -> Option<u64> {
+    let listed = |root: &str| git_out(root, &["stash", "list", "--format=%H"]);
+    let own = listed(root).ok()?;
+    if own.is_empty() {
+        return Some(0);
+    }
+    let kept = original
+        .and_then(|root| listed(root).ok())
+        .unwrap_or_default();
+    let kept: HashSet<&str> = kept.lines().collect();
+    Some(own.lines().filter(|id| !kept.contains(id)).count() as u64)
 }
 
 /// What goes with the folder, and what is still there afterwards, as commit ids.
@@ -84,13 +104,19 @@ impl Kept {
 
     fn answer(mut self, root: &str, original: Option<&str>) -> Option<OnlyHere> {
         let commits = self.count(root, original)?;
-        self.kept.extend(self.head.take());
+        let head = self.head.take();
+        self.kept.extend(head.clone());
         let off_head = if commits == 0 {
             0
         } else {
             self.count(root, original)?
         };
-        Some(OnlyHere { commits, off_head })
+        Some(OnlyHere {
+            commits,
+            off_head,
+            stashes: 0,
+            head: head.unwrap_or_default(),
+        })
     }
 
     fn count(&self, root: &str, original: Option<&str>) -> Option<u64> {
@@ -211,5 +237,39 @@ mod tests {
         git_out(&root, &["init"]).unwrap();
         let answer = Kept::of_copy(&root, None).unwrap().answer(&root, None);
         assert_eq!(answer, Some(OnlyHere::default()));
+    }
+
+    #[test]
+    fn a_stash_the_original_has_too_is_not_lost() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = |name: &str| {
+            let path = dir.path().join(name);
+            std::fs::create_dir_all(&path).unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let (original, copy) = (folder("shop"), folder("shop-2"));
+        let git = |root: &str, args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            git_out(root, &[&who, args].concat()).unwrap()
+        };
+        let stash = |root: &str, text: &str| {
+            std::fs::write(Path::new(root).join("a.txt"), text).unwrap();
+            git(root, &["stash"]);
+        };
+        git(&original, &["init", "-q"]);
+        std::fs::write(Path::new(&original).join("a.txt"), "one").unwrap();
+        git(&original, &["add", "a.txt"]);
+        git(&original, &["commit", "-qm", "one"]);
+        assert_eq!(stashes_only_in(&original, None), Some(0));
+        stash(&original, "two");
+        git(&copy, &["init", "-q"]);
+        git(&copy, &["fetch", "-q", &original, "HEAD"]);
+        git(&copy, &["reset", "-q", "--hard", "FETCH_HEAD"]);
+        git(&copy, &["fetch", "-q", &original, "refs/stash:refs/shared"]);
+        git(&copy, &["stash", "store", "refs/shared"]);
+        assert_eq!(stashes_only_in(&copy, Some(&original)), Some(0));
+        stash(&copy, "three");
+        assert_eq!(stashes_only_in(&copy, Some(&original)), Some(1));
+        assert_eq!(stashes_only_in(&copy, None), Some(2));
     }
 }

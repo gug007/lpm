@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isImeComposing } from "../../imeComposing";
 import { decodeInvite } from "../../peer/invite";
 import { decodeShareInvite } from "../../share/invite";
 import { useTabShares } from "../../store/tabShares";
@@ -11,9 +12,14 @@ import { BTN_PRIMARY } from "../ui/buttons";
 // nudge, never jargon. Sits inside a grouped-list row.
 export function PasteInviteField({
   busy,
+  autoFocus = false,
+  onEdit,
   onConnect,
 }: {
   busy: boolean;
+  autoFocus?: boolean;
+  // What the last try said is about what was here before.
+  onEdit: () => void;
   // Resolves false when the connection failed, which keeps the invite here to retry.
   onConnect: (invite: string) => Promise<boolean> | void;
 }) {
@@ -44,9 +50,15 @@ export function PasteInviteField({
         <div className="relative min-w-0 flex-1">
           <input
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            autoFocus={autoFocus}
+            readOnly={busy}
+            aria-label={`Invite from ${MACHINE.otherMachine}`}
+            onChange={(e) => {
+              setValue(e.target.value);
+              onEdit();
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isImeComposing(e)) {
                 e.preventDefault();
                 submit();
               }

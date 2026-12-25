@@ -1,4 +1,4 @@
-// Notes + vault Tauri commands — port of desktop/notes.go's App methods.
+// Notes Tauri commands — port of desktop/notes.go's App methods.
 //
 // NotesState caches the vault key (one Keychain prompt per session) and an open
 // Store+BlobStore per project. open() mirrors Go's lock-release-during-slow-open
@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
+
+pub mod drafts;
 
 const MAX_DROPPED_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -102,7 +104,7 @@ impl NotesState {
 
     /// Next access re-fetches from the Keychain; drops cached stores. Called
     /// after a key import.
-    fn invalidate_key(&self) {
+    pub(crate) fn invalidate_key(&self) {
         let mut g = self.inner.lock().unwrap();
         g.key = None;
         g.stores.clear();
@@ -406,55 +408,6 @@ fn read_file_as_input(path: &str, cap: u64) -> Result<NotesAttachmentInput, Stri
     }
     let data = read_file_capped(p, cap)?;
     Ok(NotesAttachmentInput::of(name, &data))
-}
-
-#[tauri::command]
-pub async fn vault_export_key(
-    app: AppHandle,
-    _state: State<'_, NotesState>,
-    passphrase: String,
-) -> Result<String, String> {
-    let Some(dir) = crate::files::pick_path(app, |app| {
-        app.dialog()
-            .file()
-            .set_title("Choose folder for lpm vault key")
-            .blocking_pick_folder()
-    })
-    .await?
-    else {
-        return Ok(String::new());
-    };
-    let data = vault::export_key(&passphrase)?;
-    let host = config::sanitize_host(&config::hostname_or_mac());
-    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
-    let path = dir.join(format!("lpm-vault-{host}-{ts}.json"));
-    std::fs::write(&path, data.as_bytes()).map_err(|e| e.to_string())?;
-    let _ = crate::fsperm::set_mode(&path, 0o600);
-    Ok(path.to_string_lossy().into_owned())
-}
-
-/// False when no file was picked, so nothing was restored.
-#[tauri::command]
-pub async fn vault_import_key(
-    app: AppHandle,
-    state: State<'_, NotesState>,
-    passphrase: String,
-) -> Result<bool, String> {
-    let Some(path) = crate::files::pick_path(app, |app| {
-        app.dialog()
-            .file()
-            .add_filter("JSON", &["json"])
-            .set_title("Import lpm vault key")
-            .blocking_pick_file()
-    })
-    .await?
-    else {
-        return Ok(false);
-    };
-    let data = std::fs::read(&path).map_err(|e| e.to_string())?;
-    vault::import_key(&passphrase, &data)?;
-    state.invalidate_key();
-    Ok(true)
 }
 
 // --- helpers -----------------------------------------------------------------

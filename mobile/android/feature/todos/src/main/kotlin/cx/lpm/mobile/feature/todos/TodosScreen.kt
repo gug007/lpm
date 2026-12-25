@@ -85,6 +85,7 @@ fun TodosRoute(
             setDone = viewModel::setDone,
             setNextOn = viewModel::setNextOn,
             remove = viewModel::remove,
+            undoRemove = viewModel::undoRemove,
             moveToTop = viewModel::moveToTop,
             run = viewModel::run,
             runInOpenTab = viewModel::runInOpenTab,
@@ -105,6 +106,7 @@ class TodosActions(
     val setDone: (Todo, Boolean) -> Unit = { _, _ -> },
     val setNextOn: (Todo, day: String) -> Unit = { _, _ -> },
     val remove: (Todo) -> Unit = {},
+    val undoRemove: () -> Unit = {},
     val moveToTop: (Todo) -> Unit = {},
     val run: (Todo, agent: String, place: String) -> Unit = { _, _, _ -> },
     val runInOpenTab: (Todo, tab: String, send: Boolean) -> Unit = { _, _, _ -> },
@@ -221,6 +223,13 @@ fun TodosScreen(
                     }
                 }
             }
+            TodoUndoBar(
+                state.removing,
+                actions.undoRemove,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = LocalTabBarRoom.current)
+            )
         }
     }
     if (adding) {

@@ -64,6 +64,11 @@ fn route(method: &str, path: &str, cookie: &str, body: &str) -> (String, String)
             html(r#"<form method="post" action="/check"><input name="otp" autocomplete="one-time-code"></form>"#)
         }
         ("GET", "/two") => html(&FORM.replace("/session", "/code-next")),
+        ("GET", "/slow") => html(&FORM.replace("/session", "/slow-next")),
+        ("POST", "/slow-next") => {
+            std::thread::sleep(Duration::from_secs(12));
+            ("Location: /home\r\nSet-Cookie: sid=in; HttpOnly; Path=/\r\n".into(), String::new())
+        }
         (_, "/home") if signed_in => html("<h1>Welcome back</h1>"),
         ("GET", "/in-local") => html(&KEEPS.replace("STORED", "localStorage.getItem('token') === 't'")),
         ("GET", "/in-database") => html(&KEEPS.replace("STORED", "kept && kept.token.of[0] === 't'")),
@@ -207,9 +212,11 @@ impl Spy {
 fn sign_in_at(browser: &TestBrowser, site: &str, path: &str) -> Result<(), String> {
     let (login, secret) = (login(site, Code::None), secret(PASSWORD, false));
     let signin = browser.signin(&format!("http://{site}{path}"));
-    sign_in_on(signin, &login, &secret, &mut tester()).map_err(|failure| match failure {
-        Failure::Reason(why) => why,
-        _ => "gave up".into(),
+    sign_in_on(signin, &login, &secret, &mut tester(), &Stop::default()).map_err(|failure| {
+        match failure {
+            Failure::Reason(why) => why,
+            _ => "gave up".into(),
+        }
     })
 }
 
@@ -302,4 +309,48 @@ fn the_person_finishes_from_where_lpm_got_to() {
         pages().contains("/code")
     });
     assert!(shown, "{}", pages());
+}
+
+/// Signed out of the agent browser, with nothing left of the private one.
+fn left_nothing(browser: &TestBrowser, site: &str) {
+    assert!(!shows(browser, site, "/home").contains("Welcome back"));
+    let gone = (0..50).any(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        std::fs::read_dir(browser.signins()).unwrap().count() == 0
+    });
+    assert!(gone, "the private browser's profile is gone");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn a_cancel_while_lpm_types_closes_its_page_and_signs_nobody_in() {
+    let (site, browser) = (serve(), TestBrowser::new());
+    let (login, secret) = (login(&site, Code::Ask), secret(PASSWORD, false));
+    let stop = Stop::default();
+    let signin = browser.signin(&format!("http://{site}/slow"));
+    let cancel = stop.clone();
+    let cancelled = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(4));
+        cancel.stop();
+        Instant::now()
+    });
+    let result = sign_in_on(signin, &login, &secret, &mut tester(), &stop);
+    let took = cancelled.join().unwrap().elapsed();
+    assert!(matches!(result, Err(Failure::Gone)));
+    assert!(took < Duration::from_secs(3), "it stops at once: {took:?}");
+    left_nothing(&browser, &site);
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn a_sign_in_cancelled_just_before_its_end_never_reaches_the_agents() {
+    let (site, browser) = (serve(), TestBrowser::new());
+    let (login, secret) = (login(&site, Code::None), secret(PASSWORD, false));
+    let mut person = tester();
+    person.cancelled = true;
+    let signin = browser.signin(&format!("http://{site}/home"));
+    let result = sign_in_on(signin, &login, &secret, &mut person, &Stop::default());
+    assert!(matches!(result, Err(Failure::Gone)));
+    assert_eq!(person.commits, 1, "asked once the site had signed lpm in");
+    left_nothing(&browser, &site);
 }

@@ -249,6 +249,37 @@ pub(crate) fn value_text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
+/// How the last run went. One that finished but failed the automation's own
+/// check didn't go well.
+fn last_outcome(job: &Value) -> &str {
+    match (value_text(job, "lastResult"), job.get("lastVerified").and_then(Value::as_bool)) {
+        ("completed", Some(false)) => "checks failed",
+        (result, _) => result,
+    }
+}
+
+/// Whether an open question, or the copy its last run left, keeps its next run
+/// from starting. A question asked under a key holds nothing, and a shared
+/// automation still runs in its projects where neither is in the way.
+fn on_hold(job: &Value) -> bool {
+    let list = |key: &str| job.get(key).and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+    let asks = match list("asks") {
+        [] => job.get("ask").map_or(&[][..], std::slice::from_ref),
+        asks => asks,
+    };
+    let holding: Vec<&Value> = asks
+        .iter()
+        .filter(|ask| ask.is_object() && ask.get("key").and_then(Value::as_str).is_none())
+        .chain(list("holds"))
+        .collect();
+    let archived = list("archivedTargets");
+    let running: Vec<&Value> = list("targets").iter().filter(|name| !archived.contains(name)).collect();
+    match running.len() {
+        0 | 1 => !holding.is_empty(),
+        _ => running.iter().all(|name| holding.iter().any(|by| by.get("project") == Some(name))),
+    }
+}
+
 fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
     let rows: Vec<[String; 8]> = jobs
         .iter()
@@ -284,7 +315,7 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
                 .get("nextFireAt")
                 .and_then(Value::as_i64)
                 .filter(|_| enabled)
-                .map(|at| humanize_until(at - now_secs))
+                .map(|at| if on_hold(job) { "on hold".into() } else { humanize_until(at - now_secs) })
                 .unwrap_or_else(|| "—".into());
             let unread = job.get("unread").and_then(Value::as_u64).unwrap_or(0);
             [
@@ -294,7 +325,7 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
                 state.into(),
                 if unread > 0 { unread.to_string() } else { String::new() },
                 humanize_schedule(job.get("schedule").unwrap_or(&Value::Null)),
-                value_text(job, "lastResult").to_string(),
+                last_outcome(job).to_string(),
                 next,
             ]
         })
@@ -727,6 +758,41 @@ mod tests {
         assert!(render_table(&style, &[job(true)], 1000).contains("in 5h"));
         let paused = render_table(&style, &[job(false)], 1000);
         assert!(paused.contains("paused") && !paused.contains("in 5h"), "{paused}");
+    }
+
+    #[test]
+    fn a_failed_check_and_a_waiting_question_show_in_the_table() {
+        let job = |extra: Value| {
+            let mut row = json!({
+                "project": "app", "id": "nightly", "valid": true, "enabled": true, "running": false,
+                "schedule": { "mode": "calendar", "atMinutes": 180, "days": [] },
+                "lastResult": "completed", "nextFireAt": 1000 + 5 * 3600,
+            });
+            row.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            render_table(&Style { on: false }, &[row], 1000)
+        };
+        assert!(job(json!({ "lastVerified": false })).contains("checks failed"));
+        assert!(job(json!({ "lastVerified": true })).contains("completed"));
+        let held = job(json!({ "ask": { "id": "a" } }));
+        assert!(held.contains("on hold") && !held.contains("in 5h"), "{held}");
+        assert!(job(json!({ "ask": { "id": "a", "key": "chat-1" } })).contains("in 5h"));
+        assert!(job(json!({ "ask": { "id": "a" }, "targets": ["web", "api"] })).contains("in 5h"));
+    }
+
+    #[test]
+    fn an_automation_is_on_hold_when_each_of_its_projects_is() {
+        let copy = |project: &str| json!({ "project": project, "copy": format!("{project}-2") });
+        let ask = json!({ "id": "a", "project": "api" });
+        assert!(on_hold(&json!({ "holds": [copy("web")] })));
+        assert!(!on_hold(&json!({ "holds": [], "lastResult": "skipped-pending-copy" })));
+        let shared = |extra: Value| {
+            let mut row = json!({ "targets": ["web", "api"], "holds": [copy("web")] });
+            row.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            on_hold(&row)
+        };
+        assert!(!shared(json!({})));
+        assert!(shared(json!({ "asks": [ask], "ask": ask })));
+        assert!(shared(json!({ "archivedTargets": ["api"] })));
     }
 
     #[test]

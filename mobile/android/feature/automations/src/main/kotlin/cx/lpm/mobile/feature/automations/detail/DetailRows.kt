@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -37,6 +38,8 @@ import cx.lpm.mobile.core.designsystem.component.StatusDot
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.automationLiveTail
 import cx.lpm.mobile.feature.automations.R as AutomationsR
+import cx.lpm.mobile.feature.automations.format.automationCommandTail
+import cx.lpm.mobile.feature.automations.ui.CommandBox
 import cx.lpm.mobile.feature.automations.ui.color
 
 /** One run in the history: how it ended, its answer's first line, and when. */
@@ -110,9 +113,12 @@ private fun NewBadge() {
  * steps folded onto one line so what the agent said stays in view.
  */
 @Composable
-fun LiveTail(text: String, modifier: Modifier = Modifier) {
+fun LiveTail(text: String, command: Boolean, modifier: Modifier = Modifier) {
+    val tail = remember(text, command) {
+        if (command) automationCommandTail(text) else automationLiveTail(text).ifEmpty { null }
+    }
     ListRow(modifier = modifier) {
-        if (text.isEmpty()) {
+        if (tail == null) {
             ActivityIndicator(size = ActivityIndicatorSize.Small)
             Spacer(Modifier.width(8.dp))
             Text(
@@ -120,10 +126,12 @@ fun LiveTail(text: String, modifier: Modifier = Modifier) {
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.secondaryLabel
             )
+        } else if (command) {
+            CommandBox(tail)
         } else {
             SelectionContainer(Modifier.fillMaxWidth()) {
                 Text(
-                    text = automationLiveTail(text),
+                    text = tail,
                     style = LpmTheme.typography.caption2.copy(fontFamily = FontFamily.Monospace)
                 )
             }
@@ -131,15 +139,15 @@ fun LiveTail(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** What a live run is doing or where it is, above its output. */
+/** What a live run is doing or where it is, or how its stop ends, above its output. */
 @Composable
-fun LivePlace(text: String, modifier: Modifier = Modifier) {
+fun LivePlace(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
     ListRow(modifier = modifier) {
         Text(
             text = text,
             style = LpmTheme.typography.subheadline,
             color = LpmTheme.colors.secondaryLabel,
-            maxLines = 2,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis
         )
     }

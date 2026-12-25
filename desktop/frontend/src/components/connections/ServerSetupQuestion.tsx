@@ -11,6 +11,7 @@ export function ServerSetupQuestion({
   host,
   account,
   action = "Continue",
+  trustTitle = `This computer hasn't connected to ${host} before`,
   onAnswer,
   onCancel,
 }: {
@@ -18,6 +19,7 @@ export function ServerSetupQuestion({
   host: string;
   account: string;
   action?: string;
+  trustTitle?: string;
   onAnswer: (answers: SetupAnswers) => void;
   onCancel: () => void;
 }) {
@@ -51,9 +53,7 @@ export function ServerSetupQuestion({
     >
       {need.kind === "trustHost" ? (
         <>
-          <p className="font-medium text-[var(--text-primary)]">
-            This computer hasn't connected to {host} before
-          </p>
+          <p className="font-medium text-[var(--text-primary)]">{trustTitle}</p>
           {need.fingerprint ? (
             <>
               <p className="leading-relaxed">

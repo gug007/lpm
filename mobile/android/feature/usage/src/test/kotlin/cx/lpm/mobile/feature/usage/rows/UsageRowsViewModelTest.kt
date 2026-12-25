@@ -43,16 +43,21 @@ class UsageRowsViewModelTest {
         (rows + folded).single { it.row.label == label }
 
     @Test
-    fun `the projects list leads with Codex at its limit and the account in use`() =
+    fun `the projects list leads with the accounts at a limit and the ones in use`() =
         runTest(main.dispatcher) {
             val t = demoSession()
             val state = shown(t).uiState.value
-            assertEquals(listOf("Codex", "Claude"), state.rows.labels)
+            assertEquals(listOf("Personal", "Codex", "Claude"), state.rows.labels)
             assertEquals(
-                listOf("Work", "Personal", "Client", "Old laptop", "Team"),
+                listOf("Work", "Client", "Old laptop", "Team"),
                 state.folded.labels
             )
             assertTrue(state.row("Codex").row.nearLimit)
+            val personal = state.row("Personal").row
+            assertTrue(personal.reached)
+            assertEquals("5h", personal.windowShort)
+            assertEquals("1h 32m", personal.detail)
+            assertEquals("100%", personal.percentText)
             assertEquals(UsageAccountMark.Standby, state.row("Work").mark)
             assertEquals(UsageAccountMark.Current, state.row("Claude").mark)
             assertNull(state.row("Personal").mark)
@@ -99,7 +104,7 @@ class UsageRowsViewModelTest {
         assertEquals("work", state.inUse?.current)
         assertEquals(true, state.inUse?.pinned)
         assertEquals(UsageAccountMark.Current, state.row("Work").mark)
-        assertEquals(listOf("Codex", "Work"), state.rows.labels)
+        assertEquals(listOf("Personal", "Codex", "Work"), state.rows.labels)
 
         vm.switchTo("default")
         assertEquals(
@@ -120,7 +125,7 @@ class UsageRowsViewModelTest {
             val state = vm.uiState.value
             assertEquals(UsageAccountMark.Current, state.row("Team").mark)
             assertNull(state.row("Codex").mark)
-            assertEquals(listOf("Codex", "Claude", "Team"), state.rows.labels)
+            assertEquals(listOf("Personal", "Codex", "Claude", "Team"), state.rows.labels)
         }
 
     @Test

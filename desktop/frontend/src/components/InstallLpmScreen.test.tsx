@@ -7,12 +7,15 @@ const mocks = vi.hoisted(() => ({
   addSshHost: vi.fn(),
   peerState: vi.fn(),
   addProjectForPeer: vi.fn(),
+  openSSHProjectFor: vi.fn(),
+  copyToClipboard: vi.fn(async (_text: string) => true),
   progress: null as null | ((p: unknown) => void),
 }));
 
 vi.mock("../store/app", () => ({
   useAppStore: (select: (state: unknown) => unknown) => select(mocks),
 }));
+vi.mock("../copyToClipboard", () => ({ copyToClipboard: mocks.copyToClipboard }));
 vi.mock("../../bridge/commands", () => ({
   PeerAddSshHost: mocks.addSshHost,
   PeerState: mocks.peerState,
@@ -40,6 +43,8 @@ function type(text: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+const button = (text: string) => [...container.querySelectorAll("button")].find((b) => b.textContent === text);
 
 async function connect() {
   await act(async () => container.querySelector("button")!.click());
@@ -119,7 +124,46 @@ describe("InstallLpmScreen", () => {
     await connect();
 
     expect(container.textContent).toContain("lpm couldn't reach 10.0.0.5");
+    expect(button("Open a folder over SSH")).toBeUndefined();
     expect(mocks.addProjectForPeer).not.toHaveBeenCalled();
+  });
+
+  it("keeps a long installer failure in a box of its own, which Copy takes whole", async () => {
+    const output = Array.from({ length: 30 }, (_, i) => `E: line ${i}`).join("\n");
+    mocks.addSshHost.mockResolvedValue({
+      stopped: { words: "The installer stopped on build-box. Its last lines:", output, unsupported: false },
+    });
+    type("deploy@build-box");
+    await connect();
+
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(
+      "The installer stopped on build-box. Its last lines:",
+    );
+    expect(container.querySelector('[role="region"]')!.textContent).toBe(output);
+    await act(async () => button("Copy")!.click());
+    expect(mocks.copyToClipboard).toHaveBeenCalledWith(output);
+    expect(button("Try again")).toBeDefined();
+    expect(button("Open a folder over SSH")).toBeUndefined();
+  });
+
+  it("offers a folder over SSH on a server lpm can't run on", async () => {
+    mocks.addSshHost.mockResolvedValue({
+      stopped: { words: "build-box has an ARM processor.", unsupported: true, key: "~/.lpm/ssh/key" },
+    });
+    type("ssh -p 2222 deploy@build-box");
+    await connect();
+    expect(button("Try again")).toBeDefined();
+
+    act(() => button("Open a folder over SSH")!.click());
+    expect(mocks.openSSHProjectFor).toHaveBeenCalledWith({
+      host: "build-box",
+      user: "deploy",
+      port: 2222,
+      key: "~/.lpm/ssh/key",
+    });
+
+    type("deploy@another-box");
+    expect(button("Open a folder over SSH")).toBeUndefined();
   });
 
   it("shows each step the server reports while it works", async () => {

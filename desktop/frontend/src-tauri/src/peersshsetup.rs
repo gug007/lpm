@@ -16,6 +16,8 @@ use crate::peerssh::{self, Installed};
 use crate::peersshcheck::System;
 use crate::peersshexplain::{self as explain, SudoFailure};
 use crate::peersshlogin::reach;
+use crate::peersshphase::{parse_line, Line};
+use crate::peersshstop::Stop;
 use crate::peertunnel::SshTarget;
 
 pub const PROGRESS_EVENT: &str = "server-setup-progress";
@@ -112,7 +114,9 @@ macro_rules! go {
     };
 }
 
-/// The whole setup. `Ok` is `{ "paired": <peer> }` or `{ "needs": <Need> }`.
+/// The whole setup. `Ok` is `{ "paired": <peer> }`, `{ "needs": <Need> }`, or
+/// `{ "stopped": … }` (peersshstop.rs) for an end that takes more than a
+/// sentence.
 ///
 /// Pairing happens against `127.0.0.1:<forwarded>` because that is the only
 /// place the host answers; the entry is then rewritten to name the real
@@ -128,10 +132,27 @@ pub fn add_host(
     if !target.is_set() {
         return Err("no host given".into());
     }
+    let mut target = target.clone();
+    let typed = [answers.password.as_str(), &answers.sudo_password];
+    run_setup(hub, &mut target, alias, install, answers, report)
+        .or_else(|stop| stop.answer(&target.key, &typed))
+}
+
+/// `target` is left naming the key that signed in.
+fn run_setup(
+    hub: &crate::peerclient::PeerClientHub,
+    target: &mut SshTarget,
+    alias: &str,
+    install: bool,
+    answers: &Answers,
+    report: Report,
+) -> Result<Value, Stop> {
     let host = target.host.trim().to_string();
 
     report(progress(Step::Reach, State::Active, None));
-    let (target, signed_in_with_password) = go!(reach(target, answers));
+    let (keyed, signed_in_with_password) = go!(reach(target, answers));
+    *target = keyed;
+    let target = &*target;
     report(progress(
         Step::Reach,
         State::Done,
@@ -143,21 +164,24 @@ pub fn add_host(
     ));
 
     report(progress(Step::Check, State::Active, None));
-    let sys = check_system(&target)?;
+    let sys = check_system(target)?;
     let installing = sys.installed == Installed::Nothing;
     if installing && !install {
-        return Err("lpm isn't installed on that machine yet".into());
+        return Err("lpm isn't installed on that machine yet".to_string().into());
     }
     if installing {
-        if let Some(why) = sys.refusal(&host) {
-            return Err(why);
+        if let Some(why) = sys.unsupported(&host) {
+            return Err(Stop::unsupported(why));
+        }
+        if let Some(why) = sys.not_ready(&host) {
+            return Err(why.into());
         }
     }
     // Reported, not refused: a host without git works and only lacks diffs.
     if !sys.git {
         eprintln!("warning: {}", peerssh::NO_GIT);
     }
-    let sudo_password = go!(sudo_password(&target, &sys, installing, answers));
+    let sudo_password = go!(sudo_password(target, &sys, installing, answers));
     report(progress(
         Step::Check,
         State::Done,
@@ -165,7 +189,7 @@ pub fn add_host(
     ));
 
     if installing {
-        install_lpm(&target, sudo_password.as_deref(), report)?;
+        install_lpm(target, sudo_password.as_deref(), report)?;
     } else {
         let note = Some("Already there".to_string());
         report(progress(Step::Download, State::Skipped, note.clone()));
@@ -173,7 +197,7 @@ pub fn add_host(
     }
 
     report(progress(Step::Pair, State::Active, None));
-    let paired = pair(hub, &target, alias, sys.installed, sudo_password.as_deref())?;
+    let paired = pair(hub, target, alias, sys.installed, sudo_password.as_deref())?;
     report(progress(Step::Pair, State::Done, None));
     report(progress(Step::Ready, State::Done, None));
     Ok(json!({ "paired": paired }))
@@ -206,12 +230,13 @@ fn sudo_password(
     sys: &System,
     installing: bool,
     answers: &Answers,
-) -> Result<Flow<Option<String>>, String> {
+) -> Result<Flow<Option<String>>, Stop> {
     if !sys.needs_root(installing) || sys.sudo_free {
         return Ok(Flow::Go(None));
     }
     if !sys.sudo {
-        return Err(crate::peersshcheck::no_sudo(target.host.trim()));
+        let why = crate::peersshcheck::no_sudo(target.host.trim());
+        return Err(Stop::unsupported(why));
     }
     let typed = !answers.sudo_password.is_empty();
     let candidate = if typed {
@@ -228,8 +253,11 @@ fn sudo_password(
             Some(SudoFailure::WrongPassword | SudoFailure::NeedsPassword) => {
                 Ok(Flow::Ask(Need::SudoPassword { retry: typed }))
             }
-            Some(failure) => Err(explain::sudo_words(target, &failure)),
-            None => Err(raw),
+            Some(failure @ SudoFailure::NotAllowed) => {
+                Err(Stop::unsupported(explain::sudo_words(target, &failure)))
+            }
+            Some(failure) => Err(explain::sudo_words(target, &failure).into()),
+            None => Err(raw.into()),
         },
     }
 }
@@ -245,7 +273,7 @@ fn install_lpm(
     target: &SshTarget,
     sudo_password: Option<&str>,
     report: Report,
-) -> Result<(), String> {
+) -> Result<(), Stop> {
     report(Progress {
         bytes: Some(0),
         ..progress(Step::Download, State::Active, None)
@@ -272,59 +300,9 @@ fn install_lpm(
         _ => {}
     };
     peerssh::install_with(target, sudo_password, &mut on_line)
-        .map_err(|e| explain::install_words(target, explain::sudo_explained(target, e)))?;
+        .map_err(|e| Stop::installer(target, e))?;
     report(progress(Step::Install, State::Done, None));
     Ok(())
-}
-
-#[derive(Debug, PartialEq)]
-enum Line {
-    Bytes(u64, u64),
-    Installing,
-    Phase(&'static str),
-}
-
-fn parse_line(line: &str) -> Option<Line> {
-    let line = line.trim();
-    if let Some(rest) = line.strip_prefix(peerssh::BYTES_MARK) {
-        let (bytes, total) = rest.split_once(':')?;
-        return Some(Line::Bytes(
-            bytes.trim().parse().ok()?,
-            total.trim().parse().unwrap_or(0),
-        ));
-    }
-    if line.strip_prefix(peerssh::STEP_MARK) == Some("install") {
-        return Some(Line::Installing);
-    }
-    installer_phase(line).map(Line::Phase)
-}
-
-/// The installer's own `==>` headings, in the words the setup shows. Matched by
-/// how they start, so a heading reworded in install.sh costs the detail line,
-/// never the install.
-fn installer_phase(line: &str) -> Option<&'static str> {
-    let heading = line.strip_prefix("==> ")?;
-    [
-        (
-            "Installing runtime dependencies",
-            "Installing the system libraries lpm needs",
-        ),
-        ("Installing binaries", "Copying lpm into place"),
-        (
-            "Installing systemd units",
-            "Setting lpm to start with the server",
-        ),
-        (
-            "Installing the supervisor",
-            "Setting lpm to start with the server",
-        ),
-        ("Restarting lpm", "Starting lpm"),
-        ("Starting lpm", "Starting lpm"),
-        ("Waiting for lpm", "Waiting for lpm to start"),
-    ]
-    .into_iter()
-    .find(|(starts, _)| heading.starts_with(starts))
-    .map(|(_, shown)| shown)
 }
 
 /// Ask the host for an invite, wait for it to listen, and consume the invite

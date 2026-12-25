@@ -5,15 +5,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cx.lpm.mobile.core.designsystem.theme.AppAppearance
+import cx.lpm.mobile.core.model.DuplicateOptions
+import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.forCopies
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.feature.projects.about.ProvideLinkIcons
 
 /**
  * The duplicate options sheet wired to the project's session, for another screen to
- * present — the composer's "Run in N duplicates" seeds it with its prompt and copy
- * count. [onDuplicate] runs once the duplicate has gone out.
+ * present — the composer's "Run in N duplicates" seeds it with its [run]. [onDuplicate]
+ * gets the prompt as edited here, with its files, once the duplicate has gone out.
+ * With [again] it opens as it was when the Mac made none of its copies.
  */
 @Composable
 fun DuplicateProjectSheet(
@@ -21,20 +26,22 @@ fun DuplicateProjectSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     session: SessionKey = SessionKey.Live,
-    seedPrompt: String? = null,
-    seedCount: Int? = null,
-    onDuplicate: () -> Unit = {}
+    run: DuplicateRun? = null,
+    again: DuplicateOptions? = null,
+    onDuplicate: (body: String) -> Unit = {}
 ) {
     PresentationScope {
-        DuplicateProjectContent(
-            project = project,
-            session = session,
-            seedPrompt = seedPrompt,
-            seedCount = seedCount,
-            onDuplicate = onDuplicate,
-            onDismiss = onDismiss,
-            modifier = modifier
-        )
+        AppAppearance {
+            DuplicateProjectContent(
+                project = project,
+                session = session,
+                run = run,
+                again = again,
+                onDuplicate = onDuplicate,
+                onDismiss = onDismiss,
+                modifier = modifier
+            )
+        }
     }
 }
 
@@ -42,9 +49,9 @@ fun DuplicateProjectSheet(
 private fun DuplicateProjectContent(
     project: Project,
     session: SessionKey,
-    seedPrompt: String?,
-    seedCount: Int?,
-    onDuplicate: () -> Unit,
+    run: DuplicateRun?,
+    again: DuplicateOptions?,
+    onDuplicate: (body: String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DuplicateViewModel = hiltViewModel<DuplicateViewModel, DuplicateViewModel.Factory>(
@@ -58,13 +65,14 @@ private fun DuplicateProjectContent(
             project = project,
             defaults = viewModel.defaults,
             onConfirm = {
-                viewModel.duplicate(project, it)
-                onDuplicate()
+                val copies = if (run != null) it.forCopies(run, project) else it
+                viewModel.duplicate(project, copies, runsHere = run != null)
+                onDuplicate(run?.body(it.prompt).orEmpty())
             },
             onDismiss = onDismiss,
             modifier = modifier,
-            seedPrompt = seedPrompt,
-            seedCount = seedCount,
+            run = run,
+            again = again,
             canEditAbout = viewModel.canEditAbout,
             projects = projects,
             onCopyPorts = if (viewModel.canSetCopyPorts) viewModel::setCopyPorts else null,

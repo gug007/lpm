@@ -18,8 +18,10 @@ import { usageSidebarTools, usageSidebarWindow } from "./usageSidebarSettings";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SidebarUsageAccountMenu } from "./SidebarUsageAccountMenu";
 import { SidebarRowPopover } from "./SidebarRowPopover";
+import { UsageBackIn } from "./UsageBackIn";
 import { UsageLanes } from "./UsageLanes";
 import { UsageProviderCard } from "./UsageProviderCard";
+import { usagePercentColor } from "./usagePercentColor";
 import { Tooltip } from "./ui/Tooltip";
 
 const HOVER_DELAY_MS = 250;
@@ -80,20 +82,22 @@ function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
             <span className="sr-only">{note.text}</span>
           </>
         )}
-        {row.windowShort && (
-          <span className="ml-auto shrink-0 text-[10px] text-[var(--text-muted)]">{row.windowShort}</span>
+        {row.reached && row.detail ? (
+          <UsageBackIn window={row.windowShort} time={row.detail} />
+        ) : (
+          <>
+            {row.windowShort && (
+              <span className="ml-auto shrink-0 text-[10px] text-[var(--text-muted)]">{row.windowShort}</span>
+            )}
+            <span
+              className={`${row.windowShort ? "" : "ml-auto "}min-w-0 truncate text-[10px] tabular-nums text-[var(--text-muted)]`}
+            >
+              {row.detail}
+            </span>
+          </>
         )}
-        <span
-          className={`${row.windowShort ? "" : "ml-auto "}min-w-0 truncate text-[10px] tabular-nums text-[var(--text-muted)]`}
-        >
-          {row.detail}
-        </span>
         {row.percentText && (
-          <span
-            className={`w-8 shrink-0 text-right text-[11px] tabular-nums ${
-              row.stale ? "text-[var(--text-muted)]" : "text-[var(--text-secondary)]"
-            }`}
-          >
+          <span className={`w-8 shrink-0 text-right text-[11px] tabular-nums ${usagePercentColor(row)}`}>
             {row.percentText}
           </span>
         )}
@@ -116,7 +120,8 @@ function RowBody({ row, note }: { row: UsageRow; note?: AccountNote }) {
 // Live plan usage in the sidebar footer: one line per agent CLI — or per account
 // of it, since each carries its own plan — with when its window comes back,
 // over a two-lane bar of how much of that window and the other one is gone (the
-// thin lower lane). A tool that has no window yet falls back
+// thin lower lane). A window that is used up takes the line until it resets,
+// whichever one was chosen. A tool that has no window yet falls back
 // to what it spent today, so a row never goes blank. Hovering a row opens the
 // same card the Usage window shows. The lines are of the machine the selected
 // project is on: this Mac, or the paired machine. With more than one Claude

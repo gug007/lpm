@@ -8,49 +8,45 @@ import UniformTypeIdentifiers
 ///
 /// Attachments ride inline with the note, so their bytes are prepared here —
 /// images downscaled and JPEG-encoded off the main thread, files read off it — and
-/// anything over the link's per-file ceiling is refused before it is sent.
+/// anything over the link's per-file ceiling is refused before it is sent. What is
+/// written lives in the chat's `NoteDraft`, so it is still there after leaving the chat.
 struct NotesComposer: View {
     @Environment(AppModel.self) private var model
 
     let project: String
     let chatId: String
+    @Bindable var draft: NoteDraft
 
-    @State private var text = ""
-    @State private var pending: [PendingNoteAttachment] = []
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showPhotos = false
     @State private var showCamera = false
     @State private var showFiles = false
-    @State private var toast: ComposerToast?
     @FocusState private var focused: Bool
 
     private var notes: NotesStore { model.notes }
     private var chatKey: String { notes.key(project, chatId) }
     private var isSending: Bool { notes.sending.contains(chatKey) }
-    private var isEncoding: Bool { pending.contains { $0.data == nil } }
-    private var hasContent: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pending.isEmpty
-    }
+    private var isEncoding: Bool { draft.files.contains { $0.data == nil } }
+    private var hasContent: Bool { !draft.isEmpty }
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
     private var dictation: DictationStore { model.dictation }
     private var dictationOwner: String { "note:" + chatKey }
     private var takeActive: Bool { dictation.isActive(dictationOwner) }
     private var stripShown: Bool { takeActive || dictation.failure(dictationOwner) != nil }
-    private var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var heardWords: String { dictation.words(dictationOwner) }
-    private var fieldHidden: Bool { stripShown && (!hasText || !heardWords.isEmpty) }
+    private var fieldHidden: Bool { stripShown && (!draft.hasText || !heardWords.isEmpty) }
 
     private func startDictation() {
-        dictation.start(owner: dictationOwner) { [$text] words in
-            $text.wrappedValue = $text.wrappedValue.addingDictated(words)
+        dictation.start(owner: dictationOwner) { [draft] words in
+            draft.text = draft.text.addingDictated(words)
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Divider().opacity(0.5)
-            if !pending.isEmpty { chips }
+            if !draft.files.isEmpty { chips }
             HStack(alignment: .bottom, spacing: 8) {
                 leadingControl
                 field
@@ -62,13 +58,6 @@ struct NotesComposer: View {
         .background(.bar)
         .onDisappear { dictation.abandon(dictationOwner) }
         .onChange(of: photoItems) { _, items in if !items.isEmpty { loadPhotos(items) } }
-        .onChange(of: notes.accepted[chatKey]) { _, part in
-            // Hold what was written until the Mac says it has it, so a failed send
-            // or a dropped link never swallows it.
-            guard let part else { return }
-            if part.text { text = "" }
-            pending.removeFirst(min(part.attachments, pending.count))
-        }
         .photosPicker(isPresented: $showPhotos, selection: $photoItems,
                       maxSelectionCount: 10, matching: .images, photoLibrary: .shared())
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item],
@@ -76,17 +65,17 @@ struct NotesComposer: View {
             if case .success(let urls) = result { addFiles(urls) }
         }
         .sheet(isPresented: $showCamera) {
-            NoteCameraPicker { image in encodeOffMain(reserve(name: "photo.jpg", mimeType: "image/jpeg"), image: image) }
+            NoteCameraPicker { image in encodeOffMain(draft.reserve(name: "photo.jpg", mimeType: "image/jpeg"), image: image) }
                 .ignoresSafeArea()
         }
-        .composerToast($toast)
+        .composerToast($draft.toast)
     }
 
     // MARK: pieces
 
     @ViewBuilder private var leadingControl: some View {
         if stripShown {
-            DictationCancelButton(color: .secondary, label: takeActive ? "Cancel dictation" : "Dismiss",
+            DictationCancelButton(store: dictation, color: .secondary, label: takeActive ? "Cancel dictation" : "Dismiss",
                                   action: { dictation.cancel() })
                 .frame(width: 34, height: 34)
         } else {
@@ -143,7 +132,7 @@ struct NotesComposer: View {
 
     private var field: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField("Write a note…", text: $text, axis: .vertical)
+            TextField("Write a note…", text: $draft.text, axis: .vertical)
                 .font(.body)
                 .lineLimit(1...6)
                 .focused($focused)
@@ -151,7 +140,7 @@ struct NotesComposer: View {
                 .frame(height: fieldHidden ? 0 : nil)
                 .opacity(fieldHidden ? 0 : 1)
             if !heardWords.isEmpty {
-                DictationPreview(text: text.addingDictated(heardWords), maxHeight: 132)
+                DictationPreview(text: draft.text.addingDictated(heardWords), maxHeight: 132)
             }
             if stripShown {
                 DictationStrip(store: dictation, owner: dictationOwner, ink: .primary, onRetry: startDictation)
@@ -183,8 +172,8 @@ struct NotesComposer: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(pending) { item in
-                    NotePendingChip(item: item) { drop(item.id) }
+                ForEach(draft.files) { item in
+                    NotePendingChip(item: item) { draft.drop(item.id) }
                 }
             }
             .padding(.horizontal, 12)
@@ -195,26 +184,23 @@ struct NotesComposer: View {
     // MARK: actions
 
     private func send() {
-        let drafts = pending.compactMap { item -> NoteAttachmentDraft? in
-            guard let data = item.data else { return nil }
-            return NoteAttachmentDraft(name: item.name, mimeType: item.mimeType, data: data)
-        }
-        guard hasContent, !takeActive else { return }
+        guard hasContent, !takeActive, !isSending else { return }
         Haptics.tap()
-        notes.addNote(project, chatId: chatId, text: text, attachments: drafts)
+        notes.addNote(project, chatId: chatId, text: draft.text, attachments: draft.beginSending())
         dictation.noteSent()
     }
 
     private func loadPhotos(_ items: [PhotosPickerItem]) {
         // Reserve the chips up front so a multi-photo pick keeps its selection
         // order, however the loads below finish.
-        let ids = items.map { _ in reserve(name: "photo.jpg", mimeType: "image/jpeg") }
+        let draft = draft
+        let ids = items.map { _ in draft.reserve(name: "photo.jpg", mimeType: "image/jpeg") }
         for (item, id) in zip(items, ids) {
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
                 let image = data.flatMap { UIImage(data: $0) }
                 await MainActor.run {
-                    guard let image else { drop(id); return }
+                    guard let image else { draft.drop(id); return }
                     encodeOffMain(id, image: image)
                 }
             }
@@ -223,66 +209,33 @@ struct NotesComposer: View {
     }
 
     private func addFiles(_ urls: [URL]) {
+        let draft = draft
         for url in urls {
             let name = url.lastPathComponent
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            let id = reserve(name: name, mimeType: mime)
+            let id = draft.reserve(name: name, mimeType: mime)
             DispatchQueue.global(qos: .userInitiated).async {
                 let scoped = url.startAccessingSecurityScopedResource()
                 let data = try? Data(contentsOf: url)
                 if scoped { url.stopAccessingSecurityScopedResource() }
                 DispatchQueue.main.async {
-                    guard let data else { drop(id); return }
-                    guard data.count <= NoteAttachmentStore.byteLimit else { refuse(id); return }
-                    fill(id, data: data, thumbnail: nil)
+                    guard let data else { draft.drop(id); return }
+                    draft.fill(id, data: data, thumbnail: nil)
                 }
             }
         }
     }
 
     private func encodeOffMain(_ id: UUID, image: UIImage) {
+        let draft = draft
         DispatchQueue.global(qos: .userInitiated).async {
             let encoded = encodeNoteImage(image)
             DispatchQueue.main.async {
-                guard let encoded else { drop(id); return }
-                guard encoded.data.count <= NoteAttachmentStore.byteLimit else { refuse(id); return }
-                fill(id, data: encoded.data, thumbnail: encoded.thumbnail)
+                guard let encoded else { draft.drop(id); return }
+                draft.fill(id, data: encoded.data, thumbnail: encoded.thumbnail)
             }
         }
     }
-
-    // MARK: chip bookkeeping
-
-    private func reserve(name: String, mimeType: String) -> UUID {
-        let item = PendingNoteAttachment(name: name, mimeType: mimeType)
-        pending.append(item)
-        return item.id
-    }
-
-    private func fill(_ id: UUID, data: Data, thumbnail: UIImage?) {
-        guard let index = pending.firstIndex(where: { $0.id == id }) else { return }
-        pending[index].data = data
-        pending[index].thumbnail = thumbnail
-    }
-
-    private func drop(_ id: UUID) {
-        pending.removeAll { $0.id == id }
-    }
-
-    private func refuse(_ id: UUID) {
-        drop(id)
-        Haptics.error()
-        toast = ComposerToast(text: "That file is too large to send from your phone. Add it from your Mac instead.")
-    }
-}
-
-/// A file queued for the next note. Bytes stay in memory until the note is sent.
-private struct PendingNoteAttachment: Identifiable {
-    let id = UUID()
-    let name: String
-    let mimeType: String
-    var data: Data?
-    var thumbnail: UIImage?
 }
 
 private struct NotePendingChip: View {

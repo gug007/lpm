@@ -1,5 +1,5 @@
 import { toast } from "../notifications/toast";
-import { saveDraft } from "../store/messageHistory";
+import { saveDraft, type SavedDraftRow } from "../store/messageHistory";
 import { removePrompt, useSendLater, type ScheduledPrompt } from "../store/sendLater";
 import { promptPreview } from "./preview";
 
@@ -14,23 +14,24 @@ export function enableCloseout(): () => void {
   };
 }
 
-function saveAsDraft(item: ScheduledPrompt): Promise<string> {
+function saveAsDraft(item: ScheduledPrompt): Promise<SavedDraftRow> {
   return saveDraft({
     text: item.text,
     projectName: item.projectName,
     terminalId: item.historyKey,
     terminalLabel: item.terminalLabel,
     images: item.images,
+    draftId: item.draftId,
   });
 }
 
 // File a waiting prompt with the user's drafts, text and images intact, and
 // take it off the schedule. The draft is written first, so a failure keeps it
-// scheduled rather than losing it. Resolves with the draft's id.
-export async function keepAsDraft(item: ScheduledPrompt): Promise<string> {
-  const draftId = await saveAsDraft(item);
+// scheduled rather than losing it.
+export async function keepAsDraft(item: ScheduledPrompt): Promise<SavedDraftRow> {
+  const saved = await saveAsDraft(item);
   await removePrompt(item.id);
-  return draftId;
+  return saved;
 }
 
 async function keepAllAsDrafts(items: ScheduledPrompt[], title: string) {

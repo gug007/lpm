@@ -1,24 +1,17 @@
 // A command printed in a terminal — an agent's "run `npm install`" — run in its
 // project's folder from the terminal's Run button. It streams like a quick
 // action ("action-output", then "action-done") so the same result card shows
-// it. Each run keeps its pid under its run id so the card can stop it: a dev
-// server started this way would otherwise run on with nothing showing it.
+// it, and stop it (runcancel.rs).
 use crate::actions::{self, ActionDone, ActionOutput, ActionPlan};
 use crate::agent_env::AgentEnv;
 use crate::config;
 use crate::rt::AppHandle;
 use crate::testreport::Reader;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::process::Stdio;
-use std::sync::{Mutex, OnceLock};
 use tauri::Emitter;
 
 pub const STOPPED_ERR: &str = "stopped";
-
-fn running() -> &'static Mutex<HashMap<String, i32>> {
-    static RUNS: OnceLock<Mutex<HashMap<String, i32>>> = OnceLock::new();
-    RUNS.get_or_init(|| Mutex::new(HashMap::new()))
-}
 
 fn command_plan(
     project_name: &str,
@@ -75,10 +68,7 @@ pub fn run_command(
     #[cfg(unix)]
     crate::osproc::detach(&mut command);
     let (mut child, stdout) = actions::spawn_merged(command)?;
-    running()
-        .lock()
-        .unwrap()
-        .insert(run_id.clone(), child.id() as i32);
+    crate::runcancel::track(&run_id, child.id() as i32);
 
     let no_terminal = plan.shell_has_no_terminal();
     std::thread::spawn(move || {
@@ -95,7 +85,7 @@ pub fn run_command(
             );
         }
         let status = child.wait().ok();
-        let stopped = running().lock().unwrap().remove(&run_id).is_none();
+        let stopped = crate::runcancel::was_stopped(&run_id);
         let success = !stopped && status.map(|s| s.success()).unwrap_or(false);
         let error = if stopped {
             STOPPED_ERR.to_string()
@@ -117,30 +107,11 @@ pub fn run_command(
     Ok(())
 }
 
-/// `project_name` routes the call to the computer the run is on.
+/// Stops a run from its card: a command's, or a quick action's. `project_name`
+/// routes the call to the computer the run is on.
 #[tauri::command]
 pub fn stop_command(project_name: String, run_id: String) -> Result<(), String> {
     let _ = project_name;
-    match running().lock().unwrap().remove(&run_id) {
-        Some(pid) if pid > 0 => crate::runcancel::end(pid),
-        _ => {}
-    }
+    crate::runcancel::stop(&run_id);
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stopping_an_unknown_run_is_a_no_op() {
-        assert!(stop_command(String::new(), "missing".into()).is_ok());
-    }
-
-    #[test]
-    fn a_stopped_run_leaves_the_registry() {
-        running().lock().unwrap().insert("r1".into(), 0);
-        stop_command(String::new(), "r1".into()).unwrap();
-        assert!(!running().lock().unwrap().contains_key("r1"));
-    }
 }

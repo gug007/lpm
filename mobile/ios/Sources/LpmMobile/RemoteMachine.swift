@@ -24,20 +24,29 @@ struct RemoteMachine: Identifiable {
     let projects: [Project]?
     /// The Mac can carry this phone to it, so it opens without being added here.
     let relay: Bool
+    /// Why it isn't answering, or only slowly. Nil while it's fine, and from a Mac
+    /// that predates saying.
+    let trouble: MachineTrouble?
 
     var id: String { slug }
     var isLinuxHost: Bool { platform == "linux" }
     var isConnected: Bool { state != .offline }
+    /// Whether the projects list has it. One that isn't connected needs its reason:
+    /// a Mac that doesn't send one leaves it out.
+    var isListed: Bool { isConnected || trouble != nil }
+
+    static func savedSlug(_ localId: UUID) -> String { "saved:" + localId.uuidString }
 
     /// A machine saved on this phone, listed beside the live Mac's own.
     init(record: MacRecord, projects: [Project]?, connected: Bool) {
-        slug = "saved:" + record.localId.uuidString
+        slug = Self.savedSlug(record.localId)
         name = record.displayName
         platform = record.platform
         serverId = record.serverId
         state = connected ? .ready : .offline
         self.projects = projects
         relay = false
+        trouble = nil
     }
 
     init(_ o: [String: Any]) {
@@ -48,6 +57,7 @@ struct RemoteMachine: Identifiable {
         state = State(rawValue: o["state"] as? String ?? "") ?? .offline
         projects = (o["projects"] as? [[String: Any]])?.map(Project.init)
         relay = o["relay"] as? Bool ?? false
+        trouble = MachineTrouble(o["trouble"] as? [String: Any])
     }
 }
 

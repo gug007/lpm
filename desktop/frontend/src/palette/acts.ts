@@ -3,6 +3,7 @@ import { showBoard } from "../boardChat";
 import { checkForUpdates } from "../checkForUpdates";
 import { pullBranch } from "../gitPull";
 import { pullAndPush, pushBranch } from "../gitPushErrors";
+import { openLessonsView } from "../components/lessons/lessonLinks";
 import { revealSettingsRow } from "../components/settings/revealSettingsRow";
 import { revealTerminal } from "../revealTerminal";
 import { showService } from "../showService";
@@ -92,7 +93,7 @@ export const settingActs: SettingActs = {
     app().openSettingsTab(tab);
     revealSettingsRow(id);
   },
-  view: (view: View) => app().navigateSettings(view),
+  view: (view: View) => app().setView(view),
 };
 
 export const commandActs: CommandActs = {
@@ -102,6 +103,7 @@ export const commandActs: CommandActs = {
   usage: () => app().setUsageOpen(true),
   addProject: () => app().addProject(),
   connectPhone: () => app().connectPhone(),
+  lessons: openLessonsView,
   feedback: () => app().setSupportOpen(true),
   toggleSidebar: () => app().setSidebarCollapsed((v) => !v),
   board: () => showBoard(),

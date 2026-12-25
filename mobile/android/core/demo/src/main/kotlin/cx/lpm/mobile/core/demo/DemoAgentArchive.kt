@@ -69,6 +69,7 @@ internal fun weeklyLimitStop(nowS: Long): Dict = mapOf(
     "accountLabel" to "Main login",
     "window" to "weekly",
     "resetsAt" to nowS + 62 * 3600,
+    "continueAt" to (nowS + 62 * 3600) * 1000 + 30_000,
     "offer" to mapOf(
         "account" to "work",
         "label" to "Work",

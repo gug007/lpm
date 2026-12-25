@@ -348,7 +348,7 @@ extension DemoServer {
                 return
             }
             self.world.projects.append(DemoWorld.Project(
-                name: name, label: name, running: false, isRemote: true,
+                name: name, label: name, running: false, isRemote: true, sshHost: host,
                 services: [DemoWorld.Svc(name: "shell", cmd: "ssh \(user)@\(host)",
                                          port: 0, running: false)]))
             self.world.sidebarOrder.append(name)
@@ -484,14 +484,15 @@ extension DemoServer {
             let cmd = self.substitute(action["cmd"] as? String ?? actionName, values)
             let label = (action["label"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? actionName
             let id = "demo-\(project)-run-\(Int(Date().timeIntervalSince1970 * 1000))"
-            if let agent = self.demoActionAgentTerminal(action, prompt: o["prompt"] as? String ?? "",
+            if var agent = self.demoActionAgentTerminal(action, prompt: o["prompt"] as? String ?? "",
                                                         label: label, id: id, project: project) {
+                agent.action = actionName
                 self.world.terminals[project, default: []].append(agent)
                 self.push(["t": "runAction", "ok": true])
                 return
             }
             self.world.terminals[project, default: []].append(
-                DemoWorld.Terminal(id: id, label: label, project: project,
+                DemoWorld.Terminal(id: id, label: label, project: project, action: actionName,
                                    buffer: self.shellPrompt(project) + cmd + "\r\n"))
             self.push(["t": "runAction", "ok": true])
             self.demoRunActionCommand(id, cmd, project: project)

@@ -103,6 +103,31 @@ internal fun DemoServer.seedMemoryFixtures() {
                     )
                 )
             )
+        ),
+        memoryDoc(
+            name = "product-search",
+            title = "Product search",
+            goal = "Let shoppers find a product by name, brand or SKU from the header.",
+            state = "The header field asks the gateway as you type and shows the first eight " +
+                "products. Typo tolerance is still off.",
+            entries = listOf(
+                MemoryEntry(
+                    10_300,
+                    "claude",
+                    listOf(
+                        "- Done: Header search field with keyboard navigation through the results",
+                        "- Decided: Debounce to 150 ms — shorter flooded the gateway, longer felt slow"
+                    )
+                ),
+                MemoryEntry(
+                    8_900,
+                    "codex",
+                    listOf(
+                        "- Done: Matching on SKU landed in the gateway",
+                        "- Next: Turn on typo tolerance and measure it against last month's empty searches"
+                    )
+                )
+            )
         )
     )
     world.memoryDocs["api-gateway"] = mutableListOf(

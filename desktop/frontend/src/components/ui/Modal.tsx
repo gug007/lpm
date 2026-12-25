@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { useEventListener } from "../../hooks/useEventListener";
 import { isImeComposing } from "../../imeComposing";
+import { useHeldTop } from "../../hooks/useHeldTop";
 import { useModalDrag } from "../../hooks/useModalDrag";
 import { useOverlay } from "../../store/overlay";
 import { coveredByLayer } from "./layers";
@@ -30,6 +31,10 @@ interface ModalProps {
   // When true the content can be dragged to reposition it by pressing anywhere
   // inside an element marked [data-modal-drag-handle] (e.g. its header).
   draggable?: boolean;
+  // When true the top edge stays where it is once the user works in the dialog,
+  // which then grows downward only. Its max height should stop at
+  // `var(--modal-room)`, the space left under that edge (useHeldTop).
+  holdTop?: boolean;
   // When false the dialog leaves focus where it is — for read-only HUDs with
   // nothing focusable inside, which would otherwise blur whatever is behind.
   autoFocus?: boolean;
@@ -53,6 +58,7 @@ export function Modal({
   closeOnEscape = true,
   backdrop = true,
   draggable = false,
+  holdTop = false,
   autoFocus = true,
   passive = false,
   ref,
@@ -135,6 +141,7 @@ export function Modal({
   // Gate on `open` too: the content element is created/destroyed with it, so the
   // drag hook re-measures and re-observes the fresh node each time it reopens.
   const drag = useModalDrag(contentRef, draggable && open);
+  const held = useHeldTop(contentRef, holdTop && open && !passive, drag);
 
   // Re-center each time the modal opens, so a position from a previous open
   // doesn't linger.
@@ -199,7 +206,9 @@ export function Modal({
             : undefined
         }
         onPointerDown={draggable ? drag.onPointerDown : undefined}
-        style={dragStyle}
+        onPointerDownCapture={holdTop ? held.hold : undefined}
+        onKeyDownCapture={holdTop ? held.hold : undefined}
+        style={held.style ? { ...held.style, ...dragStyle } : dragStyle}
         className={`relative outline-none ${dimmed ? "" : "pointer-events-auto"} ${contentClassName}`}
       >
         {children}

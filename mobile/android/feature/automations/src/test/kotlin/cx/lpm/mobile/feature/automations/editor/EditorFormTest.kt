@@ -11,12 +11,15 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -100,6 +103,58 @@ class EditorFormTest {
     }
 
     @Test
+    fun anActionAsksForItsProjectThenOffersThatProjectsActions() {
+        state = state.copy(draft = JobEditorDraft(runMode = RunMode.Action))
+        show()
+        compose.onNodeWithText(
+            "An action belongs to one project. Pick the project, then the action."
+        ).performScrollTo().assertExists()
+        compose.onNodeWithText("Choose a project").performScrollTo().performClick()
+        compose.onAllNodesWithText("blog").onLast().performClick()
+        assertEquals(listOf("blog"), state.draft.targets)
+
+        state = state.copy(
+            draft = state.draft.copy(action = "deploy"),
+            action = ActionField(
+                project = "blog",
+                choices = listOf(EditorChoice("lint", "Lint")),
+                missing = "deploy"
+            )
+        )
+        compose.onNodeWithText("blog doesn't have the action “deploy”. Pick another action.")
+            .performScrollTo().assertExists()
+        compose.onNodeWithText("Select an action").performScrollTo().performClick()
+        compose.onNodeWithText("Lint").performClick()
+        assertEquals("lint", state.draft.action)
+    }
+
+    @Test
+    fun aReadOnlyRunItsAgentWouldIgnoreIsPutRightInOneTap() {
+        state = state.copy(
+            draft = JobEditorDraft(readOnly = true),
+            defaultAgent = "opencode",
+            ignoresReadOnly = "opencode"
+        )
+        show()
+        compose.onNodeWithText("Default · OpenCode").assertExists()
+        compose.onNodeWithText(
+            "OpenCode always runs with full access, so it can't run read only."
+        ).assertExists()
+        compose.onNodeWithText("Use Full access").performScrollTo().performClick()
+        assertFalse(state.draft.readOnly)
+    }
+
+    @Test
+    fun aLongProjectListCanBeSearched() {
+        state = state.copy(projects = (1..9).map { EditorChoice("p$it", "Project $it") })
+        show()
+        compose.onNodeWithText("Find a project").performTextInput("project 7")
+        compose.onNodeWithText("Project 1").assertDoesNotExist()
+        compose.onNode(hasText("Project 7") and hasClickAction()).performClick()
+        assertEquals(listOf("p7"), state.draft.targets)
+    }
+
+    @Test
     fun anActionHasNoCheckAfterwards() {
         state = state.copy(
             draft = JobEditorDraft(
@@ -107,7 +162,10 @@ class EditorFormTest {
                 action = "test",
                 targets = listOf("storefront")
             ),
-            actions = listOf(EditorChoice("test", "test"))
+            action = ActionField(
+                project = "storefront",
+                choices = listOf(EditorChoice("test", "test"))
+            )
         )
         show()
         compose.onNodeWithText("Only when there's work (optional)").performScrollTo().assertExists()

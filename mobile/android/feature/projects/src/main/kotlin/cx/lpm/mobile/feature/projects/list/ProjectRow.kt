@@ -45,6 +45,7 @@ import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.about.ProjectLinkIcons
 import cx.lpm.mobile.feature.projects.detail.crashSummaryText
 import cx.lpm.mobile.feature.projects.detail.restartingSummaryText
+import cx.lpm.mobile.feature.projects.sync.UnfinishedSyncLine
 
 /**
  * A project in the list: its running dot (a spinner while a Start/Stop is out, red
@@ -120,6 +121,7 @@ fun ProjectRow(
                 ProjectLinkIcons(project.about, onOpenLinks)
             }
             project.workStatus?.let { WorkStatusLine(it) }
+            project.unfinishedSync?.let { UnfinishedSyncLine(it) }
             queued.forEach { action ->
                 QueuedActionLine(
                     action = action,

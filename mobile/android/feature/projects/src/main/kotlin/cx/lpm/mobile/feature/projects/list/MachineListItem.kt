@@ -16,13 +16,17 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
-/** What a machine's section does: open or shut it, switch to it, open its projects. */
+/**
+ * What a machine's section does: open or shut it, switch to it, open its projects, take
+ * the step that may bring it back.
+ */
 @Immutable
 class MachineActions(
     val toggle: (slug: String, expandedNow: Boolean) -> Unit = { _, _ -> },
     val switchTo: (slug: String) -> Unit = {},
     val open: (slug: String, project: String) -> Unit = { _, _ -> },
-    val openTerminal: (slug: String, project: String, terminal: String) -> Unit = { _, _, _ -> }
+    val openTerminal: (slug: String, project: String, terminal: String) -> Unit = { _, _, _ -> },
+    val step: (slug: String) -> Unit = {}
 )
 
 /** A machine's header over its card, with "Switch to …" on a long press when it opens. */
@@ -38,6 +42,7 @@ fun MachineListItem(
             entry = entry,
             onToggle = { actions.toggle(entry.slug, entry.expanded) },
             onOpen = { actions.switchTo(entry.slug) },
+            onStep = { actions.step(entry.slug) },
             onLongPress = if (entry.canOpen) ({ menuOpen = true }) else null
         )
         ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

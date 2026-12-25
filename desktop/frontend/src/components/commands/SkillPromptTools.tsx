@@ -3,6 +3,7 @@ import { composerValueToText } from "../../composerValue";
 import { rewriteWithAction } from "../../composerVariants";
 import { useAIPicker } from "../../hooks/useAIPicker";
 import type { AIGeneration } from "../../hooks/useAIGeneration";
+import { useFieldToast } from "../../hooks/useFieldToast";
 import { useAppStore } from "../../store/app";
 import { useEnabledComposerActions, type ComposerAction } from "../../store/composerActions";
 import { ComposerActionsButton } from "../ComposerActionsButton";
@@ -46,7 +47,8 @@ export function SkillPromptTools({
   // Opening another skill mid-rewrite drops the rewrite instead of landing it there.
   useEffect(() => gen.cancel, [gen.cancel]);
 
-  const runAction = async (action: ComposerAction, count: number) => {
+  const failedToast = useFieldToast();
+  const runAction = async (action: ComposerAction, count: number, account?: string) => {
     if (gen.generating || !root || !value.trim()) return;
     await rewriteWithAction({
       gen,
@@ -56,10 +58,15 @@ export function SkillPromptTools({
       action,
       value,
       count,
+      account,
+      again: (a) => void runActionRef.current(action, count, a),
+      toastId: failedToast,
       onText: onReplace,
       onVariants: (list) => setVariants({ label: action.label, list }),
     });
   };
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
 
   return (
     <div ref={rowRef} className="flex shrink-0 items-center gap-0.5 px-1.5 pb-1.5">

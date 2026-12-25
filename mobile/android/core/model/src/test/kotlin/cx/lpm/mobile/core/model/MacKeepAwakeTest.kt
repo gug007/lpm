@@ -137,14 +137,39 @@ class MacKeepAwakeTest {
     }
 
     @Test
-    fun powerNoteExplainsWhyItIsNotHeld() {
-        val always = base.copy(mode = MacKeepAwake.Mode.Always)
+    fun pausedSaysWhyAndWhatItLeavesAtRisk() {
+        val always = base.copy(mode = MacKeepAwake.Mode.Always, active = true)
+        val low = always.copy(power = MacKeepAwake.Power.Low)
+        val battery = always.copy(power = MacKeepAwake.Power.Battery)
+        val failed = always.copy(power = MacKeepAwake.Power.Failed)
+        assertEquals("Battery at 20% or less, so Studio can sleep.", low.pausedNote("Studio"))
         assertEquals(
-            "Battery at 20% or less, so Studio can sleep.",
-            always.copy(power = MacKeepAwake.Power.Low).powerNote("Studio")
+            "On battery, so Studio can sleep while 2 agents are working.",
+            battery.copy(mode = MacKeepAwake.Mode.Agents, agents = 2).pausedNote("Studio")
         )
-        assertNull(always.copy(power = MacKeepAwake.Power.Awake).powerNote("Studio"))
-        assertNull(base.copy(power = MacKeepAwake.Power.Battery).powerNote("Studio"))
+        assertEquals(
+            "On battery, so Studio can sleep while 1 agent is working.",
+            battery.copy(agents = 1).pausedNote("Studio")
+        )
+        assertEquals(
+            "Couldn't keep Studio awake. Turn it off and on to try again.",
+            failed.copy(agents = 2).pausedNote("Studio")
+        )
+        assertEquals(
+            "Turn on “On battery too” on the PC to keep it awake.",
+            battery.batteryHint("PC")
+        )
+        assertNull(low.batteryHint("Mac"))
+        assertEquals("Paused", battery.badge(null))
+        assertFalse(battery.isOn)
+    }
+
+    @Test
+    fun nothingIsPausedWhileItHoldsOrIsOff() {
+        val always = base.copy(mode = MacKeepAwake.Mode.Always)
+        assertNull(always.copy(power = MacKeepAwake.Power.Awake).pausedNote("Studio"))
+        assertNull(base.copy(power = MacKeepAwake.Power.Battery).pausedNote("Studio"))
+        assertNull(base.copy(power = MacKeepAwake.Power.Battery).badge(null))
         assertFalse(always.isOn)
         assertTrue(always.copy(active = true).isOn)
     }

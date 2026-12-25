@@ -32,6 +32,18 @@ class ComposerMicSeatTest {
     }
 
     @Test
+    fun `Stop fills Send's seat, and sits beside it once something is typed`() {
+        assertTrue(state().stopInSendSeat(enabled = true))
+        assertFalse(state().stopBesideSend(enabled = true))
+        val typed = state(text = "no, the other file")
+        assertFalse(typed.stopInSendSeat(enabled = true))
+        assertTrue(typed.stopBesideSend(enabled = true))
+        val waiting = state(attachments = listOf(attachment(Attachment.Status.Uploading)))
+        assertTrue(waiting.stopBesideSend(enabled = true))
+        assertFalse(typed.stopBesideSend(enabled = false))
+    }
+
+    @Test
     fun `text moves the mic beside Send`() {
         val s = state(text = "hello")
         assertFalse(s.micInSendSeat(enabled = true))

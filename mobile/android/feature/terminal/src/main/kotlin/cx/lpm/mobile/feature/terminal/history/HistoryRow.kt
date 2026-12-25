@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +52,8 @@ internal class HistoryRowActions(
 
 /**
  * A message: up to three lines of it over its draft badge, project (left out while the
- * sheet shows one project's), star and age, with an arrow that sends it at once.
+ * sheet shows one project's), star and age, with an arrow that sends it at once. While
+ * searching, the words found are marked, and shown even when they come further down.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -59,6 +61,7 @@ internal fun HistoryRow(
     item: HistoryItem,
     actions: HistoryRowActions,
     modifier: Modifier = Modifier,
+    search: String = "",
     showProject: Boolean = true,
     project: String = item.project
 ) {
@@ -74,7 +77,7 @@ internal fun HistoryRow(
                 .listSeparator(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryRowText(item, project.takeIf { showProject }, Modifier.weight(1f))
+            HistoryRowText(item, search, project.takeIf { showProject }, Modifier.weight(1f))
             SendNowButton(
                 onClick = { actions.onSendNow(item) },
                 modifier = Modifier.padding(start = 10.dp, end = 8.dp)
@@ -85,14 +88,27 @@ internal fun HistoryRow(
 }
 
 @Composable
-private fun HistoryRowText(item: HistoryItem, project: String?, modifier: Modifier = Modifier) {
+private fun HistoryRowText(
+    item: HistoryItem,
+    search: String,
+    project: String?,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
+    val empty = stringResource(R.string.history_empty_text)
+    val words = remember(item.text, search, colors.yellow, empty) {
+        when {
+            item.text.isEmpty() -> AnnotatedString(empty)
+            search.isEmpty() -> AnnotatedString(item.text)
+            else -> HistoryExcerpt.of(item.text, search).marked(colors.yellow)
+        }
+    }
     Column(
         modifier = modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(
-            text = item.text.ifEmpty { stringResource(R.string.history_empty_text) },
+            text = words,
             fontSize = 15.sp,
             color = colors.label,
             maxLines = 3

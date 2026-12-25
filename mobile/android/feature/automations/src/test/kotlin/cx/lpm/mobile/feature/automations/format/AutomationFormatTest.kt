@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.automations.format
 
+import cx.lpm.mobile.core.model.AutomationRunHere
 import cx.lpm.mobile.feature.automations.entry
 import cx.lpm.mobile.feature.automations.job
 import java.time.Instant
@@ -332,16 +333,16 @@ class AutomationFormatTest {
 
     @Test
     fun `a live run says what it is doing before it says where`() {
-        val busy = job().copy(running = true)
-        assertEquals("", automationRunPlaceText(busy))
-        assertEquals("Checking for work…", automationRunPlaceText(busy.copy(runningStep = "check")))
+        val busy = AutomationRunHere(running = true)
+        assertNull(automationRunPlaceText(busy))
+        assertEquals("Checking for work…", automationRunPlaceText(busy.copy(step = "check")))
         assertEquals(
             "Copying the project…",
-            automationRunPlaceText(busy.copy(runningStep = "copy"))
+            automationRunPlaceText(busy.copy(step = "copy"))
         )
         assertEquals(
             "Working in UAI-5401",
-            automationRunPlaceText(busy.copy(runningInName = "UAI-5401"))
+            automationRunPlaceText(busy.copy(inName = "UAI-5401"))
         )
     }
 

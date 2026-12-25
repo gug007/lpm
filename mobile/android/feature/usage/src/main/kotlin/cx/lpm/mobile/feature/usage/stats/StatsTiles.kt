@@ -29,13 +29,17 @@ import cx.lpm.mobile.feature.usage.ui.groupedCard
 
 /** The four summary tiles: total (with its cost), input, output and sessions. */
 @Composable
-internal fun StatsSummaryTiles(stats: AgentStats, days: Int, modifier: Modifier = Modifier) {
+internal fun StatsSummaryTiles(
+    stats: AgentStats,
+    days: Int,
+    modelCount: Int,
+    modifier: Modifier = Modifier
+) {
     val totals = stats.totals
     val peak = mostActiveDay(stats.daily)
     val cache = cacheShare(totals)
     val reasoning = reasoningShare(totals)
     val cost = estimateTotalCost(stats.models)
-    val modelCount = distinctModelCount(stats.models)
     val projectCount = stats.projects.size
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TileSpacing)) {
         TileRow(
@@ -43,14 +47,9 @@ internal fun StatsSummaryTiles(stats: AgentStats, days: Int, modifier: Modifier 
                 StatTile(
                     label = stringResource(R.string.stats_total_tokens),
                     value = formatTokenCount(totals.totalTokens),
-                    aside = if (cost >
-                        0
-                    ) {
-                        stringResource(R.string.stats_cost, formatUsd(cost))
-                    } else {
-                        null
-                    },
                     caption = when {
+                        cost > 0 -> stringResource(R.string.stats_cost, formatUsd(cost))
+
                         days == 1 -> stringResource(R.string.stats_so_far_today)
 
                         peak != null -> stringResource(
@@ -125,7 +124,6 @@ private fun StatTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    aside: String? = null,
     caption: String? = null,
     accessory: @Composable () -> Unit = {}
 ) {
@@ -144,32 +142,15 @@ private fun StatTile(
             color = colors.secondaryLabel,
             maxLines = 1
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ScalingText(
-                value,
-                style = type.title2.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = colors.label,
-                minScale = 0.7f,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .alignByBaseline()
-            )
-            if (aside != null) {
-                Text(
-                    aside,
-                    style = type.subheadline.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline()
-                )
-            }
-        }
+        ScalingText(
+            value,
+            style = type.title2.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = colors.label,
+            minScale = 0.7f
+        )
         accessory()
         if (caption != null) {
             ScalingText(caption, type.caption1, colors.secondaryLabel, minScale = 0.8f)

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { BellOff, CalendarClock, Sun } from "lucide-react";
-import { useNow } from "../hooks/useNow";
+import { useTimePicker } from "../hooks/useTimePicker";
+import { useTypedTime } from "../hooks/useTypedTime";
 import {
   LEVEL_LABEL,
   isMuted,
@@ -42,23 +43,12 @@ const chip = (on: boolean) => `${CHOICE_CHIP} tabular-nums ${on ? CHOICE_CHIP_ON
 // "90m" or "fri 10am"), the line from now to tomorrow morning to drag along or
 // click a flag on, one-click lengths under it, and any day further out.
 export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) {
-  const now = useNow(true, 30_000);
-  const scale = useMemo(() => buildScale(now), [now]);
-  const earliest = now + MIN_DELAY;
   const policy = projectPolicy(useSettingsStore.getState().projectNotify, request.name, request.original);
-  const [value, setValue] = useState(() =>
+  const picker = useTimePicker(() =>
     isMuted(policy, Date.now()) ? policy.mutedUntil! : snapTime(buildScale(Date.now()), Date.now() + HOUR),
   );
-  // The earliest moment when the time was picked: one that was far enough ahead
-  // then ("5m") stays good while the dialog is open.
-  const [floor, setFloor] = useState(earliest);
-  const [preview, setPreview] = useState<number | null>(null);
-  const [panel, setPanel] = useState<"line" | "date">(() => (value > buildScale(Date.now()).end ? "date" : "line"));
-  const rootRef = useRef<HTMLDivElement>(null);
-  const shown = preview ?? value;
-  const ready = value >= floor && value > now;
+  const { now, scale, earliest, value, floor, panel, setPanel, focusLine, settle } = picker;
 
-  const focusLine = () => rootRef.current?.querySelector<HTMLElement>("[role=slider]")?.focus();
   useEffect(() => {
     if (panel === "line") requestAnimationFrame(focusLine);
   }, [panel]);
@@ -78,14 +68,29 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
   const monday = mondayMorning(now);
   const lengths = DURATIONS.map((ms) => ({ ms, at: now + ms, on: Math.abs(value - (now + ms)) < MINUTE }));
 
+  const typed = useTypedTime(null, ({ at }) => {
+    settle(at);
+    if (at > scale.end) setPanel("date");
+  });
+  const due = typed.seen ?? value;
+  const ready = picker.isReady(typed);
+
+  // A time picked on the line, the calendar or a chip, in place of any words typed.
   const choose = (at: number) => {
-    setValue(at);
-    setFloor(earliest);
+    typed.close();
+    settle(at);
   };
 
   const move = (at: number) => {
     choose(at);
     if (at > scale.end) setPanel("date");
+  };
+
+  const commit = () => {
+    const words = typed.take();
+    if (words === false) return picker.focusField();
+    if (words) settle(words.at);
+    if (!words || words.at >= earliest) mute(words?.at ?? value);
   };
 
   return (
@@ -95,7 +100,7 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
       zIndexClassName="z-[60]"
       contentClassName="w-[480px] max-w-[calc(100vw-32px)] rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-2xl"
     >
-      <div ref={rootRef} role="dialog" aria-label={`Mute ${request.label}`} className="flex flex-col gap-3">
+      <div ref={picker.rootRef} role="dialog" aria-label={`Mute ${request.label}`} className="flex flex-col gap-3">
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
             <BellOff size={15} strokeWidth={1.75} />
@@ -113,11 +118,10 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
           <div className="flex min-w-0 items-baseline gap-2">
             <span className="text-[12px] text-[var(--text-muted)]">Until</span>
             <SendLaterReadback
-              at={shown}
+              at={picker.shown}
               now={now}
-              limitAt={null}
+              typed={typed}
               onDone={focusLine}
-              onTyped={(at) => move(at)}
             />
           </div>
           <span className="shrink-0 pt-1 text-right text-[10.5px] leading-snug text-[var(--text-muted)]">
@@ -132,9 +136,9 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
             lastUsedAt={null}
             flags={flags}
             onChange={choose}
-            onPreview={setPreview}
+            onPreview={picker.setPreview}
             onPickFlag={(flag) => mute(flag.t)}
-            onCommit={() => mute(value)}
+            onCommit={commit}
             label="Mute until"
           />
         ) : (
@@ -143,9 +147,9 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
             onChange={choose}
             onBack={() => {
               setPanel("line");
-              if (value > scale.end) choose(snapTime(scale, scale.end));
+              if (value > scale.end) settle(snapTime(scale, scale.end));
             }}
-            onCommit={() => mute(value)}
+            onCommit={commit}
           />
         )}
 
@@ -197,12 +201,16 @@ export function MuteProjectDialog({ request, onClose }: MuteProjectDialogProps) 
           </button>
           <button
             type="button"
-            onClick={() => mute(value)}
-            disabled={!ready}
+            onClick={commit}
+            disabled={typed.unreadable || !ready}
             className={COMMIT_BUTTON}
           >
-            {ready ? `Mute until ${whenInSentence(value, now)}` : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
-            {ready && <span className="text-[11px] opacity-70">{enterHint()}</span>}
+            {typed.unreadable
+              ? "Fix the time first"
+              : ready
+                ? `Mute until ${whenInSentence(due, now)}`
+                : `Pick a time at least ${MIN_DELAY / MINUTE} min ahead`}
+            {ready && !typed.unreadable && <span className="text-[11px] opacity-70">{enterHint()}</span>}
           </button>
         </div>
       </div>

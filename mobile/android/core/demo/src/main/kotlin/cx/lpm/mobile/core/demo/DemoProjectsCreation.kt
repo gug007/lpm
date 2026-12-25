@@ -44,6 +44,7 @@ internal fun DemoServer.registerCreationHandlers() {
                 label = name,
                 running = false,
                 isRemote = true,
+                sshHost = host,
                 services = listOf(
                     DemoWorld.Svc(
                         name = "shell",

@@ -3,25 +3,43 @@ package cx.lpm.mobile.feature.automations.detail
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.data.automations.automationKey
+import cx.lpm.mobile.core.data.projects.ProjectsState
+import cx.lpm.mobile.core.model.AUTOMATION_SKIPPED_FOR_COPY
 import cx.lpm.mobile.core.model.AUTOMATION_WAITING_LABEL
+import cx.lpm.mobile.core.model.AutomationCopyHold
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.AutomationRunHere
+import cx.lpm.mobile.core.model.copyHold
+import cx.lpm.mobile.core.model.lastRunWasTurnedAway
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.feature.automations.format.AutomationClock
+import cx.lpm.mobile.feature.automations.format.AutomationHostClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
+import cx.lpm.mobile.feature.automations.format.AutomationNextRun
+import cx.lpm.mobile.feature.automations.format.AutomationStopChoice
 import cx.lpm.mobile.feature.automations.format.AutomationThread
+import cx.lpm.mobile.feature.automations.format.AutomationTimes
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.format.automationAgentText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
 import cx.lpm.mobile.feature.automations.format.automationEntryTone
 import cx.lpm.mobile.feature.automations.format.automationFirstLine
+import cx.lpm.mobile.feature.automations.format.automationHoldLabel
+import cx.lpm.mobile.feature.automations.format.automationHoldSince
+import cx.lpm.mobile.feature.automations.format.automationHoldText
+import cx.lpm.mobile.feature.automations.format.automationLastRunLabel
+import cx.lpm.mobile.feature.automations.format.automationLastRunTone
 import cx.lpm.mobile.feature.automations.format.automationMatching
+import cx.lpm.mobile.feature.automations.format.automationOnHold
 import cx.lpm.mobile.feature.automations.format.automationPillText
 import cx.lpm.mobile.feature.automations.format.automationPillTone
-import cx.lpm.mobile.feature.automations.format.automationResultLabel
-import cx.lpm.mobile.feature.automations.format.automationResultTone
 import cx.lpm.mobile.feature.automations.format.automationRunPlaceText
 import cx.lpm.mobile.feature.automations.format.automationScheduleText
 import cx.lpm.mobile.feature.automations.format.automationScopeText
+import cx.lpm.mobile.feature.automations.format.automationStopChoice
+import cx.lpm.mobile.feature.automations.format.automationStoppingNote
+import cx.lpm.mobile.feature.automations.format.automationThreadAnswered
 import cx.lpm.mobile.feature.automations.format.automationThreads
 import cx.lpm.mobile.feature.automations.format.automationUsdText
 import cx.lpm.mobile.feature.automations.ui.automationAskWhen
@@ -45,6 +63,15 @@ data class SetupUi(
     val runsOn: String? = null
 )
 
+/** Why the next run waits for the last one's copy to go. */
+@Immutable
+data class HoldUi(
+    val since: String,
+    val text: String,
+    /** The copy while it's still in the projects list, to open and remove. */
+    val copy: String?
+)
+
 /** One run (with its replies) in the history. */
 @Immutable
 data class RunRowUi(
@@ -59,6 +86,7 @@ data class RunRowUi(
 
 @Immutable
 data class AutomationDetailUiState(
+    val project: String = "",
     val loaded: Boolean = false,
     val job: AutomationJob? = null,
     /** Run, stop or enable sent and not answered yet. */
@@ -70,12 +98,22 @@ data class AutomationDetailUiState(
     val pillTone: AutomationTone = AutomationTone.Secondary,
     val schedule: String = "",
     val nextRun: String? = null,
+    /** Whose clock the schedule's times are, once that isn't this phone's. */
+    val clockNote: String? = null,
     val lastRun: TimeRowUi? = null,
     val setup: SetupUi? = null,
-    /** The run's output so far, while it runs. */
+    /** The run going now, as this page's project sees it. */
+    val here: AutomationRunHere = AutomationRunHere(),
+    /** The run's output so far, while it runs here. */
     val live: String? = null,
-    /** What the run is doing or where it is, above its output. */
-    val livePlace: String = "",
+    /** What the run is doing or where it is, or what stopping it comes to. */
+    val liveNote: String? = null,
+    /** The conversation the run going now is a reply in, which is where it's read. */
+    val liveRoot: Long? = null,
+    val stop: AutomationStopChoice? = null,
+    val hold: HoldUi? = null,
+    /** What the job's projects are called. */
+    val labels: Map<String, String> = emptyMap(),
     val runs: List<RunRowUi> = emptyList(),
     val historyLoading: Boolean = false,
     val error: String? = null,
@@ -85,6 +123,8 @@ data class AutomationDetailUiState(
     val answering: Boolean = false,
     val askError: String? = null
 ) {
+    fun label(project: String): String = labels[project] ?: project
+
     /** Where the job waits on question [askId] — the project it's answered in. */
     fun askProject(askId: String): String =
         job?.asks?.firstOrNull { it.id == askId }?.project.orEmpty()
@@ -95,18 +135,25 @@ internal fun AutomationsState.detailState(
     jobId: String,
     clock: AutomationClock,
     scheduleOpen: Boolean,
-    setupOpen: Boolean
+    setupOpen: Boolean,
+    projects: ProjectsState = ProjectsState()
 ): AutomationDetailUiState {
     val key = automationKey(project, jobId)
     val job = automationMatching(jobs, project, jobId)
     val entries = history[key]
+    val here = job?.runHere(project) ?: AutomationRunHere()
+    val hold = job?.copyHold(project)
+    val threads = automationThreads(entries.orEmpty())
     val base = AutomationDetailUiState(
+        project = project,
         loaded = loaded,
         job = job,
         pending = key in pending,
         scheduleOpen = scheduleOpen,
         setupOpen = setupOpen,
-        runs = automationThreads(entries.orEmpty())
+        runs = threads
+            // The line at the top says why nothing runs, so the runs it turned away don't.
+            .filter { hold == null || it.root.result != AUTOMATION_SKIPPED_FOR_COPY }
             .sortedByDescending { it.tail.at }
             .map { it.row(previews = job?.runKind == "prompt", clock) },
         historyLoading = key in historyLoading && entries == null,
@@ -117,30 +164,61 @@ internal fun AutomationsState.detailState(
     val lastRunAt = job.lastRunAt
     return base.copy(
         scope = automationScopeText(job),
-        pill = automationPillText(job, clock),
-        pillTone = automationPillTone(job),
+        pill = automationPillText(job, clock, project, machines),
+        pillTone = automationPillTone(job, project),
         schedule = automationScheduleText(job),
-        nextRun = job.nextFireAt?.takeIf { job.valid && job.enabled }?.let(clock::clock),
+        nextRun = if (automationOnHold(job, project)) {
+            automationHoldLabel(job, project)
+        } else {
+            AutomationNextRun.of(job, machines, clock)?.onClock()
+        },
+        clockNote = AutomationHostClock.of(job.machines.map { it.id }, machines)
+            ?.note(AutomationTimes.of(job), clock),
         lastRun = lastRunAt?.let {
             val ago = clock.relative(it)
             TimeRowUi(
                 value = clock.clock(it),
-                detail = if (job.lastResult.isEmpty()) {
+                detail = if (job.lastResult.isEmpty() || job.lastRunWasTurnedAway) {
                     ago
                 } else {
-                    "${automationResultLabel(job.lastResult)} · $ago"
+                    "${automationLastRunLabel(job)} · $ago"
                 },
-                tone = automationResultTone(job.lastResult)
+                tone = if (job.lastRunWasTurnedAway) {
+                    AutomationTone.Secondary
+                } else {
+                    automationLastRunTone(job)
+                }
             )
         },
         setup = job.setup(AutomationMachines.label(job, machines)),
-        live = if (job.running) liveOutput[key]?.text.orEmpty() else null,
-        livePlace = automationRunPlaceText(job),
+        here = here,
+        live = if (here.running) liveOutput[key]?.text.orEmpty() else null,
+        liveNote = if (here.stopping) {
+            automationStoppingNote(here, job.runKind)
+        } else {
+            automationRunPlaceText(here)
+        },
+        liveRoot = automationThreadAnswered(here.run, threads)?.root?.at,
+        stop = automationStopChoice(job, project, projects::projectLabel),
+        hold = hold?.ui(clock, projects),
+        labels = job.runTargets.associateWith(projects::projectLabel),
         askWhen = job.asks.associate {
             it.id to automationAskWhen(it, clock.now.epochSecond, clock::clock)
         },
         answering = askKeys.any { it in pending },
         askError = askKeys.firstNotNullOfOrNull(askError::get)
+    )
+}
+
+private fun AutomationCopyHold.ui(clock: AutomationClock, projects: ProjectsState): HoldUi {
+    val listed = projects.project(copy) != null
+    return HoldUi(
+        since = automationHoldSince(since, clock),
+        text = automationHoldText(
+            copy = if (listed) projects.projectLabel(copy) else copyName,
+            removing = !listed && copy in projects.removedHere
+        ),
+        copy = copy.takeIf { listed }
     )
 }
 
@@ -170,7 +248,7 @@ private fun AutomationThread.row(previews: Boolean, clock: AutomationClock): Run
         if (root.ranOn.isNotEmpty()) add("on ${root.ranOn}")
         entry.durationSecs?.takeIf { it > 0 }?.let { add(automationDurationText(it)) }
         entry.costUsd?.takeIf { it > 0 }?.let { add(automationUsdText(it)) }
-        if (entry.count > 1) add("×${entry.count}")
+        if (entry.count > 1 && entry.result != AUTOMATION_SKIPPED_FOR_COPY) add("×${entry.count}")
         if (replies.isNotEmpty()) {
             add("${replies.size} repl${if (replies.size == 1) "y" else "ies"}")
         }

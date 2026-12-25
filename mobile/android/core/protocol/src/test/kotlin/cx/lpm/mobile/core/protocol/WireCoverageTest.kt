@@ -16,6 +16,7 @@ class WireCoverageTest {
         "claim", "release", "presence", "input", "resize", "runAction", "runActionBackground",
         "actionBgOutput", "cancelActionBackground", "backgroundRuns", "newTerminal",
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "duplicate",
+        "continueWithModel", "continueAtReset",
         "duplicateDefaults", "remove", "renameProject", "setProjectAbout", "setCopyPorts",
         "copyScripts", "setCopyScripts", "allowCopyScripts",
         "linkIcon", "readFile",
@@ -31,12 +32,15 @@ class WireCoverageTest {
         "updateCancel", "updateSchedule", "updateUnschedule", "gitUnwatch", "composerActions",
         "composerDraft", "transform", "services",
         "serviceLogs", "serviceLogsWatch", "historyQuery", "historySaveDraft",
-        "historyToggleFavorite", "historySetFolder", "historyDelete", "historyFolders",
+        "historyToggleFavorite", "historySetFolder", "historyDelete", "historyRestore",
+        "historyFolders",
         "historyCreateFolder", "historyDeleteFolder", "listDirs", "listSshHosts", "machines",
-        "machinePair", "createProject", "createSshProject", "cloneProject", "readConfig",
+        "machinePair", "machineStep", "createProject", "createSshProject", "cloneProject",
+        "readConfig",
         "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService", "saveProfile",
         "deleteProfile", "saveAction", "deleteAction", "reqIdString", "hexFrame", "label", "memory",
-        "memorySession", "memorySave", "memoryDelete", "slugify", "notesChats", "notesCreateChat",
+        "memorySession", "memorySave", "memoryDelete", "memorySearch", "slugify", "notesChats",
+        "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment",
         "restartService", "stopService", "stopRestarting",
@@ -63,7 +67,7 @@ class WireCoverageTest {
         "answers", "talkPlan", "talkRun", "runAfterList", "runAfterOptions", "runAfterArm",
         "runAfterCancel", "tellWhen", "tellWhenCancel", "tellWhenList",
         "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
-        "queued", "queuePrompt", "queuedSendNow", "queuedRemove",
+        "queued", "queuePrompt", "queuedSendNow", "queuedRemove", "queuedResume",
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "tabShares", "shareTab", "shareEdit", "prReviewRequests", "pr"
@@ -71,7 +75,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(263, iosBuilders.toSet().size)
+        assertEquals(269, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

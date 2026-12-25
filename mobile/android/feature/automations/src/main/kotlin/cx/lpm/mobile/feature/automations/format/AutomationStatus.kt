@@ -3,6 +3,10 @@ package cx.lpm.mobile.feature.automations.format
 import cx.lpm.mobile.core.model.AUTOMATION_WAITING_LABEL
 import cx.lpm.mobile.core.model.AutomationHistoryEntry
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.AutomationMachine
+import cx.lpm.mobile.core.model.copyHold
+import cx.lpm.mobile.core.model.isStopping
+import cx.lpm.mobile.core.model.lastRunWasTurnedAway
 
 /** The colors a job's state and a run's result are drawn in. */
 enum class AutomationTone { Green, Red, Orange, Blue, Secondary }
@@ -14,7 +18,11 @@ fun automationInvalidText(job: AutomationJob): String = job.error.ifEmpty { "Inv
  * What a job's row says under its name: broken, running, off, why its last run
  * failed, or when it runs next.
  */
-fun automationStatusText(job: AutomationJob, now: AutomationClock): String {
+fun automationStatusText(
+    job: AutomationJob,
+    now: AutomationClock,
+    machines: List<AutomationMachine> = emptyList()
+): String {
     if (!job.valid) return automationInvalidText(job)
     job.asks.firstOrNull()?.let {
         val n = job.asks.size
@@ -23,18 +31,33 @@ fun automationStatusText(job: AutomationJob, now: AutomationClock): String {
     }
     if (job.running) return "Running"
     if (!job.enabled) return "Off · ${automationScheduleText(job)}"
-    if (automationLastRunFailed(job)) return automationFailureText(job)
-    val next = job.nextFireAt ?: return automationScheduleText(job)
-    return "${automationScheduleText(job)} · ${now.nextRun(next)}"
+    if (automationLastRunTrouble(job) != null) return automationFailureText(job)
+    val next = AutomationNextRun.of(job, machines, now) ?: return automationScheduleText(job)
+    return "${automationScheduleText(job)} · ${next.inList()}"
 }
 
 fun automationStatusTone(job: AutomationJob): AutomationTone = when {
     !job.valid -> AutomationTone.Red
     job.ask != null -> AutomationTone.Orange
     job.running -> AutomationTone.Blue
-    !job.enabled -> AutomationTone.Secondary
-    else -> automationResultTone(job.lastResult)
+    !job.enabled || job.lastRunWasTurnedAway -> AutomationTone.Secondary
+    else -> automationLastRunTone(job)
 }
+
+/** How the last run ended, once its own check has had a say. */
+fun automationLastRunLabel(job: AutomationJob): String =
+    if (automationLastRunTrouble(job) == AutomationStanding.ChecksFailed) {
+        AUTOMATION_CHECKS_FAILED_LABEL
+    } else {
+        automationResultLabel(job.lastResult)
+    }
+
+fun automationLastRunTone(job: AutomationJob): AutomationTone =
+    if (automationLastRunTrouble(job) != null) {
+        AutomationTone.Red
+    } else {
+        automationResultTone(job.lastResult)
+    }
 
 fun automationResultTone(result: String): AutomationTone = when (result) {
     "completed", "found-work" -> AutomationTone.Green
@@ -58,7 +81,7 @@ fun automationResultLabel(result: String): String = when (result) {
     "timed-out" -> "Stopped — ran too long"
     "context-full" -> "Conversation full"
     "skipped-overlap" -> "Skipped — still running"
-    "skipped-pending-copy" -> "Waiting for the previous copy"
+    "skipped-pending-copy" -> "Skipped — the last run's copy was still there"
     "skipped-capacity" -> "Waiting — other automations were running"
     "skipped-ci-rounds" -> "Skipped — CI still fails"
     "skipped-review-rounds" -> "Skipped — only bots reviewed"
@@ -91,36 +114,58 @@ fun automationEntryLabel(entry: AutomationHistoryEntry): String {
  * The list row's line under the name, with the count of what's waiting in front of
  * it, since that is why the row is at the top of the list.
  */
-fun automationRowStatusText(job: AutomationJob, now: AutomationClock): String {
-    val status = automationStatusText(job, now)
+fun automationRowStatusText(
+    job: AutomationJob,
+    now: AutomationClock,
+    machines: List<AutomationMachine> = emptyList()
+): String {
+    val status = automationStatusText(job, now, machines)
     if (job.unread <= 0 || job.running) return status
     val count = if (job.unread > MAX_COUNTED) "9+" else "${job.unread}"
     val noun = if (job.unread == 1) "message" else "messages"
     return "$count new $noun · $status"
 }
 
-/** The one line that answers "what is this doing right now" when not running. */
-fun automationPillText(job: AutomationJob, now: AutomationClock): String = when {
+/**
+ * The one line that answers "what is this doing right now" when not running, on
+ * [project]'s page.
+ */
+fun automationPillText(
+    job: AutomationJob,
+    now: AutomationClock,
+    project: String = job.runProject,
+    machines: List<AutomationMachine> = emptyList()
+): String = when {
     !job.valid -> "Can't run"
 
     job.ask != null -> AUTOMATION_WAITING_LABEL
+
+    job.isStopping -> "Stopping…"
 
     job.running -> "Running"
 
     !job.enabled -> "Off"
 
-    else -> job.nextFireAt?.let { "Next run ${now.nextRun(it)}" }
-        ?: if (job.scheduleMode == "event") automationScheduleText(job) else "No run scheduled"
+    job.copyHold(project) != null -> "On hold"
+
+    else -> AutomationNextRun.of(job, machines, now)?.let { "Next run ${it.relative()}" }
+        ?: if (job.scheduleMode == "event" || job.nextFireAt != null) {
+            automationScheduleText(job)
+        } else {
+            "No run scheduled"
+        }
 }
 
-fun automationPillTone(job: AutomationJob): AutomationTone = when {
-    !job.valid -> AutomationTone.Red
-    job.ask != null -> AutomationTone.Orange
-    job.running -> AutomationTone.Blue
-    !job.enabled -> AutomationTone.Orange
-    job.nextFireAt == null -> AutomationTone.Secondary
-    else -> AutomationTone.Green
-}
+fun automationPillTone(job: AutomationJob, project: String = job.runProject): AutomationTone =
+    when {
+        !job.valid -> AutomationTone.Red
+        job.ask != null -> AutomationTone.Orange
+        job.isStopping -> AutomationTone.Secondary
+        job.running -> AutomationTone.Blue
+        !job.enabled || job.copyHold(project) != null -> AutomationTone.Orange
+        job.nextFireAt == null -> AutomationTone.Secondary
+        else -> AutomationTone.Green
+    }
 
 /**
  * A run's tone once a question it asked still waits for an answer, and a finished
@@ -133,13 +178,6 @@ fun automationEntryTone(entry: AutomationHistoryEntry): AutomationTone = when {
 }
 
 private const val MAX_COUNTED = 9
-
-/** What a live run is doing or where it is, above what it has said so far. */
-fun automationRunPlaceText(job: AutomationJob): String = when (job.runningStep) {
-    "check" -> "Checking for work…"
-    "copy" -> "Copying the project…"
-    else -> job.runningInName.takeIf { it.isNotEmpty() }?.let { "Working in $it" }.orEmpty()
-}
 
 /** A question's first line, which is what it asks, and whatever it goes on to explain. */
 fun automationAskParts(text: String): Pair<String, String> {

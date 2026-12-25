@@ -1,20 +1,35 @@
 import type { CommandMap } from "../backend";
 import { wait } from "../wait";
+import { mailJobs } from "./jobs";
 
 interface DemoAccount {
   id: string;
   name: string;
   address: string;
-  state: "listening";
   problem: null;
 }
 
-// The sample Mac has no mail account yet. Connecting one signs in at once and
-// listens, so Settings › Mail accounts can be tried end to end.
+// The sample Mac has no mail account yet. Connecting one signs in at once, and
+// it listens once an automation uses it, so Settings › Mail accounts can be
+// tried end to end.
 let accounts: DemoAccount[] = [];
 
+const usesOf = (account: DemoAccount) =>
+  mailJobs()
+    .filter((job) => ["", account.name.toLowerCase(), account.address].includes(job.account.toLowerCase()))
+    .map(({ account: named, ...use }) => ({ ...use, anyAccount: named === "" }));
+
+const listed = (account: DemoAccount) => ({
+  ...account,
+  state: usesOf(account).some((use) => !use.paused) ? "listening" : "off",
+});
+
 export const mailCommands: CommandMap = {
-  mail_accounts: () => accounts.map((a) => ({ ...a })),
+  mail_accounts: () => accounts.map(listed),
+  mail_account_uses: () => ({
+    accounts: Object.fromEntries(accounts.map((a) => [a.id, usesOf(a)])),
+    unreadable: 0,
+  }),
   mail_account_add: async ({ name, address }) => {
     await wait(900);
     const mail = String(address ?? "").trim().toLowerCase();
@@ -23,11 +38,10 @@ export const mailCommands: CommandMap = {
       id: `demo-${accounts.length + 1}`,
       name: String(name ?? "").trim() || mail,
       address: mail,
-      state: "listening",
       problem: null,
     };
     accounts = [...accounts.filter((a) => a.address !== mail), account];
-    return { ...account };
+    return listed(account);
   },
   mail_account_remove: ({ id }) => {
     accounts = accounts.filter((a) => a.id !== id);

@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.git.pr
 
+import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.keepCollecting
@@ -59,5 +61,25 @@ class GitPrViewModelTest {
         vm.setCloseIssue(false)
         t.settle(0)
         assertFalse(vm.uiState.value.closeIssue)
+    }
+
+    @Test
+    fun `the note counts the changed files and follows them while the sheet is up`() = runTest {
+        val t = demoSession()
+        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions)
+        keepCollecting(vm.uiState)
+        vm.setTitle("Checkout redesign")
+        vm.appeared()
+        t.settle()
+        assertEquals(4, vm.uiState.value.uncommitted)
+
+        val git = t.session.store<GitStore>()
+        val files = git.state.value.snapshots.getValue("storefront").files.map { it.path }
+        t.session.store<GitExtrasStore>()
+            .commit("storefront", PendingCommit("feat: checkout", files, push = false))
+        t.settle(3_000)
+        assertEquals(0, vm.uiState.value.uncommitted)
+        assertEquals("kept", "Checkout redesign", vm.uiState.value.title)
+        vm.disappeared()
     }
 }

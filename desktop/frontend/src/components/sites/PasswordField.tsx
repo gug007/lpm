@@ -8,11 +8,13 @@ export function PasswordField({
   onChange,
   placeholder,
   disabled,
+  autoFocus = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   disabled: boolean;
+  autoFocus?: boolean;
 }) {
   const [shown, setShown] = useState(false);
   return (
@@ -21,6 +23,7 @@ export function PasswordField({
       <span className="relative block">
         <input
           type={shown ? "text" : "password"}
+          autoFocus={autoFocus}
           className={`${FIELD_CLASS} py-1.5 pl-2.5 pr-8`}
           value={value}
           onChange={(e) => onChange(e.target.value)}

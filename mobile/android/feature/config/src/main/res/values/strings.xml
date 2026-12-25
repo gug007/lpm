@@ -57,7 +57,10 @@
     <string name="config_repo_address">Repository address</string>
     <string name="config_clone_into">Clone into</string>
     <string name="config_branch">Branch (optional)</string>
-    <string name="config_clone_footer">Downloads a copy of the repository onto your Mac. A large repository can take a little while.</string>
+    <string name="config_clone_footer">An address or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.</string>
+    <string name="config_clones_into">Clones into %1$s</string>
+    <string name="config_clone_taken">%1$s already exists. Change the name, or add that folder as a project.</string>
+    <string name="config_clone_add_folder">Add That Folder as a Project</string>
     <string name="config_ssh_loading">Looking for saved hosts…</string>
     <string name="config_ssh_pick">Connect to host</string>
     <string name="config_ssh_select">Select…</string>
@@ -73,6 +76,10 @@
     <string name="config_ssh_dir">Project folder on the server (optional)</string>
     <string name="config_ssh_identity_footer">Leave the identity file blank to use your existing connection defaults. Terminals open in the project folder, or the home folder if it\'s blank. For another folder on this server, add another SSH project.</string>
     <string name="config_project_name">Project name</string>
+    <string name="config_ssh_name_from_folder">Taken from the folder. Change it if you like.</string>
+    <string name="config_ssh_name_taken">“%1$s” is taken, so this is the next free name.</string>
+    <string name="config_name_invalid">“%1$s” can\'t be a project\'s name. Choose another one.</string>
+    <string name="config_name_exists">A project named “%1$s” already exists. Choose another name.</string>
     <string name="config_name_footer">Used to label the project. Filled in from your choice above — edit it if you like.</string>
     <string name="config_choose">Choose…</string>
 

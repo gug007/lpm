@@ -31,7 +31,7 @@ class GitAutoSheetTest {
                     retry = { events += "retry" },
                     switchToBase = { events += "switch" }
                 ),
-                createdMerge = { events += "merge $it" }
+                createdMerge = { url, offers -> events += "merge $url $offers" }
             )
         }
     }
@@ -59,7 +59,16 @@ class GitAutoSheetTest {
         val url = "https://github.com/o/r/pull/42"
         show(GitAutoUiState(run(GitAutoKind.Pr, GitAutoRun.Phase.Done).copy(url = url)))
         compose.onNodeWithText("Pull request created").assertExists()
-        assertEquals(listOf("merge $url"), events)
+        assertEquals(listOf("merge $url true"), events)
+    }
+
+    @Test
+    fun withItsOwnWayBackToTheBaseTheMergeOffersNoSecondOne() {
+        val url = "https://github.com/o/r/pull/42"
+        val done = run(GitAutoKind.Pr, GitAutoRun.Phase.Done).copy(url = url, base = "main")
+        show(GitAutoUiState(done))
+        compose.onNodeWithText("Switch to main and pull").assertExists()
+        assertEquals(listOf("merge $url false"), events)
     }
 
     @Test

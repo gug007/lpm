@@ -136,5 +136,14 @@ class LaunchpadTest {
             agents.map { it.id },
             launchpadTabs(listOf(review), agents, skipOwnTasks = true).map { it.id }
         )
+        val piped = agentAction("sum", """git log | claude -p "Sum this up"""")
+        assertEquals(
+            listOf("codex"),
+            launchpadTabs(listOf(piped, codex), agents, skipOwnTasks = true).map { it.id }
+        )
+        assertEquals(
+            listOf(false, true),
+            launchpadTabs(listOf(piped, codex), agents).map { it.options.single().takesTask }
+        )
     }
 }

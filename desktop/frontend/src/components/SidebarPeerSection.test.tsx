@@ -29,7 +29,8 @@ vi.mock("../store/app", () => ({
 }));
 vi.mock("../../bridge/commands", () => ({
   PeerRemove: vi.fn(),
-  PeerReconnect: vi.fn(),
+  PeerReconnect: vi.fn(() => Promise.resolve()),
+  PeerWake: vi.fn(() => Promise.resolve()),
   PeerSetEnabled: vi.fn(() => Promise.resolve()),
   PeerSetAlias: mocks.setAlias,
   PeerRemotePair: mocks.remotePair,
@@ -39,6 +40,7 @@ vi.mock("../../bridge/commands", () => ({
   GetVersion: vi.fn(() => Promise.resolve("1.43.0")),
 }));
 
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../peer/route", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../peer/route")>()),
   hasPeerListing: mocks.hasPeerListing,
@@ -46,14 +48,24 @@ vi.mock("../peer/route", async (importOriginal) => ({
 
 import { SidebarPeerSection } from "./SidebarPeerSection";
 import { useMacUpdates } from "../store/macUpdates";
+import * as commands from "../../bridge/commands";
 
-const LIVE: PeerStatus = { tone: "live", text: "Connected", detail: "" };
-const OFF: PeerStatus = { tone: "off", text: "Off", detail: "" };
+const LIVE: PeerStatus = { tone: "live", text: "Connected", short: "Connected", detail: "" };
+const OFF: PeerStatus = {
+  tone: "off",
+  text: "Paused · its projects don't show here",
+  short: "Paused",
+  detail: "",
+};
 const UNREACHABLE: PeerStatus = {
   tone: "error",
   text: "Not responding — it may be asleep or on another network",
+  short: "Not responding",
   detail: "Operation timed out (os error 60)",
 };
+
+const buttonNamed = (name: string) =>
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 
 function project(name: string, running = false): ProjectInfo {
   return {
@@ -191,7 +203,7 @@ describe("SidebarPeerSection header", () => {
     expect(name?.className).not.toContain("flex-none");
   });
 
-  it("says a machine turned off here is off, and what is still runnable here", () => {
+  it("says a machine paused here is paused, and what is still runnable here", () => {
     const header = render({
       connected: false,
       status: OFF,
@@ -201,7 +213,7 @@ describe("SidebarPeerSection header", () => {
         { project: project("notes"), label: "notes", follow: {} },
       ],
     });
-    expect(header.textContent).toContain("Off");
+    expect(header.textContent).toContain("Paused");
     expect(header.textContent).toContain("2 copies here");
   });
 
@@ -234,6 +246,7 @@ describe("SidebarPeerSection header", () => {
       strays: [{ project: project("kb"), label: "kb", follow: {} }],
     });
     expect(header.textContent).not.toContain("Not responding");
+    expect(buttonNamed("Reconnect")).toBeUndefined();
     expect(header.textContent).toContain("1");
     expect(container.querySelector(".text-\\[var\\(--accent-red-text\\)\\]")).toBeTruthy();
   });
@@ -317,18 +330,19 @@ describe("SidebarPeerSection header", () => {
     return document.body.textContent ?? "";
   }
 
-  // macOS has always titled a server's dialog this way; only a Linux or
-  // Windows desktop, which it never had, reads otherwise.
-  it("keeps the disconnect title macOS always showed", () => {
+  it("asks to disconnect a Mac, a computer or a server by what it is", () => {
     expect(disconnectDialogText({})).toContain("Disconnect Mac");
-  });
-
-  it("keeps the disconnect title macOS always showed for a server", () => {
-    expect(disconnectDialogText({ linuxHost: true, noun: "server" })).toContain("Disconnect Mac");
-  });
-
-  it("names a Linux or Windows desktop for what it is", () => {
     expect(disconnectDialogText({ noun: "computer" })).toContain("Disconnect computer");
+    expect(disconnectDialogText({ linuxHost: true, noun: "server" })).toContain("Disconnect server");
+  });
+
+  it("says what disconnecting does, and that it can still open this one", () => {
+    const text = disconnectDialogText({ keepsAccess: true });
+    expect(text).toContain("Its projects will no longer appear here");
+    expect(text).toContain("Anything running on it keeps running.");
+    expect(text).toContain("It can still open");
+    expect(buttonNamed("Disconnect")).toBeTruthy();
+    expect(buttonNamed("Remove")).toBeUndefined();
   });
 
   it("opens the machine's own settings from its menu", async () => {
@@ -370,10 +384,80 @@ describe("SidebarPeerSection header", () => {
   });
 });
 
-describe("SidebarPeerSection update", () => {
-  const buttonNamed = (name: string) =>
-    [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+describe("SidebarPeerSection state", () => {
+  const away = { connected: false, projects: [] as ProjectInfo[] };
 
+  it("puts the one button that helps after the short reason, with the whole one behind it", () => {
+    const header = render({ ...away, status: UNREACHABLE });
+    expect(header.querySelector(`[title="${UNREACHABLE.text}"]`)?.textContent).toContain("Not responding");
+    expect(buttonNamed("Reconnect")?.getAttribute("aria-label")).toBe("Reconnect GURGENS-MACBOOK-PRO");
+    act(() => buttonNamed("Reconnect")!.click());
+    expect(commands.PeerReconnect).toHaveBeenCalledWith("aabbccdd");
+  });
+
+  it("wakes one lpm can wake, which reconnects it too", () => {
+    render({ ...away, status: { ...UNREACHABLE, wake: "offer" } });
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+    act(() => buttonNamed("Wake")!.click());
+    expect(commands.PeerWake).toHaveBeenCalledWith("aabbccdd");
+  });
+
+  it("offers nothing while it is waking", () => {
+    render({ ...away, status: { tone: "pending", text: "Waking it…", short: "Waking it…", detail: "", wake: "waking" } });
+    expect(buttonNamed("Wake")).toBeUndefined();
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+  });
+
+  it("resumes one paused here", () => {
+    render({ ...away, status: OFF });
+    act(() => buttonNamed("Resume")!.click());
+    expect(commands.PeerSetEnabled).toHaveBeenCalledWith("aabbccdd", true);
+  });
+
+  it("asks to pair again once it no longer accepts this one", () => {
+    const revoked: PeerStatus = {
+      tone: "error",
+      text: "No longer authorized — pair again",
+      short: "No longer authorized",
+      detail: "unauthorized",
+    };
+    render({ ...away, status: revoked });
+    expect(buttonNamed("Pair again")).toBeTruthy();
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+  });
+
+  it("only leads to the warning when a server's identity changed, never past it", () => {
+    render({
+      ...away,
+      linuxHost: true,
+      noun: "server",
+      status: {
+        tone: "error",
+        text: "Not connected: this server's identity changed",
+        short: "Identity changed",
+        detail: "",
+        identity: { kind: "changed", command: null },
+      },
+    });
+    expect(container.textContent).toContain("Identity changed");
+    expect(buttonNamed("Connection settings")).toBeTruthy();
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+    expect(buttonNamed("Wake")).toBeUndefined();
+    const more = container.querySelector('[aria-label="Options for GURGENS-MACBOOK-PRO"]') as HTMLButtonElement;
+    act(() => more.click());
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+  });
+
+  it("never counts what it listed last", () => {
+    localStorage.setItem("lpm-peer-sections-collapsed", JSON.stringify({ aabbccdd: true }));
+    const listed = [{ name: "peer-aabbccdd-web", root: "/@peer-aabbccdd/web" }];
+    const header = render({ ...away, status: UNREACHABLE, away: listed, selected: "peer-aabbccdd-web" });
+    expect(header.textContent).not.toMatch(/\d/);
+    expect(header.className).toContain("bg-[var(--bg-active)]");
+  });
+});
+
+describe("SidebarPeerSection update", () => {
   it("offers the release this Mac runs to a machine that is behind, and starts it in one click", async () => {
     render({ version: "1.42.0" });
     await act(async () => {});

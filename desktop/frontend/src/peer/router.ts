@@ -52,6 +52,8 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "remove_codex_account",
   "vault_export_key",
   "vault_import_key",
+  "vault_pick_backup",
+  "vault_backed_up_at",
   "get_platform",
   "get_version",
   // A window opens on the Mac the person is at, a paired machine's project's too.
@@ -83,6 +85,9 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "send_later_reschedule",
   "send_later_send_now",
   "send_later_remove",
+  "send_later_pause_queue",
+  "send_later_resume_queue",
+  "send_later_reorder_queue",
   // So do the actions waiting to run after something: this Mac watches for it
   // and runs the action, a paired machine's project's too.
   "run_after_list",
@@ -139,6 +144,8 @@ export function isLocalOnlyCommand(cmd: string): boolean {
 // are answered here. A paired Mac's projects keep theirs on that Mac.
 export const SERVER_LOGIN_COMMANDS = new Set<string>([
   "sites_page",
+  // Tells the server as well, whose browser it is (logins/afar.rs).
+  "site_remove",
   "login_add",
   "login_edit",
   "login_remove",
@@ -183,6 +190,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "copy-cleanup-failed",
   // One of several projects deleted on the host stayed: { name, message }.
   "project-removal-failed",
+  // A project deleted on the host: { name, original }.
+  "project-removed",
   // A copy made on the host couldn't pull the newest commits: { project, message }.
   "copy-pull-failed",
   "agent-session",
@@ -193,6 +202,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "terminals-changed",
   "job-status",
   "job-seen",
+  // An automation's result there couldn't be sent: { project, jobId, … }.
+  "send-to-failed",
   "memory-changed",
   // Which of the host's computers share a project's heavy work, or what they run.
   "work-sharing-changed",
@@ -289,15 +300,25 @@ function translateJob(slug: string, row: unknown): unknown {
   const job = row as {
     project?: unknown;
     targets?: unknown;
+    archivedTargets?: unknown;
     runningIn?: unknown;
     takeOverIn?: unknown;
     ask?: unknown;
     asks?: unknown;
+    liveRuns?: unknown;
+    holds?: unknown;
+  };
+  const markKeys = (keys: string[]) => (entry: unknown) => {
+    if (!entry || typeof entry !== "object") return entry;
+    const marked = { ...(entry as Record<string, unknown>) };
+    for (const key of keys) if (typeof marked[key] === "string") marked[key] = prefixName(slug, marked[key]);
+    return marked;
   };
   const onHost = (ask: unknown) => {
     const a = ask as { project?: unknown } | null;
     return a && typeof a.project === "string" ? { ...a, project: prefixName(slug, a.project) } : ask;
   };
+  const mark = (names: unknown[]) => names.map((n) => (typeof n === "string" ? prefixName(slug, n) : n));
   return {
     ...job,
     host: slug,
@@ -305,10 +326,13 @@ function translateJob(slug: string, row: unknown): unknown {
     ...(typeof job.takeOverIn === "string" ? { takeOverIn: prefixName(slug, job.takeOverIn) } : {}),
     ...(job.ask ? { ask: onHost(job.ask) } : {}),
     ...(Array.isArray(job.asks) ? { asks: job.asks.map(onHost) } : {}),
-    ...(typeof job.project === "string" ? { project: prefixName(slug, job.project) } : {}),
-    ...(Array.isArray(job.targets)
-      ? { targets: job.targets.map((t) => (typeof t === "string" ? prefixName(slug, t) : t)) }
+    ...(Array.isArray(job.liveRuns)
+      ? { liveRuns: job.liveRuns.map(markKeys(["project", "runningIn", "takeOverIn"])) }
       : {}),
+    ...(Array.isArray(job.holds) ? { holds: job.holds.map(markKeys(["project", "copy"])) } : {}),
+    ...(typeof job.project === "string" ? { project: prefixName(slug, job.project) } : {}),
+    ...(Array.isArray(job.targets) ? { targets: mark(job.targets) } : {}),
+    ...(Array.isArray(job.archivedTargets) ? { archivedTargets: mark(job.archivedTargets) } : {}),
   };
 }
 
@@ -530,6 +554,20 @@ export function mergeProjectLists(
   return merged;
 }
 
+const hasText = (payload: unknown, ...keys: string[]): boolean =>
+  keys.every((key) => typeof (payload as Record<string, unknown> | null)?.[key] === "string");
+
+// `payload` with each of `keys` it holds as text prefixed.
+function prefixFields(payload: unknown, prefix: (value: string) => string, ...keys: string[]): unknown {
+  if (!payload || typeof payload !== "object") return payload;
+  const out: Record<string, unknown> = { ...payload };
+  for (const key of keys) {
+    const value = out[key];
+    if (typeof value === "string") out[key] = prefix(value);
+  }
+  return out;
+}
+
 // Translate the identifier fields inside a forwarded global-event payload so a
 // client-side listener sees prefixed names/roots and reacts as if the event
 // were local.
@@ -538,6 +576,7 @@ export function translatePeerEventPayload(
   slug: string,
   payload: unknown,
 ): unknown {
+  const named = (value: string) => prefixName(slug, value);
   switch (name) {
     case "status-changed":
     case "ports-changed":
@@ -547,79 +586,40 @@ export function translatePeerEventPayload(
     case "mcp-servers-changed":
     case "work-sharing-changed":
       // Payload is the bare project name.
-      return typeof payload === "string" ? prefixName(slug, payload) : payload;
+      return typeof payload === "string" ? named(payload) : payload;
     case "git-changed":
     case "agent-turn-saved":
     case "pr-merge-watch":
-      // { path: projectRoot, … }
-      if (payload && typeof payload === "object") {
-        const p = payload as { path?: unknown };
-        if (typeof p.path === "string") {
-          return { ...(payload as object), path: prefixRoot(slug, p.path) };
-        }
-      }
-      return payload;
+      return prefixFields(payload, (path) => prefixRoot(slug, path), "path");
     case "ci-fix-loop":
     case "log-update":
     case "work-output":
     case "copy-pull-failed":
-      if (payload && typeof payload === "object") {
-        const p = payload as { project?: unknown };
-        if (typeof p.project === "string") {
-          return { ...(payload as object), project: prefixName(slug, p.project) };
-        }
-      }
-      return payload;
+      return prefixFields(payload, named, "project");
     case "clone-done":
     case "duplicate-done":
     case "copy-cleanup-failed":
     case "project-removal-failed":
-      // { name: hostProjectName, ok, error } — prefix the name so a client
-      // waiting on its remote clone/duplicate matches on the id it can see.
-      if (payload && typeof payload === "object") {
-        const p = payload as { name?: unknown };
-        if (typeof p.name === "string") {
-          return { ...(payload as object), name: prefixName(slug, p.name) };
-        }
-      }
-      return payload;
+    case "project-removed":
+      // `name` so a client waiting on its remote clone or duplicate matches on
+      // the id it can see.
+      return prefixFields(payload, named, "name", "original");
     case "port-auto-forwarded":
     case "port-forward-failed":
     case "job-status":
     case "job-seen":
-      // { project, copy?, … } — the project ("" for a standalone job) and the
-      // copy an automation ran in, as this Mac names them.
-      if (payload && typeof payload === "object") {
-        const p = payload as { project?: unknown; copy?: unknown };
-        return {
-          ...(payload as object),
-          ...(typeof p.project === "string" ? { project: prefixName(slug, p.project) } : {}),
-          ...(typeof p.copy === "string" ? { copy: prefixName(slug, p.copy) } : {}),
-        };
-      }
-      return payload;
+    case "send-to-failed":
+      // The project ("" for a standalone job) and the copy an automation ran in,
+      // as this Mac names them.
+      return prefixFields(payload, named, "project", "copy");
     case "agent-session":
     case "agent-session-ended":
-      // { project, paneId, … } — a peer tab's id is the host's pty id prefixed,
-      // so both names need the marker to find the tab here.
-      if (payload && typeof payload === "object") {
-        const p = payload as { project?: unknown; paneId?: unknown };
-        if (typeof p.project === "string" && typeof p.paneId === "string") {
-          return {
-            ...(payload as object),
-            project: prefixName(slug, p.project),
-            paneId: prefixName(slug, p.paneId),
-          };
-        }
-      }
-      return payload;
+      // A peer tab's id is the host's pty id prefixed, so both names need the
+      // marker to find the tab here.
+      return hasText(payload, "project", "paneId") ? prefixFields(payload, named, "project", "paneId") : payload;
     case "terminal-command":
-      // { id, … } — the host's pty id, which a peer tab's id prefixes.
-      if (payload && typeof payload === "object") {
-        const p = payload as { id?: unknown };
-        if (typeof p.id === "string") return { ...(payload as object), id: prefixName(slug, p.id) };
-      }
-      return payload;
+      // The host's pty id, which a peer tab's id prefixes.
+      return prefixFields(payload, named, "id");
     default:
       // projects-changed, action-output, action-done, action-bg-output,
       // templates-changed carry no host identifier to translate.

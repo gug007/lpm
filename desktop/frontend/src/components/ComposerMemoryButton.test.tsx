@@ -6,6 +6,14 @@ import { ComposerMemoryButton } from "./ComposerMemoryButton";
 import type { MemorySessionInfo } from "../hooks/useMemorySessions";
 import type { MentionItem } from "../mentions";
 
+vi.mock("../store/shownProjects", () => ({
+  useShownProjects: () => [
+    { name: "web", label: "saas-app" },
+    { name: "web-2", parentName: "web" },
+    { name: "try-css-vars", parentName: "web" },
+  ],
+}));
+
 const SESSIONS: MentionItem[] = [
   { kind: "memory", label: "auth-refactor", insert: "auth-refactor", detail: "Rework login" },
   { kind: "memory", label: "billing", insert: "billing", detail: "Stripe migration" },
@@ -29,6 +37,7 @@ function render(props: Partial<Parameters<typeof ComposerMemoryButton>[0]> = {})
   act(() => {
     root.render(
       <ComposerMemoryButton
+        projectName="web-2"
         sessions={SESSIONS}
         infoById={INFO}
         onOpen={props.onOpen ?? vi.fn()}
@@ -137,6 +146,9 @@ describe("ComposerMemoryButton", () => {
     click(document.querySelector("button[aria-label='Delete auth-refactor']")!);
 
     expect(document.body.textContent).toContain("Delete session?");
+    expect(document.body.textContent).toContain(
+      "saas-app and try-css-vars share this memory, so it goes from them too.",
+    );
     expect(onDelete).not.toHaveBeenCalled();
 
     click(rows().find((b) => b.textContent === "Delete")!);

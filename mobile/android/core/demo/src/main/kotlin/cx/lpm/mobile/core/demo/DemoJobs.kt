@@ -300,6 +300,8 @@ private fun DemoServer.startRun(
     target.runningSince = startedAt
     target.liveStartedAt = startedAt
     target.liveText = ""
+    target.liveFollows = if (question == null) null else follows
+    target.liveQuestion = if (answerTo.isEmpty()) question.orEmpty() else ""
     target.runSeq += 1
     val seq = target.runSeq
     val script = runScript(target, question, answers)

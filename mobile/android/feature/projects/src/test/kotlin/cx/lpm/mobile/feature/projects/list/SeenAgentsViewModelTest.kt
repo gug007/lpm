@@ -1,6 +1,6 @@
 package cx.lpm.mobile.feature.projects.list
 
-import cx.lpm.mobile.core.data.terminals.UNDO_CLOSE_MS
+import cx.lpm.mobile.core.data.session.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession

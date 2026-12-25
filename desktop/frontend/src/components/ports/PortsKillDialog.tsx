@@ -19,7 +19,13 @@ export function PortsKillDialog({ port, onCancel, onConfirm }: PortsKillDialogPr
       body={
         port && (
           <>
-            {name} (PID {port.pid}){where} holds this port. Ending it frees the port, and anything
+            {name} (PID {port.pid}){where} holds this port.{" "}
+            {port.folder && !system && (
+              <>
+                It runs in <span className="break-all font-mono text-[0.93em] text-[var(--text-primary)]">{port.folder}</span>.{" "}
+              </>
+            )}
+            Ending it frees the port, and anything
             it hasn't saved is lost.
             {system && (
               <>

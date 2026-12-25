@@ -120,13 +120,17 @@ class DemoNotesMemoryTest {
             listOf(
                 Triple("checkout-redesign", "Checkout redesign", 1_792_083_300L),
                 Triple("payments-module", "Payments module", 1_791_994_200L),
-                Triple("cart-badge-bug", "Cart badge not updating", 1_791_669_000L)
+                Triple("cart-badge-bug", "Cart badge not updating", 1_791_669_000L),
+                Triple("product-search", "Product search", 1_791_555_000L)
             ),
             memory.dictList("sessions").map {
                 Triple(it.string("name"), it.string("title"), it.long("updatedAt"))
             }
         )
-        assertEquals(listOf(1705L, 741L, 544L), memory.dictList("sessions").map { it.long("size") })
+        assertEquals(
+            listOf(1705L, 741L, 544L, 581L),
+            memory.dictList("sessions").map { it.long("size") }
+        )
         assertEquals(false, demo.sessions("blog").bool("exists"))
     }
 

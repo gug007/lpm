@@ -13,8 +13,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -25,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
@@ -41,21 +49,31 @@ import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
+import cx.lpm.mobile.core.navigation.GitReviewKey
+import cx.lpm.mobile.feature.git.GitSlots
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.auto.OpenLinkRow
+import cx.lpm.mobile.feature.git.review.GitCommitSheetHost
 import cx.lpm.mobile.feature.git.ui.AILimitContext
 import cx.lpm.mobile.feature.git.ui.AILimitSection
 import cx.lpm.mobile.feature.git.ui.BarSpinner
 import cx.lpm.mobile.feature.git.ui.SheetBar
+import cx.lpm.mobile.feature.git.ui.SwitchErrorAlert
 
-/** The pull request sheet's content, wired to its ViewModel. */
+/**
+ * The pull request sheet's content, wired to its ViewModel, with the commit sheet its
+ * uncommitted note opens. It closes once the folder went back to the base branch.
+ */
 @Composable
 fun GitPrRoute(
     key: GitPullRequestKey,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    createdMerge: @Composable (url: String) -> Unit = {},
+    slots: GitSlots = GitSlots(),
+    onNavigate: (NavKey) -> Unit = {},
+    onSpawnedTerminal: (TerminalInfo) -> Unit = {},
     viewModel: GitPrViewModel = hiltViewModel<GitPrViewModel, GitPrViewModel.Factory>(
         creationCallback = { it.create(key) }
     )
@@ -66,6 +84,16 @@ fun GitPrRoute(
     LaunchedEffect(state.createdUrl) {
         if (state.createdUrl != null) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
     }
+    DisposableEffect(viewModel) {
+        viewModel.appeared()
+        onDispose { viewModel.disappeared() }
+    }
+    val dismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(viewModel) { viewModel.switched.collect { dismiss() } }
+    var committing by remember { mutableStateOf(false) }
+    // Once there was something to commit, for what comes of it after its sheet closed.
+    var commits by rememberSaveable { mutableStateOf(false) }
+    if (state.uncommitted > 0) SideEffect { commits = true }
     GitPrSheet(
         state = state,
         modifier = modifier,
@@ -75,14 +103,28 @@ fun GitPrRoute(
         onCloseIssue = viewModel::setCloseIssue,
         onGenerate = { viewModel.generate() },
         onCreate = viewModel::create,
+        onCommit = { committing = true },
         limit = PrLimitActions(
             context = limitContext,
             retry = viewModel::generate,
             dismiss = viewModel::dismissAILimit,
             loadAccounts = viewModel::loadClaudeAccounts
         ),
-        createdMerge = createdMerge
+        createdMerge = { url ->
+            slots.createdMerge(key.session, key.project, url, true, onSpawnedTerminal)
+        }
     )
+    if (commits && state.createdUrl == null) {
+        GitCommitSheetHost(
+            key = remember(key) { GitReviewKey(key.project, key.session) },
+            shown = committing,
+            onShow = { committing = it },
+            slots = slots,
+            onNavigate = onNavigate,
+            onSpawnedTerminal = onSpawnedTerminal
+        )
+    }
+    state.switchError?.let { SwitchErrorAlert(it, viewModel::dismissSwitchError) }
     state.error?.let { error ->
         LpmAlert(
             title = stringResource(R.string.git_pr_error),
@@ -94,8 +136,9 @@ fun GitPrRoute(
 }
 
 /**
- * "Pull Request" (iOS `GitPrSheet`): Cancel, the title and description with "Generate
- * with AI", and Create; once created, the link and [createdMerge] with Done.
+ * "Pull Request" (iOS `GitPrSheet`): Cancel, what isn't committed yet with [onCommit],
+ * the title and description with "Generate with AI", and Create; once created, the link
+ * and [createdMerge] with Done.
  */
 @Composable
 fun GitPrSheet(
@@ -107,6 +150,7 @@ fun GitPrSheet(
     onGenerate: () -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
+    onCommit: () -> Unit = {},
     limit: PrLimitActions = PrLimitActions(),
     createdMerge: @Composable (url: String) -> Unit = {}
 ) {
@@ -146,7 +190,7 @@ fun GitPrSheet(
         if (url != null) {
             Created(url) { createdMerge(url) }
         } else {
-            PrForm(state, onTitle, onBody, onCloseIssue, onGenerate, limit)
+            PrForm(state, onTitle, onBody, onCloseIssue, onGenerate, onCommit, limit)
         }
     }
 }
@@ -158,6 +202,7 @@ private fun PrForm(
     onBody: (String) -> Unit,
     onCloseIssue: (Boolean) -> Unit,
     onGenerate: () -> Unit,
+    onCommit: () -> Unit,
     limit: PrLimitActions
 ) {
     Column(
@@ -167,6 +212,7 @@ private fun PrForm(
             .verticalScroll(rememberScrollState())
             .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
     ) {
+        PrUncommittedNote(state.uncommitted, enabled = !state.creating, onCommit)
         ListSection(
             header = stringResource(R.string.git_pr_field_title),
             headerStyle = ListHeaderStyle.Title

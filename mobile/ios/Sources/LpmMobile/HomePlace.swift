@@ -7,6 +7,9 @@ struct HomePlace {
     private(set) var picked: String?
     var projects = NavigationPath()
     var automations = NavigationPath()
+    /// A copy removed from this device while it was beside the list, and its original
+    /// that took its place.
+    private var left: (copy: String, original: String)?
     /// The To-dos tab's screens aren't in a path: a new one of these starts it afresh.
     private(set) var todosVisit = 0
 
@@ -22,6 +25,7 @@ struct HomePlace {
 
     /// From the sidebar: what's picked starts its column afresh.
     mutating func pick(_ pick: SidebarPick?) {
+        left = nil
         switch pick {
         case .tab(let tab):
             self.tab = tab
@@ -43,6 +47,7 @@ struct HomePlace {
     mutating func open(project: String? = nil, _ routes: [NotificationRoute] = [],
                        twoColumns: Bool, offTerminal: Bool = false) {
         let from = tab
+        left = nil
         if case .automation = routes.first {
             tab = .automations
             automations = NavigationPath(routes)
@@ -58,6 +63,7 @@ struct HomePlace {
 
     /// Every tab but the projects list shows one Mac's things by name.
     mutating func macChanged() {
+        left = nil
         automations = NavigationPath()
         todosVisit += 1
     }
@@ -69,8 +75,21 @@ struct HomePlace {
         if !two, let picked { projects.append(picked) }
     }
 
-    mutating func projectsChanged(_ names: [String]) {
-        if let picked, !names.contains(picked) { self.picked = nil }
+    /// The Mac takes a copy off the list as it starts removing it, and lists it again
+    /// when it couldn't. One in `removedHere`, by its name, gives way to its original.
+    mutating func projectsChanged(_ names: [String], removedHere: [String: String] = [:]) {
+        if let left, names.contains(left.copy) {
+            if tab == .projects, picked == left.original, projects.isEmpty { picked = left.copy }
+            self.left = nil
+        }
+        guard let picked, !names.contains(picked) else { return }
+        guard let original = removedHere[picked], names.contains(original) else {
+            self.picked = nil
+            return
+        }
+        left = (picked, original)
+        self.picked = original
+        projects = NavigationPath()
     }
 
     private mutating func reset(_ tab: HomeTab) {

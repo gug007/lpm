@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
@@ -15,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.EmptyState
@@ -25,8 +23,8 @@ import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.SearchField
-import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
+import cx.lpm.mobile.feature.memory.search.MemorySearchEmpty
 
 /** What the picker's rows and bar do. */
 @Immutable
@@ -93,6 +91,7 @@ fun ComposerMemoryPicker(
                                 key(row.name) {
                                     PickerSessionRow(
                                         row = row,
+                                        query = state.query,
                                         onPick = { actions.pick(row) },
                                         onPreview = { actions.preview(row) },
                                         onDelete = { actions.delete(row) }
@@ -110,33 +109,18 @@ fun ComposerMemoryPicker(
 
 @Composable
 private fun PickerOverlay(state: ComposerMemoryUiState) {
-    val (title, description, icon) = when {
-        state.sessions.isEmpty() && !state.loading -> Triple(
-            stringResource(R.string.memory_picker_empty),
-            stringResource(R.string.memory_picker_empty_description),
-            DesignR.drawable.ic_psychology
-        )
-
-        state.sessions.isNotEmpty() && state.visible.isEmpty() -> Triple(
-            stringResource(R.string.memory_picker_no_results, state.query),
-            stringResource(R.string.memory_picker_no_results_description),
-            DesignR.drawable.ic_search
-        )
-
-        else -> return
+    if (state.sessions.isNotEmpty()) {
+        if (state.visible.isEmpty()) {
+            MemorySearchEmpty(state.query, state.searching, state.searchError)
+        }
+        return
     }
+    if (state.loading) return
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         EmptyState(
-            title = title,
-            icon = painterResource(icon),
-            description = {
-                Text(
-                    text = description,
-                    style = LpmTheme.typography.body,
-                    color = LpmTheme.colors.secondaryLabel,
-                    textAlign = TextAlign.Center
-                )
-            }
+            title = stringResource(R.string.memory_picker_empty),
+            icon = painterResource(DesignR.drawable.ic_psychology),
+            description = stringResource(R.string.memory_picker_empty_description)
         )
     }
 }

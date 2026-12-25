@@ -88,7 +88,9 @@ fun ColumnScope.NotificationSettingsContent(
         Toggle(R.string.notify_waiting, prefs.waiting, on) { v ->
             onChange { it.copy(waiting = v) }
         }
-        Toggle(R.string.notify_finished, prefs.done, on) { v -> onChange { it.copy(done = v) } }
+        Toggle(R.string.notify_agent_finished, prefs.done, on) { v ->
+            onChange { it.copy(done = v) }
+        }
         Toggle(R.string.notify_error, prefs.error, on) { v -> onChange { it.copy(error = v) } }
     }
     ProjectLevelsSection(state.projects, prefs, onChange)

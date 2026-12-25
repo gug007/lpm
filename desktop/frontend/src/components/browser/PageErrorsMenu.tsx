@@ -6,7 +6,7 @@ import { FixWithAgentItems } from "../FixWithAgentItems";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { PageErrorRow } from "./PageErrorRow";
-import { pageErrorsPrompt } from "./pageErrors";
+import { pageErrorsPrompt, worstFirst } from "./pageErrors";
 import { usePageErrorList } from "./usePageErrors";
 
 interface PageErrorsMenuProps {
@@ -22,7 +22,8 @@ export function PageErrorsMenu({ id, projectName, anchor, onClose }: PageErrorsM
   const list = usePageErrorList(id);
   const [openKey, setOpenKey] = useState<number | null>(null);
   if (!list || list.errors.length === 0) return null;
-  const { errors, more } = list;
+  const { more } = list;
+  const errors = worstFirst(list.errors);
   const only = errors.find((error) => error.key === openKey);
   const chosen = only ? [only] : errors;
 

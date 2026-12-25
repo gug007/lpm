@@ -207,6 +207,7 @@ class ComposerStore internal constructor(
                 text = old.text,
                 todo = old.todo,
                 queuedAt = old.queuedAt,
+                draft = old.draft,
                 attachments = old.attachments.filter {
                     it.macPath != null
                 }
@@ -291,14 +292,14 @@ class ComposerStore internal constructor(
         draftSend?.cancel()
         draftSend = null
         update { s ->
-            s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(text = text, todo = todo) })
+            s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.saying(text).copy(todo = todo) })
         }
     }
 
     /** Write text to a tab by id; dropped if the tab is gone. */
     internal fun setText(text: String, tabId: String?) = update { s ->
         val index = s.tabs.indexOfFirst { it.id == tabId }
-        if (index < 0) s else s.copy(tabs = s.tabs.replaced(index) { it.saying(text) })
+        if (index < 0) s else s.copy(tabs = s.tabs.replaced(index) { it.reworded(text) })
     }
 
     /** The terminal went away or the session ended: stop timers and uploads, drop copies. */

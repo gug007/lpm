@@ -56,10 +56,11 @@ fun ComposerToast(
     modifier: Modifier = Modifier,
     detail: String? = null,
     action: String? = null,
+    actionDismisses: Boolean = true,
     onAction: () -> Unit = {}
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(text) {
+    LaunchedEffect(text, detail) {
         if (text != null) {
             delay(VISIBLE_MS)
             dismiss()
@@ -81,7 +82,14 @@ fun ComposerToast(
     ) { shown ->
         if (shown != null) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                ToastCapsule(shown.first, shown.second, action, onAction, onDismiss)
+                ToastCapsule(
+                    shown.first,
+                    shown.second,
+                    action,
+                    actionDismisses,
+                    onAction,
+                    onDismiss
+                )
             }
         }
     }
@@ -92,6 +100,7 @@ private fun ToastCapsule(
     text: String,
     detail: String?,
     action: String?,
+    actionDismisses: Boolean,
     onAction: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -142,7 +151,7 @@ private fun ToastCapsule(
                 modifier = Modifier
                     .background(Color.White, CircleShape)
                     .clickableNoIndication(onClick = {
-                        onDismiss()
+                        if (actionDismisses) onDismiss()
                         onAction()
                     })
                     .padding(horizontal = 12.dp, vertical = 4.dp)

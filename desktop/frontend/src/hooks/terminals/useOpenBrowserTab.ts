@@ -2,7 +2,7 @@ import { useCallback, type RefObject } from "react";
 import { collectPanes, type PaneNode } from "../../paneTree";
 import { projectAddress } from "../../peer/projectPorts";
 import { useBrowserUrls } from "../../store/browserUrls";
-import { urlOrigin } from "../../browserStartUrls";
+import { browserStartUrl, urlOrigin } from "../../browserStartUrls";
 
 // Show a page of one of the project's servers: focus the Browser tab already on
 // that server, wherever it is in the layout, or open one at the page in `paneId`
@@ -25,8 +25,12 @@ export function useOpenBrowserTab(
       const urls = useBrowserUrls.getState().urls;
       const panes = treeRef.current ? collectPanes(treeRef.current) : [];
       for (const pane of panes) {
+        // One that waits for its server still has the page it is to open on.
         const tabIdx = pane.tabs.findIndex(
-          (t) => t.kind === "browser" && origin !== null && urlOrigin(urls[t.id] ?? "") === origin,
+          (t) =>
+            t.kind === "browser" &&
+            origin !== null &&
+            (urlOrigin(urls[t.id] ?? "") === origin || urlOrigin(browserStartUrl(t.id) ?? "") === urlOrigin(url)),
         );
         if (tabIdx >= 0) return focusTerminal(pane.id, tabIdx);
       }

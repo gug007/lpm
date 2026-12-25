@@ -9,8 +9,12 @@ import Foundation
 /// touches anything.
 @Observable @MainActor
 final class MemoryStore {
-    @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored weak var model: AppModel? {
+        didSet { search.model = model }
+    }
     private var client: LpmClient? { model?.client }
+
+    let search = MemorySearchStore()
 
     // The last loaded folder listing per project, with its load state. A list
     // whose `exists` is false is the empty state, not a failure.
@@ -179,6 +183,7 @@ final class MemoryStore {
         if let list {
             lists[project] = list
             listError[project] = nil
+            search.listChanged(project)
         } else {
             listError[project] = error ?? "Couldn't load session memory."
         }
@@ -278,6 +283,7 @@ final class MemoryStore {
         documentLoading = []
         saving = []
         deleting = []
+        search.handleConnectionReset()
         guard let project = activeProject else { return }
         load(project)
         if let name = openName[project] { openSession(project, name: name) }
@@ -288,6 +294,7 @@ final class MemoryStore {
         lists[project] = nil
         listError[project] = nil
         listLoading.remove(project)
+        search.clear(project)
         for k in Array(documents.keys) where k.hasPrefix(project + "\n") { documents[k] = nil }
         openName[project] = nil
     }

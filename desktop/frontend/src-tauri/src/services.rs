@@ -519,13 +519,33 @@ pub fn toggle_project_service(
 ) -> Result<(), String> {
     let op = state.op_lock(&name);
     let _op = op.lock().unwrap();
-    let info = config::spawn_info(&name)?;
-    let currently_on = sessions::session_exists(&info.session)
-        && config::resolve_running_services(&info, &state.get_for_project(&name, &info))
-            .iter()
-            .any(|s| s == &service_name)
-        && !sessions::ended_services(&info.session).contains_key(&service_name);
-    do_set_service_running(&app, &state, &name, &service_name, !currently_on)
+    let on = service_up(&state, &name, &service_name)?;
+    do_set_service_running(&app, &state, &name, &service_name, !on)
+}
+
+/// Whether a service was started and its command still runs.
+pub(crate) fn service_up(
+    state: &State<'_, ServiceState>,
+    name: &str,
+    service_name: &str,
+) -> Result<bool, String> {
+    let info = config::spawn_info(name)?;
+    Ok(started_services(state, name, &info)
+        .iter()
+        .any(|s| s == service_name)
+        && !sessions::ended_services(&info.session).contains_key(service_name))
+}
+
+/// The services with a tab, ended ones included.
+pub(crate) fn started_services(
+    state: &State<'_, ServiceState>,
+    name: &str,
+    info: &config::SpawnInfo,
+) -> Vec<String> {
+    if !sessions::session_exists(&info.session) {
+        return vec![];
+    }
+    config::resolve_running_services(info, &state.get_for_project(name, info))
 }
 
 /// Stop one service by name, closing its tab — also the way to put away a
@@ -538,6 +558,21 @@ pub fn stop_project_service(
     service_name: String,
 ) -> Result<(), String> {
     set_service_running(&app, &state, &name, &service_name, false)
+}
+
+/// Stops a service and closes its tab, ended or not. Nothing to do for one
+/// that was never started.
+pub(crate) fn close_service(
+    app: &AppHandle,
+    state: &State<'_, ServiceState>,
+    name: &str,
+    service_name: &str,
+) -> Result<(), String> {
+    let info = config::spawn_info(name)?;
+    if !info.services.contains_key(service_name) {
+        return Ok(());
+    }
+    set_service_running(app, state, name, service_name, false)
 }
 
 /// Restart one service: run it again in its pane, stopping the run still

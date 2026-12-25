@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.link.Hosts
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.MacVia
+import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.trimmedOrNull
@@ -102,6 +103,12 @@ internal class SavedMacs(private val s: MacSession) {
         val wasActive = s.state.value.activeMacId in gone
         val next = if (wasActive) macs.firstOrNull { it.localId !in gone } else null
         if (wasActive) s.resetSessionState()
+        val sources = macs.filter {
+            it.localId in gone && it.via == null
+        }.mapNotNull { it.serverId }
+        s.stores.filterIsInstance<MachineImporter>().forEach { importer ->
+            importer.away.forget { key -> key in gone || sources.any { key.startsWith("$it/") } }
+        }
         for (removed in gone) {
             credentials.delete(removed)
             s.env.prefs.remove(PreferenceKeys.pushRegistered(removed))

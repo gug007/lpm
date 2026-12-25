@@ -51,7 +51,17 @@ data class DictationState(
     fun canResend(owner: String): Boolean = resendable && failure(owner) != null
 
     val isTranscribing: Boolean get() = phase == DictationPhase.Transcribing
+
+    /** How long the take has run, one whose words are still arriving too; none once it's over. */
+    fun takeLengthMs(now: Long = dictationNow()): Long = when (phase) {
+        DictationPhase.Recording -> now - (startedAt ?: now)
+        DictationPhase.Transcribing -> lengthMs
+        else -> 0
+    }
 }
+
+/** A take this long isn't thrown away without asking. */
+const val LONG_TAKE_MS = 15_000L
 
 /** A monotonic clock in milliseconds, so a take's length survives a wall-clock change. */
 fun dictationNow(): Long = System.nanoTime() / NANOS_PER_MILLI

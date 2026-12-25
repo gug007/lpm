@@ -53,7 +53,7 @@ internal fun McpServerFormFields(
     onPasting: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shown = if (draft.isDirty) draft.issue(list) else null
+    val shown = if (draft.isDirty || draft.missingAccounts(list)) draft.issue(list) else null
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (draft.isNew) runCatching { nameFocus.requestFocus() } }
     Column(
@@ -62,6 +62,7 @@ internal fun McpServerFormFields(
             .verticalScroll(rememberScrollState())
             .padding(top = ListDefaults.ContentTopPadding - 12.dp, bottom = 16.dp)
     ) {
+        noteText(draft, list)?.let { WarningSection(it) }
         if (pasting) {
             McpPasteBox(
                 onUse = { server ->
@@ -118,7 +119,7 @@ internal fun McpServerFormFields(
         }
         McpPlaceSection(draft, hasProject = list?.hasProject == true, onEdit = onEdit)
         McpAgentsSection(draft, invalid = shown?.field == McpField.Agents, onEdit = onEdit)
-        shown?.let { IssueSection(it) }
+        shown?.let { WarningSection(issueText(it.text)) }
     }
 }
 
@@ -153,7 +154,7 @@ private fun NameSection(
 }
 
 @Composable
-private fun IssueSection(issue: McpIssue) {
+private fun WarningSection(text: String) {
     val orange = LpmTheme.colors.orange
     ListSection {
         ListRow {
@@ -166,7 +167,7 @@ private fun IssueSection(issue: McpIssue) {
                 )
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    text = issueText(issue.text),
+                    text = text,
                     style = LpmTheme.typography.footnote,
                     color = orange
                 )

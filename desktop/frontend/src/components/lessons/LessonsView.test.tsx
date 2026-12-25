@@ -21,7 +21,7 @@ vi.mock("../GlobalPageHeader", () => ({
 import { CATALOG_LESSONS } from "../../lessonCatalog";
 import { lessonUrl } from "../../lessons";
 import { LESSON_TOPICS } from "../../lessonTopics";
-import { LESSONS_TAGLINE, isNewLesson } from "./lessonsModel";
+import { LESSONS_TAGLINE, isNewLesson, matchesInOtherTopics } from "./lessonsModel";
 import { LessonsView } from "./LessonsView";
 
 const NOW = new Date(2026, 11, 11, 12);
@@ -94,6 +94,23 @@ describe("LessonsView", () => {
     expect(host.textContent).toContain("No lesson matches “zzzz”.");
     act(() => button("Show all lessons").click());
     expect(cards().length).toBeGreaterThanOrEqual(CATALOG_LESSONS.length);
+  });
+
+  it("says when other topics have what the picked one doesn't, and keeps the search on the way there", () => {
+    act(() => button("Get started").click());
+    search("limit");
+    const others = matchesInOtherTopics(CATALOG_LESSONS, "get-started", "limit");
+    expect(others).toBeGreaterThan(0);
+    expect(cards()).toEqual([]);
+    expect(host.textContent).toContain("No lesson in Get started matches “limit”.");
+    act(() => button(`Show ${others} in other topics`).click());
+    expect(host.querySelector("input")!.value).toBe("limit");
+    expect(button("All").getAttribute("aria-pressed")).toBe("true");
+    expect(cards()).toHaveLength(others);
+
+    act(() => button("Get started").click());
+    search("zzzz");
+    expect(host.textContent).toContain("No lesson matches “zzzz”. Show all lessons");
   });
 
   it("opens a lesson on YouTube", () => {

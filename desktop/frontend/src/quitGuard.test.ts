@@ -1,24 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ToastOptions } from "./notifications/types";
 import { STATUS_RUNNING, STATUS_WAITING, type ProjectInfo, type StatusEntry } from "./types";
 
 const bridge = vi.hoisted(() => ({
   quit: vi.fn<(keep?: boolean) => Promise<void>>(() => Promise.resolve()),
   survives: vi.fn<() => Promise<boolean>>(() => Promise.resolve(false)),
   projects: [] as ProjectInfo[],
-  toasts: [] as { kind: string; message: unknown; options?: { id?: string } }[],
+  toasts: [] as { kind: string; message: unknown; options?: ToastOptions }[],
   dismissed: [] as unknown[],
+  revealed: vi.fn(() => Promise.resolve("main")),
 }));
 
 vi.mock("../bridge/commands", () => ({ QuitApp: bridge.quit, TerminalsSurviveQuit: bridge.survives }));
 vi.mock("./store/app", () => ({
   useAppStore: { getState: () => ({ projects: bridge.projects }) },
 }));
+vi.mock("./revealTerminal", () => ({ revealTerminal: bridge.revealed }));
 vi.mock("./store/globalAgentStatus", () => ({
   useGlobalAgentStatus: { getState: () => ({ entries: [] }) },
 }));
 vi.mock("./notifications/toast", () => ({
   toast: Object.assign(vi.fn(), {
-    loading: (message: unknown, options?: { id?: string }) => {
+    loading: (message: unknown, options?: ToastOptions) => {
       bridge.toasts.push({ kind: "loading", message, options });
       return options?.id ?? "t";
     },
@@ -74,7 +77,9 @@ beforeEach(() => {
   bridge.survives.mockImplementation(() => Promise.resolve(false));
   bridge.projects = [];
   bridge.toasts = [];
+  stopWaitingToQuit();
   bridge.dismissed = [];
+  bridge.revealed.mockClear();
   useQuitGuard.setState({ asking: null, waiting: false, canKeep: false });
 });
 
@@ -183,6 +188,67 @@ describe("quit guard", () => {
     checkWaitingToQuit();
     expect(bridge.quit).not.toHaveBeenCalled();
     expect(bridge.dismissed).toContain("quit-when-agents-finish");
+  });
+
+  describe("the waiting notice", () => {
+    const shown = () => bridge.toasts.at(-1)!;
+    const labels = () => {
+      const { action, actions = [], cancel } = shown().options!;
+      return [action, ...actions, cancel].map((a) => a?.label);
+    };
+    const agents = (...entries: StatusEntry[]) => (bridge.projects = [project("ml-pipeline", entries)]);
+
+    it("names the agent that waits, opens its tab and keeps waiting to quit", () => {
+      agents(entry("codex_b", STATUS_WAITING), entry("claude_code_a", STATUS_RUNNING));
+      quitWhenAgentsFinish();
+      expect(shown().message).toBe("lpm quits when 2 agents finish");
+      expect(shown().options?.description).toBe("Codex in ml-pipeline is waiting for your answer.");
+      expect(labels()).toEqual(["Answer Codex", "Quit now", "Don't quit"]);
+
+      expect(shown().options?.action?.staysOpen).toBe(true);
+      shown().options?.action?.onClick();
+      expect(bridge.revealed).toHaveBeenCalledWith("ml-pipeline", "%codex_b");
+      expect(useQuitGuard.getState().waiting).toBe(true);
+      expect(bridge.quit).not.toHaveBeenCalled();
+    });
+
+    it("keeps up as agents are answered, start and finish, and still quits", () => {
+      agents(entry("codex_b", STATUS_WAITING));
+      quitWhenAgentsFinish();
+      agents(entry("codex_b", STATUS_RUNNING));
+      checkWaitingToQuit();
+      expect(shown().options?.description).toBeUndefined();
+      expect(labels()).toEqual(["Quit now", "Don't quit"]);
+
+      agents(entry("codex_b", STATUS_RUNNING), entry("gemini_c", STATUS_WAITING));
+      checkWaitingToQuit();
+      expect(shown().message).toBe("lpm quits when 2 agents finish");
+      expect(labels()[0]).toBe("Answer Gemini CLI");
+
+      agents();
+      checkWaitingToQuit();
+      expect(bridge.quit).toHaveBeenCalledTimes(1);
+      expect(bridge.dismissed).toContain("quit-when-agents-finish");
+    });
+
+    it("isn't shown again without news, so closing it sticks until there is some", () => {
+      agents(entry("codex_b", STATUS_WAITING));
+      quitWhenAgentsFinish();
+      checkWaitingToQuit();
+      checkWaitingToQuit();
+      expect(bridge.toasts).toHaveLength(1);
+    });
+
+    it("comes back when a second Quit is cancelled, still waiting", async () => {
+      agents(entry("claude_code_a", STATUS_RUNNING));
+      quitWhenAgentsFinish();
+      requestQuit();
+      await asked();
+      cancelQuit();
+      expect(bridge.toasts).toHaveLength(2);
+      expect(useQuitGuard.getState().waiting).toBe(true);
+      expect(bridge.quit).not.toHaveBeenCalled();
+    });
   });
 
   it("words the wait by how many are left", () => {

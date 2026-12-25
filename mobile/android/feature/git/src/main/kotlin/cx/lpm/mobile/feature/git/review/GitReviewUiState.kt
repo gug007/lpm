@@ -67,6 +67,8 @@ data class GitReviewUiState(
     val message: String = "",
     /** The message is the one the Mac drafted from the diff. */
     val drafted: Boolean = false,
+    /** That one took the place of a typed message, which can be put back. */
+    val replacedTyped: Boolean = false,
     val selectedCount: Int = 0,
     /** The checked-out branch, which Commit and Push sends to origin; null when detached. */
     val branch: String? = null,
@@ -113,6 +115,11 @@ data class GitReviewUiState(
 ) {
     val committing: Boolean
         get() = busy == CommitBusy.Committing || busy == CommitBusy.CommittingOnly
+
+    /** The other scopes that hold files, and how many, once known. */
+    val otherScopes: List<Pair<ReviewScope, Int>>
+        get() = listOf(ReviewScope.LastTurn to turnFiles, ReviewScope.Branch to branchFiles)
+            .mapNotNull { (scope, files) -> files?.takeIf { it > 0 }?.let { scope to it } }
 }
 
 /**

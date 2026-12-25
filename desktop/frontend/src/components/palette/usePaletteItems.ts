@@ -10,6 +10,7 @@ import { settingItems } from "../../palette/sources/settings";
 import { skillItems } from "../../palette/sources/skills";
 import { tabItems } from "../../palette/sources/tabs";
 import { todoItems } from "../../palette/sources/todos";
+import { whereDetail, type Machines } from "../../palette/sources/where";
 import type { PaletteItem } from "../../palette/types";
 import { peerSlugOf } from "../../peer/markers";
 import { buildSearchEntries } from "../../settings-registry";
@@ -30,7 +31,7 @@ import { usePaletteGit } from "./usePaletteGit";
 // Everything the palette can reach, read from the stores the rest of the app
 // already keeps. Mounted only while the palette is up, so none of it is
 // watched the rest of the time.
-export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo[] } {
+export function usePaletteItems(machines: Machines): { items: PaletteItem[]; projects: ProjectInfo[] } {
   const selected = useAppStore((s) => (s.view === "projects" ? s.selected : null));
   const recent = useAppStore((s) => s.mruProjects);
   const projects = useShownProjects();
@@ -48,25 +49,34 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo
   const tabs = useMemo(
     () =>
       tabItems(
-        { projects, targets, titles, global: { key: GLOBAL_TERMINALS_KEY, entries: globalEntries }, now },
+        { projects, targets, titles, global: { key: GLOBAL_TERMINALS_KEY, entries: globalEntries }, now, machines },
         tabActs,
       ),
-    [projects, targets, titles, globalEntries, now],
+    [projects, targets, titles, globalEntries, now, machines],
   );
-  const projectRows = useMemo(() => projectItems(projects, selected, recent, projectActs), [projects, selected, recent]);
-  const services = useMemo(() => serviceItems(projects, selected, serviceActs), [projects, selected]);
-  const actions = useMemo(() => actionItems(projects, selected, actionActs), [projects, selected]);
+  const projectRows = useMemo(
+    () => projectItems(projects, selected, recent, projectActs, machines),
+    [projects, selected, recent, machines],
+  );
+  const services = useMemo(
+    () => serviceItems(projects, selected, serviceActs, machines),
+    [projects, selected, machines],
+  );
+  const actions = useMemo(() => actionItems(projects, selected, actionActs, machines), [projects, selected, machines]);
+  const selectedLabel = selected
+    ? (whereDetail(displayNameForProjectName(selected, projects), selected, machines) ?? "")
+    : "";
   const root = projects.find((p) => p.name === selected)?.root ?? "";
   const git = usePaletteGit(root);
   const gitRows = useMemo(
     () =>
       selected && root && git
-        ? gitItems({ name: selected, label: displayNameForProjectName(selected, projects), root }, git, gitActs)
+        ? gitItems({ name: selected, label: selectedLabel, root }, git, gitActs)
         : [],
-    [selected, root, git, projects],
+    [selected, root, git, selectedLabel],
   );
   const skills = useMemo(() => skillItems(skillLists, selected, skillActs), [skillLists, selected]);
-  const todoRows = useMemo(() => todoItems(todos, projects, todoActs), [todos, projects]);
+  const todoRows = useMemo(() => todoItems(todos, projects, todoActs, machines), [todos, projects, machines]);
   const settings = useMemo(
     () => settingItems(buildSearchEntries({ experimentalTTS }), settingActs),
     [experimentalTTS],
@@ -84,14 +94,14 @@ export function usePaletteItems(): { items: PaletteItem[]; projects: ProjectInfo
         selected
           ? {
               name: selected,
-              label: displayNameForProjectName(selected, projects),
+              label: selectedLabel,
               duplicateShortcut,
               tab: shareTab,
             }
           : null,
         commandActs,
       ),
-    [selected, projects, duplicateShortcut, shareTab],
+    [selected, selectedLabel, duplicateShortcut, shareTab],
   );
 
   const items = useMemo(

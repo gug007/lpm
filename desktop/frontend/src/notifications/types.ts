@@ -7,6 +7,8 @@ export type ToastKind = "default" | "success" | "info" | "warning" | "error" | "
 export interface ToastAction {
   label: string;
   onClick: () => void;
+  /** Leaves the toast up: its news still stands after this. */
+  staysOpen?: boolean;
 }
 
 /** Work done in steps: how many are behind it, out of how many. */
@@ -33,6 +35,8 @@ export interface ToastOptions {
   description?: ReactNode;
   /** Raw output, folded away under Details. */
   details?: string;
+  /** What Copy error copies, when that isn't the words the toast shows. */
+  copy?: string;
   duration?: number;
   action?: ToastAction;
   cancel?: ToastAction;
@@ -71,6 +75,7 @@ export interface ToastModel {
   /** Raw output (git's stderr, a stack) folded under Details. */
   details?: string;
   detailsOpen?: boolean;
+  copy?: string;
   quote?: string;
   tag?: string;
   progress?: ToastProgress;

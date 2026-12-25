@@ -24,7 +24,9 @@ export function usePrMergeWatchEvents(): void {
     const off = EventsOn(PR_MERGE_WATCH_EVENT, (watch: PrMergeWatch) => {
       if (!watch?.path) return;
       usePrMergeWatch.getState().apply(watch);
-      if (watch.state === "merged") void afterMerge(watch.path, watch.number, watch.deletedBranch);
+      if (watch.state === "merged") {
+        void afterMerge(watch.path, watch.number, watch.deletedBranch, { base: watch.base });
+      }
       if (watch.state === "stopped") {
         toast.error(`Stopped waiting to merge #${watch.number}`, {
           description: watch.reason,

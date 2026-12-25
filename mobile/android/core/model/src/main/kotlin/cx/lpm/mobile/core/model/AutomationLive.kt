@@ -60,18 +60,24 @@ fun automationLiveTail(text: String, maxLines: Int = LIVE_TAIL_LINES): String =
         .joinToString("\n")
 
 /**
- * The questions the run still going asked: one from a finished run names its entry,
- * and a keyed one belongs to no run.
+ * The questions the run still going in [project] asked: one from a finished run names its
+ * entry, and a keyed one belongs to no run. An older Mac's run may be any project's.
  */
-val AutomationJob.runningRunAsks: List<AutomationAsk>
-    get() = if (running) asks.filter { it.isOpen && it.at == null && it.holdsJob } else emptyList()
-
-/** The questions it waits on outside the run still going, which shows its own. */
-val AutomationJob.asksOutsideRun: List<AutomationAsk>
-    get() {
-        val run = runningRunAsks.mapTo(HashSet()) { it.id }
-        return asks.filterNot { it.id in run }
+fun AutomationJob.runningRunAsks(project: String): List<AutomationAsk> =
+    if (!runHere(project).running) {
+        emptyList()
+    } else {
+        asks.filter {
+            it.isOpen && it.at == null && it.holdsJob &&
+                (liveRuns == null || it.project.isEmpty() || it.project == project)
+        }
     }
+
+/** The questions it waits on outside the run still going there, which shows its own. */
+fun AutomationJob.asksOutsideRun(project: String): List<AutomationAsk> {
+    val run = runningRunAsks(project).mapTo(HashSet()) { it.id }
+    return asks.filterNot { it.id in run }
+}
 
 /**
  * A Manual automation only runs when asked to, so on/off says nothing about it: its

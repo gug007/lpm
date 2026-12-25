@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 use tauri::{Emitter, Manager, State};
 use tungstenite::{Error as WsError, Message, WebSocket};
 
+mod address;
 mod agentfiles;
 mod hostport;
 mod pairqr;
@@ -34,6 +35,7 @@ mod removal;
 mod share;
 pub(crate) mod syncswitch;
 mod wake;
+pub(crate) use address::{peer_check_ssh_address, peer_set_ssh_address};
 pub(crate) use agentfiles::{
     computers, names_computer, peer_agent_files_set, reach_name, take_computer, Computer,
 };
@@ -56,6 +58,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3); // per-candidate dial cap when pairing
 const PAIR_REQUEST_WINDOW: Duration = Duration::from_secs(150); // wait for the other Mac to approve
 const INVOKE_GRACE: Duration = Duration::from_secs(5); // past the host's own deadline, so its error comes back
+const PAIRING_CANCELLED: &str = "pairing cancelled"; // this and the next get their words in src/peer/pairingError.ts
+const PAIRING_HUNG_UP: &str = "pairing connection closed";
 const SYNC_TIMEOUT: Duration = Duration::from_secs(60); // digest / fetch round-trip
 const SYNC_APPLY_TIMEOUT: Duration = Duration::from_secs(180); // an older host snapshots all of ~/.lpm first
 pub(crate) const IGNORED_SYNC_UNSUPPORTED: &str =
@@ -128,7 +132,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 20] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 21] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -148,6 +152,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 20] = [
     ("supportsTabShare", |c| &c.supports_tab_share),
     ("supportsAgentFiles", |c| &c.supports_agent_files),
     ("supportsAgentExec", |c| &c.supports_agent_exec),
+    ("supportsWorktreeFrom", |c| &c.supports_worktree_from),
     ("keepsTerminals", |c| &c.keeps_terminals),
 ];
 
@@ -197,6 +202,7 @@ struct PeerConn {
     supports_agent_files: AtomicBool, // agents here may copy files there, as far as it allows (agentcp.rs)
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     supports_agent_code: AtomicBool,  // ...on the code they have here (agentcode.rs)
+    supports_worktree_from: AtomicBool, // a new worktree there starts on a picked branch (worktree_start.rs)
     shares_sync_switch: AtomicBool, // its config-sync switch and ours are one (peerclient/syncswitch.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
@@ -284,6 +290,7 @@ impl PeerConn {
             supports_agent_files: AtomicBool::new(false),
             supports_agent_exec: AtomicBool::new(false),
             supports_agent_code: AtomicBool::new(false),
+            supports_worktree_from: AtomicBool::new(false),
             shares_sync_switch: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
             keeps_terminals: AtomicBool::new(false),
@@ -593,7 +600,12 @@ impl PeerClientHub {
                     "autoSyncOffer": syncswitch::offered(p),
                     "platform": p.platform,
                     "headless": p.headless,
+                    "timeZone": p.time_zone,
                     "sshHost": p.ssh.destination(),
+                    "sshTarget": address::typed_target(&p.ssh),
+                    "sshIdentity": conn.filter(|_| !connected).and_then(|c| {
+                        c.tunnel.lock().unwrap().as_ref()?.refused_identity()
+                    }),
                     "version": p.version,
                     "tunnel": tunnel,
                     "updating": updating,
@@ -658,6 +670,17 @@ impl PeerClientHub {
         std::thread::spawn(move || run_conn(hub, conn2, generation));
     }
 
+    /// Dial `slug` again now, as `peer_reconnect` does. Nothing while it's paused.
+    pub(crate) fn reconnect(&self, slug: &str) -> Result<(), String> {
+        let entry = self.peer_entry(slug).ok_or("no such peer")?;
+        if entry.enabled {
+            self.stop_conn(slug, "reconnecting");
+            self.start_conn(slug);
+            emit_state_changed(self);
+        }
+        Ok(())
+    }
+
     /// Stop and forget a peer's live connection (config is handled by the caller).
     /// `reason` is what any in-flight request to that peer fails with, so a caller
     /// that is only restarting the connection doesn't report it as a removal.
@@ -677,12 +700,6 @@ impl PeerClientHub {
             conn.phones.lock().unwrap().clear();
             crate::porttunnel::drop_client_conn(slug);
             conn.fail_pending(reason);
-        }
-    }
-
-    fn emit_pair_failed(&self, error: &str) {
-        if let Some(app) = self.app() {
-            let _ = app.emit("peer-pair-failed", json!({ "error": error }));
         }
     }
 
@@ -706,16 +723,13 @@ impl PeerClientHub {
             .map(|p| p.device_id.clone())
     }
 
-    /// The name this Mac already gave the machine `host_id`, kept over the one
-    /// it reports when it is paired again.
-    fn kept_alias(&self, host_id: &str) -> Option<String> {
-        if host_id.is_empty() {
-            return None;
-        }
+    /// The name this Mac already gave the machine `host_id`, or the one behind the
+    /// certificate `fp`, kept over the one it reports when it is paired again.
+    fn kept_alias(&self, host_id: &str, fp: Option<&str>) -> Option<String> {
         let cfg = self.inner.config.lock().unwrap();
         cfg.peers
             .iter()
-            .find(|p| p.host_id == host_id && !p.alias.trim().is_empty())
+            .find(|p| same_machine(p, host_id, fp) && !p.alias.trim().is_empty())
             .map(|p| p.alias.clone())
     }
 
@@ -784,8 +798,15 @@ impl PeerClientHub {
 
         let mut chosen: Option<(ClientWs, String, Option<String>)> = None;
         let mut last_err = "no candidate addresses".to_string();
+        let cancelled = || self.inner.pair_gen.load(Ordering::SeqCst) != generation;
         for h in &hosts {
-            match dial_reciprocal(h, port, Some(CONNECT_TIMEOUT)) {
+            let dialed = dial_reciprocal(h, port, Some(CONNECT_TIMEOUT));
+            // Before it is asked: a request nobody waits for would still put the
+            // question on that machine's screen.
+            if cancelled() {
+                return Err(PAIRING_CANCELLED.to_string());
+            }
+            match dialed {
                 Ok((ws, fp)) => {
                     chosen = Some((ws, h.clone(), fp));
                     break;
@@ -795,43 +816,30 @@ impl PeerClientHub {
         }
         let (mut ws, host, captured_fp) = match chosen {
             Some(v) => v,
-            None => {
-                let e = format!("could not reach that machine: {last_err}");
-                self.emit_pair_failed(&e);
-                return Err(e);
-            }
+            None => return Err(format!("could not reach that machine: {last_err}")),
         };
 
         let known = self.known_device(&[host.clone()], port, captured_fp.as_deref());
-        if let Err(e) = ws.send(Message::text(
+        ws.send(Message::text(
             json!({ "t": "pairRequest", "name": local_name(), "hostId": peer::local_host_id(),
                 "platform": peer::platform_id(), "replaces": known })
             .to_string(),
-        )) {
-            let e = e.to_string();
-            self.emit_pair_failed(&e);
-            return Err(e);
-        }
+        ))
+        .map_err(|e| e.to_string())?;
         let _ = ws.get_ref().tcp().set_read_timeout(Some(POLL));
 
         let deadline = Instant::now() + PAIR_REQUEST_WINDOW;
         loop {
-            if self.inner.pair_gen.load(Ordering::SeqCst) != generation {
+            if cancelled() {
                 let _ = ws.close(None);
                 let _ = ws.flush();
-                return Err("pairing cancelled".to_string());
+                return Err(PAIRING_CANCELLED.to_string());
             }
             if Instant::now() >= deadline {
-                let e = "pairing request timed out".to_string();
-                self.emit_pair_failed(&e);
-                return Err(e);
+                return Err("pairing request timed out".to_string());
             }
             match ws.read() {
-                Ok(m) if m.is_close() => {
-                    let e = format!("the other {MACHINE} closed the connection");
-                    self.emit_pair_failed(&e);
-                    return Err(e);
-                }
+                Ok(m) if m.is_close() => return Err(PAIRING_HUNG_UP.to_string()),
                 Ok(m) if m.is_text() => {
                     let Ok(txt) = m.to_text() else { continue };
                     let Ok(v) = serde_json::from_str::<Value>(txt) else {
@@ -856,13 +864,11 @@ impl PeerClientHub {
                             );
                         }
                         "error" => {
-                            let e = v
+                            return Err(v
                                 .get("error")
                                 .and_then(Value::as_str)
                                 .unwrap_or("pairing rejected")
-                                .to_string();
-                            self.emit_pair_failed(&e);
-                            return Err(e);
+                                .to_string());
                         }
                         _ => {}
                     }
@@ -872,15 +878,9 @@ impl PeerClientHub {
                     if e.kind() == std::io::ErrorKind::WouldBlock
                         || e.kind() == std::io::ErrorKind::TimedOut => {}
                 Err(WsError::ConnectionClosed) | Err(WsError::AlreadyClosed) => {
-                    let e = format!("the other {MACHINE} closed the connection");
-                    self.emit_pair_failed(&e);
-                    return Err(e);
+                    return Err(PAIRING_HUNG_UP.to_string());
                 }
-                Err(e) => {
-                    let e = e.to_string();
-                    self.emit_pair_failed(&e);
-                    return Err(e);
-                }
+                Err(e) => return Err(e.to_string()),
             }
         }
     }
@@ -910,7 +910,7 @@ impl PeerClientHub {
         let host_id = s("hostId");
         let host_name = {
             let n = s("hostName");
-            if let Some(kept) = self.kept_alias(&host_id) {
+            if let Some(kept) = self.kept_alias(&host_id, captured_fp.as_deref()) {
                 kept
             } else if n.is_empty() {
                 "Mac".to_string()
@@ -919,9 +919,9 @@ impl PeerClientHub {
             }
         };
         if device_id.is_empty() || token.is_empty() || slug.len() != 8 {
-            let e = format!("the other {MACHINE} sent an incomplete pairing reply");
-            self.emit_pair_failed(&e);
-            return Err(e);
+            return Err(format!(
+                "the other {MACHINE} sent an incomplete pairing reply"
+            ));
         }
         {
             let mut cfg = self.inner.config.lock().unwrap();
@@ -944,16 +944,14 @@ impl PeerClientHub {
                 auto_sync_at: 0,
                 platform: s("hostPlatform"),
                 headless: reply.get("hostHeadless").and_then(Value::as_bool),
+                time_zone: None,
                 version: s("hostVersion"),
                 phone_server_id: String::new(),
                 ssh: Default::default(),
                 wake: Vec::new(),
             });
         }
-        if let Err(e) = self.keep_newest(&slug) {
-            self.emit_pair_failed(&e);
-            return Err(e);
-        }
+        self.keep_newest(&slug)?;
         self.start_conn(&slug);
         emit_state_changed(self);
 
@@ -973,6 +971,7 @@ impl PeerClientHub {
         let (code, out_port, out_hosts) = {
             let mut cfg = self.inner.config.lock().unwrap();
             cfg.host.enabled = true;
+            cfg.host.before_invite = None;
             // Reciprocal pairing needs the other Mac to reach us, and it arrives
             // over the LAN. An explicit bind_address still wins — someone who
             // pinned the listener to one interface meant it.
@@ -1979,6 +1978,7 @@ fn run_conn(hub: PeerClientHub, conn: Arc<PeerConn>, generation: u64) {
         *conn.out.lock().unwrap() = None;
         if let Some(app) = hub.app() {
             crate::signin::peers::gone(&app, &conn.slug);
+            crate::mail_stopped::peers::gone(&app, &conn.slug);
         }
         conn.phones.lock().unwrap().clear();
         crate::porttunnel::drop_client_conn(&conn.slug);
@@ -2105,6 +2105,14 @@ fn os_connect(host: &str, port: u16, timeout: Option<Duration>) -> Result<TcpStr
     })
 }
 
+/// An IPv6 address goes in brackets, or its last part would read as the port.
+fn ws_url(host: &str, port: u16) -> String {
+    match host.split('%').next() {
+        Some(address) if address.contains(':') => format!("ws://[{address}]:{port}/"),
+        _ => format!("ws://{host}:{port}/"),
+    }
+}
+
 /// Complete the WebSocket handshake over a live TLS session. The TLS handshake has
 /// already run (via `complete_io`), so the leaf was verified/captured before this.
 fn finish_tls_ws(
@@ -2114,7 +2122,7 @@ fn finish_tls_ws(
     port: u16,
 ) -> Result<ClientWs, String> {
     let tls = rustls::StreamOwned::new(conn, tcp);
-    let url = format!("ws://{host}:{port}/");
+    let url = ws_url(host, port);
     let (ws, _) =
         tungstenite::client(url, ClientStream::Tls(Box::new(tls))).map_err(|e| e.to_string())?;
     Ok(ws)
@@ -2200,7 +2208,7 @@ fn dial_capture(
 /// encrypted channel (its acceptor answers the TLS ClientHello as garbage).
 fn dial_plain(host: &str, port: u16, timeout: Option<Duration>) -> Result<ClientWs, String> {
     let tcp = tcp_connect(host, port, timeout)?;
-    let url = format!("ws://{host}:{port}/");
+    let url = ws_url(host, port);
     let (ws, _) = tungstenite::client(url, ClientStream::Plain(tcp)).map_err(|e| e.to_string())?;
     Ok(ws)
 }
@@ -2422,6 +2430,13 @@ fn apply_host_report(p: &mut PeerEntry, ready: &Value) -> bool {
         p.wake = wake;
         true
     };
+    let changed = match crate::hosttimezone::reported(ready) {
+        zone @ Some(_) if zone != p.time_zone => {
+            p.time_zone = zone;
+            true
+        }
+        _ => changed,
+    };
     let headless = ready.get("hostHeadless").and_then(Value::as_bool);
     if p.headless == headless {
         return changed;
@@ -2632,6 +2647,8 @@ fn connect_session(
         .store(has_feature(crate::agentexec::FEATURE), Ordering::Relaxed);
     conn.supports_agent_code
         .store(has_feature(crate::peer::CODE_FEATURE), Ordering::Relaxed);
+    conn.supports_worktree_from
+        .store(has_feature(crate::worktree_start::FEATURE), Ordering::Relaxed);
     conn.supports_wake
         .store(has_feature(crate::wakeonlan::FEATURE), Ordering::Relaxed);
     conn.keeps_terminals.store(
@@ -2669,6 +2686,7 @@ fn connect_session(
     // Sign-in requests already waiting there, which no event will announce.
     if let Some(app) = app.as_ref().filter(|_| !guest) {
         crate::signin::peers::refresh(app, &conn.slug);
+        crate::mail_stopped::peers::refresh(app, &conn.slug, None);
     }
     // This Mac's usage limits, which the host answers with its own.
     if let Some(app) = app
@@ -2766,7 +2784,7 @@ fn connect_session(
             conn.health.pinged();
             last_ping = Instant::now();
         }
-        if conn.health.changed() {
+        if conn.health.changed(last_heard.elapsed()) {
             emit_state_changed(hub);
         }
         if pace.due(Instant::now()) {
@@ -3092,6 +3110,15 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                 if name == crate::signin::approval::REQUEST_EVENT {
                     crate::signin::peers::refresh(app, slug);
                 }
+                if name == crate::sendto::FAILED_EVENT {
+                    crate::sendto::from_peer(app, slug, &payload);
+                }
+                if name == crate::mail_stopped::EVENT {
+                    crate::mail_stopped::peers::from_peer(app, slug, &payload);
+                }
+                if name == crate::signin::missed::MISSED_EVENT {
+                    crate::signin::missed::from_peer(app, slug, &payload);
+                }
                 // Someone asks to join a tab a paired Mac shared on the host, which
                 // brings this window up as asking would on a machine of its own.
                 if name == crate::tabshare::KNOCK_EVENT {
@@ -3315,8 +3342,8 @@ pub async fn peer_add(
 }
 
 /// Ask a discovered Mac to pair via tap-to-approve (no invite). Emits
-/// `peer-pair-pending` with the SAS to compare, then `peer-state-changed` on
-/// success or `peer-pair-failed` on error/decline/timeout. Off the UI thread.
+/// `peer-pair-pending` with the SAS to compare, then answers with the new slug,
+/// or with why it didn't pair. Off the UI thread.
 #[tauri::command]
 pub async fn peer_pair_request(
     hub: State<'_, PeerClientHub>,
@@ -3354,7 +3381,8 @@ pub(crate) fn add_peer_blocking(
         dial_pair(h, port, &code, invite_fp.as_deref(), known.as_deref())
     })?;
     let alias = if alias.trim().is_empty() {
-        hub.kept_alias(&host_id).unwrap_or(host_name)
+        hub.kept_alias(&host_id, invite_fp.as_deref())
+            .unwrap_or(host_name)
     } else {
         alias
     };
@@ -3382,6 +3410,7 @@ pub(crate) fn add_peer_blocking(
             // an entry paired before hosts sent a platform at all.
             platform: String::new(),
             headless: None,
+            time_zone: None,
             version: String::new(),
             phone_server_id: String::new(),
             ssh: Default::default(),
@@ -3394,17 +3423,24 @@ pub(crate) fn add_peer_blocking(
     Ok(json!({ "slug": slug }))
 }
 
+/// Whether `p` is the machine `host_id`, or the one behind the certificate `fp`:
+/// one that lost its pairings comes back under a new id, with its old certificate.
+fn same_machine(p: &PeerEntry, host_id: &str, fp: Option<&str>) -> bool {
+    (!host_id.is_empty() && p.host_id == host_id) || (fp.is_some() && p.tls_fp.as_deref() == fp)
+}
+
 /// The entries a fresh pairing under `slug` supersedes: earlier ones under the
-/// same slug, and any for the same machine (host id) under another slug.
+/// same slug, and any for the same machine under another slug.
 fn superseded(peers: &[PeerEntry], slug: &str) -> Vec<usize> {
     let Some(newest) = peers.iter().rposition(|p| p.slug == slug) else {
         return Vec::new();
     };
-    let host_id = &peers[newest].host_id;
+    let now = &peers[newest];
     (0..peers.len())
         .filter(|&i| {
             i != newest
-                && (peers[i].slug == slug || (!host_id.is_empty() && peers[i].host_id == *host_id))
+                && (peers[i].slug == slug
+                    || same_machine(&peers[i], &now.host_id, now.tls_fp.as_deref()))
         })
         .collect()
 }
@@ -3603,16 +3639,7 @@ pub async fn peer_set_enabled(
 /// tear down the connection the retry just made when it finally gives up.
 #[tauri::command]
 pub async fn peer_reconnect(hub: State<'_, PeerClientHub>, slug: String) -> Result<Value, String> {
-    let enabled = hub
-        .peer_entry(&slug)
-        .map(|p| p.enabled)
-        .ok_or_else(|| "no such peer".to_string())?;
-    if !enabled {
-        return Ok(hub.peers_state());
-    }
-    hub.stop_conn(&slug, "reconnecting");
-    hub.start_conn(&slug);
-    emit_state_changed(&hub);
+    hub.reconnect(&slug)?;
     Ok(hub.peers_state())
 }
 
@@ -4107,6 +4134,33 @@ mod tests {
         assert_eq!(p.headless, Some(true));
     }
 
+    #[test]
+    fn an_ipv6_address_makes_a_url_that_parses() {
+        assert_eq!(ws_url("192.168.1.40", 8766), "ws://192.168.1.40:8766/");
+        for (host, url) in [
+            ("::1", "ws://[::1]:8766/"),
+            ("fe80::1%en0", "ws://[fe80::1]:8766/"),
+        ] {
+            assert_eq!(ws_url(host, 8766), url);
+            assert!(url.parse::<tungstenite::http::Uri>().is_ok(), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_host_report_keeps_the_time_zone_its_automations_follow() {
+        let mut p = PeerEntry::default();
+        let mut ready = reported("linux", Some(true));
+        apply_host_report(&mut p, &ready);
+        assert_eq!(p.time_zone, None, "a build that predates it says nothing");
+        ready["hostTimeZone"] = json!({ "name": "America/New_York", "offset": -240 });
+        assert!(apply_host_report(&mut p, &ready));
+        assert!(!apply_host_report(&mut p, &ready));
+        ready["hostTimeZone"]["offset"] = json!(-300);
+        assert!(apply_host_report(&mut p, &ready), "its clocks went back");
+        let zone = p.time_zone.unwrap();
+        assert_eq!((zone.name.as_str(), zone.offset), ("America/New_York", -300));
+    }
+
     // A build that predates the field is a host if it runs Linux at all, so its
     // silence has to clear a stale "desktop" rather than keep it.
     #[test]
@@ -4127,6 +4181,28 @@ mod tests {
         let unknown = [entry("dddddddd", ""), entry("eeeeeeee", "")];
         assert_eq!(superseded(&unknown, "eeeeeeee"), Vec::<usize>::new());
         assert_eq!(superseded(&peers, "ffffffff"), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn a_machine_that_lost_its_pairings_replaces_its_old_entry_and_keeps_its_name() {
+        let entry = |slug: &str, host_id: &str, alias: &str, fp: Option<&str>| PeerEntry {
+            slug: slug.into(),
+            host_id: host_id.into(),
+            alias: alias.into(),
+            tls_fp: fp.map(Into::into),
+            ..Default::default()
+        };
+        let old = entry("aaaaaaaa", "before", "Studio", Some("fp-1"));
+        let other = entry("bbbbbbbb", "other", "Air", Some("fp-2"));
+        let hub = PeerClientHub::default();
+        hub.inner.config.lock().unwrap().peers = vec![old.clone(), other.clone()];
+        assert_eq!(hub.kept_alias("after", Some("fp-1")).as_deref(), Some("Studio"));
+        assert_eq!(hub.kept_alias("after", None), None);
+        assert_eq!(hub.kept_alias("", None), None);
+        let peers = [old, other, entry("cccccccc", "after", "Studio", Some("fp-1"))];
+        assert_eq!(superseded(&peers, "cccccccc"), [0]);
+        let unpinned = [entry("dddddddd", "x", "", None), entry("eeeeeeee", "y", "", None)];
+        assert_eq!(superseded(&unpinned, "eeeeeeee"), Vec::<usize>::new());
     }
 
     #[test]

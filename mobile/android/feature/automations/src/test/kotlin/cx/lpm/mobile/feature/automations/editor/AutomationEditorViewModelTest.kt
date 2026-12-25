@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.automations.editor
 
 import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
@@ -10,8 +11,13 @@ import cx.lpm.mobile.core.testing.keepCollecting
 import cx.lpm.mobile.feature.automations.demoSession
 import cx.lpm.mobile.feature.automations.job
 import cx.lpm.mobile.feature.automations.settle
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,8 +29,10 @@ class AutomationEditorViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
+    private val clock = Clock.fixed(Instant.parse("2026-12-25T06:00:00Z"), ZoneOffset.UTC)
+
     private fun TestScope.editor(t: TestSession, target: AutomationEditorTarget) =
-        AutomationEditorViewModel(target, SessionKey.Live, t.sessions).also {
+        AutomationEditorViewModel(target, SessionKey.Live, t.sessions, clock).also {
             keepCollecting(it.uiState)
             t.settle()
         }
@@ -110,15 +118,85 @@ class AutomationEditorViewModelTest {
         val vm = editor(t, AutomationEditorTarget.Create(project = "storefront"))
         val state = vm.uiState.value
         assertEquals(listOf("storefront"), state.draft.targets)
-        assertTrue(state.actions.isNotEmpty())
-        vm.edit { it.copy(runMode = RunMode.Action) }
-        assertEquals(state.actions.first().name, vm.uiState.value.draft.action)
-
-        vm.edit { it.toggleTarget("storefront") }
+        val choices = state.action.choices!!
+        assertTrue(choices.isNotEmpty())
+        vm.edit { it.copy(label = "Deploy", runMode = RunMode.Action) }
         t.scheduler.runCurrent()
-        assertEquals(RunMode.Prompt, vm.uiState.value.draft.runMode)
-        assertTrue(vm.uiState.value.actions.isEmpty())
+        assertFalse(vm.uiState.value.canSave)
+        vm.edit { it.copy(action = choices.first().name) }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.canSave)
     }
+
+    @Test
+    fun `an action can come before its project, and doesn't follow it to another`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Create())
+        assertTrue(vm.uiState.value.offersAction)
+        vm.edit { it.copy(label = "Deploy", runMode = RunMode.Action) }
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.action.project)
+
+        vm.edit { it.copy(targets = listOf("storefront")) }
+        t.scheduler.runCurrent()
+        val storefront = vm.uiState.value.action.choices!!.map { it.name }
+        val others = t.store<ProjectsStore>().state.value.projects.filterNot { it.isRemote }
+        val (other, action) = others.firstNotNullOf { p ->
+            storefront.firstOrNull { findAction(it, p.actions) == null }?.let { p to it }
+        }
+        vm.edit { it.copy(action = action) }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.edit { it.copy(targets = listOf(other.name)) }
+        t.scheduler.runCurrent()
+        assertEquals(action, vm.uiState.value.action.missing)
+        assertFalse(vm.uiState.value.action.ranIt)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `an automation whose action is gone opens and can be put right`() = runTest {
+        val t = demoSession()
+        val store = t.store<AutomationsStore>()
+        store.saveJob("preview", "global", "", body("""{"action":"deploy-preview"}"""))
+        t.settle()
+        val vm = editor(t, AutomationEditorTarget.Edit(savedJob("preview")))
+        assertEquals("deploy-preview", vm.uiState.value.action.missing)
+        assertTrue(vm.uiState.value.action.ranIt)
+        assertFalse(vm.uiState.value.canSave)
+        vm.edit { it.copy(action = vm.uiState.value.action.choices!!.first().name) }
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.action.missing)
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `a read-only OpenCode automation opens and can be put right`() = runTest {
+        val t = demoSession()
+        val store = t.store<AutomationsStore>()
+        store.saveJob(
+            "triage",
+            "global",
+            "",
+            body("""{"prompt":"Look.","agent":"opencode","access":"read"}""")
+        )
+        t.settle()
+        val vm = editor(t, AutomationEditorTarget.Edit(savedJob("triage")))
+        assertEquals("claude", vm.uiState.value.defaultAgent)
+        assertEquals("opencode", vm.uiState.value.ignoresReadOnly)
+        assertFalse(vm.uiState.value.canSave)
+        vm.edit { it.copy(readOnly = false) }
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.ignoresReadOnly)
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    private fun savedJob(id: String) = job(""""id":"$id","source":"global","project":""""")
+
+    private fun body(run: String) = Json.parseToJsonElement(
+        """{"label":"Saved","schedule":{"at":"09:00"},"projects":["storefront"],"run":$run}"""
+    ).jsonObject
 
     @Test
     fun `deleting removes the job`() = runTest {

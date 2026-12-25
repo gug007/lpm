@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.model.AgentModeChoice
+import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -58,15 +59,14 @@ class TerminalSlots(
         ) -> Unit
     )? = null,
     /**
-     * The duplicate options for "Run in duplicates", seeded with the prompt and the
-     * number of new copies; `onDuplicated` runs the prompt here, the first copy.
+     * The duplicate options for "Run in duplicates", seeded with what it runs;
+     * `onDuplicated` runs the prompt here too, as edited there and with its files.
      */
     val duplicateSheet: (
         @Composable (
             project: Project,
-            prompt: String,
-            copies: Int,
-            onDuplicated: () -> Unit,
+            run: DuplicateRun,
+            onDuplicated: (body: String) -> Unit,
             onDismiss: () -> Unit
         ) -> Unit
     )? = null,

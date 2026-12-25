@@ -62,6 +62,7 @@ data class MacUpdateUiState(
         get() {
             val u = update
             if (u.lookup != null || u.phase != null || u.scheduled != null) return null
+            if (u.updatedTo != null) return null
             return verdictImpact?.line?.ifEmpty { null }
         }
 }

@@ -24,13 +24,24 @@ describe("parseGitRemote", () => {
       "https://dev.azure.com/org/project/_git/repo",
       "dev.azure.com/org/project/_git/repo",
     ],
+    ["git clone https://github.com/acme/storefront.git", "https://github.com/acme/storefront.git", "github.com/acme/storefront"],
+    ["github.com/acme/storefront", "https://github.com/acme/storefront", "github.com/acme/storefront"],
   ])("reads %s", (text, url, label) => {
     expect(parseGitRemote(text)).toEqual({ url, label });
+  });
+
+  it("keeps the branch a git clone command names", () => {
+    expect(parseGitRemote("git clone -b next https://github.com/acme/storefront")).toEqual({
+      url: "https://github.com/acme/storefront",
+      label: "github.com/acme/storefront",
+      branch: "next",
+    });
   });
 
   it.each([
     "",
     "storefront",
+    "example.com/blog/post",
     "hello world",
     "https://example.com/blog/post",
     "https://github.com/acme",

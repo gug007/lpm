@@ -144,6 +144,13 @@ class InboundProjectsTest {
             Inbound.Duplicate("", "Couldn't duplicate the project.", null),
             Inbound.parse("""{ "t": "duplicate", "ok": false }""")
         )
+        assertEquals(
+            Inbound.Duplicate("", "No space left", null, reqId = "d1", left = 3),
+            Inbound.parse(
+                """{ "t": "duplicate", "ok": false, "error": "No space left", "reqId": "d1",
+                     "left": 3 }"""
+            )
+        )
     }
 
     @Test

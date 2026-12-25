@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -86,25 +87,25 @@ internal fun PrReviewThreadRow(
                     color = colors.secondaryLabel
                 )
             }
-            Text(
-                first.body,
+            PrCommentText(
+                AnnotatedString(first.body),
+                author = first.author,
+                lines = 4,
                 style = type.callout,
-                color = colors.label,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
+                color = colors.label
             )
             val author = SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.label)
             thread.comments.drop(1).forEach { reply ->
-                Text(
+                PrCommentText(
                     buildAnnotatedString {
                         withStyle(author) { append(reply.author) }
                         append(" ")
                         append(reply.body)
                     },
+                    author = reply.author,
+                    lines = 3,
                     style = type.footnote,
                     color = colors.secondaryLabel,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .drawBehind {
                             drawRoundRect(

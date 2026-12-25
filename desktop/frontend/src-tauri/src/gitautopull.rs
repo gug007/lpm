@@ -107,7 +107,7 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn current_branch(cwd: &str) -> Option<String> {
+pub(crate) fn current_branch(cwd: &str) -> Option<String> {
     git_out(cwd, &["symbolic-ref", "-q", "HEAD"])
         .ok()
         .map(|r| r.trim_start_matches("refs/heads/").to_string())

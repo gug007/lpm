@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const disk = vi.hoisted(() => ({
   text: "",
+  gone: false,
   changed: (_files: string[] | null) => {},
   beforeWrite: null as Promise<void> | null,
 }));
@@ -13,13 +14,10 @@ vi.mock("../../notifications/toast", () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 vi.mock("../../../bridge/commands", () => ({
-  ReadProjectFile: vi.fn(async () => ({
-    content: disk.text,
-    binary: false,
-    tooLarge: false,
-    size: disk.text.length,
-    writable: true,
-  })),
+  ReadProjectFile: vi.fn(async (_root: string, path: string) => {
+    if (disk.gone) throw `cannot read ${path}: No such file or directory (os error 2)`;
+    return { content: disk.text, binary: false, tooLarge: false, size: disk.text.length, writable: true };
+  }),
   WriteFileIfUnchanged: vi.fn(async (_path: string, expected: string, content: string) => {
     await disk.beforeWrite;
     if (disk.text !== expected) return { written: false, currentContent: disk.text };
@@ -58,6 +56,7 @@ const outside = (text: string) =>
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   disk.text = "one";
+  disk.gone = false;
   disk.beforeWrite = null;
   container = document.createElement("div");
   root = createRoot(container);
@@ -106,5 +105,19 @@ describe("useFileBuffer", () => {
     expect(disk.text).toBe("two");
     expect(buffer.value).toBe("two");
     expect(buffer.conflict).toBeNull();
+  });
+
+  it("closes a file that went away, and shows it again if it comes back first", async () => {
+    disk.gone = true;
+    await outside("one");
+    expect(buffer.file?.error).toContain("(os error 2)");
+    disk.gone = false;
+    await outside("back");
+    expect(buffer.file?.error).toBeNull();
+    expect(buffer.value).toBe("back");
+    await run(() => buffer.close());
+    expect(buffer.file).toBeNull();
+    await outside("later");
+    expect(buffer.file).toBeNull();
   });
 });

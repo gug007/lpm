@@ -41,11 +41,16 @@ struct MacKeepAwake: Equatable {
     /// The longest set time the Mac takes: 99 hours 59 minutes.
     static let maxMinutes = 5999
 
-    /// Holding now.
-    var isOn: Bool { mode != .off && active }
+    /// On, but the Mac isn't held: on battery, at the battery limit, or the
+    /// system refused.
+    var paused: Bool { mode != .off && [.battery, .low, .failed].contains(power) }
 
-    /// The short text beside the Mac's name: "2 agents", "1h 42m", "On".
+    /// Holding now.
+    var isOn: Bool { mode != .off && active && !paused }
+
+    /// The short text beside the Mac's name: "2 agents", "1h 42m", "On", "Paused".
     func badge(left: TimeInterval?) -> String? {
+        if paused { return "Paused" }
         switch mode {
         case .off: return nil
         case .agents:
@@ -79,15 +84,19 @@ struct MacKeepAwake: Equatable {
         }
     }
 
-    /// Why it isn't held right now although a mode is on.
-    func powerNote(macName: String, noun: String = "Mac") -> String? {
-        guard mode != .off else { return nil }
-        switch power {
-        case .battery: return "On battery, so \(macName) can sleep. Turn on “On battery too” on the \(noun) to keep it awake."
-        case .low: return "Battery at \(floor)% or less, so \(macName) can sleep."
-        case .failed: return "Couldn't keep \(macName) awake. Turn it off and on to try again."
-        default: return nil
-        }
+    /// Why a mode that is on isn't holding, and what that leaves at risk; nil
+    /// while it holds.
+    func pausedNote(macName: String) -> String? {
+        guard paused else { return nil }
+        if power == .failed { return "Couldn't keep \(macName) awake. Turn it off and on to try again." }
+        let why = power == .low ? "Battery at \(floor)% or less" : "On battery"
+        let working = agents == 0 ? "" : " while \(agents == 1 ? "1 agent is" : "\(agents) agents are") working"
+        return "\(why), so \(macName) can sleep\(working)."
+    }
+
+    /// The way out while it's paused on battery: a setting only the Mac changes.
+    func batteryHint(noun: String) -> String? {
+        paused && power == .battery ? "Turn on “On battery too” on the \(noun) to keep it awake." : nil
     }
 
     /// "4:32" or "1:29:58", rounded up so it reads 0:01 until the very end.

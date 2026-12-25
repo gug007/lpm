@@ -10,6 +10,13 @@ data class Project(
     val about: String = "",
     val running: Boolean,
     val isRemote: Boolean,
+    /**
+     * The server an SSH project runs on, as its config names it; null for any other
+     * project, and from an older Mac.
+     */
+    val sshHost: String? = null,
+    /** Only part of a project yet: a synced copy whose first sync isn't through. */
+    val unfinishedSync: UnfinishedSync? = null,
     // The project this is a duplicate of; empty for originals. Drives whether the
     // phone offers "Remove" (only duplicates, whose folders are deleted on remove).
     val parentName: String,
@@ -47,6 +54,8 @@ data class Project(
     val actions: List<Action>,
     /** Actions the Mac left out for a config problem, each naming its problem. */
     val actionErrors: List<String> = emptyList(),
+    /** Why the repo's .lpm.yml doesn't load; null while it does, or from an older Mac. */
+    val repoConfigError: RepoConfigError? = null,
     val zones: List<Zone>,
     /** Why the Mac couldn't read the project's YAML; the rest of the entry is then empty. */
     val configError: String?
@@ -99,6 +108,8 @@ data class Project(
             about = o.string("about").orEmpty().trimmingWhitespace(),
             running = o.bool("running") ?: false,
             isRemote = o.bool("isRemote") ?: false,
+            sshHost = o.string("sshHost"),
+            unfinishedSync = o.obj("unfinishedSync")?.let(UnfinishedSync::parse),
             parentName = o.string("parentName").orEmpty(),
             worktree = o.bool("worktree") ?: false,
             worktreeBranch = o.string("worktreeBranch"),
@@ -117,6 +128,7 @@ data class Project(
             lastProfile = o.string("lastProfile").orEmpty(),
             actions = o.list("actions", Action::parse),
             actionErrors = o.strings("actionErrors").orEmpty(),
+            repoConfigError = o.obj("repoConfigError")?.let(RepoConfigError::parse),
             zones = o.list("zones", Zone::parse),
             configError = o.string("configError")?.ifEmpty { null }
         )

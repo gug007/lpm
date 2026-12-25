@@ -3,7 +3,10 @@ package cx.lpm.mobile.core.data.terminals
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.claude.ClaudeOrgQuestion
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.continueAtReset
+import cx.lpm.mobile.core.data.client.continueWithModel
 import cx.lpm.mobile.core.data.client.dismissLimitStop
+import cx.lpm.mobile.core.data.client.queuedRemove
 import cx.lpm.mobile.core.data.client.switchTerminalAccount
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
@@ -65,13 +68,36 @@ fun TerminalsState.movedTab(term: TerminalInfo): TerminalInfo? =
 fun TerminalsState.accountMove(term: TerminalInfo): String? =
     term.switchingTo ?: accountMoves[term.id]
 
+/** The Mac switches a stopped tab's model or continues it at the reset (`limitWays`). */
+private val TerminalsStore.takesLimitWays: Boolean
+    get() = client?.hostFeatures?.contains(LpmClient.LIMIT_WAYS_FEATURE) == true
+
 /** The stop a terminal's bar shows: as the Mac lists it, unless put away here. */
-fun TerminalsState.limitStop(term: TerminalInfo): LimitStop? =
-    term.limitStop?.takeIf { it != dismissedLimitStops[term.id] }
+fun TerminalsStore.limitStop(state: TerminalsState, term: TerminalInfo): LimitStop? {
+    val stop = term.limitStop?.takeIf { it.plain != state.dismissedLimitStops[term.id] }
+    return if (takesLimitWays) stop else stop?.plain
+}
+
+/**
+ * Carry the conversation on with the model the stop names; the Mac drops the stop as the
+ * new turn starts.
+ */
+fun TerminalsStore.continueWithModel(term: TerminalInfo) {
+    client?.continueWithModel(term.project, term.id)
+}
+
+/** Have the Mac tell Claude to continue once its limit resets. */
+fun TerminalsStore.continueAtReset(term: TerminalInfo) {
+    client?.continueAtReset(term.project, term.id)
+}
+
+fun TerminalsStore.cancelContinue(continues: LimitStop.Continues) {
+    client?.queuedRemove(continues.id)
+}
 
 /** Put the bar away here at once; the Mac drops the stop and lists the tab again. */
 fun TerminalsStore.dismissLimitStop(term: TerminalInfo) {
     val stop = term.limitStop ?: return
-    setLimitStopDismissed(term.id, stop)
+    setLimitStopDismissed(term.id, stop.plain)
     client?.dismissLimitStop(term.project, term.id)
 }

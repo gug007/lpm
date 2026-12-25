@@ -132,6 +132,7 @@ export function ShareKnocks() {
         <ShareKnockCard
           waiting={first.waiting}
           label={first.share.label}
+          canType={first.share.canType}
           more={behind.length}
           onDeny={() => deny(first)}
           onLetIn={(canType) => letIn(first, canType)}

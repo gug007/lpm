@@ -68,7 +68,7 @@ describe("the fixed shortcuts Settings lists", () => {
   // Keys that aren't chords: they only work inside the field that has them.
   const FIELD_KEYS = new Set(["newline", "agent-mode", "recall", "back-to-terminal"]);
   const plain = (label: string) =>
-    label.replace("⌃", "⌘").replace("−", "-").replace("↵", "↩").replace("⌥⇧", "⇧⌥").replace("⌘⇧⌥", "⌘⌥⇧");
+    label.replace("⌃", "⌘").replace("⌘Tab", "⌘⇥").replace("−", "-").replace("↵", "↩").replace("⌥⇧", "⇧⌥").replace("⌘⇧⌥", "⌘⌥⇧");
 
   it("are all kept from a recorded shortcut", () => {
     const reserved = new Set([...reservedShortcuts()].map((raw) => plain(chordLabel(parseCanonical(raw)!))));
@@ -84,7 +84,7 @@ describe("the fixed shortcuts Settings lists", () => {
 describe("built-in chords on macOS", () => {
   it("reserve exactly these", () => {
     const reserved = [
-      "cmd+b", "cmd+t", "cmd+y", "cmd+shift+b", "cmd+k", "cmd+shift+y", "cmd+w", "cmd+d", "cmd+shift+d", "cmd+f", "cmd+i",
+      "cmd+b", "cmd+t", "cmd+y", "cmd+shift+b", "cmd+k", "cmd+tab", "cmd+shift+tab", "cmd+shift+y", "cmd+w", "cmd+d", "cmd+shift+d", "cmd+f", "cmd+i",
       "cmd+shift+r", "cmd+shift+m", "cmd+shift+k", "cmd+shift+e", "cmd+shift+j", "cmd+shift+o", "cmd+shift+f",
       "cmd+shift+a", "cmd+alt+k", "cmd+p",
       "cmd+=", "cmd++", "cmd+-", "cmd+0", "cmd+shift+v", "cmd+alt+r",

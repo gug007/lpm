@@ -19,6 +19,7 @@ vi.mock("../../bridge/runtime", () => ({
 
 import { FeedbackModal } from "./FeedbackModal";
 import { useAppStore } from "../store/app";
+import { clearSupportDraft, editSupportDraft, useSupportDraft } from "../support/supportDraft";
 import { LESSONS, MAKER_LINKEDIN_URL, MAKER_X_URL, lessonDate, lessonUrl } from "../lessons";
 import { TUTORIAL_PLAYLIST_URL } from "../sidebarNav";
 import { TELL_FRIEND_POST, TELL_FRIEND_URL } from "../tellFriend";
@@ -177,6 +178,41 @@ describe("FeedbackModal", () => {
     act(() => useAppStore.setState({ feedbackOpen: true }));
     expect(box()!.value).toBe("");
     expect(page()).not.toContain("Sounds like a bug.");
+  });
+
+  describe("with the support window's unsent words", () => {
+    const draft = () => useSupportDraft.getState().value.text;
+    const reopen = (seed: string) => {
+      act(() => useAppStore.setState({ feedbackOpen: false }));
+      act(() => useAppStore.setState({ feedbackOpen: true, feedbackSeed: seed }));
+    };
+
+    beforeEach(() => {
+      editSupportDraft({ ...useSupportDraft.getState().value, text: "The terminal goes blank" });
+    });
+    afterEach(clearSupportDraft);
+
+    it("writes edits back, and drops them once they're on GitHub", () => {
+      reopen("The terminal goes blank");
+      send("The terminal goes blank when I drag a tab");
+      expect(draft()).toBe("The terminal goes blank when I drag a tab");
+      act(() => submit()!.click());
+      expect(bridge.open).toHaveBeenCalledTimes(1);
+      expect(draft()).toBe("");
+    });
+
+    it("clears them with Start over", () => {
+      reopen("The terminal goes blank");
+      act(() => button("Start over")!.click());
+      expect(draft()).toBe("");
+    });
+
+    it("leaves them alone when opened with something else", () => {
+      reopen("");
+      send("Pin a project to the top");
+      act(() => submit()!.click());
+      expect(draft()).toBe("The terminal goes blank");
+    });
   });
 
   it("offers the newest lessons and opens one on YouTube", () => {

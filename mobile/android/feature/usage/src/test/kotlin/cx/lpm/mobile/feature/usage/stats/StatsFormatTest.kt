@@ -79,17 +79,6 @@ class StatsFormatTest {
     }
 
     @Test
-    fun `a model counts once however fast it ran`() {
-        val t = tokens(input = 1)
-        val rows = listOf(
-            UsageBreakdown("claude-opus-5-5", "", 1, t, "claude", fast = false),
-            UsageBreakdown("claude-opus-5-5", "", 1, t, "claude", fast = true),
-            UsageBreakdown("gpt-6-astra", "", 1, t, "codex", fast = false)
-        )
-        assertEquals(2, distinctModelCount(rows))
-    }
-
-    @Test
     fun `models are priced by the first matching rate`() {
         assertEquals(4.0, pickRate("claude-opus-5-5-20261001").input, 0.0)
         assertEquals(5.0, pickRate("claude-opus-4-6").input, 0.0)
@@ -97,6 +86,14 @@ class StatsFormatTest {
         assertEquals(2.0, pickRate("GPT-5.6-Terra").input, 0.0)
         assertEquals(4.0, pickRate("mystery", provider = "codex").input, 0.0)
         assertEquals(5.0, pickRate("mystery").input, 0.0)
+    }
+
+    @Test
+    fun `a sliver of tokens or cost isn't rounded to nothing`() {
+        assertEquals("<1%", shareText(0.004))
+        assertEquals("1%", shareText(0.006))
+        assertEquals("<$0.01", costText(0.004))
+        assertEquals("$0.01", costText(0.0052))
     }
 
     @Test

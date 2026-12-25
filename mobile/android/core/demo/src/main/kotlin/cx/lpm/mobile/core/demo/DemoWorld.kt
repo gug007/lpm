@@ -54,6 +54,7 @@ internal class DemoWorld(val clock: Clock) {
         var about: String = "",
         var running: Boolean,
         var isRemote: Boolean = false,
+        var sshHost: String? = null,
         var parentName: String = "",
         var worktree: Boolean = false,
         // The person-set work status, as the raw wire dict the Mac would send.
@@ -82,7 +83,9 @@ internal class DemoWorld(val clock: Clock) {
         var zones: List<Dict> = emptyList(),
         var status: List<Status> = emptyList(),
         // Finished agents already opened, kept until archived.
-        var seen: List<Status> = emptyList()
+        var seen: List<Status> = emptyList(),
+        // A synced copy still on its way, as the wire says it.
+        var unfinishedSync: Dict? = null
     ) {
         fun deepCopy() = copy(
             services = services.map { it.copy() },
@@ -151,6 +154,11 @@ internal class DemoWorld(val clock: Clock) {
     /** Lock or Sleep: whether the demo Mac sleeps once its agents finish. */
     var powerArmed = false
 
+    // The Mac mini this Mac connects to (DemoMachines).
+    var macMiniTrouble: Dict =
+        mapOf("text" to "Not responding", "tone" to "error", "step" to "wake")
+    var macMiniSeen = false
+
     // lpm commands: the global list, and each project's own once it's asked for.
     var commandsGlobal = globalCommandsSeed()
     val commandsByProject = mutableMapOf<String, DemoCommandList>()
@@ -192,6 +200,8 @@ internal class DemoWorld(val clock: Clock) {
         var pinned: Boolean = false,
         val emoji: String = "",
         val cli: String = "",
+        // The project action that opened it, by name.
+        var action: String = "",
         // Recent scrollback replayed on subscribe; the terminal engine appends to it.
         var buffer: String = "",
         // Set once a per-terminal live script (dev log / Claude session) has begun, so a
@@ -276,7 +286,9 @@ internal class DemoWorld(val clock: Clock) {
     data class GitBranch(val name: String, val committerDate: String, val remote: String = "")
 
     data class GitRepo(
-        val isRepo: Boolean = true,
+        var isRepo: Boolean = true,
+        // Its .git is broken, so Git fails on it.
+        var unreadable: Boolean = false,
         var branch: String,
         var detached: Boolean = false,
         var hasUpstream: Boolean = true,
@@ -424,6 +436,9 @@ internal class DemoWorld(val clock: Clock) {
         var nextFireAt: Long? = null,
         var running: Boolean = false,
         var runningSince: Long? = null,
+        // The entry the run is a reply to, with its message unless that's an answer.
+        var liveFollows: Long? = null,
+        var liveQuestion: String = "",
         var agent: String = "",
         var model: String = "",
         var effort: String = "",
@@ -467,14 +482,14 @@ internal class DemoWorld(val clock: Clock) {
 
     data class HistoryMessage(
         val id: String,
-        val text: String,
+        var text: String,
         // unix millis
-        val timestamp: Long,
+        var timestamp: Long,
         var favorite: Boolean = false,
         var folder: String? = null,
-        val kind: String = "sent",
-        val project: String,
-        val at: Long,
+        var kind: String = "sent",
+        var project: String,
+        var at: Long,
         val seq: Int
     )
 
@@ -548,6 +563,7 @@ internal class DemoWorld(val clock: Clock) {
         seedConfig()
         seedHistory(nowMs)
         seedSeenAgents(nowMs)
+        seedModelStop(nowMs)
         seedAgentAtWork(nowMs)
     }
 

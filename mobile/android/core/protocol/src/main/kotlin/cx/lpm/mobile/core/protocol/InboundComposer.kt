@@ -64,7 +64,16 @@ internal val composerParsers = parsers {
             error = o.failure("Couldn't update favorite.")
         )
     }
-    for (t in listOf("historySetFolder", "historyDelete", "historyDeleteFolder")) {
+    put("historyDelete") { o ->
+        Inbound.HistoryDeleted(
+            message = if (o.ok) o.obj("deleted") else null,
+            error = o.failure("The history couldn't be read.")
+        )
+    }
+    put("historyRestore") { o ->
+        Inbound.HistoryRestored(error = o.failure("The history couldn't be read."))
+    }
+    for (t in listOf("historySetFolder", "historyDeleteFolder")) {
         put(t) { o ->
             Inbound.HistoryMutated(ok = o.ok, error = o.failure("Couldn't update history."))
         }

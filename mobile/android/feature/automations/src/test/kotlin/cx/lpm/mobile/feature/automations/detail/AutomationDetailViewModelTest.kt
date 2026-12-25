@@ -69,6 +69,7 @@ class AutomationDetailViewModelTest {
         assertTrue(vm.uiState.value.job!!.running)
         assertFalse(vm.uiState.value.pending)
         assertEquals("", vm.uiState.value.live)
+        assertTrue(vm.uiState.value.here.running)
 
         t.settle(3_000)
         vm.loadLiveOutput()

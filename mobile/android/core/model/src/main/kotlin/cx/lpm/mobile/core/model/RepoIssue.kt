@@ -11,7 +11,8 @@ data class RepoIssue(
     val title: String,
     val labels: List<String>,
     val author: String = "",
-    val branch: String = ""
+    val branch: String = "",
+    val url: String = ""
 ) {
     /** By number, with or without the #, or by part of the title, as the desktop's menu searches. */
     fun matches(fragment: String): Boolean = "#$number $title".contains(fragment, ignoreCase = true)
@@ -34,7 +35,8 @@ data class RepoIssue(
                 title = o.string("title").orEmpty(),
                 labels = o.strings("labels").orEmpty(),
                 author = o.string("author").orEmpty(),
-                branch = o.string("branch").orEmpty()
+                branch = o.string("branch").orEmpty(),
+                url = o.string("url").orEmpty()
             )
         }
     }

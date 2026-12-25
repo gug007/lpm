@@ -23,6 +23,7 @@ fn a_job_only_anchored_by_the_scheduler_never_ran() {
 fn a_run_counts_from_its_start_and_skips_and_replies_dont_count() {
     let mut run = entry(1_300, COMPLETED);
     run.duration_secs = Some(100);
+    run.verified = Some(false);
     let mut reply = entry(2_000, COMPLETED);
     reply.question = Some("And the ports?".into());
     let st = JobState {
@@ -39,10 +40,54 @@ fn a_run_counts_from_its_start_and_skips_and_replies_dont_count() {
     assert_eq!(
         recent_runs(&st),
         vec![
-            json!({ "at": 900, "result": NOTHING_TO_DO }),
-            json!({ "at": 1_200, "result": COMPLETED }),
+            json!({ "at": 900, "result": NOTHING_TO_DO, "unread": 0 }),
+            json!({ "at": 1_200, "result": COMPLETED, "unread": 1, "verified": false }),
         ]
     );
+}
+
+#[test]
+fn a_run_is_unread_for_what_it_and_its_replies_said_since_it_was_read() {
+    let mut reply = entry(4_000, COMPLETED);
+    reply.question = Some("And the ports?".into());
+    reply.follows = Some(1_000);
+    let mut st = JobState {
+        history: vec![
+            entry(1_000, COMPLETED),
+            entry(2_000, COMPLETED),
+            entry(3_000, NOTHING_TO_DO),
+            reply,
+        ],
+        ..JobState::default()
+    };
+    let unread = |st: &JobState| -> Vec<u64> {
+        recent_runs(st)
+            .iter()
+            .map(|r| r["unread"].as_u64().unwrap())
+            .collect()
+    };
+    assert_eq!(unread(&st), vec![2, 1, 0]);
+    st.seen_at = Some(1_000);
+    assert_eq!(unread(&st), vec![1, 1, 0]);
+    st.seen_at = Some(2_000);
+    assert_eq!(unread(&st), vec![1, 0, 0]);
+    st.seen_at = Some(4_000);
+    assert_eq!(unread(&st), vec![0, 0, 0]);
+}
+
+#[test]
+fn a_row_says_how_the_last_runs_check_went_only_when_it_had_one() {
+    let mut row = json!({});
+    set_last_check(&mut row, None);
+    set_last_check(&mut row, Some(&entry(10, COMPLETED)));
+    assert_eq!(row, json!({}));
+    let mut failed = entry(10, COMPLETED);
+    failed.verified = Some(false);
+    set_last_check(&mut row, Some(&failed));
+    assert_eq!(row, json!({ "lastVerified": false }));
+    failed.verify_command = Some("npm test".into());
+    set_last_check(&mut row, Some(&failed));
+    assert_eq!(row["lastVerifyCommand"], json!("npm test"));
 }
 
 #[test]

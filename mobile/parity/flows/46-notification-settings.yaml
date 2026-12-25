@@ -12,7 +12,7 @@ tags: [demo, settings]
 - extendedWaitUntil:
     visible: "Push notifications"
     timeout: 5000
-- assertVisible: "Waiting for you"
+- assertVisible: "Agent needs you"
 - runFlow:
     when:
       platform: iOS

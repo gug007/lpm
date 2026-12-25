@@ -1,24 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  PeerAdd,
-  PeerPairRequest,
-  PeerPairCancel,
-  PeerDiscoveryStart,
-  PeerDiscoveryStop,
-  ReadClipboardText,
-} from "../../bridge/commands";
-import { EventsOn } from "../../bridge/runtime";
+import { PeerAdd, ReadClipboardText } from "../../bridge/commands";
 import { decodeInvite, type PeerInvite } from "./invite";
-import { pairingError } from "./pairingError";
-import type { DiscoveredPeer, PeerClient, PeerHostState } from "./usePeerState";
-
-// The machine we're currently asking to pair with, plus the code to compare once
-// it responds.
-export interface PendingPairRequest {
-  id: string;
-  name: string;
-  sas: string;
-}
+import type { PeerClient, PeerHostState } from "./usePeerState";
+import { useNearbyMacs } from "./useNearbyMacs";
+import { usePairTry } from "./usePairTry";
 
 export type PeerConnect = ReturnType<typeof usePeerConnect>;
 
@@ -27,10 +12,16 @@ export interface ClipboardInvite {
   invite: PeerInvite;
 }
 
+// Empty alias → the host auto-names the peer after the remote machine.
+const addPeer = (hosts: string[], port: number, code: string, fp?: string) =>
+  PeerAdd(hosts, port, code, "", fp) as Promise<{ slug?: string } | null>;
+
 // Every way to pair with another computer running lpm: an invite (pasted, typed
 // in, or found in the clipboard), or asking one lpm found on this network to
 // approve us. Each connect resolves to the new peer's slug, or null when it
-// didn't pair and `error` says why.
+// didn't pair, and why is then said where it was started: `error` for what was
+// pasted or typed in, `clipboardError` for the clipboard's row, and a nearby
+// machine's own row for a request to it.
 export function usePeerConnect({
   peers,
   host,
@@ -42,135 +33,63 @@ export function usePeerConnect({
   refresh: () => Promise<void>;
   cancelOnUnmount?: boolean;
 }) {
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [discovered, setDiscovered] = useState<DiscoveredPeer[]>([]);
-  const [request, setRequest] = useState<PendingPairRequest | null>(null);
+  const typed = usePairTry(refresh);
+  const copied = usePairTry(refresh);
+  const nearby = useNearbyMacs({ peers, devices: host.devices, refresh, cancelOnUnmount });
   const [clipboard, setClipboard] = useState<ClipboardInvite | null>(null);
   const dismissedRef = useRef<string | null>(null);
-  const requestRef = useRef<PendingPairRequest | null>(null);
+  const triedRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    requestRef.current = request;
-  }, [request]);
-
-  const add = useCallback(
-    async (hosts: string[], port: number, code: string, fp?: string): Promise<string | null> => {
-      setAdding(true);
-      setError(null);
-      try {
-        // Empty alias → the host auto-names the peer after the remote machine.
-        const res = (await PeerAdd(hosts, port, code, "", fp)) as { slug?: string } | null;
-        await refresh();
-        return res?.slug ?? "";
-      } catch (err) {
-        setError(pairingError(String(err)));
-        return null;
-      } finally {
-        setAdding(false);
-      }
-    },
-    [refresh],
-  );
+  const { run: runTyped, fail: failTyped, clear: clearTyped, drop: dropTyped } = typed;
+  const { run: runCopied, clear: clearCopied } = copied;
+  const { connect: ask, clearFailures, searchFailed, searchAgain } = nearby;
 
   const connectInvite = useCallback(
     async (raw: string): Promise<string | null> => {
       const invite = decodeInvite(raw);
       if (!invite) {
-        setError("That isn't a complete invite.");
+        failTyped("That isn't a complete invite.");
         return null;
       }
-      return add(invite.hosts, invite.port, invite.code, invite.fp);
+      clearCopied();
+      return runTyped(() => addPeer(invite.hosts, invite.port, invite.code, invite.fp));
     },
-    [add],
+    [runTyped, failTyped, clearCopied],
   );
 
   const connectManual = useCallback(
-    (address: string, port: number, code: string) => add([address], port, code),
-    [add],
+    (address: string, port: number, code: string) => {
+      clearCopied();
+      return runTyped(() => addPeer([address], port, code));
+    },
+    [runTyped, clearCopied],
   );
-
-  // --- LAN discovery --------------------------------------------------------
-  useEffect(() => {
-    let heard = false;
-    const off = EventsOn("peer-discovery", (list: DiscoveredPeer[]) => {
-      heard = true;
-      setDiscovered(Array.isArray(list) ? list : []);
-    });
-    // Another screen may be looking already, and only changes are announced.
-    PeerDiscoveryStart()
-      .then((list: DiscoveredPeer[]) => {
-        if (!heard) setDiscovered(Array.isArray(list) ? list : []);
-      })
-      .catch(() => {});
-    return () => {
-      heard = true;
-      if (typeof off === "function") off();
-      void PeerDiscoveryStop();
-    };
-  }, []);
-
-  // Pairing-request progress: the SAS to compare arrives here; failure surfaces
-  // inline. Success flows through peer-state-changed (the paired machine appears
-  // in the list and its discovery row hides), which also clears the waiting row.
-  useEffect(() => {
-    const offPending = EventsOn("peer-pair-pending", (p: { sas: string }) => {
-      setRequest((cur) => (cur ? { ...cur, sas: p?.sas ?? "" } : cur));
-    });
-    const offFailed = EventsOn("peer-pair-failed", (p: { error: string }) => {
-      setError(pairingError(p?.error || "Pairing failed.", requestRef.current?.name));
-      setRequest(null);
-    });
-    return () => {
-      if (typeof offPending === "function") offPending();
-      if (typeof offFailed === "function") offFailed();
-    };
-  }, []);
-
-  const pairedHostIds = new Set(peers.map((p) => p.hostId).filter(Boolean));
-  const nearby = discovered.filter((m) => !pairedHostIds.has(m.id));
-
-  // Drop the waiting row once its machine becomes a peer.
-  useEffect(() => {
-    if (request && pairedHostIds.has(request.id)) setRequest(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [peers]);
 
   const connectNearby = useCallback(
-    async (m: DiscoveredPeer): Promise<string | null> => {
-      setError(null);
-      setRequest({ id: m.id, name: m.name, sas: "" });
-      try {
-        const res = (await PeerPairRequest(m.hosts, m.port)) as { slug?: string } | null;
-        setRequest(null);
-        await refresh();
-        return res?.slug ?? "";
-      } catch {
-        // peer-pair-failed already surfaced the message and cleared the row.
-        return null;
-      }
+    (mac: Parameters<typeof ask>[0]) => {
+      clearTyped();
+      clearCopied();
+      return ask(mac);
     },
-    [refresh],
+    [ask, clearTyped, clearCopied],
   );
 
-  const cancelRequest = useCallback(() => {
-    void PeerPairCancel();
-    setRequest(null);
-  }, []);
-
-  // Leaving a screen that showed the code to compare leaves nobody to compare it.
-  useEffect(() => {
-    if (!cancelOnUnmount) return;
-    return () => {
-      if (requestRef.current) void PeerPairCancel();
-    };
-  }, [cancelOnUnmount]);
+  // Add a Mac was opened or closed: what failed before says nothing about the
+  // next try, and an answer still on its way has nowhere to be read. A request a
+  // nearby machine is still showing goes on in the list.
+  const startOver = useCallback(() => {
+    dropTyped();
+    clearCopied();
+    clearFailures();
+    if (searchFailed) searchAgain();
+  }, [dropTyped, clearCopied, clearFailures, searchFailed, searchAgain]);
 
   // --- clipboard invite auto-detect -----------------------------------------
   const checkClipboard = useCallback(async () => {
     try {
       const raw = ((await ReadClipboardText()) as string) ?? "";
       const trimmed = raw.trim();
+      if (trimmed !== triedRef.current) clearCopied();
       const invite = decodeInvite(trimmed);
       if (!invite) return void setClipboard(null);
       if (trimmed === dismissedRef.current) return void setClipboard(null);
@@ -183,7 +102,7 @@ export function usePeerConnect({
     } catch {
       /* clipboard unavailable — leave any prior offer as-is */
     }
-  }, [host.pairing, peers]);
+  }, [host.pairing, peers, clearCopied]);
 
   useEffect(() => {
     void checkClipboard();
@@ -192,28 +111,37 @@ export function usePeerConnect({
     return () => window.removeEventListener("focus", onFocus);
   }, [checkClipboard]);
 
-  const connectClipboard = useCallback(async (): Promise<string | null> => {
-    if (!clipboard) return null;
-    setClipboard(null);
-    return connectInvite(clipboard.raw);
-  }, [clipboard, connectInvite]);
+  const connectClipboard = useCallback(async () => {
+    if (!clipboard) return;
+    const { raw, invite } = clipboard;
+    triedRef.current = raw;
+    clearTyped();
+    const slug = await runCopied(() => addPeer(invite.hosts, invite.port, invite.code, invite.fp));
+    if (slug !== null) setClipboard((cur) => (cur?.raw === raw ? null : cur));
+  }, [clipboard, runCopied, clearTyped]);
 
   const dismissClipboard = useCallback(() => {
     if (clipboard) dismissedRef.current = clipboard.raw;
     setClipboard(null);
-  }, [clipboard]);
+    clearCopied();
+  }, [clipboard, clearCopied]);
 
   return {
-    adding,
-    error,
-    nearby,
-    request,
+    adding: typed.busy,
+    error: typed.error,
+    clearError: typed.clear,
+    nearby: nearby.macs,
+    request: nearby.request,
+    searchFailed,
     clipboard,
+    clipboardBusy: copied.busy,
+    clipboardError: copied.error,
     connectInvite,
     connectManual,
     connectNearby,
-    cancelRequest,
+    cancelRequest: nearby.cancel,
     connectClipboard,
     dismissClipboard,
+    startOver,
   };
 }

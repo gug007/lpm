@@ -2,12 +2,15 @@ import { useState } from "react";
 import { Pin, PinOff } from "lucide-react";
 import type { notes } from "../../bridge/models";
 import { PlusIcon, PencilIcon, TrashIcon, SidebarIcon, SearchIcon } from "./icons";
+import { NoteDraftMark } from "./notes/NoteDraftMark";
 import { RenameInput } from "./RenameInput";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface ChatListProps {
   chats: notes.Chat[];
   activeId: string | null;
+  // Chats with a note started and not sent.
+  drafts: readonly string[];
   onSelect: (id: string) => void;
   onCreate: () => void;
   onSearch: () => void;
@@ -21,6 +24,7 @@ interface ChatListProps {
 export function ChatList({
   chats,
   activeId,
+  drafts,
   onSelect,
   onCreate,
   onSearch,
@@ -112,7 +116,7 @@ export function ChatList({
                   {c.pinned && <Pin size={11} aria-label="Pinned" className="shrink-0 text-[var(--text-muted)]" />}
                   <span className="flex-1 truncate">{c.title}</span>
                   <span className="shrink-0 text-[11px] text-[var(--text-muted)] group-hover:hidden group-focus-within:hidden">
-                    {relativeShort(c.updatedAt)}
+                    {!active && drafts.includes(c.id) ? <NoteDraftMark /> : relativeShort(c.updatedAt)}
                   </span>
                   <div className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
                     <button

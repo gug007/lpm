@@ -1,9 +1,11 @@
 import * as commands from "../bridge/commands";
 
 // Setting a folder up runs through these phases. The middle four are the transfer,
-// which is also what later syncs do; "creating" and "seeding" only ever happen once.
+// which is also what later syncs do; "creating" and "seeding" only ever happen once,
+// and "waiting" is for a connection that went, until it is back.
 export type SyncPhase =
   | "creating"
+  | "waiting"
   | "preparing"
   | "transferring"
   | "indexing"
@@ -30,6 +32,13 @@ export interface SyncDone {
   // git can't carry, and how many things were cloned from it.
   twin?: string;
   seeded?: number;
+  // What was asked for, on the run that was: not on one taken up again after lpm quit.
+  source?: { slug: string; sourceRoot: string; remoteName: string };
+  // It failed, but the unfinished copy stays to be gone on with.
+  kept?: boolean;
+  // It was undone, but its folder may hold someone's work, so it wasn't deleted: it
+  // is in the Trash, or still where it was for `reason`.
+  folder?: { path: string; trashed: boolean; reason?: string };
 }
 
 // Presence check so an app shell built before these commands existed still loads

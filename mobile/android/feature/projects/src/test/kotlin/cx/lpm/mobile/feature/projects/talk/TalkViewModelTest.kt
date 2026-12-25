@@ -105,7 +105,14 @@ class TalkViewModelTest {
         assertEquals(TalkPlace.Here, state.talk.plan?.place)
         assertFalse(state.talk.plan!!.canRun)
         assertEquals(
-            listOf("storefront", "api-gateway", "mobile-app", "blog", "design-system"),
+            listOf(
+                "storefront",
+                "api-gateway",
+                "mobile-app",
+                "blog",
+                "design-system",
+                "photo-sorter-sync"
+            ),
             state.projectChoices(state.talk.candidates).map { it.id }
         )
         assertEquals(

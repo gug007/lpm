@@ -132,7 +132,7 @@ struct MacSwitcherMenu: View {
             case .failed(let why): return ("\(why) Tap to try again.", "exclamationmark.triangle", true)
             case .removed: return ("Tap to add", "plus.circle", true)
             case .revoked: return ("Removed this \(ThisDevice.noun). Pair on it to add it.", "iphone.slash", true)
-            case .offline: return ("Offline", row.machine.isLinuxHost ? "server.rack" : "desktopcomputer", false)
+            case .offline: return (row.machine.trouble?.text ?? "Offline", row.machine.isLinuxHost ? "server.rack" : "desktopcomputer", false)
             case .needsUpdate: return ("Update lpm on it to add it here", "arrow.up.circle", false)
             }
         }()

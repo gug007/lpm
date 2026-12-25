@@ -1,5 +1,5 @@
 import { MAIN_LOGIN } from "../claudePoolText";
-import { useAccountUsage } from "../hooks/useAccountUsage";
+import { useMenuAccountUsage } from "../hooks/useMenuAccountUsage";
 import type { MachineCodexAccounts } from "../peer/hostCodex";
 import { codexAccountLabel } from "../store/codexAccounts";
 import { AccountMenuRow } from "./AccountMenuRow";
@@ -18,7 +18,7 @@ interface CodexAccountMenuListProps {
  *  its usage beside it. */
 export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }: CodexAccountMenuListProps) {
   const { accounts, statuses } = machine;
-  const usageOf = useAccountUsage(host, "codex");
+  const { usageOf, reserve } = useMenuAccountUsage(host, "codex");
 
   // Sessions of a project whose account is gone start on the main login.
   const pickedRemoved = !!picked && !accounts.some((a) => a.id === picked);
@@ -35,6 +35,7 @@ export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }:
             label={codexAccountLabel(id, accounts)}
             signedIn={statuses[id]?.signedIn !== false}
             usage={usageOf(id)}
+            reserve={reserve}
             current={picked === account}
             currentTag="in use"
             sameAsName={sameAs && codexAccountLabel(sameAs, accounts)}
@@ -48,6 +49,7 @@ export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }:
           label={codexAccountLabel(picked, accounts)}
           signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
           usage={usageOf(MAIN_LOGIN)}
+          reserve={reserve}
           current
           currentTag="uses main login"
           onClick={onClose}

@@ -6,60 +6,45 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  type InfiniteData,
 } from "@tanstack/react-query";
 import {
-  NotesAddMessage,
   NotesCreateChat,
   NotesDeleteChat,
-  NotesDeleteMessage,
   NotesEditMessage,
   NotesListChats,
   NotesListMessages,
-  NotesReadFileAsInput,
   NotesRenameChat,
   NotesSearch,
   NotesSetChatPinned,
 } from "../../bridge/commands";
 import { pointInBox, registerFileDropHandler } from "../fileDrop";
-import { main, notes } from "../../bridge/models";
+import { notes } from "../../bridge/models";
+import { addNoteDraftFiles, dropNoteDraft, loadNoteDrafts, useDraftChats } from "../store/noteDrafts";
 import { SearchIcon } from "./icons";
-import { base64ToBytes, bytesToBase64 } from "../download";
 import { ChatList } from "./ChatList";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { EmptyState } from "./ui/EmptyState";
 import { SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
 import { NoteRow } from "./notes/NoteRow";
 import { NotesChatSwitcher } from "./notes/NotesChatSwitcher";
-import { NotesComposer, type PendingAttachment } from "./notes/NotesComposer";
+import { NotesComposer } from "./notes/NotesComposer";
 import { NotesDaySeparator } from "./notes/NotesDaySeparator";
 import { NotesSearchBar } from "./notes/NotesSearchBar";
 import { NotesSearchResults } from "./notes/NotesSearchResults";
 import { NotesUnavailable } from "./notes/NotesUnavailable";
 import { bumpChat, pinChat, sortChats } from "./notes/chatOrder";
+import { readFiles, readPaths } from "./notes/draftFiles";
+import { deleteNoteLater, forgetDeletedNotes, useDeletedNoteIds } from "./notes/noteDeletes";
 import { buildDayGroups } from "./notes/notesFormat";
 import { buildHighlighter } from "./notes/notesHighlight";
+import { chatsKey, dropDeletedNote, messagesKey, searchKey, type NotesPages } from "./notes/notesQueries";
+import { useSendNote } from "./notes/useSendNote";
 
 const PAGE_SIZE = 50;
-const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
-
-type NotesPages = InfiniteData<notes.Message[], string>;
 
 interface NotesViewProps {
   projectName: string;
   visible: boolean;
-}
-
-function chatsKey(projectName: string) {
-  return ["notes", projectName, "chats"] as const;
-}
-
-function messagesKey(projectName: string, chatID: string) {
-  return ["notes", projectName, "messages", chatID] as const;
-}
-
-function searchKey(projectName: string, query: string) {
-  return ["notes", projectName, "search", query] as const;
 }
 
 export function activeChatStorageKey(projectName: string) {
@@ -75,7 +60,6 @@ const SIDEBAR_COLLAPSED_KEY = "notes:sidebarCollapsed";
 export const NotesView = memo(function NotesView({ projectName, visible }: NotesViewProps) {
   const qc = useQueryClient();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [pending, setPending] = useState<PendingAttachment[]>([]);
   const [pickedChatID, setActiveChatID] = useState<string | null>(() =>
     window.localStorage.getItem(activeChatStorageKey(projectName)),
   );
@@ -181,11 +165,15 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     enabled: visible && !!activeChatID,
   });
 
+  // Out of sight here while their message still offers Undo.
+  const deletedIDs = useDeletedNoteIds(projectName);
+  const draftChats = useDraftChats(projectName);
+
   // The API returns newest-first; flatten pages so the whole buffer stays
   // newest-first. Rendering handles the oldest-first pass.
   const messages = useMemo<notes.Message[]>(
-    () => query.data?.pages.flat() ?? [],
-    [query.data],
+    () => query.data?.pages.flat().filter((m) => !deletedIDs.has(m.id)) ?? [],
+    [query.data, deletedIDs],
   );
   const groups = useMemo(() => buildDayGroups(messages), [messages]);
 
@@ -199,8 +187,8 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     staleTime: 0,
   });
   const hits = useMemo<notes.SearchHit[]>(
-    () => searchQuery.data ?? [],
-    [searchQuery.data],
+    () => searchQuery.data?.filter((hit: notes.SearchHit) => !deletedIDs.has(hit.id)) ?? [],
+    [searchQuery.data, deletedIDs],
   );
 
   // Fresh landing on a chat should scroll to bottom regardless of whether
@@ -233,6 +221,10 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     if (visible) textareaRef.current?.focus();
   }, [visible]);
 
+  const { isSuccess: opened } = chatsQuery;
+  useEffect(() => {
+    if (visible && opened) void loadNoteDrafts(projectName);
+  }, [visible, opened, projectName]);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetching } = query;
   const handleScroll = useCallback(
@@ -284,63 +276,11 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     setHighlightID((prev) => (prev === null ? prev : null));
   }, [searchOn, activeChatID, messages, isFetching, hasNextPage, fetchNextPage]);
 
-  const buildPendingFromFile = async (
-    file: File,
-  ): Promise<PendingAttachment | null> => {
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      toast.error(`${file.name} exceeds 100MB limit`);
-      return null;
-    }
-    const buf = await file.arrayBuffer();
-    return {
-      id: crypto.randomUUID(),
-      name: file.name,
-      mimeType: file.type || "application/octet-stream",
-      size: file.size,
-      data: new Uint8Array(buf),
-    };
-  };
-
-  const buildPendingFromPath = async (
-    path: string,
-  ): Promise<PendingAttachment | null> => {
-    try {
-      const input = await NotesReadFileAsInput(path);
-      const data = base64ToBytes(input.data);
-      return {
-        id: crypto.randomUUID(),
-        name: input.name,
-        mimeType: input.mimeType || "application/octet-stream",
-        size: data.byteLength,
-        data,
-      };
-    } catch (err) {
-      toast.error(`Attach: ${err}`);
-      return null;
-    }
-  };
-
-  const appendPending = useCallback((items: (PendingAttachment | null)[]) => {
-    const valid = items.filter((i): i is PendingAttachment => i !== null);
-    if (valid.length > 0) setPending((prev) => [...prev, ...valid]);
-  }, []);
-
+  // The chat is the one on screen as the files are picked, not once they are read.
   const addFiles = useCallback(
-    async (files: FileList | File[]) => {
-      const items = await Promise.all(
-        Array.from(files).map(buildPendingFromFile),
-      );
-      appendPending(items);
-    },
-    [appendPending],
-  );
-
-  const addPaths = useCallback(
-    async (paths: string[]) => {
-      const items = await Promise.all(paths.map(buildPendingFromPath));
-      appendPending(items);
-    },
-    [appendPending],
+    async (chatID: string, files: FileList | File[]) =>
+      addNoteDraftFiles(projectName, chatID, await readFiles(files)),
+    [projectName],
   );
 
   useEffect(() => {
@@ -350,57 +290,17 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
       // No chat selected → nothing to attach to. Consume the drop so it
       // doesn't cascade to another handler with the wrong target.
       if (!activeChatID) return true;
-      addPaths(paths);
+      void readPaths(paths).then((files) => addNoteDraftFiles(projectName, activeChatID, files));
       return true;
     });
-  }, [visible, addPaths, activeChatID]);
+  }, [visible, projectName, activeChatID]);
 
-  // Pending attachments belong to the chat the user was composing for. If
-  // they switch chats, drop the pending so they can't be sent to the wrong
-  // place.
-  useEffect(() => {
-    setPending([]);
-  }, [activeChatID]);
-
-  const removePending = useCallback((id: string) => {
-    setPending((prev) => prev.filter((p) => p.id !== id));
-  }, []);
-
-
-  const addMutation = useMutation({
-    mutationFn: async (input: {
-      chatID: string;
-      text: string;
-      pending: PendingAttachment[];
-    }) => {
-      const attachments = input.pending.map<main.NotesAttachmentInput>((p) =>
-        main.NotesAttachmentInput.createFrom({
-          name: p.name,
-          mimeType: p.mimeType,
-          data: bytesToBase64(p.data),
-        }),
-      );
-      return NotesAddMessage(
-        projectName,
-        input.chatID,
-        input.text,
-        attachments,
-      );
-    },
-    onSuccess: (msg) => {
-      qc.setQueryData<NotesPages>(
-        messagesKey(projectName, msg.chatId),
-        (prev) => {
-          if (!prev) return prev;
-          const [first, ...rest] = prev.pages;
-          return { ...prev, pages: [[msg, ...(first ?? [])], ...rest] };
-        },
-      );
-      qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => prev && bumpChat(prev, msg.chatId, msg.ts));
+  const sendNote = useSendNote(
+    projectName,
+    useCallback(() => {
       pinToBottomRef.current = true;
-    },
-    onError: (err) => toast.error(`Send: ${err}`),
-  });
+    }, []),
+  );
 
   const editMutation = useMutation({
     // chatID rides the input so onSuccess doesn't depend on a closure that
@@ -428,23 +328,6 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
       qc.setQueryData<notes.Chat[]>(chatsKey(projectName), (prev) => prev && bumpChat(prev, chatID, ts));
     },
     onError: (err) => toast.error(`Edit: ${err}`),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (input: { id: string; chatID: string }) => {
-      await NotesDeleteMessage(projectName, input.id);
-      return input;
-    },
-    onSuccess: ({ id, chatID }) => {
-      qc.setQueryData<NotesPages>(messagesKey(projectName, chatID), (prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          pages: prev.pages.map((page) => page.filter((m) => m.id !== id)),
-        };
-      });
-    },
-    onError: (err) => toast.error(`Delete: ${err}`),
   });
 
   const createChatMutation = useMutation({
@@ -496,43 +379,26 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
         prev?.filter((c) => c.id !== id),
       );
       qc.removeQueries({ queryKey: messagesKey(projectName, id) });
+      forgetDeletedNotes(projectName, id);
+      dropNoteDraft(projectName, id);
       if (activeChatID === id) setActiveChatID(null);
       refreshSearch();
     },
     onError: (err) => toast.error(`Delete chat: ${err}`),
   });
 
-  const handleSend = useCallback(
-    (text: string, sent: () => void) => {
-      if (addMutation.isPending || !activeChatID) return;
-      addMutation.mutate(
-        { chatID: activeChatID, text, pending },
-        {
-          onSuccess: () => {
-            sent();
-            setPending((now) => now.filter((p) => !pending.includes(p)));
-            // Lets go of the attachments' bytes, which the mutation would hold
-            // for as long as the tab stays open.
-            addMutation.reset();
-          },
-        },
-      );
-    },
-    [addMutation, pending, activeChatID],
-  );
-
   // Stable message-row callbacks so NoteRow's memo holds when NotesView
   // re-renders. chatID comes from the message, not the active selection, so
   // edits/deletes land in the correct chat even if the user switches mid-flight.
   const editMessage = editMutation.mutate;
-  const deleteMessage = deleteMutation.mutate;
   const handleSaveMessage = useCallback(
     (id: string, chatID: string, text: string) => editMessage({ id, chatID, text }),
     [editMessage],
   );
   const handleDeleteMessage = useCallback(
-    (id: string, chatID: string) => deleteMessage({ id, chatID }),
-    [deleteMessage],
+    (id: string, chatID: string) =>
+      deleteNoteLater({ id, project: projectName, chatID }, () => dropDeletedNote(qc, projectName, chatID, id)),
+    [qc, projectName],
   );
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -548,7 +414,7 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     }
     if (files.length > 0) {
       e.preventDefault();
-      addFiles(files);
+      void addFiles(activeChatID, files);
     }
   };
 
@@ -556,7 +422,7 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
     e.preventDefault();
     e.stopPropagation();
     if (!activeChatID) return;
-    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+    if (e.dataTransfer?.files?.length) void addFiles(activeChatID, e.dataTransfer.files);
   };
 
   const isEmpty =
@@ -581,6 +447,7 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
       <NotesChatSwitcher
         chats={chats}
         activeId={activeChatID}
+        drafts={draftChats}
         onSelect={setActiveChatID}
         onCreate={createChat}
         onShowList={() => setSidebarCollapsed(false)}
@@ -590,16 +457,14 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
 
   const composer = (
     <NotesComposer
+      projectName={projectName}
+      chatID={activeChatID}
       textareaRef={textareaRef}
       fileInputRef={fileInputRef}
-      pending={pending}
-      onRemovePending={removePending}
-      onAddFiles={(files) => void addFiles(files)}
+      onAddFiles={(files) => activeChatID && void addFiles(activeChatID, files)}
       onPaste={handlePaste}
-      onSend={handleSend}
+      onSend={() => activeChatID && void sendNote(activeChatID)}
       placeholder={composerPlaceholder}
-      disabled={!activeChatID}
-      ready={!addMutation.isPending && !!activeChatID}
     />
   );
 
@@ -618,6 +483,7 @@ export const NotesView = memo(function NotesView({ projectName, visible }: Notes
           <ChatList
             chats={chats}
             activeId={activeChatID}
+            drafts={draftChats}
             onSelect={setActiveChatID}
             onCreate={createChat}
             onSearch={openSearch}

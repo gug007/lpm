@@ -1,3 +1,4 @@
+import { MACHINE } from "./machineWords";
 import { peerSlugOf } from "./peer/markers";
 import { isLinuxHost } from "./peer/platform";
 import type { PeerClient } from "./peer/usePeerState";
@@ -36,6 +37,26 @@ export function peerMachine(peer: PeerClient): PeerMachine {
     mac: !peer.platform || peer.platform === "macos",
     version: peer.version ?? "",
   };
+}
+
+export interface MachineNames {
+  thisMachine: string;
+  ThisMachine: string;
+  // "this computer" on a Mac too, for the copy that says so there.
+  thisComputer: string;
+  // It is a connected one, called by its name.
+  peer: boolean;
+}
+
+// How Settings copy names the machine being set up: this one in its own words,
+// a connected one by its name.
+export function machineNames(machine: SettingsMachine = LOCAL_MACHINE): MachineNames {
+  if (machine.kind === "peer") {
+    const { name } = machine;
+    return { thisMachine: name, ThisMachine: name, thisComputer: name, peer: true };
+  }
+  const { thisMachine, ThisMachine } = MACHINE;
+  return { thisMachine, ThisMachine, thisComputer: "this computer", peer: false };
 }
 
 // Which connected machines a setting is there for, besides this one. Unset, it

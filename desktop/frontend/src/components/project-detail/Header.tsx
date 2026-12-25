@@ -1,13 +1,16 @@
 import { type MouseEvent, type ReactNode, type RefObject } from "react";
-import { LaptopIcon } from "../connections/LaptopIcon";
-import { SquareTerminal } from "lucide-react";
-import { NAME_BADGE } from "./nameBadge";
+import type { PeerClient } from "../../peer/usePeerState";
+import { linkTrouble } from "../../peer/linkTrouble";
+import { HeaderTitle } from "./HeaderTitle";
 import { COLLAPSED_HEADER_INSET } from "../collapsedInset";
 
 interface HeaderProps {
   projectName: string;
   // The connected computer the project runs on; absent for a local project.
   machineName?: string;
+  machinePeer?: PeerClient;
+  // The server an SSH project runs on, by its config's name; absent for any other.
+  sshHost?: string;
   // The WSL distro a Windows project runs in; absent for any other.
   wslDistro?: string | null;
   // More badges after the name's own, such as the way to the project's Gallery.
@@ -30,6 +33,8 @@ interface HeaderProps {
 export function Header({
   projectName,
   machineName,
+  machinePeer,
+  sshHost,
   wslDistro,
   badges,
   showProjectName,
@@ -46,6 +51,9 @@ export function Header({
 }: HeaderProps) {
   const indent = sidebarCollapsed ? COLLAPSED_HEADER_INSET : "";
   const align = alignTop ? "items-start" : "items-center";
+  const trouble = machineName ? linkTrouble(machinePeer, machineName) : null;
+  // Where the row is too short for both, the title gives way, not the buttons.
+  const titleGivesWay = actionsWrapped || trouble !== null;
   return (
     <>
       <div
@@ -53,30 +61,24 @@ export function Header({
         onContextMenu={onRowContextMenu}
         className={`app-drag flex ${align} gap-4 -mx-3 py-1 transition-[padding] duration-200 ${indent}`}
       >
-        {showProjectName && (
-          <h1
-            className={`shrink-0 text-xl font-semibold tracking-tight pr-2 transition-colors ${
-              dimmed ? "text-[var(--text-muted)]" : ""
-            } ${alignTop ? "leading-8" : ""}`}
-          >
-            {projectName}
-            {machineName && (
-              <span className={NAME_BADGE}>
-                <LaptopIcon size={11} />
-                {machineName}
-              </span>
-            )}
-            {wslDistro && (
-              <span className={NAME_BADGE}>
-                <SquareTerminal size={11} />
-                WSL · {wslDistro}
-              </span>
-            )}
-            {badges}
-          </h1>
-        )}
+        <HeaderTitle
+          projectName={projectName}
+          showProjectName={showProjectName}
+          machineName={machineName}
+          machineSlug={machinePeer?.slug}
+          trouble={trouble}
+          sshHost={sshHost}
+          wslDistro={wslDistro}
+          badges={badges}
+          dimmed={dimmed}
+          alignTop={alignTop}
+          besideRef={innerRef}
+        />
         {/* Children keep their width so useOverflowWrap can see the overflow and wrap. */}
-        <div ref={innerRef} className={`flex min-w-0 flex-1 ${align} justify-end gap-2 [&>*]:shrink-0`}>
+        <div
+          ref={innerRef}
+          className={`flex ${titleGivesWay ? "flex-[1_0_auto]" : "min-w-0 flex-1"} ${align} justify-end gap-2 [&>*]:shrink-0`}
+        >
           {!actionsWrapped && actions}
           {controls}
           {trailing}

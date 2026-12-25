@@ -4,16 +4,26 @@
 // the page's CSS, CSP and Trusted Types leave it alone.
 (() => {
   const KEY = __LPM_PICK_KEY__;
+  let agent = __LPM_PICK_AGENT__;
   if (window[KEY]) return;
   const W = window;
   const D = document;
   const stringify = JSON.stringify;
   const ACCENT = "#22d3ee";
   const MIN_AREA = 6;
+  const HINT_GAP = 10;
+  const HINT_NEAR = 28;
+  const LABEL_ROOM = 24;
   let result = null;
   let finished = false;
+  // What the pointer is on, and what's framed: that, or a box around it, with
+  // the way back in between.
+  let pointed = null;
   let hovered = null;
+  let inside = [];
+  let pointer = null;
   let drag = null;
+  let hintOnTop = false;
 
   const clip = (value, max) => {
     const s = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
@@ -34,8 +44,11 @@
   css(box, { ...fixed, border: `2px solid ${ACCENT}`, background: "rgba(34,211,238,0.12)", "border-radius": "3px" });
   css(area, { ...fixed, border: `2px dashed ${ACCENT}`, background: "rgba(34,211,238,0.10)" });
   css(label, { ...fixed, font: "11px/16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace", color: "#fff", background: "#0e7490", padding: "2px 6px", "border-radius": "4px", "white-space": "nowrap", "max-width": "70vw", overflow: "hidden", "text-overflow": "ellipsis" });
-  css(hint, { ...fixed, display: "block", top: "10px", left: "50%", transform: "translateX(-50%)", font: "12px/18px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#e5e5e5", background: "rgba(26,26,26,0.94)", border: "1px solid #3a3a3a", padding: "5px 10px", "border-radius": "8px", "white-space": "nowrap", "max-width": "calc(100vw - 20px)", overflow: "hidden", "text-overflow": "ellipsis" });
-  hint.textContent = "Click to send an element to the agent · Shift-drag for an area · Esc to cancel";
+  css(hint, { ...fixed, display: "block", bottom: `${HINT_GAP}px`, left: "50%", transform: "translateX(-50%)", font: "12px/18px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#e5e5e5", background: "rgba(26,26,26,0.94)", border: "1px solid #3a3a3a", padding: "5px 10px", "border-radius": "8px", "text-align": "center", "text-wrap": "balance", width: "max-content", "max-width": "calc(100vw - 20px)" });
+  const sayHint = () => {
+    hint.textContent = `Click to send an element to ${agent || "the agent"} · ↑ picks the box around it · Shift-drag for an area · Esc to cancel`;
+  };
+  sayHint();
   shadow.append(box, area, label, hint);
 
   const fileOf = (raw) => {
@@ -237,7 +250,52 @@
     label.textContent = `${describe(el)}${comp && comp.names[0] ? ` · ${comp.names[0]}` : ""}  ${Math.round(r.width)}×${Math.round(r.height)}`;
     const top = r.top >= 22 ? r.top - 22 : Math.min(r.bottom + 4, W.innerHeight - 22);
     css(label, { display: "block", left: `${Math.max(4, Math.min(r.left, W.innerWidth - 120))}px`, top: `${Math.max(0, top)}px` });
+    const frame = frameOf(r);
+    dodge(r.top >= 22 ? { ...frame, top: frame.top - LABEL_ROOM } : { ...frame, bottom: frame.bottom + LABEL_ROOM });
   };
+  const point = (el) => {
+    const same = el === pointed && hovered && hovered.isConnected;
+    if (!same) {
+      pointed = el;
+      inside = [];
+    }
+    show(same ? hovered : el);
+  };
+  const around = (el) => {
+    const root = el.getRootNode();
+    const outer = el.parentElement || (root !== D && root.host) || null;
+    return outer === D.documentElement ? null : outer;
+  };
+  const widen = () => {
+    if (!hovered || drag) return;
+    const outer = around(hovered);
+    if (!outer) return;
+    inside.push(hovered);
+    show(outer);
+  };
+  const narrow = () => {
+    if (drag) return;
+    let inner = inside.pop();
+    while (inner && !inner.isConnected) inner = inside.pop();
+    if (inner) show(inner);
+  };
+  const hintBox = (onTop) => {
+    const { left, right, height } = hint.getBoundingClientRect();
+    const top = onTop ? HINT_GAP : W.innerHeight - HINT_GAP - height;
+    return { left, right, top, bottom: top + height };
+  };
+  const meets = (a, b, room) =>
+    a.left < b.right + room && a.right > b.left - room && a.top < b.bottom + room && a.bottom > b.top - room;
+  // Keeps the hint off what's pointed at. Being under the pointer is worse than
+  // covering part of a frame, as a page-wide one reaches both of its places.
+  const dodge = (frame) => {
+    const at = pointer && { left: pointer.x, right: pointer.x, top: pointer.y, bottom: pointer.y };
+    const inTheWay = (place) => (at && meets(at, place, HINT_NEAR) ? 2 : frame && meets(frame, place, 0) ? 1 : 0);
+    if (inTheWay(hintBox(hintOnTop)) <= inTheWay(hintBox(!hintOnTop))) return;
+    hintOnTop = !hintOnTop;
+    css(hint, hintOnTop ? { top: `${HINT_GAP}px`, bottom: "auto" } : { top: "auto", bottom: `${HINT_GAP}px` });
+  };
+  const frameOf = (r) => ({ left: r.left, right: r.left + r.width, top: r.top, bottom: r.top + r.height });
   const areaRect = (e) => {
     const left = Math.min(drag.x, e.clientX);
     const top = Math.min(drag.y, e.clientY);
@@ -298,11 +356,15 @@
   // Pointer events, not mouse events: cancelling pointerdown (which keeps the
   // page from reacting) also stops the engine sending mousedown and mouseup.
   on("pointermove", (e) => {
+    pointer = { x: e.clientX, y: e.clientY };
     if (drag) {
-      place(area, areaRect(e));
+      const r = areaRect(e);
+      place(area, r);
+      dodge(frameOf(r));
       return;
     }
-    show(elementAt(e.clientX, e.clientY));
+    point(elementAt(e.clientX, e.clientY));
+    if (!hovered) dodge(null);
   });
   on("scroll", () => {
     if (hovered && !drag) show(hovered);
@@ -331,23 +393,36 @@
   on("click", (e) => {
     block(e);
     if (e.button !== 0) return;
-    const el = elementAt(e.clientX, e.clientY) || hovered;
-    if (el) pickElement(el);
+    const el = elementAt(e.clientX, e.clientY);
+    const picked = !el || el === pointed ? hovered : el;
+    if (picked) pickElement(picked);
   });
   on("contextmenu", (e) => {
     block(e);
     finish({ cancel: true });
   });
   on("keydown", (e) => {
-    if (e.key !== "Escape") return;
+    if (e.key === "Escape") {
+      block(e);
+      finish({ cancel: true });
+      return;
+    }
+    if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.metaKey || e.ctrlKey || e.altKey) return;
     block(e);
-    finish({ cancel: true });
+    if (e.key === "ArrowUp") widen();
+    else narrow();
   });
 
   Object.defineProperty(W, KEY, {
     configurable: true,
     enumerable: false,
     value: {
+      widen,
+      narrow,
+      name(to) {
+        agent = to;
+        sayHint();
+      },
       take() {
         if (result === null) return null;
         delete W[KEY];

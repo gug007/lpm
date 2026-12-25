@@ -19,6 +19,9 @@ interface BranchPickerProps {
   onSelect: (b: Branch) => void;
   disabled?: boolean;
   menuClassName?: string;
+  // The side of the chip the list lines up with.
+  align?: "left" | "right";
+  ariaLabel?: string;
 }
 
 // A branch chip that opens a searchable list of local and remote branches.
@@ -31,17 +34,24 @@ export function BranchPicker({
   onSelect,
   disabled,
   menuClassName = "w-96",
+  align = "left",
+  ariaLabel,
 }: BranchPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
   const searchResults = useBranchSearch(projectPath, query, open, filter);
   const close = () => {
     setOpen(false);
     setQuery("");
   };
   const ref = useOutsideClick<HTMLDivElement>(close, open);
-  useDismissOnEscape(open, close);
+  const backToChip = () => {
+    close();
+    chipRef.current?.focus();
+  };
+  useDismissOnEscape(open, backToChip);
 
   useEffect(() => {
     if (open) searchRef.current?.focus();
@@ -49,21 +59,26 @@ export function BranchPicker({
 
   const shown = useMemo(() => {
     if (!query) return branches;
-    if (searchResults !== null) return searchResults;
-    // Fallback during the debounce window: filter the cached recent list.
-    return branches.filter((b) => branchMatches(b, query));
+    // All there is during the debounce window. After it, a host's own entries,
+    // like origin's twin of a local branch, stay below the results.
+    const listed = branches.filter((b) => branchMatches(b, query));
+    if (searchResults === null) return listed;
+    const found = new Set(searchResults.map(branchKey));
+    return [...searchResults, ...listed.filter((b) => !found.has(branchKey(b)))];
   }, [branches, query, searchResults]);
 
   const choose = (b: Branch) => {
-    close();
+    backToChip();
     onSelect(b);
   };
 
   return (
     <div ref={ref} className="relative">
       <button
+        ref={chipRef}
         type="button"
         onClick={() => setOpen(!open)}
+        aria-label={ariaLabel}
         disabled={disabled}
         aria-expanded={open}
         className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-muted)]/50 hover:bg-[var(--bg-hover)] disabled:opacity-50"
@@ -74,7 +89,7 @@ export function BranchPicker({
       </button>
       {open && (
         <div
-          className={`absolute left-0 top-full z-10 mt-1 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] shadow-lg ${menuClassName}`}
+          className={`absolute ${align === "right" ? "right-0" : "left-0"} top-full z-10 mt-1 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] shadow-lg ${menuClassName}`}
         >
           <div className="border-b border-[var(--border)] p-2">
             <input

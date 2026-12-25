@@ -1,11 +1,8 @@
 package cx.lpm.mobile.feature.commands.list
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,15 +11,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
-import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
@@ -31,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.CommandsScaffold
+import cx.lpm.mobile.feature.commands.ui.SkillsUnread
 import cx.lpm.mobile.feature.commands.ui.commandsListPadding
 import cx.lpm.mobile.feature.commands.ui.scopeTitle
 
@@ -96,7 +91,7 @@ fun CommandsScreen(
                 }
             }
         }
-        if (!state.loaded) Overlay(state.loadError, actions.retry)
+        if (!state.loaded) SkillsUnread(state.loadError, actions.retry)
     }
 }
 
@@ -199,26 +194,5 @@ internal fun NewFolderRow(onClick: () -> Unit) {
             style = LpmTheme.typography.body,
             color = tint
         )
-    }
-}
-
-/** A spinner while the lists load, or why they couldn't with "Try Again". */
-@Composable
-private fun Overlay(error: String?, onRetry: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (error == null) {
-            ActivityIndicator()
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                EmptyState(
-                    title = stringResource(R.string.commands_load_failed),
-                    icon = painterResource(DesignR.drawable.ic_warning),
-                    description = error,
-                    action = stringResource(R.string.try_again),
-                    onAction = onRetry
-                )
-                Spacer(Modifier.height(40.dp))
-            }
-        }
     }
 }

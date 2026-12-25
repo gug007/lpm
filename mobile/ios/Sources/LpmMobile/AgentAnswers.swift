@@ -12,16 +12,8 @@ struct RecentAnswer {
         at = o["at"] as? Int
     }
 
-    /// The first meaningful line, stripped of markdown furniture, so a row reads
-    /// like a sentence rather than a heading marker. Mirrors the desktop's
-    /// answerPreview.
-    var preview: String {
-        for line in text.split(separator: "\n") {
-            let plain = line.drop { " \t#>*`-".contains($0) }.trimmingCharacters(in: .whitespaces)
-            if !plain.isEmpty { return plain }
-        }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    /// What it says, for a row two lines tall. Mirrors the desktop's answerPreview.
+    var preview: String { AnswerPreview.of(text) }
 }
 
 extension Wire {

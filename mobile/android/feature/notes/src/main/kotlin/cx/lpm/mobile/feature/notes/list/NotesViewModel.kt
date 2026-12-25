@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.core.navigation.NotesKey
 import cx.lpm.mobile.feature.notes.data.NotesStore
+import cx.lpm.mobile.feature.notes.data.draftsId
 import cx.lpm.mobile.feature.notes.format.NotesClock
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -42,9 +43,10 @@ class NotesViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
     private fun listState(s: MacSession) = s.store<NotesStore>().let { notes ->
-        combine(notes.state, notes.search.state, search) { state, found, query ->
+        val written = notes.drafts.written(s.draftsId, key.project)
+        combine(notes.state, notes.search.state, search, written) { state, found, query, drafts ->
             val now = NotesClock(clock.instant(), clock.zone)
-            notesUiState(key.project, query, state, found, now, canPin = notes.canPinChats)
+            notesUiState(key.project, query, state, found, now, notes.canPinChats, drafts)
         }
     }
 
@@ -92,6 +94,10 @@ class NotesViewModel @AssistedInject constructor(
 
     fun delete(chat: NoteChat) {
         store?.deleteChat(key.project, chat.id)
+    }
+
+    fun undoDelete() {
+        store?.deletes?.undo()
     }
 
     fun consumeCreated() {

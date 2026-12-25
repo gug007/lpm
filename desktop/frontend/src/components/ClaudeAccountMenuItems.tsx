@@ -1,6 +1,6 @@
 import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
-import { useAccountUsage } from "../hooks/useAccountUsage";
 import { useKnownClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
+import { useMenuAccountUsage } from "../hooks/useMenuAccountUsage";
 import { peerSlugOf } from "../peer/markers";
 import { MAIN_POOL, poolForProjectKey } from "../store/claudePool";
 import type { ClaudeAccountChoice } from "../types";
@@ -43,7 +43,7 @@ export function ClaudeAccountMenuItems({
   onClose,
 }: ClaudeAccountMenuItemsProps) {
   const machine = useKnownClaudeAccountsOf(projectName);
-  const usageOf = useAccountUsage(peerSlugOf(projectName), "claude");
+  const { usageOf, reserve } = useMenuAccountUsage(peerSlugOf(projectName), "claude", machine?.pool?.switchAt);
   if (!machine || machine.accounts.length === 0) return null;
   const { accounts, statuses, pool } = machine;
 
@@ -102,6 +102,7 @@ export function ClaudeAccountMenuItems({
         label="Main login only"
         signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
         usage={usageOf(MAIN_LOGIN)}
+        reserve={reserve}
         current={pinned === ""}
         currentTag="in use"
         onClick={then(() => onPick({ kind: "pin", id: "" }))}
@@ -113,6 +114,7 @@ export function ClaudeAccountMenuItems({
           label={a.label}
           signedIn={statuses[a.id]?.signedIn !== false}
           usage={usageOf(a.id)}
+          reserve={reserve}
           current={pinned === a.id}
           currentTag="in use"
           sameAsName={sameAsName(a.id)}
@@ -125,6 +127,7 @@ export function ClaudeAccountMenuItems({
           label="Removed account"
           signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
           usage={usageOf(MAIN_LOGIN)}
+          reserve={reserve}
           current
           currentTag="uses main login"
           onClick={onClose}

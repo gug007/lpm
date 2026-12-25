@@ -1,6 +1,5 @@
 package cx.lpm.mobile.feature.notes.chat
 
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.dictation.DictationStore
@@ -8,13 +7,16 @@ import cx.lpm.mobile.core.data.dictation.plusDictated
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.NoteAttachment
+import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NoteChatKey
+import cx.lpm.mobile.feature.notes.composer.NoteDraft
 import cx.lpm.mobile.feature.notes.composer.NoteFileRead
 import cx.lpm.mobile.feature.notes.composer.NoteMedia
-import cx.lpm.mobile.feature.notes.composer.PendingNoteAttachment
 import cx.lpm.mobile.feature.notes.data.NoteAttachmentDraft
 import cx.lpm.mobile.feature.notes.data.NoteAttachments
+import cx.lpm.mobile.feature.notes.data.NoteDraftKey
 import cx.lpm.mobile.feature.notes.data.NotesStore
+import cx.lpm.mobile.feature.notes.data.noteDraftKey
 import cx.lpm.mobile.feature.notes.data.notesKey
 import cx.lpm.mobile.feature.notes.format.NotesClock
 import dagger.assisted.Assisted
@@ -24,15 +26,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -52,8 +51,12 @@ class NoteChatViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val store: NotesStore? get() = sessions[key.session]?.store()
     private val chatKey = notesKey(key.project, key.chatId)
-    private val draft = MutableStateFlow(NoteDraft())
-    private var nextId = 0L
+    private val drafts = sessions.live.store<NotesStore>().drafts
+
+    // Files go on loading into the chat they were picked in after its screen closes.
+    private val loads = sessions.live.scope
+    private val draftKey: NoteDraftKey?
+        get() = sessions[key.session]?.noteDraftKey(key.project, key.chatId)
 
     val dictationOwner = "note:$chatKey"
     val dictationState get() = dictation.state
@@ -66,29 +69,8 @@ class NoteChatViewModel @AssistedInject constructor(
         .flatMapLatest { s -> s?.let(::chatState) ?: flowOf(initial) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
-    init {
-        // Hold what was written until the Mac says it has it, so a failed send or a
-        // dropped link never swallows it; each part it takes goes from the draft.
-        viewModelScope.launch {
-            var lastTick: Int? = null
-            sessions.session(key.session).filterNotNull()
-                .flatMapLatest { it.store<NotesStore>().state }
-                .collect { s ->
-                    val part = s.accepted[chatKey]
-                    val seen = lastTick
-                    lastTick = part?.tick ?: 0
-                    if (seen == null || part == null || part.tick <= seen) return@collect
-                    draft.update { d ->
-                        d.copy(
-                            text = if (part.text) "" else d.text,
-                            pending = d.pending.drop(part.attachments)
-                        )
-                    }
-                }
-        }
-    }
-
     private fun chatState(s: MacSession) = s.store<NotesStore>().let { notes ->
+        val draft = drafts.draft(s.noteDraftKey(key.project, key.chatId))
         combine(notes.state, notes.attachments.state, draft) { state, files, draft ->
             noteChatUiState(
                 key.project,
@@ -128,8 +110,12 @@ class NoteChatViewModel @AssistedInject constructor(
         store?.editNote(key.project, id, text)
     }
 
-    fun delete(id: String) {
-        store?.deleteNote(key.project, id)
+    fun delete(note: NoteMessage) {
+        store?.deletes?.remove(key.project, note)
+    }
+
+    fun undoDelete() {
+        store?.deletes?.undo()
     }
 
     fun clearErrors() {
@@ -146,10 +132,10 @@ class NoteChatViewModel @AssistedInject constructor(
 
     // the composer
 
-    fun setText(text: String) = draft.update { it.copy(text = text) }
+    fun setText(text: String) = editDraft { it.copy(text = text) }
 
     fun startDictation() = dictation.start(dictationOwner, key.session) { words ->
-        draft.update { it.copy(text = it.text.plusDictated(words)) }
+        editDraft { it.copy(text = it.text.plusDictated(words)) }
     }
 
     fun stopDictation() = dictation.stop()
@@ -160,76 +146,76 @@ class NoteChatViewModel @AssistedInject constructor(
 
     fun refuseDictation() = dictation.refuse(dictationOwner)
 
-    /** The draft goes with the screen, so a take that's still running goes too. */
+    /** Nobody is at the field any more, so a take that's still running goes. */
     fun abandonDictation() = dictation.abandon(dictationOwner)
 
     fun send() {
         if (dictation.state.value.isActive(dictationOwner)) return
-        val current = draft.value
+        val s = store ?: return
+        // One note at a time: the draft remembers what the one on its way took.
+        if (chatKey in s.state.value.sending) return
+        val current = drafts.current(draftKey ?: return)
         if (!current.hasContent) return
-        val drafts = current.pending.mapNotNull { item ->
+        val files = current.pending.mapNotNull { item ->
             item.data?.let { NoteAttachmentDraft(item.name, item.mimeType, it) }
         }
-        store?.addNote(key.project, key.chatId, current.text, drafts)
+        editDraft { it.beingSent() }
+        s.addNote(key.project, key.chatId, current.text, files)
         dictation.noteSent()
     }
 
     /** Photos keep their pick order however their loads finish: the chips are reserved first. */
     fun addPhotos(uris: List<String>) {
-        val reserved = uris.map { reserve(PHOTO_NAME, PHOTO_MIME) to it }
-        reserved.forEach { (id, uri) -> viewModelScope.launch { encode(id, uri) } }
+        val to = draftKey ?: return
+        val reserved = uris.map { drafts.reserve(to, PHOTO_NAME, PHOTO_MIME) to it }
+        reserved.forEach { (id, uri) -> loads.launch { encode(to, id, uri) } }
     }
 
     /** A camera shot: encoded like a picked photo, its capture file dropped once read. */
     fun addCapture(uri: String) {
-        val id = reserve(PHOTO_NAME, PHOTO_MIME)
-        viewModelScope.launch {
-            encode(id, uri)
+        val to = draftKey ?: return
+        val id = drafts.reserve(to, PHOTO_NAME, PHOTO_MIME)
+        loads.launch {
+            encode(to, id, uri)
             media.discardCapture(uri)
         }
     }
 
     fun addFiles(uris: List<String>) {
-        viewModelScope.launch {
-            val reserved = uris.map { reserve(media.displayName(it), media.mimeType(it)) to it }
+        val to = draftKey ?: return
+        loads.launch {
+            val reserved = uris.map {
+                drafts.reserve(to, media.displayName(it), media.mimeType(it)) to it
+            }
             reserved.forEach { (id, uri) ->
                 launch {
                     when (val read = media.readFile(uri, NoteAttachments.BYTE_LIMIT)) {
-                        is NoteFileRead.Bytes -> fill(id, read.data, null)
-                        NoteFileRead.TooLarge -> refuse(id)
-                        NoteFileRead.Unreadable -> drop(id)
+                        is NoteFileRead.Bytes -> drafts.fill(to, id, read.data, null)
+                        NoteFileRead.TooLarge -> drafts.refuse(to, id)
+                        NoteFileRead.Unreadable -> drafts.dropFile(to, id)
                     }
                 }
             }
         }
     }
 
-    fun drop(id: Long) = draft.update { d -> d.copy(pending = d.pending.filterNot { it.id == id }) }
+    fun drop(id: Long) {
+        draftKey?.let { drafts.dropFile(it, id) }
+    }
 
-    fun dismissWarning() = draft.update { it.copy(warning = null) }
+    fun dismissWarning() = editDraft { it.copy(warning = null) }
 
-    private suspend fun encode(id: Long, uri: String) {
+    private suspend fun encode(to: NoteDraftKey, id: Long, uri: String) {
         val encoded = media.encodeImage(uri)
         when {
-            encoded == null -> drop(id)
-            encoded.data.size > NoteAttachments.BYTE_LIMIT -> refuse(id)
-            else -> fill(id, encoded.data, encoded.thumbnail)
+            encoded == null -> drafts.dropFile(to, id)
+            encoded.data.size > NoteAttachments.BYTE_LIMIT -> drafts.refuse(to, id)
+            else -> drafts.fill(to, id, encoded.data, encoded.thumbnail)
         }
     }
 
-    private fun reserve(name: String, mimeType: String): Long {
-        val id = nextId++
-        draft.update { it.copy(pending = it.pending + PendingNoteAttachment(id, name, mimeType)) }
-        return id
-    }
-
-    private fun fill(id: Long, data: ByteArray, thumbnail: ImageBitmap?) = draft.update { d ->
-        d.copy(pending = d.pending.map { if (it.id == id) it.filled(data, thumbnail) else it })
-    }
-
-    private fun refuse(id: Long) {
-        drop(id)
-        draft.update { it.copy(warning = NotesStore.TOO_LARGE) }
+    private fun editDraft(change: (NoteDraft) -> NoteDraft) {
+        draftKey?.let { drafts.edit(it, change) }
     }
 
     @AssistedFactory

@@ -29,7 +29,7 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
 
     override fun wire(client: LpmClient) {
         client.onStartCheck =
-            { if (client === session.client) apply(it.project, it.profile, it.items) }
+            { if (client === session.client) apply(it.project, it.profile, it.service, it.items) }
         client.onStartFix = {
             if (client === session.client) {
                 applyFix(it.project, it.profile, it.items, it.open, it.error)
@@ -57,14 +57,29 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
             launch(project.name, profile)
             return
         }
-        asking = HeldStart(project.name, project.label, profile)
-        client.checkStart(project.name, profile)
+        ask(client, HeldStart(project.name, project.label, profile))
+    }
+
+    /** The same before one service starts, for the ports it and what it depends on need. */
+    internal fun beginService(project: Project, service: String) {
+        val client = session.client
+        val asks = client != null && LpmClient.START_CHECK_SERVICE_FEATURE in client.hostFeatures
+        if (client == null || !asks || project.isRemote) {
+            session.store<ProjectsStore>().launchService(project.name, service)
+            return
+        }
+        ask(client, HeldStart(project.name, project.label, service = service))
+    }
+
+    private fun ask(client: LpmClient, start: HeldStart) {
+        asking = start
+        client.checkStart(start.project, start.profile, start.service)
         timeout.arm(ASK, ANSWER_WITHIN_MS) { answer(null) }
     }
 
     fun recheck() {
         val held = state.value.held ?: return
-        session.client?.checkStart(held.project, held.profile)
+        session.client?.checkStart(held.project, held.profile, held.service)
     }
 
     fun checkAgain() {
@@ -90,19 +105,18 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
         val held = state.value.held ?: return
         anyway.remember(key(held.project), held.items)
         dismiss()
-        launch(held.project, held.profile)
+        launch(held)
     }
 
     fun dismiss() = mutable.update { it.copy(held = null) }
 
     fun madeFileShown() = mutable.update { it.copy(opened = null) }
 
-    private fun apply(project: String, profile: String, items: List<StartItem>?) {
-        val ask = asking
-        if (ask != null && ask.project == project && ask.profile == profile) {
+    private fun apply(project: String, profile: String, service: String, items: List<StartItem>?) {
+        if (asking?.isFor(project, profile, service) == true) {
             answer(items)
         } else {
-            show(project, profile, items)
+            show(project, profile, service, items)
         }
     }
 
@@ -115,7 +129,7 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
     ) {
         timeout.cancel(FIX)
         mutable.update { it.copy(fixing = null) }
-        show(project, profile, items)
+        show(project, profile, "", items)
         if (state.value.held?.project != project) return
         mutable.update {
             it.copy(error = error, opened = open?.let { MadeFile(project, open) } ?: it.opened)
@@ -128,24 +142,28 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
         asking = null
         val missing = unknown(start.project, items.orEmpty())
         if (missing.isEmpty()) {
-            launch(start.project, start.profile)
+            launch(start)
         } else {
             mutable.update { it.copy(held = start.copy(items = missing), error = null) }
         }
     }
 
     /** No list means there was no telling, which leaves the one on screen. */
-    private fun show(project: String, profile: String, items: List<StartItem>?) = mutable.update {
-        val held = it.held?.takeIf { h -> h.project == project && h.profile == profile }
-        it.copy(
-            checking = false,
-            held = if (held == null || items == null) {
-                it.held
-            } else {
-                held.copy(items = unknown(project, items))
-            }
-        )
-    }
+    private fun show(project: String, profile: String, service: String, items: List<StartItem>?) =
+        mutable.update {
+            val held = it.held?.takeIf { h -> h.isFor(project, profile, service) }
+            it.copy(
+                checking = false,
+                held = if (held == null || items == null) {
+                    it.held
+                } else {
+                    held.copy(items = unknown(project, items))
+                }
+            )
+        }
+
+    private fun HeldStart.isFor(project: String, profile: String, service: String) =
+        this.project == project && this.profile == profile && this.service == service
 
     private fun unknown(project: String, items: List<StartItem>): List<StartItem> {
         val known = anyway.known(key(project))
@@ -156,6 +174,12 @@ class StartCheckStore(private val session: MacSession) : SessionStore {
 
     private fun launch(project: String, profile: String) =
         session.store<ProjectsStore>().launch(project, profile)
+
+    private fun launch(start: HeldStart) = if (start.service.isEmpty()) {
+        launch(start.project, start.profile)
+    } else {
+        session.store<ProjectsStore>().launchService(start.project, start.service)
+    }
 
     private companion object {
         const val ASK = "ask"

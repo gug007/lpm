@@ -1,6 +1,7 @@
 import { agentPromptCommand } from "../../agentPromptCommand";
 import { seedPartsToText } from "../../composerValue";
 import { isOneShotAgent } from "../../oneShotAgent";
+import { promptAgent, withoutTask } from "../../promptSlot";
 import { detectAICLI } from "../../slashCommands";
 import { type PaneLeaf, type TerminalInstance } from "../../paneTree";
 
@@ -29,16 +30,19 @@ export function appendTerminal(pane: PaneLeaf, term: TerminalInstance, backgroun
 // fold; an image prompt stays an array so it can be delivered as an isolated
 // bracketed paste (the only reliable way to attach a file), and a non-agent
 // command is left untouched. A one-shot agent (`claude -p`) has no TUI to paste
-// into, so its image prompt folds too, with the paths as text.
+// into, so its image prompt folds too, with the paths as text. The prompt takes
+// the place of a task the command brings of its own; a command whose task can't
+// be told apart runs as it is, without the prompt.
 export function foldAgentPrompt(
   cmd: string,
   prompt?: string | string[],
 ): { cmd: string; prompt?: string | string[] } {
   const text = Array.isArray(prompt) && isOneShotAgent(cmd) ? seedPartsToText(prompt) : prompt;
-  if (typeof text === "string" && text.trim() && detectAICLI(cmd)) {
-    return { cmd: agentPromptCommand(cmd, text.trim()), prompt: undefined };
-  }
-  return { cmd, prompt };
+  const given = typeof text === "string" ? text.trim() : text;
+  if (!given?.length || !detectAICLI(cmd)) return { cmd, prompt };
+  if (!promptAgent(cmd)) return { cmd, prompt: undefined };
+  if (typeof given === "string") return { cmd: agentPromptCommand(cmd, given), prompt: undefined };
+  return { cmd: withoutTask(cmd), prompt };
 }
 
 // What a reused action tab is sent. While its last run is still going the

@@ -1,5 +1,8 @@
 package cx.lpm.mobile.core.model
 
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -67,6 +70,56 @@ class LimitStopTest {
             "This account still works with other models. Type /model to switch.",
             opus.detail(now)
         )
+    }
+
+    private fun opus(more: String = "") = parse(
+        """{"kind":"model","account":"default","accountLabel":"Main login","model":"Opus",
+           "resetsAt":${at + 3 * 86_400}$more}"""
+    )!!
+
+    private fun limit(more: String = "") = parse(
+        """{"kind":"limit","account":"default","accountLabel":"Main login","window":"weekly",
+           "resetsAt":${at + 62 * 3600}$more}"""
+    )!!
+
+    @Test
+    fun aModelLimitNamesTheModelToSwitchTo() {
+        val stop = opus(""","switchTo":{"model":"sonnet","label":"Sonnet"}""")
+        assertEquals(LimitStop.SwitchTo("sonnet", "Sonnet"), stop.switchTo)
+        assertEquals("This account still works with other models.", stop.detail(now))
+        assertNull(opus(""","switchTo":{"label":"Sonnet"}""").switchTo)
+        assertEquals(opus(), stop.plain)
+    }
+
+    @Test
+    fun aLimitContinuesAtItsResetUnlessTheTabMovesOrItIsSet() {
+        val reset = (at + 62 * 3600) * 1000 + 30_000
+        val stop = limit(""","continueAt":$reset""")
+        assertEquals(reset, stop.continuesAt(moves = false))
+        assertNull(stop.continuesAt(moves = true))
+        assertNull(limit().continuesAt(moves = false))
+        val set = limit(""","continueAt":$reset,"continues":{"id":"sl-1","at":$reset}""")
+        assertEquals(LimitStop.Continues("sl-1", reset), set.continues)
+        assertNull(set.continuesAt(moves = false))
+        assertNull(limit(""","continues":{"at":$reset}""").continues)
+        assertEquals(limit(), set.plain)
+    }
+
+    @Test
+    fun theDayIsNamedPastMidnight() {
+        val zone = ZoneId.of("Europe/London")
+        val today = LocalDateTime.of(2026, 10, 14, 14, 0)
+        fun words(at: LocalDateTime) = LimitStop.whenWords(
+            at = at.atZone(zone).toInstant().toEpochMilli(),
+            clock = "2:08 AM",
+            now = today.atZone(zone).toInstant().toEpochMilli(),
+            zone = zone,
+            locale = Locale.US
+        )
+        assertEquals("at 2:08 AM", words(today.plusHours(9)))
+        assertEquals("tomorrow 2:08 AM", words(today.plusHours(10)))
+        assertEquals("Sat 2:08 AM", words(today.plusDays(3)))
+        assertEquals("Oct 21 2:08 AM", words(today.plusDays(7)))
     }
 
     @Test

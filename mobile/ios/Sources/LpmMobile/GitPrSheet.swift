@@ -15,6 +15,7 @@ struct GitPrSheet: View {
     @State private var createdURL: String?
     @State private var closeIssue = true
     @State private var merge = CreatedMerge()
+    @State private var showCommit = false
 
     /// The issue the branch was started from, which the pull request closes.
     private var issue: Int? { model.git.snapshots[name]?.issue }
@@ -76,11 +77,21 @@ struct GitPrSheet: View {
                 Text(model.git.prError[name] ?? "")
             }
         }
+        .closesOnSwitch(name, isActive: !merge.showChecks)
         .followsCreatedMerge($merge, project: project, url: createdURL ?? "", onSpawnedTerminal: onSpawnedTerminal)
+        .commitSheet(isPresented: $showCommit, project: name, isActive: createdURL == nil, onSpawnedTerminal: openedFix)
+        .onAppear { model.git.follow(name) }
+        .onDisappear { model.git.unfollow(name) }
     }
+
+    /// The tab a stopped commit's Fix with … opens goes in front of both sheets.
+    private var openedFix: ((TerminalInfo) -> Void)? { dismiss.then(onSpawnedTerminal) }
 
     private var form: some View {
         Form {
+            PrUncommittedNote(count: model.git.snapshots[name]?.files.count ?? 0, disabled: creating) {
+                showCommit = true
+            }
             Section {
                 TextField("Title", text: $title, axis: .vertical)
                     .lineLimit(1...3)

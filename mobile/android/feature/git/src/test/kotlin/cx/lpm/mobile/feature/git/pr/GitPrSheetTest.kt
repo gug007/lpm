@@ -29,7 +29,8 @@ class GitPrSheetTest {
                 onBody = { events += "body $it" },
                 onCloseIssue = { events += "close $it" },
                 onGenerate = { events += "generate" },
-                onCreate = { events += "create" }
+                onCreate = { events += "create" },
+                onCommit = { events += "commit" }
             )
         }
     }
@@ -87,5 +88,31 @@ class GitPrSheetTest {
         compose.onNodeWithText("Create").assertDoesNotExist()
         compose.onNodeWithText("Done").performClick()
         assertEquals(listOf("dismiss"), events)
+    }
+
+    @Test
+    fun whatIsntCommittedIsSaidWithTheWayToCommitIt() {
+        show(GitPrUiState(title = "T", uncommitted = 2))
+        compose.onNodeWithText(
+            "2 changed files aren't committed, so they won't be in this pull request."
+        ).assertExists()
+        compose.onNodeWithText("Commit them").performClick()
+        assertEquals(listOf("commit"), events)
+    }
+
+    @Test
+    fun oneChangedFileIsSaidAsOne() {
+        show(GitPrUiState(title = "T", uncommitted = 1, creating = true))
+        compose.onNodeWithText(
+            "1 changed file isn't committed, so it won't be in this pull request."
+        ).assertExists()
+        compose.onNodeWithText("Commit it").performClick()
+        assertEquals("not while it's being created", emptyList<String>(), events)
+    }
+
+    @Test
+    fun withEverythingCommittedThereIsNoNote() {
+        show(GitPrUiState(title = "T"))
+        compose.onNodeWithText("committed", substring = true).assertDoesNotExist()
     }
 }

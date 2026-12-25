@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.GitAutoRun
+import cx.lpm.mobile.core.ui.SwitchToBaseRow
 import cx.lpm.mobile.feature.git.R
 
 /**
@@ -80,35 +81,21 @@ internal fun DoneSection(run: GitAutoRun, switching: Boolean, onSwitch: () -> Un
                     enabled = !switching
                 )
             }
-            if (run.base.isNotEmpty()) SwitchBaseRow(run.base, switching, onSwitch)
+            if (run.base.isNotEmpty()) {
+                SwitchToBaseRow(
+                    text = stringResource(
+                        if (switching) {
+                            R.string.git_auto_switching_base
+                        } else {
+                            R.string.git_auto_switch_base
+                        },
+                        run.base
+                    ),
+                    switching = switching,
+                    onClick = onSwitch
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun SwitchBaseRow(base: String, switching: Boolean, onClick: () -> Unit) {
-    val tint = if (switching) LpmTheme.colors.tertiaryLabel else LpmTheme.colors.tint
-    ListRow(
-        onClick = onClick,
-        enabled = !switching,
-        leading = {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_call_split),
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp)
-            )
-        },
-        trailing = { if (switching) ActivityIndicator(size = ActivityIndicatorSize.Small) }
-    ) {
-        Text(
-            text = stringResource(
-                if (switching) R.string.git_auto_switching_base else R.string.git_auto_switch_base,
-                base
-            ),
-            style = LpmTheme.typography.body,
-            color = tint
-        )
     }
 }
 

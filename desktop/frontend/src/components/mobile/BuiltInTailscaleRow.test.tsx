@@ -18,6 +18,7 @@ function tailnet(state: Partial<TailnetState>, opened = false): Tailnet {
   return {
     state: { ...DEFAULT_TAILNET_STATE, enabled: true, ...state },
     loaded: true,
+    unread: false,
     busy: null,
     failure: null,
     opened,

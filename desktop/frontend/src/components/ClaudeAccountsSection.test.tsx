@@ -80,6 +80,15 @@ it("says where the projects of a removed account go", async () => {
     );
   await click("More for work");
   await click("Remove…");
+  expect(document.body.textContent).toContain(
+    "the Claude conversations on it will be deleted from that computer. They can't be brought back.",
+  );
   expect(document.body.textContent).toContain("Used by shop, docs.");
   expect(document.body.textContent).toContain("Projects that always use it will use your main Claude login instead.");
+});
+
+it("has the Add… row the settings search opens, also before any account is added", async () => {
+  await signIns({ accounts: [] });
+  const row = document.querySelector('[data-settings-row="ai.addClaudeAccount"]');
+  expect(row?.querySelector("button")?.textContent).toBe("Add…");
 });

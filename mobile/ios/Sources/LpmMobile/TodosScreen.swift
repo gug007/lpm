@@ -63,6 +63,7 @@ struct TodosScreen: View {
             }
         }
         .refreshable { store.load() }
+        .todoUndoBar(store)
         .task { store.load() }
         .sheet(isPresented: $adding) {
             TodoNewSheet(project: scopeProject)

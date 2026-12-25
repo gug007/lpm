@@ -14,6 +14,21 @@ fn a_branch_is_named_from_the_issue() {
 }
 
 #[test]
+fn its_worktrees_are_called_by_the_issue() {
+    let mut taken = HashSet::new();
+    for expected in [
+        "#431 Retry failed webhooks",
+        "#431 Retry failed webhooks 2",
+        "#431 Retry failed webhooks 3",
+    ] {
+        let label = free_label(431, "Retry failed webhooks", &taken);
+        assert_eq!(label, expected);
+        taken.insert(label);
+    }
+    assert_eq!(free_label(5, " ", &taken), "#5");
+}
+
+#[test]
 fn accented_letters_keep_their_letter() {
     assert_eq!(name_for(5, "Résumé upload fails"), "5-resume-upload-fails");
     assert_eq!(

@@ -6,7 +6,7 @@ use crate::services::ServiceState;
 use crate::status::StatusStore;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, State};
 
 /// Overwrite a ProjectInfo's `statusEntries` ([] by default) with the live
 /// per-pane status rows so badges render, and `seenEntries` with the finished
@@ -274,10 +274,7 @@ pub fn focus_main_window(
     view: Option<String>,
     add_project: Option<bool>,
 ) -> Result<(), String> {
-    if let Some(win) = app.get_window("main") {
-        let _ = win.show();
-        let _ = win.set_focus();
-    }
+    crate::lifecycle::show_main(&app);
     if let Some(p) = project {
         let _ = app.emit("dock-project-selected", p);
     }

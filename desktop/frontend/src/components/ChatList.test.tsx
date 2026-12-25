@@ -14,16 +14,13 @@ let root: Root;
 const onPin = vi.fn();
 const onSelect = vi.fn();
 
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
+function show(drafts: string[]) {
   act(() =>
     root.render(
       <ChatList
         chats={chats}
         activeId="a"
+        drafts={drafts}
         onSelect={onSelect}
         onCreate={() => {}}
         onSearch={() => {}}
@@ -35,6 +32,14 @@ beforeEach(() => {
       />,
     ),
   );
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  show([]);
 });
 
 afterEach(() => {
@@ -56,4 +61,11 @@ it("pins an unpinned chat and unpins a pinned one without opening it", () => {
   act(() => row("Runbook").querySelector<HTMLButtonElement>('[aria-label="Unpin chat"]')!.click());
   expect(onPin).toHaveBeenLastCalledWith("a", false);
   expect(onSelect).not.toHaveBeenCalled();
+});
+
+it("says Draft on a chat with a note started, but not on the one that is open", () => {
+  expect(host.textContent).not.toContain("Draft");
+  show(["a", "b"]);
+  expect(row("General").textContent).toContain("Draft");
+  expect(row("Runbook").textContent).not.toContain("Draft");
 });

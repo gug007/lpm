@@ -4,6 +4,7 @@ import { emitEvent } from "../ipc";
 import { slugify } from "../../slugify";
 import { projectAt, type Project } from "./state";
 import type { BranchPull } from "../../branchWeb";
+import type { BranchUpdate } from "../../prBranchUpdate";
 import {
   PR_MERGE_WATCH_EVENT,
   type CheckFailedLog,
@@ -169,6 +170,11 @@ export const pullRequestCommands: CommandMap = {
     const found = find(cwd);
     if (found) found.state.merged = true;
     return false;
+  },
+  update_pull_request_branch: ({ cwd }): BranchUpdate => {
+    const found = find(cwd);
+    if (found) found.state.since = Date.now();
+    return { upToDate: !found, pulled: found ? "here" : null };
   },
   merge_pull_request_when_ready: ({ cwd, number, title, method, deleteBranch, bypass }) => {
     const found = find(cwd);

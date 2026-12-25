@@ -81,6 +81,50 @@ class NavigatorTest {
         assertEquals(listOf(storefront, UsageKey()), above(HomeTab.Projects))
     }
 
+    private val removedHere = mapOf("storefront-2" to "storefront")
+
+    @Test
+    fun `a copy removed here gives way to its original and comes back if it stays`() {
+        val copy = ProjectKey("storefront-2")
+        navigator.besideList = true
+        navigator.openFromList(copy)
+        navigator.navigate(TerminalKey("storefront-2", "t1"))
+        navigator.projectsChanged(listOf("storefront", "storefront-2"), removedHere)
+        assertEquals("still listed", 2, above(HomeTab.Projects).size)
+        navigator.projectsChanged(listOf("storefront"), removedHere)
+        assertEquals(listOf(storefront), above(HomeTab.Projects))
+        navigator.projectsChanged(listOf("storefront", "storefront-2"), removedHere)
+        assertEquals("it couldn't be removed", listOf(copy), above(HomeTab.Projects))
+        navigator.projectsChanged(listOf("blog"), removedHere)
+        assertTrue("its original is gone too", above(HomeTab.Projects).isEmpty())
+    }
+
+    @Test
+    fun `a copy that comes back leaves the reader where they went`() {
+        val names = listOf("storefront", "storefront-2")
+        fun removed() {
+            navigator.openFromList(ProjectKey("storefront-2"))
+            navigator.projectsChanged(listOf("storefront"), removedHere)
+        }
+        navigator.besideList = true
+
+        removed()
+        navigator.openFromList(storefront)
+        navigator.projectsChanged(names, removedHere)
+        assertEquals(listOf(storefront), above(HomeTab.Projects))
+
+        removed()
+        navigator.navigate(terminal)
+        navigator.projectsChanged(names, removedHere)
+        assertEquals(listOf(storefront, terminal), above(HomeTab.Projects))
+
+        removed()
+        navigator.select(HomeTab.Todos)
+        navigator.projectsChanged(names, removedHere)
+        assertEquals(listOf(storefront), above(HomeTab.Projects))
+        assertEquals(HomeTab.Todos, navigator.tab)
+    }
+
     @Test
     fun `an ended visit closes its screens whichever tab is up`() {
         val visit = ProjectKey("api", SessionKey.Visit("box"))

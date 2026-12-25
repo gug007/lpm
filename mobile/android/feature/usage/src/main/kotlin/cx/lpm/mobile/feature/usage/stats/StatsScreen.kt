@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
@@ -18,6 +19,7 @@ import cx.lpm.mobile.core.data.usage.ALL_MACHINES
 import cx.lpm.mobile.core.data.usage.LOCAL_MACHINE
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.model.AgentStats
+import cx.lpm.mobile.core.model.usageModelRows
 import cx.lpm.mobile.core.navigation.StatsKey
 import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.recap.WeeklyRecapEntryRow
@@ -56,7 +58,7 @@ private val Periods = listOf(1, 7, 30, 0)
 
 /**
  * Agent token usage, as the desktop Stats page shows it: a period picker over four
- * summary tiles, the daily activity chart, the provider and project breakdowns,
+ * summary tiles, the daily activity chart, the provider, model and project breakdowns,
  * recent sessions and a privacy note. With another computer paired, the bar's menu
  * picks whose usage: one computer's, or all of them added together.
  */
@@ -108,17 +110,33 @@ fun StatsScreen(
                     tween(200),
                     label = "dim"
                 )
-                LoadedStats(body.stats, state, Modifier.alpha(alpha))
+                LoadedStats(body.stats, state, onSelect, Modifier.alpha(alpha))
             }
         }
     }
 }
 
 @Composable
-private fun LoadedStats(stats: AgentStats, state: StatsUiState, modifier: Modifier = Modifier) {
+private fun LoadedStats(
+    stats: AgentStats,
+    state: StatsUiState,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (stats.totals.totalTokens == 0L) {
-            StatsEmptyCard()
+            // The numbers' own period: they stay up, dimmed, while another one loads.
+            StatsEmptyCard(
+                text = statsEmptyText(
+                    stats.days,
+                    state.machine,
+                    stats.machines,
+                    state.earlier,
+                    state.today
+                ),
+                earlier = state.earlier,
+                onOpenPeriod = onSelect
+            )
         } else {
             LoadedCards(stats, state)
         }
@@ -133,10 +151,12 @@ private fun LoadedStats(stats: AgentStats, state: StatsUiState, modifier: Modifi
 @Composable
 private fun ColumnScope.LoadedCards(stats: AgentStats, state: StatsUiState) {
     val days = state.days
-    StatsSummaryTiles(stats, days)
+    val models = remember(stats) { usageModelRows(stats.models) }
+    StatsSummaryTiles(stats, days, models.size)
     val chart = chartDays(stats, days)
     if (chart.isNotEmpty()) DailyActivityCard(chart)
     ProviderBreakdownCard(stats.providers, stats.totals.totalTokens)
+    if (models.isNotEmpty()) StatsModelsCard(models)
     // One paired computer's stats name its projects by its own ids.
     val labels = if (state.machine == ALL_MACHINES ||
         state.machine == LOCAL_MACHINE

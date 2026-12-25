@@ -1,15 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import {
-  PeerHostCancelPairing,
-  PeerHostRevokeDevice,
-  PeerHostStartPairing,
-  PeerRemove,
-} from "../../../bridge/commands";
+import { DisconnectPeerDialog } from "./DisconnectPeerDialog";
+import { PeerHostRevokeDevice, PeerRemove } from "../../../bridge/commands";
 import type { PeerClient, PeerHostDevice, PeerHostState } from "../../peer/usePeerState";
 import { usePeerConnect } from "../../peer/usePeerConnect";
+import { useHostInvite } from "../../peer/useHostInvite";
 import { usePeerSync } from "../../peer/usePeerSync";
-import { machineEntries } from "../../peer/machineEntries";
+import { machineEntries, nearbyAlone } from "../../peer/machineEntries";
 import { connectsOnlyToMacs, peerNoun } from "../../peer/platform";
 import { rowProps } from "../../settings-registry";
 import { Group, GroupHeader } from "./GroupedList";
@@ -18,6 +15,8 @@ import { DeviceMachineRow } from "./DeviceMachineRow";
 import { PairingInviteRow } from "./PairingInviteRow";
 import { ClipboardInviteRow } from "./ClipboardInviteRow";
 import { NearbyMacRow } from "./NearbyMacRow";
+import { InviteNoteLine } from "./InviteNoteLine";
+import { PairErrorLine } from "./PairErrorLine";
 import { AddRow } from "./AddRow";
 import { AddMachineModal } from "./AddMachineModal";
 import { SyncPreviewModal } from "./SyncPreviewModal";
@@ -41,47 +40,45 @@ export function MachinesSection({
   cancelPairingOnLeave?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [adding, setAdding] = useState<"any" | "invite" | null>(null);
   const [disconnecting, setDisconnecting] = useState<PeerClient | null>(null);
   const [revoking, setRevoking] = useState<PeerHostDevice | null>(null);
-  const [pairingBusy, setPairingBusy] = useState(false);
   const connect = usePeerConnect({ peers, host, refresh, cancelOnUnmount: cancelPairingOnLeave });
+  const invite = useHostInvite({ host, refresh });
   // Comparing reads every project and skill on both, so only for the open row.
   const sync = usePeerSync(macs.filter((p) => p.slug === open));
-  const entries = machineEntries(macs, host.devices);
+  const entries = machineEntries(macs, host.devices, connect.nearby);
   const pairing = !!host.pairing;
 
+  // Opening and closing Add a Mac both start from nothing: what an earlier try
+  // or invite came to isn't about the next one.
+  const visit = useRef(0);
+  const { startOver } = connect;
+  const { clearNote } = invite;
+  const showAdd = useCallback(
+    (next: "any" | "invite" | null) => {
+      visit.current++;
+      startOver();
+      clearNote();
+      setAdding(next);
+    },
+    [startOver, clearNote],
+  );
+
   // A computer that pairs closes Add a Mac; one that fails leaves it open with
-  // what was typed.
-  const closeOnPair = useCallback(async (attempt: Promise<string | null>) => {
+  // what was typed. One that pairs after it was closed leaves a later visit alone.
+  const closeOnPair = async (attempt: Promise<string | null>) => {
+    const from = visit.current;
     const paired = (await attempt) !== null;
-    if (paired) setAddOpen(false);
+    if (paired && visit.current === from) showAdd(null);
     return paired;
-  }, []);
+  };
 
-  const startPairing = useCallback(async () => {
-    setPairingBusy(true);
-    try {
-      await PeerHostStartPairing();
-      await refresh();
-    } finally {
-      setPairingBusy(false);
-    }
-  }, [refresh]);
-
-  // Closing the pane never cancels a live invite; only this does.
-  const cancelPairing = useCallback(async () => {
-    try {
-      await PeerHostCancelPairing();
-    } finally {
-      await refresh();
-    }
-  }, [refresh]);
-
+  const askingName = connect.request?.mac.name ?? "";
   const toggle = (key: string) => setOpen((cur) => (cur === key ? null : key));
   const pasteInvite = () => {
     setOpen(null);
-    setAddOpen(true);
+    showAdd("invite");
   };
   const disconnectKeepsAccess =
     !!disconnecting && entries.some((e) => e.peer?.slug === disconnecting.slug && e.device);
@@ -90,7 +87,7 @@ export function MachinesSection({
     <section className="mt-8" data-settings-row={rowProps("connections.sync").id}>
       <GroupHeader>{connectsOnlyToMacs(macs, isMac) ? "Your Macs" : "Your computers"}</GroupHeader>
       <Group>
-        {entries.map(({ key, peer, device }) =>
+        {entries.map(({ key, peer, device, nearby }) =>
           peer ? (
             <PeerMachineRow
               key={key}
@@ -107,7 +104,8 @@ export function MachinesSection({
               onKeepInSync={() => sync.syncNow(peer, true)}
               onDisconnect={setDisconnecting}
               onRemoveAccess={setRevoking}
-              onAllow={() => void startPairing()}
+              onAllow={() => void invite.create()}
+              onPairAgain={pasteInvite}
             />
           ) : (
             device && (
@@ -117,6 +115,10 @@ export function MachinesSection({
                 open={open === key}
                 onToggle={() => toggle(key)}
                 hostEnabled={host.enabled}
+                nearby={nearby}
+                askingName={askingName}
+                onConnect={(mac) => void connect.connectNearby(mac)}
+                onCancelRequest={connect.cancelRequest}
                 onRemoveAccess={setRevoking}
                 onPasteInvite={pasteInvite}
               />
@@ -124,24 +126,30 @@ export function MachinesSection({
           ),
         )}
 
-        {host.pairing && <PairingInviteRow pairing={host.pairing} onCancel={() => void cancelPairing()} />}
+        {host.pairing && (
+          <PairingInviteRow
+            pairing={host.pairing}
+            cancelTurnsOff={!!host.cancelTurnsControlOff}
+            cancelling={invite.cancelling}
+            onCancel={() => void invite.cancel()}
+          />
+        )}
 
         {connect.clipboard && (
           <ClipboardInviteRow
             invite={connect.clipboard.invite}
-            busy={connect.adding}
-            onConnect={() => void closeOnPair(connect.connectClipboard())}
+            busy={connect.clipboardBusy}
+            onConnect={() => void connect.connectClipboard()}
             onDismiss={connect.dismissClipboard}
           />
         )}
 
-        {connect.nearby.map((m) => (
+        {nearbyAlone(entries, connect.nearby).map((m) => (
           <NearbyMacRow
             key={m.id}
             mac={m}
-            waiting={connect.request?.id === m.id}
-            sas={connect.request?.id === m.id ? connect.request.sas : ""}
-            disabled={connect.request !== null}
+            hostEnabled={host.enabled}
+            askingName={askingName}
             onConnect={() => void connect.connectNearby(m)}
             onCancel={connect.cancelRequest}
           />
@@ -155,37 +163,28 @@ export function MachinesSection({
               ? `Nothing connected yet. Open ${M.anotherMachine}'s projects here, or let it open yours.`
               : "Paste the invite it created, or create one for it."
           }
-          onClick={() => setAddOpen(true)}
+          onClick={() => showAdd("any")}
         />
       </Group>
 
-      {connect.error && <p className="mt-2 px-1 text-[11px] text-[var(--accent-red)]">{connect.error}</p>}
+      {connect.clipboardError && <PairErrorLine text={connect.clipboardError} />}
+      {invite.note && !adding && <InviteNoteLine note={invite.note} />}
 
       <AddMachineModal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
+        open={adding !== null}
+        focusInvite={adding === "invite"}
+        onClose={() => showAdd(null)}
         connect={connect}
         onPaired={closeOnPair}
-        pairing={host.pairing}
-        pairingBusy={pairingBusy}
-        onCreateInvite={() => void startPairing()}
-        onCancelInvite={() => void cancelPairing()}
+        host={host}
+        refresh={refresh}
+        invite={invite}
       />
-      <ConfirmDialog
+      <DisconnectPeerDialog
         open={disconnecting !== null}
-        title={`Disconnect ${disconnecting ? peerNoun(disconnecting) : "Mac"}`}
-        variant="destructive"
-        confirmLabel="Disconnect"
-        body={
-          <>
-            Disconnect from{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {disconnecting?.alias || disconnecting?.host}
-            </span>
-            ? Its projects will no longer appear here, and {M.thisMachine} is removed there too.
-            {disconnectKeepsAccess && ` It can still open ${M.thisMachine} until you remove its access.`}
-          </>
-        }
+        name={disconnecting?.alias || disconnecting?.host || ""}
+        noun={disconnecting ? peerNoun(disconnecting) : "Mac"}
+        keepsAccess={disconnectKeepsAccess}
         onCancel={() => setDisconnecting(null)}
         onConfirm={() => {
           if (disconnecting) void PeerRemove(disconnecting.slug).then(refresh);

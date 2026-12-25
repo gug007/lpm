@@ -25,6 +25,7 @@ import {
 } from "./router";
 import { MACHINE } from "../machineWords";
 import { isLinuxHost } from "./platform";
+import { notePeers, rememberPeerProjects } from "./awayProjects";
 
 export { GLOBAL_PEER_EVENTS };
 
@@ -89,6 +90,7 @@ async function refreshPeers(): Promise<void> {
         if (!present.has(slug)) cache.delete(slug);
       }
     }
+    notePeers(peers);
     registryLoaded = true;
   } catch {
     /* peer server not ready yet; keep last known and let the next caller retry */
@@ -191,9 +193,10 @@ async function peerListAnswer<T>(
 }
 
 async function listPeerProjects(slug: string): Promise<ProjectInfo[]> {
-  const answer = await peerListAnswer<ProjectInfo[]>("list_projects", slug, (list) =>
-    peerListCache.set(slug, { list, at: Date.now() }),
-  );
+  const answer = await peerListAnswer<ProjectInfo[]>("list_projects", slug, (list) => {
+    peerListCache.set(slug, { list, at: Date.now() });
+    rememberPeerProjects(slug, list);
+  });
   return typeof answer === "string" ? cachedPeerList(slug) : answer;
 }
 

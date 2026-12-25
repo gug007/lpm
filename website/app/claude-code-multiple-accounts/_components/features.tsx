@@ -33,7 +33,7 @@ const FEATURES: Feature[] = [
   {
     icon: KeyRound,
     title: "Sign in once per account",
-    body: "Click Add account in Settings, give it a name, and Add and sign in opens Claude's own sign-in for it. Its row then shows the plan, the email, its 5-hour and weekly usage, and which projects use it, and every terminal on a project pinned to it is already signed in.",
+    body: "Click Add… next to “Add a Claude account” in Settings, give it a name, and Add and sign in opens Claude's own sign-in for it. Its row then shows the plan, the email, its 5-hour and weekly usage, and which projects use it, and every terminal on a project pinned to it is already signed in.",
   },
   {
     icon: ShieldCheck,

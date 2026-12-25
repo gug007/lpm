@@ -1,10 +1,10 @@
-import { GitPush, PullBranch } from "../bridge/commands";
+import { GitPush, GitPushRebasing, PullBranch } from "../bridge/commands";
 import { DEFAULT_PULL_CONFIG, DEFAULT_PUSH_CONFIG, pullFlags, pushFlags } from "./gitOptions";
 import { toastPullError } from "./gitPullErrors";
 import { pulledAndPushedText, pushedText } from "./gitToastText";
 import { toast } from "./notifications/toast";
 import { announcePush } from "./pushNextSteps";
-import type { ToastOptions } from "./notifications/types";
+import type { ToastId, ToastOptions } from "./notifications/types";
 import { getSettings } from "./store/settings";
 
 // The backend ends the message for a push origin refused because it has
@@ -26,6 +26,56 @@ export function toastPushError(err: unknown, message: string, { retry, pullAndPu
     retry: behind ? undefined : retry,
     action: behind ? { label: "Pull and push", onClick: pullAndPush } : options.action,
   });
+}
+
+// Which program is talking, in front of what it says.
+const SPEAKER = /^(?:(?:ssh|remote|fatal|error):\s+)+/i;
+
+/** Why a push failed, on one line of git's output: "Could not resolve hostname
+ *  github.com". */
+export function pushErrorReason(err: unknown): string {
+  const lines = String(err).split("\n").map((line) => line.trim());
+  const first = lines.find((line) => line && !/^warning:/i.test(line)) ?? String(err).trim();
+  return first
+    .replace(SPEAKER, "")
+    .replace(/^unable to access '[^']*':\s+/, "")
+    .replace(/^(Could not resolve hostname [^\s:]+):.*$/, "$1");
+}
+
+interface CommittedPush {
+  projectPath: string;
+  /** What is done already, to start the message: "Committed". */
+  committed: string;
+  flags: string[];
+  id?: ToastId;
+  /** Take in commits origin got meanwhile, as an Auto Commit does. */
+  rebase?: boolean;
+  /** Under the title once it's pushed. */
+  description?: string;
+}
+
+/** Push what was just committed. When only that fails, Retry pushes again the
+ *  same way: the commit is made, so it never commits twice. */
+export async function pushCommitted(push: CommittedPush): Promise<void> {
+  const { projectPath, committed, flags, id, rebase, description } = push;
+  let rebased = false;
+  try {
+    if (rebase) rebased = (await GitPushRebasing(projectPath, flags)) as boolean;
+    else await GitPush(projectPath, flags);
+  } catch (err) {
+    const text = String(err).trim();
+    const reason = pushErrorReason(text);
+    toastPushError(err, `${committed}, but not pushed`, {
+      id,
+      description: reason,
+      details: reason === text ? undefined : text,
+      retry: () => void pushCommitted({ ...push, id: toast.loading("Pushing") }),
+      pullAndPush: () => void pullAndPush(projectPath),
+    });
+    return;
+  }
+  const done = rebased ? `${committed}, rebased onto new remote commits, and pushed` : `${committed} and pushed`;
+  void announcePush(done, projectPath, { id, description });
 }
 
 /** Pull the branch with the pull settings, then push it. */

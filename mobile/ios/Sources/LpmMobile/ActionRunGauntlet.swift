@@ -76,6 +76,9 @@ private struct ActionRunGauntletHost: ViewModifier {
             ) { confirming in
                 Button("Run") { onRun(confirming.action, confirming.values) }
                 Button("Cancel", role: .cancel) { onCancel?() }
+            } message: { confirming in
+                let command = ActionCommand.shown(confirming.action, confirming.values)
+                if !command.isEmpty { Text(command) }
             }
     }
 

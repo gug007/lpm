@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { isMac } from "../../platform";
-import type { SettingsNavGroup, SettingsSearchEntry } from "../../settings-registry";
+import type { SettingsNavGroup } from "../../settings-registry";
 import type { SettingsTab, View } from "../../store/app";
 import { useSettingsStore } from "../../store/settings";
-import { SettingsSearch } from "../SettingsSearch";
 import { NAV_ICONS } from "./navIcons";
 
 export function SettingsNav({
@@ -14,11 +13,8 @@ export function SettingsNav({
   groups,
   activeTab,
   activeView,
-  query,
-  results,
-  hints,
-  onQueryChange,
-  onActivate,
+  search,
+  searching,
   onSelectTab,
   onNavigate,
 }: {
@@ -31,16 +27,12 @@ export function SettingsNav({
   activeTab: SettingsTab;
   /// A page from the nav shown in place of the tabs, such as Global config.
   activeView?: View;
-  query: string;
-  results: SettingsSearchEntry[];
-  /// Searches to suggest when one finds nothing.
-  hints: string[];
-  onQueryChange: (query: string) => void;
-  onActivate: (entry: SettingsSearchEntry) => void;
+  /// The search box, and under it what it found in place of the pages.
+  search: ReactNode;
+  searching: boolean;
   onSelectTab: (tab: SettingsTab) => void;
   onNavigate: (view: View) => void;
 }) {
-  const searching = query.trim() !== "";
   const sidebarWidth = useSettingsStore((s) => s.sidebarWidth) || 260;
   return (
     <nav
@@ -64,13 +56,7 @@ export function SettingsNav({
       </button>
       <h1 className="mb-3 px-2 text-lg font-semibold tracking-tight text-[var(--text-primary)]">Settings</h1>
       {picker}
-      <SettingsSearch
-        query={query}
-        onQueryChange={onQueryChange}
-        results={results}
-        hints={hints}
-        onActivate={onActivate}
-      />
+      {search}
       {!searching &&
         groups.map((group) => (
           <div key={group.title} className="mb-2">

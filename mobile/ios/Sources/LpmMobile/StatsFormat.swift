@@ -81,11 +81,6 @@ func mostActiveDay(_ daily: [UsageDaily]) -> UsageDaily? {
     return peak
 }
 
-/// Count of distinct models among the given rows.
-func distinctModelCount(_ models: [UsageBreakdown]) -> Int {
-    Set(models.map(\.key)).count
-}
-
 // MARK: - Cost estimation
 
 struct Rate {
@@ -160,14 +155,18 @@ private let rateTable: [(tokens: [String], rate: Rate)] = [
     (["o3"], openai(2, 0.5, 8, fast: 1.75)),
 ]
 
+private func listedRate(_ modelId: String) -> Rate? {
+    let id = modelId.lowercased()
+    return rateTable.first { $0.tokens.contains { id.contains($0) } }?.rate
+}
+
+/// Whether the table prices the model itself, rather than a stand-in for it.
+func hasListedRate(_ modelId: String) -> Bool { listedRate(modelId) != nil }
+
 /// The first rate whose token appears (case-insensitive) in the model id, else the
 /// provider's default (matches `pickRate` in statsCost.ts).
 func pickRate(_ modelId: String, provider: String? = nil) -> Rate {
-    let id = modelId.lowercased()
-    for entry in rateTable where entry.tokens.contains(where: { id.contains($0) }) {
-        return entry.rate
-    }
-    return provider == "codex" ? codexRate : opusRate
+    listedRate(modelId) ?? (provider == "codex" ? codexRate : opusRate)
 }
 
 /// Estimated USD cost for one model's token usage. Fresh input is the input that
@@ -221,12 +220,4 @@ extension Color {
             blue: Double(rgb & 0xFF) / 255
         )
     }
-}
-
-/// A model's name without its maker's prefix, as the desktop's session list shows
-/// it: "fable-5" for "claude-fable-5".
-func shortModelName(_ model: String) -> String {
-    let prefix = "claude-"
-    guard model.lowercased().hasPrefix(prefix) else { return model }
-    return String(model.dropFirst(prefix.count))
 }

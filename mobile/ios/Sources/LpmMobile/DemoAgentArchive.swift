@@ -70,9 +70,10 @@ extension DemoWorld {
     /// The main login's weekly limit, which stopped design-system's Claude tab;
     /// Work has room to carry the conversation on.
     static func weeklyLimitStop(nowS: Int) -> [String: Any] {
-        ["kind": "limit", "account": claudeMainLogin, "accountLabel": "Main login", "window": "weekly",
-         "resetsAt": nowS + 62 * 3600,
-         "offer": ["account": "work", "label": "Work", "fiveHour": 18, "weekly": 41, "near": false]]
+        let resetsAt = nowS + 62 * 3600
+        return ["kind": "limit", "account": claudeMainLogin, "accountLabel": "Main login", "window": "weekly",
+                "resetsAt": resetsAt, "continueAt": resetsAt * 1000 + 30_000,
+                "offer": ["account": "work", "label": "Work", "fiveHour": 18, "weekly": 41, "near": false]]
     }
 
     /// Agents opened earlier and kept, muted, under their projects: two finished

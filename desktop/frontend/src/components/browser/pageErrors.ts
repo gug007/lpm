@@ -6,6 +6,8 @@ export interface PageError {
   key: number;
   kind: "error" | "rejection" | "console" | "request";
   message: string;
+  // What a failed request asked for, "GET https://…".
+  request?: string;
   file: string;
   line: number | null;
   column: number | null;
@@ -27,6 +29,19 @@ export const KIND_LABEL: Record<PageError["kind"], string> = {
 
 const MAX_SENT = 5;
 
+const RANK: Record<PageError["kind"], number> = { error: 0, rejection: 0, request: 1, console: 2 };
+
+/** The errors with what broke the page first: uncaught ones, then failed
+ *  requests, then what the page logged, each in the order they came. */
+export function worstFirst(errors: readonly PageError[]): PageError[] {
+  return [...errors].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
+}
+
+/** A failed request on one line, which its scheme would only take room on. */
+export function shortRequest({ request }: PageError): string {
+  return (request ?? "").replace(/(^|\s)https?:\/\//, "$1");
+}
+
 /** Where an error was: the whole address, or with `short` just the file. */
 export function errorPlace({ file, line, column }: PageError, short = false): string {
   if (!file) return "";
@@ -38,6 +53,7 @@ function errorText(error: PageError): string {
   const place = errorPlace(error);
   return [
     `${KIND_LABEL[error.kind]}${error.count > 1 ? ` (${error.count} times)` : ""}: ${error.message}`,
+    error.request,
     place && `at ${place}`,
     error.stack && `Stack:\n${error.stack}`,
   ]
@@ -45,16 +61,16 @@ function errorText(error: PageError): string {
     .join("\n");
 }
 
-/** What an agent asked to fix a page's errors is told: the page, and its first
- *  few errors word for word with their lines, as the later ones often follow
- *  from them. */
+/** What an agent asked to fix a page's errors is told: the page, and the first
+ *  few of the list (see worstFirst) word for word with their lines, as the
+ *  later ones often follow from them. */
 export function pageErrorsPrompt(url: string, errors: PageError[]): string {
   const sent = errors.slice(0, MAX_SENT);
   const had =
     errors.length === 1
       ? "this error"
       : sent.length < errors.length
-        ? `${errors.length} errors, of which these are the first ${sent.length}`
+        ? `${errors.length} errors, of which these are the first ${sent.length}, crashes before failed requests and logged errors`
         : "these errors";
   return [
     "A page of this project, open in lpm's browser, had " + had + ".",

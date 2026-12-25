@@ -61,6 +61,26 @@ pub(crate) fn name_for(number: u64, title: &str) -> String {
     }
 }
 
+/// What the next worktree started from an issue is called:
+/// `#431 Retry failed webhooks`, then `#431 Retry failed webhooks 2`
+/// (`copyLabels` in src/copyDrafts.ts).
+pub(crate) fn label_for(number: u64, title: &str) -> String {
+    let taken: HashSet<String> = crate::config::project_names()
+        .iter()
+        .map(|name| crate::config::project_display_name(name))
+        .collect();
+    free_label(number, title, &taken)
+}
+
+fn free_label(number: u64, title: &str, taken: &HashSet<String>) -> String {
+    let label = format!("#{number} {}", title.trim());
+    let label = label.trim_end();
+    std::iter::once(label.to_string())
+        .chain((2..).map(|n| format!("{label} {n}")))
+        .find(|label| !taken.contains(label))
+        .unwrap_or_default()
+}
+
 pub(crate) fn slug(title: &str) -> String {
     let mut slug = String::new();
     for word in plain(title)

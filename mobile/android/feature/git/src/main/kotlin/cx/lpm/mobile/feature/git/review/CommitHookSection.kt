@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,8 +27,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.AlertButton
@@ -39,6 +44,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CommitHookFailure
+import cx.lpm.mobile.core.model.CommitHookLine
 import cx.lpm.mobile.feature.git.R
 
 /** What the hook panel's buttons do. */
@@ -166,7 +172,9 @@ private fun HookHeader(failure: CommitHookFailure, onDismiss: () -> Unit) {
 @Composable
 private fun HookOutput(failure: CommitHookFailure) {
     var showAll by rememberSaveable { mutableStateOf(false) }
-    val text = if (showAll) failure.output else failure.preview.joinToString("\n")
+    val text = remember(failure, showAll) {
+        if (showAll) AnnotatedString(failure.output) else folded(failure.preview)
+    }
     val colors = LpmTheme.colors
     ListRow {
         Column(
@@ -208,6 +216,18 @@ private fun HookOutput(failure: CommitHookFailure) {
                     modifier = Modifier.clickable(role = Role.Button) { showAll = !showAll }
                 )
             }
+        }
+    }
+}
+
+/** The file names in bold, over the lines about them. */
+private fun folded(lines: List<CommitHookLine>): AnnotatedString = buildAnnotatedString {
+    lines.forEachIndexed { i, line ->
+        if (i > 0) append("\n")
+        if (line.file) {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.text) }
+        } else {
+            append(line.text)
         }
     }
 }

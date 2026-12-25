@@ -33,7 +33,7 @@ interface AutomationsHeaderProps {
 
 function summary(scoped: boolean, unreadCount: number, view: AutomationsViewMode, filter: JobListFilter): string {
   if (view === "list" && filter === "needs") return "The automations waiting for your answer.";
-  if (view === "list" && filter === "failed") return "The automations whose last run failed.";
+  if (view === "list" && filter === "failed") return "The automations that failed or can't run.";
   if (unreadCount > 0) {
     return `${unreadCount} ${unreadCount === 1 ? "automation has" : "automations have"} new messages since you last looked.`;
   }
@@ -59,7 +59,7 @@ const FILTERS: { value: JobListFilter; label: string; countTone?: string; toolti
     value: "failed",
     label: "Failed",
     countTone: "text-[var(--accent-red-text)]",
-    tooltip: "Only the automations whose last run failed",
+    tooltip: "Only the automations that failed or can't run",
   },
 ];
 

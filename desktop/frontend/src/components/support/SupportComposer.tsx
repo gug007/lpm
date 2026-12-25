@@ -3,6 +3,7 @@ import { EMPTY_COMPOSER, type ComposerValue } from "../../composerValue";
 import { terminalFontSizeOf } from "../../hooks/useTerminalFontSize";
 import { useSettingsStore } from "../../store/settings";
 import type { SupportAttachment } from "../../support/supportChatStore";
+import { clearSupportDraft, editSupportDraft, openSupportDraft } from "../../support/supportDraft";
 import { useSupportAttachments } from "../../support/useSupportAttachments";
 import { useSupportDrop } from "../../support/useSupportDrop";
 import { ComposerSendButton } from "../ComposerSendButton";
@@ -17,25 +18,19 @@ import { SupportFooter } from "./SupportFooter";
 // The Agents tab's composer under the support chat, with a paperclip for what
 // a report often needs beside the words, and the lessons and news footer
 // beneath it. `onSend` answers whether the message went, and only then are the
-// field and its attachments cleared.
+// field and its attachments cleared; closing the window keeps them.
 export function SupportComposer({
   placeholder,
-  defaultText,
   aside,
   locked,
-  onDraft,
   onScreenshot,
   onRecord,
   onSend,
 }: {
   placeholder: string;
-  /** What the field starts with, such as a report kept through an update. */
-  defaultText?: string;
   aside?: ReactNode;
   /** Nothing can be sent, such as while the agent is being started. */
   locked?: boolean;
-  /** What's typed so far, for taking it elsewhere such as an issue. */
-  onDraft?: (text: string) => void;
   /** Takes a screenshot of lpm: its path, or empty if the user cancelled. */
   onScreenshot?: () => Promise<string>;
   /** Records lpm; unset where lpm can't. */
@@ -47,6 +42,7 @@ export function SupportComposer({
   const dragging = useSupportDrop(!locked, root, attach.drop);
   const [value, setValue] = useState<ComposerValue>(EMPTY_COMPOSER);
   const [round, setRound] = useState(0);
+  const [opening] = useState(openSupportDraft);
   const [busy, setBusy] = useState(false);
   const fontSize = useSettingsStore((s) => composerFontSize(terminalFontSizeOf(s.terminalFontSize)));
   const ready = !!value.text.trim() && !value.pending && !busy && !locked;
@@ -56,7 +52,7 @@ export function SupportComposer({
     setBusy(true);
     try {
       if (await onSend(value, attach.attachments)) {
-        attach.clear();
+        clearSupportDraft();
         setValue(EMPTY_COMPOSER);
         setRound((n) => n + 1);
       }
@@ -68,15 +64,15 @@ export function SupportComposer({
   return (
     <div ref={root} className="shrink-0 px-8 pb-3">
       <div className="mx-auto w-full max-w-[696px]">
-        <div className="composer-terminal-surface w-full">
+        <div data-toast-clear className="composer-terminal-surface w-full">
           <InputComposer
             key={round}
             tone="terminal-input"
             autoFocus
-            defaultValue={defaultText ? { ...EMPTY_COMPOSER, text: defaultText } : undefined}
+            defaultValue={round === 0 ? opening : undefined}
             onChange={(next) => {
               setValue(next);
-              onDraft?.(next.text);
+              editSupportDraft(next);
             }}
             onSubmit={() => void send()}
             fontSize={fontSize}

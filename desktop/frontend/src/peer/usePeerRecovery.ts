@@ -3,7 +3,7 @@ import { PeerSetEnabled } from "../../bridge/commands";
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
 
-/** What brings back a paired machine that isn't answering: turning it on here,
+/** What brings back a paired machine that isn't answering: resuming it here,
  *  and opening where its connection is set up (Server for a Linux host,
  *  Another computer otherwise). */
 export function usePeerRecovery(slug: string | undefined, alias: string, server: boolean) {
@@ -15,7 +15,7 @@ export function usePeerRecovery(slug: string | undefined, alias: string, server:
     if (!slug) return;
     setBusy(true);
     PeerSetEnabled(slug, true)
-      .catch((err: unknown) => toast.error(`Couldn't turn on ${alias}`, { description: String(err) }))
+      .catch((err: unknown) => toast.error(`Couldn't resume ${alias}`, { description: String(err) }))
       .finally(() => setBusy(false));
   };
 

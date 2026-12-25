@@ -27,6 +27,7 @@
     <string name="row_run">Run</string>
     <string name="row_retry">Retry</string>
     <string name="row_answer">Answer</string>
+    <string name="row_fix">Fix</string>
     <string name="row_stop">Stop</string>
 
     <!-- Automation page -->
@@ -49,6 +50,9 @@
     <string name="detail_take_over">Take over in terminal</string>
     <string name="detail_take_over_footer">Taking over stops this run and carries it on in a terminal.</string>
     <string name="detail_open_run">Open the run</string>
+    <string name="detail_stop_in">Stop in %1$s</string>
+    <string name="detail_open_copy">Open Copy</string>
+    <string name="detail_remove_copy">Remove Copy…</string>
     <string name="detail_waiting_output">Waiting for output…</string>
     <string name="detail_history">Run history</string>
     <string name="detail_mark_read">Mark read</string>
@@ -65,6 +69,7 @@
     </plurals>
     <string name="run_turn_on">Turn on</string>
     <string name="run_now">Run now</string>
+    <string name="run_in_one">Run in %1$s</string>
     <plurals name="run_in_projects">
         <item quantity="one">Run in %1$d project</item>
         <item quantity="other">Run in %1$d projects</item>
@@ -78,6 +83,10 @@
     <string name="chat_waiting_reply">Waiting for reply…</string>
     <string name="chat_replying">Replying…</string>
     <string name="chat_copy">Copy message</string>
+    <string name="chat_copy_output">Copy output</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_watch">Watch it</string>
+    <string name="chat_started">It started %1$s.</string>
     <string name="chat_copied">Copied</string>
     <string name="chat_condensed">Condensed</string>
     <string name="check_failed">Check failed</string>
@@ -112,6 +121,8 @@
     <string name="editor_name">Name this automation</string>
     <string name="editor_emoji">Emoji (optional)</string>
     <string name="editor_runs_in">Runs in</string>
+    <string name="editor_find_project">Find a project</string>
+    <string name="editor_nothing_matches">Nothing matches “%1$s”.</string>
     <string name="editor_runs_on">Runs on</string>
     <string name="editor_any_machine">Any available Mac</string>
     <string name="editor_every_project">Every project</string>
@@ -123,13 +134,21 @@
     <string name="editor_mode_cmd">Command</string>
     <string name="editor_mode_action">Action</string>
     <string name="editor_action">Action</string>
+    <string name="editor_action_ask">An action belongs to one project. Pick the project, then the action.</string>
+    <string name="editor_action_shared">This automation runs “%1$s” in each of its projects. To run another action, pick the project it belongs to.</string>
+    <string name="editor_action_project">Project</string>
+    <string name="editor_action_choose_project">Choose a project</string>
+    <string name="editor_action_select">Select an action</string>
+    <string name="editor_action_gone">This automation ran “%2$s”, which %1$s doesn\'t have any more. Pick another action.</string>
+    <string name="editor_action_gone_none">This automation ran “%2$s”, which %1$s doesn\'t have any more. It has no other actions, so pick a command or AI prompt instead.</string>
+    <string name="editor_action_absent">%1$s doesn\'t have the action “%2$s”. Pick another action.</string>
+    <string name="editor_action_absent_none">%1$s doesn\'t have the action “%2$s”. It has no actions yet, so pick a command or AI prompt instead.</string>
+    <string name="editor_action_none">This project has no actions yet. Pick a command or AI prompt instead.</string>
+    <string name="editor_action_unreadable">%1$s\'s actions can\'t be read right now.</string>
     <string name="editor_prompt">What should the agent do?</string>
     <string name="editor_agent">Agent</string>
     <string name="editor_agent_default">Default</string>
-    <string name="editor_agent_claude">Claude</string>
-    <string name="editor_agent_codex">Codex</string>
-    <string name="editor_agent_gemini">Gemini</string>
-    <string name="editor_agent_opencode">OpenCode</string>
+    <string name="editor_agent_default_named">Default · %1$s</string>
     <string name="editor_model">Model (optional)</string>
     <string name="editor_effort">Effort</string>
     <string name="editor_effort_low">Low</string>
@@ -141,7 +160,9 @@
     <string name="editor_access">Access</string>
     <string name="editor_access_full">Full access</string>
     <string name="editor_access_read">Read only</string>
-    <string name="editor_access_footer">Full access lets the agent edit files and run commands unattended; read only looks around and reports.</string>
+    <string name="editor_access_ignored">%1$s always runs with full access, so it can\'t run read only.</string>
+    <string name="editor_use_full_access">Use Full access</string>
+    <string name="editor_access_footer">Full access: Edits files and runs commands on its own, with nobody there to approve.\nRead only: Reads the project and reports back. It can\'t remember earlier runs, or change files unless the agent\'s own settings allow it.</string>
     <string name="editor_frequency">Frequency</string>
     <string name="editor_kept_schedule">Set on your Mac</string>
     <string name="editor_kept_footer">This schedule was set on your Mac. Change it there; everything else can be edited here.</string>

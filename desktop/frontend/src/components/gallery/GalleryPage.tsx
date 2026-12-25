@@ -18,6 +18,7 @@ import type { PageBack } from "../ui/PageHeader";
 import { GalleryEmpty } from "./GalleryEmpty";
 import { GalleryGrid } from "./GalleryGrid";
 import { GalleryHeader, type GalleryScope } from "./GalleryHeader";
+import { GalleryTileMenu } from "./GalleryTileMenu";
 import { GalleryToolbar } from "./GalleryToolbar";
 import { GalleryViewer } from "./GalleryViewer";
 import { useGallerySrc } from "./useGallerySrc";
@@ -48,6 +49,8 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
   const [kind, setKind] = useState<GalleryKindFilter>("all");
   const [query, setQuery] = useState("");
   const [viewing, setViewing] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ item: GalleryItem; x: number; y: number } | null>(null);
+  const openMenu = useCallback((item: GalleryItem, at: { x: number; y: number }) => setMenu({ item, ...at }), []);
   const closeViewer = useCallback(() => setViewing(null), []);
 
   // A file asked for from elsewhere opens in the Gallery of every project.
@@ -113,11 +116,24 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
             src={src}
             projectName={inScope === null ? projectName : null}
             onOpen={setViewing}
+            onMenu={openMenu}
           />
         ) : (
           loaded && <GalleryEmpty copy={galleryEmpty(scoped.length, kind, query, inScope && projectName(inScope))} />
         )}
       </div>
+      {shown && menu && (
+        <GalleryTileMenu
+          key={menu.item.path}
+          x={menu.x}
+          y={menu.y}
+          item={menu.item}
+          image={menu.item.kind === "image" ? src(menu.item.path) : null}
+          project={menu.item.project || current}
+          projectName={projectName}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {shown && viewing && (
         <GalleryViewer
           items={stepList}

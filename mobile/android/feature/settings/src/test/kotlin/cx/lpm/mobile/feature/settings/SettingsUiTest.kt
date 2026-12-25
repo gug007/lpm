@@ -14,8 +14,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -104,11 +102,12 @@ class SettingsUiTest {
     fun theMasterSwitchDimsTheKindsButKeepsThem() {
         showNotifications()
         compose.onNodeWithContentDescription("Started").assertIsOff()
-        compose.onNodeWithContentDescription("Waiting for you").assertIsOn()
+        compose.onNodeWithContentDescription("Agent needs you").assertIsOn()
         compose.onNodeWithContentDescription("Push notifications").performClick()
         compose.onNodeWithContentDescription("Push notifications").assertIsOff()
-        compose.onNodeWithContentDescription("Waiting for you").assertIsOn().assertIsNotEnabled()
-        compose.onAllNodesWithContentDescription("Finished").onFirst().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Agent needs you").assertIsOn().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Agent finished").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Agent hit a problem").assertIsNotEnabled()
     }
 
     @Test

@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { CornerDownLeft, LoaderCircle, Pause, Play, RotateCcw, Square } from "lucide-react";
-import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { useTTSStore } from "../store/tts";
 import { goToReading } from "../tts/goToReading";
+import { readingPlace } from "../tts/readingPlace";
 import { heardSentence } from "../tts/sentenceAt";
 import { readingClock, TTSSeekTrack } from "./TTSSeekTrack";
 import { ReadingBars } from "./ReadingBars";
@@ -39,7 +39,7 @@ export function ReadAloudPopover({
   const playing = status === "playing";
   const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Play";
   const elapsed = (Math.min(100, Math.max(0, progress)) / 100) * duration;
-  const elsewhere = origin && origin.projectName !== projectName ? projectLabel(origin.projectName) : null;
+  const elsewhere = origin && origin.projectName !== projectName ? readingPlace(origin.projectName) : null;
 
   return (
     <ContextMenuShell anchor={anchor} side="top" minWidth={340} onClose={onClose}>
@@ -129,8 +129,4 @@ export function ReadAloudPopover({
       </div>
     </ContextMenuShell>
   );
-}
-
-function projectLabel(projectName: string): string {
-  return projectName === GLOBAL_TERMINALS_KEY ? "Terminals" : projectName;
 }

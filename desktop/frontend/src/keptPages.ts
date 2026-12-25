@@ -1,5 +1,6 @@
 import { CloseBrowser, KeepBrowsers } from "../bridge/commands";
 import { EventsOn } from "../bridge/runtime";
+import { forgetBrowserStartUrl } from "./browserStartUrls";
 import { browserTabIds, forgetPageTabs } from "./pageTabs";
 import { useBrowserUrls } from "./store/browserUrls";
 import { useBrowserWidths } from "./store/browserWidths";
@@ -57,6 +58,7 @@ export function closeProjectPages(projectName: string): void {
 }
 
 function forgetPage(id: string): void {
+  forgetBrowserStartUrl(id);
   useBrowserWidths.getState().setWidth(id, null);
   usePageErrorCounts.getState().setCount(id, 0);
 }

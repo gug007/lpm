@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.git.pr
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -16,11 +17,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,7 +47,11 @@ data class GitPrUiState(
     val creating: Boolean = false,
     /** Set once the pull request exists: the sheet shows it with Open. */
     val createdUrl: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** The changed files a pull request would leave out. */
+    val uncommitted: Int = 0,
+    /** Why the folder stayed on its branch after "Switch to <base>". */
+    val switchError: String? = null
 ) {
     val canCreate: Boolean get() = title.isNotBlank() && !creating && !generating
 }
@@ -72,14 +80,23 @@ class GitPrViewModel @AssistedInject constructor(
     private val project = key.project
     private val session = sessions[key.session]
     private val git: GitStore? = session?.store()
+    private val auto: GitAutoStore? = session?.store()
     private val draft = MutableStateFlow(PrDraft())
     private val aiLimits = AILimitSource(session, project)
 
     /** What the strip shows beyond a Claude limit: the Mac's accounts, and a pin. */
     val aiLimitContext: StateFlow<AILimitContext> = aiLimits.context(viewModelScope)
 
-    val uiState: StateFlow<GitPrUiState> = combine(git?.state ?: flowOf(GitState()), draft, ::build)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GitPrUiState())
+    val uiState: StateFlow<GitPrUiState> = combine(
+        git?.state ?: flowOf(GitState()),
+        draft,
+        auto?.state?.map { it.switchError[project] } ?: flowOf(null),
+        ::build
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GitPrUiState())
+
+    /** The folder went back to the base branch after the merge: the sheet closes. */
+    val switched: Flow<Unit> = auto?.state?.map { it.switchedTick[project] }
+        ?.distinctUntilChanged()?.drop(1)?.map { } ?: emptyFlow()
 
     init {
         git?.let { store ->
@@ -100,7 +117,7 @@ class GitPrViewModel @AssistedInject constructor(
         }
     }
 
-    private fun build(g: GitState, d: PrDraft) = GitPrUiState(
+    private fun build(g: GitState, d: PrDraft, switchError: String?) = GitPrUiState(
         title = d.title,
         body = d.body,
         issue = g.snapshots[project]?.issue,
@@ -110,8 +127,23 @@ class GitPrViewModel @AssistedInject constructor(
         aiRetried = g.prRetried[project],
         creating = project in g.creatingPr,
         createdUrl = d.createdUrl,
-        error = g.prError[project]
+        error = g.prError[project],
+        uncommitted = g.snapshots[project]?.files?.size ?: 0,
+        switchError = switchError
     )
+
+    /** The sheet is up: the changed files it counts follow the working tree. */
+    fun appeared() {
+        git?.follow(project)
+    }
+
+    fun disappeared() {
+        git?.unfollow(project)
+    }
+
+    fun dismissSwitchError() {
+        auto?.dismissSwitchError(project)
+    }
 
     fun setTitle(title: String) = draft.update { it.copy(title = title) }
 

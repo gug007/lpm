@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isMemoryPending,
   memoryInvocation,
+  memoryOfPrompt,
   mergeMemoryRef,
   scanMemoryInvocation,
   soleChangedSession,
@@ -150,5 +151,17 @@ describe("soleChangedSession", () => {
 
   it("ignores a deleted session", () => {
     expect(soleChangedSession(new Map([["billing", 100]]), new Map())).toBeNull();
+  });
+});
+
+describe("memoryOfPrompt", () => {
+  it("marks a tab whose agent starts on a session", () => {
+    expect(memoryOfPrompt("/lpm-memory billing The work so far is saved in /m/billing.md.")).toEqual({ session: "billing" });
+    expect(memoryOfPrompt(["$lpm-memory ", "billing"])).toEqual({ session: "billing" });
+  });
+
+  it("leaves any other tab unmarked", () => {
+    expect(memoryOfPrompt("fix the tests")).toBeUndefined();
+    expect(memoryOfPrompt(undefined)).toBeUndefined();
   });
 });

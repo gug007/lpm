@@ -1,4 +1,5 @@
 import { useArmedMerge } from "../hooks/useArmedMerge";
+import { usePrBranchUpdate } from "../hooks/usePrBranchUpdate";
 import { usePrReviewThreads } from "../hooks/usePrReviewThreads";
 import { usePrMergeOffer } from "../hooks/usePrMergeOffer";
 import { prLook } from "../prLook";
@@ -22,7 +23,9 @@ interface PrMergeCardProps {
  *  and conflicts, and merging it once GitHub says it can go, with the
  *  repository's methods and its branch deleted on GitHub, as on the phone. */
 export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: PrMergeCardProps) {
-  const offer = usePrMergeOffer(projectPath, branch);
+  const asked = usePrMergeOffer(projectPath, branch);
+  const update = usePrBranchUpdate(projectPath, branch, asked);
+  const { offer } = asked;
   const watch = useArmedMerge(projectPath);
   const review = usePrReviewThreads(projectPath, pr.number);
   const info = offer.kind === "loaded" ? offer.info : null;
@@ -58,6 +61,7 @@ export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: P
             key={info.number}
             info={info}
             armed={watch?.number === info.number ? watch : undefined}
+            update={update}
             projectPath={projectPath}
             comments={
               <PrReviewThreads

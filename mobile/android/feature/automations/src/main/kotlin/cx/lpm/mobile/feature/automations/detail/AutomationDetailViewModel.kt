@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.runHere
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.automationMatching
@@ -62,7 +64,9 @@ class AutomationDetailViewModel @AssistedInject constructor(
     init {
         // A run that just finished has landed in the history: fetch it.
         store?.state
-            ?.map { automationMatching(it.jobs, key.project, key.jobId)?.running }
+            ?.map {
+                automationMatching(it.jobs, key.project, key.jobId)?.runHere(key.project)?.running
+            }
             ?.distinctUntilChanged()
             ?.runningFold(null as Boolean? to null as Boolean?) { (_, last), now -> last to now }
             ?.onEach { (was, now) -> if (was == true && now == false) loadHistory() }
@@ -71,14 +75,16 @@ class AutomationDetailViewModel @AssistedInject constructor(
 
     private fun detailState(s: MacSession) = combine(
         s.store<AutomationsStore>().state,
+        s.store<ProjectsStore>().state,
         folds
-    ) { a, (scheduleOpen, setupOpen) ->
+    ) { a, projects, (scheduleOpen, setupOpen) ->
         a.detailState(
             key.project,
             key.jobId,
             AutomationClock(clock.instant(), clock.zone),
             scheduleOpen,
-            setupOpen
+            setupOpen,
+            projects
         )
     }
 
@@ -109,14 +115,20 @@ class AutomationDetailViewModel @AssistedInject constructor(
         val job = uiState.value.job ?: return
         val s = store ?: return
         when {
-            job.running -> s.stop(job)
+            job.running -> s.stop(job, uiState.value.stop?.project)
             job.enabled -> s.run(job)
             else -> s.setEnabled(job, true)
         }
     }
 
+    /** Stops only the run in this page's project, where it runs in others too. */
+    fun stopHere() {
+        uiState.value.job?.let { store?.stop(it, key.project) }
+    }
+
     fun takeOver() {
-        uiState.value.job?.let { store?.takeOver(it) }
+        val state = uiState.value
+        state.job?.let { store?.takeOver(it, state.here.takeOverIn) }
     }
 
     /** Answer the job's open question where it waits; the first answer from any device wins. */

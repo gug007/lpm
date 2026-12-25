@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitDiffKey
 import cx.lpm.mobile.core.data.git.GitExtrasState
 import cx.lpm.mobile.core.data.git.GitExtrasStore
+import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PendingCommit
@@ -17,6 +18,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.GitReviewKey
@@ -183,9 +185,13 @@ class GitReviewViewModel @AssistedInject constructor(
                     }
             }
             viewModelScope.launch { followTurn(store) }
+            viewModelScope.launch { offerOtherScopes(store) }
             viewModelScope.launch {
                 store.state.map { it.generatedMessage[project] }.distinctUntilChanged()
                     .filterNotNull().collect { message ->
+                        // Changes may be under a pull request sheet that commits too:
+                        // only the one that asked takes it.
+                        if (local.value.draftAtGenerate == null) return@collect
                         takeGenerated(message)
                         store.consumeGeneratedMessage(project)
                     }
@@ -237,6 +243,20 @@ class GitReviewViewModel @AssistedInject constructor(
             }
     }
 
+    /** With nothing uncommitted, what the other scopes hold is offered instead. */
+    private suspend fun offerOtherScopes(store: GitStore) {
+        val state = session?.state ?: return
+        combine(store.state, local, state) { g, l, s ->
+            g.snapshots[project]?.takeIf {
+                l.scope == ReviewScope.Uncommitted && s.isReady &&
+                    it.isRepo && it.files.isEmpty() && it.merge == null
+            }?.let { it.branch to it.ahead }
+        }.distinctUntilChanged().filterNotNull().collect {
+            extras?.loadTurn(project)
+            extras?.loadBranch(project)
+        }
+    }
+
     /** [into] parses the diffs kept under [key], with the gaps opened in them. */
     private fun follow(store: GitStore, key: String, into: DiffParses) {
         fun <T> Map<GitDiffKey, T>.byPath() =
@@ -253,7 +273,7 @@ class GitReviewViewModel @AssistedInject constructor(
     private fun takeGenerated(generated: String) {
         val at = local.value.draftAtGenerate
         if (at != null && draft.message == at) {
-            drafts?.updateDraft(project) { it.copy(message = generated, drafted = generated) }
+            drafts?.updateDraft(project) { it.take(generated) }
         }
         local.update { it.copy(draftAtGenerate = null, autoDraftTried = false) }
     }
@@ -442,6 +462,11 @@ class GitReviewViewModel @AssistedInject constructor(
         drafts?.updateDraft(project) { it.copy(message = message) }
     }
 
+    /** "Put mine back": the typed message the Mac's took the place of. */
+    fun putMessageBack() {
+        drafts?.updateDraft(project) { it.putBack() }
+    }
+
     /** [retry] sends it again after a Claude limit, on another account, agent or model. */
     fun generateMessage(retry: AIRetry? = null) {
         val store = git ?: return
@@ -456,6 +481,11 @@ class GitReviewViewModel @AssistedInject constructor(
     }
 
     fun loadClaudeAccounts() = aiLimits.loadAccounts()
+
+    /** For the sheet's line counts, which a screen that shows no diffs hasn't loaded. */
+    fun loadMissingDiffs() {
+        git?.loadMissingDiffs(project)
+    }
 
     /**
      * The commit sheet came up: with no message yet, the Mac drafts one right away.
@@ -481,9 +511,13 @@ class GitReviewViewModel @AssistedInject constructor(
         git?.dismissOpError(project)
     }
 
+    fun pushAgain(repush: GitOpError.Repush) {
+        git?.pushAgain(project, repush)
+    }
+
     /** "Discard Changes…" on one file, once confirmed: Undo follows on the notice. */
-    fun discardFile(path: String) {
-        git?.discardFile(project, path)
+    fun discardFile(file: GitFile) {
+        git?.discardFile(project, file)
     }
 
     /** Act on the merge, pull or rebase that stopped on conflicts. */

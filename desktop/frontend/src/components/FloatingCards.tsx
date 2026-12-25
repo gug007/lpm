@@ -1,7 +1,9 @@
 import { useRef } from "react";
 import { useInlineBox } from "../store/overlay";
 import { GenerateApproval } from "./GenerateApproval";
+import { MailStoppedNotices } from "./MailStoppedNotices";
 import { SignInApproval } from "./SignInApproval";
+import { SignInMissedNotices } from "./SignInMissedNotices";
 import { SignInOffers } from "./SignInOffers";
 import { TalkHost } from "./talk/TalkHost";
 
@@ -11,8 +13,14 @@ export function FloatingCards() {
   const box = useRef<HTMLDivElement>(null);
   useInlineBox(box);
   return (
-    <div ref={box} className="pointer-events-none fixed inset-x-0 bottom-12 z-40 flex flex-col items-center gap-2 px-4">
+    <div
+      ref={box}
+      data-toast-floors
+      className="pointer-events-none fixed inset-x-0 bottom-12 z-40 flex flex-col items-center gap-2 px-4"
+    >
       <SignInApproval />
+      <SignInMissedNotices />
+      <MailStoppedNotices />
       <SignInOffers />
       <GenerateApproval />
       <TalkHost />

@@ -47,7 +47,7 @@ export function AskToType({
           type="button"
           onClick={ask}
           disabled={asked || notNow}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-cyan)] px-2.5 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:bg-[var(--bg-active)] disabled:text-[var(--text-muted)]"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-cyan)] px-2.5 py-1 text-xs font-semibold text-[var(--bg-primary)] transition-opacity hover:opacity-90 disabled:bg-[var(--bg-active)] disabled:text-[var(--text-muted)]"
         >
           <Hand size={12} />
           {asked ? "Asked…" : "Ask to type"}

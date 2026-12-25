@@ -11,6 +11,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.push.DemoAlerts
+import cx.lpm.mobile.core.data.push.NotificationOpenTarget
+import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.Project
@@ -334,6 +336,37 @@ class PushNotifierTest {
             )
         )
         assertEquals(1, shown().size)
+    }
+
+    @Test
+    fun mailThatStoppedListeningShowsAsGivenOncePerAccountAndOpensItsMac() = runTest {
+        val (notifier, t) = notifier()
+        val key = t.credentials.loadPushKey()!!
+        fun mail(id: String, body: String) = """{"serverId":"srv-2","target":"keepAwake",""" +
+            """"title":"Support on Studio stopped listening for mail",""" +
+            """"body":"$body","ts":7,"key":"mail:$id"}"""
+        listOf(mail("a", "First."), mail("a", "Second."), mail("b", "Other.")).forEach {
+            notifier.handle(mapOf("blob" to seal(it, key)))
+        }
+        val bodies = shown().map { it.extras.getCharSequence(Notification.EXTRA_TEXT).toString() }
+        assertEquals(setOf("Second.", "Other."), bodies.toSet())
+        assertEquals(2, bodies.size)
+        val note = shown().first()
+        assertEquals(PushKind.AutomationError.channelId, note.channelId)
+        assertEquals(
+            "Support on Studio stopped listening for mail",
+            note.extras.getString(Notification.EXTRA_TITLE)
+        )
+        val opens = shadowOf(note.contentIntent).savedIntent
+        assertEquals(
+            NotificationOpenTarget(
+                serverId = "srv-2",
+                project = "",
+                kind = NotificationOpenTarget.Kind.KeepAwake,
+                itemId = null
+            ),
+            NotificationOpenTarget.from(opens::getStringExtra)
+        )
     }
 
     @Test

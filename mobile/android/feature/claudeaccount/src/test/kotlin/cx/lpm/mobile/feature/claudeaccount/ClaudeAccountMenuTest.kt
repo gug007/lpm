@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AccountLimit
 import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
@@ -40,7 +41,8 @@ class ClaudeAccountMenuTest {
                "confirmed": true},
               {"id": "work", "label": "Work", "signedIn": true, "plan": "max", "confirmed": true},
               {"id": "personal", "label": "Personal", "signedIn": true, "plan": "pro"},
-              {"id": "client", "label": "Client", "signedIn": true, "plan": "team"},
+              {"id": "client", "label": "Client", "signedIn": true, "plan": "team",
+               "email": "dev@client.example"},
               {"id": "laptop", "label": "Old laptop", "signedIn": false}
             ],
             "switching": {"enabled": true, "active": true, "maxMembers": 3, "pools": [
@@ -58,7 +60,9 @@ class ClaudeAccountMenuTest {
     private fun show(
         project: Project = storefront,
         accounts: ClaudeAccounts? = this.accounts,
-        parentChoice: ClaudeOwnChoice = ClaudeOwnChoice()
+        parentChoice: ClaudeOwnChoice = ClaudeOwnChoice(),
+        canAllow: Boolean = false,
+        limits: Map<String, AccountLimit> = emptyMap()
     ) = compose.setContent {
         LpmTheme {
             Box {
@@ -71,7 +75,9 @@ class ClaudeAccountMenuTest {
                             usage = mapOf(
                                 "default" to "5h 71% · 7d 28%",
                                 "work" to "5h 34% · 7d 11%"
-                            )
+                            ),
+                            limits = limits,
+                            canAllow = canAllow
                         ),
                         onPick = { picks += it },
                         onSetList = { lists += it }
@@ -151,14 +157,52 @@ class ClaudeAccountMenuTest {
     }
 
     @Test
+    fun anOrganizationsAccountOffersToBeAllowed() {
+        val list = project("""{"name": "mobile-app", "claudeAccounts": ["work"]}""")
+        show(project = list, canAllow = true)
+        compose.onNodeWithText("Claude Account").performClick()
+        compose.onNodeWithText("Choose Accounts").performScrollTo().performClick()
+        compose.onNodeWithText("Allow it in lpm on your Mac first").assertDoesNotExist()
+        compose.onNodeWithText("Sign in on your Mac first").performScrollTo().assertExists()
+        compose.onNodeWithText("dev@client.example\nCan be billed to its organization")
+            .performScrollTo().assertExists()
+        compose.onNodeWithText("Allow Client…").assertIsEnabled().performClick()
+        assertEquals(listOf(listOf("work", "client")), lists)
+    }
+
+    @Test
+    fun anAccountOutOfRoomSaysUntilWhen() {
+        val hit = AccountLimit("5-hour limit hit, resets in 1h 32m", hit = true)
+        val near = AccountLimit("93% of weekly limit, resets in 2d 2h", hit = false)
+        show(
+            project = project("""{"name": "mobile-app", "claudeAccounts": ["work"]}"""),
+            canAllow = true,
+            limits = mapOf("default" to hit, "work" to near, "client" to near, "laptop" to hit)
+        )
+        compose.onNodeWithText("Claude Account").performClick()
+        compose.onNode(hasText("5h 71% · 7d 28%\n${hit.text}") and hasContentDescription("warning"))
+            .performScrollTo().assertExists()
+        compose.onNodeWithText("Choose Accounts").performScrollTo().performClick()
+        compose.onNode(checked("Work") and hasText("1st · New sessions\n${near.text}"))
+            .assertExists()
+        compose.onNodeWithText(
+            "dev@client.example\nCan be billed to its organization"
+        ).performScrollTo().assertExists()
+        compose.onNodeWithText("Sign in on your Mac first").performScrollTo().assertExists()
+    }
+
+    @Test
     fun aFullListTakesNoMore() {
         show(
             project = project(
                 """{"name": "mobile-app", "claudeAccounts": ["work", "default", "personal"]}"""
-            )
+            ),
+            canAllow = true
         )
         compose.onNodeWithText("Claude Account").performClick()
         compose.onNodeWithText("Choose Accounts").performScrollTo().performClick()
+        compose.onNodeWithText("Allow Client…").assertDoesNotExist()
+        compose.onNode(hasText("Client") and hasText("Up to 3 take turns")).assertIsNotEnabled()
         compose.onNode(hasText("Work") and hasClickAction()).assertIsEnabled().performClick()
         assertEquals(listOf(listOf("default", "personal")), lists)
     }
@@ -192,6 +236,7 @@ class ClaudeAccountMenuTest {
         }
         compose.onNodeWithText("Add this account to the list?").assertExists()
         compose.onNodeWithText("Personal\n\nNew Claude sessions", substring = true).assertExists()
+        compose.onNodeWithText("Not a personal plan.", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").assertExists()
         compose.onNodeWithText("It's Only Mine").performClick()
         assertEquals(true, confirmed)
@@ -199,7 +244,7 @@ class ClaudeAccountMenuTest {
 
     @Test
     fun consentForSeveralAccountsSpeaksOfThem() {
-        val two = listOf(accounts.account("personal")!!, accounts.account("default")!!)
+        val two = listOf("personal", "client", "default").mapNotNull(accounts::account)
         compose.setContent {
             LpmTheme {
                 ClaudeConsentPrompt(
@@ -211,7 +256,10 @@ class ClaudeAccountMenuTest {
         }
         compose.onNodeWithText("Add these accounts to the list?").assertExists()
         compose.onNodeWithText("They're Only Mine").assertExists()
-        compose.onNodeWithText("Personal, Main login (you@example.com)", substring = true)
-            .assertExists()
+        compose.onNodeWithText(
+            "Personal\nClient (dev@client.example)\nNot a personal plan. Its use counts against, " +
+                "and can be billed to, its organization.\nMain login (you@example.com)\n\nNew",
+            substring = true
+        ).assertExists()
     }
 }

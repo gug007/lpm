@@ -1,4 +1,5 @@
 import type { HistoryCommit } from "../gitHistory";
+import { useFooterCompact } from "../hooks/useFooterCompact";
 import { middleTruncate } from "../middleTruncate";
 import { BranchCommitCard } from "./BranchCommitCard";
 import { BranchIcon, ChevronDownIcon } from "./icons";
@@ -7,6 +8,7 @@ import { Tooltip } from "./ui/Tooltip";
 // What fits the footer label in the 11px monospace face; the label is never
 // clipped again, or the "…" glyph's extra width cuts off the branch's end.
 const BRANCH_LABEL_MAX = 19;
+const COMPACT_LABEL_MAX = 12;
 const COMMIT_CARD_DELAY_MS = 400;
 const COMMIT_CARD_WIDTH = 368;
 
@@ -35,6 +37,7 @@ export function BranchButton({
   onUndoCommit,
   hideCard = false,
 }: BranchButtonProps) {
+  const labelMax = useFooterCompact() ? COMPACT_LABEL_MAX : BRANCH_LABEL_MAX;
   return (
     <Tooltip
       side="top"
@@ -67,9 +70,9 @@ export function BranchButton({
         <BranchIcon size={12} />
         <span
           className="whitespace-nowrap font-mono"
-          title={branch.length > BRANCH_LABEL_MAX ? branch : undefined}
+          title={branch.length > labelMax ? branch : undefined}
         >
-          {branch ? middleTruncate(branch, BRANCH_LABEL_MAX) : "detached"}
+          {branch ? middleTruncate(branch, labelMax) : "detached"}
         </span>
         <ChevronDownIcon />
       </button>

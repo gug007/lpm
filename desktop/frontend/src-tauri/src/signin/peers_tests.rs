@@ -11,12 +11,15 @@ fn a_paired_macs_request_is_its_own_and_its_login_kept_there() {
         "url": "https://github.com/login", "reason": "", "browser": "lpm", "stage": "code",
         "login": { "username": "dev", "rule": "touchId", "code": "ask", "shared": false,
                    "canFill": true, "sensitive": false },
-        "note": "", "machine": ""
+        "note": "github.com didn’t take that code.", "refusedCodes": 1, "canCancel": false,
+        "machine": ""
     }))
     .into_request("Studio");
     assert_eq!(req.machine, "Studio");
     assert!(req.sign_in_there);
-    assert_eq!(req.stage, CODE);
+    assert_eq!((req.stage, req.refused_codes), (CODE, 1));
+    assert_eq!(req.address, "github.com/login");
+    assert!(!req.can_cancel);
     let login = req.login.unwrap();
     assert_eq!(login.kept_on, "Studio");
     assert_eq!(login.rule, Rule::TouchId);

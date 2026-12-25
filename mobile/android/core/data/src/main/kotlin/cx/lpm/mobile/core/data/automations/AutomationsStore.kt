@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.openTargets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,12 +47,17 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     override fun wire(client: LpmClient) {
         val c = client
-        c.onJobs = { jobs, machines, error ->
+        c.onJobs = { jobs, machines, defaultAgent, error ->
             mutable.update {
                 if (error != null) {
                     it.copy(loaded = true, error = error)
                 } else {
-                    it.copy(jobs = jobs, machines = machines, loaded = true)
+                    it.copy(
+                        jobs = jobs,
+                        machines = machines,
+                        defaultAgent = defaultAgent,
+                        loaded = true
+                    )
                 }
             }
         }
@@ -60,7 +66,12 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
             mutable.update {
                 val loading = it.historyLoading - key
                 if (error == null) {
-                    it.copy(historyLoading = loading, history = it.history + (key to entries))
+                    it.copy(
+                        historyLoading = loading,
+                        history = it.history + (key to entries),
+                        historyReads = it.historyReads +
+                            (key to (it.historyReads[key] ?: 0) + 1)
+                    )
                 } else {
                     it.copy(historyLoading = loading, error = error)
                 }
@@ -158,15 +169,20 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
      * Run, stop and pause reach every folder the job runs in: a shared job is one row
      * on screen but keeps its state — and its runs — per project.
      */
-    fun run(job: AutomationJob) = forEachTarget(job) { c, target -> c.runJob(target, job.id) }
+    fun run(job: AutomationJob) =
+        forEachTarget(job, job.openTargets) { c, target -> c.runJob(target, job.id) }
 
-    fun stop(job: AutomationJob) = forEachTarget(job) { c, target -> c.stopJob(target, job.id) }
+    /** Stops the run in [project], or in every folder it runs in. */
+    fun stop(job: AutomationJob, project: String? = null) =
+        forEachTarget(job, project?.let(::listOf) ?: job.runTargets) { c, target ->
+            c.stopJob(target, job.id)
+        }
 
-    /** Stops a Claude run and carries its conversation on in a terminal on the Mac. */
-    fun takeOver(job: AutomationJob) {
+    /** Stops the Claude run in [project] and carries it on in a terminal on the Mac. */
+    fun takeOver(job: AutomationJob, project: String) {
         val c = client ?: return
-        mutable.update { it.copy(pending = it.pending + automationKey(job.takeOverIn, job.id)) }
-        c.takeOverJob(job.takeOverIn, job.id)
+        mutable.update { it.copy(pending = it.pending + automationKey(project, job.id)) }
+        c.takeOverJob(project, job.id)
     }
 
     fun setEnabled(job: AutomationJob, enabled: Boolean) =
@@ -283,9 +299,13 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     fun dismissMutationError() = mutable.update { it.copy(mutationError = null) }
 
-    private fun forEachTarget(job: AutomationJob, send: (LpmClient, String) -> Unit) {
+    private fun forEachTarget(
+        job: AutomationJob,
+        targets: List<String> = job.runTargets,
+        send: (LpmClient, String) -> Unit
+    ) {
         val c = client ?: return
-        for (target in job.runTargets) {
+        for (target in targets) {
             mutable.update { it.copy(pending = it.pending + automationKey(target, job.id)) }
             send(c, target)
         }

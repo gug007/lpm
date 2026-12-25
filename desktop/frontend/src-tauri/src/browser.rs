@@ -59,6 +59,17 @@ struct UrlChanged {
     url: String,
 }
 
+/// Where the tab's page is now, for its address field.
+pub(crate) fn tell_url(app: &AppHandle, id: &str, url: &str) {
+    let _ = app.emit(
+        "browser-url-changed",
+        UrlChanged {
+            id: id.to_string(),
+            url: url.to_string(),
+        },
+    );
+}
+
 pub(crate) fn place(
     wv: &crate::rt::Webview,
     x: f64,
@@ -112,7 +123,9 @@ pub fn open_browser(
     app.state::<BrowserState>().ask(&id, &url);
     if let Some(wv) = app.get_webview(&id) {
         if !url.trim().is_empty() {
-            wv.navigate(parse_url(&url)?).map_err(|e| e.to_string())?;
+            let target = parse_url(&url)?;
+            crate::browser_loading::sent(&app, &id);
+            wv.navigate(target).map_err(|e| e.to_string())?;
         }
         return place(&wv, x, y, width, height);
     }
@@ -124,13 +137,8 @@ pub fn open_browser(
         // the iframes/widgets a site embeds (Google's account switcher, etc.).
         .on_page_load(move |_wv, payload| {
             crate::browser_errors::page_load(&app_pl, &id_pl, payload.event());
-            let _ = app_pl.emit(
-                "browser-url-changed",
-                UrlChanged {
-                    id: id_pl.clone(),
-                    url: payload.url().to_string(),
-                },
-            );
+            crate::browser_loading::page_load(&app_pl, &id_pl, payload.event());
+            tell_url(&app_pl, &id_pl, payload.url().as_str());
         })
         .on_navigation(move |_u| {
             // Re-assert appearance on a worker thread: apply_webview_appearance →
@@ -159,6 +167,7 @@ pub fn open_browser(
     // Off here as in a release build, so a dev build takes the same path:
     // allow_inspector turns it on for this page alone.
     let builder = builder.devtools(false);
+    crate::browser_loading::opening(&id);
     let wv = win
         .add_child(
             builder,
@@ -168,6 +177,7 @@ pub fn open_browser(
         .map_err(|e| format!("add_child: {e}"))?;
     allow_inspector(&wv, false);
     crate::browser_errors::listen(&wv);
+    crate::browser_loading::watch(&wv);
     crate::page_holes::opened(&wv);
     Ok(())
 }
@@ -266,10 +276,10 @@ pub fn navigate_browser(app: AppHandle, id: String, url: String) -> Result<(), S
         return open_externally(&app, &url);
     }
     app.state::<BrowserState>().ask(&id, &url);
-    match app.get_webview(&id) {
-        Some(wv) => wv.navigate(parse_url(&url)?).map_err(|e| e.to_string()),
-        None => Err("browser is not open".into()),
-    }
+    let wv = app.get_webview(&id).ok_or("browser is not open")?;
+    let target = parse_url(&url)?;
+    crate::browser_loading::sent(&app, &id);
+    wv.navigate(target).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -283,8 +293,22 @@ pub fn browser_forward(app: AppHandle, id: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
-pub fn browser_reload(app: AppHandle, id: String) -> Result<(), String> {
-    eval(&app, &id, "location.reload()")
+pub fn browser_reload(
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+    id: String,
+) -> Result<(), String> {
+    let Some(wv) = app.get_webview(&id) else {
+        return Ok(());
+    };
+    crate::browser_loading::sent(&app, &id);
+    // A tab whose first page was stopped, or never got there, has none to load
+    // again, only the address it was after.
+    let blank = wv.url().map_or(true, |url| url.as_str() == "about:blank");
+    match state.asked(&id).filter(|_| blank) {
+        Some(asked) => wv.navigate(parse_url(&asked)?).map_err(|e| e.to_string()),
+        None => eval(&app, &id, "location.reload()"),
+    }
 }
 
 fn eval(app: &AppHandle, id: &str, js: &str) -> Result<(), String> {
@@ -305,6 +329,7 @@ pub fn close_browser(
     crate::browser_pick::cancel_pick(&id);
     crate::browser_errors::forget(&id);
     if let Some(wv) = app.get_webview(&id) {
+        crate::browser_loading::forget(&wv);
         wv.close().map_err(|e| e.to_string())?;
     }
     Ok(())

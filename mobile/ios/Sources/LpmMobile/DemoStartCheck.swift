@@ -8,8 +8,9 @@ extension DemoServer {
     func registerStartCheckHandlers() {
         register("startCheck") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
+            let service = o["service"] as? String ?? ""
             self.push(["t": "startCheck", "project": project, "profile": o["profile"] as? String ?? "",
-                       "items": self.missing(project)])
+                       "service": service, "items": service.isEmpty ? self.missing(project) : []])
         }
         register("startFix") { [weak self] o in
             guard let self, let project = o["project"] as? String, let id = o["id"] as? String else { return }

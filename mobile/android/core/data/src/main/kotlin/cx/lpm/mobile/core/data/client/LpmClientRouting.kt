@@ -110,7 +110,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.Status -> onStatus?.invoke(frame.project, frame.entries, frame.seen)
 
-        is Inbound.Jobs -> onJobs?.invoke(frame.jobs, frame.machines, frame.error)
+        is Inbound.Jobs ->
+            onJobs?.invoke(frame.jobs, frame.machines, frame.defaultAgent, frame.error)
 
         is Inbound.JobHistory ->
             onJobHistory?.invoke(frame.project, frame.jobId, frame.entries, frame.error)
@@ -159,7 +160,7 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
             frame.name
         )
 
-        is Inbound.Duplicate -> onDuplicateDone?.invoke(frame.error, frame.warning)
+        is Inbound.Duplicate -> onDuplicateDone?.invoke(frame)
 
         is Inbound.Remove -> {
             val error = frame.error
@@ -209,6 +210,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.ActionFailed -> onActionFailed?.invoke(frame.project, frame.error)
 
         is Inbound.RevealTerminalFailed -> onActionError?.invoke(frame.error)
+
+        is Inbound.LimitWayFailed -> onActionError?.invoke(frame.error)
 
         is Inbound.OpenTab -> onOpenTab?.invoke(frame.project, frame.id)
 
@@ -429,6 +432,10 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.HistoryMutated -> onHistoryMutated?.invoke(frame.ok, frame.error)
 
+        is Inbound.HistoryDeleted -> onHistoryDeleted?.invoke(frame.message, frame.error)
+
+        is Inbound.HistoryRestored -> onHistoryRestored?.invoke(frame.error)
+
         is Inbound.HistoryFolders -> onHistoryFolders?.invoke(frame.folders)
 
         is Inbound.HistoryCreateFolder -> onHistoryCreateFolder?.invoke(frame.folder, frame.error)
@@ -503,6 +510,9 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is Inbound.MemoryDelete -> onMemoryDelete?.invoke(frame.project, frame.name, frame.error)
 
         is Inbound.MemoryChanged -> onMemoryChanged?.invoke(frame.project)
+
+        is Inbound.MemorySearch ->
+            onMemorySearch?.invoke(frame.project, frame.query, frame.hits, frame.error)
 
         is LpmCommandsInbound -> onLpmCommands?.invoke(frame)
 

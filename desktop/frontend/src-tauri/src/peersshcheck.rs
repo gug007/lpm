@@ -142,6 +142,12 @@ impl System {
     /// server. Only what is known for certain: a check that couldn't tell is not
     /// a reason to turn a machine away.
     pub fn refusal(&self, host: &str) -> Option<String> {
+        self.unsupported(host).or_else(|| self.not_ready(host))
+    }
+
+    /// The refusals no second try changes: the machine itself, or an account
+    /// that can't install anything on it.
+    pub fn unsupported(&self, host: &str) -> Option<String> {
         if !self.arch.is_empty() && !self.x86() {
             return Some(format!(
                 "{host} has {} processor, and lpm's server version runs on x86-64 (Intel or AMD) \
@@ -169,6 +175,14 @@ impl System {
                 "{host} runs {os}, which is too old for lpm: it needs Ubuntu 22.04, Debian 12 or newer."
             ));
         }
+        if !self.root && !self.sudo {
+            return Some(no_sudo(host));
+        }
+        None
+    }
+
+    /// The refusals someone can clear on the server and try again.
+    pub fn not_ready(&self, host: &str) -> Option<String> {
         if !self.downloader {
             return Some(format!(
                 "{host} has neither curl nor wget, so it can't download lpm. Install one of them \
@@ -190,9 +204,6 @@ impl System {
                      {need} MB. Free up some space there and try again."
                 ));
             }
-        }
-        if !self.root && !self.sudo {
-            return Some(no_sudo(host));
         }
         None
     }
@@ -292,6 +303,26 @@ mod tests {
             None,
             "the runtime is already there"
         );
+    }
+
+    // Only what a second try can't change offers the way round it.
+    #[test]
+    fn what_can_be_cleared_on_the_server_is_told_apart_from_what_cannot() {
+        let mut arm = ubuntu();
+        arm.arch = "aarch64".into();
+        arm.downloader = false;
+        assert!(arm.unsupported("build-box").is_some());
+        let mut no_admin = ubuntu();
+        no_admin.sudo = false;
+        assert!(no_admin.unsupported("build-box").is_some());
+        let mut full = ubuntu();
+        full.root_free_mb = Some(10);
+        assert_eq!(full.unsupported("build-box"), None);
+        assert!(full.not_ready("build-box").is_some());
+        let mut bare = ubuntu();
+        bare.downloader = false;
+        assert_eq!(bare.unsupported("build-box"), None);
+        assert!(bare.refusal("build-box").unwrap().contains("curl"));
     }
 
     // Anything the server didn't say is not held against it.

@@ -118,12 +118,14 @@ mod attention_badge;
 mod audio_latency;
 mod autorestart;
 mod autosync;
+mod bannertest;
 mod bannerwithdraw;
 mod bgtasks;
 mod bounds;
 mod branch_links;
 mod browser;
 mod browser_errors;
+mod browser_loading;
 mod browser_pick;
 mod browser_snapshot;
 mod cappedlog;
@@ -139,6 +141,7 @@ mod claude_choice;
 mod claude_dirs;
 mod claude_fork_at;
 mod claude_limit_hits;
+mod claude_limit_reading;
 mod claude_limit_stops;
 mod claude_live_model;
 mod claude_login_cmd;
@@ -240,6 +243,7 @@ mod git;
 mod git_branch_base;
 mod git_history;
 mod git_mentions;
+mod git_unreadable;
 mod gitautopull;
 mod gitbring;
 mod gitbringapply;
@@ -247,6 +251,7 @@ mod gitbringhost;
 mod gitbringrun;
 mod gitconflict;
 mod gitdiscards;
+mod gitfirstsync;
 mod gitfollow;
 mod gitfollowrun;
 mod gitfollowstore;
@@ -255,6 +260,7 @@ mod githook_text;
 mod githost;
 mod github_star;
 mod gitignore;
+mod gitkept;
 mod gitlab_ci;
 mod gitlab_issues;
 mod gitlab_merge;
@@ -270,12 +276,14 @@ mod gitpaths;
 mod gitmoved;
 mod gitorigin;
 mod gitpush;
+mod gitputback;
 mod gitresolve;
 mod gitresolve_run;
 mod gitscratch;
 mod gitsecrets;
 mod gitstage;
 mod gitsync;
+mod gitsyncend;
 mod gitundo;
 mod gitwatch;
 mod gitwatchhost;
@@ -294,6 +302,7 @@ mod hostclaude;
 mod hostfilesave;
 mod hostfolders;
 mod hostjobs;
+mod hosttimezone;
 mod htmlproto;
 mod ignoredhost;
 mod ignoredkeep;
@@ -384,6 +393,7 @@ mod lpm_skill_updates;
 mod mail_accounts;
 mod mail_imap;
 mod mail_message;
+mod mail_stopped;
 mod mail_watch;
 mod mainwindow;
 mod mcp_servers;
@@ -395,8 +405,10 @@ mod mediaproto;
 mod memroom;
 mod menu;
 mod message_history;
+mod message_history_drafts;
 mod message_history_machines;
 mod message_history_original;
+mod message_history_undo;
 mod msysmounts;
 mod netif;
 mod nextask;
@@ -433,9 +445,12 @@ mod peerssh;
 mod peersshfetch;
 mod peersshcheck;
 mod peersshexplain;
+mod peersshidentity;
 mod peersshlogin;
+mod peersshphase;
 mod peersshrun;
 mod peersshsetup;
+mod peersshstop;
 mod peersync;
 mod peertls;
 mod peertunnel;
@@ -458,6 +473,7 @@ mod portsprobe;
 #[cfg(any(windows, test))]
 mod portsprobe_windows;
 mod porttunnel;
+mod pr_branch_update;
 mod pr_duplicate;
 mod pr_inbox;
 mod pr_inbox_stacks;
@@ -556,6 +572,7 @@ mod secrets;
 mod secretscan;
 mod send_later;
 mod send_later_model;
+mod send_later_queue;
 mod sendto;
 mod services;
 mod servicesbuild;
@@ -592,6 +609,8 @@ mod speech;
 mod sshaskpass;
 mod sshconfig;
 mod sshexec;
+mod sshfolderlist;
+mod sshfolders;
 mod sshhostkey;
 #[cfg(windows)]
 mod sshjob;
@@ -600,6 +619,7 @@ mod sshsignin;
 mod sshkey;
 mod sshprobe;
 mod sshprogram;
+mod sshstatuswarn;
 mod sshsync;
 #[cfg(any(windows, test))]
 mod sshsync_tar;
@@ -636,6 +656,7 @@ mod tailnet_cmds;
 mod tailnet_dial;
 mod talkplan;
 mod telegram;
+mod telegram_trouble;
 mod telegramanswer;
 mod telegramask;
 mod telegramasks;
@@ -690,6 +711,8 @@ mod updates_windows;
 mod updatesocket;
 mod upload;
 mod vault;
+mod vault_backup;
+mod vault_cmds;
 #[cfg(windows)]
 mod vaultcred;
 #[cfg(target_os = "macos")]
@@ -726,6 +749,7 @@ mod workruns;
 mod worksaved;
 mod worksharing;
 mod worktree_files;
+mod worktree_start;
 mod wsl;
 mod wslimit;
 mod wslprompt;
@@ -740,6 +764,7 @@ mod zones;
 // macro (which lists them unqualified) resolves the hand-written real
 // commands and the generated stubs.
 use actions::*;
+use adopt::free_project_name;
 use agent_caps::{
     create_agent_skill, delete_agent_skill, generate_agent_skill, list_agent_capabilities,
     preview_agent_skill_delete, read_agent_capability, update_agent_skill, write_agent_capability,
@@ -772,6 +797,7 @@ use autorestart::stop_restarting_service;
 use branch_links::{branch_links, branch_pulls};
 use browser::*;
 use browser_errors::*;
+use browser_loading::*;
 use browser_pick::*;
 use ci_checks::*;
 use ci_commits::recent_commit_checks;
@@ -835,6 +861,7 @@ use gitautopull::{git_auto_pull, git_auto_pull_last, git_auto_pull_undo, set_aut
 use gitdiscards::{git_discarded, git_restore_discarded};
 use gitimages::git_image_version;
 use gitfollow::{follow_list, follow_pause, follow_resume, follow_stop};
+use gitputback::follow_put_back;
 use githook::{git_commit_checked, git_commit_parts};
 use githost::git_host_info;
 use github_star::{github_set_star, github_starred};
@@ -882,8 +909,8 @@ use log_streaming::*;
 use loginitem::{login_item_set, login_item_state};
 use logins::chrome_import::{chrome_import_pick, chrome_import_save, chrome_password_settings};
 use logins::commands::{
-    agent_browser_act, login_add, login_edit, login_remove, signins_stop_everything, site_sign_in,
-    site_sign_out, site_signed_in, sites_check, sites_page,
+    agent_browser_act, login_add, login_check, login_edit, login_remove, signins_stop_everything,
+    site_remove, site_sign_in, site_sign_out, site_signed_in, sites_check, sites_page,
 };
 use lpm_commands_cmds::{
     convert_skill, create_lpm_command_folder, delete_lpm_command, delete_lpm_command_folder,
@@ -892,13 +919,16 @@ use lpm_commands_cmds::{
 };
 use lpm_skill_updates::{share_other_skill, skill_updates, update_skills};
 use mail_accounts::*;
+use mail_stopped::{mail_stopped, mail_stopped_close};
 use mcp_servers::{
     get_mcp_server, list_mcp_servers, remove_mcp_server, save_mcp_server, set_mcp_server_enabled,
 };
 use mediahttp::media_http_base;
 use message_history::*;
+use message_history_undo::*;
 use msysmounts::get_msys_mounts;
 use nextask::agent_asks;
+use notes_cmds::drafts::*;
 use notes_cmds::*;
 use openin::*;
 use openlink::take_open_link;
@@ -913,11 +943,12 @@ use peer::{
     peer_host_start_pairing, peer_state,
 };
 use peerclient::{
-    peer_add, peer_add_ssh_host, peer_agent_files_set, peer_invoke, peer_joined_shares,
-    peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair, peer_remove,
-    peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_share_ask_type, peer_share_join,
-    peer_share_join_cancel, peer_share_leave, peer_sync_run, peer_sync_status, peer_term_attach,
-    peer_term_detach, peer_uninstall_host, peer_update_host, peer_wake, take_peer_removals,
+    peer_add, peer_add_ssh_host, peer_agent_files_set, peer_check_ssh_address, peer_invoke,
+    peer_joined_shares, peer_pair_cancel, peer_pair_request, peer_reconnect, peer_remote_pair,
+    peer_remove, peer_set_alias, peer_set_auto_sync, peer_set_enabled, peer_set_ssh_address,
+    peer_share_ask_type, peer_share_join, peer_share_join_cancel, peer_share_leave, peer_sync_run,
+    peer_sync_status, peer_term_attach, peer_term_detach, peer_uninstall_host, peer_update_host,
+    peer_wake, take_peer_removals,
 };
 use peerdiscovery::{peer_discovery_start, peer_discovery_stop};
 use peermacupdate::{peer_cancel_mac_update, peer_update_mac};
@@ -931,6 +962,7 @@ use portforward::*;
 use ports::*;
 use portsall::{kill_port_holder, list_ports_overview};
 use porttunnel::peer_port_forward;
+use pr_branch_update::update_pull_request_branch;
 use pr_duplicate::{duplicate_onto_pull_request, start_duplicate_onto_pull_request};
 use pr_merge_watch::{
     cancel_pull_request_merge, merge_pull_request_when_ready, pull_request_merge_watch,
@@ -967,6 +999,7 @@ use run_after::{
     background_action_runs, run_after_arm, run_after_list, run_after_take, run_after_update,
 };
 use send_later::*;
+use send_later_queue::*;
 use services::*;
 use servicesbuild::{restart_services, services_build};
 use session_memory_files::{
@@ -976,15 +1009,18 @@ use sharelink::take_share_join_link;
 use shells::list_shells;
 use ship_options::ship_options;
 use signin::approval::{signin_answer, signin_requests};
+use signin::missed::{signin_missed, signin_missed_close};
 use signin::offer::{signin_dismiss, signin_offers, signin_save};
 use skill_install::*;
 use sound::*;
 use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices};
 use sshconfig::*;
+use sshfolders::{cancel_ssh_list_folders, ssh_list_folders};
 use startcheck::{check_start, fix_start_item};
 use status::seen::*;
 use status::unread::mark_tab_unread;
 use status::*;
+use bannertest::{open_notification_settings, test_banner};
 use statusnotify::notify_unattended;
 use support_attach::{pick_support_file, save_support_attachment};
 use support_finish::{delete_support_copy, support_copy_size, support_pull};
@@ -1022,6 +1058,7 @@ use updateimpact::update_impact;
 use updatenote::take_update_note;
 use updates::*;
 use upload::*;
+use vault_cmds::*;
 use video_settings::*;
 use video_setup::*;
 use video_voice_sample::*;
@@ -1232,7 +1269,7 @@ pub fn run() {
                     api.prevent_close();
                     #[cfg(not(target_os = "macos"))]
                     if lifecycle::close_quits() {
-                        window.app_handle().exit(0);
+                        lifecycle::request_quit(window.app_handle());
                         return;
                     }
                     let _ = window.hide();

@@ -9,6 +9,7 @@ import { subscribePeerGlobalEvent, GLOBAL_PEER_EVENTS } from "../src/peer/route"
 import { isMac, isWindows } from "../src/platform";
 import { interfaceZoom } from "../src/interfaceZoom";
 import { installWebviewGuards } from "../src/webviewGuards";
+import { installWindowDrag } from "../src/windowDrag";
 import { keepTauriCallbackIdsUnique } from "../src/tauriCallbackIds";
 import { linkNotOpened } from "../src/linkNotOpened";
 
@@ -130,34 +131,11 @@ export function OnFileDropOff() {
   fileDropHandler = null;
 }
 
-// Window dragging. The app marks draggable chrome with the inheriting CSS
-// custom property `--app-draggable: drag` (class `.app-drag`) and excludes
-// interactive bits with `--app-draggable: no-drag`. Tauri has no native
-// equivalent, so translate: on primary-button mousedown, if the target's
-// computed `--app-draggable` resolves to "drag", start an OS window drag
-// (double-click toggles maximize). Keeps all component markup unchanged.
-// Linux and Windows keep the OS title bar, which already does both.
+// Linux and Windows keep the OS title bar, which already drags and zooms.
 function initWindowDrag() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (!isMac) return;
-  const win = getCurrentWindow();
-  const isDrag = (target) => {
-    if (!(target instanceof Element)) return false;
-    return getComputedStyle(target).getPropertyValue("--app-draggable").trim() === "drag";
-  };
-  document.addEventListener(
-    "mousedown",
-    (e) => {
-      if (e.button !== 0 || !isDrag(e.target)) return;
-      e.preventDefault();
-      void win.startDragging().catch(() => {});
-    },
-    { capture: true },
-  );
-  document.addEventListener("dblclick", (e) => {
-    if (e.button !== 0 || !isDrag(e.target)) return;
-    void win.toggleMaximize().catch(() => {});
-  });
+  installWindowDrag(getCurrentWindow());
 }
 
 initWindowDrag();

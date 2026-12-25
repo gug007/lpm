@@ -80,6 +80,12 @@ export type LiveSupportChat = SupportChat & { cwd: string; terminalId: string };
 export const isLive = (chat: SupportChat): chat is LiveSupportChat =>
   chat.phase === "chatting" && !!chat.cwd && !!chat.terminalId;
 
+/** Whether terminal `id` is the running support chat's, which no tab shows. */
+export function isSupportTerminal(id: string | null): boolean {
+  const { chat } = useSupportChat.getState();
+  return !!id && !!chat && isLive(chat) && chat.terminalId === id;
+}
+
 /** Names the download of the chat's source in its progress events. */
 export const supportCloneId = (chatId: string) => `support-${chatId}`;
 

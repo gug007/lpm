@@ -1,4 +1,5 @@
 import { WriteTerminal } from "../bridge/commands";
+import { notePeerStopKey } from "./peer/stopKey";
 
 // WKWebView IPC drops certain high bytes (notably 0xD1) in JS→Go
 // string transit on some macOS configs, corrupting Russian/Cyrillic input.
@@ -23,6 +24,7 @@ export function shellQuote(s: string): string {
 }
 
 export function sendTerminalInput(id: string, data: string): Promise<void> {
+  notePeerStopKey(id, data);
   for (let i = 0; i < data.length; i++) {
     if (data.charCodeAt(i) > 0x7f) {
       const bytes = encoder.encode(data);

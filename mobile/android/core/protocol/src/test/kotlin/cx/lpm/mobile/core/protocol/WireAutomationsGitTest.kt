@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AIRetry
 import cx.lpm.mobile.core.model.AgentLaunch
+import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
 import cx.lpm.mobile.core.model.IssueStartPlace
@@ -132,6 +133,28 @@ class WireAutomationsGitTest {
                     closesIssue = false
                 ),
                 "s1"
+            )
+        )
+        assertFrame(
+            """{ "t": "startFromIssue", "project": "a", "number": 45, "title": "Cart badge",
+                 "agent": "claude", "model": "", "effort": "", "prompt": "Fix it",
+                 "where": "worktree", "closeIssue": true, "reqId": "s2",
+                 "url": "https://github.com/a/b/issues/45", "from": "origin/main" }""",
+            Wire.startFromIssue(
+                IssueStartRequest(
+                    project = "a",
+                    issue = RepoIssue(
+                        45,
+                        "Cart badge",
+                        emptyList(),
+                        url = "https://github.com/a/b/issues/45"
+                    ),
+                    launch = AgentLaunch("claude", "", "", "Fix it"),
+                    place = IssueStartPlace.Worktree,
+                    closesIssue = true,
+                    from = GitBranch("main", "", "origin")
+                ),
+                "s2"
             )
         )
         assertFrame(

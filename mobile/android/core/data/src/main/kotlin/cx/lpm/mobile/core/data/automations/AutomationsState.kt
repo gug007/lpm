@@ -14,12 +14,16 @@ data class AutomationsState(
     val jobs: List<AutomationJob> = emptyList(),
     /** This Mac and the computers paired with it: what the editor offers to run on. */
     val machines: List<AutomationMachine> = emptyList(),
+    /** The agent an automation that names none runs with there; null from an older Mac. */
+    val defaultAgent: String? = null,
     /** False until the first list arrives. */
     val loaded: Boolean = false,
     /** The last request the Mac refused ("Couldn't update automation"). */
     val error: String? = null,
     val history: Map<String, List<AutomationHistoryEntry>> = emptyMap(),
     val historyLoading: Set<String> = emptySet(),
+    /** How often each history has been read, which tells a read after a run from one before. */
+    val historyReads: Map<String, Int> = emptyMap(),
     val liveOutput: Map<String, AutomationLiveOutput> = emptyMap(),
     /** Run, stop, enable or a follow-up sent and not answered yet. */
     val pending: Set<String> = emptySet(),

@@ -4,16 +4,15 @@ import { captureShortcut } from "../shortcutRecord";
 import { useSettingsStore } from "../store/settings";
 import { saveWorkStatuses, useWorkStatusesStore } from "../store/workStatuses";
 import { setWorkStatusShortcut, withWorkStatusShortcuts } from "../workStatusShortcuts";
-import { useEventListener } from "./useEventListener";
+import { useKeyRecorder } from "./useKeyRecorder";
 
 const isPlainDelete = (e: KeyboardEvent) =>
   (e.key === "Backspace" || e.key === "Delete") && !e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey;
 
 /** Records the keys of one Status row at a time: `toggle` starts or stops
  *  listening on a status key, Esc stops, a plain ⌫ takes the status's keys
- *  away, and a chord lpm or another status already holds only says so. Listens
- *  on window in the capture phase, so the press never reaches the menu or lpm's
- *  own shortcuts. */
+ *  away, and a chord lpm or another status already holds only says so. The press
+ *  never reaches the menu or lpm's own shortcuts (see shortcutTrap.ts). */
 export function useWorkStatusShortcutRecorder() {
   const hotkeys = useSettingsStore((s) => s.hotkeys);
   const shortcuts = useWorkStatusesStore((s) => s.shortcuts);
@@ -29,24 +28,20 @@ export function useWorkStatusShortcutRecorder() {
     stop();
   };
 
-  useEventListener(
-    "keydown",
-    (event) => {
-      if (!recordingKey) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (event.key === "Escape") return stop();
-      if (isPlainDelete(event)) return save(recordingKey, null);
-      const reserved = withWorkStatusShortcuts(configuredHotkeyCombos(hotkeys), shortcuts, recordingKey);
-      const result = captureShortcut(event, reserved);
-      if (result.kind === "ignore") return;
-      if (result.kind === "hint") return setHint(result.text);
-      save(recordingKey, result.canonical);
-    },
-    window,
-    recordingKey !== null,
-    true,
-  );
+  const take = (event: KeyboardEvent) => {
+    if (!recordingKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.key === "Escape") return stop();
+    if (isPlainDelete(event)) return save(recordingKey, null);
+    const reserved = withWorkStatusShortcuts(configuredHotkeyCombos(hotkeys), shortcuts, recordingKey);
+    const result = captureShortcut(event, reserved);
+    if (result.kind === "ignore") return;
+    if (result.kind === "hint") return setHint(result.text);
+    save(recordingKey, result.canonical);
+  };
+
+  useKeyRecorder(recordingKey !== null, { take, stop });
 
   return {
     recordingKey,

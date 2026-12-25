@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.HistoryCursor
 import cx.lpm.mobile.core.model.MacKeepAwake
+import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.McpAgent
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.McpServerInput
@@ -61,8 +62,13 @@ fun LpmClient.requestMentions(project: String) = send(Wire.mentions(project))
 
 fun LpmClient.requestHistory(project: String, q: String) = send(Wire.history(project, q))
 
-fun LpmClient.recordHistory(project: String, id: String, label: String, text: String) =
-    send(Wire.historyAdd(project, id, label, text))
+fun LpmClient.recordHistory(
+    project: String,
+    id: String,
+    label: String,
+    text: String,
+    draft: String? = null
+) = send(Wire.historyAdd(project, id, label, text, draft))
 
 fun LpmClient.requestStatus(project: String) = send(Wire.status(project))
 
@@ -168,11 +174,16 @@ fun LpmClient.switchTerminalAccount(project: String, id: String, account: String
 fun LpmClient.dismissLimitStop(project: String, id: String) =
     send(Wire.dismissLimitStop(project, id))
 
+fun LpmClient.continueWithModel(project: String, id: String) =
+    send(Wire.continueWithModel(project, id))
+
+fun LpmClient.continueAtReset(project: String, id: String) = send(Wire.continueAtReset(project, id))
+
 fun LpmClient.reorderTerminals(project: String, order: List<String>) =
     send(Wire.reorderTerminals(project, order))
 
-fun LpmClient.duplicateProject(name: String, options: DuplicateOptions) =
-    send(Wire.duplicate(name, options))
+fun LpmClient.duplicateProject(name: String, options: DuplicateOptions, reqId: String) =
+    send(Wire.duplicate(name, options, reqId))
 
 fun LpmClient.requestDuplicateDefaults() = send(Wire.duplicateDefaults())
 
@@ -211,12 +222,16 @@ fun LpmClient.setAutoPull(project: String, value: Boolean?) = send(Wire.setAutoP
 
 fun LpmClient.requestClaudeAccounts() = send(Wire.claudeAccounts())
 
-/** Set a project's Claude account, first confirming `confirm` as the person's own. */
+/**
+ * Set a project's Claude account, first confirming `confirm` as the person's own and
+ * letting the organizations' accounts in `allow` take turns.
+ */
 fun LpmClient.setClaudeAccount(
     project: String,
     choice: ClaudeAccountChoice,
-    confirm: List<String>
-) = send(Wire.setClaudeAccount(project, choice, confirm))
+    confirm: List<String>,
+    allow: List<String>
+) = send(Wire.setClaudeAccount(project, choice, confirm, allow))
 
 fun LpmClient.requestCodexAccounts() = send(Wire.codexAccounts())
 
@@ -406,7 +421,8 @@ fun LpmClient.agentStatus(project: String, terminalId: String, reqId: String) =
 
 fun LpmClient.startProject(name: String, profile: String = "") = send(Wire.start(name, profile))
 
-fun LpmClient.checkStart(name: String, profile: String) = send(Wire.startCheck(name, profile))
+fun LpmClient.checkStart(name: String, profile: String, service: String = "") =
+    send(Wire.startCheck(name, profile, service))
 
 fun LpmClient.fixStart(name: String, profile: String, id: String) =
     send(Wire.startFix(name, profile, id))
@@ -418,6 +434,9 @@ fun LpmClient.toggleService(name: String, service: String) = send(Wire.toggleSer
 fun LpmClient.requestMachines() = send(Wire.machines())
 
 fun LpmClient.requestMachinePair(slug: String) = send(Wire.machinePair(slug))
+
+fun LpmClient.requestMachineStep(slug: String, step: MachineTrouble.Step) =
+    send(Wire.machineStep(slug, step.rawValue))
 
 fun LpmClient.updateCheck(force: Boolean = false) = send(Wire.updateCheck(force))
 
@@ -490,8 +509,9 @@ fun LpmClient.historySaveDraft(
     project: String?,
     id: String?,
     label: String?,
-    images: Map<String, String>?
-) = send(Wire.historySaveDraft(message, project, id, label, images))
+    images: Map<String, String>?,
+    draft: String? = null
+) = send(Wire.historySaveDraft(message, project, id, label, images, draft))
 
 fun LpmClient.historyToggleFavorite(id: String) = send(Wire.historyToggleFavorite(id))
 
@@ -499,6 +519,8 @@ fun LpmClient.historySetFolder(id: String, folder: String?) =
     send(Wire.historySetFolder(id, folder))
 
 fun LpmClient.historyDelete(id: String) = send(Wire.historyDelete(id))
+
+fun LpmClient.historyRestore(message: JsonObject) = send(Wire.historyRestore(message))
 
 fun LpmClient.requestHistoryFolders() = send(Wire.historyFolders())
 

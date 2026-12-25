@@ -42,18 +42,18 @@ final class MergedCopiesTests: XCTestCase {
         let snapshot = { (only: [String: Any]?) in
             GitSnapshot(["isRepo": true, "hasUpstream": true, "ahead": 2].merging(only.map { ["onlyHere": $0] } ?? [:]) { $1 })
         }
-        XCTAssertEqual(CopyRemoval.unsavedWorkLines(snapshot(nil)), ["2 commits not pushed"])
-        XCTAssertEqual(CopyRemoval.unsavedWorkLines(snapshot(["commits": 0, "offHead": 0])), [])
+        XCTAssertEqual(CopyRemoval.unsavedWork(snapshot(nil)).map(\.text), ["2 commits not pushed"])
+        XCTAssertEqual(CopyRemoval.unsavedWork(snapshot(["commits": 0, "offHead": 0])).map(\.text), [])
         let left = snapshot(["commits": 3, "offHead": 1])
-        XCTAssertEqual(CopyRemoval.unsavedWorkLines(left), ["3 commits found nowhere else"])
-        XCTAssertEqual(CopyRemoval.unsavedWorkLines(left, merged: true), ["1 commit found nowhere else"])
+        XCTAssertEqual(CopyRemoval.unsavedWork(left).map(\.text), ["3 commits found nowhere else"])
+        XCTAssertEqual(CopyRemoval.unsavedWork(left, merged: true).map(\.text), ["1 commit found nowhere else"])
     }
 
     func testTheConfirmationNamesEachCopyAndWhatIsLeftInIt() {
         let tree = project("fix", of: "shop", ["worktree": true])
         let copy = project("a", of: "shop")
         let going = [tree, copy].map {
-            CopyRemoval.Going(project: $0, snapshot: nil, checking: false, cleanup: "make drop")
+            CopyRemoval.Going(project: $0, snapshot: GitSnapshot(["isRepo": false]), checking: false, cleanup: "make drop")
         }
         XCTAssertEqual(CopyRemoval.title(2), "Remove 2 duplicates?")
         XCTAssertEqual(CopyRemoval.message(forMerged: going), """
@@ -65,6 +65,7 @@ final class MergedCopiesTests: XCTestCase {
         Their cleanup script runs first: make drop
         """)
         XCTAssertEqual(CopyRemoval.message(forMerged: [going[1]]),
-                       CopyRemoval.message(for: copy, snapshot: nil, checking: false, cleanup: "make drop"))
+                       CopyRemoval.message(for: copy, snapshot: GitSnapshot(["isRepo": false]), checking: false,
+                                           cleanup: "make drop"))
     }
 }

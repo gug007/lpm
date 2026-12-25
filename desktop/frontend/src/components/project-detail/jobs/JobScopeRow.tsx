@@ -9,6 +9,8 @@ import { JobAccountMenu } from "./JobAccountMenu";
 import type { JobAccountDialog } from "./JobAccountDialogs";
 import type { JobDraft } from "../../../jobsFormat";
 import { isIssueEvent } from "../../../jobsEvents";
+import { agentIgnoringReadOnly } from "../../../jobRunProblems";
+import type { ProjectOption } from "../../../projectOptions";
 import {
   LPM_DESTINATION,
   canConnect,
@@ -20,9 +22,17 @@ import type { ConnectIntent } from "../../../sendToConnectors";
 import { useSendToLinks } from "../../../hooks/useSendToLinks";
 import { useJobAccount } from "../../../hooks/useJobAccount";
 
-const ACCESS: { value: JobDraft["access"]; label: string }[] = [
-  { value: "full", label: "Full access" },
-  { value: "read", label: "Read only" },
+const ACCESS: { value: JobDraft["access"]; label: string; hint: string }[] = [
+  {
+    value: "full",
+    label: "Full access",
+    hint: "Edits files and runs commands on its own, with nobody there to approve.",
+  },
+  {
+    value: "read",
+    label: "Read only",
+    hint: "Reads the project and reports back. It can't remember earlier runs, or change files unless the agent's own settings allow it.",
+  },
 ];
 
 const REPORT: { value: "every" | "found"; label: string }[] = [
@@ -41,21 +51,23 @@ export function JobScopeRow({
   lockedScope,
   canDuplicate,
   skippedCopies,
-  problem,
+  defaultAgent,
   onConnect,
   onAccountDialog,
   claude,
   machines,
   host,
+  sendToOpen,
 }: {
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
   onScope: (targets: string[]) => void;
-  options: { value: string; label: string }[];
+  options: ProjectOption[];
   lockedScope?: string;
   canDuplicate: boolean;
   skippedCopies: string[];
-  problem: boolean;
+  // The agent a run with none picked uses; null while that isn't known.
+  defaultAgent: string | null;
   // Opens the dialog that links an outside service, or adds one of its chats,
   // without leaving the job.
   onConnect: (service: string, intent: ConnectIntent) => void;
@@ -65,6 +77,8 @@ export function JobScopeRow({
   claude: boolean;
   // The machine the job runs on: a connected one's slug, or null for this one.
   host: string | null;
+  // Starts with its Send to menu open.
+  sendToOpen?: boolean;
   // The computers the job runs on, where there is more than one to pick from.
   machines?: ComponentProps<typeof JobMachinesMenu>;
 }) {
@@ -78,6 +92,7 @@ export function JobScopeRow({
   );
   const account = draft.runMode === "prompt" && claude ? jobAccount : null;
   const signedOut = account?.signedOut ?? null;
+  const unrestrained = agentIgnoringReadOnly(draft, defaultAgent);
   const notes = [
     skippedCopies.length > 0 &&
       `An automation that runs in more than one project skips copies — it won't run in ${listNames(skippedCopies)}.`,
@@ -110,7 +125,6 @@ export function JobScopeRow({
           duplicateMode={draft.duplicateMode}
           onDuplicateMode={(duplicateMode) => patch({ duplicateMode })}
           canDuplicate={canDuplicate}
-          problem={problem}
         />
         {account && (
           <JobAccountMenu
@@ -126,7 +140,8 @@ export function JobScopeRow({
           <RowSelect
             variant="pill"
             icon={draft.access === "read" ? <Lock size={13} /> : <LockOpen size={13} />}
-            ariaLabel="Access"
+            tone={unrestrained ? "warn" : "normal"}
+            ariaLabel={`Access: ${draft.access === "read" ? "Read only" : "Full access"}`}
             value={draft.access}
             onChange={(v) => patch({ access: v as JobDraft["access"] })}
             options={ACCESS}
@@ -147,8 +162,21 @@ export function JobScopeRow({
           onChange={(sendTo) => patch({ sendTo })}
           links={links}
           onConnect={onConnect}
+          startOpen={sendToOpen}
         />
       </div>
+      {unrestrained && (
+        <p role="status" className="px-1 text-[12px] leading-snug text-[var(--accent-amber-text)]">
+          {unrestrained} always runs with full access, so it can't run read only.{" "}
+          <button
+            type="button"
+            onClick={() => patch({ access: "full" })}
+            className="font-medium text-[var(--accent-cyan-text)] hover:underline"
+          >
+            Use Full access
+          </button>
+        </p>
+      )}
       {notes.map((note) => (
         <p key={note} className="px-1 text-[12px] leading-snug text-[var(--text-muted)]">
           {note}

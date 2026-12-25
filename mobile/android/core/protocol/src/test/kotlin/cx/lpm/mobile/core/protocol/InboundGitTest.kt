@@ -40,16 +40,24 @@ class InboundGitTest {
         val worktree = decode<Inbound.Git>(
             """{ "t": "git", "project": "storefront-2", "ok": true, "isRepo": true, "branch": "feat/x",
                  "hasUpstream": false, "defaultBranch": "main", "aheadOfDefault": 3,
-                 "onlyHere": { "commits": 2, "offHead": 1 } }"""
+                 "onlyHere": { "commits": 2, "offHead": 1, "stashes": 3, "head": "abc" } }"""
         )
         assertEquals(3, worktree.snapshot!!.aheadOfDefault)
-        assertEquals(OnlyHere(commits = 2, offHead = 1), worktree.snapshot.onlyHere)
+        assertEquals(
+            OnlyHere(2, offHead = 1, stashes = 3, head = "abc"),
+            worktree.snapshot.onlyHere
+        )
         assertFalse(worktree.snapshot.canReviewPrs)
         val notRepo =
             decode<Inbound.Git>(
                 """{ "t": "git", "project": "notes", "ok": true, "isRepo": false }"""
             )
         assertFalse(notRepo.snapshot!!.isRepo)
+        assertFalse(notRepo.snapshot.unreadable)
+        val broken = decode<Inbound.Git>(
+            """{ "t": "git", "project": "a", "ok": true, "isRepo": false, "unreadable": true }"""
+        )
+        assertTrue(broken.snapshot!!.unreadable)
         assertEquals(
             Inbound.Git("x", null, "Couldn't read the repository."),
             Inbound.parse("""{ "t": "git", "project": "x", "isRepo": true }""")
@@ -287,6 +295,13 @@ class InboundGitTest {
         )
         assertEquals("main", f.current)
         assertEquals(GitBranch("feat", "", "origin"), f.branches[1])
+        assertEquals(
+            GitBranch("main", "1792000000", "", behind = 3),
+            decode<Inbound.GitBranches>(
+                """{ "t": "gitBranches", "project": "a", "ok": true, "current": "main",
+                     "branches": [{ "name": "main", "committerDate": 1792000000, "behind": 3 }] }"""
+            ).branches.single()
+        )
         val failed =
             decode<Inbound.GitBranches>(
                 """{ "t": "gitBranches", "project": "a", "current": "main" }"""
@@ -309,7 +324,9 @@ class InboundGitTest {
         assertEquals(
             RepoIssuesReply(
                 "a",
-                listOf(RepoIssue(45, "Cart badge", listOf("bug"), "p", "45-cart-badge")),
+                listOf(
+                    RepoIssue(45, "Cart badge", listOf("bug"), "p", "45-cart-badge", "https://x/45")
+                ),
                 reqId = "l1"
             ),
             Inbound.parse(

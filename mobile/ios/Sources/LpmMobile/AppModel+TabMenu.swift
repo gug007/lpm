@@ -23,8 +23,6 @@ struct HandoffAgent: Hashable {
 /// copy of the project, giving a tab back its conversation title, and closing
 /// every other tab — what the desktop's tab menu offers.
 extension AppModel {
-    static let undoCloseSeconds: TimeInterval = 5
-
     /// The Mac takes fork / title / close-others (`tabMenu`).
     var canUseTabMenu: Bool {
         client?.hostFeatures.contains(LpmClient.tabMenuFeature) == true
@@ -42,9 +40,7 @@ extension AppModel {
         }
         hideClosingTerminal(project, id: id)
         pendingTabClose = PendingTabClose(tab: tab, index: index)
-        let work = DispatchWorkItem { [weak self] in self?.finishPendingTabClose() }
-        pendingTabCloseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoCloseSeconds, execute: work)
+        tabCloseWindow.restart { [weak self] in self?.finishPendingTabClose() }
     }
 
     func undoTabClose() {
@@ -182,8 +178,7 @@ extension AppModel {
     }
 
     private func takePendingTabClose() -> PendingTabClose? {
-        pendingTabCloseWork?.cancel()
-        pendingTabCloseWork = nil
+        tabCloseWindow.cancel()
         defer { pendingTabClose = nil }
         return pendingTabClose
     }

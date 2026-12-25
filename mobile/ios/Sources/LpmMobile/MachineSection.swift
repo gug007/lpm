@@ -12,12 +12,28 @@ struct MachineSection: Identifiable {
     let pending: MachineImporter.Status?
     /// Not on this phone, but the live Mac can carry the phone to it.
     let throughMac: Bool
-    /// How a machine saved here is doing, while it isn't answering.
+    /// How a machine saved here is doing, until it has listed its projects.
     var note: String? = nil
+    /// Why it isn't answering, or only slowly.
+    var trouble: MachineTrouble? = nil
+    /// When the rows of one that is away were last live.
+    var lastSeen: Date? = nil
 
     var id: String { machine.slug }
     var projectCount: Int { rows.filter { !$0.isChild }.count }
-    var canOpen: Bool { record != nil || throughMac }
+    /// Not connected: its rows are the ones last seen on it.
+    var isAway: Bool { trouble != nil && !machine.isConnected }
+    var canOpen: Bool { !isAway && (record != nil || throughMac) }
+    /// Paired with this phone itself, rather than reached through the live Mac.
+    var hasOwnConnection: Bool { record != nil && record?.via == nil }
+    /// The step this phone has a button for; the rest are taken on the Mac.
+    var step: MachineTrouble.Step? {
+        switch trouble?.step {
+        case .settings?: return nil
+        case .pairAgain?: return hasOwnConnection ? .pairAgain : nil
+        case let step: return step
+        }
+    }
 }
 
 /// A machine's projects with each copy right under the project it was made
@@ -42,21 +58,23 @@ func machineRows(_ projects: [Project]) -> [SidebarRow] {
 }
 
 extension AppModel {
-    /// The live Mac's connected machines, each with its projects.
+    /// The live Mac's machines, each with its projects: the ones it holds now, or
+    /// while it is away the ones last seen on it.
     var machineSections: [MachineSection] {
-        guard !demoMode else { return [] }
         let pending = Dictionary(machineImporter.rows(macs: macs).map { ($0.machine.slug, $0.status) },
                                  uniquingKeysWith: { a, _ in a })
         // Only a Mac this phone reaches itself can carry it on to another machine.
         let relays = activeRecord?.via == nil
-        return machineImporter.machines.filter(\.isConnected).map { m in
+        return machineImporter.machines.filter(\.isListed).map { m in
             let record = machineImporter.record(for: m, macs: macs)
+            guard m.isConnected else { return awaySection(m, record: record, pending: pending[m.slug]) }
             return MachineSection(machine: m,
                                   rows: machineRows(m.projects ?? []),
                                   record: record,
                                   pending: pending[m.slug]
                                       ?? (record?.via != nil ? machineImporter.directPairing(m) : nil),
-                                  throughMac: record == nil && relays && m.relay)
+                                  throughMac: record == nil && relays && m.relay,
+                                  trouble: awayComputers.trying[m.slug] ?? m.trouble)
         }
     }
 

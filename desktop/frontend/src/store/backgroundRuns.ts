@@ -1,4 +1,5 @@
 import { EventsOn } from "../../bridge/runtime";
+import { cleanOutputLine } from "../hooks/actionRunCapture";
 
 const MAX_LINES = 300;
 
@@ -12,7 +13,7 @@ function ensureListener() {
   EventsOn("action-bg-output", (data: { runId: string; line: string }) => {
     if (!runLines.has(data.runId)) return;
     const prev = runLines.get(data.runId)!;
-    const next = [...prev, data.line];
+    const next = [...prev, cleanOutputLine(data.line)];
     if (next.length > MAX_LINES) next.splice(0, next.length - MAX_LINES);
     runLines.set(data.runId, next);
     runListeners.get(data.runId)?.forEach((cb) => cb());

@@ -4,6 +4,7 @@ import {
   downloadDetail,
   downloadPercent,
   failActive,
+  failureOf,
   initialSteps,
   stepTitle,
   type SetupProgress,
@@ -64,6 +65,14 @@ describe("server setup steps", () => {
   it("marks the step that was running when the setup failed", () => {
     const steps = failActive(play(p({ step: "reach", state: "done" }), p({ step: "check", state: "active" })));
     expect(state(steps)).toBe("reach:done check:failed download:todo install:todo pair:todo ready:todo");
+  });
+
+  it("boxes an error only when it is a command's output", () => {
+    expect(failureOf("No route to host\n", "build-box")).toEqual({ words: "No route to host" });
+    expect(failureOf("one\ntwo", "build-box")).toEqual({
+      words: "Setting up build-box stopped. The last lines:",
+      output: "one\ntwo",
+    });
   });
 
   it("names the server in the first step", () => {

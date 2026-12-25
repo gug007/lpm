@@ -32,12 +32,15 @@ final class SignInStore {
     }
 
     func apply(_ list: [SignInRequest]) {
-        let before = Dictionary(requests.map { ($0.id, $0.stage) }, uniquingKeysWith: { a, _ in a })
+        let before = Dictionary(requests.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         requests = list
         let open = Set(list.map(\.id))
         setAside.formIntersection(open)
-        for request in list where request.needsThem && before[request.id] != request.stage {
-            setAside.remove(request.id)
+        for request in list where request.needsThem {
+            let was = before[request.id]
+            if was?.stage != request.stage || was?.refusedCodes != request.refusedCodes {
+                setAside.remove(request.id)
+            }
         }
         if let answering, !open.contains(answering) { self.answering = nil }
     }
@@ -71,8 +74,8 @@ final class SignInStore {
     // MARK: to the Mac
 
     /// "deny", "self" or "allow" while it asks ("always" sets the login to
-    /// Always), "code" with the code the site asks for, "done" or "cancel" while
-    /// signing in. Approving a Face ID login asks for Face ID first.
+    /// Always), "code" with the code the site asks for, "cancel" while the Mac types the
+    /// login in, "done" or "cancel" while signing in. Approving a Face ID login asks for Face ID first.
     func answer(_ request: SignInRequest, decision: String, always: Bool = false, code: String? = nil) {
         error = nil
         guard decision == "allow", request.login?.faceID == true else {

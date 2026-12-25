@@ -20,6 +20,7 @@ struct GitCommitSheet: View {
     // The commit landed while the sheet was up, so the alert it shows (a push that
     // failed after it) closes the sheet once read.
     @State private var committed = false
+    @State private var preview: FilePreviewTarget?
 
     private var snapshot: GitSnapshot? { model.git.snapshots[project] }
     private var files: [GitFile] { snapshot?.files ?? [] }
@@ -30,9 +31,7 @@ struct GitCommitSheet: View {
     private var scanning: Bool { model.gitExtras.scanning.contains(project) }
     private var findings: [SecretFinding] { model.gitExtras.findings[project] ?? [] }
     private var hook: CommitHookFailure? { model.git.hookFailures[project] }
-    private var fixTabs: [LaunchpadTab]? {
-        model.fixTabs(project, actions: model.projects.first { $0.name == project }?.actions ?? [])
-    }
+    private var fixTabs: [LaunchpadTab]? { model.fixTabs(project) }
     private var trimmedMessage: String { draft.message.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canCommit: Bool {
         !selectedPaths.isEmpty && !trimmedMessage.isEmpty && !committing && !pushing && !scanning
@@ -61,7 +60,9 @@ struct GitCommitSheet: View {
                                       onDismiss: { model.git.dismissHookFailure(project) })
                 }
                 if !findings.isEmpty {
-                    SecretFindingsSection(findings: findings) { path in
+                    SecretFindingsSection(findings: findings) {
+                        preview = FilePreviewTarget(project: project, paths: [$0.path], line: $0.line)
+                    } onLeaveOut: { path in
                         draft.include(path, false)
                         model.gitExtras.leaveOut(project, path: path)
                     } onIgnore: { finding in
@@ -91,7 +92,8 @@ struct GitCommitSheet: View {
                         generating: generating,
                         drafted: draft.drafted != nil && draft.message == draft.drafted,
                         canGenerate: !selectedPaths.isEmpty,
-                        note: model.git.genRetried[project]?.text
+                        note: model.git.genRetried[project]?.text,
+                        putBack: draft.replaced == nil ? nil : { draft.putBack() }
                     ) {
                         writeMessage()
                     }
@@ -153,14 +155,14 @@ struct GitCommitSheet: View {
                 isPresented: Binding(get: { model.git.opError[project] != nil },
                                      set: { if !$0 { model.git.opError[project] = nil } })
             ) {
-                Button("OK", role: .cancel) {
-                    model.git.opError[project] = nil
+                GitOpErrorButtons(git: model.git, project: project) {
                     if committed { dismiss() }
                 }
             } message: {
                 Text(model.git.opError[project]?.message ?? "")
             }
         }
+        .sheet(item: $preview) { FilePreviewSheet(target: $0).environment(model) }
         .actionRunGauntlet($gauntlet) { action, values in
             if let fixing { run(fixing.option, action, values, fixing.prompt) }
         }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOG_LESSONS, type CatalogLesson } from "../../lessonCatalog";
 import { LESSON_TOPICS } from "../../lessonTopics";
 import { queryTokens } from "../../palette/match";
-import { isNewLesson, lessonGroups, lessonMatches, lessonsSummary } from "./lessonsModel";
+import { isNewLesson, lessonGroups, lessonMatches, lessonsSummary, matchesInOtherTopics } from "./lessonsModel";
 
 const matches = (l: CatalogLesson, query: string) => lessonMatches(l, queryTokens(query));
 
@@ -57,6 +57,25 @@ describe("lessonGroups", () => {
     expect(searched.length).toBeGreaterThan(0);
     for (const group of searched) for (const l of group.lessons) expect(matches(l, "codex statusline")).toBe(true);
     expect(lessonGroups(CATALOG_LESSONS, "all", "zzzz")).toEqual([]);
+  });
+});
+
+describe("matchesInOtherTopics", () => {
+  const list = [
+    lesson({ id: "a", topic: "devices", name: "Limits on a server" }),
+    lesson({ id: "b", topic: "accounts", name: "Two limits at once" }),
+    lesson({ id: "c", topic: "accounts", name: "Limits, said plainly" }),
+  ];
+
+  it("counts what every word finds outside the picked topic", () => {
+    expect(matchesInOtherTopics(list, "devices", "limits")).toBe(2);
+    expect(matchesInOtherTopics(list, "devices", " limits  ONCE ")).toBe(1);
+    expect(matchesInOtherTopics(list, "accounts", "limits")).toBe(1);
+    expect(matchesInOtherTopics(list, "accounts", "zzzz")).toBe(0);
+  });
+
+  it("has no other topics to count with All picked", () => {
+    expect(matchesInOtherTopics(list, "all", "limits")).toBe(0);
   });
 });
 

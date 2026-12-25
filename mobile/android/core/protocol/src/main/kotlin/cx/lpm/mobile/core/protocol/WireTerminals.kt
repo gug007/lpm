@@ -198,6 +198,21 @@ sealed interface WireTerminals {
         put("id", id)
     }
 
+    /**
+     * Carry a stopped Claude tab on with its `limitStop.switchTo`; only when `features`
+     * has "limitWays".
+     */
+    fun continueWithModel(project: String, id: String): String = frame("continueWithModel") {
+        put("project", project)
+        put("id", id)
+    }
+
+    /** Carry it on once its limit resets; only when `features` has "limitWays". */
+    fun continueAtReset(project: String, id: String): String = frame("continueAtReset") {
+        put("project", project)
+        put("id", id)
+    }
+
     fun reorderTerminals(project: String, order: List<String>): String = frame("reorderTerminals") {
         put("project", project)
         putStrings("order", order)

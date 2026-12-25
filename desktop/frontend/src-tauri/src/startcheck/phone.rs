@@ -13,6 +13,7 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, verb: &str, v: &Value) 
         text.unwrap_or_default().to_string()
     };
     let (project, profile, id) = (field("project"), field("profile"), field("id"));
+    let service = field("service");
     let (app, out, verb) = (app.clone(), out.clone(), verb.to_string());
     std::thread::spawn(move || {
         let mut reply = json!({ "t": verb, "project": project, "profile": profile });
@@ -29,7 +30,12 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, verb: &str, v: &Value) 
                 }
             }
         }
-        reply["items"] = json!(super::ports::check(&app, &project, &profile));
+        reply["items"] = if service.is_empty() {
+            json!(super::ports::check(&app, &project, &profile))
+        } else {
+            reply["service"] = json!(service);
+            json!(super::ports::check_service(&app, &project, &service))
+        };
         let _ = out.try_send(reply.to_string());
     });
 }

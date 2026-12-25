@@ -8,7 +8,13 @@ const mocks = vi.hoisted(() => ({
   settingsGet: vi.fn(),
   settingsSet: vi.fn(),
   peerInvoke: vi.fn(),
-  app: { settingsTab: "general", projects: [], setSettingsTab: () => {}, setUsageOpen: () => {} },
+  app: {
+    settingsTab: "general",
+    settingsSearch: { query: "", opened: null },
+    projects: [],
+    setSettingsTab: () => {},
+    setUsageOpen: () => {},
+  },
 }));
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}), BrowserOpenURL: vi.fn() }));
@@ -144,6 +150,26 @@ describe("PeerSettings", () => {
     const bigger = document.querySelector('[aria-label="Increase terminal font size"]') as HTMLButtonElement;
     await act(async () => bigger.click());
     expect(mocks.settingsSet).toHaveBeenCalledWith("aabbccdd", { terminalFontSize: 15 });
+  });
+
+  it("names the machine in its rows, never this one", async () => {
+    mocks.settingsGet.mockResolvedValue({});
+    mocks.peerInvoke.mockImplementation(async (_slug: string, cmd: string) =>
+      cmd === "keep_awake_state"
+        ? { supported: true, screenSupported: true, mode: "agents", active: false, agents: 0, endsIn: null, tailMinutes: 5, screen: false, battery: false, floor: 20, power: "idle" }
+        : [],
+    );
+    const pages = {
+      general: ["System follows Studio's light or dark mode", "work holds Studio after", "while Studio stays awake", "only while Studio is plugged in"],
+      terminal: ["font installed on Studio", "the app Studio normally uses"],
+      generate: ["Each key stays on Studio."],
+    };
+    for (const [tab, texts] of Object.entries(pages)) {
+      mocks.app.settingsTab = tab;
+      await render();
+      for (const text of texts) expect(document.body.textContent).toContain(text);
+      expect(document.body.textContent).not.toMatch(/this (mac|computer)\b/i);
+    }
   });
 
   it("leaves how a screen looks off a machine nobody sits at", async () => {

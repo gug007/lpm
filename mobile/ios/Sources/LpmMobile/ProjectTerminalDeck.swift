@@ -60,6 +60,7 @@ struct ProjectTerminalDeck: View {
                 if let read = model.agentDialogs.read(terminal: terminal, key: row.id), let dialog = read.dialog,
                    dialog.mcpForm == nil {
                     AgentAskCard(read: read, dialog: dialog, agent: providerMeta(row.provider).short) { open(row) }
+                        .environment(\.askRoom, AskCardLayout.listRoom)
                         .padding(.horizontal, 10)
                         .padding(.bottom, 10)
                 }

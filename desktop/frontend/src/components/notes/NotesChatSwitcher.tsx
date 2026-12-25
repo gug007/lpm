@@ -6,6 +6,7 @@ import { useAnchoredPanel } from "../../hooks/useAnchoredPanel";
 import { useDismissOnEscape } from "../../hooks/useDismissOnEscape";
 import { useOverlay } from "../../store/overlay";
 import { BTN_SECONDARY } from "../ui/buttons";
+import { NoteDraftMark } from "./NoteDraftMark";
 
 const PANEL_WIDTH = 240;
 const ROW =
@@ -14,6 +15,8 @@ const ROW =
 interface NotesChatSwitcherProps {
   chats: notes.Chat[];
   activeId: string | null;
+  // Chats with a note started and not sent.
+  drafts: readonly string[];
   onSelect: (id: string) => void;
   onCreate: () => void;
   onShowList: () => void;
@@ -21,7 +24,7 @@ interface NotesChatSwitcherProps {
 
 // The chat the notes belong to, in the page header: switch to another, start
 // one, or open the chat list beside the notes.
-export function NotesChatSwitcher({ chats, activeId, onSelect, onCreate, onShowList }: NotesChatSwitcherProps) {
+export function NotesChatSwitcher({ chats, activeId, drafts, onSelect, onCreate, onShowList }: NotesChatSwitcherProps) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLButtonElement, HTMLDivElement>({
@@ -78,6 +81,7 @@ export function NotesChatSwitcher({ chats, activeId, onSelect, onCreate, onShowL
                 >
                   {c.pinned && <Pin size={12} aria-label="Pinned" className="shrink-0 text-[var(--text-muted)]" />}
                   <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                  {c.id !== activeId && drafts.includes(c.id) && <NoteDraftMark />}
                   {c.id === activeId && <Check size={14} strokeWidth={2} className="shrink-0 text-[var(--text-primary)]" />}
                 </button>
               ))}

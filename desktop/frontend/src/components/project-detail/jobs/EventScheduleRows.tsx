@@ -2,15 +2,18 @@ import { SegmentedControl } from "../../ui/SegmentedControl";
 import { RowSelect } from "./RowSelect";
 import { NamePicker } from "./NamePicker";
 import { IssueEventRows } from "./IssueEventRows";
-import { Card, Row, TIME_INPUT_CLASS } from "./JobFormRows";
+import { MailEventRows } from "./MailEventRows";
+import { useJobMailAccounts } from "./useJobMailAccounts";
+import { THIS_COMPUTER, type JobComputer } from "./useJobComputer";
+import { Card, Row } from "./JobFormRows";
 import { branchesOf } from "./eventChoices";
 import { useAppStore } from "../../../store/app";
 import { peerSlugOf, stripMarker } from "../../../peer/markers";
 import type { JobDraft } from "../../../jobsFormat";
 import {
-  EVENT_NOTES,
   EVENT_OPTIONS,
   eventLimitOptions,
+  eventNote,
   isIssueEvent,
   splitNames,
   type JobEventKind,
@@ -35,23 +38,18 @@ const NAMES: Partial<Record<JobEventKind, Names>> = {
   agentFinished: { label: "In", field: "eventFrom", any: "This project", noun: "project" },
 };
 
-const MAIL: { label: string; field: "eventSearch" | "eventAccount"; placeholder: string }[] = [
-  { label: "Matching", field: "eventSearch", placeholder: "Any email" },
-  { label: "Account", field: "eventAccount", placeholder: "Any account" },
-];
-
-const TEXT_CLASS = `${TIME_INPUT_CLASS} min-w-0 flex-1 placeholder:text-[var(--text-muted)]`;
-
 // What starts a job instead of the clock, the names it listens to (picked from
 // the project's branches, services and labels, or typed), an email's search
 // and account, and how often one may start it. `project` is the one project
-// the job runs in, `host` the paired computer it lives on.
+// the job runs in, `host` the paired computer it lives on, `computer` the one
+// that runs it.
 export function EventScheduleRows({
   draft,
   patch,
   problem,
   project,
   host,
+  computer = THIS_COMPUTER,
   canDuplicate,
 }: {
   draft: JobDraft;
@@ -59,12 +57,14 @@ export function EventScheduleRows({
   problem: string | null;
   project?: string;
   host?: string;
+  computer?: JobComputer;
   canDuplicate: boolean;
 }) {
   const projects = useAppStore((s) => s.projects);
   const info = project ? projects.find((p) => p.name === project) : undefined;
   const root = info?.root ?? "";
   const names = NAMES[draft.eventOn];
+  const noMail = useJobMailAccounts(computer)?.length === 0;
 
   // The names the job's own computer knows them by.
   const load = (field: NamesField): (() => Promise<string[]>) | undefined => {
@@ -110,21 +110,7 @@ export function EventScheduleRows({
             />
           </Row>
         )}
-        {draft.eventOn === "mailReceived" &&
-          MAIL.map((filter) => (
-            <Row key={filter.field} label={filter.label}>
-              <input
-                aria-label={filter.label}
-                value={draft[filter.field]}
-                placeholder={filter.placeholder}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                onChange={(e) => patch({ [filter.field]: e.target.value } as Partial<JobDraft>)}
-                className={TEXT_CLASS}
-              />
-            </Row>
-          ))}
+        {draft.eventOn === "mailReceived" && <MailEventRows draft={draft} patch={patch} computer={computer} />}
         {isIssueEvent(draft.eventOn) && (
           <IssueEventRows
             draft={draft}
@@ -145,7 +131,7 @@ export function EventScheduleRows({
           />
         </Row>
       </Card>
-      <p className="mt-2 px-1 text-[12px] leading-snug text-[var(--text-muted)]">{EVENT_NOTES[draft.eventOn]}</p>
+      <p className="mt-2 px-1 text-[12px] leading-snug text-[var(--text-muted)]">{eventNote(draft.eventOn, noMail)}</p>
       {problem && (
         <p className="mt-1 px-1 text-[12px] leading-snug text-[var(--accent-amber-text)]">{problem}</p>
       )}

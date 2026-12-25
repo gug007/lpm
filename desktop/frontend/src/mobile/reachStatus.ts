@@ -9,6 +9,8 @@ export interface ReachInput {
   /** Whether that address goes into pairing codes. */
   tailscale: boolean;
   builtInRunning: boolean;
+  /** Nothing says yet whether the built-in one runs. */
+  builtInUnknown?: boolean;
   /** A paired device has come in over Tailscale before. */
   deviceUsedTailscale: boolean;
 }
@@ -31,6 +33,7 @@ export function isTailscaleAddress(host: string): boolean {
 export function reachHeadline(r: ReachInput, thisMachine: string): { tone: RemoteTone; label: string } {
   if (!r.enabled) return { tone: "off", label: "Off · paired phones can't connect" };
   if (r.running) {
+    if (!canReachAway(r) && r.builtInUnknown) return { tone: "live", label: "On" };
     if (!canReachAway(r)) return { tone: "starting", label: "On · works on this network only" };
     return r.deviceUsedTailscale
       ? { tone: "live", label: `On · your devices reach ${thisMachine} from anywhere` }
@@ -49,10 +52,10 @@ export interface OpenFromPhone {
 }
 
 /** What the keep-awake row says under its switch. */
-export function keepAwakeText(status: KeepAwakeStatus, thisMachine: string): string {
+export function keepAwakeText(status: KeepAwakeStatus, thisMachine: string, thisComputer = "this computer"): string {
   switch (status) {
     case "unsupported":
-      return "Not available on this computer.";
+      return `Not available on ${thisComputer}.`;
     case "paused":
       return "Starts when remote control or Allow control is on.";
     case "failed":

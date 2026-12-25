@@ -42,6 +42,56 @@ class AddProjectDraftTest {
     }
 
     @Test
+    fun `an SSH project is named after its folder`() {
+        val ssh = AddProjectDraft(host = "staging", user = "deploy")
+        for (dir in listOf("~/apps/web", "/srv/web/", " ~/web ", "/srv/.web", "web")) {
+            val idea = ssh.copy(remoteDir = dir).sshName
+            assertEquals(dir, "web", idea.name)
+            assertEquals(SshProjectName.Hint.FromFolder, idea.hint)
+        }
+        for (dir in listOf("", "~", "~/", "/")) {
+            assertEquals(
+                dir,
+                SshProjectName("deploy-staging", null),
+                ssh.copy(remoteDir = dir).sshName
+            )
+        }
+    }
+
+    @Test
+    fun `a taken name gets the next free one and says so`() {
+        val ssh = AddProjectDraft(
+            host = "staging",
+            user = "deploy",
+            remoteDir = "~/web",
+            takenNames = setOf("web", "web-2", "deploy-staging")
+        )
+        assertEquals(SshProjectName("web-3", SshProjectName.Hint.Taken("web")), ssh.sshName)
+        assertEquals("deploy-staging-2", ssh.copy(remoteDir = "").sshName.name)
+    }
+
+    @Test
+    fun `an emptied SSH name goes back to the one offered`() {
+        val emptied = AddProjectDraft(
+            host = "staging",
+            user = "deploy",
+            remoteDir = "~/web",
+            name = " ",
+            nameEdited = true
+        )
+        assertEquals("web", emptied.leavingName(AddProjectMode.Ssh).name)
+        assertEquals("mine", emptied.copy(name = "mine").leavingName(AddProjectMode.Ssh).name)
+        assertEquals(" ", emptied.leavingName(AddProjectMode.Local).name)
+    }
+
+    @Test
+    fun `a refused name is told from any other answer`() {
+        assertEquals(NameProblem.Exists, NameProblem.of("project \"web\" already exists"))
+        assertEquals(NameProblem.Invalid, NameProblem.of("invalid project name \"-\""))
+        assertEquals(null, NameProblem.of("The Mac didn't respond. Try again."))
+    }
+
+    @Test
     fun `a typed name stops following the form`() {
         val typed = AddProjectDraft(name = "mine", nameEdited = true, localRoot = "/x/y")
         assertEquals("mine", typed.rederived(AddProjectMode.Local).name)

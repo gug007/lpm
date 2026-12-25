@@ -34,7 +34,7 @@ import { useRecentChats } from "../hooks/terminals/useRecentChats";
 import { notePromptSent } from "../conversation/pending";
 import { PaneLayout } from "./PaneLayout";
 import { TerminalTabDnd } from "./TerminalTabDnd";
-import { BulkDuplicateDialog, type DuplicatePromptSeed } from "./BulkDuplicateDialog";
+import { BulkDuplicateDialog, type DuplicatePromptSeed, type RunPromptHere } from "./BulkDuplicateDialog";
 import type { ServiceTabInfo, StatusKind } from "./PaneView";
 import { readyStateKey, readyStateOf, type ServiceReadyState } from "../serviceReadyState";
 import { restartStateKey, restartStateOf, type ServiceRestartState } from "../serviceRestart";
@@ -80,6 +80,7 @@ import { useTTSHotkeys } from "../hooks/useTTSHotkeys";
 import { joinAbs } from "../path";
 import { isAICLI, type ActionInfo } from "../types";
 import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
+import { useBrowserTabNames } from "../hooks/terminals/useBrowserTabNames";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
 import { useServiceTabFallback } from "../hooks/terminals/useServiceTabFallback";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
@@ -276,6 +277,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
 
   const {
     tree,
+    treeRef,
+    applyTree,
     restoreSettled,
     focusedPaneId,
     createTerminal,
@@ -483,6 +486,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       })),
     [stableServices, outputs, projectName, projectRoot, servicePorts, serviceExits, serviceReady, serviceRestarts, sessionsReachable],
   );
+
+  useBrowserTabNames({ projectName, services: serviceTabInfos, treeRef, applyTree });
 
   // Session keys for all service Panes owned by this TerminalView.
   // Tracked in a ref so cleanup effects can dispose xterm instances
@@ -1194,12 +1199,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const [duplicateSeed, setDuplicateSeed] = useState<DuplicatePromptSeed | null>(null);
   // Runs the seeded prompt in the originating terminal (copy #1) — set on
   // trigger, fired on confirm, dropped on cancel so nothing runs if dismissed.
-  const duplicateRunHere = useRef<(() => Promise<void>) | null>(null);
+  const duplicateRunHere = useRef<RunPromptHere | null>(null);
   // Bumped on every trigger so the (non-blocking) dialog remounts and re-seeds
   // even when it's already open — e.g. run-in-duplicates fired from a second
   // pane's composer while the first one's dialog is still up.
   const [duplicateNonce, setDuplicateNonce] = useState(0);
-  const runInDuplicates = useCallback((seed: DuplicatePromptSeed, runHere: () => Promise<void>) => {
+  const runInDuplicates = useCallback((seed: DuplicatePromptSeed, runHere: RunPromptHere) => {
     setDuplicateSeed(seed);
     duplicateRunHere.current = runHere;
     setDuplicateNonce((n) => n + 1);
@@ -1519,7 +1524,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             const runHere = duplicateRunHere.current;
             duplicateRunHere.current = null;
             setDuplicateSeed(null);
-            if (runHere) await runHere();
+            if (runHere && opts.prompt) await runHere(opts.prompt);
             // In a mirror window, copy #1 runs in the shared PTY here, but the
             // copies themselves must be created in the main window's store —
             // that's where they mount and auto-run their seeded tasks. Forward

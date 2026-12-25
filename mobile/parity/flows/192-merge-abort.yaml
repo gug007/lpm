@@ -32,5 +32,5 @@ tags: [demo, git]
 - takeScreenshot: 1-confirm
 - tapOn: "Abort Merge"
 - extendedWaitUntil:
-    visible: "No changes"
+    visible: "No uncommitted changes"
     timeout: 8000

@@ -20,6 +20,8 @@ data class KeptPrompt(
     val text: String,
     /** The to-do it is, if any, which runs once it goes in. */
     val todo: String? = null,
+    /** The saved draft it was opened from, if any, which leaves Drafts once it goes in. */
+    val draft: String? = null,
     val queuedAt: Long,
     /** Why it stopped waiting: it goes again only when asked to. */
     val failure: String? = null

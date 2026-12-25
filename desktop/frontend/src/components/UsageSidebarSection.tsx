@@ -82,7 +82,7 @@ export function UsageSidebarSection({ tokensToday }: { tokensToday: number }) {
       </OptionRow>
       <OptionRow
         title="Which window"
-        description="Each line's numbers and its upper bar follow this window; the other one is the thin bar under it."
+        description="Each line's numbers and its upper bar follow this window; the other one is the thin bar under it. A limit that is used up takes the line until it resets."
         disabled={!enabled}
       >
         <SegmentedControl

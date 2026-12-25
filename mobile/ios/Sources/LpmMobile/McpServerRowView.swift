@@ -60,7 +60,7 @@ struct McpServerRowView: View {
     }
 
     private var badges: some View {
-        HStack(spacing: 4) {
+        FlowLayout(spacing: 4) {
             ForEach(row.agents, id: \.agent) { a in
                 HStack(spacing: 3) {
                     if a.everywhere {

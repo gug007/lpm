@@ -78,6 +78,17 @@ impl Signin {
         self.tab.as_mut()
     }
 
+    /// Closes the page from another thread, whatever this one is waiting on in it.
+    pub fn closer(&self) -> Option<super::Closer> {
+        let Some(apart) = &self.apart else {
+            return self.tab.closer();
+        };
+        let reach = apart.browser.reach().ok()?;
+        Some(Box::new(move || {
+            let _ = reach.call("Browser.close", json!({}), ANSWER_WAIT);
+        }))
+    }
+
     /// lpm signed in: give the sign-in to the agent browser. The tab that comes
     /// back is there, on the page the sign-in ended on, to see that it took.
     pub fn finish(self) -> Result<Option<Box<dyn Tab>>, String> {

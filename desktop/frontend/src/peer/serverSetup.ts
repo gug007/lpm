@@ -1,4 +1,5 @@
 import { formatBytes } from "../syncApi";
+import { formatSshTarget, type SshTarget } from "./sshTarget";
 
 // Setting up a server over SSH (peersshsetup.rs): the steps it reports, the
 // questions it can stop on, and what the sheet shows for each.
@@ -33,9 +34,36 @@ export interface SetupAnswers {
   trustHost?: boolean;
 }
 
+// Why a setup ended without a host. `output` is what the server's own commands
+// printed last. `unsupported` is a server no second try gets lpm onto, with the
+// `key` that signed in to it.
+export interface SetupFailure {
+  words: string;
+  output?: string;
+  unsupported?: boolean;
+  key?: string;
+  target?: SshTarget;
+}
+
 export interface SetupOutcome {
   paired?: { slug?: string };
   needs?: SetupNeed;
+  stopped?: SetupFailure;
+}
+
+// The server to open one folder on, when lpm itself can't go there. Nothing
+// once another server is typed: this is about the one that was tried.
+export function folderInstead(failure: SetupFailure | null, typed: SshTarget | null): SshTarget | null {
+  if (!failure?.unsupported || !failure.target || !typed) return null;
+  if (formatSshTarget(typed) !== formatSshTarget(failure.target)) return null;
+  return { ...typed, key: failure.key || typed.key };
+}
+
+// An error without words of its own is a command's output when it has lines.
+export function failureOf(error: string, host: string): SetupFailure {
+  const text = error.trim();
+  if (!text.includes("\n")) return { words: text };
+  return { words: `Setting up ${host} stopped. The last lines:`, output: text };
 }
 
 export function initialSteps(): StepView[] {

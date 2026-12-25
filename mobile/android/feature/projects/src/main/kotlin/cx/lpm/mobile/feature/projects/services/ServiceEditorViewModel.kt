@@ -10,7 +10,9 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.Service
+import cx.lpm.mobile.core.model.ServiceRemoval
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.removalOf
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -45,6 +47,8 @@ data class ServiceEditorUiState(
     val saving: Boolean = false,
     val mutationError: String? = null,
     val bodyError: String? = null,
+    /** What deleting it does. */
+    val removal: ServiceRemoval = ServiceRemoval(""),
     /** The Mac wrote it: the sheet goes. */
     val done: Boolean = false
 ) {
@@ -95,6 +99,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             bodyError = c.serviceBodyError,
+            removal = editingKey?.let { removal(p?.project(project), it) } ?: ServiceRemoval(""),
             done = pendingToken?.let { c.mutationDoneToken > it } == true
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServiceEditorUiState())
@@ -131,6 +136,11 @@ class ServiceEditorViewModel @AssistedInject constructor(
      * depend on it.
      */
     private fun savedOver(p: Project?): String? = editingKey ?: p?.placeholderService?.name
+
+    private fun removal(p: Project?, service: String): ServiceRemoval = p?.removalOf(
+        service,
+        macStops = session?.store<ProjectsStore>()?.stopsDeletedServices == true
+    ) ?: ServiceRemoval(service)
 
     private fun allServices(): List<Service> =
         session?.store<ProjectsStore>()?.state?.value?.project(project)?.allServices.orEmpty()

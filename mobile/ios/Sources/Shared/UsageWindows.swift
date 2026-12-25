@@ -118,6 +118,13 @@ func durationShort(_ ms: Double) -> String {
     return remHours != 0 ? "\(days)d \(remHours)h" : "\(days)d"
 }
 
+/// How long a window keeps its account waiting, as its reset (unix SECONDS): 0
+/// while it has room, without end when nobody said when it resets.
+func blockedUntil(_ win: LimitWindow?) -> Double {
+    guard let win, win.usedPercent >= 100 else { return 0 }
+    return win.resetsAt > 0 ? Double(win.resetsAt) : .infinity
+}
+
 struct PickedWindow {
     let win: LimitWindow?
     let label: String
@@ -128,8 +135,10 @@ struct PickedWindow {
 /// A tool's or account's use as of `now`, as a usage row reads it: the weekly
 /// window — the one that actually runs out on people, and the desktop sidebar's
 /// default — falling back to the 5-hour one, with the other one for the row's
-/// lower lane. A window past its reset describes one that no longer exists and
-/// is left out. A plan without a 5-hour window has the weekly one alone.
+/// lower lane. A 5-hour limit that is used up takes the row until it resets, unless
+/// the weekly one is too and keeps the account waiting longer. A window past its
+/// reset describes one that no longer exists and is left out. A plan without a
+/// 5-hour window has the weekly one alone.
 struct UsageReading {
     let main: PickedWindow
     let other: PickedWindow?
@@ -141,13 +150,19 @@ struct UsageReading {
                                 windowMs: fiveHourMs)
         if noFiveHour {
             (main, other) = (week, nil)
+        } else if week.win == nil || blockedUntil(five.win) > blockedUntil(week.win) {
+            (main, other) = (five, week)
         } else {
-            (main, other) = week.win != nil ? (week, five) : (five, week)
+            (main, other) = (week, five)
         }
         self.now = now
     }
 
     var hasWindow: Bool { main.win != nil }
+
+    /// The window is used up: nothing goes through until it resets, however old the
+    /// reading is.
+    var reached: Bool { blockedUntil(main.win) > 0 }
 
     /// The window's use as the tool reported it, 0 when it sent no figure; nil
     /// without a window.
@@ -169,7 +184,8 @@ struct UsageReading {
     var percentText: String { used.map { "\(Int($0.rounded()))%" } ?? "" }
 }
 
-private func liveWindow(_ win: LimitWindow?, now: Double) -> LimitWindow? {
+/// The window unless it is past its reset, and so describes one that is gone.
+func liveWindow(_ win: LimitWindow?, now: Double) -> LimitWindow? {
     guard let win else { return nil }
     return win.resetsAt > 0 && Double(win.resetsAt) * 1000 <= now ? nil : win
 }

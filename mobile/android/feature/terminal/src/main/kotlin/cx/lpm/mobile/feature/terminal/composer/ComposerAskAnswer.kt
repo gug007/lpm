@@ -76,7 +76,7 @@ internal class ComposerAskAnswer(
     /** The answer went in: it leaves the message box. */
     private val settle: (SentDraft) -> Unit,
     /** The answer went in: it's remembered as a sent prompt is. */
-    private val onSent: (String) -> Unit
+    private val onSent: (text: String, draft: String?) -> Unit
 ) {
     private val answers = session?.store<AskAnswerStore>()
     private val dialogs = session?.store<AgentDialogStore>()
@@ -245,7 +245,7 @@ internal class ComposerAskAnswer(
                     WriteOutcome.Taken -> {
                         answers?.clear(termId)
                         settle(sent)
-                        onSent(body)
+                        onSent(body, tab.draft)
                     }
 
                     is WriteOutcome.Refused -> changed()

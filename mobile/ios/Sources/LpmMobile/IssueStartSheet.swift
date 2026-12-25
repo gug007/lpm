@@ -12,6 +12,7 @@ struct IssueStartSheet: View {
     @State private var pick = NewTabPick.load()
     @State private var place = IssueStartPlace.worktree
     @State private var closesIssue = true
+    @State private var from: GitBranch?
     @State private var prompt = ""
     @State private var reading = true
     @State private var readError: String?
@@ -22,6 +23,13 @@ struct IssueStartSheet: View {
     private var agent: AgentOption? { agents?.first { $0.id == pick.agent } }
     private var chosenModel: AgentModelOption? { agent?.models.first { $0.value == pick.model } }
     private var task: String { prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Nil until the Mac lists the project's branches.
+    private var start: WorktreeStart? {
+        guard let git = model.git.snapshots[project.name],
+              let branches = model.git.branches[project.name] else { return nil }
+        return WorktreeStart(git, branches: branches)
+    }
+    private var picksStart: Bool { place == .worktree && model.gitExtras.canPickStart }
     private var canStart: Bool {
         agent != nil && !task.isEmpty && !reading && !starting && model.link.isReady
     }
@@ -59,15 +67,21 @@ struct IssueStartSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
-            .task {
-                fitPick()
-                model.agentLaunch.loadOptions()
-                await readIssue()
-            }
             .onChange(of: agents) { _, _ in fitPick() }
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(starting)
+        // On the stack, not its first page: coming back from Start from would run it again
+        // and put the issue's text over the edited prompt.
+        .task {
+            fitPick()
+            model.agentLaunch.loadOptions()
+            if model.gitExtras.canPickStart {
+                model.git.load(project.name)
+                model.git.loadBranches(project.name)
+            }
+            await readIssue()
+        }
     }
 
     @ViewBuilder private var agentSection: some View {
@@ -117,6 +131,7 @@ struct IssueStartSheet: View {
             }
             .pickerStyle(.menu)
             if place == .worktree {
+                if picksStart { startRow }
                 if !issue.branch.isEmpty {
                     LabeledContent("Branch") {
                         Text(issue.branch)
@@ -127,7 +142,23 @@ struct IssueStartSheet: View {
                 }
                 Toggle("Close #\(issue.number) when the PR merges", isOn: $closesIssue)
             }
+        } footer: {
+            if picksStart, let start { Text(start.note(from: from)) }
         }
+    }
+
+    private var startRow: some View {
+        NavigationLink {
+            if let start { StartFromList(start: start, from: $from) }
+        } label: {
+            LabeledContent("Start from") {
+                Text(from?.id ?? start?.branch ?? "…")
+                    .font(.subheadline.monospaced())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .disabled(start?.choices.isEmpty ?? true)
     }
 
     private var promptSection: some View {
@@ -148,7 +179,7 @@ struct IssueStartSheet: View {
     }
 
     private var startButton: some View {
-        Button(action: start) {
+        Button(action: startAgent) {
             Group {
                 if starting {
                     HStack(spacing: 8) {
@@ -187,12 +218,12 @@ struct IssueStartSheet: View {
         reading = false
     }
 
-    private func start() {
+    private func startAgent() {
         pick.save()
         let request = IssueStartRequest(
             project: project.name, issue: issue,
             launch: AgentLaunch(agent: pick.agent, model: pick.model, effort: pick.effort, prompt: task),
-            place: place, closesIssue: closesIssue)
+            place: place, closesIssue: closesIssue, from: picksStart ? from : nil)
         starting = true
         startError = nil
         Haptics.tap()

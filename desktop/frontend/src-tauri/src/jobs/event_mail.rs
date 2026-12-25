@@ -5,6 +5,13 @@ use super::event_happening::{Happening, Mail};
 use super::event_runs::{deliver, is_wanted};
 use super::events::{EventKind, EventSpec};
 
+/// Whether an automation's `account` ("" for any) is the one called this.
+pub(super) fn names_account(account: &str, name: &str, address: &str) -> bool {
+    account.is_empty()
+        || account.eq_ignore_ascii_case(name)
+        || account.eq_ignore_ascii_case(address)
+}
+
 /// The searches jobs here want, by the account each names ("" for any).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct MailWanted {
@@ -27,10 +34,7 @@ impl MailWanted {
     pub(crate) fn searches_for(&self, name: &str, address: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for (account, search) in &self.wants {
-            let named = account.is_empty()
-                || account.eq_ignore_ascii_case(name)
-                || account.eq_ignore_ascii_case(address);
-            if named && !out.contains(search) {
+            if names_account(account, name, address) && !out.contains(search) {
                 out.push(search.clone());
             }
         }

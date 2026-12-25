@@ -193,7 +193,7 @@ describe("an agent session", () => {
     vi.advanceTimersByTime(700);
     a.session.input("\x03");
     expect(a.output()).toContain("Interrupted · What should Claude do instead?");
-    expect(a.last()).toEqual({ value: "Done", turnStart: NOW, endedAt: NOW + 700 });
+    expect(a.last()).toBeNull();
     vi.advanceTimersByTime(10_000);
     expect(a.output()).not.toContain("Fresh project");
     expect(a.exit).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe("an agent session", () => {
     a.session.input("explain it again\r");
     expect(a.last()?.value).toBe("Running");
     a.session.input("\x1b");
-    expect(a.last()?.value).toBe("Done");
+    expect(a.last()).toBeNull();
   });
 
   it("empties the prompt on two quick Escs, as Claude Code does", () => {

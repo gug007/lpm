@@ -43,6 +43,14 @@ import cx.lpm.mobile.feature.terminal.R
 
 internal const val FOLDED_OUTPUT_LINES = 24
 
+/** How many lines of [part] its view leaves out until they're asked for. */
+internal fun foldedAway(part: ConversationPart): Int =
+    if (part.style == ConversationPart.Style.Markdown) {
+        0
+    } else {
+        (part.text.count { it == '\n' } + 1 - FOLDED_OUTPUT_LINES).coerceAtLeast(0)
+    }
+
 /**
  * What a tool call was given or returned, under its line: words, code or output, or a
  * diff, under the [file] it's of when that's an edit's, with [onOpenPath] the way to it.

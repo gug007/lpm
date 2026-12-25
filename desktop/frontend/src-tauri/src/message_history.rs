@@ -7,15 +7,20 @@
 // behind a Mutex, opened lazily on first use (mirrors notes_store).
 use crate::rt::AppHandle;
 use rusqlite::types::Value as SqlValue;
-use rusqlite::{params, params_from_iter, Connection, OptionalExtension};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::State;
 
 use crate::config;
+use crate::message_history_drafts::{self, SavedDraft};
 use crate::message_history_original::{original_of, scope_clause};
+use crate::message_history_undo::{self, KeptMessage};
 
 const MAX_PAGE: i64 = 500;
+
+// A row's columns, in the order read_row takes them.
+pub(crate) const COLUMNS: &str = "seq, id, text, project_name, terminal_id, terminal_label, at, favorite, folder_id, is_draft, images";
 
 #[derive(Default)]
 pub struct MessageHistoryState {
@@ -23,7 +28,10 @@ pub struct MessageHistoryState {
 }
 
 impl MessageHistoryState {
-    fn with_conn<T>(&self, f: impl FnOnce(&Connection) -> Result<T, String>) -> Result<T, String> {
+    pub(crate) fn with_conn<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T, String>,
+    ) -> Result<T, String> {
         let mut guard = self.conn.lock().unwrap();
         if guard.is_none() {
             *guard = Some(open()?);
@@ -35,6 +43,11 @@ impl MessageHistoryState {
 fn open() -> Result<Connection, String> {
     config::ensure_dirs()?;
     let conn = Connection::open(config::message_history_path()).map_err(|e| e.to_string())?;
+    prepare(&conn)?;
+    Ok(conn)
+}
+
+pub(crate) fn prepare(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS message_history (
@@ -77,11 +90,11 @@ fn open() -> Result<Connection, String> {
     let _ = conn.execute_batch("DROP INDEX IF EXISTS idx_mh_terminal;");
     conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_mh_folder ON message_history(folder_id);")
         .map_err(|e| e.to_string())?;
-    let _ = crate::message_history_original::migrate(&conn);
-    Ok(conn)
+    let _ = crate::message_history_original::migrate(conn);
+    Ok(())
 }
 
-fn now_millis() -> i64 {
+pub(crate) fn now_millis() -> i64 {
     use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -127,6 +140,9 @@ pub struct AddInput {
     // to look it up (see message_history_original).
     #[serde(default)]
     pub original_project: String,
+    // The draft the prompt was opened from (see message_history_drafts).
+    #[serde(default)]
+    pub draft_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -159,6 +175,25 @@ pub struct Folder {
     pub count: i64,
 }
 
+pub(crate) fn read_row(r: &Row) -> rusqlite::Result<HistoryRow> {
+    Ok(HistoryRow {
+        seq: r.get(0)?,
+        id: r.get(1)?,
+        text: r.get(2)?,
+        project_name: r.get(3)?,
+        terminal_id: r.get(4)?,
+        terminal_label: r.get(5)?,
+        at: r.get(6)?,
+        favorite: r.get::<_, i64>(7)? != 0,
+        folder_id: r.get(8)?,
+        is_draft: r.get::<_, i64>(9)? != 0,
+        images: serde_json::from_str(&r.get::<_, String>(10)?)
+            .unwrap_or_else(|_| serde_json::json!({})),
+        machine: None,
+        machine_name: None,
+    })
+}
+
 // Escape LIKE wildcards so a literal % or _ in the query matches itself.
 fn escape_like(s: &str) -> String {
     s.replace('\\', "\\\\")
@@ -182,79 +217,65 @@ pub(crate) fn query_local(
     state: &MessageHistoryState,
     input: &QueryInput,
 ) -> Result<Vec<HistoryRow>, String> {
-    state.with_conn(|conn| {
-        let mut sql = String::from(
-            "SELECT seq, id, text, project_name, terminal_id, terminal_label, at, favorite, folder_id, is_draft, images \
-             FROM message_history WHERE 1 = 1",
+    state.with_conn(|conn| query_with(conn, input))
+}
+
+pub(crate) fn query_with(conn: &Connection, input: &QueryInput) -> Result<Vec<HistoryRow>, String> {
+    let mut sql = format!("SELECT {COLUMNS} FROM message_history WHERE 1 = 1");
+    let mut args: Vec<SqlValue> = Vec::new();
+
+    sql.push_str(scope_clause(
+        &input.scope,
+        &input.project_name,
+        &input.original_project,
+        &mut args,
+    ));
+    if input.collection == "favorites" {
+        sql.push_str(" AND favorite = 1");
+    } else if input.collection == "drafts" {
+        sql.push_str(" AND is_draft = 1");
+    } else if !input.collection.is_empty() && input.collection != "all" {
+        sql.push_str(" AND folder_id = ?");
+        args.push(input.collection.clone().into());
+    }
+    let q = input.search.trim();
+    if !q.is_empty() {
+        sql.push_str(
+            " AND (text LIKE ? ESCAPE '\\' OR project_name LIKE ? ESCAPE '\\' \
+             OR terminal_label LIKE ? ESCAPE '\\')",
         );
-        let mut args: Vec<SqlValue> = Vec::new();
+        let like = format!("%{}%", escape_like(q));
+        args.push(like.clone().into());
+        args.push(like.clone().into());
+        args.push(like.into());
+    }
+    if let (Some(at), Some(seq)) = (input.cursor_at, input.cursor_seq) {
+        sql.push_str(" AND (at < ? OR (at = ? AND seq < ?))");
+        args.push(at.into());
+        args.push(at.into());
+        args.push(seq.into());
+    }
+    sql.push_str(" ORDER BY at DESC, seq DESC LIMIT ?");
+    args.push(input.limit.clamp(1, MAX_PAGE).into());
 
-        sql.push_str(scope_clause(
-            &input.scope,
-            &input.project_name,
-            &input.original_project,
-            &mut args,
-        ));
-        if input.collection == "favorites" {
-            sql.push_str(" AND favorite = 1");
-        } else if input.collection == "drafts" {
-            sql.push_str(" AND is_draft = 1");
-        } else if !input.collection.is_empty() && input.collection != "all" {
-            sql.push_str(" AND folder_id = ?");
-            args.push(input.collection.clone().into());
-        }
-        let q = input.search.trim();
-        if !q.is_empty() {
-            sql.push_str(
-                " AND (text LIKE ? ESCAPE '\\' OR project_name LIKE ? ESCAPE '\\' \
-                 OR terminal_label LIKE ? ESCAPE '\\')",
-            );
-            let like = format!("%{}%", escape_like(q));
-            args.push(like.clone().into());
-            args.push(like.clone().into());
-            args.push(like.into());
-        }
-        if let (Some(at), Some(seq)) = (input.cursor_at, input.cursor_seq) {
-            sql.push_str(" AND (at < ? OR (at = ? AND seq < ?))");
-            args.push(at.into());
-            args.push(at.into());
-            args.push(seq.into());
-        }
-        sql.push_str(" ORDER BY at DESC, seq DESC LIMIT ?");
-        args.push(input.limit.clamp(1, MAX_PAGE).into());
-
-        let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map(params_from_iter(args), |r| {
-                Ok(HistoryRow {
-                    seq: r.get(0)?,
-                    id: r.get(1)?,
-                    text: r.get(2)?,
-                    project_name: r.get(3)?,
-                    terminal_id: r.get(4)?,
-                    terminal_label: r.get(5)?,
-                    at: r.get(6)?,
-                    favorite: r.get::<_, i64>(7)? != 0,
-                    folder_id: r.get(8)?,
-                    is_draft: r.get::<_, i64>(9)? != 0,
-                    images: serde_json::from_str(&r.get::<_, String>(10)?)
-                        .unwrap_or_else(|_| serde_json::json!({})),
-                    machine: None,
-                    machine_name: None,
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        let mut out = Vec::new();
-        for row in rows {
-            out.push(row.map_err(|e| e.to_string())?);
-        }
-        Ok(out)
-    })
+    let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params_from_iter(args), read_row)
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
 }
 
 // Shared INSERT for a sent message or a draft — identical except the is_draft
 // flag, so the column list lives in exactly one place.
-fn insert_message(conn: &Connection, message: &AddInput, is_draft: bool) -> Result<String, String> {
+pub(crate) fn insert_message(
+    conn: &Connection,
+    message: &AddInput,
+    is_draft: bool,
+) -> Result<String, String> {
     let id = uuid::Uuid::new_v4().to_string();
     let images = serde_json::to_string(&message.images).unwrap_or_else(|_| "{}".into());
     conn.execute(
@@ -279,9 +300,13 @@ fn insert_message(conn: &Connection, message: &AddInput, is_draft: bool) -> Resu
 
 #[tauri::command(async)]
 pub fn message_history_add(
+    app: AppHandle,
     state: State<MessageHistoryState>,
     message: AddInput,
 ) -> Result<(), String> {
+    if message_history_drafts::settle(&app, &state, &message, false)?.is_some() {
+        return Ok(());
+    }
     state.with_conn(|conn| {
         // Skip an immediate repeat: same text on the same terminal as the newest
         // sent row (matches the composer's ↑/↓ recall de-duping). Drafts are
@@ -307,36 +332,34 @@ pub fn message_history_add(
 
 // Save the composer's current prompt as an unsent draft. Unlike a send this
 // never de-dupes (the user asked to keep this exact text) and flags the row so
-// the popover badges it and "clear history" leaves it alone. Returns the new
-// row's id, so the save can be undone.
+// the popover badges it and "clear history" leaves it alone. Returns what
+// undoing the save takes.
 #[tauri::command(async)]
 pub fn message_history_save_draft(
+    app: AppHandle,
     state: State<MessageHistoryState>,
     message: AddInput,
-) -> Result<String, String> {
-    state.with_conn(|conn| insert_message(conn, &message, true))
+) -> Result<SavedDraft, String> {
+    if let Some(saved) = message_history_drafts::settle(&app, &state, &message, true)? {
+        return Ok(saved);
+    }
+    let id = state.with_conn(|conn| insert_message(conn, &message, true))?;
+    Ok(SavedDraft { id, before: None })
 }
 
+// Answers with the message as it was, which message_history_restore puts back.
 #[tauri::command(async)]
 pub fn message_history_delete(
     app: AppHandle,
     state: State<MessageHistoryState>,
     id: String,
-) -> Result<(), String> {
+) -> Result<Option<KeptMessage>, String> {
     if let Some(sent) =
         crate::message_history_machines::forward(&app, "message_history_delete", &id)
     {
-        return sent.map(|_| ());
+        return sent.map(|answer| message_history_undo::taken_there(&id, answer));
     }
-    delete_local(&state, &id)
-}
-
-pub(crate) fn delete_local(state: &MessageHistoryState, id: &str) -> Result<(), String> {
-    state.with_conn(|conn| {
-        conn.execute("DELETE FROM message_history WHERE id = ?1", params![id])
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    })
+    state.with_conn(|conn| message_history_undo::take(conn, &id))
 }
 
 #[tauri::command(async)]

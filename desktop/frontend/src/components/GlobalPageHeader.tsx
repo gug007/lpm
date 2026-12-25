@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { useIsFullscreen } from "../hooks/useIsFullscreen";
 import { useAppStore } from "../store/app";
 import { collapsedTitleInset } from "./collapsedInset";
+import { NO_DRAG_STYLE } from "./project-detail/constants";
 import { PageHeader } from "./ui/PageHeader";
 
 // The column an app-wide page keeps its header and content to, as wide as a
@@ -24,8 +25,12 @@ function collapsedColumnInset(isFullscreen: boolean): string {
 // The header of an app-wide page (Stats, Ports, Automations), in the window's
 // title-bar row, clear of the traffic lights while the sidebar is folded away.
 // `wide` is for a page that needs the whole window: a dashboard, a photo grid.
+// The header drags the window, all but its actions and badge: a press that
+// starts a drag never reaches a search box or a button.
 export function GlobalPageHeader({
   wide = false,
+  badge,
+  actions,
   ...props
 }: Omit<ComponentProps<typeof PageHeader>, "className"> & { wide?: boolean }) {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
@@ -35,7 +40,24 @@ export function GlobalPageHeader({
   return (
     <div className={`app-drag -mx-6 shrink-0 px-6 pt-1 ${wide ? inset : ""}`}>
       <div className={wide ? "" : `${GLOBAL_COLUMN} ${inset}`}>
-        <PageHeader {...props} className="mb-0" />
+        <PageHeader
+          {...props}
+          badge={
+            badge && (
+              <span className="flex min-w-0 items-center" style={NO_DRAG_STYLE}>
+                {badge}
+              </span>
+            )
+          }
+          actions={
+            actions && (
+              <div className="flex items-center gap-2" style={NO_DRAG_STYLE}>
+                {actions}
+              </div>
+            )
+          }
+          className="mb-0"
+        />
       </div>
     </div>
   );

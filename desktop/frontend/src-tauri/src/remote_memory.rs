@@ -1,10 +1,10 @@
-// Phone-side session memory: the `memory`, `memorySession`, `memorySave` and
-// `memoryDelete` verbs behind the mobile Memory screen.
+// Phone-side session memory: the `memory`, `memorySession`, `memorySearch`,
+// `memorySave` and `memoryDelete` verbs behind the mobile Memory screen.
 //
 // Thin shims over session_memory_files, so duplicates keep resolving to their
 // original's folder and writes keep their compare-and-swap. Reading slurps
 // every session file in the folder and a write hits the disk twice (baseline
-// read + atomic replace), so all four answer through the out-queue instead of
+// read + atomic replace), so all of them answer through the out-queue instead of
 // blocking the connection's read loop.
 //
 // Where this deliberately differs from the desktop pane: `read_memory_sessions`
@@ -14,6 +14,9 @@
 // and `memorySession` fetches one document in full when a row is opened.
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
+
+mod search;
+pub(crate) use search::FEATURE as SEARCH_FEATURE;
 
 /// Enough to show the goal line and the top of the timeline under a list row.
 /// Matches the desktop composer's own preview budget.
@@ -30,6 +33,7 @@ pub fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
     let project = field("project");
     let name = field("name");
     let content = field("content");
+    let query = field("query");
     // Absent `baseline` means "overwrite unconditionally" (the create path);
     // present means "only write if the file still reads exactly like this", so
     // an agent that appended while the phone had the session open is never
@@ -42,7 +46,7 @@ pub fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let out = out.clone();
     std::thread::spawn(move || {
-        let mut reply = run(&verb, &project, &name, content, baseline);
+        let mut reply = run(&verb, &project, &name, content, baseline, &query);
         reply["t"] = json!(verb);
         reply["project"] = json!(project);
         if !name.is_empty() {
@@ -55,7 +59,14 @@ pub fn handle(out: &SyncSender<String>, t: &str, v: &Value) {
     });
 }
 
-fn run(verb: &str, project: &str, name: &str, content: String, baseline: Option<String>) -> Value {
+fn run(
+    verb: &str,
+    project: &str,
+    name: &str,
+    content: String,
+    baseline: Option<String>,
+    query: &str,
+) -> Value {
     match verb {
         // Flattened onto the reply rather than nested so `dir` rides along: a
         // duplicate reads its original's folder, and the phone derives the owner
@@ -83,6 +94,12 @@ fn run(verb: &str, project: &str, name: &str, content: String, baseline: Option<
                 },
                 None => err("This session was removed.".into()),
             },
+            Err(e) => err(e),
+        },
+        "memorySearch" => match read(project) {
+            Ok(state) => {
+                json!({ "ok": true, "query": query, "hits": search::search(&state.sessions, query) })
+            }
             Err(e) => err(e),
         },
         "memorySave" => ok_or_err(crate::session_memory_files::write_memory_session(
@@ -164,7 +181,7 @@ mod tests {
 
     #[test]
     fn an_unknown_verb_answers_instead_of_going_quiet() {
-        let reply = run("memoryNope", "web", "", String::new(), None);
+        let reply = run("memoryNope", "web", "", String::new(), None, "");
         assert_eq!(reply["ok"], json!(false));
     }
 }

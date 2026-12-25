@@ -54,8 +54,11 @@ final class MacUpdateStore {
     private(set) var impact: RestartImpact?
     /// The install waiting on the Mac for its work to finish.
     private(set) var scheduled: ScheduledUpdate?
-    /// The update lpm on the Mac came back from, for a while after.
+    /// The update lpm on the Mac came back from.
     private(set) var landed: LandedUpdate?
+    /// The one the bar tells about until it's closed: it stopped work there, or
+    /// nobody watched it from this iPhone.
+    private(set) var note: LandedUpdate?
     /// Waiting on the Mac's answer to Update When Done.
     private(set) var scheduling = false
     var error: String?
@@ -63,6 +66,8 @@ final class MacUpdateStore {
     /// What the Mac ran when the install began. Coming back on anything else is
     /// the update having landed.
     @ObservationIgnored private var from: String?
+    /// The release that landed while this iPhone followed the install.
+    @ObservationIgnored private var watched: String?
     @ObservationIgnored private var giveUp: DispatchWorkItem?
     @ObservationIgnored private var fade: DispatchWorkItem?
     @ObservationIgnored private var lookupFade: DispatchWorkItem?
@@ -88,7 +93,7 @@ final class MacUpdateStore {
     }
 
     var showsBar: Bool {
-        if state != nil || error != nil || lookup != nil { return true }
+        if state != nil || error != nil || lookup != nil || note != nil { return true }
         guard canUpdate else { return false }
         if scheduled != nil { return true }
         guard let newer else { return false }
@@ -104,10 +109,16 @@ final class MacUpdateStore {
         return impact.labeled(model?.projects ?? [])
     }
 
+    /// The release the bar says the Mac was updated to, when nothing newer needs it.
+    var updatedTo: String? {
+        guard lookup == nil else { return nil }
+        if case .updated(let release)? = state { return release }
+        return state == nil && error == nil ? note?.to : nil
+    }
+
     /// What the restart did, for the release it landed on; empty when nothing ran.
     func restartSummary(for release: String) -> String {
-        guard let landed, landed.to == release else { return "" }
-        return landed.restart?.summary ?? ""
+        [note, landed].compactMap { $0 }.first { $0.to == release }?.restart?.summary ?? ""
     }
 
     /// Where agents are mid-task now, which the restart an update ends in would
@@ -123,6 +134,7 @@ final class MacUpdateStore {
         version = build?.version
         canUpdate = build?.selfUpdate ?? false
         dismissed = UserDefaults.standard.string(forKey: dismissKey)
+        note = canUpdate ? notes.unread(on: version) : nil
         if canUpdate {
             recheck?.cancel()
             model?.client?.updateCheck()
@@ -138,6 +150,8 @@ final class MacUpdateStore {
         impact = check.restart
         scheduled = check.scheduled
         landed = check.landed
+        if let landed, let kept = notes.take(landed, watched: watched == landed.to) { note = kept }
+        if let version { notes.seen = version }
         busySeen = impact == nil ? nil : busyAgentPlaces(model?.projects ?? [])
         if lookup == .checking { answer(check) }
         apply(check.step, caughtUp: true)
@@ -263,6 +277,10 @@ final class MacUpdateStore {
             clearLookup()
             return
         }
+        if updatedTo != nil {
+            closeNote()
+            return
+        }
         if error != nil {
             error = nil
             return
@@ -273,9 +291,15 @@ final class MacUpdateStore {
 
     // MARK: -
 
-    private var dismissKey: String {
-        let id = model?.activeRecord?.serverId ?? model?.activeMacId?.uuidString ?? ""
-        return "macUpdate.dismissed.\(id)"
+    private var macKey: String { model?.activeRecord?.serverId ?? model?.activeMacId?.uuidString ?? "" }
+    private var dismissKey: String { "macUpdate.dismissed.\(macKey)" }
+    private var notes: MacUpdateNotes { MacUpdateNotes(mac: macKey) }
+
+    private func closeNote() {
+        fade?.cancel()
+        state = nil
+        note = nil
+        notes.markRead()
     }
 
     /// A release turned up brings the bar back even if it was closed for it.
@@ -336,6 +360,7 @@ final class MacUpdateStore {
         scheduled = nil
         error = nil
         state = .updated(release)
+        watched = model?.inForeground == false ? nil : release
         Haptics.success()
         let work = DispatchWorkItem { [weak self] in
             guard let self, case .updated = self.state else { return }

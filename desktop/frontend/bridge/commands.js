@@ -443,8 +443,8 @@ export function ReadAppLog(lines) {
 export function StartDuplicateProject(name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
   return invoke("start_duplicate_project", { name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId });
 }
-export function StartDuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue) {
-  return invoke("start_duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue });
+export function StartDuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue, from) {
+  return invoke("start_duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue, from });
 }
 export function StartCheckOutPullRequest(name, number, reinstallDeps) {
   return invoke("start_check_out_pull_request", { name, number, reinstallDeps });
@@ -564,6 +564,9 @@ export function PullRequestMergeOffer(cwd) {
 export function MergePullRequest(cwd, number, method, head, deleteBranch, bypass) {
   return invoke("merge_pull_request", { cwd, number, method, head, deleteBranch, bypass });
 }
+export function UpdatePullRequestBranch(cwd, number) {
+  return invoke("update_pull_request_branch", { cwd, number });
+}
 export function MergePullRequestWhenReady(cwd, number, title, method, deleteBranch, bypass, needsChecks) {
   return invoke("merge_pull_request_when_ready", { cwd, number, title, method, deleteBranch, bypass, needsChecks });
 }
@@ -627,8 +630,8 @@ export function DismissPortSuggestion(project, port) {
 export function DuplicateProject(name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId) {
   return invoke("duplicate_project", { name, label, about, excludeUncommitted, reinstallDeps, pullLatest, folderId });
 }
-export function DuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue) {
-  return invoke("duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue });
+export function DuplicateWorktreeProject(name, label, about, reinstallDeps, folderId, issue, from) {
+  return invoke("duplicate_worktree_project", { name, label, about, reinstallDeps, folderId, issue, from });
 }
 export function DuplicateProjects(name, count, excludeUncommitted, reinstallDeps, pullLatest) {
   return invoke("duplicate_projects", { name, count, excludeUncommitted, reinstallDeps, pullLatest });
@@ -1102,6 +1105,15 @@ export function MarkAllJobsSeen() {
 export function ListSSHHosts() {
   return invoke("list_ssh_hosts");
 }
+export function SSHListFolders(id, ssh, path, orHome, trustHost) {
+  return invoke("ssh_list_folders", { id, ssh, path, orHome, trustHost });
+}
+export function CancelSSHListFolders(id) {
+  return invoke("cancel_ssh_list_folders", { id });
+}
+export function FreeProjectName(name) {
+  return invoke("free_project_name", { name });
+}
 export function ListMonospaceFonts() {
   return invoke("list_monospace_fonts");
 }
@@ -1174,6 +1186,12 @@ export function MessageHistoryAdd(message) {
 export function MediaHttpBase() {
   return invoke("media_http_base");
 }
+export function TestBanner() {
+  return invoke("test_banner", {});
+}
+export function OpenNotificationSettings() {
+  return invoke("open_notification_settings", {});
+}
 export function NotifyUnattended(title, body, event) {
   return invoke("notify_unattended", { title, body, event });
 }
@@ -1207,6 +1225,15 @@ export function SendLaterSendNow(id) {
 export function SendLaterRemove(id) {
   return invoke("send_later_remove", { id });
 }
+export function SendLaterPauseQueue(historyKey) {
+  return invoke("send_later_pause_queue", { historyKey });
+}
+export function SendLaterResumeQueue(historyKey) {
+  return invoke("send_later_resume_queue", { historyKey });
+}
+export function SendLaterReorderQueue(historyKey, ids) {
+  return invoke("send_later_reorder_queue", { historyKey, ids });
+}
 export function SendLaterSent(id) {
   return invoke("send_later_sent", { id });
 }
@@ -1236,6 +1263,9 @@ export function MessageHistoryToggleFavorite(id) {
 }
 export function MessageHistoryDelete(id) {
   return invoke("message_history_delete", { id });
+}
+export function MessageHistoryRestore(message) {
+  return invoke("message_history_restore", { message });
 }
 export function MessageHistoryClear(scope, terminalId, projectName, terminalLabel, originalProject) {
   return invoke("message_history_clear", { scope, terminalId, projectName, terminalLabel, originalProject });
@@ -1346,6 +1376,9 @@ export function TerminalControlOwner(id) {
 export function LoadTerminals() {
   return invoke("load_terminals");
 }
+export function NotesAddDraftFile(project, chatID, id, file) {
+  return invoke("notes_add_draft_file", { project, chatId: chatID, id, file });
+}
 export function NotesAddMessage(project, chatID, text, attachments) {
   return invoke("notes_add_message", { project, chatId: chatID, text, attachments });
 }
@@ -1364,6 +1397,9 @@ export function NotesEditMessage(project, id, text) {
 export function NotesListChats(project) {
   return invoke("notes_list_chats", { project });
 }
+export function NotesListDrafts(project) {
+  return invoke("notes_list_drafts", { project });
+}
 export function NotesListMessages(project, chatID, limit, beforeID) {
   return invoke("notes_list_messages", { project, chatId: chatID, limit, beforeId: beforeID });
 }
@@ -1372,6 +1408,9 @@ export function NotesReadAttachment(project, hash) {
 }
 export function NotesReadFileAsInput(path, maxBytes) {
   return invoke("notes_read_file_as_input", { path, maxBytes });
+}
+export function NotesRemoveDraftFiles(project, ids) {
+  return invoke("notes_remove_draft_files", { project, ids });
 }
 export function NotesRenameChat(project, chatID, title) {
   return invoke("notes_rename_chat", { project, chatId: chatID, title });
@@ -1384,6 +1423,9 @@ export function NotesSaveAttachment(project, hash, name) {
 }
 export function NotesSaveAttachmentData(name, data) {
   return invoke("notes_save_attachment_data", { name, data });
+}
+export function NotesSaveDraftText(project, chatID, text) {
+  return invoke("notes_save_draft_text", { project, chatId: chatID, text });
 }
 export function NotesSearch(project, query, limit) {
   return invoke("notes_search", { project, query, limit });
@@ -1767,6 +1809,15 @@ export function MailAccountAdd(name, address, password) {
 export function MailAccountRemove(id) {
   return invoke("mail_account_remove", { id });
 }
+export function MailAccountUses() {
+  return invoke("mail_account_uses", {});
+}
+export function MailStopped() {
+  return invoke("mail_stopped", {});
+}
+export function MailStoppedClose(id, slug) {
+  return invoke("mail_stopped_close", { id, slug });
+}
 export function TelegramStatus() {
   return invoke("telegram_status", {});
 }
@@ -1872,8 +1923,14 @@ export function UploadFileForTerminal(terminalID, b64Data, mimeType, name) {
 export function VaultExportKey(passphrase) {
   return invoke("vault_export_key", { passphrase });
 }
-export function VaultImportKey(passphrase) {
-  return invoke("vault_import_key", { passphrase });
+export function VaultPickBackup() {
+  return invoke("vault_pick_backup");
+}
+export function VaultImportKey(path, passphrase) {
+  return invoke("vault_import_key", { path, passphrase });
+}
+export function VaultBackedUpAt() {
+  return invoke("vault_backed_up_at");
 }
 export function WriteFile(absPath, content) {
   return invoke("write_file", { absPath, content });
@@ -1908,14 +1965,23 @@ export function BrowserForward(id) {
 export function BrowserReload(id) {
   return invoke("browser_reload", { id });
 }
+export function StopBrowser(id) {
+  return invoke("stop_browser", { id });
+}
 export function InspectBrowser(id) {
   return invoke("inspect_browser", { id });
 }
 export function LocalServerDown(url, tunnelled) {
   return invoke("local_server_down", { url, tunnelled });
 }
-export function PickInBrowser(id) {
-  return invoke("pick_in_browser", { id });
+export function PickInBrowser(id, agent) {
+  return invoke("pick_in_browser", { id, agent });
+}
+export function NameBrowserPick(id, agent) {
+  return invoke("name_browser_pick", { id, agent });
+}
+export function StepBrowserPick(id, out) {
+  return invoke("step_browser_pick", { id, out });
 }
 export function CancelBrowserPick(id) {
   return invoke("cancel_browser_pick", { id });
@@ -2034,6 +2100,12 @@ export function SignInAnswer(id, decision, always, code) {
 export function SignInOffers() {
   return invoke("signin_offers");
 }
+export function SignInMissed() {
+  return invoke("signin_missed");
+}
+export function SignInMissedClose(id) {
+  return invoke("signin_missed_close", { id });
+}
 export function SignInSave(id, save) {
   return invoke("signin_save", { id, ...save });
 }
@@ -2054,6 +2126,12 @@ export function SiteSignedIn(project, site, done) {
 }
 export function SiteSignOut(project, site) {
   return invoke("site_sign_out", { project, site });
+}
+export function SiteRemove(project, site) {
+  return invoke("site_remove", { project, site });
+}
+export function LoginCheck(site, key) {
+  return invoke("login_check", { site, key });
 }
 export function LoginAdd(project, login) {
   return invoke("login_add", { project, login });
@@ -2172,6 +2250,12 @@ export function PeerSetEnabled(slug, enabled) {
 }
 export function PeerSetAlias(slug, alias) {
   return invoke("peer_set_alias", { slug, alias });
+}
+export function PeerCheckSshAddress(slug, target, answers) {
+  return invoke("peer_check_ssh_address", { slug, target, answers });
+}
+export function PeerSetSshAddress(slug, target) {
+  return invoke("peer_set_ssh_address", { slug, target });
 }
 export function PeerReconnect(slug) {
   return invoke("peer_reconnect", { slug });
@@ -2305,6 +2389,9 @@ export function FollowPause(project) {
 }
 export function FollowResume(project) {
   return invoke("follow_resume", { project });
+}
+export function FollowPutBack(project, id, swap) {
+  return invoke("follow_put_back", { project, id, swap });
 }
 export function SetAttentionBadge(count) {
   return invoke("set_attention_badge", { count });

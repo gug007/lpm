@@ -14,9 +14,12 @@ export function CodexStatusLineItems({
   return previewableCodexItems(items).map(({ item, option }, index) => (
     <span key={`${item}:${index}`} className="contents">
       {index > 0 && (
-        <span aria-hidden className="px-1.5" style={{ opacity: 0.38 }}>
-          ·
-        </span>
+        <>
+          <span aria-hidden className="px-1.5" style={{ opacity: 0.38 }}>
+            ·
+          </span>
+          <wbr />
+        </>
       )}
       <span
         data-status-line-item={item}

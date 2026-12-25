@@ -205,7 +205,7 @@ private fun ContextPreview(context: AskContext) {
             style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
             color = colors.secondaryLabel,
             maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis
+            overflow = TextOverflow.StartEllipsis
         )
         Text(
             text = preview,

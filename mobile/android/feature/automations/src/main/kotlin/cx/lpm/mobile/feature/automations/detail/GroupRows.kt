@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
@@ -41,7 +42,8 @@ fun DisclosureRow(
     value: String,
     expanded: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    note: String? = null
 ) {
     val angle by animateFloatAsState(if (expanded) 90f else 0f, label = "chevron")
     ListRow(
@@ -66,23 +68,39 @@ fun DisclosureRow(
             }
         }
     ) {
-        Text(text = title, style = LpmTheme.typography.body, maxLines = 1)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = value,
-            style = LpmTheme.typography.body,
-            color = LpmTheme.colors.secondaryLabel,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f)
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = title, style = LpmTheme.typography.body, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = value,
+                    style = LpmTheme.typography.body,
+                    color = LpmTheme.colors.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = LpmTheme.typography.footnote,
+                    color = LpmTheme.colors.secondaryLabel
+                )
+            }
+        }
     }
 }
 
 /** A group's title and value (`LabeledContent`). */
 @Composable
-fun GroupValueRow(title: String, value: String, modifier: Modifier = Modifier) {
+fun GroupValueRow(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueLines: Int = 1
+) {
     ListRow(modifier = modifier, indent = GroupIndent) {
         Text(text = title, style = LpmTheme.typography.body, maxLines = 1)
         Spacer(Modifier.width(8.dp))
@@ -90,7 +108,7 @@ fun GroupValueRow(title: String, value: String, modifier: Modifier = Modifier) {
             text = value,
             style = LpmTheme.typography.body,
             color = LpmTheme.colors.secondaryLabel,
-            maxLines = 1,
+            maxLines = valueLines,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f)

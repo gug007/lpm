@@ -55,10 +55,10 @@ class AutomationsActions(
 )
 
 /**
- * The automations feed (iOS `AutomationsView`): what's unread under "New", the rest
- * under "Earlier", "Mark all read" while anything is unread, "+" for a new job, and on
- * top of the list the desktop's All / Needs you / Failed filter while there's
- * anything to filter.
+ * The automations feed (iOS `AutomationsView`): the ones waiting on you, what's unread
+ * under "New", the rest under "Earlier", "Mark all read" while anything is unread, "+"
+ * for a new job, and on top of the list the desktop's All / Needs you / Failed filter
+ * while there's anything to filter.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,6 +120,12 @@ fun AutomationsScreen(
                         AutomationListFilterBar(state, actions.selectFilter)
                     }
                 }
+                rowsSection(
+                    id = "pressing",
+                    header = null,
+                    rows = state.pressing,
+                    actions = actions
+                )
                 rowsSection(
                     id = "new",
                     header = AutomationsR.string.automations_new_section,

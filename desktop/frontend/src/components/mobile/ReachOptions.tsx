@@ -86,7 +86,7 @@ export function ReachOptions({
             <WayInRow
               icon={<Coffee size={16} />}
               title={`Keep ${words.thisMachine} awake`}
-              subtitle={keepAwakeText(keepAwakeStatus, words.thisMachine)}
+              subtitle={keepAwakeText(keepAwakeStatus, words.thisMachine, words.thisComputer)}
               tone={awake ? "live" : keepAwakeStatus === "failed" ? "problem" : "idle"}
             >
               {supported && (

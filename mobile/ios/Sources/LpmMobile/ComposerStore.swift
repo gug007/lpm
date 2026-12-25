@@ -53,9 +53,11 @@ struct ComposerTab: Identifiable {
     let id = UUID()
     var text: String = "" {
         didSet {
-            guard todo != nil || queuedAt != nil, text.allSatisfy(\.isWhitespace) else { return }
+            if draft != nil, writtenOver(oldValue, text) { draft = nil }
+            guard todo != nil || queuedAt != nil || draft != nil, text.allSatisfy(\.isWhitespace) else { return }
             todo = nil
             queuedAt = nil
+            draft = nil
         }
     }
     var attachments: [Attachment] = []
@@ -67,6 +69,9 @@ struct ComposerTab: Identifiable {
     /// Since when this prompt was queued before it was taken off to edit: Send when
     /// done puts it back in that place.
     var queuedAt: Double?
+    /// The saved draft this prompt was opened from (its history id), until it's cleared or
+    /// written over: sent, it is that draft, which leaves Drafts.
+    var draft: String?
 
     var preview: String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -101,6 +106,7 @@ final class ComposerStore: ObservableObject {
 
     @Published var tabs: [ComposerTab] = [ComposerTab()]
     @Published var activeIndex: Int = 0
+    var closed: ClosedPrompt?
     /// Prompts sent while the Mac was away, in the order they were sent.
     @Published var waiting: [WaitingPrompt] = []
     /// What the next prompt asks the agent for instead of a text answer.
@@ -258,6 +264,7 @@ final class ComposerStore: ObservableObject {
             tab.text = old.text
             tab.todo = old.todo
             tab.queuedAt = old.queuedAt
+            tab.draft = old.draft
             tab.attachments = old.attachments.filter { $0.macPath != nil }
             return tab
         }
@@ -293,6 +300,7 @@ final class ComposerStore: ObservableObject {
         tabs[index].attachments = added
         tabs[index].editing = nil
         tabs[index].todo = nil
+        tabs[index].draft = nil
         pruneFileSources()
         if active { pushDraft() }
     }
@@ -388,6 +396,7 @@ final class ComposerStore: ObservableObject {
 
     func removeAttachment(_ id: UUID) {
         for i in tabs.indices { tabs[i].attachments.removeAll { $0.id == id } }
+        closed?.tab.attachments.removeAll { $0.id == id }
         uploadPayloads[id] = nil
         pendingOrder.removeAll { $0 == id }
         pruneFileSources()
@@ -398,7 +407,7 @@ final class ComposerStore: ObservableObject {
     func resolveUpload(reqId: String, path: String) {
         let attId: UUID?
         if !reqId.isEmpty {
-            attId = tabs.flatMap(\.attachments).first { $0.reqId == reqId && $0.isPending }?.id
+            attId = heldAttachments.first { $0.reqId == reqId && $0.isPending }?.id
         } else {
             attId = pendingOrder.first
         }
@@ -417,10 +426,8 @@ final class ComposerStore: ObservableObject {
         pendingOrder.removeAll()
         for upload in fileUploads.values { upload.cancel() }
         fileUploads.removeAll()
-        for i in tabs.indices {
-            for j in tabs[i].attachments.indices where tabs[i].attachments[j].isPending {
-                tabs[i].attachments[j].status = .failed("Upload interrupted")
-            }
+        for att in heldAttachments where att.isPending {
+            updateAttachment(att.id) { $0.status = .failed("Upload interrupted") }
         }
     }
 
@@ -431,7 +438,13 @@ final class ComposerStore: ObservableObject {
                 return
             }
         }
+        if let j = closed?.tab.attachments.firstIndex(where: { $0.id == id }) {
+            mutate(&closed!.tab.attachments[j])
+        }
     }
+
+    /// Every attachment a prompt holds, the one closed a moment ago's among them.
+    var heldAttachments: [Attachment] { (tabs + [closed?.tab].compactMap { $0 }).flatMap(\.attachments) }
 
     /// Whether the active tab can be sent, and the message body to send (text plus
     /// the uploaded attachments' Mac paths, in chip order). Blocked while any
@@ -447,12 +460,7 @@ final class ComposerStore: ObservableObject {
         if tab.attachments.contains(where: { $0.isPending }) { return .pending }
         let paths = tab.attachments.compactMap { $0.macPath }
         let hadFailures = tab.attachments.contains { $0.isFailed }
-        var body = tab.text
-        if !paths.isEmpty {
-            let joined = paths.joined(separator: " ")
-            if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { body = joined }
-            else { body = body + (body.hasSuffix(" ") || body.hasSuffix("\n") ? "" : " ") + joined }
-        }
+        let body = promptWithFiles(tab.text, paths)
         if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .empty }
         return hadFailures ? .droppedFailures(body) : .ready(body)
     }
@@ -583,7 +591,9 @@ final class ComposerStore: ObservableObject {
     /// Write text to a specific tab by id; a no-op (result dropped) if it's gone.
     private func setText(_ text: String, tabId: UUID?) {
         guard let tabId, let i = tabs.firstIndex(where: { $0.id == tabId }) else { return }
+        let draft = tabs[i].draft
         tabs[i].text = text
+        tabs[i].draft = draft
     }
 
     /// Unlock with an error if `transformDone` never arrives (dropped frame / drop).

@@ -11,8 +11,9 @@
 // drives any single transfer, `gitbringapply` holds the git plumbing, and
 // `gitbringhost` answers on the Mac that has the work.
 use serde::Serialize;
-use std::collections::HashSet;
-use std::sync::{Mutex, OnceLock};
+use std::collections::{HashMap, HashSet};
+use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::Duration;
 
 const CANCELLED: &str = "cancelled";
 
@@ -45,13 +46,30 @@ pub(crate) struct Done {
     /// Set when local contents had to be moved aside to land this state: the ref
     /// they were committed to, so they can still be recovered.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) replaced: Option<String>,
+    pub(crate) replaced: Option<crate::gitkept::Replaced>,
     /// A local project of the same name that a first sync took its dependencies
     /// and configuration from, and how many things it cloned across.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) twin: Option<String>,
     #[serde(default)]
     pub(crate) seeded: u64,
+    /// Which project a first sync was asked for, on which machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) source: Option<Source>,
+    /// The first sync failed, but its half copy stays here to be finished.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) kept: bool,
+    /// The first sync was undone, but not by deleting its folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) folder: Option<crate::gitsyncend::Left>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Source {
+    pub(crate) slug: String,
+    pub(crate) source_root: String,
+    pub(crate) remote_name: String,
 }
 
 pub(crate) struct Request {
@@ -113,6 +131,70 @@ pub(crate) struct LandingLock(String);
 impl Drop for LandingLock {
     fn drop(&mut self) {
         landing_locks().lock().unwrap().remove(&self.0);
+    }
+}
+
+fn folders() -> &'static (Mutex<HashSet<String>>, Condvar) {
+    static HELD: OnceLock<(Mutex<HashSet<String>>, Condvar)> = OnceLock::new();
+    HELD.get_or_init(Default::default)
+}
+
+/// Claim a synced folder for as long as files are being put into it. A transfer
+/// holds its landing lock for all of it, minutes on end; this is only the last
+/// moments, which whoever puts the user's own files back can wait for.
+pub(crate) fn lock_folder(project: &str, limit: Duration) -> Option<FolderLock> {
+    let (held, free) = folders();
+    let (mut held, _) = free
+        .wait_timeout_while(held.lock().unwrap(), limit, |held| held.contains(project))
+        .unwrap();
+    held.insert(project.to_string())
+        .then(|| FolderLock(project.to_string()))
+}
+
+pub(crate) struct FolderLock(String);
+
+impl Drop for FolderLock {
+    fn drop(&mut self) {
+        let (held, free) = folders();
+        held.lock().unwrap().remove(&self.0);
+        free.notify_all();
+    }
+}
+
+fn transfers() -> &'static Mutex<HashMap<String, String>> {
+    static RUNNING: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    RUNNING.get_or_init(Default::default)
+}
+
+/// A follow's transfer, known by its project for as long as it runs.
+pub(crate) struct Transfer {
+    project: String,
+    pub(crate) id: String,
+}
+
+impl Transfer {
+    pub(crate) fn begin(project: &str) -> Self {
+        let id = uuid::Uuid::new_v4().to_string();
+        let project = project.to_string();
+        transfers()
+            .lock()
+            .unwrap()
+            .insert(project.clone(), id.clone());
+        Transfer { project, id }
+    }
+}
+
+impl Drop for Transfer {
+    fn drop(&mut self) {
+        transfers().lock().unwrap().remove(&self.project);
+        forget_cancel(&self.id);
+    }
+}
+
+/// Stop the transfer running for `project`, unless it is landing already.
+pub(crate) fn cancel_transfer(project: &str) {
+    if let Some(id) = transfers().lock().unwrap().get(project) {
+        cancel(id);
     }
 }
 

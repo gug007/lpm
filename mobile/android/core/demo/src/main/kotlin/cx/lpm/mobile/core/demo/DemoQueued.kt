@@ -13,7 +13,9 @@ internal data class DemoQueuedPrompt(
     val tabKey: String,
     val text: String,
     val at: Long,
-    val todo: String?
+    val todo: String?,
+    val draft: String?,
+    val paused: Boolean = false
 ) {
     val wire: Dict
         get() = mapOf(
@@ -22,7 +24,11 @@ internal data class DemoQueuedPrompt(
             "tabKey" to tabKey,
             "text" to text,
             "at" to at
-        ) + listOfNotNull(todo?.let { "todo" to it })
+        ) + listOfNotNull(
+            todo?.let { "todo" to it },
+            draft?.let { "draft" to it },
+            ("paused" to true).takeIf { paused }
+        )
 }
 
 internal fun DemoServer.registerQueuedHandlers() {
@@ -42,7 +48,9 @@ internal fun DemoServer.registerQueuedHandlers() {
             tabKey = term.tabKey ?: id,
             text = text,
             at = (o["at"] as? Number)?.toLong() ?: nowMillis(),
-            todo = o.string("todo")
+            todo = o.string("todo"),
+            draft = o.string("draft"),
+            paused = world.queued.any { it.terminal == id && it.paused }
         )
         world.queued.sortBy { it.at }
         pushQueued(o)
@@ -50,21 +58,42 @@ internal fun DemoServer.registerQueuedHandlers() {
     register("queuedSendNow") { o ->
         val item = takeQueued(o.string("id").orEmpty())
         pushQueued(o)
-        if (item != null) demoType(item.terminal, item.text)
+        if (item != null) sendQueued(item)
     }
     register("queuedRemove") { o ->
-        takeQueued(o.string("id").orEmpty())
+        val id = o.string("id").orEmpty()
+        takeQueued(id)
         pushQueued(o)
+        dropContinue(id)
     }
+    register("queuedResume") { o ->
+        val key = o.string("tabKey").orEmpty()
+        world.queued.replaceAll { if (it.tabKey == key) it.copy(paused = false) else it }
+        pushQueued(o)
+        val id = world.queued.firstOrNull { it.tabKey == key }?.terminal
+        if (id != null && !demoBusy(id)) deliverQueued(id)
+    }
+}
+
+/** The agent behind [terminal] was stopped: its queued prompts wait for Resume. */
+internal fun DemoServer.pauseQueued(terminal: String) {
+    if (world.queued.none { it.terminal == terminal }) return
+    world.queued.replaceAll { if (it.terminal == terminal) it.copy(paused = true) else it }
+    pushQueued(emptyMap())
 }
 
 /** The agent behind [terminal] is done: its oldest queued prompt goes in. */
 internal fun DemoServer.deliverQueued(terminal: String) {
     val at = world.queued.indexOfFirst { it.terminal == terminal }
-    if (at < 0) return
+    if (at < 0 || world.queued[at].paused) return
     val item = world.queued.removeAt(at)
     pushQueued(emptyMap())
-    demoType(terminal, item.text)
+    sendQueued(item)
+}
+
+private fun DemoServer.sendQueued(item: DemoQueuedPrompt) {
+    demoType(item.terminal, item.text)
+    settleDraft(item.draft, item.text, item.project, sent = true)
 }
 
 private fun DemoServer.takeQueued(id: String): DemoQueuedPrompt? {

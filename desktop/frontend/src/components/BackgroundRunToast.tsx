@@ -8,6 +8,8 @@ import {
   getBackgroundRunLines,
   subscribeBackgroundRun,
 } from "../store/backgroundRuns";
+import { RunOutputLines } from "./RunOutputLines";
+import { stripAnsi } from "./terminal/filterLines";
 import {
   type BackgroundRunStatus,
   backgroundRunDuration,
@@ -65,7 +67,7 @@ export function BackgroundRunToast({
   const running = status === "running";
 
   const copyOutput = async () => {
-    if (await copyToClipboard(lines.join("\n"))) flashCopied();
+    if (await copyToClipboard(stripAnsi(lines.join("\n")))) flashCopied();
   };
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export function BackgroundRunToast({
       </div>
       {status === "error" && error && (
         <div className="break-words px-3 pb-2.5 text-[11px] leading-snug text-[var(--accent-red)]">
-          {failureText(error, expanded && lines.length > 0)}
+          {failureText(stripAnsi(error), expanded && lines.length > 0)}
         </div>
       )}
       {expanded && (
@@ -180,11 +182,7 @@ export function BackgroundRunToast({
               {running ? "Waiting for output…" : "No output"}
             </span>
           ) : (
-            lines.map((line, i) => (
-              <div key={i} className="whitespace-pre-wrap break-all">
-                {line || "\u00A0"}
-              </div>
-            ))
+            <RunOutputLines lines={lines} />
           )}
         </div>
       )}

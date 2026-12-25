@@ -63,6 +63,7 @@ private struct ProjectTodoScreensHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .todoUndoBar(model.todos)
             .sheet(item: $screens.opened) { todo in
                 TodoSheet(todo: todo) { ref in
                     screens.opened = nil

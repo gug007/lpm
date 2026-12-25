@@ -17,6 +17,9 @@ struct AutomationDetailView: View {
     /// from its section, which goes when the run ends: the page stays and shows the
     /// run it landed in.
     @State private var liveRunOpen = false
+    /// The conversation the run going now is a reply in.
+    @State private var replyOpen: Int?
+    @State private var copyOpen: String?
     // Settings stay folded away so the runs — the reason you opened the page —
     // start near the top. Collapsed, each group still shows the one fact you'd
     // open it for. The choice is the reader's, and it sticks across automations.
@@ -25,6 +28,7 @@ struct AutomationDetailView: View {
 
     private var key: String { model.automationKey(project, jobId) }
     private var job: AutomationJob? { automationMatching(model.automations, project, jobId) }
+    private var here: AutomationRunHere? { job?.runHere(project) }
     private var pending: Bool { model.automationPending.contains(key) }
     private var threads: [AutomationThread] {
         automationThreads(model.automationHistory[key] ?? []).sorted { $0.tail.at > $1.tail.at }
@@ -34,9 +38,12 @@ struct AutomationDetailView: View {
         List {
             if let job {
                 header(job)
+                if let hold = job.copyHold(in: project) {
+                    AutomationHoldSection(hold: hold) { copyOpen = $0 }
+                }
                 // The questions the automation is waiting on, wherever they wait;
                 // the run still going shows its own.
-                ForEach(job.asksOutsideRun) { ask in
+                ForEach(job.asksOutsideRun(in: project)) { ask in
                     Section {
                         AutomationAskCard(ask: ask, project: ask.project, jobId: job.id, framed: false)
                             .id(ask.id)
@@ -46,7 +53,9 @@ struct AutomationDetailView: View {
                     schedule(job)
                     setup(job)
                 }
-                if job.running { liveOutput(job) }
+                if job.running {
+                    AutomationLiveSection(job: job, project: project, onOpen: openLiveRun)
+                }
             } else if model.automationsLoaded {
                 Section {
                     ContentUnavailableView("Automation not found",
@@ -61,10 +70,20 @@ struct AutomationDetailView: View {
                                        rootAt: AutomationConversationView.liveRun)
                 .environment(model)
         }
+        .navigationDestination(item: $replyOpen) { rootAt in
+            AutomationConversationView(project: project, jobId: jobId, rootAt: rootAt)
+                .environment(model)
+        }
+        .navigationDestination(item: $copyOpen) { name in
+            if let copy = model.projects.first(where: { $0.name == name }) {
+                ProjectDetail(project: copy)
+                    .environment(model)
+            }
+        }
         .navigationTitle(job?.displayName ?? "Automation")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let job { runBar(job) }
+            if let job { AutomationRunBar(job: job, project: project) }
         }
         .ownsBottomEdge()
         .toolbar {
@@ -92,14 +111,14 @@ struct AutomationDetailView: View {
             model.loadAutomationHistory(project: project, jobId: jobId)
             model.loadAutomationLiveOutput(project: project, jobId: jobId)
         }
-        .task(id: job?.running) {
-            guard job?.running == true else { return }
+        .task(id: here?.running) {
+            guard here?.running == true else { return }
             while !Task.isCancelled {
                 model.loadAutomationLiveOutput(project: project, jobId: jobId)
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
-        .onChange(of: job?.running) { old, new in
+        .onChange(of: here?.running) { old, new in
             if old == true, new == false {
                 model.loadAutomationHistory(project: project, jobId: jobId)
             }
@@ -127,7 +146,7 @@ struct AutomationDetailView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
-                AutomationStatusPill(job: job)
+                AutomationStatusPill(job: job, project: project, machines: model.automationMachines)
                     .layoutPriority(1)
             }
 
@@ -152,24 +171,29 @@ struct AutomationDetailView: View {
                 ))
                 .disabled(!job.valid || pending)
             }
-            if job.valid, job.enabled, let next = job.nextFireAt {
-                LabeledContent("Next run", value: automationClockText(next))
+            if automationOnHold(job, project: project) {
+                LabeledContent("Next run", value: automationHoldLabel(job, project: project))
+            } else if let next = AutomationNextRun(job, known: model.automationMachines) {
+                LabeledContent("Next run", value: next.onClock())
             }
             if let last = job.lastRunAt {
                 AutomationTimeRow(title: "Last run",
                                   value: automationClockText(last),
                                   detail: lastRunDetail(job, at: last),
-                                  tint: automationResultColor(job.lastResult))
+                                  tint: job.lastRunWasTurnedAway ? .secondary : automationLastRunColor(job))
             }
         } label: {
-            AutomationGroupLabel(title: "Schedule", value: automationScheduleText(job))
+            VStack(alignment: .leading, spacing: 4) {
+                AutomationGroupLabel(title: "Schedule", value: automationScheduleText(job))
+                AutomationClockNote(job: job, known: model.automationMachines)
+            }
         }
     }
 
     private func lastRunDetail(_ job: AutomationJob, at: Int) -> String {
         let when = automationDateText(at)
-        guard !job.lastResult.isEmpty else { return when }
-        return "\(automationResultLabel(job.lastResult)) · \(when)"
+        guard !job.lastResult.isEmpty, !job.lastRunWasTurnedAway else { return when }
+        return "\(automationLastRunLabel(job)) · \(when)"
     }
 
     @ViewBuilder
@@ -207,47 +231,20 @@ struct AutomationDetailView: View {
         }
     }
 
-    private func liveOutput(_ job: AutomationJob) -> some View {
-        Section {
-            if let place = automationRunPlaceText(job) {
-                Text(place)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            // Above the output, which grows while the run streams, so it stays put.
-            Button {
-                liveRunOpen = true
-            } label: {
-                HStack {
-                    Text("Open the run").foregroundStyle(.primary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            AutomationLiveTail(text: model.automationLiveOutput[key]?.text ?? "")
-            ForEach(job.runningRunAsks) { ask in
-                AutomationAskCard(ask: ask, project: ask.project, jobId: job.id, framed: false)
-                    .id(ask.id)
-            }
-            if !job.takeOverIn.isEmpty {
-                Button("Take over in terminal") { model.takeOverAutomation(job) }
-                    .disabled(pending)
-            }
-        } header: {
-            Text("Live output")
-        } footer: {
-            if !job.takeOverIn.isEmpty {
-                Text("Taking over stops this run and carries it on in a terminal.")
-            }
+    /// A reply still being answered is read in its conversation.
+    private func openLiveRun() {
+        if let rootAt = automationThread(answeredBy: here?.run, in: threads)?.root.at {
+            replyOpen = rootAt
+        } else {
+            liveRunOpen = true
         }
     }
 
     @ViewBuilder
     private var history: some View {
-        let all = threads
+        // The line at the top says why nothing runs, so the runs it turned away don't.
+        let held = job?.copyHold(in: project) != nil
+        let all = held ? threads.filter { $0.root.result != automationSkippedForCopy } : threads
         let shown = showAllRuns ? all : Array(all.prefix(Self.historyPreview))
         Section {
             if model.automationHistoryLoading.contains(key), model.automationHistory[key] == nil {
@@ -287,48 +284,6 @@ struct AutomationDetailView: View {
                 if !all.isEmpty { Text(all.count.formatted()) }
             }
         }
-    }
-
-    // MARK: Run bar
-
-    private func runBar(_ job: AutomationJob) -> some View {
-        Button {
-            Haptics.tap()
-            if job.running {
-                model.stopAutomation(job)
-            } else if job.enabled {
-                model.runAutomation(job)
-            } else {
-                model.setAutomationEnabled(job, enabled: true)
-            }
-        } label: {
-            HStack(spacing: 8) {
-                if pending {
-                    ProgressView().controlSize(.small).tint(.white)
-                } else {
-                    Image(systemName: job.running ? "stop.fill" : job.enabled ? "play.fill" : "power")
-                }
-                Text(runTitle(job)).fontWeight(.semibold)
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .tint(job.running ? .red : .accentColor)
-        // A question waiting for its answer holds the next run back.
-        .disabled(pending || (job.enabled && !job.valid) || (job.held && !job.running && job.enabled))
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(.bar)
-    }
-
-    private func runTitle(_ job: AutomationJob) -> String {
-        if job.running {
-            return job.runningCount > 1 ? "Stop \(job.runningCount) runs" : "Stop run"
-        }
-        if !job.enabled { return "Turn on" }
-        return job.runsIn.count > 1 ? "Run in \(job.runsIn.count) projects" : "Run now"
     }
 
     private var errorPresented: Binding<Bool> {

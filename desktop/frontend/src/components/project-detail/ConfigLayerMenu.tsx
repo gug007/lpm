@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useOutsideClick } from "../../hooks/useOutsideClick";
+import { useButtonMenu } from "../../hooks/useButtonMenu";
 import type { ActionConfigLayer } from "../../actionConfig";
 import { CheckIcon, ChevronDownIcon, FolderIcon } from "../icons";
 
@@ -44,8 +43,7 @@ export function ConfigLayerMenu({
   value: ActionConfigLayer;
   onChange: (next: ActionConfigLayer) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useOutsideClick<HTMLDivElement>(() => setOpen(false), open);
+  const { open, setOpen, menuRef, buttonRef } = useButtonMenu();
   const choices = configLayerChoices(project);
   const current = choices.find((c) => c.value === value) ?? choices[0];
 
@@ -55,8 +53,9 @@ export function ConfigLayerMenu({
   };
 
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={menuRef} className="relative inline-block">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}

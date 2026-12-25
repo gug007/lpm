@@ -81,6 +81,7 @@ class SpeechBarTest {
             SpeechState(
                 mode = Mode.Speaking,
                 title = "Nightly tests",
+                subtitle = "shop",
                 elapsed = 11.0,
                 duration = 56.0
             )
@@ -88,7 +89,7 @@ class SpeechBarTest {
 
         compose.onNodeWithContentDescription(
             "Open player"
-        ).assert(place("Nightly tests, 0:11 / 0:56"))
+        ).assert(place("Nightly tests, shop · 0:11 / 0:56"))
     }
 
     @Test

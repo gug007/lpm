@@ -2,6 +2,8 @@ import { AI_CLI_OPTIONS, aiModelLabel, aiModels } from "../../../types";
 import { effortsFor } from "../../../agentModelOptions";
 import { RowMenu } from "./RowMenu";
 import { RowMenuItem } from "./RowMenuItem";
+import { revealActive } from "./revealActive";
+import { agentName } from "../../../agentHandoff";
 
 export interface ModelPick {
   agent: string;
@@ -12,30 +14,29 @@ export interface ModelPick {
 const HEADER_CLASS =
   "px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]";
 
-function revealActive(el: HTMLElement | null) {
-  el?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest" });
-}
-
 // Model and reasoning effort in one picker: the models grouped by agent, with
 // the picked model's effort levels beside them. Picking a model keeps the menu
-// open for its effort; picking an effort closes it.
+// open for its effort; picking an effort closes it. Default names the agent it
+// stands for now, null while that isn't known.
 export function RowModelSelect({
   agent,
   model,
   effort,
+  defaultAgent,
   onChange,
-}: ModelPick & { onChange: (pick: ModelPick) => void }) {
-  const efforts = effortsFor(agent, model);
+}: ModelPick & { defaultAgent: string | null; onChange: (pick: ModelPick) => void }) {
+  const efforts = effortsFor(agent || (defaultAgent ?? ""), model);
+  const defaultLabel = defaultAgent ? agentName(defaultAgent) : undefined;
   const picked = AI_CLI_OPTIONS.find((o) => o.value === agent);
   const modelLabel = picked
     ? model
       ? `${picked.label} · ${aiModelLabel(picked.value, model)}`
       : picked.label
-    : model || agent || "Default";
+    : model || agent || (defaultLabel ? `Default · ${defaultLabel}` : "Default");
   const effortLabel = effort ? efforts.find((e) => e.value === effort)?.label : undefined;
 
   const pickModel = (nextAgent: string, nextModel: string, close: () => void) => {
-    const nextEfforts = effortsFor(nextAgent, nextModel);
+    const nextEfforts = effortsFor(nextAgent || (defaultAgent ?? ""), nextModel);
     onChange({
       agent: nextAgent,
       model: nextModel,
@@ -70,6 +71,7 @@ export function RowModelSelect({
           <div ref={revealActive} className="flex w-52 flex-col overflow-y-auto p-1">
             <RowMenuItem
               label="Default"
+              detail={defaultLabel}
               active={agent === "" && model === ""}
               onClick={() => pickModel("", "", close)}
             />

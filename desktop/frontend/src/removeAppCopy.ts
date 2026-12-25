@@ -11,6 +11,12 @@ export function removeAppDescription(p: Platform = currentPlatform): string {
   return "Remove lpm's command line tool, agent skills and hooks before you uninstall it";
 }
 
+// What "Also delete" erases: the whole ~/.lpm folder (uninstall.rs), on macOS only.
+export const DELETE_DATA_GOES =
+  "Deletes all of lpm's data for good: notes, to-dos, agent memory, settings, project configurations, sign-ins and history. It doesn't go to the Trash.";
+export const DELETE_DATA_STAYS =
+  "Your notes key stays in the Keychain, and copies lpm made before an import or a sync stay in your home folder, in .lpm.backup folders.";
+
 export function removeAppConfirmText(p: Platform = currentPlatform): string {
   const finish =
     p === "windows"

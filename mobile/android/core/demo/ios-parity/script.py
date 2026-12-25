@@ -97,6 +97,9 @@ at(900, 'memory', project='storefront'); at(900, 'memory', project='blog'); at(9
 at(900, 'memory', project='mobile-app')
 at(900, 'memorySession', project='storefront', name='checkout-redesign')
 at(900, 'memorySession', project='storefront', name='gone')
+for q in ['Typo  SKU', 'cold run', 'product-search', 'zzz', '  ']:
+    at(900, 'memorySearch', project='storefront', query=q)
+at(900, 'memorySearch', project='storefront-2', query='stripe'); at(900, 'memorySearch', project='blog', query='a')
 at(1000, 'notesChats', project='storefront'); at(1000, 'notesChats', project='blog')
 at(1000, 'notesChats', project='api-gateway')
 at(1500, 'notesMessages', project='storefront', chatId='chat-1', limit=50)
@@ -443,6 +446,11 @@ at(64000, 'historyCreateFolder', name=''); at(64000, 'historyCreateFolder', name
 at(64000, 'historyFolders')
 at(64000, 'historyDeleteFolder', name='Bugs'); at(64000, 'historyDeleteFolder', id='folder-1')
 at(64000, 'historyDelete', id='hm-3'); at(64000, 'historyAdd', project='storefront', text='Sent text')
+at(64000, 'historyDelete', id='hm-3')
+at(64000, 'historyRestore', message={'id': 'hm-3', 'text': 'Back again', 'images': {}, 'timestamp': 1790033400123, 'favorite': True, 'folder': 'folder-1', 'kind': 'draft', 'project': 'blog', 'at': 1790033400123, 'seq': 3})
+at(64000, 'historyRestore', message={})
+at(64000, 'historySaveDraft', project='blog', message='Saved again', draft='hm-3')
+at(64000, 'historyAdd', project='blog', text='Sent at last', draft='hm-3')
 at(64000, 'historyFolders')
 at(64100, 'historyQuery', favoritesOnly=True); at(64100, 'historyQuery', folder='folder-1')
 at(64100, 'historyQuery', project='blog')
@@ -474,6 +482,13 @@ at(65250, 'terminals', project='storefront')
 # a Claude tab that stopped at the main login's weekly limit lists the stop, offering
 # Work; its × puts the bar away, and an unknown tab gets only the ack.
 at(65260, 'terminals', project='design-system')
+# its ways on: continuing at the reset, set once and taken back, and Sonnet for the tab that
+# ran out of Opus; a stop without that way refuses it
+at(65262, 'continueAtReset', project='design-system', id='demo-design-system-claude')
+at(65262, 'continueAtReset', project='design-system', id='demo-design-system-claude')
+at(65264, 'queuedRemove', id='demo-continue-demo-design-system-claude')
+at(65266, 'continueWithModel', project='design-system', id='demo-design-system-claude')
+at(65268, 'continueWithModel', project='design-system', id='demo-design-system-claude-2')
 at(65270, 'dismissLimitStop', project='design-system', id='demo-design-system-claude')
 at(65270, 'dismissLimitStop', project='design-system', id='nope')
 at(65280, 'terminals', project='design-system')
@@ -507,6 +522,7 @@ at(68500, 'setClaudeAccount', project='mobile-app', choice={'kind': 'list', 'ids
 at(68500, 'setClaudeAccount', project='storefront-2', choice={'kind': 'main'})
 at(68500, 'setClaudeAccount', project='blog', choice={'kind': 'pin', 'id': 'work'})
 at(68500, 'setClaudeAccount', project='blog', choice={'kind': 'bogus'})
+at(68500, 'setClaudeAccount', project='design-system', choice={'kind': 'list', 'ids': ['client', 'work']}, confirm=['client'], allow=['client', 'laptop'])
 at(68800, 'claudeAccounts')
 at(68900, 'setCodexAccount', project='blog', account='team')
 at(68900, 'setCodexAccount', project='mobile-app', account='')
@@ -589,6 +605,9 @@ at(44200, 'gitMergePr', project='work-copy', number=42, method='squash', head='5
 at(46000, 'gitChecks', project='work-copy')
 # so the copy is offered to remove, and gone with it
 at(44100, 'mergedCopies'); at(46000, 'mergedCopies', fresh='work-copy')
+# until its .git breaks and nobody can say what is in it
+at(46500, 'in', id='demo-work-copy-1', d='rm .git/HEAD\r')
+at(46600, 'git', project='work-copy'); at(46600, 'mergedCopies')
 at(27000, 'runJob', project='blog', jobId='weekly-deps')
 at(30000, 'jobLiveOutput', project='blog', jobId='weekly-deps')
 at(36000, 'runJob', project='storefront', jobId='hourly')
@@ -1164,10 +1183,17 @@ at(108500, 'startFromIssue', project='storefront', number=9, title='Nope', agent
 at(108600, 'startFromIssue', project='storefront', number=45,
    title='Cart badge keeps the old count after checkout', agent='claude', model='sonnet', effort='high',
    prompt='Work on issue #45: Cart badge keeps the old count after checkout', reqId='si3',
-   closeIssue=True, where='worktree')
+   closeIssue=True, where='worktree', url='https://github.com/example/storefront/issues/45')
 at(108600, 'startFromIssue', project='storefront', number=38, title='Split checkout into two steps',
    agent='codex', model='', effort='', prompt='Work on issue #38', reqId='si4', closeIssue=False,
    where='here')
+# from a branch the project doesn't have, then from origin's, named apart from the first
+at(108700, 'startFromIssue', project='storefront', number=45, title='Cart badge', agent='claude',
+   model='', effort='', prompt='Work on issue #45', reqId='si5', closeIssue=True, where='worktree',
+   **{'from': 'gone'})
+at(108700, 'startFromIssue', project='storefront', number=45, title='Cart badge', agent='claude',
+   model='', effort='', prompt='Work on issue #45', reqId='si6', closeIssue=True, where='worktree',
+   url='https://github.com/example/storefront/issues/45', **{'from': 'origin/main'})
 # sharing a tab: a moment after the link is made, Sam waits to be let in
 at(102700, 'tabShares')
 at(102700, 'shareTab', project='storefront', id='nope', label='Nope')
@@ -1191,6 +1217,11 @@ at(109700, 'newTerminal', project='blog', agent='gemini', model='', effort='', m
 at(109700, 'terminals', project='blog')
 for id in ['demo-blog-5', 'demo-blog-6']:
     at(109800, 'conversationWatch', id=id, project='blog')
+# the Mac mini, last seen awake, then away; Wake doesn't reach it
+at(2200, 'machines'); at(2200, 'machines')
+at(2300, 'machineStep', slug='demo-mini', step='reconnect'); at(2300, 'machineStep', slug='nope', step='wake')
+at(2300, 'machineStep', slug='demo-mini', step='wake'); at(2400, 'machineStep', slug='demo-mini', step='wake')
+at(8500, 'machines')
 steps.append({'at': 110000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

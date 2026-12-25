@@ -1,18 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import { SquareSlash } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "../../notifications/toast";
 import {
   allCommands,
   commandKey,
   commandRef,
+  type CommandRef,
   type CommandScope,
   type LpmCommand,
   type OtherSkill,
@@ -31,17 +23,17 @@ import {
   renameLpmCommandFolder,
   saveLpmCommand,
   useLpmCommandLists,
+  useLpmCommandsFailure,
+  useLpmCommandsStore,
 } from "../../store/lpmCommands";
 import { copyText, revealInFinder } from "../files/fileActions";
-import { EmptyState } from "../ui/EmptyState";
+import { UnsavedChangesDialog } from "../ui/UnsavedChangesDialog";
 import {
   type DraggedFolder,
   folderDrop,
-  folderLabel,
   folderParent,
   type FolderKey,
   heldCount,
-  innermostTarget,
   parseFolderKey,
 } from "./commandFolders";
 import { CommandEditor } from "./CommandEditor";
@@ -53,6 +45,7 @@ import {
   type Draft,
   draftAfterFolderMove,
   draftOf,
+  draftProblem,
   findOther,
   isDirty,
   newDraft,
@@ -62,11 +55,18 @@ import {
   type OtherSpot,
   type SkillRowActions,
 } from "./commandsModel";
+import { refAfterSave, type SavedSkill, skillAfterSave } from "./savedSkill";
 import { canOpenSkillFile, canRevealSkillFile } from "./skillFile";
 import { skillOps } from "./skillOps";
+import { SkillsDnd } from "./SkillsDnd";
+import { SkillsEmpty } from "./SkillsEmpty";
+import { SkillsReadFailed } from "./SkillsReadFailed";
+import { SkillsTabFrame } from "./SkillsTabFrame";
 import type { SkillMenuActions } from "./skillTreeContext";
 import { loadSkillSort, saveSkillSort, type SkillSort } from "./skillUsage";
+import { TwoSides } from "./TwoSides";
 import { useSkillFiles } from "./useSkillFiles";
+import { useUnsavedGuard } from "./useUnsavedGuard";
 
 export interface CommandsViewProps {
   tabId: string;
@@ -78,24 +78,53 @@ export interface CommandsViewProps {
 }
 
 const NO_PICKS: ReadonlySet<string> = new Set();
+const rowOf = (key: string) => `[data-skill-row="${CSS.escape(key)}"]`;
 
 // The Skills tab (`kind: "commands"`, like the memory and automations tabs):
 // this project's lpm skills and the global ones as one tree of folders,
 // with an editor for the one picked. Typing `/name` in an agent's input runs one.
 export function CommandsView({ tabId, projectName, projectLabel, visible, focused }: CommandsViewProps) {
   const lists = useLpmCommandLists(projectName, visible);
+  const failure = useLpmCommandsFailure(projectName);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [viewing, setViewing] = useState<OtherPlace | null>(null);
-  const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
   const [sort, setSort] = useState<SkillSort>(loadSkillSort);
   const [picked, setPicked] = useState<ReadonlySet<string>>(NO_PICKS);
   const files = useSkillFiles(projectName);
   const pendingDraft = useCommandsOpen((s) => (s.draft?.project === projectName ? s.draft.seq : null));
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const dirty = !!draft && !!lists && isDirty(draft, lists);
+  const latest = useRef(draft);
+  latest.current = draft;
+
+  const attempt = async (op: () => Promise<unknown>) => {
+    try {
+      await op();
+      return true;
+    } catch (err) {
+      toast.error(String(err));
+      return false;
+    }
+  };
+
+  const save = async (): Promise<SavedSkill | null> => {
+    const sent = draft;
+    if (!sent) return null;
+    const { original, ...input } = sent;
+    let typed = false;
+    const wrote = await attempt(async () => {
+      const next = await saveLpmCommand(projectName, input, original);
+      typed = latest.current !== sent;
+      const saved = allCommands(next).find((c) => sameCommand(c, input));
+      // What was typed while it saved stays, as an edit of what's there now.
+      setDraft((d) => (d === sent ? (saved ? draftOf(saved) : null) : d && { ...d, original: commandRef(input) }));
+    });
+    return wrote && !typed ? { was: original, is: commandRef(input) } : null;
+  };
+
+  const guard = useUnsavedGuard({ dirty, save });
+  const { leave } = guard;
 
   // Save as skill, from an input: a new skill holding that prompt, beside
   // the one open.
@@ -103,9 +132,11 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
     if (pendingDraft === null || !lists) return;
     const body = useCommandsOpen.getState().takeDraft(projectName);
     if (body === null) return;
-    setViewing(null);
-    setDraft((open) => newDraft(open, lists, body));
-  }, [pendingDraft, lists, projectName]);
+    leave(() => {
+      setViewing(null);
+      setDraft((open) => newDraft(open, lists, body));
+    });
+  }, [pendingDraft, lists, projectName, leave]);
 
   // An untouched editor follows its file when the list is read again (a phone
   // or another window changed it), and closes once the file is gone.
@@ -127,49 +158,23 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   }, [tabId, dirty]);
   useEffect(() => () => useSkillsUnsaved.getState().set(tabId, false), [tabId]);
 
-  const guard = useCallback(
-    (next: () => void) => {
-      if (draft && lists && isDirty(draft, lists)) setConfirm({ kind: "discard", then: next });
-      else next();
-    },
-    [draft, lists],
-  );
-
-  const attempt = async (op: () => Promise<unknown>) => {
-    try {
-      await op();
-      return true;
-    } catch (err) {
-      toast.error(String(err));
-      return false;
-    }
-  };
-
+  const retry = useCallback(() => void useLpmCommandsStore.getState().load(projectName), [projectName]);
   if (!lists) {
-    return <div className="flex h-full items-center justify-center text-[12px] text-[var(--text-muted)]">Loading…</div>;
+    if (failure !== null) return <SkillsReadFailed projectName={projectName} message={failure} onRetry={retry} />;
+    return <div className="flex h-full items-center justify-center bg-[var(--bg-primary)] text-[12px] text-[var(--text-muted)]">Loading…</div>;
   }
 
   const hasProject = lists.project !== null;
   const other = viewing ? findOther(lists, viewing) : null;
-  const empty = allCommands(lists).length === 0;
   const ops = skillOps({ projectName, lists, draft, setDraft });
   const pickedSkills = () => allCommands(lists).filter((c) => picked.has(commandKey(c)));
 
-  const openSkill = (c: LpmCommand) => {
+  // Opens `c`, as it is once `saved` is in place.
+  const openSkill = (c: CommandRef, saved: SavedSkill | null) => {
+    const now = skillAfterSave(projectName, c, saved);
+    if (!now) return;
     setViewing(null);
-    setDraft(draftOf(c));
-  };
-
-  const save = async () => {
-    if (!draft) return;
-    setSaving(true);
-    const { original, ...input } = draft;
-    await attempt(async () => {
-      const next = await saveLpmCommand(projectName, input, original);
-      const saved = allCommands(next).find((c) => sameCommand(c, input));
-      setDraft(saved ? draftOf(saved) : null);
-    });
-    setSaving(false);
+    setDraft(draftOf(now));
   };
 
   const moveOther = (scope: CommandScope, name: string, spot: OtherSpot) => {
@@ -207,9 +212,10 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
     else if (parseFolderKey(key)?.scope !== folder.scope) toast.info("A folder stays in its own list.");
   };
 
-  const convert = (scope: CommandScope, name: string, toLpm: boolean) =>
-    guard(() =>
+  const convert = (scope: CommandScope, named: string, toLpm: boolean) =>
+    leave((saved) =>
       void attempt(async () => {
+        const name = saved?.was?.scope === scope && saved.was.name === named ? saved.is.name : named;
         const next = await convertSkill(projectName, scope, name, toLpm);
         const made = toLpm ? scopeList(next, scope)?.commands.find((c) => c.name === name) : null;
         setViewing(toLpm ? null : { scope, name });
@@ -219,7 +225,7 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
 
   const actions: SkillRowActions = {
     onSelectOther: (scope, skill) =>
-      guard(() => {
+      leave(() => {
         setDraft(null);
         setViewing({ scope, name: skill.name });
       }),
@@ -235,11 +241,11 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
     canReveal: (c) => !!c.path && canRevealSkillFile(files.reachOf(c.path, c.scope)),
     copyName: (c) => void copyText(`/${c.name}`),
     duplicate: (c) =>
-      guard(
-        () =>
+      leave(
+        (saved) =>
           void attempt(async () => {
-            const made = await ops.duplicate(c);
-            if (made) openSkill(made);
+            const made = await ops.duplicate(skillAfterSave(projectName, c, saved) ?? c);
+            if (made) openSkill(made, null);
           }),
       ),
     move: (cs, to) =>
@@ -257,26 +263,11 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   // A skill dragged from among the picked ones takes them all along.
   const dragGroup = (c: LpmCommand) => (picked.size > 1 && picked.has(commandKey(c)) ? pickedSkills() : [c]);
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setDragging(null);
-    const key = over?.data.current?.folderKey as FolderKey | undefined;
-    if (!key) return;
-    const folder = active.data.current?.folder as DraggedFolder | undefined;
-    if (folder) {
-      if (!over?.data.current?.otherGroup) dropFolder(folder, key);
-      return;
-    }
-    const other = active.data.current?.other as OtherSkill | undefined;
-    if (other) {
-      dropOther(other, active.data.current?.scope as CommandScope, key, !!over?.data.current?.otherGroup);
-      return;
-    }
-    const c = active.data.current?.command as LpmCommand | undefined;
-    if (c) menu.move(dragGroup(c), key);
-  };
+  const viewed = other && viewing ? otherKey(viewing.scope, other.name) : null;
+  const open = draft ? (draft.original ? commandKey(draft.original) : "new") : viewed;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--bg-primary)]">
+    <SkillsTabFrame>
       <CommandsHeader
         hasProject={hasProject}
         onImport={(scope) =>
@@ -287,55 +278,54 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
           })
         }
       />
-      <DndContext
-        sensors={sensors}
-        collisionDetection={innermostTarget}
-        onDragStart={({ active }) => {
-          const { command, other, folder } = active.data.current ?? {};
-          const group = command ? dragGroup(command as LpmCommand).length : 1;
-          setDragging(
-            folder ? folderLabel(folder.name) : group > 1 ? `${group} skills` : `/${(command ?? other)?.name}`,
-          );
-        }}
-        onDragCancel={() => setDragging(null)}
-        onDragEnd={onDragEnd}
-      >
-        <div className="grid min-h-0 flex-1 grid-cols-[300px_minmax(0,1fr)]">
-          <CommandTree
-            lists={lists}
-            projectName={projectName}
-            projectLabel={projectLabel}
-            query={query}
-            selectedKey={
-              draft?.original ? commandKey(draft.original) : other && viewing ? otherKey(viewing.scope, other.name) : null
-            }
-            visible={visible}
-            focused={focused}
-            sort={sort}
-            picked={picked}
-            unsavedKey={dirty && draft?.original ? commandKey(draft.original) : null}
-            menu={menu}
-            onQuery={setQuery}
-            onSort={(next) => {
-              setSort(next);
-              saveSkillSort(next);
-            }}
-            onPicked={setPicked}
-            onSelect={(c) => guard(() => openSkill(c))}
-            actions={actions}
-            onNew={(where) =>
-              guard(() => {
-                setViewing(null);
-                setDraft(newDraft(where ?? draft, lists));
-              })
-            }
-            onCreateFolder={(scope, name) => void attempt(() => createLpmCommandFolder(projectName, scope, name))}
-            onRenameFolder={renameFolder}
-            onDeleteFolder={(scope, name) => {
-              const list = scopeList(lists, scope);
-              setConfirm({ kind: "folder", scope, name, count: list ? heldCount(list, name) : 0 });
-            }}
-          />
+      <SkillsDnd groupOf={dragGroup} onSkills={menu.move} onOther={dropOther} onFolder={dropFolder}>
+        <TwoSides
+          open={open}
+          rowOf={rowOf}
+          backLabel="All skills"
+          dirty={dirty}
+          onBack={() =>
+            leave(() => {
+              setDraft(null);
+              setViewing(null);
+            })
+          }
+          list={(hidden) => (
+            <CommandTree
+              lists={lists}
+              projectName={projectName}
+              projectLabel={projectLabel}
+              query={query}
+              selectedKey={draft?.original ? open : viewed}
+              visible={visible}
+              focused={focused && !hidden}
+              sort={sort}
+              picked={picked}
+              unsavedKey={dirty && draft?.original ? commandKey(draft.original) : null}
+              menu={menu}
+              onQuery={setQuery}
+              onSort={(next) => {
+                setSort(next);
+                saveSkillSort(next);
+              }}
+              onPicked={setPicked}
+              onSelect={(c) => leave((saved) => openSkill(c, saved))}
+              actions={actions}
+              onNew={(where) =>
+                leave(() => {
+                  setViewing(null);
+                  setDraft(newDraft(where ?? draft, lists));
+                })
+              }
+              onCreateFolder={(scope, name) => void attempt(() => createLpmCommandFolder(projectName, scope, name))}
+              onRenameFolder={renameFolder}
+              onDeleteFolder={(scope, name) => {
+                const list = scopeList(lists, scope);
+                setConfirm({ kind: "folder", scope, name, count: list ? heldCount(list, name) : 0 });
+              }}
+            />
+          )}
+        >
           {draft ? (
             <CommandEditor
               key={draft.original ? commandKey(draft.original) : "new"}
@@ -344,9 +334,9 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
               projectName={projectName}
               projectLabel={projectLabel}
               files={files}
-              saving={saving}
+              saving={guard.saving}
               onChange={setDraft}
-              onSave={() => void save()}
+              onSave={guard.save}
               onDelete={() => draft.original && setConfirm({ kind: "delete", targets: [draft.original] })}
             />
           ) : other && viewing ? (
@@ -361,39 +351,30 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
               onOpenInAgentSetup={() => actions.onOpenInAgentSetup(other)}
             />
           ) : (
-            <div className="flex min-h-0 items-start justify-center overflow-y-auto">
-              <EmptyState
-                icon={<SquareSlash size={20} />}
-                title={empty ? "Save the prompts you send most" : "Pick a skill"}
-                body={
-                  empty
-                    ? "A skill is a prompt you run by typing /name in an agent's input, and every agent can use it. This project's skills travel with it in git; global ones work everywhere."
-                    : "Or press New. Drag a skill onto a folder to move it."
-                }
-              />
-            </div>
+            <SkillsEmpty none={allCommands(lists).length === 0} />
           )}
-        </div>
-        <DragOverlay dropAnimation={null}>
-          {dragging && (
-            <span className="inline-flex rounded-md border border-[var(--accent-cyan)]/50 bg-[var(--bg-secondary)] px-2.5 py-1 font-mono text-[12.5px] text-[var(--accent-cyan)] shadow-lg">
-              {dragging}
-            </span>
-          )}
-        </DragOverlay>
-      </DndContext>
+        </TwoSides>
+      </SkillsDnd>
+      <UnsavedChangesDialog
+        open={guard.asking && draft !== null}
+        name={draft?.original ? `/${draft.original.name}` : null}
+        noun="skill"
+        blocked={draft && draftProblem(draft, lists)}
+        onCancel={guard.cancel}
+        onDiscard={guard.discard}
+        onSave={guard.saveAndLeave}
+      />
       <CommandsConfirm
         confirm={confirm}
         onCancel={() => setConfirm(null)}
         onConfirm={(c) => {
           setConfirm(null);
-          if (c.kind === "discard") c.then();
-          else if (c.kind === "delete") {
+          if (c.kind === "delete") {
             setPicked(NO_PICKS);
             void ops.remove(c.targets);
           } else deleteFolder(c.scope, c.name);
         }}
       />
-    </div>
+    </SkillsTabFrame>
   );
 }

@@ -9,6 +9,8 @@
     <string name="claudeaccount_choose">Choose Accounts</string>
     <string name="claudeaccount_choose_hint">Take turns on up to %1$d, in order</string>
     <string name="claudeaccount_turns">Take turns, in this order</string>
+    <string name="claudeaccount_allow">Allow %1$s…</string>
+    <string name="claudeaccount_allow_billed">Can be billed to its organization</string>
     <string name="claudeaccount_switching_off">Switching is off: new sessions use the first</string>
     <string name="claudeaccount_new_sessions">New sessions</string>
     <string name="claudeaccount_tab_continue">Continue this conversation on</string>
@@ -35,5 +37,6 @@
     <string name="claudeaccount_consent_confirm_many">They\'re Only Mine</string>
     <string name="claudeaccount_consent_cancel">Cancel</string>
     <string name="claudeaccount_consent_account">%1$s (%2$s)</string>
+    <string name="claudeaccount_consent_org">%1$s\nNot a personal plan. Its use counts against, and can be billed to, its organization.</string>
     <string name="claudeaccount_consent_message">%1$s\n\nNew Claude sessions start on the first account in your list and move to the next one only when an account is close to its 5-hour or weekly limit. Sessions already running stay on their account.\n\nEvery account must be yours alone. Anthropic hasn’t said whether switching accounts when one runs low is allowed, and it can limit or close accounts it believes break its terms. Usage credits or a higher plan are Anthropic’s supported ways to keep working past a limit.</string>
 </resources>

@@ -213,13 +213,16 @@ internal fun FileHeaderBar(
     if (confirmingDiscard) {
         DiscardConfirmation(
             row = row,
-            onDiscard = { actions.discardFile(path) },
+            onDiscard = { actions.discardFile(row.file) },
             onDismiss = { confirmingDiscard = false }
         )
     }
 }
 
-/** "Discard changes to <name>?": the file goes back to the last commit, and can be undone. */
+/**
+ * "Discard changes to <name>?", or "Delete <name>?" for a file the last commit doesn't
+ * have: either can be undone.
+ */
 @Composable
 private fun DiscardConfirmation(
     row: ReviewRow.FileHeader,
@@ -227,11 +230,27 @@ private fun DiscardConfirmation(
     onDismiss: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    val deletes = row.file.isNew
     LpmConfirmationDialog(
-        title = stringResource(R.string.git_file_discard_title, row.file.name),
-        message = stringResource(R.string.git_file_discard_message, row.path),
+        title = stringResource(
+            if (deletes) R.string.git_file_delete_title else R.string.git_file_discard_title,
+            row.file.name
+        ),
+        message = stringResource(
+            if (deletes) R.string.git_file_delete_message else R.string.git_file_discard_message,
+            row.path
+        ),
         buttons = listOf(
-            AlertButton(stringResource(R.string.git_file_discard_confirm), AlertRole.Destructive) {
+            AlertButton(
+                stringResource(
+                    if (deletes) {
+                        R.string.git_file_delete_confirm
+                    } else {
+                        R.string.git_file_discard_confirm
+                    }
+                ),
+                AlertRole.Destructive
+            ) {
                 haptics.performHapticFeedback(HapticFeedbackType.Reject)
                 onDiscard()
             }

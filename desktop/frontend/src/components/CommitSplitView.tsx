@@ -1,30 +1,39 @@
-import { useState } from "react";
-import { moveFile, readyToCommit, withMessage } from "../commitSplit";
+import { Fragment, useState } from "react";
+import { readyToCommit } from "../commitSplit";
 import { count } from "../count";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import type { CommitSplit } from "../hooks/useCommitSplit";
+import { CommitSplitGroup } from "./CommitSplitGroup";
+import { CommitSplitHookPanel } from "./CommitSplitHookPanel";
 import { ChevronDownIcon, XIcon } from "./icons";
 
 interface CommitSplitViewProps {
   split: CommitSplit;
+  projectPath: string;
+  onBack: () => void;
   onClose: () => void;
   onDone: () => void;
+  /** It stopped before the last commit, with the ones before it made. */
+  onStopped: () => void;
 }
 
 /** The commit dialog once the changes are split: each commit's message,
  *  editable, and its files, which can move between commits. They are made in
  *  the order listed. */
-export function CommitSplitView({ split, onClose, onDone }: CommitSplitViewProps) {
+export function CommitSplitView({ split, projectPath, onBack, onClose, onDone, onStopped }: CommitSplitViewProps) {
   const groups = split.groups ?? [];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useOutsideClick<HTMLDivElement>(() => setMenuOpen(false), menuOpen);
   const busy = split.busy !== false;
   const canCommit = !busy && readyToCommit(groups);
-  const label = `Commit ${groups.length}`;
+  const commits = count(groups.length, "commit", "commits");
+  const label = `Make ${commits}`;
 
-  const commit = async (andPush: boolean) => {
+  const commit = async (andPush: boolean, skipHooks = false) => {
     setMenuOpen(false);
-    if (await split.commitAll(andPush)) onDone();
+    if (!canCommit) return;
+    if (await split.commitAll(andPush, skipHooks)) onDone();
+    else onStopped();
   };
 
   return (
@@ -42,57 +51,23 @@ export function CommitSplitView({ split, onClose, onDone }: CommitSplitViewProps
       </div>
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5 pb-4">
         <p className="text-xs text-[var(--text-muted)]">
-          {count(groups.length, "commit", "commits")}, made in this order. Edit a message or move a file to another commit.
+          {split.landed > 0
+            ? `${count(split.landed, "commit", "commits")} made, ${groups.length} to go in this order.`
+            : `${commits}, made in this order.`}{" "}
+          Edit a message or move a file to another commit.
         </p>
-        {groups.map((group, i) => (
-          <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]">
-            <div className="flex items-start gap-2 px-3 pt-2.5">
-              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--bg-active)] text-[10px] font-medium tabular-nums text-[var(--text-secondary)]">
-                {i + 1}
-              </span>
-              <textarea
-                value={group.message}
-                onChange={(e) => split.setGroups(withMessage(groups, i, e.target.value))}
-                aria-label={`Message for commit ${i + 1}`}
-                placeholder="Describe this commit..."
-                disabled={busy}
-                rows={Math.min(4, Math.max(1, group.message.split("\n").length))}
-                spellCheck={false}
-                className="min-w-0 flex-1 resize-none bg-transparent font-mono text-[12.5px] leading-[1.5] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"
-              />
-            </div>
-            <ul className="mt-2 flex flex-col border-t border-[var(--border)]/70 py-1">
-              {group.files.map((file) => (
-                <li key={file} className="flex items-center gap-2 px-3 py-0.5 text-[11.5px]">
-                  <span className="min-w-0 flex-1 truncate font-mono text-[var(--text-secondary)]" title={file}>
-                    {file}
-                  </span>
-                  {split.partial.has(file) && (
-                    <span className="shrink-0 text-[11px] text-[var(--text-muted)]">only its ticked changes</span>
-                  )}
-                  <select
-                    value={i}
-                    disabled={busy}
-                    aria-label={`Commit for ${file}`}
-                    onChange={(e) => split.setGroups(moveFile(groups, file, Number(e.target.value)))}
-                    className="shrink-0 rounded border border-[var(--border)] bg-[var(--bg-primary)] px-1 py-0.5 text-[11px] text-[var(--text-secondary)] outline-none hover:border-[var(--text-muted)]/50 disabled:opacity-50"
-                  >
-                    {groups.map((_, j) => (
-                      <option key={j} value={j}>
-                        Commit {j + 1}
-                      </option>
-                    ))}
-                    <option value={groups.length}>New commit</option>
-                  </select>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {groups.map((_, i) => (
+          <Fragment key={i}>
+            <CommitSplitGroup split={split} index={i} />
+            {i === 0 && (
+              <CommitSplitHookPanel split={split} projectPath={projectPath} onRetry={(push, skip) => void commit(push, skip)} />
+            )}
+          </Fragment>
         ))}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
         <button
-          onClick={() => split.setGroups(null)}
+          onClick={onBack}
           disabled={busy}
           className="rounded-lg px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
         >
@@ -119,7 +94,7 @@ export function CommitSplitView({ split, onClose, onDone }: CommitSplitViewProps
               {(
                 [
                   { text: label, push: false },
-                  { text: `${label} and Push`, push: true },
+                  { text: `${label} and push`, push: true },
                 ] as const
               ).map((opt) => (
                 <button

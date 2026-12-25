@@ -120,7 +120,7 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
 
   return (
     <>
-      <div className="mt-4 flex min-h-[200px] flex-1 gap-2">
+      <div className="mt-4 flex min-h-[140px] flex-1 gap-2 @min-[800px]/stats:min-h-[200px]">
         <div className="relative w-11 shrink-0">
           {ticks.map((tick) => (
             <span
@@ -299,7 +299,7 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
         </div>
       </div>
 
-      <div className="mt-2.5 flex items-center gap-4 pl-[52px] text-[11px] text-[var(--text-muted)]">
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap pl-[52px] text-[11px] text-[var(--text-muted)]">
         {count === 1 ? (
           <span>Single day — pick a longer range for trends</span>
         ) : (

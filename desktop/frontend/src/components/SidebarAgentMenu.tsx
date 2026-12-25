@@ -1,6 +1,7 @@
 import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pin, PinOff, Settings2, Users } from "lucide-react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
-import { isMovableAgent, moveAgent, movesByMemory } from "../agentMoves";
+import { isMovableAgent, movesByMemory } from "../agentMovePlan";
+import { moveAgent } from "../agentMoves";
 import { FINISH_PAUSED_LABEL, PAUSED_LABEL } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";

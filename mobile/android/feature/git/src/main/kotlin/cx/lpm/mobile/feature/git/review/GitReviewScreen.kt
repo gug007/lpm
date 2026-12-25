@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.PictureReview
 import cx.lpm.mobile.core.model.ReviewComment
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -70,8 +71,8 @@ class ReviewActions(
     val undoDiscard: (id: String) -> Unit = {},
     /** The push notice's button: the branch's checks, or a pull request for it. */
     val nextStep: (GitNextStep) -> Unit = {},
-    /** A file's "Discard Changes", confirmed: [path] goes back to the last commit. */
-    val discardFile: (path: String) -> Unit = {},
+    /** A file's "Discard Changes", confirmed: it goes back to the last commit, or away. */
+    val discardFile: (GitFile) -> Unit = {},
     /** × on the kept draft over Commit. */
     val clearDraft: () -> Unit = {},
     /** The list scrolled to the file the screen opened on. */
@@ -166,7 +167,7 @@ fun GitReviewScreen(
                         }
                     }
                 )
-                ReviewOverlayContent(state, actions.retry, actions.createPullRequest)
+                ReviewOverlayContent(state, actions)
             }
             GitNoticeBanner(
                 notice = state.notice,
@@ -356,7 +357,7 @@ private fun ReviewItem(
             if (picture != null) {
                 ChangedPictureView(picture, pictures)
             } else {
-                FileNoteRow(row.note, onRetry = { actions.retryDiff(row.path) })
+                DiffNoteRow(row.note, onRetry = { actions.retryDiff(row.path) })
             }
         }
 

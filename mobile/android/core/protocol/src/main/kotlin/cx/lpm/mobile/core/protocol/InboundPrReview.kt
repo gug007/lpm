@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.PrBranchPull
 import cx.lpm.mobile.core.model.PrDetails
 import cx.lpm.mobile.core.model.PrDiscussion
 import cx.lpm.mobile.core.model.PrFile
@@ -68,6 +69,8 @@ data class PrUpdateBranchReply(
     override val project: String,
     override val number: Int,
     val upToDate: Boolean,
+    /** How pulling it into the project's folder went; null from a Mac that doesn't say. */
+    val pulled: PrBranchPull?,
     override val error: String?
 ) : PrReply
 
@@ -132,6 +135,7 @@ internal val prReviewParsers = parsers {
             project = o.str("project"),
             number = o.number,
             upToDate = o.bool("upToDate") ?: false,
+            pulled = PrBranchPull.of(o.string("pulled")),
             error = o.failure(PR_REPLY_FALLBACK)
         )
     }

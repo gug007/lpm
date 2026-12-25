@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.CodexAccountInfo
 import cx.lpm.mobile.core.model.LimitWindow
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.ProviderLimits
+import cx.lpm.mobile.core.model.USAGE_NEAR_LIMIT
 import cx.lpm.mobile.core.model.UsageAccount
 import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.limitsKey
@@ -43,6 +44,11 @@ data class UsageRow(
     val percentText: String,
     /** The window in [percentText] is nearly used up. */
     val nearLimit: Boolean,
+    /**
+     * It is used up: [detail] is when it comes back, and the row stays at full strength
+     * however old its reading is.
+     */
+    val reached: Boolean,
     val windowLabel: String,
     /** "5h" beside the reset for the 5-hour window; empty for the weekly one. */
     val windowShort: String,
@@ -96,12 +102,6 @@ data class UsageLane(val fraction: Double) {
 private const val CLAUDE_PREFIX = "claude:"
 private const val CODEX_PREFIX = "codex:"
 private val UsageTools = listOf("claude", "codex")
-
-/**
- * A window this far gone is near its limit: the desktop's `SWITCH_AT`, past which new
- * sessions take turns elsewhere.
- */
-private const val USAGE_NEAR_LIMIT = 90.0
 
 private data class UsageIdentity(
     val id: String,
@@ -197,6 +197,7 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
         detail = detail,
         percentText = reading.percentText,
         nearLimit = (reading.used ?: 0.0) >= USAGE_NEAR_LIMIT,
+        reached = reading.reached,
         windowLabel = if (windowed) reading.main.label else "",
         windowShort = if (windowed) reading.main.short else "",
         lane = if (windowed || c.tokens == 0L) reading.other?.let { laneFor(it.win) } else null,
@@ -206,7 +207,7 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
         tokens = c.tokens,
         sessions = c.sessions,
         data = data,
-        stale = data?.let { macNow - it.updatedAt > STALE_MS } ?: false
+        stale = !reading.reached && data != null && macNow - data.updatedAt > STALE_MS
     )
 }
 

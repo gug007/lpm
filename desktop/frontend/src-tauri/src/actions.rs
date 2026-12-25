@@ -468,7 +468,13 @@ pub fn run_action(
     ports::format_action_port(&action_name, &plan.ports)?; // pre-check; no spawn on conflict
     let on_exit = plan.on_exit.take();
 
-    let (mut child, stdout) = spawn_merged(action_command(&plan))?;
+    let mut command = action_command(&plan);
+    command.stdin(Stdio::null());
+    // Its own session, as a background run's: Stop signals the whole tree.
+    #[cfg(unix)]
+    crate::osproc::detach(&mut command);
+    let (mut child, stdout) = spawn_merged(command)?;
+    crate::runcancel::track(&run_id, child.id() as i32);
     let no_terminal = plan.shell_has_no_terminal();
 
     let app2 = app.clone();
@@ -487,8 +493,11 @@ pub fn run_action(
             }
         }
         let status = child.wait().ok();
-        let success = status.map(|s| s.success()).unwrap_or(false);
-        let error = if success {
+        let stopped = crate::runcancel::was_stopped(&run_id);
+        let success = !stopped && status.map(|s| s.success()).unwrap_or(false);
+        let error = if stopped {
+            crate::command_run::STOPPED_ERR.to_string()
+        } else if success {
             String::new()
         } else {
             exit_status_string(status)
@@ -499,7 +508,7 @@ pub fn run_action(
                 run_id,
                 success,
                 error,
-                tests: plan.tests(printed),
+                tests: plan.tests(printed).filter(|_| !stopped),
             },
         );
         if let Some(f) = on_exit {

@@ -72,7 +72,7 @@ pub(super) fn start(
         let printed = said(&key).unwrap_or_default();
         followed().lock().unwrap().remove(&key);
         let stopped = take_canceled(&key);
-        active_runs().lock().unwrap().remove(&key);
+        clear_active(&key);
         let at = now_secs();
         let (result, output) = how_it_went(ended, stopped, &printed);
         let entry = HistoryEntry {

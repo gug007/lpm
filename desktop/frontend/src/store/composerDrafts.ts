@@ -42,11 +42,14 @@ export interface PromptTies {
   todoId?: string;
   // Taken off the schedule to edit: what it goes back on with.
   edited?: EditedTiming;
+  // The saved draft it was opened from: sending the prompt makes that draft the
+  // sent message, and saving it again updates it.
+  draftId?: string;
 }
 
 export interface ComposerStash extends ComposerHistoryEntry, PromptTies {}
 
-export const tiesOf = ({ todoId, edited }: PromptTies): PromptTies => ({ todoId, edited });
+export const tiesOf = ({ todoId, edited, draftId }: PromptTies): PromptTies => ({ todoId, edited, draftId });
 
 export interface ComposerDraft {
   tabs: ComposerInputTab[];
@@ -116,6 +119,9 @@ export function activePrompt(terminalId: string, historyKey?: string): ComposerI
   return draft && activeTabOf(draft);
 }
 
+/** What the prompt on screen in a terminal's composer says. */
+export const composerTextOf = (terminalId: string, historyKey?: string): string => activePrompt(terminalId, historyKey)?.text ?? "";
+
 /** Whether a prompt in a terminal's composer is the to-do `todoId`. */
 export function composerHoldsTodo(terminalId: string, historyKey: string, todoId: string): boolean {
   const draft = drafts.get(terminalId) ?? (historyKey === terminalId ? undefined : loadPersistedDraft(historyKey));
@@ -140,6 +146,7 @@ export function loadComposerDraft(terminalId: string, historyKey?: string): Comp
 
 export function saveComposerDraft(terminalId: string, draft: ComposerDraft, historyKey?: string): void {
   drafts.set(terminalId, draft);
+  setComposerWriting(terminalId, draft.tabs.some((tab) => tab.text.trim() !== ""));
   if (historyKey) schedulePersistDraft(historyKey, draft);
 }
 

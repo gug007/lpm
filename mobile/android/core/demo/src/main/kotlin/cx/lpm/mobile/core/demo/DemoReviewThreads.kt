@@ -8,6 +8,13 @@ package cx.lpm.mobile.core.demo
 private const val THREADS_PR_URL = "https://github.com/example/storefront/pull/42"
 private const val THREAD_GONE = "This comment isn't open on GitHub anymore."
 
+/** Long enough to be cut until Show more opens it. */
+internal const val DEMO_DOUBLE_TAP =
+    "Disable the button while the payment intent is being created, or a double tap charges " +
+        "twice. We saw this on the old checkout too: the second request got through before the " +
+        "first one answered, and support had to refund both. Keep it disabled until the intent " +
+        "comes back or fails, and show a spinner in it so it doesn't look stuck."
+
 /** One review comment still open on storefront's pull request, and its replies. */
 internal data class DemoReviewThread(
     val id: String,
@@ -39,8 +46,7 @@ internal data class DemoReviewThread(
                 listOf(
                     Comment(
                         "samlee",
-                        "Disable the button while the payment intent is being created, " +
-                            "or a double tap charges twice.",
+                        DEMO_DOUBLE_TAP,
                         "2026-11-18T09:12:01Z"
                     )
                 )

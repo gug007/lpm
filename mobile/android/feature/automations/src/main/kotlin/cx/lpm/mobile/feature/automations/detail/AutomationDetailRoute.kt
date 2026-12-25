@@ -15,6 +15,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.AutomationRunKey
+import cx.lpm.mobile.core.navigation.ProjectKey
+import cx.lpm.mobile.feature.automations.AutomationsSlots
 import cx.lpm.mobile.feature.automations.editor.AutomationEditorSheet
 import cx.lpm.mobile.feature.automations.editor.AutomationEditorTarget
 import cx.lpm.mobile.feature.automations.ui.LiveOutputPolling
@@ -28,6 +30,7 @@ fun AutomationDetailRoute(
     onNavigate: (NavKey) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    slots: AutomationsSlots = AutomationsSlots(),
     viewModel: AutomationDetailViewModel =
         hiltViewModel<AutomationDetailViewModel, AutomationDetailViewModel.Factory>(
             creationCallback = { it.create(key) }
@@ -35,11 +38,12 @@ fun AutomationDetailRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editor by remember { mutableStateOf<AutomationEditorTarget?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(key) { viewModel.load() }
-    LiveOutputPolling(running = state.job?.running == true, poll = viewModel::loadLiveOutput)
+    LiveOutputPolling(running = state.here.running, poll = viewModel::loadLiveOutput)
 
     AutomationDetailScreen(
         state = state,
@@ -67,7 +71,13 @@ fun AutomationDetailRoute(
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.runBarTapped()
             },
+            stopHere = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.stopHere()
+            },
             takeOver = viewModel::takeOver,
+            openCopy = { onNavigate(ProjectKey(it, key.session)) },
+            removeCopy = { removing = it },
             answer = viewModel::answer,
             dismissQuestion = viewModel::dismissQuestion
         )
@@ -76,5 +86,6 @@ fun AutomationDetailRoute(
     editor?.let { target ->
         AutomationEditorSheet(target = target, session = key.session, onDismiss = { editor = null })
     }
+    removing?.let { copy -> slots.removeCopyQuestion(key.session, copy) { removing = null } }
     state.error?.let { UpdateFailedAlert(it, viewModel::dismissError) }
 }

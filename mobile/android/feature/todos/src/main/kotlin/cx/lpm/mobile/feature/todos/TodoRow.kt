@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,11 +39,14 @@ import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
+import cx.lpm.mobile.core.model.needsYou
 import cx.lpm.mobile.core.model.waitingTab
 import cx.lpm.mobile.core.ui.providerMeta
+import cx.lpm.mobile.core.ui.tint
 
 /** What a row's controls do. */
 internal class TodoRowActions(
@@ -61,6 +65,7 @@ internal class TodoRowActions(
 internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRowActions) {
     var menu by remember { mutableStateOf(false) }
     val done = todo.status == Todo.Status.Done
+    val asks = todo.needsYou(state.asking)
     val swipeDone = SwipeAction(
         label = stringResource(if (done) R.string.todos_not_done else R.string.todos_swipe_done),
         icon = DesignR.drawable.ic_check,
@@ -79,7 +84,9 @@ internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRo
             ListRow(
                 onClick = { actions.open(todo) },
                 onLongClick = { menu = true },
-                leading = { TodoMark(todo) { actions.tick(todo) } },
+                leading = {
+                    if (asks) NeedsYouMark() else TodoMark(todo) { actions.tick(todo) }
+                },
                 trailing = if (todo.status == Todo.Status.Todo && todo.project.isNotEmpty()) {
                     { RunCircle { actions.open(todo) } }
                 } else {
@@ -95,7 +102,7 @@ internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRo
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    MetaLine(todo, state, now)
+                    MetaLine(todo, state, asks, now)
                 }
             }
         }
@@ -124,7 +131,7 @@ internal fun TodoRow(todo: Todo, state: TodosUiState, now: Long, actions: TodoRo
 }
 
 @Composable
-private fun MetaLine(todo: Todo, state: TodosUiState, now: Long) {
+private fun MetaLine(todo: Todo, state: TodosUiState, asks: Boolean, now: Long) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -133,23 +140,23 @@ private fun MetaLine(todo: Todo, state: TodosUiState, now: Long) {
             ProjectTag(todo, state, Modifier.weight(1f, fill = false))
         }
         val day = todoDayText(todo, localDay(now))
-        if (day != null) TodoDayLabel(day) else StandingText(todo, now)
+        if (day != null) TodoDayLabel(day) else StandingText(todo, asks, now)
     }
 }
 
-/** Who finished it or runs it, or its age. */
+/** Who finished it, runs it or waits for an answer, or its age. */
 @Composable
-private fun StandingText(todo: Todo, now: Long) {
+private fun StandingText(todo: Todo, asks: Boolean, now: Long) {
     val colors = LpmTheme.colors
     val agent = providerMeta(todo.agent).short
     val text = when (todo.status) {
         Todo.Status.Review -> stringResource(R.string.todos_finished, agent)
 
-        Todo.Status.Running -> stringResource(
-            R.string.todos_agent_age,
-            agent,
-            TodoListing.age(todo.runAt, now)
-        )
+        Todo.Status.Running -> if (asks) {
+            stringResource(R.string.todos_needs_you, agent)
+        } else {
+            stringResource(R.string.todos_agent_age, agent, TodoListing.age(todo.runAt, now))
+        }
 
         Todo.Status.Done -> TodoListing.age(todo.doneAt, now)
 
@@ -161,8 +168,14 @@ private fun StandingText(todo: Todo, now: Long) {
     }
     Text(
         text = text,
-        style = LpmTheme.typography.footnote,
-        color = if (todo.status == Todo.Status.Review) colors.tint else colors.secondaryLabel,
+        style = LpmTheme.typography.footnote.let {
+            if (asks) it.copy(fontWeight = FontWeight.SemiBold) else it
+        },
+        color = when {
+            asks -> AgentState.NeedsYou.tint
+            todo.status == Todo.Status.Review -> colors.tint
+            else -> colors.secondaryLabel
+        },
         maxLines = 1
     )
 }
@@ -189,6 +202,17 @@ private fun ProjectTag(todo: Todo, state: TodosUiState, modifier: Modifier = Mod
                 }
             )
             .padding(horizontal = 6.dp, vertical = 2.dp)
+    )
+}
+
+/** In place of the box while the to-do's agent waits for an answer. */
+@Composable
+private fun NeedsYouMark() {
+    Icon(
+        painter = painterResource(DesignR.drawable.ic_notifications_fill),
+        contentDescription = null,
+        tint = AgentState.NeedsYou.tint,
+        modifier = Modifier.size(22.dp)
     )
 }
 

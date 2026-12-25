@@ -1,0 +1,54 @@
+# What was written in a chat but not sent stays with it: the list says Draft in place of
+# the time, another chat's field is empty, and the words are there on coming back.
+appId: cx.lpm.mobile
+name: 67-notes-draft
+tags: [demo, notes]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Notes"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Notes"
+      - extendedWaitUntil:
+          visible: "Ideas"
+          timeout: 5000
+- assertNotVisible: "Draft"
+- tapOn: "Ideas"
+- extendedWaitUntil:
+    visible: ".*keep the confirmation page calm for now."
+    timeout: 5000
+- tapOn: "Write a note…"
+- inputText: "Half a thought"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Draft"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-draft-in-list
+- tapOn: "General"
+- extendedWaitUntil:
+    visible: "Weekly sync moved to Wednesday."
+    timeout: 5000
+- assertVisible: "Write a note…"
+- runFlow: subflows/back.yaml
+- tapOn: "Ideas"
+- extendedWaitUntil:
+    visible: "Half a thought"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-draft-back

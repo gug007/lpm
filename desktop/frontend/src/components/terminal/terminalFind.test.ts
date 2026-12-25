@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SearchAddon } from "@xterm/addon-search";
 import type { Terminal } from "@xterm/xterm";
-import { clearFind, findResultsLabel, MATCH_DECORATIONS, runFind, watchFindResults } from "./terminalFind";
+import { findColors } from "./findColors";
+import { clearFind, findResultsLabel, runFind, watchFindResults } from "./terminalFind";
 
 const term = { rows: 24, refresh: vi.fn() } as unknown as Terminal;
 const target = (search: SearchAddon) => ({ term, search });
@@ -23,7 +24,7 @@ describe("runFind", () => {
     expect(search.findNext).toHaveBeenCalledWith("error", {
       caseSensitive: true,
       regex: false,
-      decorations: MATCH_DECORATIONS,
+      decorations: findColors(undefined),
     });
   });
 

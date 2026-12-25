@@ -16,6 +16,8 @@ import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.GitIssuesKey
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.core.navigation.SheetStack
+import cx.lpm.mobile.core.navigation.rememberSheetNavigator
 
 /**
  * The Git section's Issues row: the list, and "Start on #N" over it for the issue
@@ -73,33 +75,53 @@ private fun IssueStartSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheet = rememberModalSheetState()
+    val pages = rememberSheetNavigator(IssueStartPage.Form)
     val haptics = LocalHapticFeedback.current
     ModalSheet(
         onDismissRequest = { if (!state.form.starting) onDismiss() },
         state = sheet
     ) {
-        IssueStartForm(
-            issue = issue,
-            state = state,
-            actions = IssueStartActions(
-                cancel = { sheet.dismiss(onDismiss) },
-                start = {
-                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    viewModel.start { started ->
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        sheet.dismiss {
-                            onDismiss()
-                            onStart(started)
-                        }
-                    }
-                },
-                pickAgent = viewModel::pickAgent,
-                chooseModel = viewModel::chooseModel,
-                chooseEffort = viewModel::chooseEffort,
-                setPlace = viewModel::setPlace,
-                setClosesIssue = viewModel::setClosesIssue,
-                setPrompt = viewModel::setPrompt
-            )
-        )
+        SheetStack(pages) { page ->
+            when (page) {
+                IssueStartPage.Form -> IssueStartForm(
+                    issue = issue,
+                    state = state,
+                    actions = IssueStartActions(
+                        cancel = { sheet.dismiss(onDismiss) },
+                        start = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            viewModel.start { started ->
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                sheet.dismiss {
+                                    onDismiss()
+                                    onStart(started)
+                                }
+                            }
+                        },
+                        pickAgent = viewModel::pickAgent,
+                        chooseModel = viewModel::chooseModel,
+                        chooseEffort = viewModel::chooseEffort,
+                        setPlace = viewModel::setPlace,
+                        setClosesIssue = viewModel::setClosesIssue,
+                        openStartFrom = { pages.push(IssueStartPage.StartFrom) },
+                        setPrompt = viewModel::setPrompt
+                    )
+                )
+
+                IssueStartPage.StartFrom -> state.start?.let { start ->
+                    StartFromPage(
+                        start = start,
+                        from = state.form.from,
+                        onPick = {
+                            viewModel.startFrom(it)
+                            pages.back()
+                        },
+                        onBack = pages::back
+                    )
+                }
+            }
+        }
     }
 }
+
+private enum class IssueStartPage { Form, StartFrom }

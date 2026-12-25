@@ -41,6 +41,13 @@ async function playSetup(args: Record<string, unknown>) {
   throw new Error("This is a demo, so there's no server to pair with. Download lpm to set up a real one.");
 }
 
+// A server at a new address, which nobody in a demo has.
+async function playAddressCheck() {
+  await wait(STEP_MS);
+  throw new Error("This is a demo, so there's no server at that address. Download lpm to connect to a real one.");
+}
+
 export const serverSetupCommands: CommandMap = {
   peer_add_ssh_host: playSetup,
+  peer_check_ssh_address: playAddressCheck,
 };

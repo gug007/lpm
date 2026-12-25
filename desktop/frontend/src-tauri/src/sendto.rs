@@ -8,9 +8,9 @@
 
 use crate::notifychannels::NotificationEvent;
 use crate::rt::AppHandle;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::sync::Arc;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 pub const LPM: &str = "lpm";
 
@@ -25,7 +25,37 @@ pub struct Report {
     /// The question the run is waiting on, for destinations that can take an
     /// answer.
     pub asking: Option<Asking>,
+    /// The run it's about, to say what a failed send lost.
+    pub job: Option<JobNews>,
 }
+
+pub struct JobNews {
+    pub project: String,
+    pub job_id: String,
+    /// `title` as lpm itself says it, without the quotes.
+    pub news: String,
+}
+
+/// Why a send failed.
+#[derive(Debug)]
+pub struct SendError {
+    /// In plain words, with the way out.
+    pub reason: String,
+    /// As the service said it.
+    pub raw: String,
+}
+
+impl From<String> for SendError {
+    fn from(text: String) -> Self {
+        SendError {
+            reason: text.clone(),
+            raw: text,
+        }
+    }
+}
+
+/// A result couldn't be sent: shown here, and on the computers driving this one.
+pub(crate) const FAILED_EVENT: &str = "send-to-failed";
 
 pub struct Asking {
     pub project: String,
@@ -37,7 +67,7 @@ pub trait Destination: Sync {
     fn id(&self) -> &'static str;
     fn label(&self) -> &'static str;
     /// `target` names one of the service's targets; None is its default.
-    fn send(&self, target: Option<&str>, report: &Report) -> Result<(), String>;
+    fn send(&self, target: Option<&str>, report: &Report) -> Result<(), SendError>;
 }
 
 static EXTERNAL: &[&dyn Destination] = &[&crate::telegram::Telegram];
@@ -78,24 +108,47 @@ pub fn deliver(app: &AppHandle, ids: &[String], report: Report) {
         let report = Arc::clone(&report);
         let app = app.clone();
         std::thread::spawn(move || {
-            if let Err(error) = dest.send(target.as_deref(), &report) {
-                let _ = app.emit(
-                    "send-to-failed",
-                    json!({ "destination": dest.label(), "title": report.title, "error": error }),
-                );
-                if crate::statusnotify::should_notify(
-                    &app,
-                    NotificationEvent::Automation,
-                    crate::projectnotify::About::App,
-                ) {
-                    crate::statusnotify::notify(
-                        &app,
-                        &format!("Couldn't send to {}", dest.label()),
-                        &format!("{} {error}", report.title),
-                    );
-                }
+            if let Err(e) = dest.send(target.as_deref(), &report) {
+                let news = report.job.as_ref().map_or(&report.title, |j| &j.news);
+                let payload = json!({
+                    "destination": dest.label(),
+                    "title": news,
+                    "reason": e.reason,
+                    "error": e.raw,
+                    "jobId": report.job.as_ref().map(|j| &j.job_id),
+                    "project": report.job.as_ref().map(|j| &j.project),
+                });
+                let _ = app.emit(FAILED_EVENT, &payload);
+                banner(&app, &payload, "");
             }
         });
+    }
+}
+
+fn banner(app: &AppHandle, failed: &Value, from: &str) {
+    let text = |key: &str| failed[key].as_str().unwrap_or_default();
+    let reason = failed["reason"].as_str().unwrap_or(text("error"));
+    if crate::statusnotify::should_notify(
+        app,
+        NotificationEvent::Automation,
+        crate::projectnotify::About::App,
+    ) {
+        crate::statusnotify::notify(
+            app,
+            &format!("Couldn't send to {}{from}", text("destination")),
+            &format!("{} {reason}", text("title")),
+        );
+    }
+}
+
+/// A connected computer couldn't send a result: a server has nobody at it to
+/// see a banner. The app shows the rest itself.
+pub(crate) fn from_peer(app: &AppHandle, slug: &str, failed: &Value) {
+    let Some(hub) = app.try_state::<crate::peerclient::PeerClientHub>() else {
+        return;
+    };
+    if failed["destination"].is_string() {
+        banner(app, failed, &format!(" from {}", hub.peer_alias(slug)));
     }
 }
 

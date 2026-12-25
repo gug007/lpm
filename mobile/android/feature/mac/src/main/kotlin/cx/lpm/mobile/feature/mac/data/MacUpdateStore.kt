@@ -44,6 +44,9 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
     // What the Mac ran when the install began. Coming back on anything else is the
     // update having landed.
     private var from: String? = null
+
+    // The release that landed while this phone followed the install.
+    private var watched: String? = null
     private var giveUp: Job? = null
     private var fade: Job? = null
     private var lookupFade: Job? = null
@@ -67,24 +70,7 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         }
 
     override fun wire(client: LpmClient) {
-        client.onBuild = { build ->
-            if (client === session.client && !session.state.value.demoMode) noteBuild(build)
-        }
-        client.onUpdateCheck = { if (client === session.client) apply(it) }
-        client.onUpdateProgress = { if (client === session.client) apply(it) }
-        client.onUpdateInstall = { _, error -> if (client === session.client) finished(error) }
-        client.onUpdateCancel = { stopping ->
-            if (client === session.client &&
-                !stopping
-            ) {
-                mutable.update { it.copy(cancelling = false) }
-            }
-        }
-        client.onUpdateScheduled = { if (client === session.client) noteScheduled(it) }
-        client.onUpdateSchedule = { scheduled, error ->
-            if (client === session.client) scheduleAnswered(scheduled, error)
-        }
-        client.onUpdateUnschedule = { if (client === session.client) unscheduleAnswered() }
+        listen(client, session)
         if (watching == null) watching = session.scope.launch { watchWork() }
     }
 
@@ -93,6 +79,7 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         watching?.cancel()
         watching = null
         from = null
+        watched = null
         busySeen = null
         mutable.value = MacUpdateState()
     }
@@ -126,7 +113,8 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
                 version = current,
                 canUpdate = canUpdate,
                 dismissed = session.preferences.string(dismissKey),
-                newer = if (canUpdate) it.newer else null
+                newer = if (canUpdate) it.newer else null,
+                note = if (canUpdate) notes.unread(current) else null
             )
         }
         if (canUpdate) {
@@ -146,6 +134,12 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
                 landed = check.landed
             )
         }
+        check.landed?.let { landed ->
+            notes.take(landed, watched = watched == landed.to)?.let { note ->
+                mutable.update { it.copy(note = note) }
+            }
+        }
+        state.value.version?.let { notes.seen = it }
         busySeen = if (check.restart == null) null else busyAgentPlaces(projects)
         if (state.value.lookup == MacUpdateLookup.Checking) answer(check)
         apply(check.step, caughtUp = true)
@@ -222,6 +216,10 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         if (state.value.phase?.inProgress == true) settle()
     }
 
+    fun cancelAnswered(stopping: Boolean) {
+        if (!stopping) mutable.update { it.copy(cancelling = false) }
+    }
+
     // MARK: from this phone
 
     /** Asks the Mac for the newest release now, past the hour it keeps an answer. */
@@ -274,6 +272,8 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
         when {
             s.lookup != null -> clearLookup()
 
+            s.updatedTo != null -> closeNote()
+
             s.error != null -> mutable.update { it.copy(error = null) }
 
             else -> {
@@ -285,13 +285,18 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
 
     // MARK: -
 
-    private val dismissKey: String
-        get() {
-            val s = session.state.value
-            return PreferenceKeys.macUpdateDismissed(
-                s.activeRecord?.serverId ?: s.activeMacId.orEmpty()
-            )
-        }
+    private val macKey: String
+        get() = session.state.value.let { it.activeRecord?.serverId ?: it.activeMacId.orEmpty() }
+
+    private val dismissKey: String get() = PreferenceKeys.macUpdateDismissed(macKey)
+
+    private val notes: MacUpdateNotes get() = MacUpdateNotes(session.preferences, macKey)
+
+    private fun closeNote() {
+        fade?.cancel()
+        mutable.update { it.copy(phase = null, note = null) }
+        notes.markRead()
+    }
 
     /** A release turned up brings the bar back even if it was closed for it. */
     private fun answer(check: MacUpdateCheck) {
@@ -358,6 +363,7 @@ class MacUpdateStore(private val session: MacSession) : SessionStore {
 
     private fun land(release: String) {
         settle()
+        watched = release.takeIf { session.foreground.value }
         mutable.update {
             it.copy(
                 newer = null,

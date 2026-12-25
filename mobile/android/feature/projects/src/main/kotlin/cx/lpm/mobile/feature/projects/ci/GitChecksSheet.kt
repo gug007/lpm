@@ -107,7 +107,11 @@ internal fun GitChecksSheet(
                         )
 
                         merged != null -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                            GitMergedSection(merged)
+                            GitMergedSection(
+                                merged,
+                                state.baseSwitch,
+                                onSwitch = merge.switchToBase
+                            )
                         }
 
                         else -> EmptyState(
@@ -166,7 +170,9 @@ private fun ChecksList(
     }
     val onResolve: (LaunchpadOption) -> Unit = { if (fix.resolve(it)) onStart() }
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        state.merged?.let { GitMergedSection(it) }
+        state.merged?.let {
+            GitMergedSection(it, state.baseSwitch, onSwitch = merge.switchToBase)
+        }
         GitMergeSection(state, checks, merge)
         if (state.canResolve) {
             ListSection {

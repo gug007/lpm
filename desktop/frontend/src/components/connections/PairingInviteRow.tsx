@@ -5,7 +5,18 @@ import { MACHINE as M } from "../../machineWords";
 
 // An invite this machine made, waiting to be pasted on the other one. It stays
 // in the list until it's used or cancelled: closing the pane never cancels it.
-export function PairingInviteRow({ pairing, onCancel }: { pairing: PeerHostPairing; onCancel: () => void }) {
+export function PairingInviteRow({
+  pairing,
+  cancelTurnsOff,
+  cancelling,
+  onCancel,
+}: {
+  pairing: PeerHostPairing;
+  // Allow control is only on for this invite, so it goes off with it.
+  cancelTurnsOff: boolean;
+  cancelling: boolean;
+  onCancel: () => void;
+}) {
   const invite = encodeInvite({ hosts: pairing.hosts, port: pairing.port, code: pairing.code, fp: pairing.fp });
 
   return (
@@ -15,7 +26,10 @@ export function PairingInviteRow({ pairing, onCancel }: { pairing: PeerHostPairi
     >
       <p className="text-sm font-medium text-[var(--text-primary)]">Waiting for {M.anotherMachine} to join</p>
       <p className="mb-3 mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        Copy this invite and paste it on {M.otherMachine}. It works once and stays active until used.
+        Copy this invite and paste it on {M.otherMachine}. It works once and stays active until used.{" "}
+        {cancelTurnsOff
+          ? "Creating it turned on Allow control, and cancelling turns it off again."
+          : "Allow control stays on if you cancel it."}
       </p>
       <InviteChip invite={invite} />
       <div className="mt-3 flex items-center justify-between gap-3">
@@ -26,7 +40,9 @@ export function PairingInviteRow({ pairing, onCancel }: { pairing: PeerHostPairi
         </p>
         <button
           onClick={onCancel}
-          className="shrink-0 rounded-md px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-red)]"
+          disabled={cancelling}
+          aria-label="Cancel the invite"
+          className="shrink-0 rounded-md px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--accent-red)] disabled:opacity-60"
         >
           Cancel
         </button>

@@ -55,7 +55,12 @@ fun DetailHeader(state: AutomationDetailUiState, modifier: Modifier = Modifier) 
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            AutomationStatusPill(job = job, text = state.pill, tone = state.pillTone)
+            AutomationStatusPill(
+                job = job,
+                text = state.pill,
+                tone = state.pillTone,
+                since = state.here.since ?: job.runningSince
+            )
         }
         if (!job.valid) InvalidRow(job)
     }
@@ -95,7 +100,8 @@ fun ScheduleGroup(
         title = stringResource(AutomationsR.string.detail_schedule),
         value = state.schedule,
         expanded = state.scheduleOpen,
-        onToggle = actions.toggleSchedule
+        onToggle = actions.toggleSchedule,
+        note = state.clockNote
     )
     if (!state.scheduleOpen) return
     if (job.hasOnOffSwitch) {
@@ -106,7 +112,13 @@ fun ScheduleGroup(
             enabled = job.valid && !state.pending
         )
     }
-    state.nextRun?.let { GroupValueRow(stringResource(AutomationsR.string.detail_next_run), it) }
+    state.nextRun?.let {
+        GroupValueRow(
+            title = stringResource(AutomationsR.string.detail_next_run),
+            value = it,
+            valueLines = 3
+        )
+    }
     state.lastRun?.let { TimeRow(stringResource(AutomationsR.string.detail_last_run), it) }
 }
 

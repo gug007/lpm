@@ -61,7 +61,7 @@ fn listed(places: &places::Places) -> McpServers {
     McpServers {
         has_project: places.root.is_some(),
         unsupported: None,
-        servers: list::rows(&scan, places.claude_accounts.len()),
+        servers: list::rows(&scan, places),
         errors: scan.errors,
         claude_trusted: scan.claude_trusted,
         codex_trusted: scan.codex_trusted,
@@ -170,6 +170,10 @@ pub fn set_mcp_server_enabled(
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests_accounts.rs"]
+mod tests_accounts;
 
 #[cfg(test)]
 #[path = "tests_codex.rs"]

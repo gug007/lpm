@@ -49,7 +49,7 @@ struct CatchUpReply: View {
                 .foregroundStyle(words.isEmpty && !store.hasDraft ? .secondary : .primary)
         }
         HStack(spacing: 8) {
-            DictationCancelButton(color: .secondary, label: active ? "Cancel dictation" : "Dismiss") {
+            DictationCancelButton(store: dictation, color: .secondary, label: active ? "Cancel dictation" : "Dismiss") {
                 store.cancelTake()
             }
             DictationStrip(store: dictation, owner: owner, ink: .primary) { store.reply() }

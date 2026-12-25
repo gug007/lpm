@@ -15,7 +15,14 @@ class DemoProjectsTest {
         val projects = demo.request("projects").single("projects").dictList("projects")
 
         assertEquals(
-            listOf("storefront", "api-gateway", "mobile-app", "blog", "design-system"),
+            listOf(
+                "storefront",
+                "api-gateway",
+                "mobile-app",
+                "blog",
+                "design-system",
+                "photo-sorter-sync"
+            ),
             projects.map { it.string("name") }
         )
         val storefront = projects[0]
@@ -59,7 +66,13 @@ class DemoProjectsTest {
         val sidebar = demo.request("sidebar").single("sidebar")
 
         assertEquals(
-            listOf("storefront", "api-gateway", "mobile-app", "group:client-work"),
+            listOf(
+                "storefront",
+                "api-gateway",
+                "mobile-app",
+                "group:client-work",
+                "photo-sorter-sync"
+            ),
             sidebar.strings("order")
         )
         val folder = sidebar.dictList("groups").single()

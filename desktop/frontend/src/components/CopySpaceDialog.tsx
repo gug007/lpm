@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { FreeCopySpace } from "../../bridge/commands";
-import { freeableBytes } from "../diskSpace";
+import { copyInUse, copySpaceChoice } from "../copySpaceChoice";
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
 import { useCopySpaceStore } from "../store/copySpace";
-import { agentBusy } from "../sidebarAgents";
 import { formatBytes } from "../syncApi";
 import type { ProjectInfo } from "../types";
 import { CopySpaceRow } from "./CopySpaceRow";
@@ -14,26 +14,31 @@ import { Modal } from "./ui/Modal";
 import { useCopySpaces } from "./useCopySpaces";
 
 /** A project's copies with what each takes of its own, and a way to free the
- *  dependencies and build caches of the ones nothing is using. */
+ *  dependencies and build caches of the ticked ones. One that's running or has an
+ *  agent at work can't be ticked. */
 export function CopySpaceDialog() {
-  const original = useCopySpaceStore((s) => s.original);
-  const close = useCopySpaceStore((s) => s.close);
+  const { original, from, ticked, tick, close } = useCopySpaceStore();
   const projects = useAppStore((s) => s.projects);
   const copies = useMemo(
     () => (original ? projects.filter((p) => p.parentName === original) : []),
     [projects, original],
   );
-  const { spaces, remeasure } = useCopySpaces(copies.map((p) => p.name));
+  // The copy it was opened from is measured first.
+  const names = copies.map((p) => p.name).sort((a, b) => Number(b === from) - Number(a === from));
+  const { spaces, remeasure } = useCopySpaces(names);
   const [freeing, setFreeing] = useState(false);
+
+  const stateOf = (p: ProjectInfo) => copyInUse(p, spaces.get(p.name));
+  const gotBusy = copies.filter((p) => ticked.has(p.name) && stateOf(p) !== null).map((p) => p.name).join("\n");
+  useEffect(() => {
+    if (gotBusy) tick(gotBusy.split("\n"), false);
+  }, [gotBusy, tick]);
 
   if (!original) return null;
   const parent = projects.find((p) => p.name === original);
   const title = parent ? projectDisplayName(parent) : original;
-  const stateOf = (p: ProjectInfo) =>
-    p.running || spaces.get(p.name)?.running ? "running" : agentBusy(p) ? "agent" : null;
-  const idle = copies.filter((p) => stateOf(p) === null && freeableBytes(spaces.get(p.name)) > 0);
-  const toFree = idle.reduce((n, p) => n + freeableBytes(spaces.get(p.name)), 0);
-  const measuring = copies.some((p) => !spaces.has(p.name));
+  const { chosen, measuring, label } = copySpaceChoice(copies, spaces, ticked);
+  const measured = copies.every((p) => spaces.has(p.name));
   const total = copies.reduce((n, p) => n + (spaces.get(p.name)?.bytes ?? 0), 0);
   const scale = Math.max(0, ...copies.map((p) => spaces.get(p.name)?.bytes ?? 0));
   const leftAlone = copies.some((p) => stateOf(p) !== null);
@@ -41,15 +46,26 @@ export function CopySpaceDialog() {
   const free = async () => {
     setFreeing(true);
     let freed = 0;
+    const done: string[] = [];
     const failed: string[] = [];
-    for (const p of idle) {
+    for (const { name } of chosen) {
+      // Freeing the ones before it takes a while, and this one may be in use by now.
+      const p = useAppStore.getState().projects.find((now) => now.name === name);
+      if (!p) continue;
+      const shown = projectDisplayName(p, parent);
+      if (copyInUse(p)) {
+        failed.push(`${shown} is in use now, so it was left alone.`);
+        continue;
+      }
       try {
-        freed += Number(await FreeCopySpace(p.name)) || 0;
+        freed += Number(await FreeCopySpace(name)) || 0;
+        done.push(name);
       } catch (err) {
-        failed.push(`${projectDisplayName(p, parent)}: ${err}`);
+        failed.push(`${shown}: ${err}`);
       }
     }
     setFreeing(false);
+    tick(done, false);
     remeasure();
     if (freed > 0) {
       toast.success(`Freed ${formatBytes(freed)}`, {
@@ -75,7 +91,7 @@ export function CopySpaceDialog() {
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
             Free space in {title} copies
-            {!measuring && total > 0 && (
+            {measured && total > 0 && (
               <span className="font-normal text-[var(--text-muted)]"> · {formatBytes(total)}</span>
             )}
           </h3>
@@ -94,6 +110,9 @@ export function CopySpaceDialog() {
             space={spaces.get(p.name)}
             state={stateOf(p)}
             scale={scale}
+            ticked={ticked.has(p.name)}
+            disabled={freeing}
+            onTick={(on) => tick([p.name], on)}
           />
         ))}
       </ul>
@@ -113,14 +132,13 @@ export function CopySpaceDialog() {
         <button
           type="button"
           onClick={() => void free()}
-          disabled={freeing || measuring || idle.length === 0}
-          className="shrink-0 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
+          disabled={freeing || measuring > 0 || chosen.length === 0}
+          className="flex shrink-0 items-center gap-2 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
         >
-          {freeing
-            ? "Freeing…"
-            : idle.length === 0
-              ? "Nothing to free"
-              : `Free ${formatBytes(toFree)} in ${idle.length} ${idle.length === 1 ? "copy" : "copies"}`}
+          {!freeing && measuring > 0 && (
+            <LoaderCircle size={12} strokeWidth={2.5} aria-hidden="true" className="animate-spin" />
+          )}
+          {freeing ? "Freeing…" : label}
         </button>
       </div>
     </Modal>

@@ -8,8 +8,6 @@ import {
   CreateBranch,
   DeleteBranch,
   DeleteRemoteTrackingRef,
-  GenerateCommitMessage,
-  GitChangedFiles,
   GitFetchAll,
   GitPruneRemotes,
   GitPush,
@@ -17,12 +15,9 @@ import {
   RenameBranch,
 } from "../../bridge/commands";
 import { getSettings } from "../store/settings";
-import { useAppStore } from "../store/app";
-import { displayNameForProjectName } from "./ProjectNameDisplay";
-import { aiEffectiveEffort, aiEffectiveFast, type PullRequestInfo } from "../types";
-import { runAutoCommit } from "../autoCommit";
-import { aiRunPick, useAIPicker } from "../hooks/useAIPicker";
-import { createAIGeneration } from "../hooks/useAIGeneration";
+import type { PullRequestInfo } from "../types";
+import { useAIPicker } from "../hooks/useAIPicker";
+import { useFooterAutoCommit } from "../hooks/useFooterAutoCommit";
 import {
   DEFAULT_PULL_CONFIG,
   DEFAULT_PUSH_CONFIG,
@@ -38,13 +33,14 @@ import { main } from "../../bridge/models";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { useEventListener } from "../hooks/useEventListener";
+import { useFooterCompact } from "../hooks/useFooterCompact";
 import type { useGitStatus } from "../hooks/useGitStatus";
 import { CreateBranchModal } from "./CreateBranchModal";
 import { DiscardAllDialog } from "./DiscardAllDialog";
 import { SyncButton } from "./SyncButton";
 import { CommitModal } from "./CommitModal";
 import { LineCounts } from "./LineCounts";
-import { AutoPRModal, type AutoPRAIParams } from "./AutoPRModal";
+import { AutoPRModal } from "./AutoPRModal";
 import { MergeBranchDialog } from "./MergeBranchDialog";
 import { PRModal } from "./PRModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -90,7 +86,6 @@ export function BranchSwitcher({
   const [createPrefill, setCreatePrefill] = useState("");
   const [committing, setCommitting] = useState(false);
   const [creatingPR, setCreatingPR] = useState(false);
-  const [autoPR, setAutoPR] = useState<AutoPRAIParams | null>(null);
   const [merging, setMerging] = useState(false);
   const [showingHistory, setShowingHistory] = useState(false);
   const [historyFrom, setHistoryFrom] = useState<string | null>(null);
@@ -105,6 +100,7 @@ export function BranchSwitcher({
   const [pruning, setPruning] = useState(false);
   const pruningRef = useRef(false);
   const ai = useAIPicker(commitMenuOpen, projectName);
+  const auto = useFooterAutoCommit({ projectName, projectPath, active, ai, setBusy, refresh });
 
   const branchMenu = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
     open,
@@ -119,6 +115,7 @@ export function BranchSwitcher({
     side: "above",
   });
   useOverlay(open || commitMenuOpen);
+  const compact = useFooterCompact();
 
   // On <body>, the menus would outlive a pane hidden by switching project.
   useEffect(() => {
@@ -261,53 +258,6 @@ export function BranchSwitcher({
   const runFetchDefault = () =>
     runFetch(getSettings().gitFetch ?? DEFAULT_FETCH_CONFIG);
 
-  const aiParams = (): AutoPRAIParams => ({
-    cli: ai.selectedCLI,
-    model: ai.selectedModel,
-    effort: aiEffectiveEffort(
-      ai.selectedCLI,
-      ai.selectedModel,
-      ai.selectedEffort,
-    ),
-    fast: aiEffectiveFast(ai.selectedCLI, ai.selectedModel, ai.selectedFast),
-  });
-
-  const startAutoPR = () => {
-    setCommitMenuOpen(false);
-    setAutoPR(aiParams());
-  };
-
-  const runAuto = async (andPush: boolean) => {
-    setCommitMenuOpen(false);
-    const picked = { ...ai };
-    let paths: string[];
-    try {
-      const files = await GitChangedFiles(projectPath);
-      paths = (files || []).map((f: main.ChangedFile) => f.path);
-    } catch (err) {
-      const shown = displayNameForProjectName(projectName, useAppStore.getState().projects);
-      toast.error(`${shown}: auto commit failed: ${err}`);
-      return;
-    }
-    if (paths.length === 0) return;
-    await runAutoCommit({
-      projectName,
-      projectPath,
-      paths,
-      andPush,
-      installed: picked.aiCLIs,
-      generate: (retry) => {
-        const pick = aiRunPick(picked, retry);
-        const runner = createAIGeneration(() => projectName);
-        if (pick.account) runner.onAccount(pick.account);
-        return runner.run((genId) =>
-          GenerateCommitMessage(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, paths, "", genId),
-        );
-      },
-    });
-    refresh();
-  };
-
   const runSync = async (autostash = false) => {
     if (busy) return;
     setBusy(true);
@@ -387,13 +337,13 @@ export function BranchSwitcher({
   const unpublished = isUnpublished(status) && pullRequest?.state !== "MERGED";
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center justify-end gap-1">
       {unpublished && (
         <button
           onClick={runPushDefault}
           disabled={busy}
           title={busy ? "Pushing…" : "Push this branch to the remote for the first time"}
-          className="flex items-center gap-1 rounded-md border border-[var(--composer-border)] bg-[var(--composer-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--composer-fg-secondary)] transition-all duration-100 hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] active:scale-[0.97] disabled:opacity-40"
+          className="flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--composer-border)] bg-[var(--composer-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--composer-fg-secondary)] transition-all duration-100 hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] active:scale-[0.97] disabled:opacity-40"
         >
           {busy ? <LoaderCircle size={12} className="animate-spin" /> : <UploadIcon size={12} />}
           Publish
@@ -460,10 +410,11 @@ export function BranchSwitcher({
           title={
             status.uncommitted > 0 ? "Commit changes" : "No changes to commit"
           }
+          aria-label={compact ? "Commit" : undefined}
           className="flex items-center gap-1 rounded-l-md px-2.5 py-1 text-[11px] font-medium text-[var(--composer-fg-secondary)] transition-all duration-100 hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <CommitIcon />
-          <span>Commit</span>
+          {!compact && <span>Commit</span>}
           {status.uncommitted > 0 &&
             (diffStat && diffStat.linesAdded + diffStat.linesRemoved > 0 ? (
               <LineCounts
@@ -513,8 +464,14 @@ export function BranchSwitcher({
                   setHistoryFrom(null);
                   setShowingHistory(true);
                 }}
-                onAutoCommit={runAuto}
-                onAutoPR={startAutoPR}
+                onAutoCommit={(andPush) => {
+                  setCommitMenuOpen(false);
+                  void auto.commit(andPush);
+                }}
+                onAutoPR={() => {
+                  setCommitMenuOpen(false);
+                  void auto.createPr();
+                }}
                 onDiscardAll={() => {
                   setCommitMenuOpen(false);
                   setConfirmDiscardAllOpen(true);
@@ -541,10 +498,14 @@ export function BranchSwitcher({
         }}
       />
       <CommitModal
-        open={committing}
+        open={committing || auto.reviewing}
+        checkSecrets={auto.reviewing}
         projectName={projectName}
         projectPath={projectPath}
-        onClose={() => setCommitting(false)}
+        onClose={() => {
+          setCommitting(false);
+          auto.endReview();
+        }}
         onCommitted={refresh}
         lastCommit={canAmendCommit(recentCommits[0], status) ? recentCommits[0] : null}
       />
@@ -557,11 +518,11 @@ export function BranchSwitcher({
         onCreated={refresh}
       />
       <AutoPRModal
-        open={autoPR !== null}
+        open={auto.pr !== null}
         projectName={projectName}
         projectPath={projectPath}
-        ai={autoPR}
-        onClose={() => setAutoPR(null)}
+        ai={auto.pr}
+        onClose={auto.closePr}
         onChanged={refresh}
       />
       <CommitHistoryModal

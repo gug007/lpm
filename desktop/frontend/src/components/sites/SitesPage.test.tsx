@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   signedIn: vi.fn((..._args: unknown[]) => Promise.resolve()),
   add: vi.fn((..._args: unknown[]) => Promise.resolve()),
   remove: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  forget: vi.fn((..._args: unknown[]) => Promise.resolve()),
   act: vi.fn((..._args: unknown[]) => Promise.resolve({ ok: true })),
   pickFile: vi.fn((..._args: unknown[]) =>
     Promise.resolve({
@@ -53,6 +54,8 @@ vi.mock("../../../bridge/commands", () => ({
   SiteSignIn: mocks.signIn,
   SiteSignedIn: mocks.signedIn,
   SiteSignOut: vi.fn(() => Promise.resolve()),
+  SiteRemove: mocks.forget,
+  LoginCheck: vi.fn(() => Promise.resolve({})),
   LoginAdd: mocks.add,
   LoginEdit: vi.fn(() => Promise.resolve()),
   LoginRemove: mocks.remove,
@@ -100,6 +103,7 @@ beforeEach(() => {
     mocks.signedIn,
     mocks.add,
     mocks.remove,
+    mocks.forget,
     mocks.act,
     mocks.pickFile,
     mocks.importSave,
@@ -254,6 +258,24 @@ describe("SitesPage", () => {
     expect(document.body.textContent).toContain(
       "Shared by docs with all projects",
     );
+  });
+
+  it("takes a site off the list only when no login is saved for it", async () => {
+    await show();
+    const openMenu = (site: string) =>
+      act(async () =>
+        rowOf(site)
+          .querySelector<HTMLButtonElement>(`[aria-label="More for ${site}"]`)!
+          .click(),
+      );
+    await openMenu("console.acme.dev");
+    expect(button("Remove login")).toBeDefined();
+    expect(button("Remove from this list")).toBeUndefined();
+    await act(async () => button("Change login")?.click());
+    await act(async () => button("Cancel")?.click());
+    await openMenu("localhost:3000");
+    await act(async () => button("Remove from this list")?.click());
+    expect(mocks.forget).toHaveBeenCalledWith("storefront", "localhost:3000");
   });
 
   it("imports the logins ticked in the file Chrome exported, then deletes it", async () => {

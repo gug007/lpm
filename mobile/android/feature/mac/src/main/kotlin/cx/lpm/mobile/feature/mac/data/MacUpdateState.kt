@@ -59,8 +59,13 @@ data class MacUpdateState(
     val impact: RestartImpact? = null,
     /** The install waiting on the Mac for its work to finish. */
     val scheduled: ScheduledUpdate? = null,
-    /** The update lpm on the Mac came back from, for a while after. */
+    /** The update lpm on the Mac came back from. */
     val landed: LandedUpdate? = null,
+    /**
+     * The one the bar tells about until it's closed: it stopped work there, or nobody
+     * watched it from this phone.
+     */
+    val note: LandedUpdate? = null,
     /** Waiting on the Mac's answer to Update When Done. */
     val scheduling: Boolean = false,
     val error: String? = null
@@ -72,7 +77,7 @@ data class MacUpdateState(
 
     val showsBar: Boolean
         get() {
-            if (phase != null || error != null || lookup != null) return true
+            if (phase != null || error != null || lookup != null || note != null) return true
             if (!canUpdate) return false
             if (scheduled != null) return true
             return newer != null && newer != dismissed
@@ -81,9 +86,18 @@ data class MacUpdateState(
     /** An update to offer now: nothing installing, and none waiting to. */
     val offering: Boolean get() = canInstall && scheduled == null
 
+    /** The release the bar says the Mac was updated to, when nothing newer needs it. */
+    val updatedTo: String?
+        get() = when {
+            lookup != null -> null
+            phase is MacUpdatePhase.Updated -> phase.release
+            phase == null && error == null -> note?.to
+            else -> null
+        }
+
     /** What the restart did, for the release it landed on; empty when nothing ran. */
     fun restartSummary(release: String): String =
-        landed?.takeIf { it.to == release }?.restart?.summary.orEmpty()
+        listOfNotNull(note, landed).firstOrNull { it.to == release }?.restart?.summary.orEmpty()
 
     /** A failed install's message, once nothing runs any more. */
     val failure: String? get() = error?.takeIf { phase == null }

@@ -49,18 +49,41 @@ extension AppModel {
     }
 }
 
-/// A Claude tab stopped at a usage limit: its bar, and the move it offers.
+/// A Claude tab stopped at a usage limit: its bar, and the ways on it offers.
 extension AppModel {
+    /// The Mac switches a stopped tab's model or continues it at the reset (`limitWays`).
+    private var takesLimitWays: Bool {
+        client?.hostFeatures.contains(LpmClient.limitWaysFeature) == true
+    }
+
     /// The stop a terminal's bar shows: as the Mac lists it, unless put away here.
     func limitStop(for term: TerminalInfo) -> LimitStop? {
-        guard let stop = term.limitStop, dismissedLimitStops[term.id] != stop else { return nil }
-        return stop
+        guard let stop = term.limitStop, dismissedLimitStops[term.id] != stop.plain else { return nil }
+        return takesLimitWays ? stop : stop.plain
+    }
+
+    /// Carry the conversation on with the model the stop names; the Mac drops the stop
+    /// as the new turn starts.
+    func continueWithModel(_ term: TerminalInfo) {
+        Haptics.tap()
+        client?.continueWithModel(project: term.project, id: term.id)
+    }
+
+    /// Have the Mac tell Claude to continue once its limit resets.
+    func continueAtReset(_ term: TerminalInfo) {
+        Haptics.tap()
+        client?.continueAtReset(project: term.project, id: term.id)
+    }
+
+    func cancelContinue(_ continues: LimitStop.Continues) {
+        Haptics.tap()
+        client?.queuedRemove(id: continues.id)
     }
 
     /// Put the bar away here at once; the Mac drops the stop and lists the tab again.
     func dismissLimitStop(_ term: TerminalInfo) {
         Haptics.tap()
-        dismissedLimitStops[term.id] = term.limitStop
+        dismissedLimitStops[term.id] = term.limitStop?.plain
         client?.dismissLimitStop(project: term.project, id: term.id)
     }
 }

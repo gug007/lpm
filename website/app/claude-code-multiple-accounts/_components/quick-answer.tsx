@@ -37,7 +37,7 @@ const WAYS: Way[] = [
     name: "With lpm",
     steps: [
       {
-        text: "In Settings, under Accounts & usage, click Add account, then Add and sign in. You sign in once.",
+        text: "In Settings, under Accounts & usage, click Add… next to “Add a Claude account”, then Add and sign in. You sign in once.",
       },
       {
         text: "Open a project's menu in the sidebar, then More, then Claude account, and pick it. Every terminal in that project starts Claude on that account.",

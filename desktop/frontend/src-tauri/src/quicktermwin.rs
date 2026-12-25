@@ -136,11 +136,13 @@ fn frontmost_other_app() -> Option<i32> {
     None
 }
 
+/// Bring the program running as `pid` forward. Its own request to come forward
+/// is all Linux and Windows need.
 #[cfg(target_os = "macos")]
-fn activate_app(pid: i32) {
+pub(crate) fn activate_app(pid: i32) {
     use objc2::runtime::{AnyObject, Bool};
     use objc2::{class, msg_send};
-    unsafe {
+    objc2::rc::autoreleasepool(|_| unsafe {
         let running: *mut AnyObject = msg_send![
             class!(NSRunningApplication),
             runningApplicationWithProcessIdentifier: pid
@@ -148,11 +150,11 @@ fn activate_app(pid: i32) {
         if !running.is_null() {
             let _: Bool = msg_send![running, activateWithOptions: 0usize];
         }
-    }
+    });
 }
 
 #[cfg(not(target_os = "macos"))]
-fn activate_app(_pid: i32) {}
+pub(crate) fn activate_app(_pid: i32) {}
 
 #[cfg(test)]
 mod tests {

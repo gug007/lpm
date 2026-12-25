@@ -150,7 +150,8 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `paperplane` | `send` | 22 dp | "Send now" | |
 | `square.and.pencil` | `edit_square` | 22 dp | "Add to Composer" | |
 | `exclamationmark.triangle.fill` | `warning` (fill) | 20 dp, 24 dp | failed rewrite variant, lpm update bar ("Couldn't update lpm") | |
-| `chart.bar.xaxis` | `bar_chart` | 40 dp | "No local agent usage found" (Stats) | |
+| `exclamationmark.triangle.fill` (menu) | `warning` (fill) | 22 dp | an account at its limit (red) or close to it (amber) where one is picked | "warning" |
+| `chart.bar.xaxis` | `bar_chart` | 40 dp | "No local agent usage yet" (Stats) | |
 | `chart.bar.xaxis` (menu) | `bar_chart` | 22 dp | an action's long-press "Show Popup" | |
 | `arrow.clockwise` (toolbar) | `refresh` | 22 dp | an action popup's Refresh | "Refresh" |
 | `exclamationmark.triangle` (32 pt) | `warning` | 37 dp | "Couldn't load stats" / "Couldn't load usage" | |

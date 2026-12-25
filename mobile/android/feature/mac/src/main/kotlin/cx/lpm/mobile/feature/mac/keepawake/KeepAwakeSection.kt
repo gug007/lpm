@@ -66,29 +66,11 @@ fun KeepAwakeSection(
         headerStyle = ListHeaderStyle.Title,
         footer = footer(keepAwake, macName)
     ) {
-        ListRow(leading = {
-            val off = keepAwake.mode == MacKeepAwake.Mode.Off
-            val icon = if (keepAwake.isOn) {
-                DesignR.drawable.ic_coffee_fill
-            } else {
-                DesignR.drawable.ic_coffee
-            }
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = if (off) colors.secondaryLabel else colors.orange,
-                modifier = Modifier.size(22.dp)
-            )
-        }) {
-            Text(
-                text = keepAwake.line(
-                    state.keepAwake.leftSeconds(now),
-                    now,
-                    ZoneId.systemDefault()
-                ),
-                style = LpmTheme.typography.body,
-                color = colors.label
-            )
+        val paused = keepAwake.pausedNote(macName)
+        if (paused != null) {
+            KeepAwakePausedRow(paused)
+        } else {
+            HeldRow(keepAwake, state.keepAwake.leftSeconds(now), now)
         }
         val mode = keepAwake.mode
         Choice(stringResource(R.string.keep_awake_off), mode == MacKeepAwake.Mode.Off) {
@@ -114,10 +96,36 @@ fun KeepAwakeSection(
     }
 }
 
+/** What holds the Mac now and until when, or that nothing does. */
+@Composable
+private fun HeldRow(keepAwake: MacKeepAwake, leftSeconds: Double?, now: Instant) {
+    val colors = LpmTheme.colors
+    val off = keepAwake.mode == MacKeepAwake.Mode.Off
+    ListRow(leading = {
+        Icon(
+            painter = painterResource(
+                if (keepAwake.isOn) DesignR.drawable.ic_coffee_fill else DesignR.drawable.ic_coffee
+            ),
+            contentDescription = null,
+            tint = if (off) colors.secondaryLabel else colors.orange,
+            modifier = Modifier.size(22.dp)
+        )
+    }) {
+        Text(
+            text = keepAwake.line(leftSeconds, now, ZoneId.systemDefault()),
+            style = LpmTheme.typography.body,
+            color = colors.label
+        )
+    }
+}
+
 @Composable
 private fun footer(keepAwake: MacKeepAwake, macName: String): String {
     val lid = stringResource(R.string.keep_awake_lid)
-    keepAwake.powerNote(macName, LocalMachineNoun.current)?.let { return "$it $lid" }
+    if (keepAwake.paused) {
+        return listOfNotNull(keepAwake.batteryHint(LocalMachineNoun.current), lid)
+            .joinToString(" ")
+    }
     if (keepAwake.mode == MacKeepAwake.Mode.Agents) {
         return "${stringResource(R.string.keep_awake_counts, macName)} $lid"
     }

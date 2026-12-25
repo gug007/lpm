@@ -15,6 +15,8 @@ import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationMeter
 import cx.lpm.mobile.core.data.dictation.DictationPhase
 import cx.lpm.mobile.core.data.dictation.DictationState
+import cx.lpm.mobile.core.data.dictation.LONG_TAKE_MS
+import cx.lpm.mobile.core.data.dictation.dictationNow
 import cx.lpm.mobile.core.data.talk.TalkPhase
 import cx.lpm.mobile.core.data.talk.TalkState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -109,7 +111,7 @@ class TalkSheetTest {
         val take = DictationState(
             phase = DictationPhase.Recording,
             owner = TalkViewModel.DICTATION_OWNER,
-            startedAt = 0,
+            startedAt = dictationNow(),
             heard = "Run the tests"
         )
         show(TalkState(open = true), take)
@@ -119,6 +121,21 @@ class TalkSheetTest {
         compose.onNodeWithContentDescription("Cancel dictation").performClick()
         compose.onNodeWithContentDescription("Stop and insert").performClick()
         assertEquals(listOf("cancel dictation", "stop"), events)
+    }
+
+    @Test
+    fun aLongTakeIsThrownAwayOnlyOnceAsked() {
+        val take = DictationState(
+            phase = DictationPhase.Recording,
+            owner = TalkViewModel.DICTATION_OWNER,
+            startedAt = dictationNow() - LONG_TAKE_MS - 69_500
+        )
+        show(TalkState(open = true), take)
+        compose.onNodeWithContentDescription("Cancel dictation").performClick()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText("Discard 1:24 of dictation?").assertExists()
+        compose.onNodeWithText("Discard").performClick()
+        assertEquals(listOf("cancel dictation"), events)
     }
 
     @Test

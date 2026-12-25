@@ -163,6 +163,8 @@ class ComposerAskBannerTest {
                         onDismissRestore = {},
                         onDismissSlowLink = {},
                         onDismissAskProblem = { events += "dismiss" },
+                        onForgetClosed = {},
+                        onReopenClosed = {},
                         onOpenDrafts = {},
                         onRestore = {}
                     )

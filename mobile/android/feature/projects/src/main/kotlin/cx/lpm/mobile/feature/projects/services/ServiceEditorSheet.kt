@@ -31,7 +31,6 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
-import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
@@ -39,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.core.ui.DeleteServiceDialog
 import cx.lpm.mobile.feature.projects.R
 
 /**
@@ -136,18 +136,10 @@ private fun ServiceEditorContent(
         onDismiss = onDismiss
     )
     if (confirmDelete) {
-        LpmConfirmationDialog(
-            title = stringResource(R.string.service_delete_title),
-            message = stringResource(R.string.service_delete_message),
-            buttons = listOf(
-                AlertButton(
-                    stringResource(R.string.service_delete_confirm),
-                    AlertRole.Destructive,
-                    onClick = viewModel::delete
-                ),
-                AlertButton(stringResource(R.string.cancel), AlertRole.Cancel)
-            ),
-            onDismissRequest = { confirmDelete = false }
+        DeleteServiceDialog(
+            removal = state.removal,
+            onDelete = viewModel::delete,
+            onDismiss = { confirmDelete = false }
         )
     }
 }

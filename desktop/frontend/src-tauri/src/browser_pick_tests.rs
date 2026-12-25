@@ -128,8 +128,8 @@ fn the_picture_is_padded_and_kept_on_screen() {
 
 #[test]
 fn a_new_pick_on_a_tab_ends_the_one_before() {
-    let first = begin("tab-test");
-    let second = begin("tab-test");
+    let first = begin("tab-test", "\"a\"", None);
+    let second = begin("tab-test", "\"b\"", None);
     assert!(first.load(Ordering::Relaxed));
     assert!(!second.load(Ordering::Relaxed));
     end("tab-test", &first);
@@ -140,7 +140,20 @@ fn a_new_pick_on_a_tab_ends_the_one_before() {
 #[test]
 fn the_key_lands_in_the_script_as_a_string() {
     let key = serde_json::to_string("__lpmPick_abc").unwrap();
-    let script = SCRIPT.replace(KEY_SLOT, &key);
+    let script = script_for(&key, &agent_literal(Some("Codex")));
     assert!(script.contains("const KEY = \"__lpmPick_abc\";"));
-    assert!(!script.contains(KEY_SLOT));
+    assert!(script.contains("let agent = \"Codex\";"));
+    assert!(!script.contains(KEY_SLOT) && !script.contains(AGENT_SLOT));
+}
+
+#[test]
+fn an_agents_name_reaches_the_page_as_one_short_string() {
+    assert_eq!(agent_literal(None), "null");
+    assert_eq!(agent_literal(Some(" \n ")), "null");
+    assert_eq!(
+        agent_literal(Some("\"); alert(1)\n//")),
+        r#""\"); alert(1) //""#
+    );
+    let long: String = serde_json::from_str(&agent_literal(Some(&"x".repeat(200)))).unwrap();
+    assert_eq!(long.chars().count(), MAX_AGENT + 1);
 }

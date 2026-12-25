@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { clock } from "../../dictation/discard";
 
 interface DictationTimerProps {
   startedAt: number | null;
@@ -16,11 +17,9 @@ export function DictationTimer({ startedAt, running }: DictationTimerProps) {
     return () => clearInterval(id);
   }, [running]);
 
-  const seconds = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
-  const label = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (
     <span className="w-8 shrink-0 text-right text-[11.5px] tabular-nums text-[var(--dictation-muted)]">
-      {label}
+      {clock(startedAt ? now - startedAt : 0)}
     </span>
   );
 }

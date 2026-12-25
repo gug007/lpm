@@ -35,7 +35,7 @@ import {
 } from "../types";
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
 import { agentOnScreen, sidebarProjectAlert, type SidebarAgentRow } from "../sidebarAgents";
-import { closeAgentTab } from "../agentTabClose";
+import { runAgentTabAction } from "../agentTabAction";
 import { useArchiveAgentShortcut } from "../hooks/useArchiveAgentShortcut";
 import { useCollapsedAgents, useCollapsedDecks } from "../sidebarCollapsed";
 import { SidebarAgentChevron } from "./SidebarAgentChevron";
@@ -52,6 +52,10 @@ import {
   rowTrailing,
 } from "./sidebarRowClass";
 import { peerSectionRows, visiblePeerRowNames, type PeerRowItem } from "./peerSectionRows";
+import { awaySectionRows } from "./awayRows";
+import { SidebarAwayRows } from "./SidebarAwayRows";
+import { toggleAwayFolder } from "../peer/awayProjects";
+import { useLastPeerProjects } from "../peer/useLastPeerProjects";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
 import { SidebarReadingControls } from "./SidebarReadingControls";
@@ -70,7 +74,7 @@ import { SidebarArchivedOpen } from "./SidebarArchivedOpen";
 import { SidebarNoProjects } from "./SidebarNoProjects";
 import { SidebarRowLayoutButton } from "./SidebarRowLayoutButton";
 import { AppMenuButton } from "./AppMenuButton";
-import { isMac, trashName } from "../platform";
+import { isMac } from "../platform";
 import { chordLabel } from "../keys";
 import { SidebarAgentToolsPill } from "./SidebarAgentToolsPill";
 import { SidebarUsage } from "./SidebarUsage";
@@ -110,22 +114,28 @@ import { useSidebarResize } from "../hooks/useSidebarResize";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useSidebarProjectKeys } from "../hooks/useSidebarProjectKeys";
 import { useDuplicateRequests } from "../hooks/useDuplicateRequests";
+import { useDuplicateRequest, type DuplicateRequest } from "../store/duplicateRequest";
+import type { DuplicateDraft } from "../duplicateDraft";
 import { useGitRequests } from "../hooks/useGitRequests";
 import { ProjectContextMenu, type FollowingMenuState } from "./ProjectContextMenu";
 import { ProjectGitModals, type GitModalTarget } from "./ProjectGitModals";
 import { BulkDuplicateDialog, type BulkDuplicateOptions } from "./BulkDuplicateDialog";
 import { CopySpaceDialog } from "./CopySpaceDialog";
-import { SyncSetupModal } from "./SyncSetupModal";
 import { syncSourceFor } from "./syncSource";
 import { useIgnoredSyncStore } from "./ignored/ignoredSyncStore";
 import { syncPairsFor } from "./ignored/syncPairs";
-import { buildPeerSections, followForRow, type PeerSection } from "./peerSections";
+import { buildPeerSections, followForRow, type MirrorRow, type PeerSection } from "./peerSections";
 import { RemoveSyncedCopyDialog } from "./RemoveSyncedCopyDialog";
 import { DeleteCopyBody } from "./DeleteCopyBody";
+import { RemoveWithCopiesBody } from "./RemoveWithCopiesBody";
+import { TrashProjectBody } from "./TrashProjectBody";
 import { syncSupported } from "../syncApi";
 import { FollowIndicator } from "./FollowIndicator";
 import { useFollowState } from "../hooks/useFollowState";
-import { followPause, followResume, followStop } from "../followApi";
+import { followPause, followResume, followStop, isUnfinished } from "../followApi";
+import { showSetUp } from "../firstSyncOf";
+import { openFirstSync } from "../store/firstSyncs";
+import { FirstSyncHost } from "./FirstSyncHost";
 import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { WorkStatusMark } from "./WorkStatusMark";
 import { SidebarNotifyMark } from "./SidebarNotifyMark";
@@ -139,7 +149,6 @@ import { RenameModal } from "./RenameModal";
 import { ProjectRenameModal } from "./ProjectRenameModal";
 import { SelectionContextMenu } from "./SelectionContextMenu";
 import { SidebarSelectionBar } from "./SidebarSelectionBar";
-import type { AgentTabAction } from "./SidebarAgentMenu";
 import { useSideBySideMenu } from "../hooks/useSideBySideMenu";
 import { useSideBySide, useSideBySideColumns } from "../store/sideBySide";
 import { MAX_SIDE_BY_SIDE } from "../sideBySide";
@@ -152,6 +161,7 @@ import { SpinnerIcon } from "./project-detail/icons";
 import { SidebarOriginMark } from "./SidebarOriginMark";
 import { AboutEditModal } from "./AboutEditModal";
 import { openAboutEditor } from "../store/aboutEditor";
+import { SidebarRowName } from "./SidebarRowName";
 import { SidebarRowSide } from "./SidebarRowSide";
 import { SidebarRowAgents } from "./SidebarRowAgents";
 import { SidebarRowLinks } from "./SidebarRowLinks";
@@ -202,6 +212,8 @@ import { checkForUpdate, noteUpdateCheck, useUpdateCheck } from "../store/update
 const ROW_HALF = "18px";
 // Line 1's midline on a two-line row, where `controlTop` also centres the arrow.
 const ROW_TWO_LINE_HALF = "14px";
+// Room for each copy's name beside the work it would lose.
+const COPIES_DIALOG_WIDTH = "w-[460px] max-w-[calc(100vw-32px)]";
 const MUTED_STYLE = { color: "var(--text-muted)" } as const;
 const EMPTY_FOLDER_CLASS = `mb-0.5 rounded-md px-3 py-1.5 text-[11px] italic text-[var(--text-muted)] ${ROW_INDENT_CLASS}`;
 // Select mode deals every deck out, a paired Mac's as well as this one's.
@@ -233,7 +245,7 @@ interface SidebarProps {
   onFeedback: () => void;
   onSettings: () => void;
   onAddProject: () => void;
-  onBulkDuplicate: (name: string, count: number, opts: BulkDuplicateOptions) => void;
+  onBulkDuplicate: (name: string, count: number, opts: BulkDuplicateOptions & { editAgain: () => void }) => void;
   onRemoveProject: (name: string) => void;
   onRemoveProjectCascade: (name: string) => void;
   onRemoveProjectFromDisk: (name: string) => void;
@@ -290,7 +302,7 @@ type TreeItem =
       folderId?: string;
     }
   | { kind: "empty"; group: ProjectGroup }
-  | { kind: "peer"; section: PeerSection; rows: PeerRowItem[] };
+  | { kind: "peer"; section: PeerSection; rows: PeerRowItem[]; away: PeerRowItem[] };
 
 // A row in a paired Mac's section. A synced copy there can go by the name the
 // project has on that Mac and wear the mark of the copy it keeps here.
@@ -315,16 +327,10 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   // null = closed; otherwise the create-folder modal is open, optionally
   // seeded with a project to drop into the new folder.
   const [createFolder, setCreateFolder] = useState<{ initialMembers?: string[] } | null>(null);
-  const [bulkDuplicate, setBulkDuplicate] = useState<{ name: string; mode: DuplicateMode } | null>(null);
+  const [bulkDuplicate, setBulkDuplicate] = useState<DuplicateRequest | null>(null);
   const customWorkStatuses = useWorkStatusesStore((s) => s.custom);
   const workStatusOrder = useWorkStatusesStore((s) => s.order);
   const workStatusDialogs = useWorkStatusDialogs({ projects, onSetWorkStatus });
-  // The remote project being set up as a local synced folder.
-  const [syncing, setSyncing] = useState<{
-    remoteName: string;
-    sourceRoot: string;
-    slug: string;
-  } | null>(null);
   const [gitModal, setGitModal] = useState<GitModalTarget | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   // The machine a selection is on: a paired one's slug, or null for this Mac.
@@ -377,27 +383,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     },
     [focusProjectTerminal, focusDetachedProject, onSelect, detached, detachedSelf],
   );
-  // The rest of a tab's menu, from its agent row: the same requests a phone or
-  // another Mac sends by terminal id, which mount the project if it wasn't.
-  const agentAction = useCallback(
-    (projectName: string, agent: SidebarAgentRow, action: AgentTabAction, at: { x: number; y: number }) => {
-      const id = agent.terminalId;
-      if (!id) return;
-      if (action === "share") {
-        useTabShares.getState().openShareDialog({
-          terminalId: id,
-          project: projectName,
-          label: agent.title,
-          anchor: { left: at.x, top: at.y, right: at.x, bottom: at.y },
-        });
-        return;
-      }
-      if (action === "close") return closeAgentTab(projectName, id, agent);
-      useAppStore.getState().triggerRemoteTerminalOp(projectName, action, id, "", []);
-    },
-    [],
-  );
-
   // Remote (peer) projects render in their Mac's own section, never as folder
   // members or select-mode rows — but the section itself is a top-level slot the
   // user can drag, so a remote host can sit above the local projects.
@@ -412,9 +397,10 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const { follows } = useFollowState();
   // Each Mac's section, and the synced copies those sections render instead of the
   // local list.
+  const lastKnown = useLastPeerProjects(projects);
   const { sections: hostSections, hostedRemotely } = useMemo(
-    () => buildPeerSections(projects, follows, peerState.peers),
-    [projects, follows, peerState.peers],
+    () => buildPeerSections(projects, follows, peerState.peers, lastKnown),
+    [projects, follows, peerState.peers, lastKnown],
   );
   // A host lists its projects in its own order; this Mac's preferred order for
   // them is a setting of its own, since peer projects never join sidebarOrder.
@@ -508,6 +494,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       onResume: () => void followResume(target).catch(fail),
       onStop: () => void followStop(target).catch(fail),
       onRemoveCopy: () => setRemovingCopy({ project: target, macName: peerAlias(peerState.peers, rowFollow.slug) }),
+      unfinished: isUnfinished(rowFollow)
+        ? {
+            onShow: rowFollow.paused ? undefined : () => showSetUp(rowFollow),
+            onCancel: () => void followStop(target).catch(fail),
+          }
+        : undefined,
     };
   }, [rowFollow, contextMenu, peerState.peers, onSelect]);
 
@@ -636,7 +628,13 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           selectMode ? NO_DECKS : collapsedDecks,
           hostFolders[slug],
         );
-        out.push({ kind: "peer", section, rows: peer.rows });
+        const away = awaySectionRows(
+          section.away,
+          peerRowOrder?.[slug],
+          collapsedDecks,
+          lastKnown.bySlug[slug]?.folders,
+        );
+        out.push({ kind: "peer", section, rows: peer.rows, away });
         ids.push(token, ...peer.ids);
         for (const [parent, children] of peer.decks) peerDecks.set(parent, children);
         continue;
@@ -682,7 +680,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       childProjectsOf: new Map([...childrenByParent, ...peerDecks]),
       childOf,
     };
-  }, [localProjects, groups, shownGroups, order, peerSections, pendingDuplicates, collapsedDecks, selectMode, hostFolders]);
+  }, [localProjects, groups, shownGroups, order, peerSections, pendingDuplicates, collapsedDecks, selectMode, hostFolders, peerRowOrder, lastKnown]);
   const childOfRef = useRef(childOf);
   childOfRef.current = childOf;
 
@@ -822,10 +820,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     selectMode && !contextMenu && !groupMenu && !selectionBarMenu,
   );
 
-  const openDuplicate = (name: string, mode: DuplicateMode) => {
-    if (selectMode || !allByName.has(name)) return;
+  const openDuplicate = (name: string, mode: DuplicateMode, draft?: DuplicateDraft) => {
+    if ((selectMode && !draft) || !allByName.has(name)) return;
+    if (selectMode) exitSelectMode();
     setContextMenu(null);
-    setBulkDuplicate({ name, mode });
+    setBulkDuplicate({ name, mode, draft });
   };
   useDuplicateRequests(openDuplicate);
   useGitRequests(setGitModal);
@@ -929,26 +928,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           confirmLabel: "Delete",
           confirmText: pendingRemoveLabel,
           onConfirm: onRemoveProjectCascade,
-          body: (
-            <>
-              Deleting{" "}
-              <span className="font-medium text-[var(--text-primary)]">
-                {pendingRemoveLabel}
-              </span>{" "}
-              also permanently deletes its {dupCount} duplicate{dupPlural} from
-              disk:
-              <ul className="mt-2 list-disc space-y-0.5 pl-5">
-                {pendingRemoveDuplicates.map((dup) => (
-                  <li key={dup.name} className="text-[var(--text-primary)]">
-                    {projectDisplayName(dup, pendingRemove)}
-                  </li>
-                ))}
-              </ul>
-              <span className="mt-2 block">
-                The original's source folder stays on disk — only the duplicate
-                copies are deleted. This can't be undone.
-              </span>
-            </>
+          body: pendingRemove && (
+            <RemoveWithCopiesBody project={pendingRemove} copies={pendingRemoveDuplicates} />
           ),
         }
       : {
@@ -971,10 +952,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
   const pendingTrash = confirmTrash ? allByName.get(confirmTrash) : undefined;
   const pendingTrashLabel = pendingTrash ? projectDisplayName(pendingTrash) : "";
-  const trashDupCount = pendingTrash
-    ? projects.filter((p) => p.parentName === pendingTrash.name).length
-    : 0;
-  const trashDupPlural = trashDupCount === 1 ? "" : "s";
+  const trashDuplicates = pendingTrash ? projects.filter((p) => p.parentName === pendingTrash.name) : [];
 
   useEffect(() => EventsOn("update-available", noteUpdateCheck), []);
   useEffect(() => {
@@ -1255,10 +1233,10 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               : displayName)
           }
         >
-          {nameClass ? <span className={nameClass}>{displayName}</span> : displayName}
+          <SidebarRowName name={displayName} className={nameClass} />
         </span>
         <SidebarSendLaterMark projectName={project.name} />
-        <SidebarNotifyMark projectName={project.name} original={project.parentName} />
+        <SidebarNotifyMark projectName={project.name} label={displayName} original={project.parentName} passive={selecting} />
         {!selecting && opensIn !== "here" && <SidebarWindowMark opensIn={opensIn} />}
         {follow && (
           <FollowIndicator follow={follow} macName={peerAlias(peerState.peers, follow.slug)} />
@@ -1421,12 +1399,15 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             activeTerminalId={isSelected ? focusedTerminals[project.name] ?? null : null}
             signalsEdge={!pinnedNames.has(project.name)}
             onOpenAgent={openAgent}
-            onAgentAction={agentAction}
+            onAgentAction={runAgentTabAction}
           />
         )}
       </>
     );
   };
+
+  const renderStray = (stray: MirrorRow, indented: boolean) =>
+    renderProjectRow(stray.project, indented, { label: stray.label });
 
   const showsOrigin = (project: ProjectInfo, inPeerSection = false) =>
     !isSelecting(project.name, inPeerSection) &&
@@ -1590,7 +1571,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           selfUpdate={section.selfUpdate}
           updateChannel={section.updateChannel}
           projects={section.projects}
+          away={section.away}
           strays={section.strays}
+          keepsAccess={peerState.host.devices.some((d) => !!d.hostId && d.hostId === section.hostId)}
           selected={selected}
           edgeAgents={unpinnedEdgeAgents([...section.projects, ...section.strays.map((stray) => stray.project)])}
         >
@@ -1599,10 +1582,21 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             if (row.kind === "deck") return renderDeck(row, undefined, false, peerRowFor);
             return renderPeerProject(row.project, peerRowFor(row.project));
           })}
-          {section.strays.map((stray) => (
-            <div key={stray.project.name}>
-              {renderProjectRow(stray.project, false, { label: stray.label })}
-            </div>
+          <SidebarAwayRows
+            rows={item.away}
+            machine={section.alias}
+            selected={selected}
+            strays={section.strays}
+            renderStray={renderStray}
+            rowId={projectRowDomId}
+            folderConnector={folderConnector}
+            rowConnector={rowConnector}
+            onSelect={(name) => !selectMode && onSelect(name)}
+            onToggleDeck={toggleDeck}
+            onToggleFolder={(groupId) => toggleAwayFolder(section.slug, groupId)}
+          />
+          {section.strays.filter((stray) => !stray.inPlace).map((stray) => (
+            <div key={stray.project.name}>{renderStray(stray, false)}</div>
           ))}
         </SidebarPeerSection>
       );
@@ -1865,7 +1859,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           onOpenMenu={(name, x, y) => setContextMenu({ name, x, y })}
           onReorder={reorderPinned}
           onOpenAgent={openAgent}
-          onAgentAction={agentAction}
+          onAgentAction={runAgentTabAction}
           readingTerminal={readingTerminal}
         />
       )}
@@ -2041,7 +2035,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onOpenGallery={() => onOpenProjectView(contextMenu.name, "gallery")}
             onBulkDuplicate={() => setBulkDuplicate({ name: contextMenu.name, mode: "copy" })}
             onWorktree={() => setBulkDuplicate({ name: contextMenu.name, mode: "worktree" })}
-            onSyncHere={syncSource ? () => setSyncing(syncSource) : undefined}
+            onSyncHere={syncSource ? () => void openFirstSync(syncSource) : undefined}
             onSyncIgnored={
               ignoredPairs.length ? () => useIgnoredSyncStore.getState().open({ pairs: ignoredPairs }) : undefined
             }
@@ -2113,6 +2107,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         variant="destructive"
         confirmLabel={removeDialog.confirmLabel}
         confirmText={removeDialog.confirmText || undefined}
+        widthClassName={removeMode === "cascade" ? COPIES_DIALOG_WIDTH : undefined}
         body={removeDialog.body}
         onCancel={() => setConfirmRemove(null)}
         onConfirm={() => {
@@ -2126,25 +2121,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         variant="destructive"
         confirmLabel="Remove"
         confirmText={pendingTrashLabel || undefined}
-        body={
-          <>
-            Remove{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {pendingTrashLabel}
-            </span>{" "}
-            from lpm and move its source folder to the {trashName()}?
-            {trashDupCount > 0 && (
-              <span className="mt-2 block">
-                Its {trashDupCount} duplicate{trashDupPlural}{" "}
-                {trashDupCount === 1 ? "is" : "are"} also deleted from disk.
-              </span>
-            )}
-            <span className="mt-2 block">
-              You can restore the folder from the {trashName()}
-              {trashDupCount > 0 ? "; the duplicates can't be restored." : "."}
-            </span>
-          </>
-        }
+        widthClassName={trashDuplicates.length > 0 ? COPIES_DIALOG_WIDTH : undefined}
+        body={pendingTrash && <TrashProjectBody project={pendingTrash} copies={trashDuplicates} />}
         onCancel={() => setConfirmTrash(null)}
         onConfirm={() => {
           if (confirmTrash) onRemoveProjectFromDisk(confirmTrash);
@@ -2199,22 +2177,19 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         mode={bulkDuplicate?.mode ?? "copy"}
         remote={isPeerName(bulkDuplicate?.name ?? "")}
         folderNames={groups.map((g) => g.name)}
+        draft={bulkDuplicate?.draft}
         onCancel={() => setBulkDuplicate(null)}
-        onConfirm={(count, opts) => {
-          if (bulkDuplicate) onBulkDuplicate(bulkDuplicate.name, count, opts);
+        onConfirm={(count, opts, draft) => {
+          if (bulkDuplicate) {
+            const { name, mode } = bulkDuplicate;
+            const editAgain = () => useDuplicateRequest.getState().ask(name, mode, draft);
+            onBulkDuplicate(name, count, { ...opts, editAgain });
+          }
           setBulkDuplicate(null);
         }}
       />
       <CopySpaceDialog />
-      {syncing && (
-        <SyncSetupModal
-          remoteName={syncing.remoteName}
-          sourceRoot={syncing.sourceRoot}
-          slug={syncing.slug}
-          macName={peerAlias(peerState.peers, syncing.slug)}
-          onClose={() => setSyncing(null)}
-        />
-      )}
+      <FirstSyncHost peers={peerState.peers} speaks={!detachedSelf} />
       {workStatusDialogs.dialogs}
       <SidebarWorkStatusKeys
         projects={projects}
@@ -2295,7 +2270,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
       <SidebarAgentToolsPill />
 
-      <ClaudePoolBanner />
+      <ClaudePoolBanner collapsed={collapsed} />
 
       <SidebarUsage onOpen={onUsage} collapsed={collapsed} />
 

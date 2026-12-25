@@ -5,23 +5,21 @@
 use super::{broadcast, has_clients, RemoteHub};
 use crate::rt::AppHandle;
 use crate::send_later::{self, SendLaterStore, CHANGED_EVENT};
-use crate::send_later_model::{NewPrompt, PromptState, ScheduledPrompt, KIND_DONE};
+use crate::send_later_model::{NewPrompt, ScheduledPrompt, KIND_DONE};
+use crate::send_later_queue::{self, queued};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use tauri::{Listener, Manager};
 
-/// The phone may send `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`.
+/// The phone may send `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`,
+/// and `queuedResume` for a queue whose prompts say `paused`.
 pub(super) const FEATURE: &str = "queuedPrompts";
 
 /// A host with no window has nothing to type a queued prompt in: the phone
 /// types into the tab itself there, as before.
 pub(super) fn available() -> bool {
     !crate::sys::headless()
-}
-
-fn queued(item: &ScheduledPrompt) -> bool {
-    item.kind == KIND_DONE && item.after.is_none() && item.state != PromptState::Missed
 }
 
 /// Every tab's queued prompts, oldest first, by the tab's lasting key. `rev`
@@ -42,6 +40,12 @@ fn frame(rev: u64, items: &[ScheduledPrompt]) -> Value {
             });
             if let Some(todo) = &item.todo_id {
                 one["todo"] = json!(todo);
+            }
+            if let Some(draft) = &item.draft_id {
+                one["draft"] = json!(draft);
+            }
+            if item.paused {
+                one["paused"] = json!(true);
             }
             one
         })
@@ -112,9 +116,11 @@ fn queue(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Result<(), String> {
         agent,
         field("text"),
     );
-    // One the phone took off to edit goes back in its place, as the to-do it is.
+    // One the phone took off to edit goes back in its place, as the to-do it is,
+    // and one opened from a saved draft still becomes that draft's sent message.
     prompt.created_at = v.get("at").and_then(Value::as_i64);
     prompt.todo_id = v.get("todo").and_then(Value::as_str).map(str::to_string);
+    prompt.draft_id = v.get("draft").and_then(Value::as_str).map(str::to_string);
     hold(app, prompt)?;
     hub.inner.prompts_taken.note(id);
     Ok(())
@@ -143,6 +149,7 @@ pub(crate) fn done_prompt(
         after: None,
         created_at: None,
         todo_id: None,
+        draft_id: None,
     }
 }
 
@@ -166,6 +173,10 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Va
     let result = match t {
         "queuePrompt" => queue(hub, app, v),
         "queuedSendNow" => send_later::send_later_send_now(app.clone(), store(), id()),
+        "queuedResume" => {
+            let key = v.get("tabKey").and_then(Value::as_str).unwrap_or_default();
+            send_later_queue::send_later_resume_queue(app.clone(), store(), key.to_string())
+        }
         "queuedRemove" => send_later::send_later_remove(app.clone(), store(), id()).map(drop),
         _ => Ok(()),
     };
@@ -204,6 +215,7 @@ pub(super) fn install(hub: &RemoteHub, app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::send_later_model::PromptState;
 
     fn prompt(id: &str, kind: &str, created_at: i64) -> ScheduledPrompt {
         serde_json::from_value(json!({
@@ -246,6 +258,15 @@ mod tests {
         let f = frame(1, &[fix, prompt("b", "done", 2)]);
         assert_eq!(f["items"][0]["todo"], "t1");
         assert!(f["items"][1].get("todo").is_none());
+    }
+
+    #[test]
+    fn a_prompt_held_by_a_stop_says_so() {
+        let mut held = prompt("a", "done", 1);
+        held.paused = true;
+        let f = frame(1, &[held, prompt("b", "done", 2)]);
+        assert_eq!(f["items"][0]["paused"], true);
+        assert!(f["items"][1].get("paused").is_none());
     }
 
     #[test]

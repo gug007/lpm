@@ -70,7 +70,8 @@ final class LpmClient: NSObject {
     var onMentions: ((_ project: String, _ entries: [MentionEntry], _ computers: [MentionComputer]) -> Void)?
     var onHistory: ((_ project: String, _ rows: [HistoryRow]) -> Void)?
     var onStatus: ((_ project: String, _ entries: [StatusEntry], _ seen: [StatusEntry]) -> Void)?
-    var onJobs: ((_ jobs: [AutomationJob], _ machines: [AutomationMachine], _ error: String?) -> Void)?
+    var onJobs: ((_ jobs: [AutomationJob], _ machines: [AutomationMachine], _ defaultAgent: String?,
+                  _ error: String?) -> Void)?
     var onJobHistory: ((_ project: String, _ jobId: String, _ entries: [AutomationHistoryEntry], _ error: String?) -> Void)?
     var onJobLiveOutput: ((_ project: String, _ jobId: String, _ live: AutomationLiveOutput?, _ error: String?) -> Void)?
     var onAutomationMutation: ((_ project: String, _ jobId: String, _ error: String?) -> Void)?
@@ -82,7 +83,7 @@ final class LpmClient: NSObject {
     var onJobsChanged: (() -> Void)?
     var onDuplicateDefaults: ((_ excludeUncommitted: Bool, _ reinstallDeps: Bool, _ pullLatest: Bool) -> Void)?
     var onDuplicateProgress: ((_ done: Int, _ total: Int, _ name: String) -> Void)?
-    var onDuplicateDone: ((_ error: String?, _ warning: String?) -> Void)?
+    var onDuplicateDone: ((DuplicateReply) -> Void)?
     var onProjectsChanged: (() -> Void)?
     var onStatusChanged: ((_ project: String) -> Void)?
     // A duplicate/remove failed — the message to surface. Success is silent (the
@@ -212,7 +213,7 @@ final class LpmClient: NSObject {
     var onApnsToken: ((_ ok: Bool, _ count: AgentIconCount.Count?) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
     var onRewindAgent: ((_ reqId: String, _ error: String?, _ undo: String?) -> Void)?
-    var onStartCheck: ((_ project: String, _ profile: String, _ items: [StartItem]?) -> Void)?
+    var onStartCheck: ((_ project: String, _ profile: String, _ service: String, _ items: [StartItem]?) -> Void)?
     var onStartFix: ((_ project: String, _ profile: String, _ items: [StartItem]?, _ open: String?, _ error: String?) -> Void)?
     var onStopAgent: ((_ reqId: String, _ back: Bool?, _ error: String?) -> Void)?
     var onAgentMode: ((_ reqId: String, _ mode: ConversationMode?, _ error: String?) -> Void)?
@@ -247,6 +248,10 @@ final class LpmClient: NSObject {
     var onHistorySaveDraft: ((_ ok: Bool) -> Void)?
     var onHistoryToggleFavorite: ((_ id: String, _ favorite: Bool, _ error: String?) -> Void)?
     var onHistoryMutated: ((_ ok: Bool, _ error: String?) -> Void)?
+    // The message a delete took, for Undo to hand back unchanged; nil when there's none to
+    // put back. Then the answer to that Undo.
+    var onHistoryDeleted: ((_ message: [String: Any]?, _ error: String?) -> Void)?
+    var onHistoryRestored: ((_ error: String?) -> Void)?
     var onHistoryFolders: ((_ folders: [HistoryFolder]) -> Void)?
     var onHistoryCreateFolder: ((_ folder: HistoryFolder?, _ error: String?) -> Void)?
     // Rename a project's label (error nil on success). New git branch reply.
@@ -307,6 +312,7 @@ final class LpmClient: NSObject {
     var onMemorySave: ((_ project: String, _ name: String, _ error: String?) -> Void)?
     var onMemoryDelete: ((_ project: String, _ name: String, _ error: String?) -> Void)?
     var onMemoryChanged: ((_ project: String) -> Void)?
+    var onMemorySearch: ((_ project: String, _ query: String, _ hits: [MemorySearchHit]?, _ error: String?) -> Void)?
     var onLpmCommandReply: ((_ reply: LpmCommandReply) -> Void)?
     var onLpmCommandsChanged: ((_ project: String) -> Void)?
     // Notes replies, one per request kind. Each carries the keys its request was
@@ -390,6 +396,7 @@ final class LpmClient: NSObject {
     static let closeWhenDoneFeature = "closeWhenDone"
     static let revealTabFeature = "revealTab"
     static let tabAccountFeature = "tabAccount"
+    static let limitWaysFeature = "limitWays"
     static let answerAgentFeature = "answerAgent"
     static let rewindAgentFeature = "rewindAgent"
     /// The Mac stops an agent and takes the prompt it hands back out of its input box.
@@ -411,10 +418,14 @@ final class LpmClient: NSObject {
     static let weeklyRecapFeature = "weeklyRecap"
     /// The Mac says what a start would miss, and sorts it out when asked.
     static let startCheckFeature = "startCheck"
+    /// `startCheck` may name one service, for its ports.
+    static let startCheckServiceFeature = "startCheckService"
     static let recapMonthFeature = "recapMonth"
     static let limitRemindersFeature = "limitReminders"
     static let readUsageFeature = "readUsage"
     static let codexAccountsFeature = "codexAccounts"
+    /// The Mac lets an organization's Claude account take turns when the phone says so.
+    static let allowClaudeAccountFeature = "allowClaudeAccount"
     static let generateApprovalFeature = "generateApproval"
     static let signinApprovalFeature = "signinApproval"
     static let signinStopFeature = "signinStop"
@@ -425,6 +436,8 @@ final class LpmClient: NSObject {
     static let finishPausedFeature = "finishPaused"
     static let projectPinsFeature = "projectPins"
     static let notesPinFeature = "notesPin"
+    /// The Mac looks through the whole text of the memory sessions: `memorySearch`.
+    static let memorySearchFeature = "memorySearch"
     static let gitHistoryFeature = "gitHistory"
     static let gitChecksFeature = "gitChecks"
     static let gitCommitChecksFeature = "gitCommitChecks"
@@ -485,6 +498,8 @@ final class LpmClient: NSObject {
     static let mergedCopiesFeature = "mergedCopies"
     /// `startFromIssue`: an agent started on an issue, in a worktree on its branch.
     static let startFromIssueFeature = "startFromIssue"
+    /// `from` on `startFromIssue`: the branch its worktree starts from.
+    static let worktreeFromFeature = "worktreeFrom"
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
     static let talkFeature = "talk"
@@ -508,6 +523,9 @@ final class LpmClient: NSObject {
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
+    // `historyRestore`, `deleted` in `historyDelete`'s answer, and `draft` on the prompts
+    // sent, saved and queued: Undo for a deleted message, and a draft that is sent once.
+    static let historyRestoreFeature = "historyRestore"
 
     // Requests made while the link is down or half-dead, delivered on the next
     // `ready`. iOS kills the socket seconds after backgrounding and the
@@ -758,9 +776,9 @@ final class LpmClient: NSObject {
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
-                             Self.tabAccountFeature,
+                             Self.tabAccountFeature, Self.limitWaysFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature,
-                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.gitHistoryFeature,
+                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
@@ -774,13 +792,14 @@ final class LpmClient: NSObject {
                              Self.gitScanSecretsFeature, Self.gitCommitPartsFeature,
                              Self.gitBranchDiffFeature, Self.gitLastTurnFeature, Self.envSecretsFeature, Self.gitPrDiscussionFeature,
                              Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitPicturesFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
-                             Self.mergedCopiesFeature,
+                             Self.worktreeFromFeature, Self.mergedCopiesFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature, Self.todoRunOpenTabFeature,
-                             Self.queuedPromptsFeature, Self.projectAboutFeature,
+                             Self.queuedPromptsFeature, Self.historyRestoreFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.copyScriptsFeature, Self.undoTurnFeature,
-                             Self.mcpServersFeature, Self.startCheckFeature, Self.tabShareFeature],
+                             Self.mcpServersFeature, Self.startCheckFeature, Self.startCheckServiceFeature,
+                             Self.tabShareFeature],
             ]))
         }
     }
@@ -1265,8 +1284,8 @@ final class LpmClient: NSObject {
     func dictateCancel(_ id: String) { sendLive(Wire.dictateCancel(id: id)) }
     func requestMentions(project: String) { send(Wire.mentions(project: project)) }
     func requestHistory(project: String, q: String) { send(Wire.history(project: project, q: q)) }
-    func recordHistory(project: String, id: String, label: String, text: String) {
-        send(Wire.historyAdd(project: project, id: id, label: label, text: text))
+    func recordHistory(project: String, id: String, label: String, text: String, draft: String?) {
+        send(Wire.historyAdd(project: project, id: id, label: label, text: text, draft: draft))
     }
     func requestStatus(project: String) { send(Wire.status(project: project)) }
     func clearStatus(project: String, paneId: String, value: String) {
@@ -1371,6 +1390,8 @@ final class LpmClient: NSObject {
     func dismissLimitStop(project: String, id: String) {
         send(Wire.dismissLimitStop(project: project, id: id))
     }
+    func continueWithModel(project: String, id: String) { send(Wire.continueWithModel(project: project, id: id)) }
+    func continueAtReset(project: String, id: String) { send(Wire.continueAtReset(project: project, id: id)) }
     func forkTerminalCopy(project: String, id: String, at: String? = nil) {
         send(Wire.forkTerminalCopy(project: project, id: id, at: at))
     }
@@ -1387,8 +1408,8 @@ final class LpmClient: NSObject {
     func reorderTerminals(project: String, order: [String]) {
         send(Wire.reorderTerminals(project: project, order: order))
     }
-    func duplicateProject(_ name: String, options: DuplicateOptions) {
-        send(Wire.duplicate(name: name, options: options))
+    func duplicateProject(_ name: String, options: DuplicateOptions, reqId: String) {
+        send(Wire.duplicate(name: name, options: options, reqId: reqId))
     }
     func requestDuplicateDefaults() { send(Wire.duplicateDefaults()) }
     func removeProject(_ name: String) { send(Wire.remove(name: name)) }
@@ -1421,8 +1442,8 @@ final class LpmClient: NSObject {
     }
     func requestClaudeAccounts() { send(Wire.claudeAccounts()) }
     /// Set a project's Claude account, first confirming `confirm` as the person's own.
-    func setClaudeAccount(project: String, choice: ClaudeAccountChoice, confirm: [String]) {
-        send(Wire.setClaudeAccount(project: project, choice: choice, confirm: confirm))
+    func setClaudeAccount(project: String, choice: ClaudeAccountChoice, confirm: [String], allow: [String]) {
+        send(Wire.setClaudeAccount(project: project, choice: choice, confirm: confirm, allow: allow))
     }
     func requestCodexAccounts() { send(Wire.codexAccounts()) }
     func setCodexAccount(project: String, account: String?) {
@@ -1478,7 +1499,9 @@ final class LpmClient: NSObject {
         return true
     }
     func startProject(_ name: String, profile: String = "") { send(Wire.start(name: name, profile: profile)) }
-    func checkStart(_ name: String, profile: String) { send(Wire.startCheck(project: name, profile: profile)) }
+    func checkStart(_ name: String, profile: String, service: String = "") {
+        send(Wire.startCheck(project: name, profile: profile, service: service))
+    }
     func fixStart(_ name: String, profile: String, id: String) {
         send(Wire.startFix(project: name, profile: profile, id: id))
     }
@@ -1496,6 +1519,9 @@ final class LpmClient: NSObject {
     func requestSshHosts() { send(Wire.listSshHosts()) }
     func requestMachines() { send(Wire.machines()) }
     func requestMachinePair(slug: String) { send(Wire.machinePair(slug: slug)) }
+    func requestMachineStep(slug: String, step: MachineTrouble.Step) {
+        send(Wire.machineStep(slug: slug, step: step.rawValue))
+    }
     func createProject(name: String, root: String) { send(Wire.createProject(name: name, root: root)) }
     func createSshProject(name: String, ssh: [String: Any]) {
         send(Wire.createSshProject(name: name, ssh: ssh))
@@ -1534,6 +1560,9 @@ final class LpmClient: NSObject {
     /// exist yet", which is a different thing).
     func saveMemorySession(project: String, name: String, content: String, baseline: String?) {
         send(Wire.memorySave(project: project, name: name, content: content, baseline: baseline))
+    }
+    func searchMemory(project: String, query: String) {
+        send(Wire.memorySearch(project: project, query: query))
     }
     func deleteMemorySession(project: String, name: String) {
         send(Wire.memoryDelete(project: project, name: name))
@@ -1697,12 +1726,14 @@ final class LpmClient: NSObject {
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
     func requestQueued() { send(Wire.queued()) }
-    func queuePrompt(project: String, terminalId: String, text: String, todo: String?, at: Double?) {
-        send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text, todo: todo, at: at))
+    func queuePrompt(project: String, terminalId: String, text: String, todo: String?, at: Double?,
+                     draft: String?) {
+        send(Wire.queuePrompt(project: project, terminalId: terminalId, text: text, todo: todo, at: at, draft: draft))
     }
     func queuePrompt(_ prompt: KeptPrompt, reqId: String) { send(Wire.queuePrompt(prompt, reqId: reqId)) }
     func queuedSendNow(id: String) { send(Wire.queuedSendNow(id: id)) }
     func queuedRemove(id: String) { send(Wire.queuedRemove(id: id)) }
+    func queuedResume(tabKey: String) { send(Wire.queuedResume(tabKey: tabKey)) }
     func todoRun(id: String, agent: String, place: String) { send(Wire.todoRun(id: id, agent: agent, place: place)) }
     func todoRun(id: String, agent: String, tab: String) { send(Wire.todoRun(id: id, agent: agent, tab: tab)) }
     func todoRun(id: String, openTab: String, send now: Bool) {
@@ -1845,12 +1876,14 @@ final class LpmClient: NSObject {
                                folder: folder, before: before))
     }
     func historySaveDraft(message: String, project: String?, id: String?,
-                          label: String?, images: [String: String]?) {
-        send(Wire.historySaveDraft(message: message, project: project, id: id, label: label, images: images))
+                          label: String?, images: [String: String]?, draft: String?) {
+        send(Wire.historySaveDraft(message: message, project: project, id: id, label: label, images: images,
+                                   draft: draft))
     }
     func historyToggleFavorite(id: String) { send(Wire.historyToggleFavorite(id: id)) }
     func historySetFolder(id: String, folder: String?) { send(Wire.historySetFolder(id: id, folder: folder)) }
     func historyDelete(id: String) { send(Wire.historyDelete(id: id)) }
+    func historyRestore(_ message: [String: Any]) { send(Wire.historyRestore(message)) }
     func requestHistoryFolders() { send(Wire.historyFolders()) }
     func historyCreateFolder(name: String) { send(Wire.historyCreateFolder(name: name)) }
     func historyDeleteFolder(id: String?, name: String?) { send(Wire.historyDeleteFolder(id: id, name: name)) }
@@ -2114,7 +2147,8 @@ final class LpmClient: NSObject {
             case .mentions(let proj, let entries, let computers): self.onMentions?(proj, entries, computers)
             case .history(let proj, let rows): self.onHistory?(proj, rows)
             case .status(let proj, let s, let seen): self.onStatus?(proj, s, seen)
-            case .jobs(let jobs, let machines, let error): self.onJobs?(jobs, machines, error)
+            case .jobs(let jobs, let machines, let defaultAgent, let error):
+                self.onJobs?(jobs, machines, defaultAgent, error)
             case .jobHistory(let project, let jobId, let entries, let error):
                 self.onJobHistory?(project, jobId, entries, error)
             case .jobLiveOutput(let project, let jobId, let live, let error):
@@ -2153,8 +2187,8 @@ final class LpmClient: NSObject {
                 self.onDuplicateDefaults?(excl, reinstall, pull)
             case .duplicateProgress(let done, let total, let name):
                 self.onDuplicateProgress?(done, total, name)
-            case .duplicate(_, let error, let warning):
-                self.onDuplicateDone?(error, warning)
+            case .duplicate(let reply):
+                self.onDuplicateDone?(reply)
             case .remove(let error, let warning):
                 if let error { self.onActionError?(error) } else { self.onProjectsChanged?() }
                 if let warning { self.onRemoveWarning?(warning) }
@@ -2177,6 +2211,7 @@ final class LpmClient: NSObject {
                 self.onActionFailed?(project, error)
             case .revealTerminal(let error):
                 if let error { self.onActionError?(error) }
+            case .limitWayFailed(let error): self.onActionError?(error)
             case .openTab(let project, let id): self.onOpenTab?(project, id)
             case .agentOptions(let agents): self.onAgentOptions?(agents)
             case .agentSessions(let page): self.onAgentSessions?(page)
@@ -2280,7 +2315,8 @@ final class LpmClient: NSObject {
             case .apnsToken(let ok, let count): self.onApnsToken?(ok, count)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
             case .rewindAgent(let reqId, let error, let undo): self.onRewindAgent?(reqId, error, undo)
-            case .startCheck(let project, let profile, let items): self.onStartCheck?(project, profile, items)
+            case .startCheck(let project, let profile, let service, let items):
+                self.onStartCheck?(project, profile, service, items)
             case .startFix(let project, let profile, let items, let open, let error):
                 self.onStartFix?(project, profile, items, open, error)
             case .stopAgent(let reqId, let back, let error): self.onStopAgent?(reqId, back, error)
@@ -2317,6 +2353,8 @@ final class LpmClient: NSObject {
             case .historyToggleFavorite(let id, let favorite, let error):
                 self.onHistoryToggleFavorite?(id, favorite, error)
             case .historyMutated(let ok, let error): self.onHistoryMutated?(ok, error)
+            case .historyDeleted(let message, let error): self.onHistoryDeleted?(message, error)
+            case .historyRestored(let error): self.onHistoryRestored?(error)
             case .historyFolders(let folders): self.onHistoryFolders?(folders)
             case .historyCreateFolder(let folder, let error): self.onHistoryCreateFolder?(folder, error)
             case .listDirs(let listing, let error): self.onListDirs?(listing, error)
@@ -2346,6 +2384,8 @@ final class LpmClient: NSObject {
             case .memorySave(let project, let name, let error): self.onMemorySave?(project, name, error)
             case .memoryDelete(let project, let name, let error): self.onMemoryDelete?(project, name, error)
             case .memoryChanged(let project): self.onMemoryChanged?(project)
+            case .memorySearch(let project, let query, let hits, let error):
+                self.onMemorySearch?(project, query, hits, error)
             case .lpmCommandReply(let reply): self.onLpmCommandReply?(reply)
             case .lpmCommandsChanged(let project): self.onLpmCommandsChanged?(project)
             case .notesChats(let project, let chats, let error): self.onNotesChats?(project, chats, error)

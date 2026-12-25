@@ -6,8 +6,9 @@
 // the person to approve the sign-in when the site waits for that.
 use super::approval::{self, LoginCard, Request, ASKING};
 use super::flow::Flow;
-use super::relay_host::{CODE_CMD, END_CMD, FILL_CMD};
-use crate::logins::{self, fill, Code, Login, Secret};
+use super::relay_host::{CODE_CMD, COMMIT_CMD, END_CMD, FILL_CMD};
+use crate::logins::fill::{self, Stop};
+use crate::logins::{self, Code, Login, Secret};
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
@@ -30,6 +31,8 @@ pub(super) struct Remote {
     pub app: AppHandle,
     pub slug: String,
     pub id: String,
+    /// It asks before it signs an agent in for good, so Cancel here is final.
+    pub commits: bool,
 }
 
 /// The fills waiting on the server, by request.
@@ -50,7 +53,7 @@ pub(crate) fn from_host(app: &AppHandle, slug: &str, payload: &Value) {
             let (app, slug, payload) = (app.clone(), slug.to_string(), payload.clone());
             std::thread::spawn(move || answer(&app, &slug, &payload));
         }
-        "code" | "approve" | "filled" => {
+        "code" | "approve" | "commit" | "filled" => {
             if let Some(fill) = fills().get(&id) {
                 let _ = fill.try_send(payload.clone());
             }
@@ -92,6 +95,7 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         agent: text("agent"),
         project,
         site,
+        address: super::address::shown(&text("url")),
         url: text("url"),
         reason: text("reason"),
         browser: crate::agentbrowser::mode_name(ask["browser"] == "my-chrome"),
@@ -99,13 +103,14 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         login: card,
         note,
         machine,
-        sign_in_there: false,
+        ..Request::default()
     };
     let id = req.id.clone();
     let remote = Remote {
         app: app.clone(),
         slug: slug.to_string(),
         id: id.clone(),
+        commits: ask["commits"] == true,
     };
     let mut quiet = std::io::sink();
     let end = Flow::new(app, req, found, &mut quiet)
@@ -115,12 +120,13 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
 }
 
 /// Have the server type `login` in, making or asking for a code when its site
-/// wants one.
+/// wants one. `stop` ends the wait for it.
 pub(super) fn fill(
     remote: &Remote,
     login: &Login,
     secret: &Secret,
     person: &mut dyn fill::Person,
+    stop: &Stop,
 ) -> Result<(), fill::Failure> {
     let hub = remote
         .app
@@ -132,6 +138,10 @@ pub(super) fn fill(
         ));
     }
     let (tx, rx) = sync_channel(4);
+    let wake = tx.clone();
+    let _stops = stop.closes(Box::new(move || {
+        let _ = wake.try_send(json!({ "kind": "cancelled" }));
+    }));
     fills().insert(remote.id.clone(), tx);
     let send = |cmd: &str, args: Value| {
         hub.invoke_blocking(&remote.slug, cmd, args)
@@ -147,6 +157,7 @@ pub(super) fn fill(
                 "username": login.username,
                 "password": secret.password,
                 "keyed": login.code == Code::Key && secret.totp.is_some(),
+                "commits": true,
             }),
         )?;
         let (mut since, mut approving) = (Instant::now(), false);
@@ -167,10 +178,15 @@ pub(super) fn fill(
                     person.approve()?;
                     approving = true;
                 }
+                "commit" => {
+                    person.commit()?;
+                    send(COMMIT_CMD, json!({ "id": remote.id }))?;
+                }
                 "code" => {
+                    let refused = event["refused"].as_u64().unwrap_or(0) as usize;
                     let code = match (login.code, &secret.totp) {
                         (Code::Key, Some(totp)) => totp.now().ok().map(Zeroizing::new),
-                        _ => match person.code() {
+                        _ => match person.code(&login.site, refused) {
                             fill::CodeAnswer::Code(code) => Some(code),
                             _ => None,
                         },

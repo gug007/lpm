@@ -192,6 +192,8 @@ fn path_pattern(root: &str) -> Regex {
     ))
     .unwrap()
 }
+static URL_LOGIN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s/@]+@").unwrap());
 static HOME_PATH: LazyLock<Regex> = LazyLock::new(|| path_pattern("(~)"));
 static DRIVE_PATH: LazyLock<Regex> = LazyLock::new(|| path_pattern(r"(?i)\b([a-z]:)"));
 static MOUNT_PATH: LazyLock<Regex> = LazyLock::new(|| path_pattern(r"\B(/(?:Volumes|mnt|media))"));
@@ -216,13 +218,33 @@ static SECRET: LazyLock<Regex> = LazyLock::new(|| {
 /// credential stay here. The frontend's `redactDiagnosticString` follows the
 /// same rules, and both are held to the examples in src/redaction.vectors.json.
 fn redact(text: &str) -> String {
+    hide_credentials(&shorten_paths(&home_as_tilde(text)))
+}
+
+/// Text for the owner's own eyes on a screen others may see: paths stay whole
+/// under `~`.
+pub(crate) fn hide_private(text: &str) -> String {
+    hide_credentials(&home_as_tilde(text))
+}
+
+fn home_as_tilde(text: &str) -> String {
     let text = match OWN_HOME.as_deref() {
         Some(home) => Cow::Owned(text.replace(home, "~")),
         None => Cow::Borrowed(text),
     };
-    let text = HOME_DIR.replace_all(&text, "~");
-    let text = shorten_paths(&text);
-    let text = BEARER.replace_all(&text, "${1}[REDACTED]");
+    HOME_DIR.replace_all(&text, "~").into_owned()
+}
+
+/// The sign-in inside a URL ("https://name:token@host"), as git repeats a remote's
+/// address, replaced by `with`.
+pub(crate) fn hide_url_login(text: &str, with: &str) -> String {
+    URL_LOGIN
+        .replace_all(text, |caps: &Captures| format!("{}{with}", &caps[1]))
+        .into_owned()
+}
+
+pub(crate) fn hide_credentials(text: &str) -> String {
+    let text = BEARER.replace_all(text, "${1}[REDACTED]");
     SECRET.replace_all(&text, "${1}${2}[REDACTED]").into_owned()
 }
 

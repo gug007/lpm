@@ -19,20 +19,41 @@ type MergeOffer =
   | { kind: "loading"; unlisted?: boolean }
   /** No open pull request any more, or `gh` (or an older paired computer) can't say. */
   | { kind: "missing" }
-  | { kind: "loaded"; info: PullRequestMergeInfo };
+  /** `updated`: its branch was just updated, and `info` is from before that. */
+  | { kind: "loaded"; info: PullRequestMergeInfo; updated?: true };
+
+export interface PrMergeOffer {
+  offer: MergeOffer;
+  refresh: () => void;
+  /** The branch got its base's new commits since `from`: keeps that on screen
+   *  until GitHub answers for the new commit, its checks included. */
+  branchUpdated: (from: PullRequestMergeInfo) => void;
+}
+
+function answersFor(info: PullRequestMergeInfo | null, from: PullRequestMergeInfo): boolean {
+  if (!info || info.merge.head === from.merge.head) return false;
+  return !from.checks?.length || !!info.checks?.length;
+}
 
 // The open pull request of `projectPath`'s branch with how GitHub stands on
 // merging it, read while the card is open and asked again while that is still
 // settling. The footer's poll leaves these fields out (asking makes GitHub work
 // out mergeability), so each answer also stands in for its next lookup.
 // `justCreated` for the dialog that opened the pull request.
-export function usePrMergeOffer(projectPath: string, branch: string, justCreated = false): MergeOffer {
+export function usePrMergeOffer(projectPath: string, branch: string, justCreated = false): PrMergeOffer {
   const [offer, setOffer] = useState<MergeOffer>({ kind: "loading" });
   const openedAt = useRef(Date.now());
+  const updated = useRef<{ from: PullRequestMergeInfo; at: number } | null>(null);
 
   const load = useCallback(async () => {
     const info = await PullRequestMergeOffer(projectPath).catch(() => null);
     if (info) useBranchPr.getState().setEntry(projectPath, { branch, pr: info, checkedAt: Date.now() });
+    const update = updated.current;
+    if (update && !answersFor(info, update.from) && Date.now() - update.at < CHECKS_LISTED_WITHIN_MS) {
+      setOffer({ kind: "loaded", info: update.from, updated: true });
+      return;
+    }
+    updated.current = null;
     const unlisted = justCreated && !info?.checks?.length;
     if (unlisted && Date.now() - openedAt.current < CHECKS_LISTED_WITHIN_MS) {
       setOffer({ kind: "loading", unlisted });
@@ -62,13 +83,23 @@ export function usePrMergeOffer(projectPath: string, branch: string, justCreated
     pollMs > 0,
   );
 
-  return offer;
+  const branchUpdated = useCallback(
+    (from: PullRequestMergeInfo) => {
+      updated.current = { from, at: Date.now() };
+      setOffer({ kind: "loaded", info: from, updated: true });
+      void load();
+    },
+    [load],
+  );
+
+  return { offer, refresh: load, branchUpdated };
 }
 
 function pollEvery(offer: MergeOffer, justCreated: boolean): number {
   if (offer.kind === "loading") return offer.unlisted ? CHECKING_MS : 0;
   // The dialog stays up, so one answer that didn't come isn't the last word.
   if (offer.kind === "missing") return justCreated ? CHECKS_POLL_MS : 0;
+  if (offer.updated) return CHECKING_MS;
   const settling = mergeStatus(offer.info).kind;
   if (settling === "checking") return CHECKING_MS;
   const mayStillList = justCreated && !offer.info.checks?.length;

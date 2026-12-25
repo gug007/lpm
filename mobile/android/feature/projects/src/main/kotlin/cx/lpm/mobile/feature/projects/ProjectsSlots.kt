@@ -32,6 +32,8 @@ class ProjectsSlots(
     val projectUsage: @Composable (session: SessionKey, project: String) -> Unit = { _, _ -> },
     /** A project's To-dos section under its tabs (`:feature:todos`). */
     val projectTodos: @Composable (session: SessionKey, project: String) -> Unit = { _, _ -> },
+    /** Undo for a to-do just deleted from [projectTodos]. */
+    val projectTodosUndo: @Composable (session: SessionKey, project: String) -> Unit = { _, _ -> },
     /** A project's "Background runs" section (`:feature:actions`). */
     val backgroundRuns: @Composable (session: SessionKey, project: String) -> Unit = { _, _ -> },
     /**

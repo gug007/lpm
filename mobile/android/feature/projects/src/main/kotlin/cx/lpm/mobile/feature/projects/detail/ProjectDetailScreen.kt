@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,10 +45,12 @@ import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.HandoffAgent
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.ui.RepoConfigErrorSection
+import cx.lpm.mobile.core.ui.UndoBar
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.list.QueuedActionLine
+import cx.lpm.mobile.feature.projects.sync.UnfinishedSyncSection
 import cx.lpm.mobile.feature.projects.ui.TipCard
-import cx.lpm.mobile.feature.projects.ui.UndoBar
 
 /** What the project screen's rows do. */
 @Immutable
@@ -77,6 +80,7 @@ class ProjectDetailActions(
     val retryQueued: (String) -> Unit = {},
     val stopAll: () -> Unit = {},
     val editConfig: () -> Unit = {},
+    val editRepoConfig: () -> Unit = {},
     val retryConfig: () -> Unit = {},
     val closeTip: (AppTip) -> Unit = {},
     val openBranch: () -> Unit = {},
@@ -110,6 +114,7 @@ fun ProjectDetailScreen(
     menu: @Composable RowScope.() -> Unit = {},
     connectionStatusBar: @Composable () -> Unit = {},
     todos: @Composable () -> Unit = {},
+    todosUndo: @Composable () -> Unit = {},
     aboveServices: @Composable () -> Unit = {},
     belowServices: @Composable () -> Unit = {},
     usage: @Composable () -> Unit = {},
@@ -165,6 +170,14 @@ fun ProjectDetailScreen(
                             .heightIn(min = maxHeight + room)
                             .padding(top = ListDefaults.ContentTopPadding, bottom = room)
                     ) {
+                        state.project?.unfinishedSync?.let { UnfinishedSyncSection(it) }
+                        state.project?.repoConfigError?.let { problem ->
+                            RepoConfigErrorSection(
+                                problem,
+                                onOpen = actions.editRepoConfig,
+                                spacing = ListSectionSpacing.Compact
+                            )
+                        }
                         state.tip?.let { tip ->
                             ListSection(spacing = ListSectionSpacing.Compact) {
                                 TipCard(tip, onClose = { actions.closeTip(tip) })
@@ -197,14 +210,19 @@ fun ProjectDetailScreen(
                     modifier = Modifier.background(LpmTheme.colors.systemGroupedBackground)
                 )
             }
-            UndoBar(
-                message = state.pendingClose?.let {
-                    stringResource(ProjectsR.string.tab_closed, it.tab.title)
-                },
-                onUndo = actions.undoClose,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                windowInsets = WindowInsets.navigationBars
-            )
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+            ) {
+                if (state.showsTodos) todosUndo()
+                UndoBar(
+                    message = state.pendingClose?.let {
+                        stringResource(ProjectsR.string.tab_closed, it.tab.title)
+                    },
+                    onUndo = actions.undoClose
+                )
+            }
         }
     }
 }

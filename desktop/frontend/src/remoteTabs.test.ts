@@ -21,4 +21,11 @@ describe("a tab as phones see it", () => {
     expect(sameRemoteTabs([running], [running])).toBe(true);
     expect(sameRemoteTabs([running], [quit])).toBe(false);
   });
+
+  it("names the action that opened it, for the phone's copies to run", () => {
+    const review = reported(makeTerminal("t1", "Claude", { ...opts, actionName: "review" }));
+    const plain = reported(makeTerminal("t1", "Claude", opts));
+    expect([review.action, plain.action]).toEqual(["review", ""]);
+    expect(sameRemoteTabs([review], [plain])).toBe(false);
+  });
 });

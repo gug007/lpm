@@ -1,6 +1,7 @@
 import { RowSelect } from "./RowSelect";
 import { WeekdayPicker } from "./WeekdayPicker";
-import { Row, RowNumber, TIME_INPUT_CLASS } from "./JobFormRows";
+import { Row, TIME_INPUT_CLASS } from "./JobFormRows";
+import { RowNumber } from "./RowNumber";
 import type { IntervalUnit, JobDraft } from "../../../jobsFormat";
 
 const WORKDAYS: JobDraft["intervalDays"] = ["mon", "tue", "wed", "thu", "fri"];
@@ -38,6 +39,7 @@ export function IntervalRows({
           <RowNumber
             value={draft.intervalValue}
             min={1}
+            ariaLabel={draft.varyInterval ? "Shortest gap" : "Every"}
             onChange={(intervalValue) =>
               patch({
                 intervalValue,
@@ -51,6 +53,7 @@ export function IntervalRows({
               <RowNumber
                 value={draft.intervalMaxValue}
                 min={draft.intervalValue}
+                ariaLabel="Longest gap"
                 onChange={(intervalMaxValue) => patch({ intervalMaxValue })}
               />
             </>

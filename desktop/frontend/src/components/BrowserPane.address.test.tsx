@@ -40,7 +40,11 @@ vi.mock("../platform", async (original) => ({
   isWindows: false,
 }));
 vi.mock("./browser/PickButton", () => ({ PickButton: () => null }));
-vi.mock("../peer/projectPorts", () => ({ projectAddress: async (_p: string, url: string) => url }));
+vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ picking: false }) }));
+vi.mock("../peer/projectPorts", () => ({
+  projectAddress: async (_p: string, url: string) => url,
+  projectPortBehind: (_p: string, port: number) => port,
+}));
 vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));
 vi.mock("../notifications/toast", () => ({ toast: { error: (message: string) => h.errors.push(message) } }));
@@ -106,6 +110,35 @@ describe("the address of a browser tab", () => {
     act(() => input().blur());
     navigated("http://localhost:3000/cart");
     expect(input().value).toBe("http://localhost:3000/cart");
+  });
+});
+
+describe("Esc in the address", () => {
+  const esc = () => act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  it("puts the page's own address back and follows the page again", async () => {
+    await go("localhost:3000");
+    navigated("http://localhost:3000/products");
+    type("localhost:3001/docs");
+    esc();
+    expect(input().value).toBe("http://localhost:3000/products");
+    navigated("http://localhost:3000/cart");
+    expect(input().value).toBe("http://localhost:3000/cart");
+    expect(called("NavigateBrowser")).toEqual([]);
+  });
+
+  it("empties it in a tab with no page yet", () => {
+    type("localhost:3001/docs");
+    esc();
+    expect(input().value).toBe("");
+  });
+});
+
+describe("text that is no address", () => {
+  it("is said to be none, and opens nothing", async () => {
+    await go("192.168.1.20:99999");
+    expect(h.errors).toEqual(["192.168.1.20:99999 isn't an address lpm can open"]);
+    expect(called("OpenBrowser")).toEqual([]);
   });
 });
 

@@ -1,16 +1,17 @@
 import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
-import { archiveAgents, finishPaused, markAgentSeen, markAgentUnread } from "../agentArchive";
+import { archiveAgents, markAgentSeen } from "../agentArchive";
 import { edgeAgentsOfRow } from "../sidebarAgentEdges";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { AGENT_BLOCK_ATTR } from "../sidebarAskDock";
 import { useExpandedSeenAgents } from "../sidebarCollapsed";
 import { isPeerName } from "../peer/markers";
 import { canArchive, foldSeenRows } from "../sidebarSeenAgents";
-import { DEFAULT_KEEP_FINISHED_AGENTS, DEFAULT_SEEN_SHOWN, useSettingsStore } from "../store/settings";
+import { DEFAULT_SEEN_SHOWN, useSettingsStore } from "../store/settings";
+import { AgentRowMenu } from "./AgentRowMenu";
 import { SidebarAgentAsk } from "./SidebarAgentAsk";
 import { SidebarAgentFold } from "./SidebarAgentFold";
 import { SidebarAgentLine } from "./SidebarAgentLine";
-import { SidebarAgentMenu, type AgentTabAction } from "./SidebarAgentMenu";
+import type { AgentTabAction } from "./SidebarAgentMenu";
 import { SidebarPeerAgentAsk } from "./SidebarPeerAgentAsk";
 import { useAgentRowDrag } from "../hooks/useAgentRowDrag";
 
@@ -70,7 +71,6 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
   const listRef = useRef<HTMLDivElement>(null);
   const drag = useAgentRowDrag(projectName, agents, listRef);
   const limit = useSettingsStore((s) => s.seenAgentsShown ?? DEFAULT_SEEN_SHOWN);
-  const keepsSeen = useSettingsStore((s) => s.keepFinishedAgents ?? DEFAULT_KEEP_FINISHED_AGENTS);
   const expanded = useExpandedSeenAgents((s) => s.collapsed.has(projectName));
   const toggleExpanded = useExpandedSeenAgents((s) => s.toggle);
   const onScreen = activeTerminalId ?? null;
@@ -108,7 +108,6 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
     archiveAgents(projectName, [agent]);
     next?.focus();
   };
-  const pause = menu?.agent.pause;
   // A quiet pinned tab has nothing to archive: its row offers Unpin instead.
   const unpin = (agent: SidebarAgentRow) =>
     onAgentAction && agent.terminalId && agent.quiet
@@ -173,7 +172,7 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
         />
       )}
       {menu && (
-        <SidebarAgentMenu
+        <AgentRowMenu
           x={menu.x}
           y={menu.y}
           projectName={projectName}
@@ -183,16 +182,6 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
             onAgentAction &&
             ((action) => onAgentAction(projectName, menu.agent, action, { x: menu.x, y: menu.y }))
           }
-          onArchive={canArchive(menu.agent) ? () => archiveAgents(projectName, [menu.agent]) : undefined}
-          onMarkSeen={
-            keepsSeen && canArchive(menu.agent) && menu.agent.seenAt === undefined
-              ? () => markAgentSeen(projectName, menu.agent)
-              : undefined
-          }
-          onMarkUnread={
-            menu.agent.seenAt !== undefined ? () => markAgentUnread(projectName, menu.agent) : undefined
-          }
-          onFinishPause={pause ? () => finishPaused(projectName, pause) : undefined}
           onSettings={() => openSettings(menu.agent)}
           onClose={() => setMenu(null)}
         />

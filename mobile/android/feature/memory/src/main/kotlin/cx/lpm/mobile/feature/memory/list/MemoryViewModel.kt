@@ -13,7 +13,9 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** A project's session memory (iOS `MemoryScreen`), newest first. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -35,18 +38,49 @@ class MemoryViewModel @AssistedInject constructor(
     // The session a delete was asked for, so its failure can be shown.
     private val deleting = MutableStateFlow<String?>(null)
 
+    private val query = MutableStateFlow("")
+    private var asking: Job? = null
+
     private val initial = MemoryUiState(project = key.project)
 
     val uiState: StateFlow<MemoryUiState> = sessions.session(key.session)
         .flatMapLatest { s -> s?.let(::listState) ?: flowOf(initial) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
 
-    private fun listState(s: MacSession) = combine(
-        s.store<MemoryStore>().state,
-        s.store<ProjectsStore>().state,
-        deleting
-    ) { memory, projects, name ->
-        memory.listState(key.project, projects, name, clock.instant())
+    private fun listState(s: MacSession): Flow<MemoryUiState> {
+        val store = s.store<MemoryStore>()
+        return combine(
+            store.state,
+            store.search.state,
+            s.store<ProjectsStore>().state,
+            deleting,
+            query
+        ) { memory, found, projects, name, text ->
+            val answer = found.answer(key.project, text)
+            memory.listState(
+                key.project,
+                projects,
+                name,
+                clock.instant(),
+                search = MemorySearchUi(
+                    query = text,
+                    inText = store.search.searchesText,
+                    searching = store.search.searching(key.project, text),
+                    error = answer?.error
+                ),
+                hits = answer?.hits
+            )
+        }
+    }
+
+    /** What the phone holds answers at once; the Mac, a moment after the typing stops. */
+    fun setQuery(text: String) {
+        query.value = text
+        asking?.cancel()
+        asking = viewModelScope.launch {
+            if (text.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
+            store?.search?.ask(key.project, text)
+        }
     }
 
     fun open() {
@@ -83,5 +117,6 @@ class MemoryViewModel @AssistedInject constructor(
 
     private companion object {
         const val REFRESH_SETTLE_MS = 600L
+        const val SEARCH_DEBOUNCE_MS = 300L
     }
 }

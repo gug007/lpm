@@ -205,7 +205,10 @@ pub(super) struct Names {
 
 impl Names {
     pub(super) fn load() -> Self {
-        let cfg = crate::peer::load_config();
+        Names::of(&crate::peer::load_config())
+    }
+
+    fn of(cfg: &crate::peer::PeerConfig) -> Self {
         let mut by_id: HashMap<String, String> = HashMap::new();
         for d in &cfg.host.devices {
             if !d.host_id.is_empty() && !d.name.trim().is_empty() {
@@ -224,7 +227,7 @@ impl Names {
         }
         by_id.insert(cfg.host.host_id.clone(), crate::peer::machine_name());
         Names {
-            me: cfg.host.host_id,
+            me: cfg.host.host_id.clone(),
             by_id,
         }
     }
@@ -260,7 +263,8 @@ impl Names {
 
 /// What the editors offer to run a job on.
 pub(crate) fn known_machines() -> Vec<Value> {
-    Names::load().known()
+    let cfg = crate::peer::load_config();
+    crate::hosttimezone::add_to(Names::of(&cfg).known(), &cfg.peers)
 }
 
 impl Names {

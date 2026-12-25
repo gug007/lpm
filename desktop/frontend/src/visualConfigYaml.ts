@@ -1,5 +1,6 @@
 import YAML from "yaml";
 import { inputsMap } from "./inputsMap";
+import { readSshPlace, writeSshPlace, type SshPlace } from "./sshPlace";
 import { isPlainObject, syncYaml, type RowNames } from "./yamlSync";
 
 export interface ServiceEntry {
@@ -65,6 +66,8 @@ export interface ConfigForm {
   claudeAccounts: string[] | null;
   codexAccount: string | null;
   hasSsh: boolean;
+  // Where a project on a server lives; null for any other.
+  ssh: SshPlace | null;
   services: ServiceEntry[];
   actions: ActionEntry[];
   terminals: TerminalEntry[];
@@ -137,6 +140,7 @@ export function parseYaml(yaml: string): ConfigForm {
         : null,
     codexAccount: typeof raw.codexAccount === "string" ? raw.codexAccount : null,
     hasSsh: isPlainObject(raw.ssh),
+    ssh: readSshPlace(raw.ssh, raw.root),
     services: Object.entries((raw.services as Record<string, unknown>) || {}).map(([key, v]) => {
       const obj = isPlainObject(v) ? v : {};
       return { ...parseEntry(doc, "services", key, v), id: key, port: obj.port ? String(obj.port) : "" };
@@ -176,6 +180,15 @@ export function parseYaml(yaml: string): ConfigForm {
       services: Array.isArray(v) ? v.map(str) : [],
     })),
   };
+}
+
+/** Where the project in `yaml` lives, when it's on a server and can be read. */
+export function sshPlaceIn(yaml: string): SshPlace | null {
+  try {
+    return parseYaml(yaml).ssh;
+  } catch {
+    return null;
+  }
 }
 
 // A port that isn't a number is written as typed, so the save is refused with
@@ -250,6 +263,8 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
 
   if (form.root) doc.root = form.root;
   else delete doc.root;
+
+  if (form.ssh) doc.ssh = writeSshPlace(doc.ssh, form.ssh);
 
   // "" is written out on every project: it means the main login only, which
   // an absent key no longer does (that is the main accounts).

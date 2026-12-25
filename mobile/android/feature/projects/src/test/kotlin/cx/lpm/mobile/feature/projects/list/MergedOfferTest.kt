@@ -51,6 +51,16 @@ class MergedOfferTest {
         assertEquals(listOf(copy.name), offer.copies.map { it.name })
         assertEquals("blog", offer.original)
 
+        backgroundScope.launch { vm.removals.collect() }
+        vm.checkRemoval(offer.copies)
+        t.settle(0)
+        assertTrue(vm.removals.value.getValue(copy.name).checking)
+        t.settle(MERGE_MS)
+        val check = vm.removals.value.getValue(copy.name)
+        assertEquals(1, check.snapshot?.onlyHere?.headCommits)
+        assertEquals(42, (check.pullRequest as PullRequestCheck.Answered).merged?.number)
+        assertEquals(emptyList<UnsavedWork>(), check.lost(merged = false))
+
         vm.removeMerged(offer.copies)
         t.settle()
         assertNull(vm.mergedOffer.value)

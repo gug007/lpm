@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.usage.ALL_MACHINES
+import cx.lpm.mobile.core.data.usage.EarlierUsage
 import cx.lpm.mobile.core.data.usage.StatsState
 import cx.lpm.mobile.core.data.usage.StatsStore
 import cx.lpm.mobile.core.data.usage.WeeklyRecapStore
@@ -16,6 +17,9 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,8 +50,13 @@ data class StatsUiState(
     /** The Mac draws the weekly recap card (always in Demo Mode). */
     val recapAvailable: Boolean = false,
     /** This Mac's projects as the projects list names them, by id: a copy by its own label. */
-    val projectLabels: Map<String, String> = emptyMap()
-)
+    val projectLabels: Map<String, String> = emptyMap(),
+    /** The longer period to offer when this one has no usage. */
+    val earlier: EarlierUsage.Answer = EarlierUsage.Answer.Unknown
+) {
+    val today: LocalDate
+        get() = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+}
 
 /** The Stats screen (iOS `StatsScreen`): agent token usage by period and computer. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -90,7 +99,8 @@ class StatsViewModel @AssistedInject constructor(
             machine = s.machine,
             machines = s.machines,
             body = body,
-            now = clock.millis()
+            now = clock.millis(),
+            earlier = s.earlier.answer
         )
     }
 

@@ -41,6 +41,8 @@
       user = candidates.filter((el) => el.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (user && !pass && !signsIn(user)) user = null;
     const code = pass ? null : inputs.find(isCode);
+    const refuses =
+      /\b(invalid|incorrect|wrong|expired)\b[^.\n]{0,30}\b(code|passcode|otp|pin)\b|\b(code|passcode|otp|pin)\b[^.\n]{0,30}\b(invalid|incorrect|wrong|expired|(not|didn.t|doesn.t|isn.t|wasn.t)\b[^.\n]{0,12}\b(valid|correct|right|match|recogni[sz]ed|accepted|work))\b|\b(two.factor|2fa|verification|authentication)( authentication)? failed\b/i;
     if (user) user.setAttribute("data-lpm-fill", "user");
     if (pass) pass.setAttribute("data-lpm-fill", "pass");
     if (code) code.setAttribute("data-lpm-fill", "code");
@@ -62,6 +64,8 @@
       filled: user ? user.value : "",
       pass: !!pass,
       code: !!code,
+      coded: !!(code && code.value),
+      wrong: !!code && (code.getAttribute("aria-invalid") === "true" || refuses.test(shownText)),
       captcha,
       waits,
       blocked,
@@ -136,6 +140,11 @@
   if (!el) return false;
   if (action === "focus") {
     el.scrollIntoView({ block: "center" });
+    // Enter on a form with a submit button presses that button. Once it has, a
+    // code isn't sent again: sites lock an account after a few wrong ones.
+    el.removeAttribute("data-lpm-sent");
+    if (kind === "code" && el.form && el.form.querySelector('button:not([type]), button[type="submit"], input[type="submit"]'))
+      el.form.addEventListener("submit", () => el.setAttribute("data-lpm-sent", ""), { once: true, capture: true });
     el.focus();
     if (el.select) el.select();
     return document.activeElement === el;
@@ -145,6 +154,7 @@
     return true;
   }
   if (action === "click") {
+    if (el.hasAttribute("data-lpm-sent")) return false;
     const root = el.form || document;
     const buttons = [...root.querySelectorAll('button, input[type="submit"], [role="button"]')].filter(shown);
     const pick =

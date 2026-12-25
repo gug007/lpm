@@ -9,6 +9,7 @@ import {
   formatDuration,
   jobOutputSnippet,
   jobEntryLabel,
+  isBlockedResult,
   isThreadWaiting,
   jobEntryTone,
   isThreadUnread,
@@ -63,7 +64,7 @@ export function JobRunRow({
   const waiting = isThreadWaiting(thread);
   const label = waiting
     ? WAITING_LABEL
-    : `${jobEntryLabel(root)}${(root.count ?? 1) > 1 ? ` × ${root.count}` : ""}`;
+    : `${jobEntryLabel(root)}${(root.count ?? 1) > 1 && !isBlockedResult(root.result) ? ` × ${root.count}` : ""}`;
   const unread = isThreadUnread(thread);
   const badge = waiting ? WAITING_BADGE : TONE_BADGE[jobEntryTone(root)];
   const hasActions = Boolean(root.copy) || Boolean(onRemove);

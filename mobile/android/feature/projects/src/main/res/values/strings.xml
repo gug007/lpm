@@ -53,10 +53,29 @@
     <string name="machine_section_direct_revoked">Opens through this Mac. It removed this phone: pair on it to connect directly.</string>
     <string name="machine_section_direct_needs_update">Opens through this Mac. Update lpm on it to connect directly.</string>
     <string name="machine_section_switch">Switch to %1$s</string>
+    <string name="machine_trouble_pair_on_mac">%1$s. Pair it again in lpm on %2$s.</string>
+    <string name="machine_trouble_check_on_mac">%1$s. Check it in lpm on %2$s.</string>
+    <string name="machine_trouble_last_seen">" · Last seen %1$s"</string>
+    <string name="machine_trouble_your_mac">your %1$s</string>
+    <string name="machine_step_wake">Wake</string>
+    <string name="machine_step_reconnect">Reconnect</string>
+    <string name="machine_step_pair_again">Pair again</string>
+    <string name="machine_step_label">%1$s %2$s</string>
     <string name="visit_unavailable">Project unavailable</string>
+
+    <!-- A synced copy whose first sync isn't through -->
+    <string name="unfinished_sync_arriving">Still arriving from %1$s</string>
+    <string name="unfinished_sync_waiting">Waiting for %1$s</string>
+    <string name="unfinished_sync_stopped">Not finished</string>
+    <string name="unfinished_sync_arriving_lead">Still arriving from %1$s.</string>
+    <string name="unfinished_sync_waiting_lead">Waiting for %1$s.</string>
+    <string name="unfinished_sync_stopped_lead">Not finished, so files are missing.</string>
+    <string name="unfinished_sync_arriving_rest">Not all files are here yet.</string>
+    <string name="unfinished_sync_waiting_rest">The rest of the project comes once it\'s connected.</string>
 
     <!-- Project rows -->
     <string name="row_config_error">Config error</string>
+    <string name="row_not_connected">%1$s, not connected</string>
     <plurals name="row_terminals">
         <item quantity="one">%1$d terminal</item>
         <item quantity="other">%1$d terminals</item>
@@ -147,6 +166,9 @@
     <string name="ci_merged">Merged %1$s</string>
     <string name="ci_merged_branch_deleted">Its branch was deleted on %1$s. The branch on your Mac is still checked out.</string>
     <string name="ci_merged_branch_kept">The branch on your Mac is still checked out.</string>
+    <string name="ci_merged_switch">Switch to %1$s</string>
+    <string name="ci_merged_switching">Switching to %1$s</string>
+    <string name="ci_merged_switch_failed">Couldn\'t switch branch</string>
     <string name="ok">OK</string>
     <string name="save">Save</string>
     <string name="remove_title">Remove duplicate?</string>
@@ -171,13 +193,42 @@
         <item quantity="one">This deletes %1$d copy and its folder from disk. This can\'t be undone.</item>
         <item quantity="other">This deletes %1$d copies and their folders from disk. This can\'t be undone.</item>
     </plurals>
+    <plurals name="merged_remove_at_risk">
+        <item quantity="one">%1$d of %2$d has unsaved work:</item>
+        <item quantity="other">%1$d of %2$d have unsaved work:</item>
+    </plurals>
+    <plurals name="merged_remove_may_have">
+        <item quantity="one">%1$d of %2$d may have unsaved work:</item>
+        <item quantity="other">%1$d of %2$d may have unsaved work:</item>
+    </plurals>
+    <string name="merged_copy_unchecked">couldn\'t check</string>
+    <string name="merged_copy_unchecked_last_seen">couldn\'t check, last seen with %1$s</string>
     <string name="merged_copy_worktree">%1$s and its branch %2$s</string>
     <string name="merged_remove_cleanup">Their cleanup script runs first: %1$s</string>
     <string name="project_remove_message">This deletes “%1$s” and its folder from disk. This can\'t be undone.</string>
     <string name="project_remove_worktree_message">This deletes “%1$s”: its worktree folder, everything inside it, and its branch %2$s. This can\'t be undone.</string>
     <string name="project_remove_cleanup">Its cleanup script runs first: %1$s</string>
     <string name="project_remove_checking">Checking for unsaved work…</string>
+    <string name="project_remove_unchecked">Couldn\'t check for unsaved work.</string>
+    <string name="project_remove_unchecked_last_seen">Couldn\'t check for unsaved work. Last seen here:\n%1$s</string>
     <string name="project_remove_unsaved">Work that exists only here:</string>
+    <plurals name="project_remove_more_files">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <plurals name="project_remove_checking_merged">
+        <item quantity="one">Checking whether its %1$d commit is merged…</item>
+        <item quantity="other">Checking whether its %1$d commits are merged…</item>
+    </plurals>
+    <plurals name="project_remove_pull_request">
+        <item quantity="one">Pull request #%1$d is merged with its commit.</item>
+        <item quantity="other">Pull request #%1$d is merged with all %2$d commits.</item>
+    </plurals>
+    <plurals name="project_remove_merge_request">
+        <item quantity="one">Merge request !%1$d is merged with its commit.</item>
+        <item quantity="other">Merge request !%1$d is merged with all %2$d commits.</item>
+    </plurals>
+    <string name="project_remove_nothing_lost">Nothing is lost.</string>
     <string name="project_remove_bullet">• %1$s</string>
     <plurals name="project_remove_changed">
         <item quantity="one">%1$d changed file not committed</item>
@@ -186,6 +237,10 @@
     <plurals name="project_remove_untracked">
         <item quantity="one">%1$d untracked file</item>
         <item quantity="other">%1$d untracked files</item>
+    </plurals>
+    <plurals name="project_remove_stashes">
+        <item quantity="one">%1$d stash</item>
+        <item quantity="other">%1$d stashes</item>
     </plurals>
     <plurals name="project_remove_nowhere_else">
         <item quantity="one">%1$d commit found nowhere else</item>
@@ -225,6 +280,22 @@
 
     <!-- Duplicate options -->
     <string name="duplicate_title">Duplicate %1$s</string>
+    <string name="duplicate_run_title">Run in duplicates</string>
+    <string name="duplicate_run_confirm">Run</string>
+    <string name="duplicate_prompt_for_one">Prompt for %1$s</string>
+    <string name="duplicate_prompt_for_both">Prompt for both runs</string>
+    <plurals name="duplicate_prompt_for_all">
+        <item quantity="one">Prompt for %1$d run</item>
+        <item quantity="other">Prompt for all %1$d runs</item>
+    </plurals>
+    <string name="duplicate_prompt_blank">Nothing is sent while this is blank.</string>
+    <string name="duplicate_prompt_note_one">Only %1$s gets this prompt, in its open terminal.</string>
+    <string name="duplicate_prompt_note_both">%1$s gets it in its open terminal, the copy once it\'s ready.</string>
+    <string name="duplicate_prompt_note_all">%1$s gets it in its open terminal, the copies once they\'re ready.</string>
+    <plurals name="duplicate_prompt_files">
+        <item quantity="one">The attached file goes with it.</item>
+        <item quantity="other">The %1$d attached files go with it.</item>
+    </plurals>
     <string name="duplicate_copies">Copies</string>
     <string name="duplicate_auto_named">Auto-named</string>
     <string name="duplicate_single_footer">A label to recognize the copy by. Leave blank to name it automatically.</string>
@@ -238,7 +309,10 @@
     <string name="duplicate_run_action">Action</string>
     <string name="duplicate_run_command">Command</string>
     <string name="duplicate_prompt">Prompt for an AI agent (optional)</string>
-    <string name="duplicate_run_footer">Runs in each new copy\'s terminal once it\'s ready. The prompt is sent only if the command starts an AI agent. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_footer">Runs in each new copy\'s terminal once it\'s ready. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_this_command">This command</string>
+    <string name="duplicate_run_stand_in_one">%1$s can\'t take a prompt, so %2$s starts on the copy instead. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_stand_in_each">%1$s can\'t take a prompt, so %2$s starts on each copy instead. Requires the lpm app open on your Mac.</string>
     <string name="duplicate_options">Options</string>
     <string name="duplicate_committed_only">Committed work only</string>
     <string name="duplicate_pull_latest">Pull latest changes</string>
@@ -264,6 +338,11 @@
     <string name="copy_script_from_repo">From .lpm.yml</string>
     <string name="copy_script_use_repo">Use the one in .lpm.yml</string>
     <string name="duplicate_run_one">Run on the copy</string>
+    <string name="duplicate_edit_again">Edit and try again</string>
+    <plurals name="duplicate_make_others">
+        <item quantity="one" tools:ignore="ImpliedQuantity">Make the other one</item>
+        <item quantity="other">Make the other %1$d</item>
+    </plurals>
     <plurals name="duplicate_run_many">
         <item quantity="one">Run on %1$d copy</item>
         <item quantity="other">Run on %1$d copies</item>
@@ -344,7 +423,6 @@
     <string name="rename_project_title">Rename project</string>
     <string name="rename_project_message">Set a display name for this project. Leave it blank to use the project id.</string>
     <string name="rename_project_field">Project name</string>
-    <string name="notice_undo">Undo</string>
 
     <!-- Project detail -->
     <string name="back">Back</string>
@@ -418,7 +496,6 @@
     <!-- The tab menu's first item: lpm comes forward on the computer with this tab selected. -->
     <string name="tab_show_on">Show on %1$s</string>
     <string name="tab_closed">%1$s closed</string>
-    <string name="tab_undo">Undo</string>
 
     <!-- Services that ended -->
     <string name="service_exit_stopped">stopped</string>
@@ -465,9 +542,6 @@
     <string name="service_loading">Loading service…</string>
     <string name="service_save_failed">Couldn\'t save service</string>
     <string name="service_load_failed">Couldn\'t load service</string>
-    <string name="service_delete_title">Delete this service?</string>
-    <string name="service_delete_message">Remove it from this project and from any profiles that use it. This can\'t be undone.</string>
-    <string name="service_delete_confirm">Delete</string>
     <string name="service_delete">Delete service</string>
     <string name="service_name">Name</string>
     <string name="service_name_footer">Lowercase letters, digits, and dashes.</string>
@@ -489,6 +563,7 @@
     <string name="service_restart_footer">Tries up to 5 times while lpm is open, waiting longer each time.</string>
     <string name="service_env">Environment variables</string>
     <string name="service_env_add">Add variable</string>
+    <string name="service_env_paste">Paste .env lines into KEY to add several at once.</string>
     <string name="service_env_delete">Delete</string>
     <string name="env_secret_where">Where the value is kept</string>
     <string name="env_secret_check">Check</string>
@@ -532,8 +607,6 @@
     <string name="new_tab_model_footer">Applies to this tab only.</string>
     <string name="new_tab_first_prompt">First prompt</string>
     <string name="new_tab_prompt_placeholder">Task for %1$s (optional)</string>
-    <string name="new_tab_run_confirm">Run %1$s?</string>
-    <string name="new_tab_run">Run</string>
     <string name="new_tab_resume">Resume a Past Session…</string>
 
     <!-- Resume Session -->
@@ -611,6 +684,10 @@
     <string name="review_thread_resolve">Resolve</string>
     <string name="review_thread_reply_to">Reply to %1$s</string>
     <string name="review_thread_open_file">Opens the file</string>
+    <string name="review_comment_more">Show more</string>
+    <string name="review_comment_less">Show less</string>
+    <string name="review_comment_more_of">Show more of %1$s\'s comment</string>
+    <string name="review_comment_less_of">Show less of %1$s\'s comment</string>
     <string name="talk_button">Talk</string>
     <string name="talk_ask_title">What should I do?</string>
     <string name="talk_ask_placeholder">Say or type what to do</string>
@@ -748,4 +825,11 @@
     <string name="pr_reviewers_search">Find someone</string>
     <string name="pr_reviewers_none">GitHub lists nobody else who can review this repository.</string>
     <string name="pr_reviewers_footer">Checked people are asked to review. GitHub tells them.</string>
+
+    <!-- MemoryContinueBar -->
+    <string name="memory_continue">Continue</string>
+    <string name="memory_continue_in">Continue in %1$s</string>
+    <string name="memory_continue_other">Continue in another agent</string>
+    <string name="memory_continue_starting">Starting…</string>
+    <string name="memory_continue_none">Install an agent on your Mac to continue this session</string>
 </resources>

@@ -24,6 +24,11 @@
     <string name="terminal_limit_other_account">Other account</string>
     <string name="terminal_limit_continue_in">Continue in %1$s</string>
     <string name="terminal_limit_other_agent">Other agent</string>
+    <string name="terminal_limit_switch_to">Switch to %1$s</string>
+    <string name="terminal_limit_switching">Switching model…</string>
+    <string name="terminal_limit_continue_when">Continue %1$s</string>
+    <string name="terminal_limit_continues_when">Continues %1$s</string>
+    <string name="terminal_limit_cancel">Cancel</string>
     <string name="terminal_limit_dismiss">Dismiss</string>
 
     <string name="terminal_last_answer">Last answer</string>
@@ -93,6 +98,7 @@
     <string name="conversation_collapsed">Collapsed</string>
     <string name="conversation_show_thinking">Show thinking, %1$s</string>
     <string name="conversation_hide_thinking">Hide thinking, %1$s</string>
+    <string name="conversation_in_folder">in %1$s</string>
     <string name="conversation_changes">%1$s added, %2$s removed</string>
     <string name="conversation_reading">Reading…</string>
     <string name="conversation_searching">Searching…</string>
@@ -427,10 +433,13 @@
     <string name="composer_queued_problem">Paused · %1$s hit a problem · Send now sends it anyway</string>
     <string name="composer_queued_asking">Waiting for your answer in %1$s</string>
     <string name="composer_queued_starting">Waiting for %1$s to start</string>
+    <string name="composer_queued_stopped">Paused · You stopped %1$s</string>
+    <string name="composer_queued_resume">Resume</string>
     <string name="composer_queued_edit">Edit</string>
     <string name="composer_queued_remove">Remove</string>
     <string name="composer_queued_send_now">Send now</string>
     <string name="composer_stop">Stop the agent</string>
+    <string name="composer_stopping">Stopping…</string>
     <string name="composer_add">Add</string>
     <string name="composer_send">Send</string>
     <string name="composer_expand">Expand</string>
@@ -462,9 +471,10 @@
     <string name="composer_slash_manage">Manage skills</string>
     <string name="composer_fill_in">Fill in %1$s, then send.</string>
     <plurals name="composer_copies">
-        <item quantity="one">%1$d copy</item>
-        <item quantity="other">%1$d copies</item>
+        <item quantity="one">Here plus %1$d new copy</item>
+        <item quantity="other">Here plus %1$d new copies</item>
     </plurals>
+    <string name="composer_prompt_closed">Prompt closed</string>
     <string name="composer_rewind_working">Claude is still working. Rewind once it\'s done.</string>
     <string name="composer_still_uploading">Still uploading an attachment — try again in a moment.</string>
     <string name="composer_dropped_failures">Some attachments failed to upload and were left out.</string>
@@ -569,8 +579,19 @@
     <string name="history_drafts">Drafts</string>
     <string name="history_empty_title">No messages</string>
     <string name="history_empty_message">Prompts you send and drafts you save appear here.</string>
-    <string name="history_no_results">No Results for “%1$s”</string>
-    <string name="history_no_results_message">Check the spelling or try a new search.</string>
+    <string name="history_no_matches">No matching messages</string>
+    <string name="history_no_matches_here">Nothing in this project matches “%1$s”.</string>
+    <string name="history_no_matches_anywhere">Nothing matches “%1$s”. Try a different search.</string>
+    <string name="history_elsewhere_one">Show 1 match in another project</string>
+    <string name="history_elsewhere">Show %1$s matches in other projects</string>
+    <string name="history_deleted">Message deleted</string>
+    <plurals name="history_deleted_count">
+        <item quantity="one">%d message deleted</item>
+        <item quantity="other">%d messages deleted</item>
+    </plurals>
+    <string name="history_undo">Undo</string>
+    <string name="history_delete_failed">Couldn\'t delete the message: %1$s</string>
+    <string name="history_restore_failed">Couldn\'t put the message back: %1$s</string>
     <string name="history_new_folder">New folder</string>
     <string name="history_new_folder_ellipsis">New folder…</string>
     <string name="history_folder_name">Folder name</string>

@@ -18,7 +18,7 @@ const ADD: InstallStep[] = [
     text: "Click the gear at the bottom of the sidebar to open Settings, and go to Accounts & usage. Your main login is already on the list.",
   },
   {
-    text: "Click Add account, give the account a name such as Work, and confirm with Add and sign in. Claude Code's own sign-in opens for this account; finish it in your browser.",
+    text: "Click Add… next to “Add a Claude account”, give the account a name such as Work, and confirm with Add and sign in. Claude Code's own sign-in opens for this account; finish it in your browser.",
   },
   {
     text: "Back in Projects, click the three dots next to a project, then More › Claude account, and pick the account.",

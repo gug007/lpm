@@ -2,9 +2,17 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { CATALOG_LESSONS } from "../../lessonCatalog";
 import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHeader";
+import { LessonsNoMatch } from "./LessonsNoMatch";
 import { LessonSection } from "./LessonSection";
 import { LessonTopicFilter } from "./LessonTopicFilter";
-import { LESSONS_SUMMARY, LESSONS_TAGLINE, isNewLesson, lessonGroups, type TopicFilter } from "./lessonsModel";
+import {
+  LESSONS_SUMMARY,
+  LESSONS_TAGLINE,
+  isNewLesson,
+  lessonGroups,
+  matchesInOtherTopics,
+  type TopicFilter,
+} from "./lessonsModel";
 
 export function LessonsView() {
   const [query, setQuery] = useState("");
@@ -16,11 +24,6 @@ export function LessonsView() {
   const freshIds = useMemo(() => new Set(fresh.map((lesson) => lesson.id)), [fresh]);
   const groups = useMemo(() => lessonGroups(CATALOG_LESSONS, topic, query), [topic, query]);
   const browsing = topic === "all" && query.trim() === "";
-
-  const showAll = () => {
-    setQuery("");
-    setTopic("all");
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -67,16 +70,16 @@ export function LessonsView() {
             />
           ))}
           {groups.length === 0 && (
-            <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">
-              No lesson matches “{query.trim()}”.{" "}
-              <button
-                type="button"
-                onClick={showAll}
-                className="text-[var(--text-primary)] underline underline-offset-2 hover:text-[var(--accent-violet)]"
-              >
-                Show all lessons
-              </button>
-            </p>
+            <LessonsNoMatch
+              query={query}
+              topic={topic}
+              elsewhere={matchesInOtherTopics(CATALOG_LESSONS, topic, query)}
+              onShowOtherTopics={() => setTopic("all")}
+              onShowAll={() => {
+                setQuery("");
+                setTopic("all");
+              }}
+            />
           )}
         </div>
       </div>

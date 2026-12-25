@@ -176,6 +176,10 @@ fun ProjectsRoute(
                 },
                 openTerminal = { slug, project, terminal ->
                     viewModel.visit(slug, project, terminal)?.let { onNavigate(it.destination) }
+                },
+                step = { slug ->
+                    tap()
+                    viewModel.takeStep(slug)
                 }
             ),
             onFoldAskDock = viewModel::foldAskDock,

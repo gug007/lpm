@@ -34,6 +34,7 @@ tags: [demo, config, projects]
 - extendedWaitUntil:
     visible: "/Users/demo/Projects"
     timeout: 5000
+- assertVisible: "Clones into /Users/demo/Projects/web-shop"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-filled

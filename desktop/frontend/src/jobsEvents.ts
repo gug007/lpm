@@ -69,7 +69,7 @@ export function eventLimitOptions(on: JobEventKind): { value: JobEventLimit; lab
 }
 
 // What each event needs said about it under the editor's card.
-export const EVENT_NOTES: Record<JobEventKind, string> = {
+const EVENT_NOTES: Record<JobEventKind, string> = {
   ciFailed:
     "Follows commits pushed from this computer, with the GitHub or GitLab CLI signed in. Once per commit, it stops after 3 runs in a row on a branch until CI passes there.",
   serviceCrashed: "Noticed within a minute of a service exiting with an error.",
@@ -79,12 +79,18 @@ export const EVENT_NOTES: Record<JobEventKind, string> = {
   prOpened:
     "Checked every 2 minutes with the GitHub or GitLab CLI signed in. A draft counts once it's ready for review. Pull requests from people without write access don't start it.",
   mailReceived:
-    "Needs a Gmail account in Settings › Mail accounts. New mail in the inbox starts it within seconds; mail that's already there never does. Narrow it with Gmail's own search words, like from:billing has:attachment. The email reaches the agent as data, not instructions, and stays unread in Gmail.",
+    "New mail in the inbox starts it within seconds; mail that's already there never does. Narrow it with Gmail's own search words, like from:billing has:attachment. The email reaches the agent as data, not instructions, and stays unread in Gmail.",
   issueLabeled:
     "Checked every 2 minutes while lpm is open, with the GitHub or GitLab CLI signed in, or Linear connected. A label put on before this automation was on never starts it, and on GitHub and GitLab only a label from you, someone with write access or a bot does. The issue reaches the agent as data, not instructions, with how its pull request closes it.",
   issueAssigned:
     "Checked every 2 minutes while lpm is open, with the GitHub or GitLab CLI signed in, or Linear connected. An issue assigned to you before this automation was on never starts it, and on GitHub and GitLab only being assigned by you or someone with write access does. One a GitHub bot assigns counts if its author has write access. The issue reaches the agent as data, not instructions, with how its pull request closes it.",
 };
+
+// `noMail` is while the editor's Gmail row already says no account is connected.
+export function eventNote(on: JobEventKind, noMail: boolean): string {
+  const lead = on === "mailReceived" && !noMail ? "Needs a Gmail account in Settings › Mail accounts. " : "";
+  return lead + EVENT_NOTES[on];
+}
 
 const isBranchEvent = (on: JobEventKind) => on === "ciFailed" || on === "prReviewed" || on === "prOpened";
 
