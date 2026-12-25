@@ -5,28 +5,83 @@
 use std::fs::Metadata;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
+/// What deleting this one name of a file frees.
+#[cfg(unix)]
 pub(crate) fn own_bytes(path: &Path, meta: &Metadata) -> u64 {
-    use std::os::unix::fs::MetadataExt;
-    if meta.nlink() > 1 {
-        return 0;
-    }
-    private_size(path).unwrap_or_else(|| meta.blocks().saturating_mul(512))
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-pub(crate) fn own_bytes(_path: &Path, meta: &Metadata) -> u64 {
-    use std::os::unix::fs::MetadataExt;
-    if meta.nlink() > 1 {
-        0
-    } else {
-        meta.blocks().saturating_mul(512)
+    match links(path, meta) {
+        Some(_) => 0,
+        None => data_bytes(path, meta),
     }
 }
 
 #[cfg(windows)]
 pub(crate) fn own_bytes(_path: &Path, meta: &Metadata) -> u64 {
     meta.len()
+}
+
+/// What deleting a file by all its names frees.
+#[cfg(target_os = "macos")]
+pub(crate) fn data_bytes(path: &Path, meta: &Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    private_size(path).unwrap_or_else(|| meta.blocks().saturating_mul(512))
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) fn data_bytes(_path: &Path, meta: &Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    meta.blocks().saturating_mul(512)
+}
+
+#[cfg(windows)]
+pub(crate) fn data_bytes(_path: &Path, meta: &Metadata) -> u64 {
+    meta.len()
+}
+
+/// A file that has more than one name.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Links {
+    /// The same for all of them: its disk and its number there.
+    pub file: (u64, u64),
+    pub count: u64,
+}
+
+#[cfg(unix)]
+pub(crate) fn links(_path: &Path, meta: &Metadata) -> Option<Links> {
+    use std::os::unix::fs::MetadataExt;
+    (meta.nlink() > 1).then(|| Links {
+        file: (meta.dev(), meta.ino()),
+        count: meta.nlink(),
+    })
+}
+
+/// Windows says it only for a file that's open, which takes too long for the
+/// many small ones: those count by each name.
+#[cfg(windows)]
+pub(crate) fn links(path: &Path, meta: &Metadata) -> Option<Links> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    const WORTH_ASKING: u64 = 1024 * 1024;
+    if meta.len() < WORTH_ASKING {
+        return None;
+    }
+    // Asks for no access to what's in it, so another program's file will do.
+    let file = std::fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .ok()?;
+    let mut said: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut said) } == 0 {
+        return None;
+    }
+    let number = (u64::from(said.nFileIndexHigh) << 32) | u64::from(said.nFileIndexLow);
+    (said.nNumberOfLinks > 1).then(|| Links {
+        file: (u64::from(said.dwVolumeSerialNumber), number),
+        count: u64::from(said.nNumberOfLinks),
+    })
 }
 
 /// APFS's count of the bytes a file shares with no other file. None off APFS,

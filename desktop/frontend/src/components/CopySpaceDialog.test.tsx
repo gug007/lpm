@@ -5,9 +5,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectInfo } from "../types";
 
 const MB = 1024 * 1024;
-const backend = vi.hoisted(() => ({ freed: [] as string[], onFree: (_: string) => {} }));
+const backend = vi.hoisted(() => ({ freed: [] as string[], onFree: (_: string) => {}, inUse: {} as Record<string, string> }));
 vi.mock("../../bridge/commands", () => ({
-  CopySpace: async () => ({ bytes: 900 * MB, freeable: [{ path: "node_modules", bytes: 700 * MB }], running: false }),
+  CopySpace: async (name: string) => ({
+    bytes: 900 * MB,
+    freeable: [{ path: "node_modules", bytes: 700 * MB }],
+    running: false,
+    inUse: backend.inUse[name] ?? null,
+  }),
   FreeCopySpace: async (name: string) => {
     backend.freed.push(name);
     backend.onFree(name);
@@ -52,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   backend.freed = [];
   backend.onFree = () => {};
+  backend.inUse = {};
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -93,6 +99,17 @@ it("unticks a copy that gets busy while it's open, and keeps it so", async () =>
   await act(async () => setProjects(copy("a"), copy("b"), copy("c")));
   expect(ticked()).toEqual([false, true, false]);
   expect(boxes()[0].disabled).toBe(false);
+});
+
+it("unticks a copy something else is using, and says what", async () => {
+  backend.inUse = { a: "node is running." };
+  await openFrom("app");
+  expect(ticked()).toEqual([false, true, false]);
+  expect(boxes()[0].disabled).toBe(true);
+  expect(document.body.textContent).toContain("node is running.");
+  act(() => button("Free 700 MB in 1 copy").click());
+  await settle();
+  expect(backend.freed).toEqual(["b"]);
 });
 
 it("leaves alone a copy that starts while the ones before it are freed", async () => {

@@ -28,7 +28,9 @@ export type NotificationEvent =
   | "sendLater"
   | "keepAwake"
   | "ci"
-  | "serviceCrash";
+  | "serviceCrash"
+  | "diskCleanup"
+  | "diskLow";
 
 export interface ToastOptions {
   id?: ToastId;

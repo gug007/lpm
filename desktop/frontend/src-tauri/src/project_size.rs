@@ -3,9 +3,12 @@
 // and an answer is kept for a few minutes so reopening the page doesn't walk
 // node_modules again.
 use crate::config;
+use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
 use serde_json::{json, Value};
-use std::fs::Metadata;
+use std::collections::BTreeMap;
+use std::ffi::OsStr;
+use std::fs::{DirEntry, Metadata};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -36,49 +39,121 @@ fn file_len(_: &Path, meta: &Metadata) -> u64 {
     meta.len()
 }
 
-fn pick_none(_: &Path, _: &str) -> bool {
-    false
+/// Whether these are the entries of a folder Git keeps its data in: a `.git`, a
+/// bare repository or a submodule's. A branch called `build/ci` is a folder
+/// named `build` in there.
+fn is_git_data(dir: &Path, entries: &[DirEntry]) -> bool {
+    let has = |name: &str| entries.iter().any(|e| e.file_name() == OsStr::new(name));
+    dir.file_name() == Some(OsStr::new(".git")) || (has("HEAD") && has("objects") && has("refs"))
 }
 
-/// Walk `root` once: the bytes of its files, each by `size_of`, and every
-/// folder `pick` takes (relative to `root`) with its own bytes, included in the
-/// total. A picked folder is never searched for more of them. Folders it can't
-/// read count as empty.
-pub(crate) fn walk(
+/// What [`search`] does with a folder it comes to.
+pub(crate) enum Step<K> {
+    Enter,
+    /// Hand it over whole, unless it's a checkout of its own, as a `dist` that
+    /// publishes a branch can be. That one is entered.
+    Take(K),
+    Skip,
+}
+
+/// What [`search`] comes across.
+pub(crate) enum Found<'a, K> {
+    File {
+        path: &'a Path,
+        meta: &'a Metadata,
+        /// One of Git's own files.
+        git: bool,
+    },
+    /// A folder that was taken, relative to the root.
+    Folder(PathBuf, K),
+}
+
+/// Go through `root` once, handing `each` its files and the folders `pick`
+/// takes. It isn't asked where Git keeps its data. Folders that can't be read
+/// count as empty.
+pub(crate) fn search<K>(
     root: &Path,
-    pick: impl Fn(&Path, &str) -> bool,
-    size_of: impl Fn(&Path, &Metadata) -> u64 + Copy,
-) -> (u64, Vec<(PathBuf, u64)>) {
-    let mut total = 0u64;
-    let mut picked: Vec<(PathBuf, u64)> = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
+    pick: impl Fn(&Path, &str) -> Step<K>,
+    mut each: impl FnMut(Found<'_, K>),
+) {
+    let mut stack = vec![(root.to_path_buf(), false)];
+    while let Some((dir, in_git)) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         };
-        for entry in entries.flatten() {
+        let entries: Vec<DirEntry> = entries.flatten().collect();
+        let git = in_git || (dir != root && is_git_data(&dir, &entries));
+        for entry in entries {
             // DirEntry::metadata doesn't follow symlinks, so a link to a folder
             // outside the project (or back up into it) is never walked.
             let Ok(meta) = entry.metadata() else { continue };
             let path = entry.path();
             if meta.is_file() {
-                total += size_of(&path, &meta);
+                let (path, meta) = (&path, &meta);
+                each(Found::File { path, meta, git });
                 continue;
             }
             if !meta.is_dir() {
                 continue;
             }
-            if entry.file_name().to_str().is_some_and(|n| pick(&path, n)) {
-                if let Ok(rel) = path.strip_prefix(root) {
-                    let bytes = walk(&path, pick_none, size_of).0;
-                    total += bytes;
-                    picked.push((rel.to_path_buf(), bytes));
-                    continue;
+            let step = match entry.file_name().to_str() {
+                Some(name) if !git => pick(&path, name),
+                _ => Step::Enter,
+            };
+            match step {
+                Step::Skip => {}
+                Step::Take(kind) if !path.join(".git").exists() => {
+                    let rel = path.strip_prefix(root).unwrap_or(&path);
+                    each(Found::Folder(rel.to_path_buf(), kind));
                 }
+                _ => stack.push((path, git)),
             }
-            stack.push(path);
         }
     }
+}
+
+/// The bytes of every file in `dir`, each by `size_of`.
+pub(crate) fn sum(dir: &Path, size_of: impl Fn(&Path, &Metadata) -> u64) -> u64 {
+    let mut total = 0;
+    let enter = |_: &Path, _: &str| Step::<()>::Enter;
+    search(dir, enter, |found| {
+        if let Found::File { path, meta, .. } = found {
+            total += size_of(path, meta);
+        }
+    });
+    total
+}
+
+/// What the finished releases in the build folder `dir` take, which stay there.
+fn releases(dir: &Path) -> u64 {
+    let size = |kept: &PathBuf| match std::fs::symlink_metadata(kept) {
+        Ok(meta) if meta.is_file() => file_len(kept, &meta),
+        _ => sum(kept, file_len),
+    };
+    crate::releases::kept_in(dir).iter().map(size).sum()
+}
+
+/// The bytes of `root`'s files, each by `size_of`, and every folder `pick` takes
+/// with its own bytes, included in the total. See [`search`].
+pub(crate) fn walk(
+    root: &Path,
+    pick: impl Fn(&Path, &str) -> bool,
+    size_of: impl Fn(&Path, &Metadata) -> u64,
+) -> (u64, Vec<(PathBuf, u64)>) {
+    let mut total = 0u64;
+    let mut picked: Vec<(PathBuf, u64)> = Vec::new();
+    let step = |dir: &Path, name: &str| match pick(dir, name) {
+        true => Step::Take(()),
+        false => Step::Enter,
+    };
+    search(root, step, |found| match found {
+        Found::File { path, meta, .. } => total += size_of(path, meta),
+        Found::Folder(rel, ()) => {
+            let bytes = sum(&root.join(&rel), &size_of);
+            total += bytes;
+            picked.push((rel, bytes));
+        }
+    });
     (total, picked)
 }
 
@@ -86,23 +161,73 @@ fn candidate(name: &str) -> bool {
     ALWAYS.contains(&name) || IF_UNTRACKED.contains(&name)
 }
 
-/// The paths among `dirs` that git tracks something inside. Outside a git
-/// repository every one counts as tracked, so only the ALWAYS names are freed.
-pub(crate) fn tracked(root: &Path, dirs: &[PathBuf]) -> Vec<PathBuf> {
-    if dirs.is_empty() {
-        return Vec::new();
+/// What a folder outside every git repository counts as.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum NoGit {
+    Tracked,
+    Untracked,
+}
+
+/// The paths among `dirs` that git tracks something inside. A repository says
+/// nothing about one nested in it, so each folder is asked of its own. A
+/// repository that can't answer counts as tracking them all.
+pub(crate) fn tracked(root: &Path, dirs: &[PathBuf], no_git: NoGit) -> Vec<PathBuf> {
+    listed(root, dirs, no_git, &[])
+}
+
+/// [`tracked`], and the ones holding a file Git would offer to add: someone may
+/// have put it there.
+pub(crate) fn known_to_git(root: &Path, dirs: &[PathBuf]) -> Vec<PathBuf> {
+    let new_files = ["--cached", "--others", "--exclude-standard"];
+    listed(root, dirs, NoGit::Untracked, &new_files)
+}
+
+fn listed(root: &Path, dirs: &[PathBuf], no_git: NoGit, which: &[&str]) -> Vec<PathBuf> {
+    let mut by_repo: BTreeMap<PathBuf, Vec<&PathBuf>> = BTreeMap::new();
+    for dir in dirs {
+        by_repo
+            .entry(repository_of(root, dir))
+            .or_default()
+            .push(dir);
     }
-    let mut args: Vec<String> = vec!["ls-files".into(), "-z".into(), "--".into()];
-    args.extend(dirs.iter().map(|d| d.to_string_lossy().into_owned()));
-    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    match crate::git::git_out(&root.to_string_lossy(), &refs) {
-        Ok(out) => dirs
+    let mut out = Vec::new();
+    for (repo, dirs) in by_repo {
+        let at = root.join(&repo);
+        let inside: Vec<&Path> = dirs
             .iter()
-            .filter(|d| out.split('\0').any(|f| Path::new(f).starts_with(d)))
-            .cloned()
-            .collect(),
-        Err(_) => dirs.to_vec(),
+            .map(|d| d.strip_prefix(&repo).unwrap_or(d))
+            .collect();
+        let inside_args: Vec<_> = inside.iter().map(|d| d.to_string_lossy()).collect();
+        let mut args = vec!["--literal-pathspecs", "ls-files", "-z"];
+        args.extend(which);
+        args.push("--");
+        args.extend(inside_args.iter().map(|d| &**d));
+        match crate::git::git_out(&at.to_string_lossy(), &args) {
+            Ok(listed) => out.extend(
+                dirs.iter()
+                    .zip(&inside)
+                    .filter(|(_, d)| listed.split('\0').any(|f| Path::new(f).starts_with(d)))
+                    .map(|(dir, _)| (*dir).clone()),
+            ),
+            Err(_) if no_git == NoGit::Untracked && !in_git(&at) => {}
+            Err(_) => out.extend(dirs.into_iter().cloned()),
+        }
     }
+    out
+}
+
+/// The repository `dir` is in, relative to `root`: the nearest folder above it
+/// with a `.git`, or `root` itself.
+fn repository_of(root: &Path, dir: &Path) -> PathBuf {
+    dir.ancestors()
+        .skip(1)
+        .find(|up| root.join(up).join(".git").exists())
+        .unwrap_or(Path::new(""))
+        .to_path_buf()
+}
+
+fn in_git(dir: &Path) -> bool {
+    dir.ancestors().any(|up| up.join(".git").exists())
 }
 
 /// Walk `root` once: its size, and each rebuildable folder with its own.
@@ -119,10 +244,15 @@ pub(crate) fn measure(root: &Path) -> Sized {
         })
         .cloned()
         .collect();
-    let kept = tracked(root, &conditional);
+    let kept = tracked(root, &conditional, NoGit::Tracked);
     let mut rebuildable: Vec<(PathBuf, u64)> = found
         .into_iter()
-        .filter(|(rel, bytes)| !kept.contains(rel) && *bytes > 0)
+        .filter(|(rel, _)| !kept.contains(rel))
+        .map(|(rel, bytes)| {
+            let stays = releases(&root.join(&rel));
+            (rel, bytes.saturating_sub(stays))
+        })
+        .filter(|(_, bytes)| *bytes > 0)
         .collect();
     rebuildable.sort_by(|a, b| b.1.cmp(&a.1));
     Sized {
@@ -172,109 +302,67 @@ pub fn project_size_breakdown(name: String) -> Result<Option<Value>, String> {
 
 /// Move an archived project's rebuildable folders to the Trash and answer with
 /// the bytes freed. The folders are found again here, never taken from the
-/// caller, and only an archived project qualifies: nothing of it is running.
+/// caller, and only an archived project nothing is using qualifies.
 #[tauri::command(async)]
-pub fn free_project_space(name: String) -> Result<u64, String> {
+pub fn free_project_space(app: AppHandle, name: String) -> Result<u64, String> {
     if !crate::project_archive::hidden_names().contains(&name) {
         return Err(format!("{name:?} isn't archived"));
     }
     let Some(root) = local_root(&name)? else {
         return Ok(0);
     };
+    let found = measure(&root).rebuildable;
+    let done = crate::inuse::while_idle(&app, &name, &root, |still_idle| {
+        free_each(found, still_idle, |rel| {
+            let dir = root.join(rel);
+            let trash = |path: &Path| {
+                crate::trash::move_to_trash(path).map_err(|e| format!("{}: {e}", rel.display()))
+            };
+            crate::releases::remove_around(&dir, &crate::releases::kept_in(&dir), &trash)
+        })
+    });
+    crate::copy_space::forget(&root);
+    done
+}
+
+/// Remove each of `folders` while nothing uses the project, answering with the
+/// bytes freed. It stops at the first sign of use. An error says when some of
+/// them went all the same.
+pub(crate) fn free_each(
+    folders: Vec<(PathBuf, u64)>,
+    still_idle: &dyn Fn() -> Result<(), String>,
+    remove: impl Fn(&Path) -> Result<(), String>,
+) -> Result<u64, String> {
+    match remove_each(folders, still_idle, remove) {
+        (freed, Some(e)) if freed > 0 => Err(format!(
+            "{}. Some of its space was freed.",
+            e.trim_end_matches('.')
+        )),
+        (_, Some(e)) => Err(e),
+        (freed, None) => Ok(freed),
+    }
+}
+
+/// The bytes [`free_each`] freed, and why some of `folders` are still there.
+pub(crate) fn remove_each(
+    folders: Vec<(PathBuf, u64)>,
+    still_idle: &dyn Fn() -> Result<(), String>,
+    remove: impl Fn(&Path) -> Result<(), String>,
+) -> (u64, Option<String>) {
     let mut freed = 0u64;
     let mut failed: Option<String> = None;
-    for (rel, bytes) in measure(&root).rebuildable {
-        match crate::trash::move_to_trash(&root.join(&rel)) {
+    for (rel, bytes) in folders {
+        if let Err(why) = still_idle() {
+            return (freed, Some(why));
+        }
+        match remove(&rel) {
             Ok(()) => freed += bytes,
-            Err(e) => failed = Some(format!("{}: {e}", rel.display())),
+            Err(e) => failed = Some(e),
         }
     }
-    forget(&root);
-    match failed {
-        Some(e) if freed == 0 => Err(e),
-        _ => Ok(freed),
-    }
+    (freed, failed)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dir_size(root: &Path) -> u64 {
-        walk(root, pick_none, file_len).0
-    }
-
-    fn write(root: &Path, rel: &str, bytes: usize) {
-        let path = root.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, vec![b'x'; bytes]).unwrap();
-    }
-
-    #[test]
-    fn adds_up_nested_files() {
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "a.txt", 5);
-        write(dir.path(), "src/deep/b.txt", 3);
-        assert_eq!(dir_size(dir.path()), 8);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn never_follows_a_symlink() {
-        let outside = tempfile::tempdir().unwrap();
-        write(outside.path(), "big.bin", 4096);
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "a.txt", 2);
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
-        std::os::unix::fs::symlink(dir.path(), dir.path().join("loop")).unwrap();
-        assert_eq!(dir_size(dir.path()), 2);
-    }
-
-    #[test]
-    fn a_missing_folder_is_empty() {
-        assert_eq!(dir_size(Path::new("/definitely/not/here")), 0);
-    }
-
-    #[test]
-    fn finds_install_folders_at_any_depth_and_counts_them_in_the_total() {
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "src/main.ts", 10);
-        write(dir.path(), "node_modules/a/index.js", 100);
-        write(dir.path(), "node_modules/a/node_modules/b/x.js", 50);
-        write(dir.path(), "packages/web/node_modules/c.js", 30);
-        let sized = measure(dir.path());
-        assert_eq!(sized.bytes, 190);
-        assert_eq!(
-            sized.rebuildable,
-            vec![
-                (PathBuf::from("node_modules"), 150),
-                (PathBuf::from("packages/web/node_modules"), 30),
-            ]
-        );
-    }
-
-    #[test]
-    fn build_output_outside_git_is_left_alone() {
-        let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "dist/app.js", 40);
-        write(dir.path(), "target/debug/bin", 60);
-        let sized = measure(dir.path());
-        assert_eq!(sized.bytes, 100);
-        assert!(sized.rebuildable.is_empty());
-    }
-
-    #[test]
-    fn build_output_counts_only_when_git_tracks_nothing_inside() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().to_string_lossy().into_owned();
-        let git = |args: &[&str]| crate::git::git_out(&root, args).unwrap();
-        git(&["init", "-q"]);
-        write(dir.path(), "dist/kept.js", 40);
-        write(dir.path(), "build/out.js", 25);
-        write(dir.path(), ".gitignore", 0);
-        std::fs::write(dir.path().join(".gitignore"), "build/\n").unwrap();
-        git(&["add", "dist/kept.js", ".gitignore"]);
-        let sized = measure(dir.path());
-        assert_eq!(sized.rebuildable, vec![(PathBuf::from("build"), 25)]);
-    }
-}
+#[path = "project_size_tests.rs"]
+mod tests;

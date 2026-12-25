@@ -14,8 +14,7 @@ import { Modal } from "./ui/Modal";
 import { useCopySpaces } from "./useCopySpaces";
 
 /** A project's copies with what each takes of its own, and a way to free the
- *  dependencies and build caches of the ticked ones. One that's running or has an
- *  agent at work can't be ticked. */
+ *  dependencies and build caches of the ticked ones. One in use can't be ticked. */
 export function CopySpaceDialog() {
   const { original, from, ticked, tick, close } = useCopySpaceStore();
   const projects = useAppStore((s) => s.projects);
@@ -119,7 +118,7 @@ export function CopySpaceDialog() {
       <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-6 pt-4">
         {leftAlone && (
           <p className="mr-auto text-[11.5px] leading-snug text-[var(--text-muted)]">
-            Copies that are running or have an agent at work are left alone.
+            Copies in use are left alone.
           </p>
         )}
         <button

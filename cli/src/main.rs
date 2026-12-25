@@ -18,6 +18,8 @@ mod config_cmd;
 mod os_cmd;
 mod control;
 mod cp;
+mod disk;
+mod disk_text;
 #[path = "../../desktop/frontend/src-tauri/src/copyports.rs"]
 #[allow(dead_code)]
 mod copyports;
@@ -114,6 +116,7 @@ Inside an automation run, `ask` puts a question to the user and waits for the an
 Connection commands (for a machine with no UI in front of it): `pair`, `connections`, \
 and `mobile` for the iOS companion app. `update` checks for and installs lpm updates \
 through the running app. `awake` keeps this machine from sleeping while agents work. \
+`disk` shows what can be cleaned up on this computer's disk, and `disk clean` cleans it. \
 `wait` polls client-side, except its `--agent` mode which queries the app. Inside an lpm \
 terminal or a project directory the project name \
 may be omitted — it is inferred from LPM_PROJECT_NAME or the current directory.\n\n\
@@ -337,6 +340,21 @@ service whose process holds it, or the process name and PID when nothing of lpm'
         /// Include each connected paired computer's ports.
         #[arg(long)]
         computers: bool,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show what can be cleaned up on this computer's disk, or clean it.
+    #[command(
+        args_conflicts_with_subcommands = true,
+        long_about = "Show what can be cleaned up on this computer's disk, as the app's Disk space \
+page does: what comes back by itself once it's gone (✓ is what `lpm disk clean` takes), what is \
+yours to decide, and what lpm leaves alone and why. Checking goes through every project, so it can \
+take a few minutes; it changes nothing. The app must be running."
+    )]
+    Disk {
+        #[command(subcommand)]
+        command: Option<disk::Command>,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -947,6 +965,7 @@ fn main() -> ExitCode {
             pair::run(&ctx, cancel, lan, bind.as_deref(), json)
         }
         Commands::Ports { computers, json } => ports::run(&ctx, computers, json),
+        Commands::Disk { command, json } => disk::run(&ctx, command, json),
         Commands::Todo { command, list } => {
             todo::run(&ctx, command.unwrap_or(todo_args::Command::List(list)))
         }

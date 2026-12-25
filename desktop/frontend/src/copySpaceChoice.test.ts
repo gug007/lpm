@@ -18,11 +18,13 @@ const label = (list: ProjectInfo[], spaces: [string, CopySpaceInfo | null][], ti
   copySpaceChoice(list, new Map(spaces), ticked).label;
 
 describe("copyInUse", () => {
-  it("is a copy that's running, or has an agent at work", () => {
+  it("is a copy that's running, has an agent at work, or is used by something else", () => {
     expect(copyInUse(copy("a"))).toBeNull();
     expect(copyInUse(copy("a", { running: true }))).toBe("running");
     expect(copyInUse(copy("a"), space(1, { running: true }))).toBe("running");
     expect(copyInUse(copy("a", working))).toBe("agent");
+    expect(copyInUse(copy("a"), space(1, { inUse: null }))).toBeNull();
+    expect(copyInUse(copy("a"), space(1, { inUse: "node is running." }))).toBe("inUse");
   });
 });
 

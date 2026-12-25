@@ -75,6 +75,13 @@ pub fn alive(pane_id: &str) -> Option<bool> {
     Some(crate::osproc::is_alive(pid))
 }
 
+/// The agent followed in each tab, by tab.
+#[cfg(unix)]
+pub(crate) fn followed() -> Vec<(String, u32)> {
+    let map = watched().lock().unwrap();
+    map.iter().map(|(pane, w)| (pane.clone(), w.pid)).collect()
+}
+
 /// Whether the tab brings its agent back after a restart.
 pub fn resumes(pane_id: &str) -> bool {
     watched().lock().unwrap().contains_key(pane_id)

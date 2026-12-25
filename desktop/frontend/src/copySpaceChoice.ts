@@ -6,10 +6,13 @@ import type { ProjectInfo } from "./types";
 
 export type CopySpaces = ReadonlyMap<string, CopySpaceInfo | null>;
 
+export type CopyUse = "running" | "agent" | "inUse";
+
 /** Why a copy is left alone, if it is. */
-export function copyInUse(copy: ProjectInfo, space?: CopySpaceInfo | null): "running" | "agent" | null {
+export function copyInUse(copy: ProjectInfo, space?: CopySpaceInfo | null): CopyUse | null {
   if (copy.running || space?.running) return "running";
-  return agentBusy(copy) ? "agent" : null;
+  if (agentBusy(copy)) return "agent";
+  return space?.inUse ? "inUse" : null;
 }
 
 export interface CopySpaceChoice {

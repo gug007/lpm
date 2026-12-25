@@ -2,10 +2,16 @@
 // report finds its way up to its pane without listing every process on the
 // machine. Each name is what `ps -o comm=` prints for it, so a walk over this
 // path reads the same as one over a full `ps` table.
+use std::path::PathBuf;
 
 /// (parent pid, name) for `pid`; None when it is gone or not ours to read.
 #[cfg(target_os = "macos")]
 pub fn entry(pid: i32) -> Option<(i32, String)> {
+    Some((bsd_info(pid)?.pbi_ppid as i32, argv0(pid)?))
+}
+
+#[cfg(target_os = "macos")]
+fn bsd_info(pid: i32) -> Option<libc::proc_bsdinfo> {
     let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
     let got = unsafe {
@@ -17,10 +23,7 @@ pub fn entry(pid: i32) -> Option<(i32, String)> {
             size,
         )
     };
-    if got != size {
-        return None;
-    }
-    Some((info.pbi_ppid as i32, argv0(pid)?))
+    (got == size).then_some(info)
 }
 
 /// argv[0], the name macOS `ps` shows: after the argument count and the
@@ -52,11 +55,66 @@ fn argv0(pid: i32) -> Option<String> {
 
 #[cfg(target_os = "linux")]
 pub fn entry(pid: i32) -> Option<(i32, String)> {
+    let (comm, fields) = stat(pid)?;
+    Some((fields.get(1)?.parse().ok()?, comm))
+}
+
+/// The process's name, and the fields after it: its state, its parent and so on.
+/// The name can hold spaces and parentheses.
+#[cfg(target_os = "linux")]
+fn stat(pid: i32) -> Option<(String, Vec<String>)> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    let close = stat.rfind(')')?;
-    let comm = stat.get(stat.find('(')? + 1..close)?.to_string();
-    let ppid = stat.get(close + 2..)?.split_whitespace().nth(1)?.parse().ok()?;
-    Some((ppid, comm))
+    let (before, after) = stat.rsplit_once(')')?;
+    let (_, comm) = before.split_once('(')?;
+    let fields = after.split_whitespace().map(str::to_string).collect();
+    Some((comm.to_string(), fields))
+}
+
+/// The folder `pid` works in; None when it is gone or not ours to read.
+#[cfg(target_os = "macos")]
+pub fn folder(pid: i32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut info: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
+    let got = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDVNODEPATHINFO,
+            0,
+            (&mut info as *mut libc::proc_vnodepathinfo).cast(),
+            size,
+        )
+    };
+    if got != size {
+        return None;
+    }
+    let path: Vec<u8> = info
+        .pvi_cdir
+        .vip_path
+        .iter()
+        .flatten()
+        .map(|&c| c as u8)
+        .take_while(|&b| b != 0)
+        .collect();
+    (!path.is_empty()).then(|| PathBuf::from(std::ffi::OsStr::from_bytes(&path)))
+}
+
+#[cfg(target_os = "linux")]
+pub fn folder(pid: i32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
+/// Whether `pid` has a terminal it can be typed into.
+#[cfg(target_os = "macos")]
+pub fn has_terminal(pid: i32) -> bool {
+    bsd_info(pid).is_some_and(|info| info.e_tdev != u32::MAX && info.e_tdev != 0)
+}
+
+#[cfg(target_os = "linux")]
+pub fn has_terminal(pid: i32) -> bool {
+    stat(pid)
+        .and_then(|(_, fields)| fields.get(4)?.parse::<i64>().ok())
+        .is_some_and(|tty| tty != 0)
 }
 
 /// (pid, parent pid, name) from `pid` up to `stop` or a child of init, at most

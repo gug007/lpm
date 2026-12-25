@@ -9,6 +9,7 @@ import { GlobalTerminalsView } from "./components/GlobalTerminalsView";
 import { StatsView } from "./components/StatsView";
 import { PortsView } from "./components/ports/PortsView";
 import { ArchiveView } from "./components/archive/ArchiveView";
+import { DiskView } from "./components/disk/DiskView";
 import { LessonsView } from "./components/lessons/LessonsView";
 import { GalleryPage } from "./components/gallery/GalleryPage";
 import { TodosView } from "./components/todos/TodosView";
@@ -102,6 +103,7 @@ import { useCopyCleanupFailures } from "./hooks/useCopyCleanupFailures";
 import { useCopyPullFailures } from "./hooks/useCopyPullFailures";
 import { useProjectRemoved } from "./hooks/useProjectRemoved";
 import { useRemovalFailures } from "./hooks/useRemovalFailures";
+import { useAutoCleanupNotice } from "./hooks/useAutoCleanupNotice";
 import { useKeepAwakeHeadsUp } from "./hooks/useKeepAwakeHeadsUp";
 import { useQuietHoursOver } from "./hooks/useQuietHoursOver";
 import { usePeerState } from "./peer/usePeerState";
@@ -230,6 +232,7 @@ export default function App() {
   usePeerRemovedNotices();
   useAgentFilesServedNotices();
   useKeepAwakeHeadsUp();
+  useAutoCleanupNotice();
   useQuietHoursOver();
   useCopyCleanupFailures();
   useCopyPullFailures();
@@ -438,6 +441,7 @@ export default function App() {
           {isStatsView && <StatsView />}
           {isPortsView && <PortsView />}
           {view === "archive" && <ArchiveView />}
+          {view === "disk" && <DiskView />}
           {view === "lessons" && <LessonsView />}
           {view === "gallery" && <GalleryPage home={null} shown />}
           {view === "todos" && <TodosView />}

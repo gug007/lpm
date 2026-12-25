@@ -19,6 +19,8 @@ export interface CopySpaceInfo {
   // What comes back by itself: dependencies, Cargo's target, framework caches.
   freeable: RebuildableFolder[];
   running: boolean;
+  // What is using the copy, in words. An older paired computer doesn't say.
+  inUse?: string | null;
 }
 
 // Below this share of the disk free, the space is called low.

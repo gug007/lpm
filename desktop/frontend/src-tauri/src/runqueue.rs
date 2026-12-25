@@ -155,6 +155,11 @@ impl Line {
         }
     }
 
+    /// Whether nothing runs here or waits to.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.places().is_empty()
+    }
+
     pub(crate) fn recheck(&self) {
         let _places = self.places();
         self.moved.notify_all();

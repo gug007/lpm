@@ -1691,6 +1691,9 @@ fn remove_one(
     if info.as_ref().is_some_and(|i| i.worktree) && worktree_root.is_none() {
         return Err("Could not find the Git repository for this worktree.".into());
     }
+    if is_duplicate {
+        crate::deletable::ensure_only_copy(name, &root)?;
+    }
     if is_duplicate && worktree_root.is_none() {
         copy_worktrees::ensure_none_made_from(name)?;
     }
@@ -1833,6 +1836,7 @@ pub fn trash_project(app: AppHandle, name: String) -> Result<(), String> {
             "cannot remove {name:?} from disk: no source folder"
         ));
     }
+    crate::deletable::ensure_movable(&name, &root)?;
     #[cfg(windows)]
     {
         let _ = crate::sessions::kill_session_wait(&name);

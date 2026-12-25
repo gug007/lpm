@@ -12,7 +12,7 @@ interface ToastCardProps {
   onClose: () => void;
 }
 
-const LONGEST_INLINE_LABEL = 20;
+const LONGEST_INLINE_LABEL = 18;
 
 /** A lone action sits beside the title; anything richer, or a label that would
  * squeeze the text beside it, gets a row of buttons. */

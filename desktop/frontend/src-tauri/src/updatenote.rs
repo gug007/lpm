@@ -79,7 +79,7 @@ pub fn take_update_note(app: AppHandle) -> Option<NoteHere> {
     let note = landed(&app)?;
     (!SHOWN.swap(true, Ordering::SeqCst)).then(|| NoteHere {
         note,
-        unattended: crate::updateidle::away_for() > WATCHED_WITHIN,
+        unattended: crate::away::away_for().is_some_and(|away| away > WATCHED_WITHIN),
     })
 }
 

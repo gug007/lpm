@@ -2,6 +2,7 @@
 // folders they were removed from. The copy's next Start installs them again
 // before any service runs, so freeing space never leaves a copy that can't start.
 use crate::config;
+use crate::copy_space::DEPENDENCIES;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -41,8 +42,15 @@ fn key(rel: &Path) -> String {
     rel.to_string_lossy().replace('\\', "/")
 }
 
-/// Note that `dirs` (relative to the copy's root) lost their node_modules.
-pub(crate) fn remember(name: &str, dirs: &[PathBuf]) -> Result<(), String> {
+/// Note which of `going`, folders of the project about to be deleted, the next
+/// Start has to install again.
+pub(crate) fn remember(name: &str, going: &[(PathBuf, u64)]) -> Result<(), String> {
+    let dirs: Vec<String> = going
+        .iter()
+        .filter(|(dir, _)| dir.file_name().is_some_and(|n| n == DEPENDENCIES))
+        .filter_map(|(dir, _)| dir.parent())
+        .map(key)
+        .collect();
     if dirs.is_empty() {
         return Ok(());
     }
@@ -50,9 +58,8 @@ pub(crate) fn remember(name: &str, dirs: &[PathBuf]) -> Result<(), String> {
     let mut pending = load();
     let entry = pending.entry(name.to_string()).or_default();
     for dir in dirs {
-        let k = key(dir);
-        if !entry.contains(&k) {
-            entry.push(k);
+        if !entry.contains(&dir) {
+            entry.push(dir);
         }
     }
     save(&pending)

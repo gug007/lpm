@@ -19,7 +19,8 @@ import {
   type NavItemId,
 } from "../sidebarNav";
 import { starOnGithub } from "../githubStarred";
-import { Archive, ListChecks } from "lucide-react";
+import { Archive, HardDrive, ListChecks } from "lucide-react";
+import { openMainView } from "../openMainView";
 import { openTodosView, useTodos } from "../store/todos";
 import { openCount } from "../todos";
 import { useAppStore } from "../store/app";
@@ -115,6 +116,7 @@ export function SidebarFooterNav({
   const recapOpen = useWeeklyRecapStore((s) => s.open);
   const archived = useArchivedCount();
   const showArchive = useAppStore((s) => s.view === "archive");
+  const showDisk = useAppStore((s) => s.view === "disk");
   const showTodos = useAppStore((s) => s.view === "todos");
   const showPorts = useAppStore((s) => s.view === "ports");
   const projectPorts = useListeningPorts((s) => projectPortCount(s.overview?.ports ?? []));
@@ -266,6 +268,14 @@ export function SidebarFooterNav({
             {archived}
           </span>
         ) : undefined,
+    },
+    disk: {
+      id: "disk",
+      label: "Disk space",
+      icon: <HardDrive size={14} strokeWidth={2} />,
+      active: showDisk,
+      onSelect: () => openMainView("disk"),
+      description: "Free up space from builds, installed packages, old test runs and caches.",
     },
     usage: {
       id: "usage",

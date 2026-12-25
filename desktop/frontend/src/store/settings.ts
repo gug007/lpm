@@ -33,6 +33,7 @@ import { isArchiveAfter } from "../archiveAfter";
 import type { NotificationChannelPrefs } from "../notifications/channels";
 import { normalizeProjectNotify, type ProjectNotifyMap } from "../projectNotify";
 import { normalizeQuietHours, type QuietHours } from "../quietHours";
+import { normalizeAutoCleanup, type AutoCleanup } from "../autoCleanup";
 import { isTerminalThemeMode, type TerminalThemeMode } from "../terminalThemeChoice";
 import { isImportedTheme, type ImportedTerminalTheme } from "../importedTheme";
 import { setImportedTheme } from "../terminal-themes";
@@ -190,6 +191,8 @@ export interface Settings {
   // Install this app's updates by itself once nobody is at the Mac and nothing
   // would be cut off. Unset means off.
   installUpdatesWhenIdle?: boolean;
+  // Disk space › Clean up automatically, on this computer alone.
+  autoCleanup?: AutoCleanup;
   // Which releases this app updates to. Unset means stable.
   updateChannel?: UpdateChannel;
   // Send crash reports from this machine (crashReports.ts, crashreport.rs).
@@ -391,6 +394,7 @@ function normalize(s: main.Settings): Settings {
     autoPull: s.autoPull === undefined ? undefined : normalizeAutoPullMode(s.autoPull),
     autoUpdateHosts: s.autoUpdateHosts,
     installUpdatesWhenIdle: s.installUpdatesWhenIdle || undefined,
+    autoCleanup: s.autoCleanup === undefined ? undefined : normalizeAutoCleanup(s.autoCleanup),
     updateChannel: s.updateChannel === "beta" ? "beta" : undefined,
     crashReports: s.crashReports === false ? false : undefined,
     dailyPing: s.dailyPing === false ? false : undefined,

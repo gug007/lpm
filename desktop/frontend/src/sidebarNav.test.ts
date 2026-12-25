@@ -64,6 +64,7 @@ describe("menuNavItems", () => {
       "awake",
       "automations",
       "archive",
+      "disk",
       "usage",
       "stats",
       "ports",

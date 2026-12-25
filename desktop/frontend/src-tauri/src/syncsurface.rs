@@ -152,8 +152,9 @@ const GLOBAL_DIRS: &[GlobalDir] = &[
 /// and project order (local and per paired Mac), pinned projects,
 /// last-selected project, per-project detached-window state, archived projects,
 /// and whether this machine sends crash reports (crashreport.rs) and its daily
-/// ping (dailyping.rs) — consent is given per machine.
-pub(crate) const PER_MACHINE_KEYS: [&str; 13] = [
+/// ping (dailyping.rs) — consent is given per machine. So is what it may delete
+/// by itself (disk/auto.rs).
+pub(crate) const PER_MACHINE_KEYS: [&str; 14] = [
     "windowWidth",
     "windowHeight",
     "windowX",
@@ -167,6 +168,7 @@ pub(crate) const PER_MACHINE_KEYS: [&str; 13] = [
     crate::project_archive::KEY,
     crate::crashreport::CONSENT_KEY,
     crate::dailyping::CONSENT_KEY,
+    crate::disk::auto::SETTINGS_KEY,
 ];
 
 /// Project YAML keys stripped before the portable digest and preserved locally on
@@ -330,7 +332,8 @@ mod tests {
     }
 
     #[test]
-    fn per_machine_keys_are_old_six_plus_detached_windows_pins_both_orders_archive_and_consents() {
+    fn per_machine_keys_are_old_six_plus_detached_windows_pins_both_orders_archive_consents_and_cleanup(
+    ) {
         assert_eq!(
             PER_MACHINE_KEYS,
             [
@@ -347,6 +350,7 @@ mod tests {
                 "archivedProjects",
                 "crashReports",
                 "dailyPing",
+                "autoCleanup",
             ]
         );
     }

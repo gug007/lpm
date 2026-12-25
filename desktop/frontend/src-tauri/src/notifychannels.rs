@@ -19,6 +19,8 @@ pub enum NotificationEvent {
     KeepAwake,
     Ci,
     ServiceCrash,
+    DiskCleanup,
+    DiskLow,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +66,14 @@ const NOTIFICATION_EVENTS: &[(NotificationEvent, &[(NotificationChannel, bool)])
         NotificationEvent::ServiceCrash,
         &[(InApp, true), (Banner, true)],
     ),
+    (
+        NotificationEvent::DiskCleanup,
+        &[(InApp, true), (Banner, true)],
+    ),
+    (
+        NotificationEvent::DiskLow,
+        &[(InApp, true), (Banner, true)],
+    ),
 ];
 
 impl NotificationEvent {
@@ -79,6 +89,8 @@ impl NotificationEvent {
             Self::KeepAwake => "keepAwake",
             Self::Ci => "ci",
             Self::ServiceCrash => "serviceCrash",
+            Self::DiskCleanup => "diskCleanup",
+            Self::DiskLow => "diskLow",
         }
     }
 
@@ -194,7 +206,7 @@ mod tests {
     use serde_json::json;
     use NotificationEvent::*;
 
-    const EVENTS: [NotificationEvent; 10] = [
+    const EVENTS: [NotificationEvent; 12] = [
         AgentWaiting,
         AgentDone,
         AgentError,
@@ -205,6 +217,8 @@ mod tests {
         KeepAwake,
         Ci,
         ServiceCrash,
+        DiskCleanup,
+        DiskLow,
     ];
 
     #[test]

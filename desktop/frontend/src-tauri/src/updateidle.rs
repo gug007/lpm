@@ -186,7 +186,7 @@ fn idle_tick(app: &AppHandle, idle: &mut Idle) -> Option<Duration> {
     if !enabled() || crate::updates::current_version() == "dev" {
         return None;
     }
-    let away = away_for();
+    let away = crate::away::away_for().unwrap_or_default();
     if away < AWAY_FOR {
         return Some(AWAY_FOR - away);
     }
@@ -241,44 +241,4 @@ pub(crate) fn install(
     _observer: Option<Observer>,
 ) -> Result<bool, String> {
     Err("This lpm doesn't update itself.".into())
-}
-
-/// How long since anyone used the keyboard, mouse or trackpad. Zero where that
-/// can't be told, as on Linux.
-#[cfg(target_os = "macos")]
-pub(crate) fn away_for() -> Duration {
-    #[link(name = "CoreGraphics", kind = "framework")]
-    extern "C" {
-        fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
-    }
-    const COMBINED_SESSION_STATE: i32 = 0;
-    const ANY_INPUT_EVENT: u32 = u32::MAX;
-    let secs =
-        unsafe { CGEventSourceSecondsSinceLastEventType(COMBINED_SESSION_STATE, ANY_INPUT_EVENT) };
-    if secs.is_finite() && secs > 0.0 {
-        Duration::from_secs_f64(secs)
-    } else {
-        Duration::ZERO
-    }
-}
-
-#[cfg(windows)]
-pub(crate) fn away_for() -> Duration {
-    use windows_sys::Win32::System::SystemInformation::GetTickCount;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-    let mut last = LASTINPUTINFO {
-        cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
-        dwTime: 0,
-    };
-    if unsafe { GetLastInputInfo(&mut last) } == 0 {
-        return Duration::ZERO;
-    }
-    Duration::from_millis(u64::from(
-        unsafe { GetTickCount() }.wrapping_sub(last.dwTime),
-    ))
-}
-
-#[cfg(not(any(target_os = "macos", windows)))]
-pub(crate) fn away_for() -> Duration {
-    Duration::ZERO
 }

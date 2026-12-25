@@ -2,20 +2,20 @@
 // competes for the same disk.
 const PARALLEL = 2;
 
-/** Measures each name, `parallel` at a time, handing over each result as it lands
- *  (null when it can't be measured). The returned function stops it. */
-export function measureEach<T>(
-  names: readonly string[],
-  measure: (name: string) => Promise<T | null>,
-  done: (name: string, value: T | null) => void,
+/** Measures each of `things`, `parallel` at a time, handing over each result as
+ *  it lands (null when it can't be measured). The returned function stops it. */
+export function measureEach<T, K = string>(
+  things: readonly K[],
+  measure: (thing: K) => Promise<T | null>,
+  done: (thing: K, value: T | null) => void,
   parallel = PARALLEL,
 ): () => void {
   let cancelled = false;
-  const queue = [...names];
+  const queue = [...things];
   const worker = async () => {
-    for (let name = queue.shift(); name !== undefined && !cancelled; name = queue.shift()) {
-      const value = await measure(name).catch(() => null);
-      if (!cancelled) done(name, value);
+    for (let thing = queue.shift(); thing !== undefined && !cancelled; thing = queue.shift()) {
+      const value = await measure(thing).catch(() => null);
+      if (!cancelled) done(thing, value);
     }
   };
   void Promise.all(Array.from({ length: parallel }, worker));

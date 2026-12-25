@@ -93,6 +93,9 @@ mod stopping;
 pub(crate) mod takeover;
 mod upcoming;
 mod verify;
+mod working_in;
+
+pub(crate) use working_in::working_in;
 
 use stopping::{clear_active, clear_inflight, request_cancel};
 

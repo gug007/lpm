@@ -9,16 +9,18 @@ export function SettingsMachinePicker({
   peers,
   value,
   onChange,
+  className = "mb-2",
 }: {
   peers: PeerClient[];
   value: string | null;
   onChange: (slug: string | null) => void;
+  className?: string;
 }) {
   if (peers.length === 0) return null;
   const selected = peers.find((p) => p.slug === value);
   const Icon = selected && isLinuxHost(selected) ? Server : Laptop;
   return (
-    <div className="relative mb-2">
+    <div className={`relative ${className}`}>
       <Icon
         size={14}
         className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"

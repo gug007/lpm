@@ -55,7 +55,7 @@ mod presence;
 pub(crate) mod ptysize;
 
 pub(crate) use agentfiles::peer_host_set_agent_files;
-pub(crate) use agentwork::FEATURE as CODE_FEATURE;
+pub(crate) use agentwork::{is_arriving as code_is_arriving, FEATURE as CODE_FEATURE};
 
 pub(crate) use ownership::push_control;
 
@@ -85,7 +85,7 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(20);
 const OUT_QUEUE: usize = 1024; // per-client outbound depth; overflow drops (client re-seeds)
 const DISPATCH_TIMEOUT: Duration = Duration::from_secs(30); // webview-dispatch reply deadline
 const AGENT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for one running a coding agent
-const REMOVE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for deleting copies, whose cleanup scripts run first
+const REMOVE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for deleting copies, whose cleanup scripts run first, and for the Disk space page
 const TAILNET_DISPATCH_TIMEOUT: Duration = Duration::from_secs(90); // ...for a Tailscale sign-in
 const INSTALL_DISPATCH_TIMEOUT: Duration = Duration::from_secs(20 * 60); // ...for installing the voice engine
 const REPAINT_NUDGE: Duration = Duration::from_millis(80); // grace for a TUI to act on the nudge
@@ -214,6 +214,10 @@ const FORWARDED_EVENTS: &[&str] = &[
     crate::workruns::OUTPUT_EVENT,
     // Shown on the Mac as that computer's own heads-up, never forwarded again.
     crate::keepawake_headsup::HEADS_UP_EVENT,
+    // This computer cleaned up its disk by itself, and what that freed.
+    crate::disk::auto::DONE_EVENT,
+    crate::disk::auto::LOW_EVENT,
+    crate::disk::auto::CHANGED_EVENT,
     // CI on a commit pushed here, shown on the Mac as this computer's.
     crate::ci_watch::RESULT_EVENT,
     // A video of an answer in a chat here is ready, for the Mac showing the chat.
@@ -2399,6 +2403,16 @@ const AGENT_COMMANDS: &[&str] = &[
     "transform_text",
 ];
 
+/// Commands that go through every file of a project or a cache.
+const DISK_COMMANDS: &[&str] = &[
+    "copy_space",
+    "disk_clean",
+    "disk_in_use_size",
+    "disk_look",
+    "disk_other_size",
+    "free_copy_space",
+];
+
 /// How long this host's page may take to answer `cmd` for a client: most answer
 /// at once; a coding agent, an install, a copy's cleanup script or a Tailscale
 /// sign-in take longer.
@@ -2407,10 +2421,12 @@ pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
         AGENT_DISPATCH_TIMEOUT
     } else if matches!(cmd, "install_kokoro" | "uninstall_kokoro") {
         INSTALL_DISPATCH_TIMEOUT
-    } else if matches!(
-        cmd,
-        "remove_project" | "remove_project_cascade" | "remove_projects" | "trash_project"
-    ) {
+    } else if DISK_COMMANDS.contains(&cmd)
+        || matches!(
+            cmd,
+            "remove_project" | "remove_project_cascade" | "remove_projects" | "trash_project"
+        )
+    {
         REMOVE_DISPATCH_TIMEOUT
     } else if cmd == "tailnet_sign_in" {
         TAILNET_DISPATCH_TIMEOUT

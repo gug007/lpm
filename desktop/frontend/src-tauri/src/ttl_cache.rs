@@ -49,7 +49,8 @@ impl<K: Eq + Hash, V: Clone> TtlCache<K, V> {
         (at.elapsed() < self.fresh).then(|| value.clone())
     }
 
-    fn keep(&self, key: K, value: V) {
+    /// Keep `value` for `key` from now, whatever was kept before.
+    pub(crate) fn keep(&self, key: K, value: V) {
         self.kept
             .lock()
             .unwrap()
