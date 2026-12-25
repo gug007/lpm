@@ -278,8 +278,9 @@ mod tests {
     fn a_changed_machine_is_removed_by_the_name_it_was_saved_under() {
         let words = |raw: &str| plain_words(&target(), &SshFailure::ChangedHost, raw);
         let on_a_port = words("Host key for [10.0.0.7]:2222 has changed and you have requested");
+        let quote = if cfg!(windows) { '"' } else { '\'' };
         assert!(
-            on_a_port.contains("`ssh-keygen -R '[10.0.0.7]:2222'`"),
+            on_a_port.contains(&format!("`ssh-keygen -R {quote}[10.0.0.7]:2222{quote}`")),
             "{on_a_port}"
         );
         let odd = words("Host key for x; rm y has changed and you have requested");

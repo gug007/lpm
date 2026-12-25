@@ -12,12 +12,30 @@ tags: [demo, projects]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-seen-agents
-# A full swipe archives at once; a shorter one leaves the Archive button to tap.
-# Android archives on the swipe itself, with no button left to tap, and looking for
-# one would outlast the undo bar.
+# Undo first, on Android alone: before it taps Undo, the iPhone's test tool waits longer
+# than the bar is up (AgentArchiveUndoTests looks there).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          from: "Remove unused deps.*"
+          direction: LEFT
+          waitToSettleTimeoutMs: 500
+      - tapOn:
+          text: "Undo"
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible: "Remove unused deps.*"
+          timeout: 5000
+      - assertNotVisible: "Archived “Remove unused deps”"
+# Left alone, the archive goes through. A full swipe archives at once; a shorter one
+# leaves the Archive button to tap. Android archives on the swipe itself, with no button
+# left to tap.
 - swipe:
     from: "Remove unused deps.*"
     direction: LEFT
+    waitToSettleTimeoutMs: 500
 - runFlow:
     when:
       platform: iOS
@@ -25,30 +43,12 @@ tags: [demo, projects]
       - tapOn:
           text: "Archive"
           optional: true
+          waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Archived “Remove unused deps”"
     timeout: 3000
-- assertNotVisible: "Remove unused deps.*"
 - takeScreenshot: 2-undo-archive
-- tapOn: "Undo"
-- extendedWaitUntil:
-    visible: "Remove unused deps.*"
-    timeout: 5000
-- assertNotVisible: "Archived “Remove unused deps”"
-# Left alone, the archive goes through.
-- swipe:
-    from: "Remove unused deps.*"
-    direction: LEFT
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          text: "Archive"
-          optional: true
-- extendedWaitUntil:
-    visible: "Archived “Remove unused deps”"
-    timeout: 3000
+- assertNotVisible: "Remove unused deps.*"
 - extendedWaitUntil:
     notVisible: "Archived “Remove unused deps”"
     timeout: 10000

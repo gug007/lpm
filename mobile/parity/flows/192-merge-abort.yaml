@@ -17,11 +17,15 @@ tags: [demo, git]
 - extendedWaitUntil:
     visible: "Resolve 3 with AI"
     timeout: 8000
-- tapOn: "Resolve 3 with AI"
+- tapOn:
+    text: "Resolve 3 with AI"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Stop"
     timeout: 8000
-- tapOn: "Stop"
+- tapOn:
+    text: "Stop"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Resolve . with AI"
     timeout: 8000

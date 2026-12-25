@@ -25,16 +25,21 @@ tags: [demo, automations, speech]
 - extendedWaitUntil:
     visible: "Read aloud"
     timeout: 5000
-- tapOn: "Read aloud"
+# A short message, so it's paused at once rather than when the screen has settled.
+- tapOn:
+    text: "Read aloud"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Pause"
     timeout: 5000
-- assertVisible: "Open player.*"
-- assertVisible: "Speed.*"
-- tapOn: "Pause"
+- tapOn:
+    text: "Pause"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "Play"
     timeout: 5000
+- assertVisible: "Open player.*"
+- assertVisible: "Speed.*"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-reading-paused

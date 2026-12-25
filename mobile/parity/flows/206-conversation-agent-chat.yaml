@@ -17,10 +17,15 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "(.*, )?Find the tests that cover checkout.*"
     timeout: 20000
-# Once it's back, its line holds still.
+# The run ends in a question, whose card would take the taps: once it's answered, the
+# chat holds still.
 - extendedWaitUntil:
-    visible: "(.*, )?Edited README.md.*"
-    timeout: 60000
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
 - scrollUntilVisible:
     element: "(.*, )?Find the tests that cover checkout.*"
     direction: UP
@@ -29,6 +34,11 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Open its chat"
     timeout: 5000
+# The line opens upward, which can take its start under the pinned prompt.
+- scrollUntilVisible:
+    element: "Open its chat"
+    direction: UP
+    centerElement: true
 - tapOn: "Open its chat"
 - extendedWaitUntil:
     visible: "From Claude"

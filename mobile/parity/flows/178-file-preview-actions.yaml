@@ -40,7 +40,15 @@ tags: [demo, terminal, files, git]
 - extendedWaitUntil:
     visible: "Copy Path"
     timeout: 10000
-- tapOn: "Copy Path"
-- extendedWaitUntil:
-    visible: "Copied"
-    timeout: 3000
+- tapOn:
+    text: "Copy Path"
+    waitToSettleTimeoutMs: 500
+# It says so for a second and a half, which Android's clipboard chip keeps the test
+# from seeing: FilePreviewActionBarTest looks there.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Copied"
+          timeout: 3000
