@@ -8,7 +8,7 @@ import Foundation
 /// until the app is started again. That looked like a phone never paired, and pairing
 /// it again wrote over the list. A file says it can't be read yet.
 enum MacStore {
-    struct Saved: Equatable {
+    struct Saved: Equatable, Encodable {
         var macs: [MacRecord] = []
         var active: UUID?
     }
@@ -37,9 +37,7 @@ enum MacStore {
     }
 
     static func save(_ saved: Saved, file: URL = file) {
-        guard let data = try? JSONEncoder().encode(Listed(macs: saved.macs, active: saved.active)) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        saved.writeReadableAfterFirstUnlock(to: file)
     }
 
     static func loadRecords() -> [MacRecord] { load()?.macs ?? [] }
@@ -72,11 +70,6 @@ enum MacStore {
 
         Keychain.clearLegacy()
         clearLegacyKeys()
-    }
-
-    private struct Listed: Encodable {
-        let macs: [MacRecord]
-        let active: UUID?
     }
 
     /// One record at a time, so one that can't be read doesn't take the others with it.
@@ -122,5 +115,15 @@ enum MacStore {
         d.removeObject(forKey: legacyHostsKey)
         d.removeObject(forKey: legacyHostKey)
         d.removeObject(forKey: legacyPortKey)
+    }
+}
+
+extension Encodable {
+    /// Saves this as JSON that can be read from the phone's first unlock on, also while
+    /// it's locked again.
+    func writeReadableAfterFirstUnlock(to file: URL) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }

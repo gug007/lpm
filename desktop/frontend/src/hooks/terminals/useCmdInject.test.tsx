@@ -21,6 +21,7 @@ vi.mock("../../components/InteractivePane", () => ({
 }));
 vi.mock("../../terminal-io", () => ({ sendTerminalInput: h.type }));
 
+import { agentStarted, agentStarting } from "../../agentStarting";
 import { useCmdInject } from "./useCmdInject";
 
 let root: Root;
@@ -109,8 +110,11 @@ describe("a command typed for a tab", () => {
     inject.scheduleCmdInject("t1", "claude");
     await output("$ ");
     await pass(200);
+    const started = agentStarted("t1");
     inject.cancelPendingInjects();
     await act(async () => answer("ready"));
     expect(h.type).not.toHaveBeenCalled();
+    expect(agentStarting("t1")).toBe(false);
+    expect(await started).toBe(false);
   });
 });

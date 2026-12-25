@@ -466,6 +466,8 @@ struct Ring {
     buf: VecDeque<u8>,
     base: u64,
     modes: crate::ptymodes::Modes,
+    /// The modes as the bytes no longer held left them.
+    modes_before: crate::ptymodes::Modes,
     screen: screen::Screen,
 }
 
@@ -866,14 +868,9 @@ impl RemoteHub {
             return (String::new(), 0);
         };
         let skip = r.buf.len().saturating_sub(SEED_CAP);
-        let bytes: Vec<u8> = r.buf.iter().skip(skip).copied().collect();
-        let s = String::from_utf8_lossy(&bytes).into_owned();
         let partial = skip > 0 || r.base > 0;
-        let text = match (partial, s.find('\n')) {
-            (true, Some(i)) => &s[i + 1..],
-            _ => &s,
-        };
-        (format!("{}{text}", r.modes.prelude()), r.total())
+        let text = crate::ptyring::replay(&r.buf, skip..r.buf.len(), partial, &r.modes_before);
+        (text, r.total())
     }
 
     /// Append a chunk of a terminal's output, drawn on a screen of `size`,
@@ -888,7 +885,7 @@ impl RemoteHub {
         ring.buf.extend(text.as_bytes());
         let over = ring.buf.len().saturating_sub(RING_CAP);
         if over > 0 {
-            ring.buf.drain(..over);
+            ring.modes_before.feed(ring.buf.drain(..over));
             ring.base += over as u64;
         }
         ring.total()
@@ -5265,7 +5262,7 @@ fn handle_msg(
         "writeFile" => file_write::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
-            let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+            let session = hub.agent_session(&id);
             crate::remote_answers::handle(out, &v, session)
         }
         // The conversation behind a terminal's Conversation view, kept in `watches`
@@ -8776,6 +8773,31 @@ mod tests {
             8 + RING_CAP as u64 + 5,
             "the restored modes aren't output"
         );
+    }
+
+    // The phone clears its screen before a seed. Put on the alternate screen, what
+    // the shell printed before the program started is gone once the program quits.
+    #[test]
+    fn a_seed_leaves_what_came_before_a_full_screen_program_on_the_normal_screen() {
+        let hub = RemoteHub::default();
+        let shell = "$ make\nbuilt\n$ vim\n";
+        hub.ring_push("t1", shell, (80, 24));
+        hub.ring_push("t1", "\x1b[?1049h\x1b[?1000hframe", (80, 24));
+        assert_eq!(
+            hub.ring_seed("t1").0,
+            format!("{shell}\x1b[?1049h\x1b[?1000hframe")
+        );
+    }
+
+    #[test]
+    fn a_seed_keeps_a_programs_last_frames_off_the_normal_screen() {
+        let hub = RemoteHub::default();
+        hub.ring_push("t1", "\x1b[?1049h", (80, 24));
+        hub.ring_push("t1", &"frame\n".repeat(RING_CAP / 6 + 1), (80, 24));
+        hub.ring_push("t1", "\x1b[?1049l$ ", (80, 24));
+        let (data, _) = hub.ring_seed("t1");
+        assert!(data.starts_with("\x1b[?1049hframe\n"), "{:?}", &data[..20]);
+        assert!(data.ends_with("frame\n\x1b[?1049l$ "));
     }
 
     #[test]

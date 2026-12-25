@@ -176,13 +176,15 @@ fn strip_ansi(s: &str) -> String {
 
 /// One printed line without colour codes, cursor moves or what a spinner drew over.
 pub(crate) fn plain_line(line: &str) -> String {
-    let line = match line.trim_end_matches('\r').rsplit_once('\r') {
-        Some((_, last)) => last,
-        None => line,
-    };
-    strip_ansi_keeping(line, |c| c == '\t' || !c.is_control())
-        .trim_end()
-        .to_string()
+    as_shown(line).trim_end().to_string()
+}
+
+/// A printed line as a terminal would leave it: without the escapes that color
+/// it, and one a progress bar redraws as what it was redrawn to.
+pub(crate) fn as_shown(line: &str) -> String {
+    let line = line.trim_end_matches('\r');
+    let drawn = line.rsplit('\r').next().unwrap_or_default();
+    strip_ansi_keeping(drawn, |c| c == '\t' || !c.is_control())
 }
 
 /// `s` without escape sequences, keeping only the other characters `keep` accepts.

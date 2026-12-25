@@ -1,18 +1,9 @@
-//! Deletes a copy that couldn't be finished, and opens up one that won't go.
+//! Opens up a copy that won't go, so it can be deleted.
 use std::path::Path;
 
-/// A folder of the original nobody may open can be in the copy as well, just as
-/// closed (`cp` on Linux makes it before it fails), and has to be opened before
-/// it can go.
-pub(crate) fn discard(copy: &Path) {
-    if std::fs::remove_dir_all(copy).is_err() {
-        open_up(copy);
-        let _ = std::fs::remove_dir_all(copy);
-    }
-}
-
 /// Lets go of all that keeps a folder from being deleted by its owner: folders
-/// closed to writing, such as Go's module cache, and what Finder locked.
+/// closed to writing, such as Go's module cache, and what Finder locked. One nobody
+/// may open can be in an unfinished copy too: `cp` on Linux makes it before it fails.
 pub(crate) fn open_up(root: &Path) {
     if !std::fs::symlink_metadata(root).is_ok_and(|m| m.is_dir()) {
         return;
@@ -50,7 +41,6 @@ fn unlock(_path: &Path) {}
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::*;
     use crate::fsperm::{mode, set_mode};
 
     #[test]
@@ -66,7 +56,7 @@ mod tests {
         set_mode(&copy.join("read-only"), 0o555).unwrap();
         set_mode(&other, 0o755).unwrap();
 
-        discard(&copy);
+        crate::config::remove_folder(&copy).unwrap();
         assert!(!copy.exists());
         assert!(other.join("file").exists());
         assert_eq!(mode(&other.metadata().unwrap()) & 0o777, 0o755);

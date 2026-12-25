@@ -5,7 +5,7 @@
 // MCP servers of a project, and one is a notice whose hint names a key for each
 // answer. The twin of src/agentDialogUnnumbered.ts.
 use super::{
-    input, is_blank, join_rows, re, read_body, read_remarks, split_body,
+    input, is_blank, join_rows, re, read_body, read_remarks, says_nothing, split_body,
     wrap::{carries_on, join_wrapped},
     AgentDialog, AgentDialogOption, GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
 };
@@ -58,7 +58,7 @@ fn split_titled(body: &[String], cols: usize) -> (String, Vec<String>, Vec<Strin
             }
         })
         .collect();
-    let Some(top) = rows.iter().position(|row| !is_blank(row)) else {
+    let Some(top) = rows.iter().position(|row| !says_nothing(row)) else {
         return (String::new(), Vec::new(), Vec::new());
     };
     let mut details = join_rows(&rows[top + 1..], cols);

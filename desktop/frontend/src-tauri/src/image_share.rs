@@ -3,6 +3,7 @@
 //! saved to Downloads, or handed to the macOS share sheet for a messenger.
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 fn decode(b64_data: &str) -> Result<Vec<u8>, String> {
@@ -15,15 +16,11 @@ fn decode(b64_data: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// `stem.png` in `dir`, or `stem 2.png` and onwards when that is taken.
-fn free_path(dir: &Path, stem: &str) -> PathBuf {
-    let mut path = dir.join(format!("{stem}.png"));
-    let mut n = 2;
-    while path.exists() {
-        path = dir.join(format!("{stem} {n}.png"));
-        n += 1;
-    }
-    path
+/// Saves `stem.png` in `dir`, as `stem 2.png` and onwards when that is taken.
+fn save_in(dir: &Path, stem: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
+    let (path, mut file) = crate::notes_cmds::create_beside(dir, &format!("{stem}.png"))?;
+    file.write_all(bytes)?;
+    Ok(path)
 }
 
 fn clean_stem(name: &str) -> String {
@@ -52,8 +49,7 @@ pub fn save_png_image(b64_data: String, name: String) -> Result<String, String> 
     let dir = dirs::download_dir()
         .or_else(dirs::home_dir)
         .ok_or("no folder to save to")?;
-    let path = free_path(&dir, &clean_stem(&name));
-    std::fs::write(&path, bytes).map_err(|e| format!("save image: {e}"))?;
+    let path = save_in(&dir, &clean_stem(&name), &bytes).map_err(|e| format!("save image: {e}"))?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -205,9 +201,10 @@ mod tests {
     #[test]
     fn names_a_saved_image_without_overwriting_one() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(free_path(dir.path(), "week"), dir.path().join("week.png"));
-        std::fs::write(dir.path().join("week.png"), b"x").unwrap();
-        assert_eq!(free_path(dir.path(), "week"), dir.path().join("week 2.png"));
+        let save = |bytes| save_in(dir.path(), "week", bytes).unwrap();
+        assert_eq!(save(b"one"), dir.path().join("week.png"));
+        assert_eq!(save(b"two"), dir.path().join("week 2.png"));
+        assert_eq!(std::fs::read(dir.path().join("week.png")).unwrap(), b"one");
     }
 
     #[test]

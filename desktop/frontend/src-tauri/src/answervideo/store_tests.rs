@@ -10,7 +10,7 @@ fn session(id: &str) -> AgentSession {
 fn kept(id: &str, session_id: &str, item: &str) -> Kept {
     Kept {
         id: id.into(),
-        session: key(&session(session_id)),
+        session: session(session_id).key(),
         project: "web".into(),
         item: item.into(),
         depth: Depth::Idea,

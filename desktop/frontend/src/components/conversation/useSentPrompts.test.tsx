@@ -72,6 +72,7 @@ const draw = () =>
       sshRoot=""
       session={{ provider: "claude", sessionId: "s" }}
       launchCmd="claude --resume s"
+      startCmd="claude --resume s"
       status={working}
       visible
       focused

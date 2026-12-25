@@ -96,7 +96,7 @@ enum LogSeverity {
     }
 }
 
-private extension String {
+extension String {
     var trimmingTrailingWhitespace: String {
         guard let last = lastIndex(where: { !$0.isWhitespace }) else { return "" }
         return String(self[...last])

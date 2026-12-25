@@ -21,7 +21,7 @@ export interface AgentTarget {
 // The tab's own shell is back at its prompt: its agent quit, crashed or never
 // came up, so whatever is typed in now runs as a command. A shell that doesn't
 // report its prompt says nothing here.
-function shellHasTab(terminalId: string): boolean {
+export function shellHasTab(terminalId: string): boolean {
   return useTerminalCommands.getState().atPrompt[terminalId] === true;
 }
 

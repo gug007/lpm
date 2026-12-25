@@ -97,9 +97,7 @@ struct ProfileEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Profile" : "Add Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { cancel() }
-                }
+                UnsavedCancel(unsaved: unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
                         ProgressView()
@@ -156,10 +154,6 @@ struct ProfileEditorSheet: View {
     private func toggle(_ service: String) {
         if selected.contains(service) { selected.removeAll { $0 == service } }
         else { selected.append(service) }
-    }
-
-    private func cancel() {
-        if unsaved, !model.configMutationInFlight { discarding = true } else { dismiss() }
     }
 
     private func seedIfNeeded() {

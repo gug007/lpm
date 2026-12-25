@@ -67,7 +67,7 @@ pub(super) fn watch(
             if !away.wait_back(&stopped) {
                 break;
             }
-            let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+            let session = hub.agent_session(&id);
             // A subagent is read, not watched at work.
             let held = session
                 .as_ref()
@@ -100,7 +100,7 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
         str_arg(v, "id").to_string(),
         str_arg(v, "project").to_string(),
     );
-    let session = hub.inner.agent_sessions.lock().unwrap().get(&id).cloned();
+    let session = hub.agent_session(&id);
     let (t, v, out) = (t.to_string(), v.clone(), out.clone());
     std::thread::spawn(move || {
         let agent = agent_arg(&v);

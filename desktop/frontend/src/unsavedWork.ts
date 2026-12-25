@@ -67,7 +67,8 @@ export async function loadUnsavedWork(root: string): Promise<UnsavedWork | null>
   const status = (await GitStatus(root)) as StatusLike | null;
   if (status?.unreadable) throw new Error("couldn't read the repository");
   if (!status?.isGitRepo) return null;
-  const files = ((await GitChangedFiles(root)) ?? []) as ChangedFileLike[];
+  const [listed, onlyHere] = await Promise.all([GitChangedFiles(root), loadOnlyHere(root)]);
+  const files = (listed ?? []) as ChangedFileLike[];
   // The list comes back empty when it can't be read, which must not pass for clean.
   if (files.length === 0 && (status.uncommitted ?? 0) > 0) throw new Error("couldn't list the changed files");
   const untrackedPaths = files.filter((f) => f.status === "untracked").map((f) => f.path);
@@ -80,7 +81,6 @@ export async function loadUnsavedWork(root: string): Promise<UnsavedWork | null>
     unpushed: 0,
     base: null,
   };
-  const onlyHere = await loadOnlyHere(root);
   if (onlyHere) return { ...found, onlyHere };
   if (status.hasUpstream) return { ...found, unpushed: status.ahead ?? 0 };
   const base = String((await GitDefaultBranch(root)) ?? "");

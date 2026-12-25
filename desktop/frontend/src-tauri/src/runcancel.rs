@@ -79,6 +79,6 @@ mod tests {
         seen.extend(lines.map(Result::unwrap_or_default));
         child.wait().unwrap();
         assert!(seen.iter().any(|l| l.ends_with("first")), "{seen:?}");
-        assert!(!seen.iter().any(|l| l == "after"), "{seen:?}");
+        assert!(!seen.iter().any(|l| l.ends_with("after")), "{seen:?}");
     }
 }

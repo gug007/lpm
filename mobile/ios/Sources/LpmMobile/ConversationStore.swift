@@ -325,14 +325,18 @@ final class ConversationStore {
         case .failed, nil: details[key] = .loading
         }
         do {
-            let loaded = try await parts.request { [weak self] reqId in
-                self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
-                                                        item: item.id, reqId: reqId, agent: source.agent)
-            }
+            let loaded = try await requestParts(source, item)
             details[key] = .parts(loaded)
             held["\(source.key)/\(item.id)"] = loaded
         } catch {
             details[key] = .failed(error.localizedDescription)
+        }
+    }
+
+    private func requestParts(_ source: AnswerSource, _ item: ConversationItem) async throws -> [ConversationPart] {
+        try await parts.request { [weak self] reqId in
+            self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
+                                                    item: item.id, reqId: reqId, agent: source.agent)
         }
     }
 
@@ -344,10 +348,7 @@ final class ConversationStore {
     /// The same, read first when it has to be; nil when it couldn't be.
     func readWholePrompt(_ source: AnswerSource, _ item: ConversationItem) async -> String? {
         if let text = wholePrompt(source, item) { return text }
-        let loaded = try? await parts.request { [weak self] reqId in
-            self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
-                                                    item: item.id, reqId: reqId, agent: source.agent)
-        }
+        let loaded = try? await requestParts(source, item)
         guard let loaded, let text = loaded.first?.text, !text.isEmpty else { return nil }
         held["\(source.key)/\(item.id)"] = loaded
         return text

@@ -28,6 +28,7 @@ const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
 
 export const isBlank = (line: string) => line.trim() === "";
+const saysNothing = (row: string) => isBlank(row.replace(GUTTER, ""));
 
 /** The row over the dialog whose options start at `first`: the full-width rule
  *  or the "Ask" tabs Claude draws over one, over which it only says where its
@@ -101,7 +102,7 @@ function joinRows(rows: string[], cols: number): string[] {
   const paragraphs: string[] = [];
   let above = "";
   for (const row of rows) {
-    if (isBlank(row)) above = "";
+    if (saysNothing(row)) above = "";
     else {
       paragraphs.push(above ? joinWrapped(paragraphs.pop()!, above, row, cols) : row.replace(GUTTER, "").trim());
       above = row;
@@ -185,7 +186,7 @@ export function splitTitled(body: string[], cols: number): Pick<AgentDialog, "qu
     const parts = row.replace(GUTTER, "").trim().split(GAP);
     return parts.length > 1 ? ["", parts.join(" "), ""] : [row];
   });
-  const top = rows.findIndex((row) => !isBlank(row));
+  const top = rows.findIndex((row) => !saysNothing(row));
   if (top < 0) return { question: "", details: [] };
   const details = joinRows(rows.slice(top + 1), cols);
   const more = details.slice(MAX_DETAILS);

@@ -27,6 +27,27 @@ fn spliced(text: &str, doc: &Value) -> Option<String> {
     splice(text, old.as_mapping()?, doc.as_mapping()?)
 }
 
+/// `text`, which holds the block mapping `map`, with the lines of the entry `key`
+/// (its comments above left out) changed by `edit`.
+pub(crate) fn edit_entry(
+    text: &str,
+    map: &Mapping,
+    key: &str,
+    edit: impl FnOnce(&str) -> Option<String>,
+) -> Option<String> {
+    let (entries, _, tail) = entries(text)?;
+    let at = map.keys().position(|k| k.as_str() == Some(key))?;
+    if entries.len() != map.len() {
+        return None;
+    }
+    let edited = edit(entries[at].body)?;
+    let lines = entries.iter().enumerate().flat_map(|(i, entry)| {
+        let body = if i == at { &edited } else { entry.body };
+        [entry.lead, body]
+    });
+    Some(lines.chain([tail]).collect())
+}
+
 /// One key of a block mapping: the comments and blank lines above it, then the
 /// lines that hold its value.
 struct Entry<'a> {

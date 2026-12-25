@@ -41,3 +41,40 @@ fn a_video_from_before_the_run_is_not_its_own() {
         Some((folder.join("coupon.mp4"), None))
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_video_started_before_the_mac_slept_is_still_made() {
+    let videos = tempfile::tempdir().unwrap();
+    let folder = videos.path().join("coupon");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("thumbnail.jpg"), b"jpg").unwrap();
+    let mp4 = folder.join("coupon.mp4");
+    let agent = std::process::Command::new("sh")
+        .args(["-c", "sleep 1; echo mp4 > \"$0\""])
+        .arg(&mp4)
+        .spawn()
+        .unwrap();
+    let pid = agent.id();
+    let nine_hours = 9 * 60 * 60 * 1000;
+    let kept = Kept {
+        id: "slept".into(),
+        session: "claude/slept".into(),
+        project: "web".into(),
+        item: "a1".into(),
+        depth: ask::Depth::Idea,
+        stage: Stage::Making,
+        step: 0,
+        started: crate::status::now_millis() - nine_hours,
+        run: crate::osproc::start_of(pid).map(|start| Run { pid, start }),
+        folder: Some(folder),
+        path: None,
+        title: None,
+        error: None,
+        device: None,
+    };
+    store::add(kept.clone()).unwrap();
+    let done = follow(kept, Some(agent), videos.path()).unwrap();
+    store::forget("slept");
+    assert_eq!((done.stage, done.path), (Stage::Ready, Some(mp4)));
+}

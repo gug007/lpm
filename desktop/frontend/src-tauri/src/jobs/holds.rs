@@ -1,14 +1,8 @@
 // A copy the last run left behind holds the next one up until it's removed.
 use super::*;
 
-/// The copy the last run made, while it's still around.
-pub(super) fn leftover_copy(st: &JobState) -> Option<String> {
-    last_copy(st)
-        .filter(|copy| config::project_exists(copy))
-        .map(str::to_string)
-}
-
-fn last_copy(st: &JobState) -> Option<&str> {
+/// The copy the last run made, even one that's gone.
+pub(super) fn last_copy(st: &JobState) -> Option<&str> {
     st.history.iter().rev().find_map(|h| h.copy.as_deref())
 }
 
@@ -37,7 +31,7 @@ pub(super) fn of(project: &str, job: &JobResolved, st: &JobState) -> Option<Valu
     if !waits_for_copies(&job.schedule) || ask::open_in(st).is_some() {
         return None;
     }
-    let copy = leftover_copy(st)?;
+    let copy = held_up::leftover_copy(st)?;
     Some(json!({
         "project": project,
         "copyName": config::project_display_name(&copy),

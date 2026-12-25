@@ -54,11 +54,7 @@ pub(crate) fn changes_files(what: What) -> bool {
 }
 
 fn read(project: &str, session: &str, from: i64, until: i64) -> Option<Did> {
-    let (provider, session_id) = session.split_once('/')?;
-    let session = AgentSession {
-        provider: provider.to_string(),
-        session_id: session_id.to_string(),
-    };
+    let session = AgentSession::of_key(session)?;
     let found = crate::agent_conversation_fork::find(project, &session).ok()??;
     let reader = Reader::open(found.transcript, LOOK_BACK).ok()?;
     did(reader.items(), from, until)

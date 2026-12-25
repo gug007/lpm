@@ -11,10 +11,12 @@ vi.mock("../../../bridge/commands", () => ({
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
+import { agentStarting, noteAgentStarting, noteAgentTyped, notePastesMarked } from "../../agentStarting";
 import { applyTerminalCommandEvent, useTerminalCommands } from "../../store/terminalCommands";
-import { learnShellPrompt } from "./learnShellPrompt";
+import { learnShellPrompt, noticeProgram } from "./learnShellPrompt";
 
-const term = (sendFocusMode: boolean) => ({ modes: { sendFocusMode } }) as unknown as Terminal;
+const term = (sendFocusMode: boolean, bracketedPasteMode = false) =>
+  ({ modes: { sendFocusMode, bracketedPasteMode } }) as unknown as Terminal;
 const atPrompt = () => useTerminalCommands.getState().atPrompt.t1;
 
 async function learned(focus = false) {
@@ -44,6 +46,55 @@ describe("learnShellPrompt", () => {
       host.foreground = foreground;
       expect(await learned()).toBeUndefined();
     }
+  });
+
+  it("says nothing for a shell that would never say it runs a command", async () => {
+    for (const foreground of ["-fish", "nu", "pwsh -NoLogo", "powershell.exe"]) {
+      host.foreground = foreground;
+      expect(await learned()).toBeUndefined();
+    }
+  });
+
+  describe("in an older bash, which only says how a command ended", () => {
+    const atBashPrompt = () => applyTerminalCommandEvent({ id: "t1", code: 0, at: 1 });
+
+    it("notices the agent once it runs, and the shell again once it quit", async () => {
+      atBashPrompt();
+      expect(atPrompt()).toBe(true);
+      host.foreground = "claude";
+      await noticeProgram("t1", term(true));
+      expect(atPrompt()).toBe(false);
+      atBashPrompt();
+      expect(atPrompt()).toBe(true);
+    });
+
+    it("has a prompt for a starting agent wait no longer than the agent takes", async () => {
+      atBashPrompt();
+      noteAgentStarting("t1", "claude");
+      noteAgentTyped("t1");
+      notePastesMarked("t1");
+      expect(agentStarting("t1")).toBe(true);
+      host.foreground = "claude";
+      await noticeProgram("t1", term(true, true));
+      expect(agentStarting("t1")).toBe(false);
+    });
+
+    it("isn't fooled by a prompt that asks for focus reports itself, or a program that quit at once", async () => {
+      atBashPrompt();
+      await noticeProgram("t1", term(true));
+      expect(atPrompt()).toBe(true);
+      host.foreground = "claude";
+      await noticeProgram("t1", term(false));
+      expect(atPrompt()).toBe(true);
+    });
+
+    it("asks nothing where the shell said what runs, or never said anything", async () => {
+      await noticeProgram("t1", term(true));
+      expect(atPrompt()).toBeUndefined();
+      applyTerminalCommandEvent({ id: "t1", command: "claude", at: 1 });
+      await noticeProgram("t1", term(true));
+      expect([host.asked, atPrompt()]).toEqual([0, false]);
+    });
   });
 
   it("takes an agent a shell script runs for the agent it is", async () => {

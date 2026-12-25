@@ -45,6 +45,19 @@ impl AgentSession {
             session_id: field("sessionId")?.to_string(),
         })
     }
+
+    /// "provider/session", as it's saved.
+    pub fn key(&self) -> String {
+        format!("{}/{}", self.provider, self.session_id)
+    }
+
+    pub fn of_key(key: &str) -> Option<Self> {
+        let (provider, session_id) = key.split_once('/')?;
+        Some(Self {
+            provider: provider.to_string(),
+            session_id: session_id.to_string(),
+        })
+    }
 }
 
 pub fn handle(out: &SyncSender<String>, v: &Value, session: Option<AgentSession>) {

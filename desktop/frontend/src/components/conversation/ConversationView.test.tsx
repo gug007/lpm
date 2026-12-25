@@ -74,6 +74,7 @@ function draw(props: { status?: PaneAgentStatus | null; label?: string } = {}) {
       sshRoot=""
       session={{ provider: "claude", sessionId: "s" }}
       launchCmd="claude --resume s"
+      startCmd="claude --resume s"
       status={props.status ?? null}
       visible
       focused

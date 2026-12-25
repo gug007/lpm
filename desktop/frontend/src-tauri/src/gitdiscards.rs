@@ -28,7 +28,7 @@ fn lines(out: &str) -> Vec<String> {
         .collect()
 }
 
-fn head(cwd: &str) -> Option<String> {
+pub(crate) fn head(cwd: &str) -> Option<String> {
     git_out(cwd, &["rev-parse", "--verify", "-q", "HEAD^{commit}"]).ok()
 }
 

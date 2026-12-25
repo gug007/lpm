@@ -12,7 +12,7 @@ func automationLiveParts(_ text: String) -> [AutomationLivePart] {
     var said: [String] = []
     var steps: [String] = []
     func close() {
-        if !said.isEmpty { parts.append(.text(trimmingEnd(said.joined(separator: "\n")))) }
+        if !said.isEmpty { parts.append(.text(said.joined(separator: "\n").trimmingTrailingWhitespace)) }
         if !steps.isEmpty { parts.append(.steps(steps)) }
         said = []
         steps = []
@@ -37,14 +37,6 @@ private func stepName(_ line: String) -> String? {
     let name = line.dropFirst(2)
     guard let first = name.first, !first.isWhitespace else { return nil }
     return String(name)
-}
-
-private func trimmingEnd(_ text: String) -> String {
-    var end = text.endIndex
-    while end > text.startIndex, text[text.index(before: end)].isWhitespace {
-        end = text.index(before: end)
-    }
-    return String(text[..<end])
 }
 
 /// "Skill, Read, Bash ×7": each tool once, in the order first used, with how many

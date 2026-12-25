@@ -277,29 +277,34 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
 
   const renames: RowNames[] = [];
 
+  // An entry's own renames come before its section's.
+  const section = <T extends { key: string; originalKey?: string }>(
+    name: string,
+    rows: T[],
+    entry: (row: T, original: unknown) => unknown,
+  ) => {
+    const original = isPlainObject(doc[name]) ? doc[name] : {};
+    const entries = Object.fromEntries(rows.map((row) => [row.key, entry(row, rowIn(original, row))]));
+    renames.push(rowNames([name], rows));
+    if (rows.length > 0) doc[name] = entries;
+    else delete doc[name];
+  };
+
   const origSvcs = isPlainObject(doc.services) ? doc.services : {};
   const services = written(form.services, byKey);
-  const svcs: Record<string, unknown> = {};
-  for (const s of services) {
-    const svc = mergeEntry(rowIn(origSvcs, s), s, { port: portValue(s.port) });
+  section("services", services, (s, original) => {
+    const svc = mergeEntry(original, s, { port: portValue(s.port) });
     if (isPlainObject(svc)) {
       for (const field of ["dependsOn", "depends_on"]) {
         const refs = svc[field];
         if (Array.isArray(refs)) svc[field] = followServices(refs, services, origSvcs);
       }
     }
-    svcs[s.key] = svc;
-  }
-  renames.push(rowNames(["services"], services));
-  if (Object.keys(svcs).length > 0) doc.services = svcs;
-  else delete doc.services;
+    return svc;
+  });
 
-  const origActs = isPlainObject(doc.actions) ? doc.actions : {};
-  const actions = written(form.actions, byKey);
-  const acts: Record<string, unknown> = {};
-  for (const a of actions) {
-    const origAct = rowIn(origActs, a);
-    const origInputs = isPlainObject(origAct) ? inputsMap(origAct.inputs) : {};
+  section("actions", written(form.actions, byKey), (a, original) => {
+    const origInputs = isPlainObject(original) ? inputsMap(original.inputs) : {};
     let inputsObj: Record<string, unknown> | undefined;
     const inputs = written(a.inputs, byKey);
     if (a.originalKey !== undefined) renames.push(rowNames(["actions", a.originalKey, "inputs"], inputs));
@@ -317,30 +322,14 @@ export function serializeToYaml(form: ConfigForm, originalContent: string): stri
         inputsObj[inp.key] = o;
       }
     }
-    acts[a.key] = mergeEntry(origAct, a, { label: a.label, confirm: a.confirm || undefined, display: a.display, type: a.type, inputs: inputsObj });
-  }
-  renames.push(rowNames(["actions"], actions));
-  if (Object.keys(acts).length > 0) doc.actions = acts;
-  else delete doc.actions;
+    return mergeEntry(original, a, { label: a.label, confirm: a.confirm || undefined, display: a.display, type: a.type, inputs: inputsObj });
+  });
 
-  const origTerms = isPlainObject(doc.terminals) ? doc.terminals : {};
-  const terminals = written(form.terminals, byKey);
-  const terms: Record<string, unknown> = {};
-  for (const t of terminals) {
-    terms[t.key] = mergeEntry(rowIn(origTerms, t), t, { label: t.label, display: t.display });
-  }
-  renames.push(rowNames(["terminals"], terminals));
-  if (Object.keys(terms).length > 0) doc.terminals = terms;
-  else delete doc.terminals;
+  section("terminals", written(form.terminals, byKey), (t, original) =>
+    mergeEntry(original, t, { label: t.label, display: t.display }),
+  );
 
-  const profiles = written(form.profiles, byKey);
-  const profs: Record<string, string[]> = {};
-  for (const p of profiles) {
-    profs[p.key] = followServices(p.services, services, origSvcs);
-  }
-  renames.push(rowNames(["profiles"], profiles));
-  if (Object.keys(profs).length > 0) doc.profiles = profs;
-  else delete doc.profiles;
+  section("profiles", written(form.profiles, byKey), (p) => followServices(p.services, services, origSvcs));
 
   return syncYaml(originalContent, doc, renames);
 }

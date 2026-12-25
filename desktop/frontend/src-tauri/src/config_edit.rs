@@ -15,6 +15,8 @@ use serde_json::{json, Value as Json};
 use serde_norway::{Mapping, Value as Yaml};
 use std::path::{Path, PathBuf};
 
+mod rename;
+
 // ---- layers -----------------------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -83,6 +85,19 @@ struct Layer {
     path: PathBuf,
     doc: Yaml, // always a Mapping
     changed: bool,
+    renamed: Option<rename::Renamed>,
+}
+
+impl Layer {
+    fn new(kind: LayerKind, path: PathBuf, doc: Yaml) -> Self {
+        Layer {
+            kind,
+            path,
+            doc,
+            changed: false,
+            renamed: None,
+        }
+    }
 }
 
 /// The project-layer file, routing a duplicate to its parent (matching
@@ -133,12 +148,7 @@ fn config_layers(project: &str, kinds: &[LayerKind]) -> Result<Vec<Layer>, Strin
             LayerKind::Global => config::global_path(),
         };
         let doc = read_doc(&path)?;
-        out.push(Layer {
-            kind,
-            path,
-            doc,
-            changed: false,
-        });
+        out.push(Layer::new(kind, path, doc));
     }
     Ok(out)
 }
@@ -159,7 +169,7 @@ fn flush_layers(layers: &[Layer]) -> Result<(), String> {
     let mut writes = Vec::new();
     for l in layers.iter().filter(|l| l.changed) {
         let current = std::fs::read_to_string(&l.path).unwrap_or_default();
-        let out = crate::yamlsplice::render(&current, &l.doc)?;
+        let out = crate::yamlsplice::render(&l.with_new_name(&current), &l.doc)?;
         config::check::refuse_new_problems(&current, &out)?;
         writes.push((&l.path, out));
     }
@@ -350,15 +360,7 @@ fn save_service_in(
     {
         let mut renamed = false;
         for l in layers.iter_mut() {
-            if !renamed {
-                if let Some(services) = l.doc.get_mut("services").and_then(Yaml::as_mapping_mut) {
-                    if let Some(entry) = services.shift_remove(prev) {
-                        services.insert(Yaml::from(key), entry);
-                        renamed = true;
-                        l.changed = true;
-                    }
-                }
-            }
+            renamed = renamed || l.rename("services", prev, key);
             if rewrite_service_refs(&mut l.doc, prev, key) {
                 l.changed = true;
             }
@@ -476,19 +478,7 @@ fn save_profile_in(
         .map(str::trim)
         .filter(|p| !p.is_empty() && *p != name)
     {
-        for l in layers.iter_mut() {
-            let mut did = false;
-            if let Some(profiles) = l.doc.get_mut("profiles").and_then(Yaml::as_mapping_mut) {
-                if let Some(entry) = profiles.shift_remove(prev) {
-                    profiles.insert(Yaml::from(name), entry);
-                    did = true;
-                }
-            }
-            if did {
-                l.changed = true;
-                break;
-            }
-        }
+        layers.iter_mut().any(|l| l.rename("profiles", prev, name));
     }
 
     let idx = find_owner(layers, "profiles", name).unwrap_or(0);
@@ -683,11 +673,8 @@ fn save_action_in(
     let merged = merge_action(&base, payload);
 
     let l = &mut layers[idx];
-    // On rename, drop the old key from the same section it was found in.
-    if prev.is_some() {
-        if let Some(sec_map) = l.doc.get_mut(section).and_then(Yaml::as_mapping_mut) {
-            sec_map.shift_remove(lookup);
-        }
+    if let Some(prev) = prev {
+        l.rename(section, prev, key);
     }
     let sec_map = ensure_section(&mut l.doc, section);
     sec_map.insert(Yaml::from(key), Yaml::Mapping(merged));
@@ -770,12 +757,11 @@ mod tests {
     use super::*;
 
     fn layer(kind: LayerKind, yaml: &str) -> Layer {
-        Layer {
+        Layer::new(
             kind,
-            path: PathBuf::from("/dev/null"),
-            doc: serde_norway::from_str(yaml).unwrap(),
-            changed: false,
-        }
+            PathBuf::from("/dev/null"),
+            serde_norway::from_str(yaml).unwrap(),
+        )
     }
 
     fn get<'a>(doc: &'a Yaml, path: &[&str]) -> Option<&'a Yaml> {
@@ -792,12 +778,11 @@ mod tests {
         let path = dir.path().join("shop.yml");
         let original = "services:\n  web:\n    cmd: serve\n    port: 4402\n";
         std::fs::write(&path, original).unwrap();
-        let mut layers = vec![Layer {
-            kind: LayerKind::Project,
-            path: path.clone(),
-            doc: serde_norway::from_str(original).unwrap(),
-            changed: false,
-        }];
+        let mut layers = vec![Layer::new(
+            LayerKind::Project,
+            path.clone(),
+            serde_norway::from_str(original).unwrap(),
+        )];
         save_service_in(
             &mut layers,
             "api2",

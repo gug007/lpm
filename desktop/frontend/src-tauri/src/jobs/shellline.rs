@@ -21,6 +21,9 @@ fn quoted(path: &Path) -> String {
     config::shell_quote(&crate::shellpath::shell_path(path))
 }
 
+/// A subshell, not a brace group: a command that exits by itself would otherwise
+/// end the login shell while the redirect is still in force, and bash greets that
+/// with `logout` — captured as if the command had said it.
 fn captured_for(shell: &str, cmdline: &str, log_path: &Path) -> String {
     let (open, close) = if is_fish(shell) {
         ("begin", "end")

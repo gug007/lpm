@@ -5,6 +5,7 @@
 use crate::config;
 use crate::git::{git_command, git_out};
 use serde::Serialize;
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::Path;
@@ -44,8 +45,7 @@ pub(crate) fn of_project(name: &str) -> Option<OnlyHere> {
         return Kept::of_worktree(&root, dropped.as_deref())?.answer(&root, None);
     }
     // The repository of a folder around it stays.
-    let own = std::fs::symlink_metadata(Path::new(&root).join(".git")).is_ok_and(|m| m.is_dir());
-    if !own {
+    if !crate::copy_git::owns_git(Path::new(&root)) {
         return Some(OnlyHere::default());
     }
     let original = config::project_root(&original)
@@ -82,7 +82,7 @@ impl Kept {
         let mut kept: HashSet<String> = ids(refs(root, &["refs/remotes"])?).collect();
         if let Some(original) = original {
             kept.extend(ids(refs(original, &["refs/heads", "refs/remotes"])?));
-            kept.extend(head(original));
+            kept.extend(crate::gitdiscards::head(original));
         }
         let tips = ids(refs(root, &["refs/heads"])?).collect();
         Some(Self::new(root, tips, kept))
@@ -97,19 +97,20 @@ impl Kept {
     }
 
     fn new(root: &str, mut tips: Vec<String>, kept: HashSet<String>) -> Self {
-        let head = head(root);
+        let head = crate::gitdiscards::head(root);
         tips.extend(head.clone());
         Self { head, tips, kept }
     }
 
     fn answer(mut self, root: &str, original: Option<&str>) -> Option<OnlyHere> {
-        let commits = self.count(root, original)?;
+        let lent = OnceCell::new();
+        let commits = self.count(root, original, &lent)?;
         let head = self.head.take();
         self.kept.extend(head.clone());
         let off_head = if commits == 0 {
             0
         } else {
-            self.count(root, original)?
+            self.count(root, original, &lent)?
         };
         Some(OnlyHere {
             commits,
@@ -119,11 +120,16 @@ impl Kept {
         })
     }
 
-    fn count(&self, root: &str, original: Option<&str>) -> Option<u64> {
+    fn count(
+        &self,
+        root: &str,
+        original: Option<&str>,
+        lent: &OnceCell<Option<String>>,
+    ) -> Option<u64> {
         let Some(asked) = self.question() else {
             return Some(0);
         };
-        let lent = original.and_then(objects_of);
+        let lent = lent.get_or_init(|| original.and_then(objects_of));
         let envs: Vec<_> = lent
             .iter()
             .map(|objects| ("GIT_ALTERNATE_OBJECT_DIRECTORIES", objects.as_str()))
@@ -158,10 +164,6 @@ impl Kept {
                 .collect(),
         )
     }
-}
-
-fn head(root: &str) -> Option<String> {
-    git_out(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).ok()
 }
 
 /// Each ref's commit and full name.

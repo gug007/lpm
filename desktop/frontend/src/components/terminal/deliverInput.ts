@@ -2,11 +2,13 @@
 // sessions, and a tab someone shared with this machine (SharedTabTerminal),
 // which mirrors the host's screen in an emulator of its own.
 import type { Terminal } from "@xterm/xterm";
+import { shellHasTab } from "../../agentAway";
 import { agentStarted, agentStarting, claudeStarting } from "../../agentStarting";
 import { sendTerminalInput } from "../../terminal-io";
 import { toast } from "../../notifications/toast";
 import { clearAgentBox, reportsFocus } from "./clearAgentBox";
 import { noteDelivering } from "./deliveries";
+import { returnPrompt } from "./returnPrompt";
 import { screenDialog } from "./screenDialog";
 import { screenLines } from "./consoleActions";
 import { typedInBox } from "../../conversation/inputBox";
@@ -27,7 +29,11 @@ import {
   enterGap,
 } from "./submitGate";
 
+// The answers are under it, at the foot of the chat.
 const ANSWER_FIRST_MS = 5000;
+
+const answerFirst = (description: string) =>
+  toast.error("Answer the question first", { description, duration: ANSWER_FIRST_MS });
 // How long Claude may take to draw a message in its box, and to take its Enter,
 // while it loads on a busy computer.
 const BOX_CEILING_MS = 10_000;
@@ -98,11 +104,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   const asksOnScreen = () =>
     screenDialog(session.term) !== null || (opencode && openCodeAsks(screenLines(session.term)));
   if (asksOnScreen()) {
-    toast.error("Answer the question first", {
-      description: "The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.",
-      // The answers are under it, at the foot of the chat.
-      duration: ANSWER_FIRST_MS,
-    });
+    answerFirst("The agent is waiting for an answer, and Enter would pick the highlighted one. Your message is still here.");
     return false;
   }
   // Mirror xterm's bracketTextForPaste: neutralize ESC in the body so the
@@ -126,7 +128,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   };
 
   // An agent still starting drops what's typed: it goes out once the agent is up
-  // and has drawn, so a question it opens with isn't answered by it.
+  // and has drawn, so a question it opens with isn't answered by it. The message
+  // box is empty by then, so a prompt that can't go out is put back in it.
   if (agentStarting(terminalId)) {
     setDelivering(true);
     const boxed = claudeStarting(terminalId);
@@ -136,7 +139,14 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       }
       if (up) await waitGated(settled, PASTE_CEILING_MS, performance.now());
       setDelivering(false);
-      if (up) deliverInput(session, terminalId, input);
+      const runs = up && !session.sessionDead && !shellHasTab(terminalId);
+      if (runs && deliverInput(session, terminalId, input)) return;
+      returnPrompt(terminalId, input);
+      if (!runs) {
+        toast.error("The agent didn't start", {
+          description: "Nothing was sent. Your message is back in the message box.",
+        });
+      }
     });
     return true;
   }
@@ -232,10 +242,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       );
       // The view just left may have covered a question.
       if (asksOnScreen()) {
-        toast.error("Answer the question first", {
-          description: "The agent is waiting for an answer, so your message wasn't sent.",
-          duration: ANSWER_FIRST_MS,
-        });
+        answerFirst("The agent is waiting for an answer, so your message wasn't sent. It's back in the message box.");
+        returnPrompt(terminalId, input);
         return;
       }
       boxBefore = box();

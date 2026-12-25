@@ -196,8 +196,8 @@ pub(super) fn pick(
         start: false,
     };
     let entries = app.state::<Arc<StatusStore>>().list(project);
-    let keys = prompt_still_open(&entries, &request)
-        .and_then(|()| super::agent_screen::put_draft_away(hub, app, terminal))
+    let press = |keys: &str| crate::pty::remote_write(app, terminal, keys).map_err(|_| gone());
+    let keys = make_way(hub, &entries, &request, press)
         .and_then(|()| super::dialog::still_shown(hub, terminal, dialog, option));
     match keys {
         Ok(keys) => crate::pty::remote_write(app, terminal, &keys)
@@ -213,11 +213,12 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     }
     let entries = app.state::<Arc<StatusStore>>().list(&r.project);
     if r.action != REPLY {
-        super::agent_screen::put_draft_away(hub, app, &r.terminal)?;
+        make_way(hub, &entries, r, |keys| {
+            crate::pty::remote_write(app, &r.terminal, keys).map_err(|_| gone())
+        })?;
     }
     match r.action.as_str() {
         ALLOW | DENY => {
-            prompt_still_open(&entries, r)?;
             // An alert that named the choice Allow approves (a Mac that read the
             // dialog) is answered only while Enter still picks that choice.
             if r.action == ALLOW && !r.dialog.is_empty() {
@@ -227,7 +228,6 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             crate::pty::remote_write(app, &r.terminal, key).map_err(|_| gone())
         }
         PICK => {
-            still_asked(&entries, r)?;
             let keys = super::dialog::still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             let dropped = super::dialog::drops_answers(hub, &r.terminal, &r.option);
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())?;
@@ -237,12 +237,10 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             Ok(())
         }
         ALWAYS => {
-            prompt_still_open(&entries, r)?;
             let keys = super::dialog::always_still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
         }
         FORM => {
-            still_asked(&entries, r)?;
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::form_still_shown(hub, &r.terminal, &r.dialog, action)?;
             write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)?;
@@ -252,7 +250,6 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             Ok(())
         }
         MCP_FORM => {
-            prompt_still_open(&entries, r)?;
             let action = r
                 .mcp_form
                 .as_ref()
@@ -261,7 +258,6 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
         }
         INPUT => {
-            still_asked(&entries, r)?;
             let writes = super::dialog::input_still_shown(
                 hub,
                 &r.terminal,
@@ -284,6 +280,26 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             remember(hub, app, r, text);
             Ok(())
         }
+        _ => Err("This answer isn't one lpm knows.".into()),
+    }
+}
+
+/// Readies the terminal for an answer to what it still asks. Text in the message box
+/// is put away for that one only: a late answer types nothing at all.
+fn make_way(
+    hub: &RemoteHub,
+    entries: &[StatusEntry],
+    r: &Request,
+    press: impl Fn(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    still_open(entries, r)?;
+    super::agent_screen::put_draft_away(hub, &r.terminal, &r.dialog, press)
+}
+
+fn still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String> {
+    match r.action.as_str() {
+        ALLOW | DENY | ALWAYS | MCP_FORM => prompt_still_open(entries, r),
+        PICK | FORM | INPUT => still_asked(entries, r),
         _ => Err("This answer isn't one lpm knows.".into()),
     }
 }

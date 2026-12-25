@@ -526,7 +526,7 @@ fn copy_entry(from: &Path, to: &Path, roots: (&Path, &Path)) -> Result<(), Strin
 fn cp_clone(src: &Path, dst: &Path, prune: &Prune, with_git: impl FnOnce()) -> Result<(), String> {
     let git = src.join(".git");
     create_copy_dir(dst)?;
-    let first = std::fs::symlink_metadata(&git).is_ok_and(|m| m.is_dir());
+    let first = copy_git::owns_git(src);
     if first {
         copy_entry(&git, &dst.join(".git"), (src, dst))?;
         with_git();
@@ -569,19 +569,6 @@ fn clone_entries(
         } else {
             copy_entry(&from, &to, roots)?;
         }
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-fn git_in(dir: &Path, args: &[&str]) -> Result<(), String> {
-    let out = crate::osproc::command("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
     Ok(())
 }
@@ -962,7 +949,7 @@ fn copy_and_fetch(
     });
     if let Err(e) = copied {
         drop(pull);
-        crate::copy_discard::discard(new_root);
+        let _ = config::remove_folder(new_root);
         return Err(e);
     }
     if fetch && pull.is_none() {
@@ -1022,7 +1009,7 @@ pub(crate) fn settle_copy(
         })
     });
     if let Err(e) = write {
-        crate::copy_discard::discard(new_root);
+        let _ = config::remove_folder(new_root);
         return Err(e);
     }
     open_copy(app, plan, trusted, reinstall_deps)
@@ -1670,7 +1657,7 @@ fn clean_up(app: &AppHandle, name: &str, root: &str, script: &Cleanup) -> Option
 /// Git won't delete a worktree while it's locked, so say so before anything in it
 /// is stopped.
 fn ensure_unlocked(root: &str) -> Result<(), String> {
-    let locked = crate::git::git_out(root, &["rev-parse", "--absolute-git-dir"])
+    let locked = crate::gitscratch::git_dir(root)
         .is_ok_and(|dir| Path::new(dir.trim()).join("locked").exists());
     if locked {
         return Err(format!(
@@ -2130,6 +2117,18 @@ mod tests {
         let (services, names) = services_for(tmp.path());
         assert!(services.is_some());
         assert!(names.is_empty());
+    }
+
+    fn git_in(dir: &Path, args: &[&str]) -> Result<(), String> {
+        let out = crate::osproc::command("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        }
+        Ok(())
     }
 
     fn write_file(path: &Path, contents: &str) {

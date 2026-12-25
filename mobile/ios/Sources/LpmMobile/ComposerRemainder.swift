@@ -26,15 +26,8 @@ struct SentDraft {
 /// end stays whole, since what's new in it can't be told apart (the desktop's
 /// composerRemainder.ts).
 func unsentRemainder(sent: String, now: String) -> String {
-    let gone = sent.trimmingEnd()
-    if now.trimmingEnd() == gone { return "" }
+    let gone = sent.trimmingTrailingWhitespace
+    if now.trimmingTrailingWhitespace == gone { return "" }
     guard now.hasPrefix(gone) else { return now }
     return String(now.dropFirst(gone.count).drop(while: \.isWhitespace))
-}
-
-private extension String {
-    func trimmingEnd() -> String {
-        guard let last = lastIndex(where: { !$0.isWhitespace }) else { return "" }
-        return String(self[...last])
-    }
 }

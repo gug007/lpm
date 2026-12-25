@@ -1,7 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 import { codexBox } from "../../conversation/codexScreen";
 import { inputBoxRow } from "../../conversation/rewindScreen";
-import { typedLines } from "../../conversation/typedLines";
+import { typedScreenRows } from "../../conversation/typedLines";
 import { screenLines } from "./consoleActions";
 
 // Claude's detailed view (Ctrl+O) covers its message box, and drops what's typed.
@@ -17,13 +17,8 @@ const LEAVE_SHELL = "\x7f";
 
 type BoxAgent = "claude" | "codex";
 
-const typedRows = (term: Terminal) => {
-  const top = term.buffer.active.baseY;
-  return typedLines(term, top, top + term.rows);
-};
-
 const boxRow = (term: Terminal, agent: BoxAgent): string | null =>
-  agent === "codex" ? codexBox(screenLines(term), typedRows(term)) : inputBoxRow(typedRows(term));
+  agent === "codex" ? codexBox(screenLines(term), typedScreenRows(term)) : inputBoxRow(typedScreenRows(term));
 
 function inTheWay(term: Terminal, agent: BoxAgent): string | null {
   const box = boxRow(term, agent);
