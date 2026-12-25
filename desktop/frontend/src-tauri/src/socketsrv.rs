@@ -26,6 +26,7 @@
 //   reveal_terminal --request-hex=JSON (terminalreveal.rs)
 //   send_prompt --request-hex=JSON (tabsend.rs)
 //   todos --request-hex=JSON       (todos_socket.rs)
+//   disk --request-hex=JSON        (disk/cli.rs; streams PROGRESS lines)
 //   refresh_label <project> [action]
 //   lpm_commands <kind> --payload-hex=JSON   (lpm_commands_cmds.rs)
 //   set_resume <project> <pane_id> <session_id> [--provider=codex|claude|opencode] [--model=<id>] [--reporter-pid=N]
@@ -249,6 +250,8 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
             crate::generate::cmd_agent_generate(args, app, peer, &mut writer)
         } else if first == "agent_signin" {
             crate::signin::cmd_agent_signin(args, app, peer, &mut writer)
+        } else if first == "disk" {
+            crate::disk::cli::cmd_disk(args, app, &mut writer)
         } else if first == "agent_hint" {
             // An automation's run has no one to allow its commands elsewhere.
             if let Some(hint) = args

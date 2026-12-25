@@ -65,6 +65,7 @@ pub(crate) fn settings_saved(s: &Value) {
     crate::hostautoupdate::nudge();
     crate::status::seen::nudge();
     crate::updateidle::nudge();
+    crate::disk::auto::nudge();
     crate::quiethours::recheck();
 }
 

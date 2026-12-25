@@ -278,7 +278,7 @@ describe("SidebarFooterNav", () => {
     const rows = [...menu.querySelectorAll("button")]
       .filter((b) => !b.getAttribute("aria-label"))
       .map((b) => b.textContent);
-    expect(rows).toEqual(["Lessons", "Gallery", "Keep awake", "Automations", "Archive", "Mobile app", "Tools", "Check for updates"]);
+    expect(rows).toEqual(["Lessons", "Gallery", "Keep awake", "Automations", "Archive", "Disk space", "Mobile app", "Tools", "Check for updates"]);
 
     openTools();
     for (const label of tools) expect(buttonWithText(label)).toBeDefined();
@@ -438,6 +438,7 @@ describe("SidebarFooterNav", () => {
         "awake",
         "automations",
         "archive",
+        "disk",
         "usage",
         "stats",
         "ports",

@@ -3,8 +3,10 @@
 // node_modules beside a package.json (the copy's next Start installs it again,
 // copy_reinstall), Cargo's target beside a Cargo.toml, and framework caches.
 // Code, uncommitted changes, .env files and anything git tracks stay.
-use crate::config;
+use crate::project_size::{self, Found, NoGit, Step};
+use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
+use crate::{config, foldersize, releases};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -45,9 +47,13 @@ pub struct CopySpace {
     bytes: u64,
     freeable: Vec<Folder>,
     running: bool,
+    /// What is using the copy, when something is.
+    in_use: Option<String>,
 }
 
-fn freeable_dir(dir: &Path, name: &str) -> bool {
+/// Whether `dir` is a folder this copy's next Start, build or dev server makes
+/// again.
+pub(crate) fn freeable_dir(dir: &Path, name: &str) -> bool {
     let beside = |file: &str| dir.parent().is_some_and(|p| p.join(file).is_file());
     match name {
         DEPENDENCIES => beside("package.json"),
@@ -56,37 +62,45 @@ fn freeable_dir(dir: &Path, name: &str) -> bool {
     }
 }
 
-/// Outside a repository nothing is tracked, so nothing needs protecting from a
-/// delete; `project_size::tracked` counts every folder as tracked there.
-fn in_git(root: &Path) -> bool {
-    crate::git::git_out(
-        &root.to_string_lossy(),
-        &["rev-parse", "--is-inside-work-tree"],
-    )
-    .is_ok_and(|out| out.trim() == "true")
-}
-
-/// Walk the copy once, counting each file's own bytes. A freeable folder is
-/// measured whole and never searched for more of them; one git tracks anything
-/// inside is left out.
+/// A freeable folder is measured whole and never searched for more of them; one
+/// git tracks anything inside is left out.
 fn measure(root: &Path) -> CopyUse {
-    let (bytes, found) = crate::project_size::walk(root, freeable_dir, crate::diskusage::own_bytes);
-    let dirs: Vec<PathBuf> = found.iter().map(|(p, _)| p.clone()).collect();
-    let tracked = if in_git(root) {
-        crate::project_size::tracked(root, &dirs)
-    } else {
-        Vec::new()
+    let mut found = Vec::new();
+    let pick = |dir: &Path, name: &str| match freeable_dir(dir, name) {
+        true => Step::Take(()),
+        false => Step::Enter,
     };
+    project_size::search(root, pick, |seen| {
+        if let Found::Folder(path, ()) = seen {
+            found.push(path);
+        }
+    });
+    let tracked = project_size::tracked(root, &found, NoGit::Untracked);
     let mut freeable: Vec<(PathBuf, u64)> = found
         .into_iter()
-        .filter(|(p, size)| *size > 0 && !tracked.contains(p))
+        .filter(|path| !tracked.contains(path))
+        .map(|path| {
+            let dir = root.join(&path);
+            let bytes = foldersize::measure(&dir, &releases::kept_in(&dir)).bytes;
+            (path, bytes)
+        })
+        .filter(|(_, bytes)| *bytes > 0)
         .collect();
-    freeable.sort_by(|a, b| b.1.cmp(&a.1));
-    CopyUse { bytes, freeable }
+    freeable.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+    CopyUse {
+        bytes: foldersize::measure(root, &[]).bytes,
+        freeable,
+    }
 }
 
 fn measured(root: &Path) -> CopyUse {
     USES.get_or(root.to_path_buf(), || measure(root))
+}
+
+/// Measure `root` afresh next time, after something under it was freed.
+pub(crate) fn forget(root: &Path) {
+    USES.forget(&root.to_path_buf());
+    project_size::forget(root);
 }
 
 fn is_running(name: &str) -> bool {
@@ -97,8 +111,8 @@ fn is_running(name: &str) -> bool {
 /// A copy's own disk use and the folders that come back by themselves. None
 /// for an SSH project or a folder that's gone.
 #[tauri::command(async)]
-pub fn copy_space(name: String) -> Result<Option<CopySpace>, String> {
-    let Some(root) = crate::project_size::local_root(&name)? else {
+pub fn copy_space(app: AppHandle, name: String) -> Result<Option<CopySpace>, String> {
+    let Some(root) = project_size::local_root(&name)? else {
         return Ok(None);
     };
     let used = measured(&root);
@@ -113,51 +127,31 @@ pub fn copy_space(name: String) -> Result<Option<CopySpace>, String> {
             })
             .collect(),
         running: is_running(&name),
+        in_use: crate::inuse::look(&app, &root).map(|why| why.said),
     }))
 }
 
-/// Delete a stopped copy's freeable folders and answer with the bytes freed.
+/// Delete an idle copy's freeable folders and answer with the bytes freed.
 /// The folders are found again here, never taken from the caller. Where
 /// node_modules goes, the copy's next Start installs it first.
 #[tauri::command(async)]
-pub fn free_copy_space(name: String) -> Result<u64, String> {
+pub fn free_copy_space(app: AppHandle, name: String) -> Result<u64, String> {
     if config::peek_parent(&name).is_none() {
         return Err(format!(
             "{} isn't a copy",
             config::project_display_name(&name)
         ));
     }
-    if is_running(&name) {
-        return Err(format!(
-            "{} is running. Stop it first.",
-            config::project_display_name(&name)
-        ));
-    }
-    let Some(root) = crate::project_size::local_root(&name)? else {
+    let Some(root) = project_size::local_root(&name)? else {
         return Ok(0);
     };
     let found = measure(&root).freeable;
-    let installs: Vec<PathBuf> = found
-        .iter()
-        .filter(|(rel, _)| rel.file_name().is_some_and(|n| n == DEPENDENCIES))
-        .map(|(rel, _)| rel.parent().map(Path::to_path_buf).unwrap_or_default())
-        .collect();
-    crate::copy_reinstall::remember(&name, &installs)?;
-    let mut freed = 0u64;
-    let mut failed: Option<String> = None;
-    for (rel, bytes) in found {
-        let dir = root.join(&rel);
-        match config::remove_folder(&dir) {
-            Ok(()) => freed += bytes,
-            Err(e) => failed = Some(e),
-        }
-    }
-    USES.forget(&root);
-    crate::project_size::forget(&root);
-    match failed {
-        Some(e) if freed == 0 => Err(e),
-        _ => Ok(freed),
-    }
+    let done = crate::inuse::while_idle(&app, &name, &root, |still_idle| {
+        crate::copy_reinstall::remember(&name, &found)?;
+        project_size::free_each(found, still_idle, |rel| releases::clear(&root.join(rel)))
+    });
+    forget(&root);
+    done
 }
 
 #[cfg(test)]

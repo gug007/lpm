@@ -21,6 +21,7 @@ const APP_VIEWS: Partial<Record<View, string>> = {
   stats: "Stats",
   ports: "Ports",
   archive: "Archive",
+  disk: "Disk space",
   lessons: "Lessons",
   gallery: "Gallery",
   todos: "To-dos",

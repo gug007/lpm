@@ -153,6 +153,7 @@ export type View =
   | "stats"
   | "ports"
   | "archive"
+  | "disk"
   | "lessons"
   | "gallery"
   | "scheduled"

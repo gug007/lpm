@@ -9,7 +9,7 @@
 // here; the daemon only runs it.
 use crate::config;
 use crate::sessionclient as client;
-use crate::sessionproto::{PaneInfo, PaneSpec, Request};
+use crate::sessionproto::{PaneInfo, PaneSpec, Request, Response};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -27,11 +27,21 @@ pub type ServiceTuple = (String, String, String, BTreeMap<String, String>);
 /// Live session names. No daemon means nothing is running — the same non-error
 /// that "no tmux server" used to be.
 pub fn running_sessions() -> HashSet<String> {
-    client::query(&Request::Sessions)
-        .ok()
-        .and_then(|r| r.sessions)
-        .map(|names| names.into_iter().collect())
-        .unwrap_or_default()
+    try_running_sessions().unwrap_or_default()
+}
+
+/// [`running_sessions`] for a caller about to delete something: a daemon that is
+/// there but doesn't answer is an error, not an empty list.
+pub fn try_running_sessions() -> Result<HashSet<String>, String> {
+    names_of(client::query(&Request::Sessions))
+}
+
+fn names_of(answer: Result<Response, String>) -> Result<HashSet<String>, String> {
+    match answer {
+        Ok(r) => Ok(r.sessions.unwrap_or_default().into_iter().collect()),
+        Err(e) if e == client::NO_DAEMON => Ok(HashSet::new()),
+        Err(e) => Err(e),
+    }
 }
 
 pub fn session_exists(name: &str) -> bool {
@@ -410,6 +420,19 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         panic!("timed out waiting for {what}");
+    }
+
+    #[test]
+    fn only_a_missing_daemon_means_nothing_runs() {
+        let web = Response {
+            sessions: Some(vec!["web".into()]),
+            ..Response::ok()
+        };
+        assert_eq!(names_of(Ok(web)), Ok(HashSet::from(["web".to_string()])));
+        assert_eq!(names_of(Err(client::NO_DAEMON.into())), Ok(HashSet::new()));
+        for unknown in [client::NO_REPLY, "session daemon: timed out"] {
+            assert_eq!(names_of(Err(unknown.into())), Err(unknown.to_string()));
+        }
     }
 
     #[cfg(unix)]

@@ -12,10 +12,15 @@ interface ToastCardProps {
   onClose: () => void;
 }
 
-/** A lone action sits beside the title; anything richer gets a row of buttons. */
+// A longer label beside the title would squeeze the text into a narrow column.
+const INLINE_LABEL_MAX = 18;
+
+/** A lone short action sits beside the title; anything richer gets a row of buttons. */
 function inlineAction(model: ToastModel): ToastAction | undefined {
   const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content;
-  return plain && model.actions.length === 1 && model.kind !== "error" ? model.actions[0] : undefined;
+  const [action, ...rest] = model.actions;
+  const short = action && rest.length === 0 && action.label.length <= INLINE_LABEL_MAX;
+  return plain && short && model.kind !== "error" ? action : undefined;
 }
 
 const errorText = (model: ToastModel) =>

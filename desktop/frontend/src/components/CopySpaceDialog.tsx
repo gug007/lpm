@@ -29,8 +29,12 @@ export function CopySpaceDialog() {
   if (!original) return null;
   const parent = projects.find((p) => p.name === original);
   const title = parent ? projectDisplayName(parent) : original;
-  const stateOf = (p: ProjectInfo) =>
-    p.running || spaces.get(p.name)?.running ? "running" : agentBusy(p) ? "agent" : null;
+  const stateOf = (p: ProjectInfo) => {
+    const space = spaces.get(p.name);
+    if (p.running || space?.running) return "running";
+    if (agentBusy(p)) return "agent";
+    return space?.inUse ? "inUse" : null;
+  };
   const idle = copies.filter((p) => stateOf(p) === null && freeableBytes(spaces.get(p.name)) > 0);
   const toFree = idle.reduce((n, p) => n + freeableBytes(spaces.get(p.name)), 0);
   const measuring = copies.some((p) => !spaces.has(p.name));
@@ -100,7 +104,7 @@ export function CopySpaceDialog() {
       <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-6 pt-4">
         {leftAlone && (
           <p className="mr-auto text-[11.5px] leading-snug text-[var(--text-muted)]">
-            Copies that are running or have an agent at work are left alone.
+            Copies in use are left alone.
           </p>
         )}
         <button

@@ -1,0 +1,196 @@
+//! `disk --request-hex=<JSON>`: `lpm disk` and `lpm disk clean`. The CLI names
+//! items, never a path, and only what the page ticks by itself goes: each item
+//! is looked at again right before. Every step goes out as a `PROGRESS <JSON>`
+//! line, so a CLI that is gone stops it after the item it is on.
+use super::{Cleaned, Group, Item, Look, Place};
+use crate::refusal::Refusal;
+use crate::rt::AppHandle;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::io::{self, Write};
+use std::sync::{Mutex, MutexGuard, TryLockError};
+
+static CLEANING: Mutex<()> = Mutex::new(());
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase")]
+enum Ask {
+    /// What can go: everywhere, or only where `items` (names or ids) are.
+    Look {
+        #[serde(default)]
+        items: Vec<String>,
+    },
+    /// Delete these, by id.
+    Clean { items: Vec<String> },
+}
+
+struct Disk<'a> {
+    look: &'a dyn Fn(&str) -> Result<Look, String>,
+    clean: &'a dyn Fn(&str) -> Result<Cleaned, String>,
+}
+
+pub(crate) fn cmd_disk(args: &[String], app: &AppHandle, w: &mut impl Write) -> io::Result<()> {
+    let disk = Disk {
+        look: &|place| super::look(app, place),
+        clean: &|item| super::clean(app, item),
+    };
+    let (_, options) = crate::socketsrv::parse_options(args);
+    let ask = options
+        .get("request")
+        .and_then(|request| serde_json::from_str(request).ok());
+    let mut reply = match ask {
+        Some(Ask::Look { items }) => match super::disk_places() {
+            Ok(places) => look_in(&around(places, &items), &disk, w)?,
+            Err(why) => Refusal::from(why).reply(),
+        },
+        Some(Ask::Clean { items }) => match only_one() {
+            Ok(_one) => clean_each(&items, &disk, w)?,
+            Err(why) => Refusal::from(why).reply(),
+        },
+        None => Refusal::usage("usage: disk --request-hex=<JSON>").reply(),
+    };
+    if let Some(space) = crate::diskspace::machine_disk_space() {
+        reply["space"] = json!({ "free": space.free, "total": space.total });
+    }
+    writeln!(w, "{reply}")
+}
+
+fn only_one() -> Result<MutexGuard<'static, ()>, &'static str> {
+    match CLEANING.try_lock() {
+        Ok(one) => Ok(one),
+        Err(TryLockError::Poisoned(one)) => Ok(one.into_inner()),
+        Err(TryLockError::WouldBlock) => {
+            Err("Another `lpm disk clean` is still going. Try again once it's done.")
+        }
+    }
+}
+
+fn tell(w: &mut impl Write, step: Value) -> io::Result<()> {
+    writeln!(w, "PROGRESS {step}")?;
+    w.flush()
+}
+
+/// The place an item was found in. None for what only the page cleans.
+fn place_of(item: &str) -> Option<String> {
+    match item.split_once('/')? {
+        ("build" | "packages", name) => Some(format!("project/{name}")),
+        ("run" | "cache", _) => Some(item.into()),
+        _ => None,
+    }
+}
+
+/// The places to look in for `items`: all of them once one could be anywhere.
+fn around(places: Vec<Place>, items: &[String]) -> Vec<Place> {
+    let is_in = |item: &String, place: &Place| {
+        place_of(item).as_ref() == Some(&place.id)
+            || place.name.eq_ignore_ascii_case(item)
+            || place.id.strip_prefix("project/") == Some(item)
+    };
+    let everywhere = items
+        .iter()
+        .any(|item| !places.iter().any(|place| is_in(item, place)));
+    if items.is_empty() || everywhere {
+        return places;
+    }
+    places
+        .into_iter()
+        .filter(|place| items.iter().any(|item| is_in(item, place)))
+        .collect()
+}
+
+/// What `lpm disk clean` may take: what the page ticks where all of it is safe.
+fn goes(item: &Item) -> bool {
+    item.group.is_safe() && item.tick && item.busy.is_none()
+}
+
+fn look_in(places: &[Place], disk: &Disk, w: &mut impl Write) -> io::Result<Value> {
+    let (mut items, mut left, mut problems) = (Vec::new(), Vec::new(), Vec::new());
+    for (at, place) in places.iter().enumerate() {
+        tell(
+            w,
+            json!({ "checking": place.name, "nth": at + 1, "of": places.len() }),
+        )?;
+        match (disk.look)(&place.id) {
+            Ok(look) => {
+                items.extend(look.items);
+                left.extend(look.left_alone.map(|left| {
+                    let mut row = json!(left);
+                    row["id"] = json!(place.id);
+                    row["name"] = json!(place.name);
+                    row
+                }));
+            }
+            Err(why) => problems.push(json!({ "name": place.name, "problem": why })),
+        }
+    }
+    Ok(json!({ "ok": true, "groups": grouped(items), "leftAlone": left, "problems": problems }))
+}
+
+/// The groups that have something in them, the safe ones first, each with its
+/// biggest item first.
+fn grouped(mut items: Vec<Item>) -> Vec<Value> {
+    items.sort_by_key(|item| {
+        let group = item.group;
+        (!group.is_safe(), group as u8, std::cmp::Reverse(item.bytes))
+    });
+    items
+        .chunk_by(|a, b| a.group == b.group)
+        .map(|own| {
+            let group: Group = own[0].group;
+            let rows: Vec<Value> = own
+                .iter()
+                .map(|item| {
+                    let mut row = json!(item);
+                    row["tick"] = json!(goes(item));
+                    row
+                })
+                .collect();
+            json!({
+                "id": group, "name": group.name(), "safe": group.is_safe(),
+                "bytes": own.iter().map(|item| item.bytes).sum::<u64>(), "items": rows,
+            })
+        })
+        .collect()
+}
+
+fn clean_each(items: &[String], disk: &Disk, w: &mut impl Write) -> io::Result<Value> {
+    let (mut rows, mut freed) = (Vec::new(), 0);
+    for (at, item) in items.iter().enumerate() {
+        tell(
+            w,
+            json!({ "cleaning": item, "nth": at + 1, "of": items.len() }),
+        )?;
+        let done = clean_one(item, disk).unwrap_or_else(|why| Cleaned {
+            problem: Some(why),
+            ..Cleaned::default()
+        });
+        freed += done.freed;
+        let mut row = json!(done);
+        row["id"] = json!(item);
+        tell(w, json!({ "cleaned": row }))?;
+        rows.push(row);
+    }
+    Ok(json!({ "ok": true, "freed": freed, "items": rows }))
+}
+
+fn clean_one(id: &str, disk: &Disk) -> Result<Cleaned, String> {
+    let only_the_page = || "Only the Disk space page in lpm can clean this.".to_string();
+    let look = (disk.look)(&place_of(id).ok_or_else(only_the_page)?)?;
+    if let Some(left) = look.left_alone {
+        return Err(format!("lpm leaves it alone: {}.", left.why));
+    }
+    let Some(item) = look.items.iter().find(|item| item.id == id) else {
+        return Ok(Cleaned::default());
+    };
+    if !item.group.is_safe() {
+        return Err(only_the_page());
+    }
+    if !goes(item) {
+        return Err("It was used in the last day, so lpm leaves it.".into());
+    }
+    (disk.clean)(id)
+}
+
+#[cfg(test)]
+#[path = "cli_tests.rs"]
+mod tests;

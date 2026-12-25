@@ -12,6 +12,7 @@ export const NAV_ITEM_IDS = [
   "awake",
   "automations",
   "archive",
+  "disk",
   "usage",
   "stats",
   "ports",

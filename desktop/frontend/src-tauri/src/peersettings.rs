@@ -5,6 +5,7 @@
 // (SHARED) and nothing else: window geometry, sidebar order and the rest of what
 // this machine keeps for itself stay out of reach. `settingsGet` answers with
 // those; `settingsSet` writes a patch of them and refreshes this machine's UI.
+use crate::disk::auto;
 use crate::peer::result_frame;
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
@@ -52,6 +53,7 @@ enum Field {
     OneOf(&'static [&'static str]),
     /// A time of day, "22:00".
     Time,
+    OneOfNumbers(&'static [u64]),
 }
 
 const SHARED: &[(&str, Kind)] = &[
@@ -108,6 +110,15 @@ const SHARED: &[(&str, Kind)] = &[
     ("updateChannel", Kind::OneOf(&["stable", "beta"])),
     (crate::crashreport::CONSENT_KEY, Kind::Flag),
     (crate::dailyping::CONSENT_KEY, Kind::Flag),
+    (
+        auto::SETTINGS_KEY,
+        Kind::Fields(&[
+            ("on", Field::Flag),
+            ("every", Field::OneOf(auto::EVERY)),
+            ("unusedDays", Field::OneOfNumbers(auto::UNUSED_DAYS)),
+            ("belowGb", Field::OneOfNumbers(auto::BELOW_GB)),
+        ]),
+    ),
     ("defaultProjectDirectory", Kind::Path),
     ("systemNotifications", Kind::Flag),
     ("soundNotifications", Kind::Flag),
@@ -224,6 +235,7 @@ fn write(app: &AppHandle, patch: &Value) -> Result<Value, String> {
     crate::config::save_settings(&settings)?;
     crate::status::seen::nudge();
     crate::quiethours::recheck();
+    auto::nudge();
     let _ = app.emit("peer-settings-changed", ());
     Ok(shared_view(&settings))
 }
@@ -354,6 +366,9 @@ fn is_fields(value: &Value, fields: &[(&str, Field)]) -> bool {
                     Field::Flag => v.is_boolean(),
                     Field::OneOf(choices) => v.as_str().is_some_and(|s| choices.contains(&s)),
                     Field::Time => v.as_str().is_some_and(crate::quiethours::is_time),
+                    Field::OneOfNumbers(choices) => {
+                        v.as_u64().is_some_and(|n| choices.contains(&n))
+                    }
                 })
         })
     })
@@ -473,6 +488,7 @@ mod tests {
             "notificationChannels": { "agentDone": { "banner": false, "sound": true } },
             "holdToastsWhileTyping": false,
             "quietHours": { "on": true, "from": "22:00", "to": "08:00" },
+            "autoCleanup": { "on": true, "every": "week", "unusedDays": 3, "belowGb": 0 },
             "seenAgentsShown": 5,
             "usageSidebarTools": ["claude"],
             "gitPull": { "strategy": "rebase", "autostash": true },
@@ -515,6 +531,8 @@ mod tests {
             json!({ "holdToastsWhileTyping": 1 }),
             json!({ "quietHours": true }),
             json!({ "quietHours": { "on": true, "from": "10pm" } }),
+            json!({ "autoCleanup": { "on": true, "unusedDays": 0 } }),
+            json!({ "autoCleanup": { "on": true, "every": "minute" } }),
             json!({ "usageSidebarTools": ["claude", "claude"] }),
             json!({ "usageSidebarTools": "claude" }),
             json!({ "gitPull": { "strategy": "squash" } }),

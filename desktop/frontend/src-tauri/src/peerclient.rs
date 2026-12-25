@@ -309,9 +309,11 @@ impl PeerConn {
     /// Wake the connection's loop. False once it has no queue: the link
     /// dropped or was retired.
     fn wake(&self) -> bool {
-        self.out.lock().unwrap().as_ref().is_some_and(|tx| {
-            !matches!(tx.try_send(WAKE), Err(TrySendError::Disconnected(_)))
-        })
+        self.out
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|tx| !matches!(tx.try_send(WAKE), Err(TrySendError::Disconnected(_))))
     }
 
     /// Queue a frame, waiting for room rather than dropping it: a tunnelled byte
@@ -1932,7 +1934,12 @@ type Shown = (String, &'static str);
 
 impl PeerConn {
     fn shown(&self) -> Shown {
-        let tunnel = self.tunnel.lock().unwrap().as_ref().map_or("", |t| t.state().as_str());
+        let tunnel = self
+            .tunnel
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or("", |t| t.state().as_str());
         (self.last_error.lock().unwrap().clone(), tunnel)
     }
 }
@@ -3080,6 +3087,12 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                 if name == crate::keepawake_headsup::HEADS_UP_EVENT {
                     crate::keepawake_headsup::from_peer(app, slug, &payload);
                 }
+                if matches!(
+                    name,
+                    crate::disk::auto::DONE_EVENT | crate::disk::auto::LOW_EVENT
+                ) {
+                    crate::disk::auto::from_peer(app, slug, name, &payload);
+                }
                 if name == crate::ci_watch::RESULT_EVENT {
                     crate::ci_watch::from_peer(app, slug, &payload);
                 }
@@ -3754,11 +3767,21 @@ mod tests {
         let refused: Shown = ("connection refused".into(), "");
         assert!(shows_change(false, false, None, &refused));
         assert!(!shows_change(false, false, Some(&refused), &refused));
-        assert!(shows_change(false, false, Some(&refused), &("timed out".into(), "")));
+        assert!(shows_change(
+            false,
+            false,
+            Some(&refused),
+            &("timed out".into(), "")
+        ));
         assert!(shows_change(true, false, Some(&refused), &refused));
         assert!(shows_change(false, true, Some(&refused), &refused));
         let ssh: Shown = ("ssh exited with code 255".into(), "connecting");
-        assert!(shows_change(false, false, Some(&ssh), &(ssh.0.clone(), "down")));
+        assert!(shows_change(
+            false,
+            false,
+            Some(&ssh),
+            &(ssh.0.clone(), "down")
+        ));
     }
 
     #[test]

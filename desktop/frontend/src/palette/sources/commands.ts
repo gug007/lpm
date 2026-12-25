@@ -57,6 +57,12 @@ const APP_COMMANDS: CommandDef[] = [
     run: (a) => a.board(),
   },
   { id: "archive", title: "Archive", keywords: "archived projects", run: (a) => a.view("archive") },
+  {
+    id: "disk",
+    title: "Disk space",
+    keywords: "clean up free storage cache node_modules build simulators",
+    run: (a) => a.view("disk"),
+  },
   { id: "gallery", title: "Gallery", keywords: "images video", run: (a) => a.view("gallery") },
   { id: "usage", title: "Usage", keywords: "limits tokens cost", run: (a) => a.usage() },
   { id: "stats", title: "Stats", keywords: "statistics", run: (a) => a.view("stats") },

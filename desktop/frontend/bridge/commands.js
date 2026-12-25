@@ -1545,6 +1545,30 @@ export function CopySpace(name) {
 export function FreeCopySpace(name) {
   return invoke("free_copy_space", { name });
 }
+export function DiskPlaces() {
+  return invoke("disk_places");
+}
+export function DiskLook(place) {
+  return invoke("disk_look", { place });
+}
+export function DiskClean(item) {
+  return invoke("disk_clean", { item });
+}
+export function DiskInUseSize(place) {
+  return invoke("disk_in_use_size", { place });
+}
+export function DiskKeep(place, keep) {
+  return invoke("disk_keep", { place, keep });
+}
+export function DiskOthers() {
+  return invoke("disk_others");
+}
+export function DiskOtherSize(id) {
+  return invoke("disk_other_size", { id });
+}
+export function DiskAuto() {
+  return invoke("disk_auto");
+}
 export function MachineDiskSpace() {
   return invoke("machine_disk_space");
 }

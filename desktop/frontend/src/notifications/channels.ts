@@ -50,6 +50,18 @@ export const NOTIFICATION_EVENTS: NotificationEventSpec[] = [
     hint: "In a project you aren't looking at",
     defaults: { inApp: true, banner: true },
   },
+  {
+    id: "diskCleanup",
+    label: "Automatic cleanup",
+    hint: "What lpm cleaned up by itself",
+    defaults: { inApp: true, banner: true },
+  },
+  {
+    id: "diskLow",
+    label: "Disk getting full",
+    hint: "When cleaning up would help",
+    defaults: { inApp: true, banner: true },
+  },
 ];
 
 export const NOTIFICATION_CHANNELS: { id: NotificationChannel; label: string }[] = [

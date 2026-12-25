@@ -1,4 +1,5 @@
 import { recapWeekStart } from "../../components/recap/weeklyRecapModel";
+import { normalizeAutoCleanup } from "../../autoCleanup";
 import type { CommandMap } from "../backend";
 
 let settings: Record<string, unknown> = {};
@@ -25,6 +26,8 @@ export function seedSettings(selected?: string): void {
 export function keepsFinishedAgents(): boolean {
   return settings.keepFinishedAgents !== false;
 }
+
+export const autoCleanup = () => normalizeAutoCleanup(settings.autoCleanup);
 
 export function selectedProject(): string | undefined {
   const name = settings.lastSelectedProject;

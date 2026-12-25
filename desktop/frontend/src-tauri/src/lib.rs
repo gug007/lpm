@@ -117,6 +117,7 @@ mod approvalgrace;
 mod attention_badge;
 mod audio_latency;
 mod autorestart;
+mod away;
 mod autosync;
 mod bannerwithdraw;
 mod bgtasks;
@@ -200,6 +201,7 @@ mod crashreport;
 mod daemonize;
 mod daemonlaunch;
 mod dailyping;
+mod deletable;
 mod detached;
 mod detect;
 #[cfg(any(windows, test))]
@@ -208,8 +210,10 @@ mod dib_png;
 mod dirclone;
 #[cfg(any(windows, test))]
 mod dirdelete;
+mod disk;
 mod diskspace;
 mod diskusage;
+mod foldersize;
 mod dockmenu;
 mod donehold;
 mod duplicate_space;
@@ -312,6 +316,7 @@ mod installchoices;
 mod instruction_rules;
 mod interface_size;
 mod interval;
+mod inuse;
 mod ipc;
 mod ipc_gate;
 mod issue_branch;
@@ -505,8 +510,10 @@ mod readiness;
 mod readyplan;
 mod readyprobe;
 mod readyspec;
+mod rebuildable;
 mod recent_folders;
 mod releasenotes;
+mod releases;
 mod releasesite;
 mod refusal;
 mod remote;
@@ -801,6 +808,10 @@ use config_cmds::*;
 use control::*;
 use copy_only_here::copy_only_here;
 use copy_space::{copy_space, free_copy_space};
+use disk::auto::disk_auto;
+use disk::keep::disk_keep;
+use disk::others::{disk_other_size, disk_others};
+use disk::{disk_clean, disk_in_use_size, disk_look, disk_places};
 use copy_scripts::{allow_copy_scripts, copy_scripts, set_copy_scripts};
 use copyports_app::set_copy_ports;
 use crashreport::{crash_report_config, crash_reports_allowed};
@@ -1391,6 +1402,7 @@ pub fn run() {
                 updates::start_auto_check(handle.clone());
                 updateidle::start(handle.clone());
                 dailyping::start(handle.clone());
+                disk::auto::start(handle.clone());
             }
 
             // Scheduled-jobs runner: a wall-clock tick that fires per-project

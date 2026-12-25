@@ -47,6 +47,14 @@ fn arriving() -> MutexGuard<'static, HashMap<String, Incoming>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
+/// Whether code for a run is on its way into `place` or a folder in it.
+pub(crate) fn is_arriving(place: &Path) -> bool {
+    let now = crate::status::now_millis();
+    arriving()
+        .values()
+        .any(|i| now - i.touched_at <= TTL_MS && i.folder.starts_with(place))
+}
+
 /// A finished run whose results are being copied: it keeps its turn, and its
 /// folder stays readable to the computer it ran for.
 struct Held {

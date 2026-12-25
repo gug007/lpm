@@ -1,4 +1,5 @@
 import { toast } from "./notifications/toast";
+import { openMainView } from "./openMainView";
 import { isStorageFull } from "./storageFull";
 
 const TOAST_ID = "storage-full";
@@ -19,6 +20,7 @@ export function initStorageFullNotice(): void {
     toast.error("Not enough disk space", {
       id: TOAST_ID,
       description: "lpm couldn't save a change. Free up some space and try again.",
+      action: { label: "Free up space", onClick: () => openMainView("disk") },
     });
   });
 }

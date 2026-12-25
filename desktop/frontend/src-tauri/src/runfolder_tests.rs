@@ -244,3 +244,47 @@ fn only_folders_nothing_used_for_a_month_are_removed() {
     assert!(!old.exists());
     assert!(new.exists());
 }
+
+fn make(base: &Path, id: &str, files: &[&str]) {
+    for file in files {
+        let path = base.join(id).join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "x").unwrap();
+    }
+}
+
+#[test]
+fn only_a_run_folder_is_found_and_named_after_its_project() {
+    let base = tempfile::tempdir().unwrap();
+    let base = base.path();
+    make(base, "0123456789ab", &["used", "web-app/package.json"]);
+    make(base, "ba9876543210", &["used"]);
+    make(base, "notes", &["mine/a.txt"]);
+    for id in ["notes", "..", "../notes"] {
+        assert_eq!(find(base, id), None);
+    }
+    assert_eq!(all(base), [("0123456789ab".into(), "web-app".into())]);
+}
+
+#[test]
+fn removes_the_run_and_what_an_earlier_delete_left() {
+    let left = |base: &Path| {
+        let mut names: Vec<_> = std::fs::read_dir(base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let base = tempfile::tempdir().unwrap();
+    let base = base.path();
+    make(base, "0123456789ab", &["used", "web-app/target/bin"]);
+    make(base, "ba9876543210", &["used", "api/main.go"]);
+    make(base, "gone-before", &["web-app/target/bin"]);
+    remove(base, &base.join("0123456789ab")).unwrap();
+    assert_eq!(left(base), ["ba9876543210"]);
+
+    make(base, "gone-later", &["web-app/target/bin"]);
+    reap(base);
+    assert_eq!(left(base), ["ba9876543210"]);
+}

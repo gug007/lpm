@@ -10,6 +10,12 @@ function kindsText(space: CopySpaceInfo): string {
   return kinds.length > KINDS_NAMED ? `${shown} +${kinds.length - KINDS_NAMED}` : shown;
 }
 
+const STATES = {
+  running: { text: "Running", color: "text-[var(--accent-green-text)]" },
+  agent: { text: "Agent at work", color: "text-[var(--accent-amber-text)]" },
+  inUse: { text: "In use", color: "text-[var(--accent-amber-text)]" },
+};
+
 /** One copy in the Free space panel: its own disk use, with the part that can
  *  go drawn inside it. */
 export function CopySpaceRow({
@@ -24,7 +30,7 @@ export function CopySpaceRow({
   // Absent while measuring, null when it can't be measured.
   space: CopySpaceInfo | null | undefined;
   // Why it's left alone, if it is.
-  state: "running" | "agent" | null;
+  state: keyof typeof STATES | null;
   // The biggest copy's bytes, so the bars compare.
   scale: number;
 }) {
@@ -35,12 +41,7 @@ export function CopySpaceRow({
       <div className="flex min-w-0 items-baseline gap-2 text-[13px]">
         <span className="truncate font-medium text-[var(--text-primary)]">{label}</span>
         {worktree && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">worktree</span>}
-        {state === "running" && (
-          <span className="shrink-0 text-[11px] text-[var(--accent-green-text)]">Running</span>
-        )}
-        {state === "agent" && (
-          <span className="shrink-0 text-[11px] text-[var(--accent-amber-text)]">Agent at work</span>
-        )}
+        {state && <span className={`shrink-0 text-[11px] ${STATES[state].color}`}>{STATES[state].text}</span>}
         <span className="ml-auto shrink-0 tabular-nums text-[var(--text-secondary)]">
           {space === undefined ? "Measuring…" : space === null ? "—" : formatBytes(space.bytes)}
         </span>
@@ -56,6 +57,9 @@ export function CopySpaceRow({
           <p className="text-[11.5px] text-[var(--text-muted)]">
             {freeable > 0 ? `${formatBytes(freeable)} can go · ${kindsText(space)}` : "Nothing to free"}
           </p>
+          {state === "inUse" && (
+            <p className="text-[11.5px] text-[var(--text-muted)]">{space.inUse}</p>
+          )}
         </>
       )}
     </li>

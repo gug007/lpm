@@ -18,6 +18,11 @@ pub(crate) const CODE_GONE: &str = "the code that was sent is gone. Run it again
 /// Beside each folder, touched whenever it is used.
 const USED: &str = "used";
 const KEEP_UNUSED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const ID_LEN: usize = 12;
+/// What a folder's name starts with while it's being made, and while it's being
+/// deleted.
+const FRESH: &str = "new-";
+const GOING: &str = "gone-";
 const NAME_MAX: usize = 64;
 const HAVES_MAX: usize = 512;
 
@@ -62,7 +67,7 @@ fn folder_name(name: &str) -> String {
 /// some tools name what they make after.
 pub(crate) fn locate(base: &Path, device: &str, repo: &str, name: &str) -> PathBuf {
     let key = hex::encode(Sha256::digest(format!("{device}\0{repo}")));
-    base.join(&key[..12]).join(folder_name(name))
+    base.join(&key[..ID_LEN]).join(folder_name(name))
 }
 
 fn touch(folder: &Path) {
@@ -71,19 +76,76 @@ fn touch(folder: &Path) {
     }
 }
 
+/// When a run last used `place`, one computer's folder for a repository.
+pub(crate) fn used(place: &Path) -> Option<SystemTime> {
+    crate::claude_dirs::modified(&place.join(USED))
+}
+
+/// The folder `id` names in `base`, one computer's for a repository, with the
+/// project's name.
+pub(crate) fn find(base: &Path, id: &str) -> Option<(PathBuf, String)> {
+    let place = base.join(id);
+    let is_id = id.len() == ID_LEN && id.chars().all(|c| c.is_ascii_hexdigit());
+    if !is_id || !std::fs::symlink_metadata(&place).ok()?.is_dir() {
+        return None;
+    }
+    let name = std::fs::read_dir(&place)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .find(|name| !name.starts_with(FRESH))?;
+    Some((place, name))
+}
+
+/// The id of each folder in `base`, with the project's name.
+pub(crate) fn all(base: &Path) -> Vec<(String, String)> {
+    std::fs::read_dir(base)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry.file_name().into_string().ok()?;
+            let (_, name) = find(base, &id)?;
+            Some((id, name))
+        })
+        .collect()
+}
+
+/// Delete `place`, and what an earlier delete that was cut short left behind.
+pub(crate) fn remove(base: &Path, place: &Path) -> Result<(), String> {
+    set_aside(base, place)?;
+    sweep(base)
+}
+
+/// Out of the way before it's deleted, so a run that starts meanwhile makes a
+/// folder of its own instead of landing in half of this one.
+fn set_aside(base: &Path, place: &Path) -> Result<(), String> {
+    let going = base.join(format!("{GOING}{}", uuid::Uuid::new_v4()));
+    std::fs::rename(place, going).map_err(|e| format!("{}: {e}", place.display()))
+}
+
+fn sweep(base: &Path) -> Result<(), String> {
+    for entry in std::fs::read_dir(base).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(GOING) {
+            crate::config::remove_folder(&entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Remove the folders no run has used in [`KEEP_UNUSED`].
 pub(crate) fn reap(base: &Path) {
     let now = SystemTime::now();
     for entry in std::fs::read_dir(base).into_iter().flatten().flatten() {
-        let used = std::fs::metadata(entry.path().join(USED)).and_then(|m| m.modified());
-        let stale = used
-            .ok()
+        let stale = used(&entry.path())
             .and_then(|at| now.duration_since(at).ok())
             .is_some_and(|age| age > KEEP_UNUSED);
         if stale {
-            let _ = std::fs::remove_dir_all(entry.path());
+            let _ = set_aside(base, &entry.path());
         }
     }
+    let _ = sweep(base);
 }
 
 /// Make `folder` a repository if it isn't one yet, starting from `like`, a
@@ -99,7 +161,7 @@ pub(crate) fn prepare(
     if !folder.join(".git").is_dir() {
         let parent = folder.parent().ok_or("that folder has no place to go")?;
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        let fresh = parent.join(format!("new-{}", uuid::Uuid::new_v4()));
+        let fresh = parent.join(format!("{FRESH}{}", uuid::Uuid::new_v4()));
         let made = make(&fresh, origin, like()).and_then(|_| {
             let _ = std::fs::remove_dir_all(folder);
             std::fs::rename(&fresh, folder).map_err(|e| e.to_string())

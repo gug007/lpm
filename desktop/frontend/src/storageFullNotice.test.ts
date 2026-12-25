@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
+const openMainView = vi.hoisted(() => vi.fn());
 vi.mock("./notifications/toast", () => ({ toast }));
+vi.mock("./openMainView", () => ({ openMainView }));
 
 const FULL = 'No space left on device (os error 28) at path "/Users/alice/.lpm/.tmps1Msgr"';
 
@@ -28,6 +30,8 @@ describe("the full disk notice", () => {
 
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error.mock.calls[0][0]).toBe("Not enough disk space");
+    toast.error.mock.calls[0][1].action.onClick();
+    expect(openMainView).toHaveBeenCalledWith("disk");
   });
 
   it("says nothing about other failures", () => {
