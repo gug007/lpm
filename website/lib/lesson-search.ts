@@ -237,6 +237,10 @@ const LESSON_SEARCH: Record<YouTubeLessonId, LessonSearch> = {
     description:
       "One message to Claude Code starts six jobs, each in its own copy of your project. Follow every agent on one screen, compare results, and go on by phone.",
   },
+  "lpm-run-heavy-work-on": {
+    description:
+      "Connect your other Mac or a Linux server in lpm, and Claude Code and Codex finish tests and builds sooner. See the time saved and what runs where.",
+  },
 };
 
 export function lessonSearch(id: YouTubeLessonId): Required<LessonSearch> {

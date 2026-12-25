@@ -239,6 +239,10 @@ const LESSON_CAPTION: Record<
     heading: "One message, six agents, and the rest of lpm",
     blurb: "The full tutorial: start your services, start six Claude Code jobs from one message, compare the designs, review and ship, and carry on from your phone.",
   },
+  "lpm-run-heavy-work-on": {
+    heading: "Make Claude Code and Codex faster with your other computers",
+    blurb: "A short video: connect another computer, see the time it saved today, follow or stop a command on it, and choose which computers help.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

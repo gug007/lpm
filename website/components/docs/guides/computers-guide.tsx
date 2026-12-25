@@ -71,6 +71,17 @@ export function ComputersGuide() {
         <GuideLesson lesson="claude-code-codex-remote-server" />
       </div>
 
+      <DocsHeading id="heavy-work">Share heavy work</DocsHeading>
+      <p className={`mb-4 ${P}`}>
+        Claude Code and Codex can run a project&rsquo;s slow tests and builds
+        on your other computers too. In Settings, under Connections, turn on
+        Agents work on both Macs (or both computers, when one isn&rsquo;t a
+        Mac). A computers button then shows at the bottom of the project: its
+        menu says what runs where, what waits, what&rsquo;s done and how much
+        time you saved, and lets you choose which computers help.
+      </p>
+      <GuideLesson lesson="lpm-run-heavy-work-on" />
+
       <DocsHeading id="continue">Continue on another computer</DocsHeading>
       <p className={`mb-4 ${P}`}>
         A Claude Code, Codex or OpenCode conversation can move to a paired

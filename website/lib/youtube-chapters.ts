@@ -549,4 +549,14 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [443, "Try it yourself"],
     ],
   },
+  "lpm-run-heavy-work-on": {
+    seconds: 124,
+    chapters: [
+      [0, "Connect your other computers"],
+      [18, "See the time you saved"],
+      [42, "Follow or stop a command"],
+      [66, "See what waits and what's done"],
+      [89, "Choose who helps"],
+    ],
+  },
 };

@@ -8308,5 +8308,155 @@
    455.3,
    "If you'd like a closer look at any part, ask in the comments."
   ]
+ ],
+ "lpm-run-heavy-work-on": [
+  [
+   0.5,
+   "Claude Code and Codex spend a lot of their time waiting for your tests and builds."
+  ],
+  [
+   6.1,
+   "Connect your other computers to share that work, and your agents finish sooner."
+  ],
+  [
+   10.6,
+   "To set it up, open Settings, and go down to Connections."
+  ],
+  [
+   15,
+   "Add your other Mac, and turn on Agents work on both Macs."
+  ],
+  [
+   19,
+   "Then, back in your project,"
+  ],
+  [
+   21.2,
+   "click 2 computers to see what runs where."
+  ],
+  [
+   24.4,
+   "At the top is the time you saved today:"
+  ],
+  [
+   27.2,
+   "2 hours 20 minutes."
+  ],
+  [
+   29.1,
+   "You get that back when your computers work at the same time."
+  ],
+  [
+   32.3,
+   "Here, this Mac worked for 3 hours 40,"
+  ],
+  [
+   35.5,
+   "and the Mac Studio for 2 hours 50."
+  ],
+  [
+   38.4,
+   "That's six and a half hours of work, done in 4 hours 10."
+  ],
+  [
+   42.5,
+   "Next come your computers."
+  ],
+  [
+   44.6,
+   "Each one shows the command it's running, and for how long. They take one at a time."
+  ],
+  [
+   50.5,
+   "Want to know how it's going? Click the command."
+  ],
+  [
+   54,
+   "What it prints opens beside the menu, and you can follow it live."
+  ],
+  [
+   57.9,
+   "If you don't need a command any more,"
+  ],
+  [
+   60.6,
+   "click the square to stop it."
+  ],
+  [
+   62.4,
+   "Your agent is told not to run it again, unless you ask."
+  ],
+  [
+   66.7,
+   "When every computer is busy,"
+  ],
+  [
+   69,
+   "new commands wait here."
+  ],
+  [
+   70.8,
+   "As soon as one is free, it takes the next."
+  ],
+  [
+   73.8,
+   "Below that is everything that finished today."
+  ],
+  [
+   77.6,
+   "A green check means it passed,"
+  ],
+  [
+   79.7,
+   "and a red cross means it failed."
+  ],
+  [
+   82.2,
+   "Click a recent one to read what it printed."
+  ],
+  [
+   85.4,
+   "Here, one checkout test failed, and you can see why."
+  ],
+  [
+   89.6,
+   "Want this Mac for yourself?"
+  ],
+  [
+   91.8,
+   "Switch it off, and it gets nothing new from this project."
+  ],
+  [
+   94.9,
+   "Switch it on again when you're done."
+  ],
+  [
+   96.8,
+   "Some computers can't be used right away."
+  ],
+  [
+   100,
+   "This one runs Linux, where your commands may not work."
+  ],
+  [
+   103.5,
+   "If they do, click Use anyway, and it joins in."
+  ],
+  [
+   107.5,
+   "Working unplugged?"
+  ],
+  [
+   109.3,
+   "Turn on Spare this Mac on battery, and the others go first."
+  ],
+  [
+   113.3,
+   "So put your other computers to work."
+  ],
+  [
+   116.3,
+   "Claude Code and Codex wait less, and so do you."
+  ]
  ]
 }
