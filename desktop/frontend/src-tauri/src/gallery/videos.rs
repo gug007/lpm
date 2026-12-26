@@ -68,7 +68,7 @@ fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
         model: "explaincast".into(),
         bytes: meta.len(),
         duration: extras.duration,
-        poster: extras.poster,
+        poster: extras.poster.or_else(|| crate::answervideo::still(dir)),
         captions: file_in(dir, &format!("{slug}.vtt")),
         chapters: extras.chapters,
         ..GalleryItem::default()
@@ -186,6 +186,21 @@ mod tests {
         assert_eq!(item.chapters.len(), 2);
         assert_eq!(item.bytes, 3);
         assert!(item.project.is_empty());
+    }
+
+    #[test]
+    fn a_video_without_a_thumbnail_shows_one_of_its_stills() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("answer");
+        std::fs::create_dir_all(dir.join("frames")).unwrap();
+        std::fs::write(dir.join("answer.mp4"), b"mp4").unwrap();
+        for still in ["00-start.jpg", "01-middle.jpg", "02-end.jpg"] {
+            std::fs::write(dir.join("frames").join(still), b"jpg").unwrap();
+        }
+        let poster = || scan(root.path(), &[])[0].poster.clone().unwrap();
+        assert!(poster().ends_with("01-middle.jpg"));
+        std::fs::write(dir.join("thumbnail.jpg"), b"jpg").unwrap();
+        assert!(poster().ends_with("thumbnail.jpg"));
     }
 
     #[test]

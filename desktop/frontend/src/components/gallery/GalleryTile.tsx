@@ -11,8 +11,6 @@ interface GalleryTileProps {
   item: GalleryItem;
   // The picture it shows: the image, or a video's thumbnail.
   thumb: string | null;
-  // A video with no thumbnail shows a frame of itself instead.
-  frame: string | null;
   ratio: number;
   // The project's name, on tiles that show every project's work.
   project: string | null;
@@ -26,7 +24,6 @@ interface GalleryTileProps {
 export const GalleryTile = memo(function GalleryTile({
   item,
   thumb,
-  frame,
   ratio,
   project,
   onOpen,
@@ -34,11 +31,11 @@ export const GalleryTile = memo(function GalleryTile({
   onMeasured,
 }: GalleryTileProps) {
   const label = itemLabel(item);
-  const measure = (w: number, h: number) => {
-    if (w > 0 && h > 0) onMeasured(item.path, w / h);
+  // Each new shape lays the whole grid out again, so one it already has is left be.
+  const onImg = (e: SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+    if (w > 0 && h > 0 && Math.abs(w / h - ratio) >= 0.01) onMeasured(item.path, w / h);
   };
-  const onImg = (e: SyntheticEvent<HTMLImageElement>) =>
-    measure(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
 
   return (
     <button
@@ -57,7 +54,7 @@ export const GalleryTile = memo(function GalleryTile({
         aspectRatio: String(ratio),
       }}
     >
-      {thumb ? (
+      {thumb && (
         <img
           src={thumb}
           alt=""
@@ -67,18 +64,6 @@ export const GalleryTile = memo(function GalleryTile({
           onLoad={onImg}
           className="h-full w-full object-cover transition-transform duration-200 group-hover/tile:scale-[1.03]"
         />
-      ) : (
-        frame && (
-          <video
-            src={`${frame}#t=0.5`}
-            preload="metadata"
-            muted
-            playsInline
-            tabIndex={-1}
-            onLoadedMetadata={(e) => measure(e.currentTarget.videoWidth, e.currentTarget.videoHeight)}
-            className="pointer-events-none h-full w-full object-cover"
-          />
-        )
       )}
       <span className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-[var(--border)]" />
       {project && <span className={`${BADGE} left-1.5 top-1.5 max-w-[calc(100%-12px)] truncate`}>{project}</span>}
