@@ -143,7 +143,10 @@ pub fn members(
         .map(|id| {
             let ident = ident_of(id);
             let reading = limits.get(&format!("claude:{id}"));
-            let block = file.blocked.get(id);
+            let block = file
+                .blocked
+                .get(id)
+                .filter(|b| b.holds_for(ident.identity.as_deref()));
             Member {
                 id: id.clone(),
                 signed_in: ident.signed_in,

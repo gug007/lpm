@@ -234,6 +234,7 @@ fn model_name(limit: &str) -> Option<String> {
 /// sessions off it until it resets, a hold pauses switching.
 pub(crate) fn record(account: &str, stop: &Stop) {
     let account = account.to_string();
+    let identity = crate::agent_limits_login::identity_of(&account);
     let result = store::update(|f| match stop {
         Stop::Limit { window, until } if *until > 0 => {
             f.blocked.insert(
@@ -242,6 +243,7 @@ pub(crate) fn record(account: &str, stop: &Stop) {
                     kind: "limit".into(),
                     until: *until,
                     window: Some(*window),
+                    identity,
                 },
             );
         }
@@ -253,6 +255,7 @@ pub(crate) fn record(account: &str, stop: &Stop) {
                     kind: "hold".into(),
                     until: 0,
                     window: None,
+                    identity: None,
                 },
             );
             f.held = Some(account.clone());
