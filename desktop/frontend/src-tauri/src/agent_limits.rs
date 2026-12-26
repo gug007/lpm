@@ -11,6 +11,7 @@
 // suppressing no-op re-emits like status.rs's should_replace. Claude readings
 // are also traded with connected computers (agent_limits_share.rs), since an
 // account's limits move wherever it is used.
+use crate::claude_pool_store::Block;
 use crate::rt::AppHandle;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
@@ -188,6 +189,7 @@ pub struct AgentLimitsStore {
     entries: RwLock<HashMap<String, ProviderLimits>>,
     // Claude session id -> its previous report.
     sessions: Mutex<HashMap<String, SessionMark>>,
+    session_logins: crate::agent_limits_login::SessionLogins,
 }
 
 impl AgentLimitsStore {
@@ -501,6 +503,34 @@ fn claude_session_advanced(store: &AgentLimitsStore, payload: &Value, now: i64) 
     }
 }
 
+/// The reading a statusline payload brings `account_id`, signed in as `login`,
+/// and whether it is fresh. None when it says nothing, or only repeats what the
+/// session read before the profile signed in as `login`. `stop` is the limit
+/// saved for the account.
+fn claude_report(
+    store: &AgentLimitsStore,
+    account_id: &str,
+    payload: &Value,
+    login: Option<&str>,
+    stop: impl FnOnce() -> Option<Block>,
+    now: i64,
+) -> Option<(ProviderLimits, bool)> {
+    let fresh = claude_session_advanced(store, payload, now);
+    let hit_by = || {
+        let (five_hour, weekly) = parse_claude_rate_limits(payload)?;
+        crate::agent_limits_login::hit_by(&stop()?, &[five_hour, weekly])
+    };
+    let session = payload.get("session_id").and_then(Value::as_str);
+    if session.is_some_and(|id| {
+        store
+            .session_logins
+            .repeats_another(id, fresh, login, hit_by, now)
+    }) {
+        return None;
+    }
+    claude_reading(account_id, payload, now_millis(), fresh).map(|limits| (limits, fresh))
+}
+
 fn claude_store_key(account_id: &str) -> String {
     format!("claude:{account_id}")
 }
@@ -526,8 +556,11 @@ pub fn ingest_from_socket(
     };
     crate::claude_live_model::note_statusline(app, &payload);
     let now = now_secs();
-    let fresh = claude_session_advanced(store, &payload, now);
-    if let Some(limits) = claude_reading(account_id, &payload, now_millis(), fresh) {
+    let login = crate::agent_limits_login::identity_of(account_id);
+    let stop = || crate::claude_pool_store::load().blocked.remove(account_id);
+    if let Some((limits, fresh)) =
+        claude_report(store, account_id, &payload, login.as_deref(), stop, now)
+    {
         record_claude(app, store, account_id, limits, now, fresh);
     }
     "OK".into()
@@ -571,6 +604,7 @@ pub(crate) fn record_claude(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::claude_pool_pick::Win;
 
     #[test]
     fn claude_readings_round_trip_and_drop_reset_windows() {
@@ -930,6 +964,66 @@ mod tests {
         assert!(claude_session_advanced(&s, &after, 1));
         assert!(!claude_session_advanced(&s, &after, 2));
         assert!(!claude_session_advanced(&s, &no_cost, 3));
+    }
+
+    #[test]
+    fn an_idle_tab_does_not_bring_back_the_limit_of_the_login_before() {
+        let s = AgentLimitsStore::new();
+        let report = |login: &str, api_ms: i64, weekly: f64, now: i64| {
+            let payload = serde_json::json!({
+                "session_id": "stopped",
+                "cost": {"total_api_duration_ms": api_ms},
+                "rate_limits": {"seven_day": {"used_percentage": weekly, "resets_at": 9_000}}
+            });
+            if let Some((mut limits, fresh)) =
+                claude_report(&s, "work", &payload, Some(login), || None, now)
+            {
+                limits.identity = Some(login.into());
+                s.set("claude:work", limits, now, fresh);
+            }
+        };
+        let stored = || {
+            let reading = s.snapshot()["claude:work"].clone();
+            (
+                reading.identity.unwrap(),
+                reading.weekly.unwrap().used_percent,
+            )
+        };
+        report("old", 10, 97.0, 0);
+        report("old", 10, 100.0, 30);
+        report("new", 10, 100.0, 60);
+        report("new", 10, 100.0, 90);
+        assert_eq!(stored(), ("old".into(), 100.0), "still the old login's");
+        report("new", 20, 5.0, 120);
+        assert_eq!(stored(), ("new".into(), 5.0), "a reply on the new login");
+    }
+
+    #[test]
+    fn after_a_relaunch_the_saved_stop_says_whose_limit_an_idle_tab_shows() {
+        let payload = |session: &str, weekly: f64, resets_at: i64| {
+            serde_json::json!({
+                "session_id": session,
+                "cost": {"total_api_duration_ms": 10},
+                "rate_limits": {"seven_day": {"used_percentage": weekly, "resets_at": resets_at}}
+            })
+        };
+        let stop = || {
+            Some(Block {
+                kind: "limit".into(),
+                until: 9_000,
+                window: Some(Win::Weekly),
+                identity: Some("old".into()),
+            })
+        };
+        let s = AgentLimitsStore::new();
+        let files = |p: Value, login: &str, now: i64| {
+            claude_report(&s, "work", &p, Some(login), stop, now).is_some()
+        };
+        assert!(!files(payload("stopped", 100.0, 9_000), "new", 0));
+        assert!(!files(payload("stopped", 100.0, 9_000), "new", 30));
+        assert!(files(payload("stopped", 100.0, 9_000), "old", 60));
+        assert!(files(payload("room", 5.0, 9_000), "new", 60));
+        assert!(files(payload("its own limit", 100.0, 9_500), "new", 60));
     }
 
     #[test]

@@ -108,3 +108,57 @@ fn signed_out_profiles_are_nobodys_duplicate() {
     let order = ["default".to_string(), "second".to_string()];
     assert!(same_login_as(&order, |_| None).is_empty());
 }
+
+#[test]
+fn a_session_repeats_the_login_it_last_heard_from() {
+    let s = SessionLogins::default();
+    let (old, new) = (Some("a:o"), Some("b:o"));
+    assert!(!s.repeats_another("tab", true, old, || None, 0));
+    assert!(!s.repeats_another("tab", false, old, || None, 30));
+    assert!(s.repeats_another("tab", false, new, || None, 60));
+    assert!(
+        s.repeats_another("tab", false, new, || None, 90),
+        "however often it repeats"
+    );
+    assert!(
+        !s.repeats_another("tab", false, old, || None, 120),
+        "signed back in"
+    );
+    assert!(
+        !s.repeats_another("tab", true, new, || None, 150),
+        "a reply on the new login"
+    );
+    assert!(!s.repeats_another("tab", false, new, || None, 180));
+    assert!(
+        !s.repeats_another("other", false, new, || None, 180),
+        "its own first report"
+    );
+}
+
+#[test]
+fn a_session_with_an_unknown_login_is_taken_as_the_current_one() {
+    let s = SessionLogins::default();
+    assert!(!s.repeats_another("tab", false, None, || None, 0));
+    assert!(!s.repeats_another("tab", false, Some("a:o"), || None, 30));
+    assert!(
+        !s.repeats_another("tab", false, None, || None, 60),
+        "signed out for a moment"
+    );
+    assert!(s.repeats_another("tab", false, Some("b:o"), || None, 90));
+}
+
+#[test]
+fn a_tab_quiet_for_most_of_a_week_is_still_remembered() {
+    let s = SessionLogins::default();
+    let day = 24 * 3600;
+    s.repeats_another("tab", true, Some("a:o"), || None, 0);
+    assert!(s.repeats_another("tab", false, Some("b:o"), || None, 6 * day));
+    s.repeats_another(
+        "other",
+        false,
+        Some("b:o"),
+        || None,
+        6 * day + SESSION_LOGIN_TTL_SECS,
+    );
+    assert_eq!(s.0.lock().unwrap().len(), 1, "then dropped");
+}
