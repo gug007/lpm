@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import cx.lpm.mobile.core.model.AgentVideo
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.AnswerVideoDepth
 import cx.lpm.mobile.core.model.VideoQuality
@@ -18,6 +19,9 @@ import cx.lpm.mobile.core.model.VideoQuality
 internal class ConversationVideos {
     /** By the answer's entry; null where none can be made. */
     var made by mutableStateOf<Map<String, AnswerVideo>?>(null)
+
+    /** The videos the agent itself makes, by id. */
+    var agent by mutableStateOf<Map<String, AgentVideo>>(emptyMap())
 
     /** Why none can be made, where the Mac says. */
     var off by mutableStateOf<String?>(null)

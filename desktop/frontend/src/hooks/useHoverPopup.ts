@@ -11,6 +11,9 @@ export interface HoverPopup {
   // only notes whether the pointer is over the trigger or the panel. Letting
   // go closes it a beat later unless the pointer is over one of them.
   hold: (on: boolean) => void;
+  // Ignores hover until the pointer is seen off the trigger again, for when the
+  // trigger itself has moved and may now sit under a resting pointer.
+  disarm: () => void;
   trigger: { onPointerEnter: () => void; onPointerLeave: () => void };
   panel: { onPointerEnter: () => void; onPointerLeave: () => void };
 }
@@ -48,16 +51,24 @@ export function useHoverPopup(
     [clear, setOpen],
   );
   useEffect(() => clear, [clear]);
-  useEffect(() => {
-    if (!waitOff) return;
-    const onMove = (e: PointerEvent) => {
-      if (waitOff.current?.contains(e.target as Node)) return;
+  const onMove = useCallback(
+    (e: PointerEvent) => {
+      if (waitOff?.current?.contains(e.target as Node)) return;
       armed.current = true;
       document.removeEventListener("pointermove", onMove);
-    };
+    },
+    [waitOff],
+  );
+  const disarm = useCallback(() => {
+    if (!waitOff) return;
+    armed.current = false;
+    document.addEventListener("pointermove", onMove);
+  }, [waitOff, onMove]);
+  useEffect(() => {
+    if (!waitOff) return;
     document.addEventListener("pointermove", onMove);
     return () => document.removeEventListener("pointermove", onMove);
-  }, [waitOff]);
+  }, [waitOff, onMove]);
   const show = useCallback(() => {
     clear();
     armed.current = true;
@@ -92,6 +103,7 @@ export function useHoverPopup(
       show,
       hide,
       hold,
+      disarm,
       trigger: {
         onPointerEnter: enter(() => {
           if (!armed.current) return;
@@ -102,5 +114,5 @@ export function useHoverPopup(
       },
       panel: { onPointerEnter: enter(clear), onPointerLeave: leave },
     };
-  }, [open, show, hide, hold, clear, later, openDelay]);
+  }, [open, show, hide, hold, disarm, clear, later, openDelay]);
 }

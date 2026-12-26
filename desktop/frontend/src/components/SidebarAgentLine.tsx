@@ -5,12 +5,16 @@ import { pauseTooltip } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";
 import { agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
+import { endsWithVideo } from "../sidebarVideo";
+import { useTabVideos } from "../store/makingVideos";
 import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { MARK_SLOT } from "./AgentStateIcon";
 import { SidebarAgentEnd } from "./SidebarAgentEnd";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingLead } from "./SidebarReadingLead";
+import { SidebarVideoMark } from "./SidebarVideoMark";
+import { SidebarVideoTag } from "./SidebarVideoTag";
 import { END_BUTTON_CLASS, stopPointer } from "./sidebarRowClass";
 import type { EdgeAgents } from "../sidebarAgentEdges";
 
@@ -22,10 +26,11 @@ import type { EdgeAgents } from "../sidebarAgentEdges";
 // The wash sits between the hover it has to outrank and the `--bg-active` the
 // selected project row above it wears, since the two rows touch: at that value
 // the pair would read as one block instead of a project and a task inside it.
+// It follows the whole line, whose buttons sit over this one.
 const ACTIVE_CLASS =
-  "bg-[var(--text-primary)]/8 text-[var(--text-primary)] hover:bg-[var(--text-primary)]/14 data-[linked]:bg-[var(--text-primary)]/14";
+  "bg-[var(--text-primary)]/8 text-[var(--text-primary)] group-hover/agent:bg-[var(--text-primary)]/14 data-[linked]:bg-[var(--text-primary)]/14";
 const RESTING_CLASS =
-  "text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] data-[linked]:bg-[var(--bg-hover)] data-[linked]:text-[var(--text-primary)]";
+  "text-[var(--text-muted)] group-hover/agent:bg-[var(--bg-hover)] group-hover/agent:text-[var(--text-primary)] data-[linked]:bg-[var(--bg-hover)] data-[linked]:text-[var(--text-primary)]";
 
 // While its settings are open, the row stays as it looks under the pointer.
 const OPEN_CLASS = "bg-[var(--bg-hover)] text-[var(--text-primary)]";
@@ -87,6 +92,9 @@ export function SidebarAgentLine({
   // and a clock would be, is what says why.
   const quiet = agent.quiet && PINNED_QUIET[agent.quiet];
   const reading = useIsReading(agent.terminalId);
+  // The videos made from this tab: their mark takes the empty slot before the
+  // name.
+  const videos = useTabVideos(agent.terminalId);
   const hasEnd = showsArchive || reading;
   const givesWay = hasEnd ? GIVES_WAY : undefined;
   const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
@@ -142,7 +150,10 @@ export function SidebarAgentLine({
             +{agent.shared.length}
           </span>
         )}
-        {quiet && !agent.pause ? (
+        {videos.length > 0 && endsWithVideo(agent) ? (
+          // As wide as the buttons need, however short its time is.
+          <SidebarVideoTag videos={videos} className={`min-w-7 ${givesWay ?? ""}`} />
+        ) : quiet && !agent.pause ? (
           // As wide as a mark with no clock, so the buttons still clear the name.
           <span
             className={`flex min-w-7 shrink-0 items-center justify-end gap-1.5 text-[var(--text-muted)] ${givesWay ?? ""}`}
@@ -156,7 +167,15 @@ export function SidebarAgentLine({
           <SidebarAgentEnd agent={agent} className={givesWay} />
         )}
       </button>
-      {reading && agent.terminalId && <SidebarReadingLead terminalId={agent.terminalId} lead={lead} />}
+      {reading && agent.terminalId ? (
+        <SidebarReadingLead terminalId={agent.terminalId} lead={lead} />
+      ) : (
+        videos.length > 0 && (
+          <span className={`pointer-events-none absolute inset-y-0 left-0 flex items-center ${lead}`}>
+            <SidebarVideoMark videos={videos} onContextMenu={onContextMenu} />
+          </span>
+        )
+      )}
       {hasEnd && (
         <div className={END_CLASS}>
           {reading && <SidebarReadingControls />}

@@ -39,6 +39,7 @@ final class ConversationShownCache {
     private var firstNew: String?
     private var forks: [ConversationForkMark] = []
     private var unfolded: Set<String> = []
+    private var places: [AgentVideoPlace.Key] = []
     private var pace = ConversationPace()
     private var files: Set<String> = []
     private var mode = ConversationViewMode.standard
@@ -50,17 +51,22 @@ final class ConversationShownCache {
     /// `ConversationPace.wait`. The turns in `unfolded` don't fold.
     func shown(_ items: [ConversationItem], live: Bool, settled: Bool? = nil,
                firstNew: String?, forks: [ConversationForkMark] = [], unfolded: Set<String> = [],
-               as mode: ConversationViewMode = .standard,
+               videos: [AgentVideo] = [], as mode: ConversationViewMode = .standard,
                opened: Set<String> = [], shut: Set<String> = []) -> ConversationShown {
         pace.read(items, status: live, settled: settled)
         shown.live = pace.live
         let working = pace.working
+        // How far a video is moves none of the rows.
+        let places = videos.map(AgentVideoPlace.Key.init)
         // An unchanged list is the same array, which compares at once.
         let same = self.items.map { $0 == items } == true && working == self.working && firstNew == self.firstNew
-            && forks == self.forks && unfolded == self.unfolded
+            && forks == self.forks && unfolded == self.unfolded && places == self.places
         let folds = mode == .focus ? opened : mode == .detailed ? shut : []
         if same, mode == self.mode, folds == self.folds { return shown }
-        if !same { make(items, working: working, firstNew: firstNew, forks: forks, unfolded: unfolded) }
+        if !same {
+            make(items, working: working, firstNew: firstNew, forks: forks, unfolded: unfolded, videos: videos)
+            self.places = places
+        }
         self.mode = mode
         self.folds = folds
         shown.drawn = ConversationRow.drawn(shown.rows, as: mode, opened: opened, shut: shut)
@@ -76,9 +82,10 @@ final class ConversationShownCache {
     }
 
     private func make(_ items: [ConversationItem], working: Bool, firstNew: String?, forks: [ConversationForkMark],
-                      unfolded: Set<String>) {
-        let rows = ConversationRow.rows(working ? ConversationAsk.withoutQuestion(items) : items, live: working,
-                                        splitAt: firstNew, forks: forks, unfolded: unfolded)
+                      unfolded: Set<String>, videos: [AgentVideo]) {
+        let turns = ConversationRow.rows(working ? ConversationAsk.withoutQuestion(items) : items, live: working,
+                                         splitAt: firstNew, forks: forks, unfolded: unfolded)
+        let rows = videos.isEmpty ? turns : ConversationRow.with(videos, in: turns, items: items)
         let files = ConversationFileLinks.files(items)
         // The same links while no new file comes in, so the answers needn't be drawn again.
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }

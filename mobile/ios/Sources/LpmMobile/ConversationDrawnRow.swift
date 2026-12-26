@@ -76,7 +76,7 @@ extension ConversationRow {
         case .plan(let id, _): return id
         case .steps(let steps, _): return steps.first?.firstCall?.id
         case .work(let work): return work.rows.lazy.compactMap(\.entry).first
-        case .day, .gap, .turnEnd, .fork: return nil
+        case .day, .gap, .turnEnd, .fork, .videos: return nil
         }
     }
 }

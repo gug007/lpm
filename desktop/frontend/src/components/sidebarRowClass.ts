@@ -10,8 +10,7 @@ export const ROW_TWO_LINE_CLASS = `${ROW_SHARED_CLASS} items-start py-1`;
 // expanded folder. Overrides ROW_BASE_CLASS's `px-3` the same way `pr-*` does.
 // The folder tree's elbows land on the status dot this leaves room for.
 export const ROW_INDENT_CLASS = "pl-[27px]";
-// A line of its own under a project: one of its videos, or what its older agents
-// or videos fold into.
+// A line of its own under a project: what its older agents fold into.
 export const SIDEBAR_SUBROW_CLASS =
   "flex w-full select-none items-center gap-2 rounded-md py-1 pr-3 text-left text-[var(--text-muted)] outline-none transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--accent-cyan)]/60";
 // A copy's name at rest, on a row button marked `group/row`.

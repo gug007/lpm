@@ -93,6 +93,11 @@ sealed interface ConversationRow {
         override val id: String get() = "fork:" + mark.id
     }
 
+    /** The videos the agent makes for a prompt. */
+    data class Videos(val place: AgentVideoPlace) : ConversationRow {
+        override val id: String get() = "videos:" + place.prompt
+    }
+
     /** A stop that ended its turn, and where the turn had got to. */
     data class Stopped(val item: ConversationItem, val recap: ConversationStopRecap) :
         ConversationRow {
@@ -110,7 +115,7 @@ sealed interface ConversationRow {
         is Plan -> id == entry
         is Steps -> steps.any { step -> step.items.any { it.id == entry } }
         is Work -> work.rows.any { it.holds(entry) }
-        is Day, is Gap, is TurnEnd, is Fork -> false
+        is Day, is Gap, is TurnEnd, is Fork, is Videos -> false
     }
 
     companion object

@@ -3,6 +3,7 @@
 
 import type { GalleryChapter } from "../gallery/galleryModel";
 import type { TokenUsage } from "../types";
+import type { AgentVideo } from "./agentVideos";
 import type { AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 
@@ -187,6 +188,8 @@ export interface ConversationFrame {
   /** The videos made of its answers, sent like the pins, and why none can be made; neither from a host that makes none. */
   videos?: AnswerVideo[];
   videosOff?: string;
+  /** The videos its own agent makes, whole whenever one moves on. */
+  agentVideos?: AgentVideo[];
 }
 
 export interface ConversationPage {

@@ -16,6 +16,7 @@ use crate::agent_screen_mode::ShownMode;
 use crate::agent_session_titles::AgentProvider;
 use crate::answervideo::AnswerVideo;
 use crate::remote_answers::AgentSession;
+use crate::videomaking::chat::ChatVideo;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -42,6 +43,7 @@ pub(crate) struct Sent {
     mode: Option<ShownMode>,
     pins: Option<Vec<Pin>>,
     videos: Option<Vec<AnswerVideo>>,
+    agent_videos: Vec<ChatVideo>,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -78,6 +80,8 @@ pub(crate) struct Feed {
     mode: Option<ShownMode>,
     /// Why no video can be made of its answers, once looked up.
     videos_off: Option<Option<&'static str>>,
+    /// The videos its own agent makes.
+    agent_videos: Vec<ChatVideo>,
 }
 
 impl Feed {
@@ -103,6 +107,7 @@ impl Feed {
             held: None,
             mode: None,
             videos_off: None,
+            agent_videos: Vec::new(),
         }
     }
 
@@ -248,6 +253,11 @@ impl Feed {
         self.held = held;
     }
 
+    /// The videos its agent makes, as `videomaking` has them.
+    pub(crate) fn film(&mut self, videos: Vec<ChatVideo>) {
+        self.agent_videos = videos;
+    }
+
     pub(crate) fn mode(&self) -> Option<ShownMode> {
         self.mode
     }
@@ -295,7 +305,8 @@ impl Feed {
                 && sent.held == self.held
                 && sent.mode == self.mode
                 && sent.pins == pins
-                && sent.videos == videos)
+                && sent.videos == videos
+                && sent.agent_videos == self.agent_videos)
         {
             return None;
         }
@@ -310,6 +321,9 @@ impl Feed {
         if sent.videos != videos {
             frame["videos"] = json!(videos);
         }
+        if sent.agent_videos != self.agent_videos {
+            frame["agentVideos"] = json!(self.agent_videos);
+        }
         let now = Sent {
             session: sent.session.clone(),
             items: sent.items.clone(),
@@ -319,6 +333,7 @@ impl Feed {
             mode: self.mode,
             pins,
             videos,
+            agent_videos: self.agent_videos.clone(),
         };
         Some((frame, now))
     }
@@ -353,6 +368,7 @@ impl Feed {
             mode: self.mode,
             pins: self.pins(),
             videos,
+            agent_videos: self.agent_videos.clone(),
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(agent) = &self.agent {
@@ -375,12 +391,17 @@ impl Feed {
         self.say_aside(&mut frame, &usage);
         let repinned = self.sent.as_ref().is_none_or(|s| s.pins != now.pins);
         let refilmed = self.sent.as_ref().is_none_or(|s| s.videos != now.videos);
+        let agent_filmed = self
+            .sent
+            .as_ref()
+            .is_none_or(|s| s.agent_videos != now.agent_videos);
         match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
             // Agents end a turn on records that show nothing.
             Some(items)
                 if items.is_empty()
                     && !repinned
                     && !refilmed
+                    && !agent_filmed
                     && self.sent.as_ref().is_some_and(|s| {
                         (usage.is_none() || s.usage == usage)
                             && s.held == self.held
@@ -399,6 +420,9 @@ impl Feed {
                 if refilmed {
                     frame["videos"] = json!(now.videos);
                 }
+                if agent_filmed {
+                    frame["agentVideos"] = json!(now.agent_videos);
+                }
             }
             None => {
                 // A list sent again holds the newest entries, like the first one.
@@ -416,6 +440,9 @@ impl Feed {
                     frame["videos"] = json!(now.videos);
                 } else if let Some(reason) = self.videos_off.flatten() {
                     frame["videosOff"] = json!(reason);
+                }
+                if !now.agent_videos.is_empty() {
+                    frame["agentVideos"] = json!(now.agent_videos);
                 }
                 now.items = Arc::new(items);
             }

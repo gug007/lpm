@@ -24,6 +24,9 @@ struct ConversationVideosLayer: ViewModifier {
                 }
             }
             .onChange(of: list.videosOff, initial: true) { _, off in videos.off = off }
+            .onChange(of: list.agentVideos, initial: true) { _, made in
+                videos.agent = Dictionary(made.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+            }
             .sheet(item: $videos.asking) { answer in
                 AnswerVideoSheet(depth: depth, quality: model.videoQuality) { picked, quality in
                     depth = picked

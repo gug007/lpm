@@ -46,6 +46,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.VideoRequest
 import cx.lpm.mobile.feature.terminal.R
 import kotlin.math.roundToInt
 
@@ -74,7 +75,10 @@ internal fun ConversationPromptBubble(
     if (unread && (expanded || cut.closed != null)) {
         LaunchedEffect(expanded) { cut.read(!expanded) }
     }
-    val shown = cut?.whole ?: cut?.closed ?: text
+    val written = cut?.whole ?: cut?.closed ?: text
+    // One that asks for a video says so in a line of its own, not by the command that does.
+    val video = remember(written) { VideoRequest.read(written) }
+    val shown = video?.about ?: written
     var height by remember(shown) { mutableIntStateOf(0) }
     val colors = LpmTheme.colors
     val density = LocalDensity.current
@@ -98,7 +102,8 @@ internal fun ConversationPromptBubble(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (images > 0) Attached(images, attached)
-        if (text.isNotEmpty()) {
+        video?.let { VideoRequestLabel(it.quality) }
+        if (shown.isNotEmpty()) {
             val fold = if (folded) {
                 val max = with(density) { (linePx * FOLDED_LINES).toDp() }
                 Modifier.heightIn(max = max).clipToBounds().fadeOut()

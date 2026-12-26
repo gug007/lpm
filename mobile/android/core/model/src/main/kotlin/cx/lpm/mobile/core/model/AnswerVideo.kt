@@ -26,17 +26,17 @@ data class AnswerVideo(
     val depth: AnswerVideoDepth,
     val stage: Stage,
     /** Which of [STEPS] it's on. */
-    val step: Int = 0,
-    val now: Now? = null,
+    override val step: Int = 0,
+    override val now: Now? = null,
     val title: String? = null,
-    val error: String? = null,
+    override val error: String? = null,
     val media: ConversationMedia? = null,
     val chapters: List<Mark> = emptyList(),
     /** What it says. */
     val lines: List<Mark> = emptyList(),
     /** Null from a Mac that can't be asked for one. */
     val quality: VideoQuality? = null
-) {
+) : VideoInProgress {
     enum class Stage { Making, Ready, Failed }
 
     /**
@@ -50,28 +50,15 @@ data class AnswerVideo(
 
     val name: String get() = title ?: "A video of this answer"
 
-    /** How far the step it's on is, from 0 to 1. */
-    val stepShare: Float get() = now?.percent?.let { (it / 100).toFloat().coerceIn(0f, 1f) } ?: 0.5f
-
-    /** How far along it is, from 0 to 1. */
-    val progress: Float get() = (step + stepShare) / STEPS.size
-
-    val stepLabel: String get() = STEPS[step]
-
-    val doingLabel: String get() = now?.label ?: stepLabel
-
     /**
      * What's under the bars: "Recording the voice · 40%", then "62% · about 2 min left",
      * as the step's name would push the time left out of the strip.
      */
     fun progressLabel(at: Long): String {
-        val percent = now?.percent?.takeIf { it < 100 }?.let { "${it.roundToInt()}%" }
         val left = now?.endsAt?.let { leftLabel((it - at) / 1000.0) }
-        return listOfNotNull(doingLabel.takeIf { left == null }, percent, left).joinToString(" · ")
+        return listOfNotNull(doingLabel.takeIf { left == null }, percentLabel, left)
+            .joinToString(" · ")
     }
-
-    val failedLabel: String
-        get() = error ?: "It stopped while ${stepLabel.replaceFirstChar { it.lowercase() }}"
 
     /**
      * "1:08 · 3 chapters", or "1:08 · Low quality" when it isn't the normal one: a phone's
@@ -107,12 +94,7 @@ data class AnswerVideo(
         )
 
         fun parse(o: JsonObject): AnswerVideo? {
-            val stage = when (o.string("stage")) {
-                "making" -> Stage.Making
-                "ready" -> Stage.Ready
-                "failed" -> Stage.Failed
-                else -> return null
-            }
+            val stage = stage(o.string("stage")) ?: return null
             val media = o.obj("media")
             val video = AnswerVideo(
                 id = o.string("id") ?: return null,
@@ -134,7 +116,14 @@ data class AnswerVideo(
         /** The videos under `videos`; null in a frame without them. */
         fun list(o: JsonObject): List<AnswerVideo>? = o.objects("videos")?.mapNotNull(::parse)
 
-        private fun now(o: JsonObject): Now? = o.string("label")?.ifEmpty { null }?.let {
+        internal fun stage(id: String?): Stage? = when (id) {
+            "making" -> Stage.Making
+            "ready" -> Stage.Ready
+            "failed" -> Stage.Failed
+            else -> null
+        }
+
+        internal fun now(o: JsonObject): Now? = o.string("label")?.ifEmpty { null }?.let {
             Now(it, o.number("percent"), o.number("endsAt")?.toLong())
         }
 

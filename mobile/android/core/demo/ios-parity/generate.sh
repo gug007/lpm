@@ -15,6 +15,7 @@ trap 'rm -rf "$work"' EXIT
 cp "$ios"/Demo*.swift "$ios/WorkStatusModel.swift" "$ios/ActionInputDrafts.swift" "$ios/AgentCommand.swift" \
     "$ios/CommitChanges.swift" \
     "$ios/AgentDialog.swift" "$ios/McpForm.swift" "$ios/OrderedJSON.swift" "$ios/TellWhenTypes.swift" \
+    "$ios/VideoRequest.swift" "$ios/VideoQuality.swift" \
     "$ios/../Shared/AgentState.swift" \
     "$work/"
 # Demo Mode's dictation engine stands in for the microphone, not the Mac: no frame reaches it.

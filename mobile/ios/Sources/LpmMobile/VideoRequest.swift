@@ -17,4 +17,24 @@ enum VideoRequest {
         let asked = quality == .normal || named ? "" : " --quality \(quality.rawValue)"
         return "\(call) \(prompt.trimmingCharacters(in: .whitespacesAndNewlines))\(asked)"
     }
+
+    /// What a video is asked to be about, as it was typed, and how good, nil when the
+    /// prompt named no quality.
+    struct Read: Equatable {
+        let about: String
+        let quality: VideoQuality?
+    }
+
+    /// The request `build` made, or the person typed, read back into what it's about; nil
+    /// for a prompt that asks for no video.
+    static func read(_ prompt: String) -> Read? {
+        guard let call = prompt.range(of: "^\\s*[/$]\(skill)(\\s|$)", options: .regularExpression) else { return nil }
+        var about = String(prompt[call.upperBound...])
+        var quality: VideoQuality?
+        if let asked = about.range(of: "(^|\\s)--quality[ =](low|normal|high)(?=\\s|$)", options: .regularExpression) {
+            quality = VideoQuality.allCases.first { about[asked].hasSuffix($0.rawValue) }
+            about.removeSubrange(asked)
+        }
+        return Read(about: about.trimmingCharacters(in: .whitespacesAndNewlines), quality: quality)
+    }
 }

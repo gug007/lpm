@@ -21,6 +21,9 @@ struct ConversationPinnedPrompt: View {
                         Image(systemName: "arrow.up")
                             .imageScale(.small)
                             .foregroundStyle(.tertiary)
+                        if VideoRequest.read(prompt.text) != nil {
+                            Image(systemName: "video").imageScale(.small).foregroundStyle(AgentPause.tint)
+                        }
                         Text(Self.said(prompt.text))
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -83,8 +86,10 @@ struct ConversationPinnedPrompt: View {
         return max(minHeight, line.rounded(.up)) + 6
     }
 
-    /// A prompt's own words on one line, without the lines it quotes.
+    /// A prompt's own words on one line, without the lines it quotes or the command that
+    /// asks for a video.
     static func said(_ text: String) -> String {
+        if let video = VideoRequest.read(text) { return video.about.isEmpty ? "Video" : said(video.about) }
         let own = text.split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix(">") }
             .joined(separator: " ")

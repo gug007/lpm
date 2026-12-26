@@ -1,4 +1,5 @@
 import type { AgentKind, AgentStep, ReplyIntent, SeedSession } from "../seed/types";
+import { filmDemoRequest } from "../commands/agentVideos";
 import { forgetSession, recordPrompt, recordStep } from "./transcript";
 import { answerAsk, putAsk, type AgentAsk, type Asking } from "./ask";
 import { CLEAR, clip } from "../ansi";
@@ -194,6 +195,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     fresh = false;
     const startedAt = Date.now();
     recordPrompt(sessionId, text, startedAt, demoTurn(launch.kind, model, effort));
+    filmDemoRequest(launch.project, sessionId, text);
     turn = {
       id: ++turns,
       steps: [...steps],

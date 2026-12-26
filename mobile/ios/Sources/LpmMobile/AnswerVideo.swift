@@ -21,7 +21,7 @@ enum AnswerVideoDepth: String, CaseIterable, Identifiable {
 
 /// A video explaining one answer, which the Mac makes in the background and keeps with
 /// the session (the desktop's conversation/answerVideo.ts).
-struct AnswerVideo: Equatable, Identifiable {
+struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
     enum Stage: String { case making, ready, failed }
 
     /// A chapter's title, or words said, and the second it starts at.
@@ -91,31 +91,16 @@ struct AnswerVideo: Equatable, Identifiable {
 
     var name: String { title ?? "A video of this answer" }
 
-    /// How far the step it's on is, from 0 to 1.
-    var stepShare: Double { now?.percent.map { min(max($0 / 100, 0), 1) } ?? 0.5 }
-
-    /// How far along it is, from 0 to 1.
-    var progress: Double { (Double(step) + stepShare) / Double(Self.steps.count) }
-
-    var stepLabel: String { Self.steps[step] }
-
-    var doingLabel: String { now?.label ?? stepLabel }
-
     /// What's under the bars: "Recording the voice · 40%", then "62% · about 2 min left",
     /// as the step's name would push the time left out of the strip.
     func progressLabel(at date: Date) -> String {
-        let percent = now?.percent.flatMap { $0 < 100 ? "\(Int($0.rounded()))%" : nil }
         let left = now?.endsAt.map { Self.leftLabel($0.timeIntervalSince(date)) }
-        return [left == nil ? doingLabel : nil, percent, left].compactMap { $0 }.joined(separator: " · ")
+        return [left == nil ? doingLabel : nil, percentLabel, left].compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func leftLabel(_ seconds: TimeInterval) -> String {
         if seconds <= 0 { return "almost done" }
         return seconds < 60 ? "under a minute left" : "about \(Int((seconds / 60).rounded())) min left"
-    }
-
-    var failedLabel: String {
-        error ?? "It stopped while \(stepLabel.prefix(1).lowercased())\(stepLabel.dropFirst())"
     }
 
     /// "1:08 · 3 chapters", or "1:08 · Low quality" when it isn't the normal one: a phone's

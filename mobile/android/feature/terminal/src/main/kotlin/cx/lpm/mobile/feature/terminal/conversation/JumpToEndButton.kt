@@ -34,12 +34,14 @@ import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
 import cx.lpm.mobile.core.designsystem.component.glass
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.agentPausedTint
 import cx.lpm.mobile.feature.terminal.R
 
 /**
  * Back to the end of a list the reader scrolled up from, with how many entries came in
  * since they left it and the [newest] of them in a few words, or what became of a prompt
- * [sent] from up there.
+ * [sent] from up there. A video that got [ready] meanwhile comes before the count, and the
+ * button goes to it.
  */
 @Composable
 internal fun JumpToEndButton(
@@ -47,13 +49,17 @@ internal fun JumpToEndButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     newest: String? = null,
-    sent: SentNote? = null
+    sent: SentNote? = null,
+    ready: (() -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     val target = remember { TouchTarget() }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val label = stringResource(R.string.conversation_jump)
+    val toVideo = ready.takeIf { sent == null }
+    val label = stringResource(
+        if (toVideo == null) R.string.conversation_jump else R.string.conversation_video_ready
+    )
     val new = if (count > 0) {
         pluralStringResource(R.plurals.conversation_new_count, count, count)
     } else {
@@ -79,27 +85,50 @@ internal fun JumpToEndButton(
                 interaction,
                 enabled = true,
                 role = Role.Button,
-                onClick = onClick
+                onClick = toVideo ?: onClick
             )
             .clearAndSetSemantics {
                 contentDescription = label
-                stateDescription =
-                    sentWords ?: listOfNotNull(new.ifEmpty { null }, note).joinToString(": ")
+                if (toVideo == null) {
+                    stateDescription =
+                        sentWords ?: listOfNotNull(new.ifEmpty { null }, note).joinToString(": ")
+                }
             }
             .glass(CircleShape, colors, pressed = pressed)
             .border(1.dp, colors.label.copy(alpha = 0.08f), CircleShape)
             .defaultMinSize(minWidth = 36.dp, minHeight = 36.dp)
-            .padding(horizontal = if (count > 0 || sent != null) 13.dp else 0.dp),
+            .padding(
+                horizontal = if (count > 0 || sent != null ||
+                    toVideo != null
+                ) {
+                    13.dp
+                } else {
+                    0.dp
+                }
+            ),
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            painter = painterResource(DesignR.drawable.ic_arrow_downward),
+            painter = painterResource(
+                if (toVideo == null) {
+                    DesignR.drawable.ic_arrow_downward
+                } else {
+                    DesignR.drawable.ic_play_arrow_fill
+                }
+            ),
             contentDescription = null,
-            tint = colors.label,
+            tint = if (toVideo == null) colors.label else agentPausedTint,
             modifier = Modifier.size(16.dp)
         )
-        if (sentWords != null) {
+        if (toVideo != null) {
+            Text(
+                text = label,
+                style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.label,
+                maxLines = 1
+            )
+        } else if (sentWords != null) {
             val failed = sent == SentNote.Failed
             Icon(
                 painter = painterResource(

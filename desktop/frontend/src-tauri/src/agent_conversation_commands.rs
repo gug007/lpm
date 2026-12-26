@@ -4,6 +4,7 @@
 use crate::agent_conversation_feed::{detail, image, page, Feed, DEFAULT_LIMIT};
 use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::remote_answers::AgentSession;
+use crate::rt::AppHandle;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -47,6 +48,7 @@ fn feed_for(watch: &str, project: &str, agent: Option<String>) -> Arc<Mutex<Feed
 /// subagent off, it's that subagent's own conversation.
 #[tauri::command(async)]
 pub fn agent_conversation_poll(
+    app: AppHandle,
     watch: String,
     project_name: String,
     provider: String,
@@ -57,9 +59,13 @@ pub fn agent_conversation_poll(
     if let Some(from) = forked_from.filter(|_| provider == "claude") {
         crate::agent_conversation_fork::forked(&session_id, &from);
     }
+    let session = session(provider, session_id);
+    let own = session.as_ref().filter(|_| agent.is_none());
+    let videos = own.map(|session| crate::videomaking::chat::of(&app, session));
     let feed = feed_for(&watch, &project_name, agent);
     let mut feed = feed.lock().unwrap();
-    feed.read(session(provider, session_id));
+    feed.film(videos.unwrap_or_default());
+    feed.read(session);
     let (frame, sent) = feed.frame()?;
     feed.sent(sent);
     Some(frame)

@@ -296,7 +296,12 @@ data class ConversationUpdate(
     /** The videos made of its answers, said as [pins] is. */
     val videos: List<AnswerVideo>? = null,
     /** Why none can be made, on a whole list from a Mac that can't make any. */
-    val videosOff: String? = null
+    val videosOff: String? = null,
+    /**
+     * The videos the agent itself makes: on a whole list when there are any, and whenever
+     * they change.
+     */
+    val agentVideos: List<AgentVideo>? = null
 ) {
     /** Its conversation's key in the store, as [conversationKey]. */
     val key: String get() = conversationKey(id, agent)
@@ -318,7 +323,8 @@ data class ConversationUpdate(
             mode = o.obj("mode")?.let(ConversationMode::parse),
             pins = ConversationPin.list(o),
             videos = AnswerVideo.list(o),
-            videosOff = o.string("videosOff")
+            videosOff = o.string("videosOff"),
+            agentVideos = AgentVideo.list(o)
         )
     }
 }

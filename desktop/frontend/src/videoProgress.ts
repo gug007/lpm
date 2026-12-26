@@ -42,10 +42,12 @@ export const videoShare = (video: VideoInProgress): number =>
 
 export const doingLabel = (video: VideoInProgress): string => video.now?.label ?? stepLabel(video);
 
-const shownPercent = ({ now }: VideoInProgress): string | null =>
+/** How far its step is, while that says something. */
+export const shownPercent = ({ now }: VideoInProgress): string | null =>
   now?.percent !== undefined && now.percent < 100 ? `${Math.round(now.percent)}%` : null;
 
-function leftLabel(endsAt: number, now: number, brief: boolean): string {
+/** "about 5 min left", or "5 min left" for a narrow place. */
+export function leftLabel(endsAt: number, now: number, brief: boolean): string {
   const left = endsAt - now;
   if (left <= 0) return "almost done";
   if (left < MINUTE) return brief ? "under 1 min left" : "under a minute left";

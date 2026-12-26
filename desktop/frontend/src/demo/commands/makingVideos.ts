@@ -1,4 +1,5 @@
-import { ANSWER_VIDEO_STEPS, type AnswerVideo } from "../../conversation/answerVideo";
+import { ANSWER_VIDEO_STEPS } from "../../conversation/answerVideo";
+import type { ReplyMedia } from "../../conversation/types";
 import type { MakingVideo } from "../../makingVideos";
 import type { VideoNow } from "../../videoProgress";
 import { emitEvent } from "../ipc";
@@ -20,7 +21,13 @@ export function demoNow(step: number, share: number, endsAt: number): VideoNow |
   return { label, percent: Math.round(share * 100), ...(step === ANSWER_VIDEO_STEPS.length - 1 ? { endsAt } : {}) };
 }
 
-export function listDemoVideo(video: AnswerVideo, project: string, terminalId?: string): void {
+type DemoVideo = Pick<MakingVideo, "id" | "stage" | "step" | "startedAt" | "now" | "still"> & {
+  title?: string;
+  media?: ReplyMedia;
+  answer?: boolean;
+};
+
+export function listDemoVideo(video: DemoVideo, project: string, terminalId?: string): void {
   const ready = video.stage === "ready";
   listed.set(video.id, {
     id: video.id,
@@ -30,8 +37,9 @@ export function listDemoVideo(video: AnswerVideo, project: string, terminalId?: 
     step: video.step,
     startedAt: video.startedAt,
     now: video.now,
+    still: video.still,
     terminalId,
-    answer: true,
+    answer: video.answer ?? true,
     ...(ready ? { endedAt: Date.now(), path: video.media?.path, duration: video.media?.duration } : {}),
   });
   emitEvent("videos-making-changed", null);

@@ -1,4 +1,5 @@
 import { promptPreview } from "../sendLater/preview";
+import { readVideoRequest } from "../videoRequest";
 import { teammateGist, teammateName } from "./teammates";
 import type { ConversationItem } from "./types";
 
@@ -20,7 +21,7 @@ const LABEL_CHARS = 40;
 
 // An entry in a few words: a prompt or answer's start, a step's line.
 export function entryLabel(item: ConversationItem): string {
-  if (item.kind === "prompt") return promptPreview(item.text, LABEL_CHARS);
+  if (item.kind === "prompt") return promptPreview(readVideoRequest(item.text)?.about || item.text, LABEL_CHARS);
   const text =
     item.kind === "tool"
       ? [item.verb, item.subject].filter(Boolean).join(" ")

@@ -121,9 +121,17 @@ pub(crate) fn video(folder: &Path) -> Option<PathBuf> {
 }
 
 pub(crate) fn title(folder: &Path) -> Option<String> {
-    let title = read_json(&folder.join("video.json"))?;
-    let title = title.get("title")?.as_str()?.trim();
-    (!title.is_empty()).then(|| title.to_string())
+    said(folder, "title")
+}
+
+pub(crate) fn quality(folder: &Path) -> Option<String> {
+    said(folder, "quality")
+}
+
+fn said(folder: &Path, field: &str) -> Option<String> {
+    let video = read_json(&folder.join("video.json"))?;
+    let said = video.get(field)?.as_str()?.trim();
+    (!said.is_empty()).then(|| said.to_string())
 }
 
 /// One line of what the video says, from `at` seconds in.

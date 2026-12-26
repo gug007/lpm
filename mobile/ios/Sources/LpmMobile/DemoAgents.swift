@@ -76,8 +76,8 @@ extension DemoServer {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         var buffer = agentBanner(agent, project: project, model: model, effort: effort)
         if !prompt.isEmpty {
-            let reply = mode == "plan" ? "I'll read the relevant files and write a plan for you to OK before I change anything."
-                : "On it — I'll read the relevant files first, then make the change."
+            let reply = Self.videoReply(prompt) ?? (mode == "plan" ? "I'll read the relevant files and write a plan for you to OK before I change anything."
+                : "On it — I'll read the relevant files first, then make the change.")
             buffer += "\(bold)>\(reset) \(prompt.replacingOccurrences(of: "\n", with: "\r\n  "))\r\n\r\n"
                 + "\(textDot) \(reply)\r\n\r\n"
             demoConversationPrompt(id, prompt)

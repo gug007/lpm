@@ -1,10 +1,12 @@
 import SwiftUI
 
 /// A video an answer made: the still explaincast kept, a Play button and its
-/// length. A tap plays it full screen.
+/// length. A tap plays it full screen. Its file's name goes under it, but for one with a
+/// `title`, which whoever draws it says.
 struct ConversationMediaVideo: View {
     let project: String
     let media: ConversationMedia
+    var title: String?
     let onOpen: (String) -> Void
 
     var body: some View {
@@ -40,8 +42,8 @@ struct ConversationMediaVideo: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Play \(media.name)")
-            ConversationMediaCaption(text: media.name)
+            .accessibilityLabel("Play \(title ?? media.name)")
+            if title == nil { ConversationMediaCaption(text: media.name) }
         }
     }
 }

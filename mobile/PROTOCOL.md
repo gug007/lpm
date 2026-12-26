@@ -1452,7 +1452,7 @@ agent as written.
 | `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. For a `"prompt"` entry with `cut` it is one part, all the prompt says. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
-**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld, "mode"?: ConversationMode, "pins"?: [ConversationPin…], "videos"?: [AnswerVideo…], "videosOff"?: "…" }`,
+**`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld, "mode"?: ConversationMode, "pins"?: [ConversationPin…], "videos"?: [AnswerVideo…], "videosOff"?: "…", "agentVideos"?: [AgentVideo…] }`,
 or `{ …, "ok": false, "error": "…" }` when it can't be read. With `reset: true` the
 list is the conversation's newest entries, and `more` says whether earlier ones
 exist: it comes first, and again when the list isn't the same one further on (`/clear`
@@ -1520,6 +1520,30 @@ is, then opens it. Under the row a strip has the step ("Recording the voice · 4
 once there's an `endsAt` "62% · about 2 min left" alone, which fits) with Stop, then the still with Watch,
 or why it stopped with Try Again. The Mac's notification that one is ready, or stopped,
 opens its tab (`"target": "tellWhen"`).
+
+**AgentVideo**: `{ "id": "…", "title": "…", "stage": "making"|"ready"|"failed",
+"step": 0–3, "startedAt": N, "runAt": N, "now"?: { "label": "…", "percent"?: 0–100,
+"endsAt"?: N }, "quality"?: "low"|"normal"|"high", "still"?: "…", "error"?: "…",
+"media"?: … }` — a video the chat's own agent makes with explaincast, because it was asked
+for in the chat. `step`, `now`, `error` and `media` are as an AnswerVideo's; `now.label`
+ends in "again" when the video was finished before and is being made anew. `still` is a
+picture of it so far, read with `fileChunk`, and `runAt`, in epoch ms, when the making of
+it last began. A `reset: true` frame carries them when there are any, and so does the
+first frame after they change, `[]` once there are none; keep the last ones a frame
+carried until the next `reset: true`, and take one without them for none. An agent's own
+conversation (`agent`) never has them. They sit in the chat rather than under one reply:
+at the end of all that came of the last prompt sent by `runAt`, above the next one, as a
+player the size of a video in a reply. It shows `still`, a ring with the percent where Play
+will be, what it's doing with the time left (or how long since the prompt), and the four
+steps' bars, then the finished video. A `"ready"` one goes from there once a reply to that
+prompt has its file in `media`, a `"failed"` one once the person sends another prompt. Stop
+and Try Again are sent to the agent as a message, since it is the one making it. A reader
+further up when one gets ready finds "Video ready" on the button back to the end, which
+goes to it.
+
+A `"prompt"` entry that starts with `/explaincast` or `$explaincast` is drawn as what the
+video is about under "Video", or "Video · High quality" when it has `--quality high`, never
+as the command. Copy and Edit still take the prompt as it was sent.
 
 **ConversationHeld**: what holds Claude Code up now, which its transcript doesn't say, so
 the Mac reads it off the tab's screen (`agent_screen_held.rs`, the twin of the desktop's

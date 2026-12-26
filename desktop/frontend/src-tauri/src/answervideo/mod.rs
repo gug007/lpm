@@ -12,7 +12,7 @@ mod takes;
 mod tell;
 
 pub(crate) use listed::listed;
-pub(crate) use progress::{still, title, video};
+pub(crate) use progress::{quality, still, title, video};
 pub use store::AnswerVideo;
 pub(crate) use tell::{from_peer, DONE_EVENT};
 

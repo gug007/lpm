@@ -721,7 +721,7 @@ extension DemoServer {
     func claudeRespond(_ id: String, prompt: String = "", said custom: String? = nil, asking form: DemoAskForm? = nil) {
         guard let term = demoTerminal(id) else { return }
         let project = term.project
-        let said = custom ?? claudeAcks[term.ackCount % claudeAcks.count]
+        let said = custom ?? Self.videoReply(prompt) ?? claudeAcks[term.ackCount % claudeAcks.count]
         let ack = drawnAck(said)
         world.askForms[id] = nil
         demoConversationPrompt(id, prompt)

@@ -252,6 +252,8 @@ struct DemoWorld {
     /// The videos made of each tab's answers, and how many there have been.
     var answerVideos: [String: [[String: Any]]] = [:]
     var answerVideosMade = 0
+    /// The videos each tab's own agent makes, as its conversation carries them.
+    var agentVideos: [String: [[String: Any]]] = [:]
     /// The subagents' own conversations watched, as "terminal/call".
     var agentConversationWatches: Set<String> = []
 

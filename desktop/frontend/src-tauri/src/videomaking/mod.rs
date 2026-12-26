@@ -2,6 +2,7 @@
 //! those explaining an answer (answervideo) and those agents in lpm's terminals
 //! make (folders.rs), with how each is going. One that ended stays listed for a
 //! day, for whoever was away.
+pub(crate) mod chat;
 mod folders;
 pub(crate) mod progress_file;
 
@@ -201,6 +202,10 @@ fn agent(app: &AppHandle, progress: &Progress) -> Agent {
 fn list(app: &AppHandle) -> Vec<MakingVideo> {
     let mut videos = crate::answervideo::listed(app, now_millis() - RECENT_MS);
     videos.extend(FOLDERS.lock().unwrap().list());
+    let status = app.state::<Arc<StatusStore>>();
+    for tab in videos.iter_mut().filter_map(|v| v.terminal_id.as_mut()) {
+        *tab = status.current_pane(tab);
+    }
     videos.sort_by(|a, b| (a.started_at, &a.id).cmp(&(b.started_at, &b.id)));
     videos
 }

@@ -125,6 +125,8 @@ struct ConversationRowView: View, Equatable {
             ConversationGapDivider(hours: hours)
         case .fork(let mark):
             ConversationForkRule(mark: mark, onOpen: mark.tab.flatMap { tab in actions.onOpenTab.map { open in { open(tab) } } })
+        case .videos(let place):
+            AgentVideosView(place: place, actions: actions)
         case .turnEnd(let end):
             ConversationTurnEndView(end: end, source: actions.source, held: live, onOpenPath: actions.onOpenPath,
                                     onReview: actions.onReview)

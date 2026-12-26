@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.VideoQuality
+import cx.lpm.mobile.core.model.VideoRequest
 import cx.lpm.mobile.feature.terminal.R
 
 /**

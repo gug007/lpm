@@ -58,7 +58,7 @@ import { toggleAwayFolder } from "../peer/awayProjects";
 import { useLastPeerProjects } from "../peer/useLastPeerProjects";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
-import { SidebarVideoRows } from "./SidebarVideoRows";
+import { SidebarRowVideos } from "./SidebarRowVideos";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingDot } from "./SidebarReadingDot";
 import { foldedReading } from "../sidebarReading";
@@ -1249,6 +1249,13 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           lead={merged ? <SidebarMergedMark root={project.root} /> : undefined}
           {...detailProps}
         />
+        {!selecting && (
+          <SidebarRowVideos
+            projectName={project.name}
+            listed={listedAgents}
+            className={lines[0].right.length > 0 || merged ? "" : "ml-auto"}
+          />
+        )}
       </>
     );
 
@@ -1403,7 +1410,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onAgentAction={runAgentTabAction}
           />
         )}
-        {!selecting && (isExpanded || !canExpand) && <SidebarVideoRows projectName={project.name} indented={indented} />}
       </>
     );
   };

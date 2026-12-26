@@ -341,6 +341,8 @@ struct ConversationUpdate {
     let videos: [AnswerVideo]?
     /// Why none can be made, on a whole list from a Mac that can't make any.
     let videosOff: String?
+    /// The videos its own agent makes, whole whenever one moves on; nil otherwise.
+    let agentVideos: [AgentVideo]?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -355,6 +357,7 @@ struct ConversationUpdate {
         pins = ConversationPin.list(o["pins"])
         videos = AnswerVideo.list(o["videos"])
         videosOff = o["videosOff"] as? String
+        agentVideos = AgentVideo.list(o["agentVideos"])
         error = o["ok"] as? Bool == true
             ? nil : (o["error"] as? String ?? "Couldn't read the conversation.")
     }

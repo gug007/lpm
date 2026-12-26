@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.data.projects.SessionReadMark
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentVideo
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationHeld
@@ -88,6 +89,8 @@ data class ConversationUiState(
     /** The videos made of its answers; null where the Mac makes none, and why when it says. */
     val videos: List<AnswerVideo>? = null,
     val videosOff: String? = null,
+    /** The videos the agent itself makes. */
+    val agentVideos: List<AgentVideo> = emptyList(),
     val connected: Boolean = true
 ) {
     val working: Boolean get() = agent?.state == AgentState.Working

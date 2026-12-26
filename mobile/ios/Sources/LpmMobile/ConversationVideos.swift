@@ -6,6 +6,8 @@ import Foundation
 final class ConversationVideos {
     /// By the answer's entry; nil where none can be made.
     var made: [String: AnswerVideo]?
+    /// The videos the agent itself makes, by id.
+    var agent: [String: AgentVideo] = [:]
     /// Why none can be made, where the Mac says.
     var off: String?
     /// The answer whose depth is being picked.

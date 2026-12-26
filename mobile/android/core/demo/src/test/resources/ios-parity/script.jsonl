@@ -665,6 +665,7 @@
 {"at": 63500, "frame": {"t": "notesSearch", "project": "storefront", "query": "EDITED"}}
 {"at": 63500, "frame": {"t": "notesMessages", "project": "storefront", "chatId": "chat-1", "limit": 3}}
 {"at": 63500, "frame": {"t": "notesDeleteChat", "project": "storefront", "chatId": "chat-1"}}
+{"at": 64000, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront"}}
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "storefront", "message": "Draft one"}}
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "storefront", "message": {"text": "Draft two"}}}
 {"at": 64000, "frame": {"t": "historyToggleFavorite", "id": "hm-1"}}
@@ -686,6 +687,7 @@
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "blog", "message": "Saved again", "draft": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyAdd", "project": "blog", "text": "Sent at last", "draft": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyFolders"}}
+{"at": 64100, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "/explaincast Show the new checkout --quality low\r"}}
 {"at": 64100, "frame": {"t": "historyQuery", "favoritesOnly": true}}
 {"at": 64100, "frame": {"t": "historyQuery", "folder": "folder-1"}}
 {"at": 64100, "frame": {"t": "historyQuery", "project": "blog"}}
@@ -976,6 +978,9 @@
 {"at": 77400, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Notes\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w1"}}
 {"at": 77500, "frame": {"t": "writeFile", "project": "blog", "path": "docs/notes.md", "content": "# Again\n", "base": "69bcdbba5912073bec7ad3aad491a31fe430e1661d68ba5a48839365f9f7f202", "reqId": "w2"}}
 {"at": 77600, "frame": {"t": "fileChunk", "project": "blog", "path": "docs/notes.md"}}
+{"at": 78000, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
+{"at": 78100, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront"}}
+{"at": 78200, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
 {"at": 79000, "frame": {"t": "startCheck", "project": "blog", "profile": ""}}
 {"at": 79500, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "nope"}}
 {"at": 79500, "frame": {"t": "closeOtherTerminals", "project": "storefront", "id": "demo-storefront-1"}}

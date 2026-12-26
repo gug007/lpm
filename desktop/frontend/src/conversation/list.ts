@@ -1,3 +1,4 @@
+import type { AgentVideo } from "./agentVideos";
 import { keepUnchanged, type AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 import type { ConversationFrame, ConversationItem, ConversationPage, ConversationUsage } from "./types";
@@ -16,6 +17,8 @@ export interface ConversationList {
   /** The videos made of its answers, or why none can be; both absent where the host makes none. */
   videos?: AnswerVideo[];
   videosOff?: string;
+  /** The videos its own agent makes. */
+  agentVideos?: AgentVideo[];
 }
 
 export const EMPTY_LIST: ConversationList = { items: [], more: false, loaded: false };
@@ -36,7 +39,8 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
   const pins = frame.pins ?? kept?.pins;
   const videos = frame.videos ? keepUnchanged(kept?.videos, frame.videos) : kept?.videos;
   const videosOff = frame.videosOff ?? kept?.videosOff;
-  const aside = { usage, pins, videos, videosOff };
+  const agentVideos = frame.agentVideos ? keepUnchanged(kept?.agentVideos, frame.agentVideos) : kept?.agentVideos;
+  const aside = { usage, pins, videos, videosOff, agentVideos };
   if (frame.reset) {
     const first = incoming[0];
     const head = first ? list.items.findIndex((item) => item.id === first.id) : -1;
@@ -46,7 +50,12 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
     return { items: incoming, more: frame.more ?? false, loaded: true, ...aside };
   }
   if (incoming.length === 0) {
-    const same = usage === list.usage && pins === list.pins && videos === list.videos && videosOff === list.videosOff;
+    const same =
+      usage === list.usage &&
+      pins === list.pins &&
+      videos === list.videos &&
+      videosOff === list.videosOff &&
+      agentVideos === list.agentVideos;
     return same ? list : { ...list, ...aside };
   }
   const items = [...list.items];

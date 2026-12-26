@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVideoRequest } from "./videoRequest";
+import { buildVideoRequest, readVideoRequest } from "./videoRequest";
 
 describe("buildVideoRequest", () => {
   it("calls the skill with the prompt as written", () => {
@@ -34,5 +34,25 @@ describe("buildVideoRequest", () => {
     expect(buildVideoRequest("claude", "/explaincast Explain retries")).toBe("/explaincast Explain retries");
     expect(buildVideoRequest("codex", "$explaincast Explain retries")).toBe("$explaincast Explain retries");
     expect(buildVideoRequest("claude", "/explaincasting is fun")).toBe("/explaincast /explaincasting is fun");
+  });
+});
+
+describe("readVideoRequest", () => {
+  it("reads back what was asked for, without the command and the quality", () => {
+    expect(readVideoRequest(buildVideoRequest("claude", "Show checkout.\nThen the refund.", "high"))).toEqual({
+      about: "Show checkout.\nThen the refund.",
+      quality: "high",
+    });
+    expect(readVideoRequest(buildVideoRequest("codex", "Show checkout"))).toEqual({ about: "Show checkout" });
+    expect(readVideoRequest("/explaincast --quality low Show checkout")).toEqual({ about: "Show checkout", quality: "low" });
+    expect(readVideoRequest("/explaincast")).toEqual({ about: "" });
+  });
+
+  it("keeps what it doesn't know, and other prompts to themselves", () => {
+    expect(readVideoRequest("/explaincast Show checkout --quality best --vertical")).toEqual({
+      about: "Show checkout --quality best --vertical",
+    });
+    expect(readVideoRequest("What does /explaincast do?")).toBeNull();
+    expect(readVideoRequest("/explaincasting is fun")).toBeNull();
   });
 });

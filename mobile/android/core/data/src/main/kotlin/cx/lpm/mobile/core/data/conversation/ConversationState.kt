@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.conversation
 
+import cx.lpm.mobile.core.model.AgentVideo
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
@@ -32,7 +33,9 @@ data class ConversationList(
     /** The videos made of its answers; null where the Mac makes none. */
     val videos: List<AnswerVideo>? = null,
     /** Why it makes none, when it says. */
-    val videosOff: String? = null
+    val videosOff: String? = null,
+    /** The videos the agent itself makes. */
+    val agentVideos: List<AgentVideo> = emptyList()
 ) {
     /** The list once the Mac's [update] is in it. */
     fun with(update: ConversationUpdate): ConversationList = when {
@@ -50,7 +53,8 @@ data class ConversationList(
         mode = update.mode,
         pins = update.pins ?: pins,
         videos = if (update.reset) update.videos else update.videos ?: videos,
-        videosOff = if (update.reset) update.videosOff else videosOff
+        videosOff = if (update.reset) update.videosOff else videosOff,
+        agentVideos = update.agentVideos ?: if (update.reset) emptyList() else agentVideos
     )
 
     /**

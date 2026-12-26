@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ConversationFrame } from "../../conversation/types";
 import { demoConversation, recordAnswer, recordAsk, recordPrompt, recordStep } from "../agents/transcript";
+import { filmDemoRequest } from "./agentVideos";
 import { conversationCommands } from "./conversation";
 
 const poll = () =>
@@ -42,5 +43,26 @@ describe("a demo fork from one message", () => {
     ]);
     expect(demoConversation("fork-source")).toHaveLength(6);
     expect(conversationCommands.copy_claude_session_for_fork({ sessionId: "fork-source" })).toBe(false);
+  });
+});
+
+describe("a demo prompt that asks for a video", () => {
+  it("has the chat follow it until it plays", () => {
+    vi.useFakeTimers();
+    const videos = () => {
+      const frame = conversationCommands.agent_conversation_poll({ sessionId: "film", watch: "f" }) as ConversationFrame | null;
+      return frame?.agentVideos;
+    };
+    recordPrompt("film", "/explaincast Show checkout --quality low");
+    expect(videos()).toBeUndefined();
+    filmDemoRequest("shop", "film", "Fix the TODOs");
+    filmDemoRequest("shop", "film", "/explaincast Show checkout --quality low");
+    expect(videos()).toEqual([expect.objectContaining({ title: "Show checkout", stage: "making", step: 0 })]);
+    vi.advanceTimersByTime(7000);
+    expect(videos()).toEqual([expect.objectContaining({ step: 2, still: expect.any(String) })]);
+    vi.advanceTimersByTime(5000);
+    expect(videos()).toEqual([expect.objectContaining({ stage: "ready", media: expect.any(Object) })]);
+    expect(videos()).toBeUndefined();
+    vi.useRealTimers();
   });
 });

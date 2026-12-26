@@ -78,6 +78,7 @@ export function SidebarPinned({
                   // Its chevron only shows while there's something to fold, and
                   // then every row is listed exactly when it's open.
                   expanded={showsAll}
+                  listed={listed}
                   reading={foldedReading(readingTerminal, agents, listed)}
                   selected={isSelected && !agentOnScreen(listed, focusedTerminals[project.name])}
                   menuOpen={menuFor === project.name}

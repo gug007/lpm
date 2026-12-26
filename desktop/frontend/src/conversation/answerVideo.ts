@@ -59,7 +59,7 @@ export const stepLabel = (video: Pick<AnswerVideo, "step">): string =>
 /** What a frame says of a chat's videos, with those that are as they `were` kept
  *  as they are: a video being made says something new every few seconds, and
  *  only its own answer needs drawing again. */
-export function keepUnchanged(were: AnswerVideo[] | undefined, videos: AnswerVideo[]): AnswerVideo[] {
+export function keepUnchanged<T extends { id: string }>(were: T[] | undefined, videos: T[]): T[] {
   return videos.map((video) => {
     const was = were?.find((v) => v.id === video.id);
     return was && JSON.stringify(was) === JSON.stringify(video) ? was : video;
@@ -74,7 +74,7 @@ export function spentLabel(startedAt: number, now: number): string {
   return minutes < 1 ? "just started" : `${minutes} min`;
 }
 
-export function failedLabel(video: AnswerVideo): string {
+export function failedLabel(video: Pick<AnswerVideo, "step" | "error">): string {
   return video.error ?? `It stopped while ${stepLabel(video).replace(/^./, (c) => c.toLowerCase())}`;
 }
 

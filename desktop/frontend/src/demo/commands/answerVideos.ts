@@ -9,10 +9,10 @@ import { demoNow, listDemoVideo, unlistDemoVideo } from "./makingVideos";
 
 // The demo makes no videos: one goes through its steps in seconds and ends as
 // the sample the phones' Demo Mode plays too.
-const STEP_MS = 3000;
-const STEPS = 4;
+export const STEP_MS = 3000;
+export const STEPS = 4;
 // How often a step moves on within itself.
-const PARTS = 3;
+export const PARTS = 3;
 const kept = new Map<string, AnswerVideo[]>();
 // The finished video each one made again came from, back if that one is stopped.
 const before = new Map<string, AnswerVideo>();
@@ -31,7 +31,7 @@ const STILL = `${FOLDER}/frames/04-again.jpg`;
 serveMedia(FILE, sampleVideo);
 serveMedia(STILL, sampleStill);
 
-const SAMPLE: Pick<AnswerVideo, "title" | "media" | "lines"> = {
+export const SAMPLE: Pick<AnswerVideo, "title" | "media" | "lines"> = {
   title: "Sample: Why checkout checks your coupon twice",
   media: {
     path: FILE,

@@ -55,6 +55,8 @@ internal fun ConversationRowView(
             modifier = modifier
         )
 
+        is ConversationRow.Videos -> AgentVideosView(row.place, actions, modifier)
+
         is ConversationRow.TurnEnd -> ConversationTurnEndView(
             row.end,
             actions,

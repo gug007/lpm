@@ -51,6 +51,8 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
     }
     case "turnEnd":
       return JSON.stringify(a.end) === JSON.stringify((b as typeof a).end);
+    case "videos":
+      return a.ids.join("\n") === (b as typeof a).ids.join("\n");
   }
 }
 

@@ -30,6 +30,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         mode: None,
         pins: None,
         videos: None,
+        agent_videos: Vec::new(),
     }
 }
 
@@ -378,5 +379,61 @@ fn pins_go_out_with_the_list_and_as_they_change() {
     assert_eq!(frame["pins"], json!([]));
     feed.sent(now);
     feed.dirty = true;
+    assert!(feed.frame().is_none());
+}
+
+#[test]
+fn the_videos_its_agent_makes_go_out_as_they_move_on() {
+    use crate::videomaking::{chat::ChatVideo, Stage};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("s.jsonl");
+    let record = json!({"type": "user", "uuid": "a", "message": {"content": "Fix it"}});
+    std::fs::write(&path, format!("{record}\n")).unwrap();
+    let video = |step| ChatVideo {
+        id: "/v/tour".into(),
+        title: "Tour".into(),
+        stage: Stage::Making,
+        step,
+        started_at: 1,
+        run_at: 2,
+        now: None,
+        quality: None,
+        still: None,
+        error: None,
+        media: None,
+    };
+    let mut feed = Feed::new("t".into(), "app".into(), 9);
+    feed.session = session("feed-films");
+    let transcript = crate::agent_conversation::Transcript {
+        provider: crate::agent_session_titles::AgentProvider::Claude,
+        path,
+    };
+    feed.reader = Some(Reader::open(transcript, 9).unwrap());
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame.get("agentVideos"), None);
+    feed.sent(now);
+
+    feed.film(vec![video(0)]);
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(
+        frame["agentVideos"],
+        json!([{ "id": "/v/tour", "title": "Tour", "stage": "making", "step": 0, "startedAt": 1, "runAt": 2 }])
+    );
+    assert_eq!((&frame["reset"], &frame["items"]), (&json!(false), &json!([])));
+    feed.sent(now);
+    assert!(feed.frame().is_none());
+
+    // With something else to read too, they go out in the same frame.
+    feed.dirty = true;
+    feed.film(vec![video(1)]);
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["agentVideos"][0]["step"], json!(1));
+    feed.sent(now);
+
+    // The last one gone is said too.
+    feed.film(Vec::new());
+    let (frame, now) = feed.frame().unwrap();
+    assert_eq!(frame["agentVideos"], json!([]));
+    feed.sent(now);
     assert!(feed.frame().is_none());
 }

@@ -6,6 +6,7 @@ import { AGENT_BLOCK_ATTR } from "../sidebarAskDock";
 import { useExpandedSeenAgents } from "../sidebarCollapsed";
 import { isPeerName } from "../peer/markers";
 import { canArchive, foldSeenRows } from "../sidebarSeenAgents";
+import { useVideoTabs } from "../store/makingVideos";
 import { DEFAULT_SEEN_SHOWN, useSettingsStore } from "../store/settings";
 import { AgentRowMenu } from "./AgentRowMenu";
 import { SidebarAgentAsk } from "./SidebarAgentAsk";
@@ -74,7 +75,8 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
   const expanded = useExpandedSeenAgents((s) => s.collapsed.has(projectName));
   const toggleExpanded = useExpandedSeenAgents((s) => s.toggle);
   const onScreen = activeTerminalId ?? null;
-  const { shown, folded } = foldSeenRows(agents, limit, onScreen);
+  const videoTabs = useVideoTabs();
+  const { shown, folded } = foldSeenRows(agents, limit, onScreen, videoTabs);
   const visible = expanded ? agents : shown;
   // A paired machine reads its own agents' screens and types their answers.
   const onPeer = isPeerName(projectName);

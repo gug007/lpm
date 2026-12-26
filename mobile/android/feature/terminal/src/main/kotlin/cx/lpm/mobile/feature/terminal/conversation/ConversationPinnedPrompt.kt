@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.max
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.VideoRequest
+import cx.lpm.mobile.core.ui.agentPausedTint
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -114,6 +116,7 @@ private fun Prompt(
 ) {
     val colors = LpmTheme.colors
     val said = remember(prompt.text) { PinnedPrompt.said(prompt.text) }
+    val video = remember(prompt.text) { VideoRequest.read(prompt.text) != null }
     val time = rememberClockTime(prompt.at)
     val label = stringResource(R.string.conversation_pinned_prompt, said)
     Row(
@@ -137,6 +140,14 @@ private fun Prompt(
             modifier = Modifier.size(14.dp),
             tint = colors.tertiaryLabel
         )
+        if (video) {
+            Icon(
+                painterResource(DesignR.drawable.ic_videocam),
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = agentPausedTint
+            )
+        }
         Text(
             text = said,
             modifier = Modifier.weight(1f),
@@ -260,8 +271,12 @@ internal object PinnedPrompt {
     fun readRow(rows: List<ConversationRow>, top: String?): String? =
         if (top in UNDER_ROWS) rows.lastOrNull()?.id else top
 
-    /** A prompt's own words on one line, without the lines it quotes. */
+    /**
+     * A prompt's own words on one line, without the lines it quotes or the command that
+     * asks for a video.
+     */
     fun said(text: String): String {
+        VideoRequest.read(text)?.let { return if (it.about.isEmpty()) "Video" else said(it.about) }
         val own = text.split("\n").filterNot { it.trim().startsWith(">") }.joinToString(" ")
         val words = own.ifBlank { text }
         return words.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")

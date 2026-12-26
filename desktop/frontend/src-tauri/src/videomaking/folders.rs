@@ -1,9 +1,11 @@
 //! The videos agents in lpm's terminals are making, from the folders explaincast
 //! makes them in. Its progress file names the project and tab; a folder whose
 //! file names none isn't lpm's to show, an answer's video included.
+use super::chat::ChatVideo;
 use super::progress_file::{Phase, Progress, FILE};
 use super::{MakingVideo, Stage, RECENT_MS};
-use crate::answervideo::{still, title, video};
+use crate::agent_conversation_media::Media;
+use crate::answervideo::{quality, still, title, video};
 use crate::recent_folders::{millis, modified_ms};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -16,6 +18,8 @@ const QUIET_MS: i64 = 15 * 60 * 1000;
 /// A folder older than this when a run starts holds a video made before, not
 /// this one's first steps.
 const ONE_VIDEO_MS: i64 = 3 * 60 * 60 * 1000;
+/// Where a video's earlier recordings go, each in its own folder.
+const TAKES: &str = "_takes";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Agent {
@@ -27,8 +31,11 @@ pub(super) enum Agent {
 struct Folder {
     progress: Progress,
     title: String,
+    quality: Option<String>,
     still: Option<String>,
     begun: i64,
+    /// It was finished once, and is made again after a change.
+    again: bool,
     /// How it ended, once it has.
     ended: Option<Ended>,
     /// When its last sign of life was, in ms since the epoch.
@@ -37,7 +44,7 @@ struct Folder {
 
 struct Ended {
     at: i64,
-    made: Option<(PathBuf, Option<f64>)>,
+    made: Option<Media>,
 }
 
 /// By where they are.
@@ -75,8 +82,10 @@ impl Folders {
         let slug = path.file_name().unwrap_or_default().to_string_lossy();
         let folder = Folder {
             title: title(&path).unwrap_or_else(|| slug.into_owned()),
+            quality: quality(&path),
             still: still(&path),
             begun: begun(&path, &progress),
+            again: again(&path, &progress),
             ended: None,
             heard: progress.updated().unwrap_or_default(),
             progress,
@@ -98,6 +107,39 @@ impl Folders {
             .map(|(path, folder)| shown(path, folder))
             .collect()
     }
+
+    /// The videos made from a tab that `is_in` says yes to, as its chat shows
+    /// them. A finished one whose file is gone has nothing to show.
+    pub(super) fn in_chat(&self, is_in: impl Fn(&str) -> bool) -> Vec<ChatVideo> {
+        let mut videos: Vec<_> = self
+            .0
+            .iter()
+            .filter(|(_, folder)| !folder.progress.tab.is_empty() && is_in(&folder.progress.tab))
+            .map(|(path, folder)| in_chat(path, folder))
+            .filter(|video| {
+                let made = video.media.as_ref();
+                made.is_none_or(|media| Path::new(&media.path).is_file())
+            })
+            .collect();
+        videos.sort_by(|a, b| (a.started_at, &a.id).cmp(&(b.started_at, &b.id)));
+        videos
+    }
+}
+
+/// Whether the run at hand makes the video over again: there's one from before
+/// it, which moves in with its own take once there's a newer one.
+fn again(path: &Path, progress: &Progress) -> bool {
+    if !progress.makes_video() || progress.phase() != Phase::Running {
+        return false;
+    }
+    let (Some(started), Some(slug)) = (progress.started(), path.file_name()) else {
+        return false;
+    };
+    let mut name = slug.to_os_string();
+    name.push(".mp4");
+    let before = |mp4: PathBuf| modified_ms(&mp4).is_some_and(|at| at < started);
+    let takes = std::fs::read_dir(path.join(TAKES)).into_iter().flatten();
+    before(path.join(&name)) || takes.flatten().any(|take| before(take.path().join(&name)))
 }
 
 /// When the video was begun, which is before the run at hand.
@@ -121,10 +163,12 @@ fn settled(path: &Path, folder: &mut Folder, now: i64, agent: impl Fn(&Progress)
     }
     if phase == Phase::Done && folder.progress.makes_video() {
         folder.ended = video(path).map(|mp4| {
-            let length = crate::gallery::videos::extras(&mp4).duration;
+            let shown = mp4.to_string_lossy().into_owned();
+            let mut made = crate::agent_conversation_media::video(&mp4, shown);
+            made.poster = made.poster.or_else(|| folder.still.clone());
             Ended {
                 at: folder.heard,
-                made: Some((mp4, length)),
+                made: Some(made),
             }
         });
         return folder.ended.is_some();
@@ -147,16 +191,42 @@ fn settled(path: &Path, folder: &mut Folder, now: i64, agent: impl Fn(&Progress)
     folder.ended.is_some()
 }
 
+fn stage(folder: &Folder) -> (Stage, Option<&Media>) {
+    match &folder.ended {
+        None => (Stage::Making, None),
+        Some(Ended { made: None, .. }) => (Stage::Failed, None),
+        Some(Ended { made, .. }) => (Stage::Ready, made.as_ref()),
+    }
+}
+
+fn in_chat(path: &Path, folder: &Folder) -> ChatVideo {
+    let progress = &folder.progress;
+    let step = progress.step();
+    let (stage, made) = stage(folder);
+    let mut now = progress.now(step).filter(|_| stage == Stage::Making);
+    if let Some(now) = now.as_mut().filter(|_| folder.again) {
+        now.label.push_str(" again");
+    }
+    ChatVideo {
+        id: path.to_string_lossy().into_owned(),
+        title: folder.title.clone(),
+        stage,
+        step,
+        started_at: folder.begun,
+        run_at: progress.started().unwrap_or(folder.begun),
+        now,
+        quality: folder.quality.clone(),
+        still: folder.still.clone(),
+        error: progress.why().filter(|_| stage == Stage::Failed),
+        media: made.cloned(),
+    }
+}
+
 fn shown(path: &Path, folder: &Folder) -> MakingVideo {
     let progress = &folder.progress;
     let step = progress.step();
-    let (stage, made) = match &folder.ended {
-        None => (Stage::Making, None),
-        Some(Ended { made: None, .. }) => (Stage::Failed, None),
-        Some(Ended { made, .. }) => (Stage::Ready, made.clone()),
-    };
+    let (stage, made) = stage(folder);
     let making = stage == Stage::Making;
-    let (mp4, duration) = made.unzip();
     MakingVideo {
         id: path.to_string_lossy().into_owned(),
         project: progress.project.clone(),
@@ -167,8 +237,8 @@ fn shown(path: &Path, folder: &Folder) -> MakingVideo {
         ended_at: folder.ended.as_ref().map(|ended| ended.at),
         now: progress.now(step).filter(|_| making),
         still: folder.still.clone().filter(|_| making),
-        path: mp4.map(|mp4| mp4.to_string_lossy().into_owned()),
-        duration: duration.flatten(),
+        path: made.map(|media| media.path.clone()),
+        duration: made.and_then(|media| media.duration),
         error: progress.why().filter(|_| stage == Stage::Failed),
         terminal_id: Some(progress.tab.clone()).filter(|tab| !tab.is_empty()),
         answer: false,

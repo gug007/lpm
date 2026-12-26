@@ -36,15 +36,17 @@ import cx.lpm.mobile.core.ui.R
 
 /**
  * A video an answer made: the still explaincast kept, a Play button and its length.
- * A tap plays it full screen.
+ * A tap plays it full screen. Its file's name goes under it, but for one with a [title],
+ * which whoever draws it says.
  */
 @Composable
 fun ConversationMediaVideo(
     media: ConversationMedia,
     actions: ConversationMediaActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String? = null
 ) {
-    val label = stringResource(R.string.ui_media_play, media.name)
+    val label = stringResource(R.string.ui_media_play, title ?: media.name)
     val length = media.duration
         ?.takeIf { it.isFinite() && it > 0 }
         ?.let { MacKeepAwake.clock(it) { s -> Math.round(s).toDouble() } }
@@ -91,6 +93,6 @@ fun ConversationMediaVideo(
                 )
             }
         }
-        MediaCaption(media.name)
+        if (title == null) MediaCaption(media.name)
     }
 }

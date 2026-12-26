@@ -23,6 +23,8 @@ struct ConversationList: Equatable {
     var videos: [AnswerVideo]?
     /// Why it makes none, when it says.
     var videosOff: String?
+    /// The videos its own agent makes.
+    var agentVideos: [AgentVideo] = []
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
@@ -187,6 +189,7 @@ final class ConversationStore {
                 list.videos = update.videos
                 list.videosOff = update.videosOff
             }
+            if update.reset || update.agentVideos != nil { list.agentVideos = update.agentVideos ?? [] }
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
         guard lists[key] != list else { return }
