@@ -66,6 +66,7 @@ beforeEach(() => {
       projectNames: ["storefront"],
       choice: { kind: "pin", id: "side" },
       account: "side",
+      followers: [],
       asked: [STOREFRONT],
     },
   });
@@ -131,8 +132,9 @@ describe("ClaudeTabAccountQuestion", () => {
           projectNames: ["storefront", "api", "docs"],
           choice: { kind: "pin", id: "side" },
           account: "side",
+          followers: [],
           asked: [STOREFRONT, { projectName: "api", tabs: [{ id: "t4", from: null }], selected: null }],
-        },
+            },
       }),
     );
     const text = document.body.textContent;
@@ -144,5 +146,22 @@ describe("ClaudeTabAccountQuestion", () => {
     expect(mocks.answer).toHaveBeenCalledWith(["t1", "t2", "t4"]);
     act(() => button("Select none").click());
     expect(button("Move tabs").disabled).toBe(true);
+  });
+
+  it("names the copies that follow the project, and heads their tabs", () => {
+    act(() =>
+      useTabAccountQuestion.setState((s) => ({
+        question: {
+          ...s.question!,
+          followers: ["storefront-1"],
+          asked: [{ projectName: "storefront-1", tabs: [{ id: "t5", from: "work" }], selected: "t5" }],
+        },
+      })),
+    );
+    const text = document.body.textContent;
+    expect(text).toContain("New Claude sessions in storefront and 1 copy that follows it will start on Personal.");
+    expect(text).toContain("storefront-1Claude");
+    act(() => button("Move 1 tab").click());
+    expect(mocks.answer).toHaveBeenCalledWith(["t5"]);
   });
 });
