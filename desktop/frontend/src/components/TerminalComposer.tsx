@@ -3186,6 +3186,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             onRunInDuplicates:
               !prompting || answer.kind || !onRunInDuplicates ? undefined : (count) => withPicks(() => runInDuplicates(count)),
             answer: answer.kind,
+            quality: answer.quality,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
           }}
           stop={agentWorking ? { onStop: agentStop.stop, keys: stopKeys(inChat), stopping: agentStop.stopping } : undefined}

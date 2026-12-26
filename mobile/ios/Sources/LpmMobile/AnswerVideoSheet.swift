@@ -1,17 +1,32 @@
 import SwiftUI
 
-/// How far a video of an answer goes, the last one picked checked: a tap starts it.
+/// How good a video of an answer looks, for this one alone, and how far it goes, the last
+/// one picked checked: a tap on that starts it.
 struct AnswerVideoSheet: View {
     @Environment(\.dismiss) private var dismiss
     let depth: AnswerVideoDepth
-    let onPick: (AnswerVideoDepth) -> Void
+    /// Nil where the Mac can't be asked for one.
+    @State private var quality: VideoQuality?
+    let onPick: (AnswerVideoDepth, VideoQuality?) -> Void
     @State private var height: CGFloat = 320
+
+    init(depth: AnswerVideoDepth, quality: VideoQuality?, onPick: @escaping (AnswerVideoDepth, VideoQuality?) -> Void) {
+        self.depth = depth
+        _quality = State(initialValue: quality)
+        self.onPick = onPick
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Explain this answer in a video")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
+            if let quality {
+                Picker("Quality", selection: Binding(get: { quality }, set: { self.quality = $0 })) {
+                    ForEach(VideoQuality.allCases) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             VStack(spacing: 0) {
                 ForEach(AnswerVideoDepth.allCases) { option in
                     if option != AnswerVideoDepth.allCases.first { Divider().padding(.leading, 44) }
@@ -19,7 +34,7 @@ struct AnswerVideoSheet: View {
                 }
             }
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            Text("Your Mac makes it in 5 to 15 minutes. You’ll get a notification when it’s ready.")
+            Text("\((quality ?? .normal).wait) You’ll get a notification when it’s ready.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -36,7 +51,7 @@ struct AnswerVideoSheet: View {
     private func row(_ option: AnswerVideoDepth) -> some View {
         Button {
             Haptics.tap()
-            onPick(option)
+            onPick(option, quality)
             dismiss()
         } label: {
             HStack(spacing: 10) {

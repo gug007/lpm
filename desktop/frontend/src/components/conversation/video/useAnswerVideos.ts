@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { AnswerVideoRemove, AnswerVideoStart } from "../../../../bridge/commands";
+import { AnswerVideoRemake, AnswerVideoRemove, AnswerVideoStart } from "../../../../bridge/commands";
 import type { AgentSessionRef } from "../../../agentSession";
 import type { AnswerVideo, AnswerVideoDepth } from "../../../conversation/answerVideo";
 import type { ConversationFeed } from "../../../conversation/useConversationFeed";
@@ -7,6 +7,7 @@ import { toast } from "../../../notifications/toast";
 import { isPeerName } from "../../../peer/markers";
 import { foundAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
 import { ensureVideoReady } from "../../../store/videoSetup";
+import type { VideoQuality } from "../../../videoQuality";
 import type { AnswerVideoActions } from "../conversationScope";
 
 export interface AnswerVideos {
@@ -32,22 +33,32 @@ export function useAnswerVideos(
   const byItem = useMemo(() => videos && new Map(videos.map((video) => [video.item, video])), [videos]);
   const starting = useRef(new Set<string>());
 
+  // One click, one video: a second while the first is on its way does nothing.
+  const once = useCallback(
+    (key: string, ask: () => Promise<AnswerVideo[]>) => {
+      if (starting.current.has(key)) return;
+      starting.current.add(key);
+      ask()
+        .then(setVideos)
+        .catch((err: unknown) => toast.error(String(err)))
+        .finally(() => starting.current.delete(key));
+    },
+    [setVideos],
+  );
   const start = useCallback(
-    (item: string, depth: AnswerVideoDepth) => {
-      const run = () => {
-        if (starting.current.has(item)) return;
-        starting.current.add(item);
-        AnswerVideoStart(projectName, provider, sessionId, item, depth)
-          .then(setVideos)
-          .catch((err: unknown) => toast.error(String(err)))
-          .finally(() => starting.current.delete(item));
-      };
+    (item: string, depth: AnswerVideoDepth, quality?: VideoQuality) => {
+      const run = () => once(item, () => AnswerVideoStart(projectName, provider, sessionId, item, depth, quality));
       if (isPeerName(projectName)) return run();
       void ensureVideoReady({ run, says: "Your answer's video is on its way." }).then((ready) => {
         if (ready) run();
       });
     },
-    [projectName, provider, sessionId, setVideos],
+    [projectName, provider, sessionId, once],
+  );
+  const remake = useCallback(
+    (id: string, quality: VideoQuality) =>
+      once(id, () => AnswerVideoRemake(projectName, provider, sessionId, id, quality)),
+    [projectName, provider, sessionId, once],
   );
   const remove = useCallback(
     (id: string) => {
@@ -58,7 +69,7 @@ export function useAnswerVideos(
     [projectName, provider, sessionId, setVideos],
   );
   const offered = videos !== undefined || off !== undefined;
-  const actions = useMemo(() => (offered ? { start, remove } : undefined), [offered, start, remove]);
+  const actions = useMemo(() => (offered ? { start, remake, remove } : undefined), [offered, start, remake, remove]);
 
   const wanted = useAnswerVideoStore((s) => (active ? s.find : null));
   useEffect(() => {

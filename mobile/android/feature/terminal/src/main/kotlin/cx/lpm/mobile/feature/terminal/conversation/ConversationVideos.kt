@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.AnswerVideoDepth
+import cx.lpm.mobile.core.model.VideoQuality
 
 /**
  * What a chat's answers know of their videos (iOS `ConversationVideos`), and how to ask for
@@ -27,7 +28,11 @@ internal class ConversationVideos {
     /** Says why none can be made. */
     var refuse: (why: String) -> Unit = {}
     var watch: (video: AnswerVideo) -> Unit = {}
-    var start: (item: String, depth: AnswerVideoDepth) -> Unit = { _, _ -> }
+    var start: (item: String, depth: AnswerVideoDepth, quality: VideoQuality?) -> Unit =
+        { _, _, _ -> }
+
+    /** Makes a finished one again at another quality, its script and voice kept. */
+    var remake: (video: AnswerVideo, quality: VideoQuality) -> Unit = { _, _ -> }
     var remove: (video: AnswerVideo) -> Unit = {}
 
     /** The button shows, dimmed where there's a reason none can be made. */

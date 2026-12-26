@@ -1,8 +1,8 @@
 import Foundation
 
-/// Demo Mode's videos of answers (`answerVideo`, `answerVideoRemove`), kept per tab. The
-/// demo makes none: one goes through its steps in seconds and ends as the sample both
-/// apps ship (mobile/shared/demo).
+/// Demo Mode's videos of answers (`answerVideo`, `answerVideoRemake`, `answerVideoRemove`),
+/// kept per tab. The demo makes none: one goes through its steps in seconds and ends as
+/// the sample both apps ship (mobile/shared/demo).
 extension DemoServer {
     static let answerVideoPath = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/why-checkout-checks-your-coupon-twice.mp4"
     static let answerVideoStillPath = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/frames/04-again.jpg"
@@ -17,10 +17,26 @@ extension DemoServer {
             let video = "demo-video-\(self.world.answerVideosMade)"
             self.world.answerVideos[id, default: []].removeAll { $0["item"] as? String == item }
             self.world.answerVideos[id, default: []].append([
-                "id": video, "item": item, "depth": o["depth"] as? String ?? "idea", "stage": "making", "step": 0,
+                "id": video, "item": item, "depth": o["depth"] as? String ?? "idea",
+                "quality": o["quality"] as? String ?? "normal", "stage": "making", "step": 0,
                 "startedAt": Int(Date().timeIntervalSince1970 * 1000),
             ])
             self.answerVideos("answerVideo", o)
+            self.advanceAnswerVideo(id, video)
+        }
+        register("answerVideoRemake") { [weak self] o in
+            guard let self else { return }
+            let id = o["id"] as? String ?? ""
+            self.world.answerVideosMade += 1
+            let video = "demo-video-\(self.world.answerVideosMade)"
+            if let at = self.world.answerVideos[id]?.firstIndex(where: { $0["id"] as? String == o["video"] as? String }) {
+                self.world.answerVideos[id]?[at].merge([
+                    "id": video, "quality": o["quality"] as? String ?? "normal", "stage": "making",
+                    "step": Self.answerVideoSteps - 1, "startedAt": Int(Date().timeIntervalSince1970 * 1000),
+                ]) { $1 }
+                self.world.answerVideos[id]?[at]["now"] = Self.answerVideoNow(Self.answerVideoSteps - 1)
+            }
+            self.answerVideos("answerVideoRemake", o)
             self.advanceAnswerVideo(id, video)
         }
         register("answerVideoRemove") { [weak self] o in
@@ -43,14 +59,27 @@ extension DemoServer {
             let step = (self.world.answerVideos[id]?[at]["step"] as? Int ?? 0) + 1
             if step < Self.answerVideoSteps {
                 self.world.answerVideos[id]?[at]["step"] = step
+                self.world.answerVideos[id]?[at]["now"] = Self.answerVideoNow(step)
                 self.advanceAnswerVideo(id, video)
             } else {
+                self.world.answerVideos[id]?[at]["now"] = nil
                 self.world.answerVideos[id]?[at].merge(Self.answerVideoSample) { $1 }
             }
             guard self.world.conversationWatches.contains(id) else { return }
             var frame = self.conversationFrame(id, reset: false, items: [])
             frame["videos"] = self.world.answerVideos[id] ?? []
             self.push(frame)
+        }
+    }
+
+    /// What a video at `step` says it's doing; its script has nothing to measure.
+    private static func answerVideoNow(_ step: Int) -> [String: Any]? {
+        switch step {
+        case 1: return ["label": "Recording the voice", "percent": 40]
+        case 2: return ["label": "Trying the steps", "percent": 55]
+        case 3: return ["label": "Rendering the video", "percent": 62,
+                        "endsAt": Int((Date().timeIntervalSince1970 + answerVideoStep) * 1000)]
+        default: return nil
         }
     }
 

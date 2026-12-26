@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useSpeechModels } from "../../hooks/useSpeechModels";
+import { useUsualVideoQuality } from "../../hooks/useVideoQuality";
 import { useVideoSettingsInfo } from "../../hooks/useVideoSettingsInfo";
 import { isMac } from "../../platform";
 import { modelFor } from "../../speech";
 import { saveSettings, useSettingsStore } from "../../store/settings";
 import { useVideoSetup } from "../../store/videoSetup";
+import { savedVideoQuality } from "../../videoQuality";
 import { useVideoVoice, videoTiming } from "../../videoVoice";
 import { SettingsSection } from "../SettingsSection";
 import { CAPS_LABEL } from "../settings/sectionStyles";
 import { BTN_PRIMARY } from "../ui/buttons";
 import { VideoCloudRows } from "./VideoCloudRows";
 import { VideoNarratorCards } from "./VideoNarratorCards";
+import { VideoQualityRow } from "./VideoQualityRow";
 import { VideoReadiness } from "./VideoReadiness";
 import { VideoVoiceRow } from "./VideoVoiceRow";
 import { VIDEO_SPEECH } from "./videoSpeech";
@@ -21,6 +24,7 @@ import { VIDEO_SPEECH } from "./videoSpeech";
 export function VideoSettingsBody({ onDone }: { onDone: () => void }) {
   const { narrator, voice } = useVideoVoice();
   const picked = useSettingsStore(useShallow((s) => ({ openai: s.videoOpenAiModel, google: s.videoGoogleModel })));
+  const quality = useUsualVideoQuality();
   const { info, refresh } = useVideoSettingsInfo();
   const models = useSpeechModels(VIDEO_SPEECH);
   const localVoiceReady = useVideoSetup((s) => s.parts?.find((p) => p.id === "voice")?.ready ?? null);
@@ -93,6 +97,12 @@ export function VideoSettingsBody({ onDone }: { onDone: () => void }) {
               />
             )
           )}
+        </SettingsSection>
+        <SettingsSection title="Picture">
+          <VideoQualityRow
+            value={quality}
+            onChange={(next) => void saveSettings({ videoQuality: savedVideoQuality(next) })}
+          />
         </SettingsSection>
       </div>
       {footer(<VideoReadiness narratorIssue={narratorIssue} videosDir={info?.videosDir ?? null} />)}

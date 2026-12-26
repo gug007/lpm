@@ -43,7 +43,10 @@ import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.ui.agentPausedTint
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictureView
+import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
+
+private const val LEFT_TICK_MS = 15_000L
 
 /**
  * The video of the answer in entry [item], under it: which step it's on with Stop, its
@@ -85,10 +88,10 @@ internal fun AnswerVideoStrip(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!settled) AnswerVideoSteps(video.step)
+                if (!settled) AnswerVideoSteps(video)
                 Text(
                     text = when (video.stage) {
-                        AnswerVideo.Stage.Making -> video.stepLabel
+                        AnswerVideo.Stage.Making -> doing(video)
                         AnswerVideo.Stage.Ready -> video.lengthLabel
                         AnswerVideo.Stage.Failed -> video.failedLabel
                     },
@@ -112,15 +115,15 @@ internal fun AnswerVideoStrip(
 
                 AnswerVideo.Stage.Failed ->
                     AnswerVideoPill(stringResource(R.string.conversation_try_again)) {
-                        videos.start(video.item, video.depth)
+                        videos.start(video.item, video.depth, video.quality)
                     }
             }
         }
         ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            ContextMenuItem(
-                title = stringResource(R.string.conversation_video_again),
-                onClick = { videos.start(video.item, video.depth) },
-                icon = painterResource(DesignR.drawable.ic_refresh)
+            AnswerVideoMakeItems(
+                video,
+                onAgain = { videos.start(video.item, video.depth, video.quality) },
+                onRemake = { videos.remake(video, it) }
             )
             ContextMenuItem(
                 title = stringResource(R.string.conversation_video_remove),
@@ -140,6 +143,13 @@ private fun Modifier.holdFor(onHold: () -> Unit) = this
             true
         }
     }
+
+/** What it's doing, its time left counting down between two frames. */
+@Composable
+private fun doing(video: AnswerVideo): String {
+    val now = tickingNow(enabled = video.now?.endsAt != null, periodMs = LEFT_TICK_MS)
+    return video.progressLabel(now)
+}
 
 @Composable
 private fun title(video: AnswerVideo): String = when (video.stage) {

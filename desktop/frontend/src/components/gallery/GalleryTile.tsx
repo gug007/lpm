@@ -2,13 +2,10 @@ import { memo, type SyntheticEvent } from "react";
 import { Play } from "lucide-react";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
 import { formatDuration } from "../mediaPreview";
+import { GALLERY_BADGE as BADGE } from "./galleryBadge";
 
 // How tall a row of tiles starts before it stretches to fill the width.
 const ROW_PX = 168;
-
-// A label laid over a tile: readable on any picture, in either theme.
-const BADGE =
-  "pointer-events-none absolute rounded-[5px] bg-[rgba(20,20,20,0.72)] px-1.5 py-[3px] text-[10.5px] font-medium leading-[1.2] text-white";
 
 interface GalleryTileProps {
   item: GalleryItem;

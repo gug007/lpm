@@ -8,6 +8,7 @@ import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVid
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
 import type { ReadingOrigin } from "../../store/tts";
+import type { VideoQuality } from "../../videoQuality";
 import type { AnswerPath } from "./answerPaths";
 import type { QuoteSource } from "./usePromptQuotes";
 import { useKept } from "./useKept";
@@ -90,7 +91,9 @@ export interface PinnableMessage {
 
 // Making a video of an answer, and stopping it or taking it away.
 export interface AnswerVideoActions {
-  start: (item: string, depth: AnswerVideoDepth) => void;
+  start: (item: string, depth: AnswerVideoDepth, quality?: VideoQuality) => void;
+  /** Makes a finished one again at another quality, its script and voice kept. */
+  remake: (id: string, quality: VideoQuality) => void;
   remove: (id: string) => void;
 }
 

@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
+import type { ComposerAnswerTool } from "../hooks/useComposerAnswer";
 import type { AICLI } from "../types";
 import { VIDEO_LESSON_LENGTH, VIDEO_LESSON_URL } from "../videoLesson";
 import { AnswerPreviewCard } from "./AnswerPreviewCard";
 import { PlayIcon } from "./icons";
 import { VideoLessonLink } from "./VideoLessonLink";
+import { VideoQualityPicker } from "./VideoQualityPicker";
 import { VideoVoiceLine } from "./VideoVoiceLine";
 
 // A still in explaincast's own look, a warm canvas and a serif title, so it
@@ -17,8 +19,16 @@ const FRAME: CSSProperties = {
 const SERIF: CSSProperties = { fontFamily: '"Iowan Old Style", Palatino, Georgia, serif' };
 
 // The Video button's hover card: a question as it would be typed, and the
-// agent's reply to it as a video.
-export function VideoAnswerPreview({ agent, on = false }: { agent: AICLI | null; on?: boolean }) {
+// agent's reply to it as a video, then how good that one should look.
+export function VideoAnswerPreview({
+  agent,
+  on = false,
+  quality,
+}: {
+  agent: AICLI | null;
+  on?: boolean;
+  quality?: ComposerAnswerTool["quality"];
+}) {
   return (
     <AnswerPreviewCard
       kind="video"
@@ -52,7 +62,14 @@ export function VideoAnswerPreview({ agent, on = false }: { agent: AICLI | null;
       about="Ask as usual. The reply is a narrated video."
       on={on}
       extra={<VideoLessonLink url={VIDEO_LESSON_URL} length={VIDEO_LESSON_LENGTH} />}
-      foot={<VideoVoiceLine />}
+      foot={
+        <>
+          {quality && (
+            <VideoQualityPicker {...quality} hint className="border-t border-[var(--border)] px-3.5 pb-2 pt-2.5" />
+          )}
+          <VideoVoiceLine />
+        </>
+      }
     />
   );
 }

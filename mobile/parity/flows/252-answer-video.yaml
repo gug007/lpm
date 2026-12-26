@@ -1,5 +1,6 @@
-# A reply's Video button asks how far the video goes, a strip under the reply follows it,
-# and it plays with its chapters. Ask About This Moment starts a question in the composer.
+# A reply's Video button asks how good the video looks and how far it goes, a strip under
+# the reply follows it, and it plays with its chapters. One in Low quality can be made again
+# in a better one. Ask About This Moment starts a question in the composer.
 # Fork Session has its own button in the row.
 appId: cx.lpm.mobile
 name: 252-answer-video
@@ -42,6 +43,11 @@ tags: [demo, terminal, conversation]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-sheet
+- tapOn: "Low"
+- extendedWaitUntil:
+    visible: "Low is the fastest to make.*"
+    timeout: 5000
+- takeScreenshot: 2-sheet-low
 - tapOn: "Main idea.*"
 - extendedWaitUntil:
     visible: "Making a video.*"
@@ -49,9 +55,32 @@ tags: [demo, terminal, conversation]
 - assertVisible: "Stop"
 - takeScreenshot: 3-making
 - extendedWaitUntil:
+    visible: "(Recording|Trying) the .*[0-9]+%|[0-9]+% · .* left"
+    timeout: 15000
+- takeScreenshot: 3-progress
+- extendedWaitUntil:
     visible: "Watch"
     timeout: 25000
+- assertVisible: ".*Low quality.*"
 - takeScreenshot: 4-ready
+- tapOn: "Watch"
+- extendedWaitUntil:
+    visible: "Checked again.*"
+    timeout: 10000
+- tapOn: "Video Options"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Make It in Normal Quality.*"
+- takeScreenshot: 4-better
+- tapOn: "Make It in High Quality.*"
+- extendedWaitUntil:
+    visible: "62% · .* left"
+    timeout: 5000
+- takeScreenshot: 4-time-left
+- extendedWaitUntil:
+    visible: ".*High quality.*"
+    timeout: 25000
+- takeScreenshot: 4-remade
 - tapOn: "Watch"
 - extendedWaitUntil:
     visible: "Checked again.*"

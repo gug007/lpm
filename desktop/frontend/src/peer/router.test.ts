@@ -90,6 +90,26 @@ describe("translateResult", () => {
     expect(unclaimed.project).toBe("");
   });
 
+  it("names a video being made by its project, tab and files on the host", () => {
+    const now = { label: "Rendering the video", percent: 62 };
+    const [folder, answer] = translateResult("videos_making", A, [
+      { id: "/m/tour", project: "web", terminalId: "web-1", still: "/m/tour/frames/01.jpg", now },
+      { id: "3f2a", project: "web", path: "/m/tour/tour.mp4" },
+    ]) as Record<string, unknown>[];
+    expect(folder).toEqual({
+      id: `/@peer-${A}/m/tour`,
+      project: `peer-${A}-web`,
+      terminalId: `peer-${A}-web-1`,
+      still: `/@peer-${A}/m/tour/frames/01.jpg`,
+      now,
+    });
+    expect(answer).toEqual({ id: "3f2a", project: `peer-${A}-web`, path: `/@peer-${A}/m/tour/tour.mp4` });
+  });
+
+  it("says whose videos moved on", () => {
+    expect(translatePeerEventPayload("videos-making-changed", A, null)).toEqual({ machine: A });
+  });
+
   it("marks a popup page's file as the host's", () => {
     const out = translateResult("action_popup", A, { html: "<p></p>", file: "/srv/app/page.html" }) as { file: string };
     expect(isPeerMarked(out.file)).toBe(true);

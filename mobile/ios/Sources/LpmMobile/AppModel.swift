@@ -315,6 +315,8 @@ final class AppModel {
     var workStatusOrder: [String] = []
     // The Mac's Settings › Git › Auto pull, refreshed with every projects list.
     var autoPullMode: AutoPullMode = .off
+    // The Mac's Video settings › Default quality, likewise; nil where it can't be asked for one.
+    var videoQuality: VideoQuality?
     // The Mac's Settings › Agents › In the sidebar › Seen agents per project, likewise.
     var seenAgentsShown = 3
     // The Mac's Settings › Agents › In the sidebar › Keep finished agents until archived, likewise.
@@ -1574,6 +1576,7 @@ final class AppModel {
         workStatuses = defaultWorkStatusPalette
         workStatusOrder = []
         autoPullMode = .off
+        videoQuality = nil
         seenAgentsShown = 3
         keepFinishedAgents = false
         claudeAccounts = nil

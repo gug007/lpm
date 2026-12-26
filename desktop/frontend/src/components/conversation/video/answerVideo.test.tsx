@@ -6,6 +6,7 @@ import { createStore } from "zustand/vanilla";
 import type { AnswerVideo } from "../../../conversation/answerVideo";
 import { useAnswerVideoStore } from "../../../store/answerVideo";
 import { useSettingsStore } from "../../../store/settings";
+import { useVideoSetup } from "../../../store/videoSetup";
 import { ConversationAnswer } from "../ConversationAnswer";
 import {
   ConversationScopeContext,
@@ -30,6 +31,7 @@ vi.mock("../ConversationMarkdown", () => ({ ConversationMarkdown: ({ text }: { t
 let container: HTMLDivElement;
 let root: Root;
 const start = vi.fn();
+const remake = vi.fn();
 const remove = vi.fn();
 const fork = vi.fn();
 const edit = vi.fn();
@@ -37,7 +39,7 @@ const scope = {
   quote: vi.fn(),
   edit,
   fork,
-  video: { start, remove },
+  video: { start, remake, remove },
   scroller: { current: null },
   session: { provider: "claude", sessionId: "s" },
   projectName: "app",
@@ -45,7 +47,7 @@ const scope = {
   relative: (path: string) => path,
 } as unknown as ConversationScope;
 
-const making: AnswerVideo = { id: "v", item: "t", depth: "steps", stage: "making", step: 1, startedAt: Date.now() };
+const making: AnswerVideo = { id: "v", item: "t", depth: "steps", quality: "normal", stage: "making", step: 1, startedAt: Date.now() };
 const ready: AnswerVideo = {
   ...making,
   stage: "ready",
@@ -90,7 +92,7 @@ beforeEach(() => {
   root = createRoot(container);
   HTMLMediaElement.prototype.canPlayType = () => "maybe";
   vi.clearAllMocks();
-  useSettingsStore.setState({ replyFooter: undefined, videoDepth: undefined });
+  useSettingsStore.setState({ replyFooter: undefined, videoDepth: undefined, videoQuality: undefined });
   useAnswerVideoStore.setState({ open: null, find: null });
 });
 
@@ -119,7 +121,7 @@ describe("the row under a reply", () => {
     expect(fork).toHaveBeenCalledWith("t");
     click(button("More"));
     click(byText("Explain in a video"));
-    expect(start).toHaveBeenCalledWith("t", "idea");
+    expect(start).toHaveBeenCalledWith("t", "idea", "normal");
   });
 
   it("leaves them out where the chat has none, and for words in the middle of a turn", () => {
@@ -135,7 +137,7 @@ describe("the row under a reply", () => {
     useSettingsStore.setState({ videoDepth: "code" });
     show();
     click(button("Explain in a video"));
-    expect(start).toHaveBeenCalledWith("t", "code");
+    expect(start).toHaveBeenCalledWith("t", "code", "normal");
   });
 
   it("stays, saying why, where none can be made", () => {
@@ -147,6 +149,66 @@ describe("the row under a reply", () => {
   });
 });
 
+describe("the quality of an answer's video", () => {
+  const option = (name: string) => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === name);
+  const onCard = () => document.querySelector(".tooltip-in");
+  function openCard() {
+    const trigger = button("Explain in a video")!.parentElement!;
+    act(() => {
+      trigger.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }));
+      vi.advanceTimersByTime(1000);
+    });
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useVideoSetup.setState({ parts: [{ id: "skill", ready: true, needsHomebrew: false }] });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("is picked on the card, which stays up until a depth starts the video", () => {
+    show();
+    openCard();
+    expect(onCard()?.textContent).toContain("Ready in 5 to 15 minutes. Keep working.");
+    click(option("Low"));
+    expect(start).not.toHaveBeenCalled();
+    expect(onCard()?.textContent).toContain("Fastest to make. Keep working.");
+    click(document.querySelector<HTMLElement>('[aria-label="Step by step, 2–3 min"]'));
+    expect(start).toHaveBeenCalledWith("t", "steps", "low");
+    expect(onCard()).toBeNull();
+    openCard();
+    expect(onCard()?.textContent).toContain("Normal is your default");
+  });
+
+  it("is said under a video that isn't a normal one, with the better ones to make it in", () => {
+    withVideo({ ...ready, quality: "low" });
+    expect(container.textContent).toContain("1:08 · 2 chapters · Low quality");
+    click(button("Video options"));
+    const rows = () => [...document.querySelectorAll<HTMLElement>("button")].map((b) => b.textContent);
+    expect(rows()).toEqual(
+      expect.arrayContaining([
+        "Make it againLow",
+        "Make it in Normal qualityKeeps the script and the voice",
+        "Make it in High qualityKeeps the script and the voice",
+      ]),
+    );
+    click(option("Make it in High qualityKeeps the script and the voice"));
+    expect(remake).toHaveBeenCalledWith("v", "high");
+    click(button("Video options"));
+    click(option("Make it againLow"));
+    expect(start).toHaveBeenCalledWith("t", "steps", "low");
+  });
+
+  it("has nothing better to offer for the best, or where the computer can't be asked", () => {
+    withVideo({ ...ready, quality: "high" });
+    click(button("Video options"));
+    expect(document.body.textContent).toContain("Make it again");
+    expect(document.body.textContent).not.toContain("Make it in");
+    withVideo({ ...ready, quality: undefined });
+    expect(document.body.textContent).not.toContain("quality");
+    expect(document.body.textContent).not.toContain("Make it in");
+  });
+});
+
 describe("an answer's video", () => {
   it("says which step it's on, and stops", () => {
     withVideo(making);
@@ -155,6 +217,15 @@ describe("an answer's video", () => {
     expect(button("Explain in a video")).toBeNull();
     click(byText("Stop"));
     expect(remove).toHaveBeenCalledWith("v");
+  });
+
+  it("says how far it is and when it's ready", () => {
+    const now = { label: "Rendering the video", percent: 62, endsAt: Date.now() + 118_000 };
+    withVideo({ ...making, step: 3, now });
+    expect(container.textContent).toContain("Rendering the video · 62% · about 2 min left");
+    const filled = [...container.querySelectorAll<HTMLElement>("[style*=width]")].map((el) => el.style.width);
+    expect(filled).toEqual(["100%", "100%", "100%", "62%"]);
+    expect(button("Making a video · Rendering the video")).not.toBeNull();
   });
 
   it("opens in place once it's ready, and asks about a moment", () => {
@@ -171,11 +242,11 @@ describe("an answer's video", () => {
     expect(container.querySelector("video")).toBeTruthy();
   });
 
-  it("says where it stopped, and tries again as deep as before", () => {
-    withVideo({ ...making, stage: "failed" });
+  it("says where it stopped, and tries again as it was asked for", () => {
+    withVideo({ ...making, stage: "failed", quality: "low" });
     expect(container.textContent).toContain("It stopped while recording the voice");
     click(byText("Try again"));
-    expect(start).toHaveBeenCalledWith("t", "steps");
+    expect(start).toHaveBeenCalledWith("t", "steps", "low");
     click(button("Dismiss"));
     expect(remove).toHaveBeenCalledWith("v");
   });

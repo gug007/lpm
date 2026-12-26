@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SshHostInfo
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +20,7 @@ class InboundProjectsTest {
     @Test
     fun projects() {
         val f = decode<Inbound.Projects>(
-            """{ "t": "projects", "autoPullMode": "chosen", "workStatusOrder": ["done", "custom:Ship"],
+            """{ "t": "projects", "autoPullMode": "chosen", "videoQuality": "high", "workStatusOrder": ["done", "custom:Ship"],
                  "workStatuses": [{ "label": "Ship", "emoji": "🚢" }, { "label": " " }],
                  "projects": [{ "name": "storefront", "label": "Storefront", "running": true },
                               { "name": "storefront-2", "parentName": "storefront", "worktree": true }] }"""
@@ -29,6 +30,7 @@ class InboundProjectsTest {
         assertEquals(listOf(CustomWorkStatus("Ship", "🚢")), f.workStatuses)
         assertEquals(listOf("done", "custom:Ship"), f.workStatusOrder)
         assertEquals(AutoPullMode.Chosen, f.autoPullMode)
+        assertEquals(VideoQuality.HIGH, f.videoQuality)
         assertEquals(3, f.seenAgentsShown)
         assertFalse(f.keepFinishedAgents)
     }
@@ -54,6 +56,7 @@ class InboundProjectsTest {
         val f = decode<Inbound.Projects>("""{ "t": "projects", "projects": [] }""")
         assertEquals(defaultWorkStatusPalette, f.workStatuses)
         assertEquals(AutoPullMode.Off, f.autoPullMode)
+        assertNull(f.videoQuality)
         assertTrue(f.workStatusOrder.isEmpty())
         val malformed =
             decode<Inbound.Projects>(

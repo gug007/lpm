@@ -1,8 +1,8 @@
 package cx.lpm.mobile.core.demo
 
-// Demo Mode's videos of answers (`answerVideo`, `answerVideoRemove`), kept per tab. The
-// demo makes none: one goes through its steps in seconds and ends as the sample both apps
-// ship (mobile/shared/demo).
+// Demo Mode's videos of answers (`answerVideo`, `answerVideoRemake`, `answerVideoRemove`),
+// kept per tab. The demo makes none: one goes through its steps in seconds and ends as the
+// sample both apps ship (mobile/shared/demo).
 
 private const val FOLDER = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice"
 internal const val ANSWER_VIDEO_PATH = "$FOLDER/why-checkout-checks-your-coupon-twice.mp4"
@@ -21,11 +21,29 @@ internal fun DemoServer.registerAnswerVideoHandlers() {
                 "id" to video,
                 "item" to item,
                 "depth" to (o.string("depth") ?: "idea"),
+                "quality" to (o.string("quality") ?: "normal"),
                 "stage" to "making",
                 "step" to 0,
                 "startedAt" to nowMillis()
             )
         answerVideos("answerVideo", o)
+        advanceAnswerVideo(id, video)
+    }
+    register("answerVideoRemake") { o ->
+        val id = o.string("id").orEmpty()
+        world.answerVideosMade += 1
+        val video = "demo-video-${world.answerVideosMade}"
+        val again = mapOf(
+            "id" to video,
+            "quality" to (o.string("quality") ?: "normal"),
+            "stage" to "making",
+            "step" to STEPS - 1,
+            "startedAt" to nowMillis(),
+            "now" to doing(STEPS - 1)
+        )
+        world.answerVideos[id] = world.answerVideos[id].orEmpty()
+            .map { if (it["id"] == o.string("video")) it + again else it }
+        answerVideos("answerVideoRemake", o)
         advanceAnswerVideo(id, video)
     }
     register("answerVideoRemove") { o ->
@@ -55,7 +73,11 @@ private fun DemoServer.advanceAnswerVideo(id: String, video: String) {
         val videos = world.answerVideos[id].orEmpty()
         val now = videos.firstOrNull { it["id"] == video } ?: return@after
         val step = (now["step"] as Int) + 1
-        val next = if (step < STEPS) now + ("step" to step) else now + SAMPLE
+        val next = if (step < STEPS) {
+            now + mapOf("step" to step, "now" to doing(step))
+        } else {
+            now - "now" + SAMPLE
+        }
         world.answerVideos[id] = videos.map { if (it["id"] == video) next else it }
         if (step < STEPS) advanceAnswerVideo(id, video)
         if (id in world.conversationWatches) {
@@ -65,6 +87,21 @@ private fun DemoServer.advanceAnswerVideo(id: String, video: String) {
             )
         }
     }
+}
+
+/** What a video at [step] says it's doing; its script has nothing to measure. */
+private fun DemoServer.doing(step: Int): Dict? = when (step) {
+    1 -> mapOf("label" to "Recording the voice", "percent" to 40)
+
+    2 -> mapOf("label" to "Trying the steps", "percent" to 55)
+
+    3 -> mapOf(
+        "label" to "Rendering the video",
+        "percent" to 62,
+        "endsAt" to nowMillis() + (STEP_SECONDS * 1000).toLong()
+    )
+
+    else -> null
 }
 
 private fun line(at: Number, text: String): Dict = mapOf("at" to at, "text" to text)

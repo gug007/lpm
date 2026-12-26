@@ -39,15 +39,17 @@ internal fun ConversationVideosHost(
         videos.refuse = viewModel::refuse
         videos.watch = { watching = it.id }
         videos.start = viewModel::start
+        videos.remake = viewModel::remake
         videos.remove = viewModel::remove
     }
     CompositionLocalProvider(LocalVideos provides videos, content = content)
     asking?.let { item ->
         AnswerVideoSheet(
             depth = viewModel.depth,
-            onPick = {
-                viewModel.depth = it
-                viewModel.start(item, it)
+            quality = viewModel.quality,
+            onPick = { depth, quality ->
+                viewModel.depth = depth
+                viewModel.start(item, depth, quality)
             },
             onDismiss = { asking = null }
         )
@@ -60,7 +62,8 @@ internal fun ConversationVideosHost(
             video = open,
             media = actions.media,
             onAsk = actions.onCompose,
-            onAgain = { viewModel.start(open.item, open.depth) },
+            onAgain = { viewModel.start(open.item, open.depth, open.quality) },
+            onRemake = { viewModel.remake(open, it) },
             onRemove = { viewModel.remove(open) },
             onDismiss = { watching = null }
         ) { path, playback, modifier, still ->

@@ -22,20 +22,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.feature.terminal.R
 
 /**
  * The answer the next prompt asks for, shown over the field while it's on, so it's
- * always in sight and one tap from undone. Kept in step with iOS's `ComposerAnswerChip`.
+ * always in sight and one tap from undone, with a video's quality when it isn't the normal
+ * one. Kept in step with iOS's `ComposerAnswerChip`.
  */
 @Composable
 internal fun ComposerAnswerChip(
     kind: AnswerKind,
+    quality: VideoQuality,
     onOff: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accent = answerAccent
-    val chip = stringResource(kind.chip)
+    val name = stringResource(kind.chip)
+    val chip = if (kind == AnswerKind.Video) quality.label(name) else name
     val description = "$chip, ${stringResource(R.string.answer_back_to_text)}"
     Row(
         modifier = modifier

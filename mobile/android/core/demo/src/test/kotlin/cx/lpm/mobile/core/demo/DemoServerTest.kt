@@ -146,7 +146,7 @@ class DemoServerTest {
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "conversationDetail", "conversationPin", "conversationUnpin", "answerVideo",
-        "answerVideoRemove",
+        "answerVideoRemake", "answerVideoRemove",
         "rewindAgent", "setAgentMode", "answers", "agentStatus", "renameProject",
         "setProjectAbout",
         "linkIcon", "readFile",

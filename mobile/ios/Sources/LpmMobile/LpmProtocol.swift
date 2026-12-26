@@ -1146,10 +1146,12 @@ enum Wire {
         // user's own statuses and the order they put the menu in), since the
         // menu is only ever opened against a project from this same list. So
         // does the Mac's auto pull setting, which every project's choice follows,
-        // how many seen agents a project lists before folding the rest, and
-        // whether it keeps finished agents as seen once opened.
+        // how many seen agents a project lists before folding the rest, whether
+        // it keeps finished agents as seen once opened, and the quality its new
+        // videos start with.
         case projects([Project], workStatuses: [CustomWorkStatus], workStatusOrder: [String],
-                      autoPullMode: AutoPullMode, seenAgentsShown: Int, keepFinishedAgents: Bool)
+                      autoPullMode: AutoPullMode, seenAgentsShown: Int, keepFinishedAgents: Bool,
+                      videoQuality: VideoQuality?)
         // `pins` is nil from a Mac without "projectPins".
         case sidebar(order: [String], groups: [ProjectFolder], pins: [String]?)
         // Server push: the Mac's folders, order or pins changed.
@@ -1543,7 +1545,8 @@ enum Wire {
                     workStatusOrder: obj["workStatusOrder"] as? [String] ?? [],
                     autoPullMode: AutoPullMode(wire: obj["autoPullMode"]),
                     seenAgentsShown: min(max(obj["seenAgentsShown"] as? Int ?? 3, 1), 10),
-                    keepFinishedAgents: obj["keepFinishedAgents"] as? Bool ?? false
+                    keepFinishedAgents: obj["keepFinishedAgents"] as? Bool ?? false,
+                    videoQuality: VideoQuality(wire: obj["videoQuality"])
                 )
             case "sidebar":
                 return .sidebar(
@@ -1630,7 +1633,7 @@ enum Wire {
                 return .conversationPins(reqId: Wire.reqIdString(obj["reqId"]),
                                          ok ? ConversationPin.list(obj["pins"]) ?? [] : nil,
                                          error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the pins."))
-            case "answerVideo", "answerVideoRemove":
+            case "answerVideo", "answerVideoRemake", "answerVideoRemove":
                 let ok = obj["ok"] as? Bool ?? false
                 return .answerVideos(reqId: Wire.reqIdString(obj["reqId"]),
                                      ok ? AnswerVideo.list(obj["videos"]) ?? [] : nil,

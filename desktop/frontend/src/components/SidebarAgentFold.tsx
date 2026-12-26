@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { MARK_SLOT } from "./AgentStateIcon";
-import { stopPointer } from "./sidebarRowClass";
+import { SIDEBAR_SUBROW_CLASS, stopPointer } from "./sidebarRowClass";
 
 interface SidebarAgentFoldProps {
   count: number;
@@ -20,7 +20,7 @@ export function SidebarAgentFold({ count, expanded, lead, onToggle, onArchive }:
         onClick={onToggle}
         onPointerDown={stopPointer}
         aria-expanded={expanded}
-        className={`flex w-full select-none items-center gap-2 rounded-md py-1 pr-3 text-left text-[11px] text-[var(--text-muted)] outline-none transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--accent-cyan)]/60 ${lead}`}
+        className={`${SIDEBAR_SUBROW_CLASS} text-[11px] ${lead}`}
       >
         <span className={`${MARK_SLOT} flex items-center justify-center`}>
           <ChevronRight size={11} className={`transition-transform ${expanded ? "rotate-90" : ""}`} />

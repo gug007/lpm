@@ -19,6 +19,17 @@ describe("buildVideoRequest", () => {
     );
   });
 
+  it("asks for a quality at the end, unless it's the normal one or the prompt names its own", () => {
+    expect(buildVideoRequest("claude", "Show checkout.\nThen the refund.", "low")).toBe(
+      "/explaincast Show checkout.\nThen the refund. --quality low",
+    );
+    expect(buildVideoRequest("codex", "Show checkout", "high")).toBe("$explaincast Show checkout --quality high");
+    expect(buildVideoRequest("claude", "Show checkout", "normal")).toBe("/explaincast Show checkout");
+    expect(buildVideoRequest("claude", "Show checkout --quality high", "low")).toBe(
+      "/explaincast Show checkout --quality high",
+    );
+  });
+
   it("leaves a prompt that already calls the skill alone", () => {
     expect(buildVideoRequest("claude", "/explaincast Explain retries")).toBe("/explaincast Explain retries");
     expect(buildVideoRequest("codex", "$explaincast Explain retries")).toBe("$explaincast Explain retries");

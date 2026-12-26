@@ -3,6 +3,7 @@ import Foundation
 extension AppModel {
     func wireAutoPull(_ c: LpmClient) {
         c.onAutoPullMode = { [weak self] mode in self?.autoPullMode = mode }
+        c.onVideoQuality = { [weak self] quality in self?.videoQuality = quality }
         // A refused choice leaves the optimistic row wearing something the Mac
         // never wrote, so re-ask for the list rather than trusting the next push.
         c.onSetAutoPull = { [weak self] _, error in

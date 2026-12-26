@@ -1,9 +1,11 @@
 package cx.lpm.mobile.feature.terminal.composer
 
+import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -16,7 +18,9 @@ data class ComposerAnswer(
     /** Each kind the terminal's agent can make. */
     val offers: Map<AnswerKind, AnswerOffer> = emptyMap(),
     /** What the next prompt asks the agent for instead of a text answer. */
-    val kind: AnswerKind? = null
+    val kind: AnswerKind? = null,
+    /** What the Mac starts a new video with. */
+    val quality: VideoQuality = VideoQuality.NORMAL
 )
 
 /**
@@ -37,8 +41,7 @@ internal class ComposerAnswers(
         terminals?.state ?: flowOf(null),
         session?.state?.map { it.activeRecord?.isMac != false }?.distinctUntilChanged()
             ?: flowOf(true),
-        projects?.state?.map { it.project(target.project)?.isRemote == true }
-            ?.distinctUntilChanged() ?: flowOf(false),
+        projects?.state?.map(::where)?.distinctUntilChanged() ?: flowOf(where(null)),
         ::answer
     ).distinctUntilChanged()
 
@@ -47,10 +50,17 @@ internal class ComposerAnswers(
             picked = store?.current?.answer,
             terms = terminals?.state?.value,
             mac = session?.state?.value?.activeRecord?.isMac != false,
-            ssh = projects?.state?.value?.project(target.project)?.isRemote == true
+            where = where(projects?.state?.value)
         )
 
     val kind: AnswerKind? get() = current.kind
+
+    private data class Where(val ssh: Boolean, val quality: VideoQuality)
+
+    private fun where(state: ProjectsState?) = Where(
+        ssh = state?.project(target.project)?.isRemote == true,
+        quality = state?.videoQuality ?: VideoQuality.NORMAL
+    )
 
     fun toggle(kind: AnswerKind) {
         val store = store ?: return
@@ -65,23 +75,25 @@ internal class ComposerAnswers(
      * The composed prompt as it goes out: an ask for a video or an image while
      * the next prompt is one, the prompt itself otherwise.
      */
-    fun outgoing(body: String): String =
-        kind?.request(terminals?.state?.value.cli(target), body) ?: body
+    fun outgoing(body: String): String = current.let {
+        it.kind?.request(terminals?.state?.value.cli(target), body, it.quality) ?: body
+    }
 
     private fun answer(
         picked: AnswerKind?,
         terms: TerminalsState?,
         mac: Boolean,
-        ssh: Boolean
+        where: Where
     ): ComposerAnswer {
         if (!target.terminalTools || terms.cli(target).isEmpty()) return ComposerAnswer()
         val offers = buildMap {
             if (terms.slashRows(target).any { it.name == VideoRequest.SKILL }) {
                 put(AnswerKind.Video, AnswerOffer(R.string.video_needs_mac.takeUnless { mac }))
             }
-            put(AnswerKind.Image, AnswerOffer(R.string.answer_not_in_ssh.takeIf { ssh }))
+            put(AnswerKind.Image, AnswerOffer(R.string.answer_not_in_ssh.takeIf { where.ssh }))
         }
         val offer = picked?.let { offers[it] }
-        return ComposerAnswer(offers, picked.takeIf { offer != null && offer.offReason == null })
+        val kind = picked.takeIf { offer != null && offer.offReason == null }
+        return ComposerAnswer(offers, kind, where.quality)
     }
 }

@@ -8,13 +8,13 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[cfg(target_os = "macos")]
-pub(super) fn root() -> Option<PathBuf> {
+pub(crate) fn root() -> Option<PathBuf> {
     crate::video_settings::videos_dir().map(PathBuf::from)
 }
 
 // explaincast records on macOS only.
 #[cfg(not(target_os = "macos"))]
-pub(super) fn root() -> Option<PathBuf> {
+pub(crate) fn root() -> Option<PathBuf> {
     None
 }
 

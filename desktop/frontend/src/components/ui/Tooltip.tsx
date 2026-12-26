@@ -30,7 +30,7 @@ interface TooltipProps {
   // pointer moves from the trigger onto it.
   interactive?: boolean;
   // An interactive card whose buttons each finish the job: a click on one
-  // takes it down.
+  // takes it down, except inside `data-keeps-card`, for choices made first.
   dismissOnClick?: boolean;
   // Above or below the trigger, whichever the card fits on when `side` has no
   // room for it. Not with `arrow`, which stays on `side`.
@@ -54,6 +54,8 @@ const ARROW: Record<Side, { edge: Side; borders: string }> = {
   right: { edge: "left", borders: "border-b border-l" },
   left: { edge: "right", borders: "border-r border-t" },
 };
+
+const finishes = (clicked: Element) => clicked.closest("button, a")?.closest("[data-keeps-card]") === null;
 
 export function Tooltip({ content, children, side = "top", align = "center", wide = false, maxWidth, flush = false, arrow, maxLines, delay = 0, triggerClassName = "inline-flex", disabled = false, interactive = false, dismissOnClick = false, flip = false }: TooltipProps) {
   const triggerRef = useRef<HTMLSpanElement>(null);
@@ -249,7 +251,7 @@ export function Tooltip({ content, children, side = "top", align = "center", wid
           role={interactive ? undefined : "tooltip"}
           onMouseEnter={interactive ? clearHideTimer : undefined}
           onMouseLeave={interactive ? leave : undefined}
-          onClick={dismissOnClick ? (e) => (e.target as Element).closest("button, a") && hide() : undefined}
+          onClick={dismissOnClick ? (e) => finishes(e.target as Element) && hide() : undefined}
           style={{
             top: pos?.top ?? 0,
             left: pos?.left ?? 0,

@@ -1,5 +1,6 @@
 //! What the agent making an answer's video is asked, and how it's started: a
 //! run of its own, given the question and the answer, so the chat stays free.
+use super::quality::Quality;
 use crate::agent_conversation::{Body, Item};
 use crate::agent_conversation_claude::opens_turn;
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,8 @@ pub(super) const SKILL: &str = "explaincast";
 const ANSWER_CHARS: usize = 24_000;
 const EARLIER_CHARS: usize = 1_500;
 const EARLIER_TURNS: usize = 2;
+const AT_WORK: &str = "- Write files with your file tools. In the shell, run only the skill's own new.js and take.sh, one command at a time and by their full paths.
+- Run take.sh in the foreground with a 10 minute timeout and wait for it. Never end your turn while one is running.";
 
 /// How far the video goes into the answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -107,11 +110,18 @@ fn clip(text: &str, max: usize) -> String {
     format!("{}…", cut.trim_end())
 }
 
-pub(super) fn prompt(cli: &str, talk: &Talk, depth: Depth, root: &str) -> String {
-    let call = if cli == "claude" { "/" } else { "$" };
+/// How `cli` is told to run the skill.
+fn call(cli: &str) -> String {
+    let sign = if cli == "claude" { "/" } else { "$" };
+    format!("{sign}{SKILL}")
+}
+
+pub(super) fn prompt(cli: &str, talk: &Talk, depth: Depth, quality: Quality, root: &str) -> String {
     let mut out = format!(
-        "{call}{SKILL} Explain the answer below to me in a video, for someone who just read it and wants to see it. {} --for me\n",
-        depth.asked()
+        "{} Explain the answer below to me in a video, for someone who just read it and wants to see it. {} --for me{}\n",
+        call(cli),
+        depth.asked(),
+        quality.flag()
     );
     if !talk.earlier.is_empty() {
         out.push_str("\nEarlier in the chat, for context only:\n<earlier>\n");
@@ -137,13 +147,31 @@ How to make it:
 - Draw it as an idea, with --file page.html. Never use --app, and don't record a website or the running app: I'm using this computer.
 - The project is in {root}. Read its files when the answer needs them, and change nothing there.
 - Nobody can answer you while you work, so decide everything yourself.
-- Write files with your file tools. In the shell, run only the skill's own new.js and take.sh, one command at a time and by their full paths.
-- Run take.sh in the foreground with a 10 minute timeout and wait for it. Never end your turn while one is running.
+{AT_WORK}
 - Title it for what it explains, in at most 7 words. Start each part's first line with a \"chapter\" of 2 to 4 words, 2 to 5 parts in all.
 - End with the MP4's full path.
 "
     ));
     out
+}
+
+/// Asks for the finished video in `folder` at another quality: the same script,
+/// clips and page, recorded and rendered again.
+pub(super) fn remake_prompt(cli: &str, folder: &Path, quality: Quality) -> String {
+    format!(
+        "{call} Make the finished video in {folder} again at {id} quality. Set \"quality\" to \"{id}\" in its video.json and run take.sh on that folder, as the skill's Quality section says.
+
+How to make it:
+- It's the same video, only with a better picture. Keep its title, narration, voice, page and beats as they are. Change one only where a check fails, and no more than that needs.
+- Work in that folder. Don't start a new video.
+- Nobody can answer you while you work, so decide everything yourself.
+{AT_WORK}
+- End with the MP4's full path.
+",
+        call = call(cli),
+        folder = folder.display(),
+        id = quality.id(),
+    )
 }
 
 /// Claude, allowed what the skill needs and nothing in the project: it can read

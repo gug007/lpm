@@ -72,6 +72,7 @@ import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.UploadStep
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WeeklyRecap
 import cx.lpm.mobile.core.protocol.AnswerVideosReply
@@ -139,6 +140,9 @@ abstract class LpmClientCallbacks {
 
     // Whether the Mac keeps finished agents as seen once opened, likewise.
     var onKeepFinishedAgents: ((Boolean) -> Unit)? = null
+
+    // What the Mac starts a new video with, likewise; null where it can't be asked for one.
+    var onVideoQuality: ((VideoQuality?) -> Unit)? = null
     var onSidebar: (
         (order: List<String>, groups: List<ProjectFolder>, pins: List<String>?) -> Unit
     )? =

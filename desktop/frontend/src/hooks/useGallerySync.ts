@@ -3,7 +3,8 @@ import { EventsOn } from "../../bridge/runtime";
 import { announceFresh } from "../gallery/galleryNews";
 import { freshItems } from "../gallery/galleryModel";
 import { watchConnectedPeers } from "../peer/route";
-import { nowSecs, useGalleryStore } from "../store/gallery";
+import { nowSecs, peerSlugs, useGalleryStore } from "../store/gallery";
+import { useMakingVideosStore } from "../store/makingVideos";
 
 // lpm says when it generated something; explaincast writes its videos outside
 // lpm, so the list is also read again on a clock: each tick while a Gallery
@@ -18,7 +19,8 @@ function reloadOlderThan(ms: number): void {
   if (!document.hidden && Date.now() - s.loadedAt >= ms) void s.load();
 }
 
-const slugs = (peers: { slug: string }[]) => peers.map((p) => p.slug).join("\n");
+// Whether an answer's video, which has a toast of its own.
+const isAnswers = (path: string) => useMakingVideosStore.getState().videos.some((v) => v.answer && v.path === path);
 
 /** Keeps what agents made on this computer and every connected paired one
  *  current, for the Gallery pages and the footer's Gallery row, and toasts
@@ -28,7 +30,7 @@ export function useGallerySync(): void {
     const store = useGalleryStore;
     void store.getState().load();
     const offPeers = watchConnectedPeers((peers) => {
-      const changed = slugs(peers) !== slugs(store.getState().peers);
+      const changed = peerSlugs(peers) !== peerSlugs(store.getState().peers);
       store.setState({ peers });
       if (changed) void store.getState().load();
     });
@@ -40,7 +42,7 @@ export function useGallerySync(): void {
     let known: Set<string> | null = null;
     const offNews = store.subscribe((s, prev) => {
       if (s.items === prev.items) return;
-      const fresh = known ? freshItems(known, s.items, nowSecs()) : [];
+      const fresh = known ? freshItems(known, s.items, nowSecs()).filter((i) => !isAnswers(i.path)) : [];
       known = new Set(s.items.map((i) => i.path));
       if (fresh.length > 0 && s.onScreen === 0) announceFresh(fresh);
     });

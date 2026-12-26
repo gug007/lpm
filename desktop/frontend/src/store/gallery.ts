@@ -41,6 +41,8 @@ interface GalleryState {
   setTrashing: (paths: string[], on: boolean) => void;
 }
 
+export const peerSlugs = (peers: ConnectedPeer[]) => peers.map((p) => p.slug).join("\n");
+
 let loadSeq = 0;
 // Each computer's last answer as it came, so a read that finds nothing new
 // keeps the lists everything is drawn from.

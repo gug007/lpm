@@ -187,6 +187,7 @@ internal fun TerminalComposer(
         state.answerKind?.let {
             ComposerAnswerChip(
                 it,
+                state.answer.quality,
                 onOff = callbacks.onAnswerOff,
                 modifier = Modifier.padding(start = 14.dp, top = 8.dp)
             )

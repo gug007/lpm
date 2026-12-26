@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import cx.lpm.mobile.core.model.liveServiceNames
@@ -35,6 +36,8 @@ data class ProjectsState(
     val seenAgentsShown: Int = 3,
     /** The Mac's Settings › Agents › In the sidebar › Keep finished agents until archived. */
     val keepFinishedAgents: Boolean = false,
+    /** The Mac's Video settings › Default quality; null where it can't be asked for one. */
+    val videoQuality: VideoQuality? = null,
     /** Agents archived here that can still be undone; hidden, not yet sent. */
     val pendingAgentArchive: PendingAgentArchive? = null,
     /** project → desired running state while a Start/Stop is in flight. */

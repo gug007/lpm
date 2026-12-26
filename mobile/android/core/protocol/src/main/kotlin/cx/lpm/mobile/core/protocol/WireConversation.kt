@@ -75,12 +75,28 @@ sealed interface WireConversation {
         project: String,
         item: String,
         depth: String,
+        quality: String?,
         reqId: String
     ): String = frame("answerVideo") {
         put("id", id)
         put("project", project)
         put("item", item)
         put("depth", depth)
+        quality?.let { put("quality", it) }
+        put("reqId", reqId)
+    }
+
+    fun answerVideoRemake(
+        id: String,
+        project: String,
+        video: String,
+        quality: String,
+        reqId: String
+    ): String = frame("answerVideoRemake") {
+        put("id", id)
+        put("project", project)
+        put("video", video)
+        put("quality", quality)
         put("reqId", reqId)
     }
 

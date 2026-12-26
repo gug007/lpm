@@ -63,7 +63,7 @@ private fun Progress(video: AnswerVideo) {
             .size(width = 34.dp, height = 30.dp)
             .clearAndSetSemantics {
                 contentDescription = label
-                stateDescription = video.stepLabel
+                stateDescription = video.doingLabel
             },
         contentAlignment = Alignment.Center
     ) {

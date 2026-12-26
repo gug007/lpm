@@ -1,4 +1,4 @@
-import type { AnswerVideo } from "./answerVideo";
+import { keepUnchanged, type AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 import type { ConversationFrame, ConversationItem, ConversationPage, ConversationUsage } from "./types";
 
@@ -34,7 +34,7 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
   const usage = frame.usage ?? list.usage;
   const kept = frame.reset ? undefined : list;
   const pins = frame.pins ?? kept?.pins;
-  const videos = frame.videos ?? kept?.videos;
+  const videos = frame.videos ? keepUnchanged(kept?.videos, frame.videos) : kept?.videos;
   const videosOff = frame.videosOff ?? kept?.videosOff;
   const aside = { usage, pins, videos, videosOff };
   if (frame.reset) {

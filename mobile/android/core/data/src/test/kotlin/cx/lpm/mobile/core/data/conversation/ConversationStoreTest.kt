@@ -272,7 +272,7 @@ class ConversationStoreTest {
         val f = ready()
         f.store.watch(TERM, "api")
         f.receive(videoFrame(reset = true, ""","videos":[]"""))
-        val made = async { f.store.makeVideo(TERM, "api", "a", AnswerVideoDepth.STEPS) }
+        val made = async { f.store.makeVideo(TERM, "api", "a", AnswerVideoDepth.STEPS, null) }
         f.h.scheduler.runCurrent()
         val asked = f.socket.sentOf("answerVideo").single()
         assertEquals("steps", asked.string("depth"))

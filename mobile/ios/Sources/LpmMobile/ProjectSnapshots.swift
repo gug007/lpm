@@ -11,6 +11,7 @@ final class ProjectSnapshots {
         var workStatuses: [CustomWorkStatus] = defaultWorkStatusPalette
         var workStatusOrder: [String] = []
         var autoPullMode: AutoPullMode = .off
+        var videoQuality: VideoQuality?
         var sidebarOrder: [String] = []
         var groups: [ProjectFolder] = []
         var pins: [String] = []
@@ -46,11 +47,12 @@ final class ProjectSnapshots {
 
     func load(_ mac: UUID) -> Snapshot? {
         guard let entry = self.entry(mac), let projectsText = entry.projects,
-              case .projects(let projects, let statuses, let order, let autoPullMode, _, _) = Wire.Inbound.parse(projectsText) else {
+              case .projects(let projects, let statuses, let order, let autoPullMode, _, _,
+                             let videoQuality) = Wire.Inbound.parse(projectsText) else {
             return nil
         }
         var snapshot = Snapshot(projects: projects, workStatuses: statuses, workStatusOrder: order,
-                                autoPullMode: autoPullMode, at: entry.at)
+                                autoPullMode: autoPullMode, videoQuality: videoQuality, at: entry.at)
         if let sidebar = entry.sidebar, case .sidebar(let order, let groups, let pins) = Wire.Inbound.parse(sidebar) {
             snapshot.sidebarOrder = order
             snapshot.groups = groups

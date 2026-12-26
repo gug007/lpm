@@ -110,6 +110,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         c.onAutoPullMode = { mode -> mutable.update { it.copy(autoPullMode = mode) } }
         c.onSeenAgentsShown = { shown -> mutable.update { it.copy(seenAgentsShown = shown) } }
         c.onKeepFinishedAgents = { keep -> mutable.update { it.copy(keepFinishedAgents = keep) } }
+        c.onVideoQuality = { quality -> mutable.update { it.copy(videoQuality = quality) } }
         // Same for a refused auto pull choice.
         c.onSetAutoPull = { _, error ->
             if (error != null) {
@@ -210,6 +211,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             workStatuses = snapshot.workStatuses,
             workStatusOrder = snapshot.workStatusOrder,
             autoPullMode = snapshot.autoPullMode,
+            videoQuality = snapshot.videoQuality,
             sidebarOrder = snapshot.sidebarOrder,
             groups = snapshot.groups,
             pins = snapshot.pins

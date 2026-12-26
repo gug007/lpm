@@ -1,3 +1,5 @@
+import type { VideoNow } from "../videoProgress";
+import type { VideoQuality } from "../videoQuality";
 import type { ReplyMedia } from "./types";
 
 // A video explaining one answer, made in the background by the computer the
@@ -17,11 +19,15 @@ export interface AnswerVideo {
   /** The answer's entry. */
   item: string;
   depth: AnswerVideoDepth;
+  /** Absent from a computer that can't be asked for one. */
+  quality?: VideoQuality;
   stage: "making" | "ready" | "failed";
   /** Which of ANSWER_VIDEO_STEPS it's on. */
   step: number;
   /** In epoch ms. */
   startedAt: number;
+  /** Absent while its script is written, and from a computer that can't tell. */
+  now?: VideoNow;
   title?: string;
   error?: string;
   media?: ReplyMedia;
@@ -47,8 +53,18 @@ export const ANSWER_VIDEO_STEPS = [
   "Putting it together",
 ] as const;
 
-export const stepLabel = (video: AnswerVideo): string =>
+export const stepLabel = (video: Pick<AnswerVideo, "step">): string =>
   ANSWER_VIDEO_STEPS[Math.min(video.step, ANSWER_VIDEO_STEPS.length - 1)];
+
+/** What a frame says of a chat's videos, with those that are as they `were` kept
+ *  as they are: a video being made says something new every few seconds, and
+ *  only its own answer needs drawing again. */
+export function keepUnchanged(were: AnswerVideo[] | undefined, videos: AnswerVideo[]): AnswerVideo[] {
+  return videos.map((video) => {
+    const was = were?.find((v) => v.id === video.id);
+    return was && JSON.stringify(was) === JSON.stringify(video) ? was : video;
+  });
+}
 
 export const answerVideoTitle = (video: AnswerVideo): string => video.title ?? "A video of this answer";
 

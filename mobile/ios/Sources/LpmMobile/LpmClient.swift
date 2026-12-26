@@ -40,6 +40,8 @@ final class LpmClient: NSObject {
     var onSeenAgentsShown: ((Int) -> Void)?
     // Whether the Mac keeps finished agents as seen once opened, likewise.
     var onKeepFinishedAgents: ((Bool) -> Void)?
+    // What the Mac starts a new video with, likewise; nil where it can't be asked for one.
+    var onVideoQuality: ((VideoQuality?) -> Void)?
     var onSidebar: ((_ order: [String], _ groups: [ProjectFolder], _ pins: [String]?) -> Void)?
     var onSidebarChanged: (() -> Void)?
     var onStats: ((_ stats: AgentStats?, _ error: String?) -> Void)?
@@ -1239,8 +1241,14 @@ final class LpmClient: NSObject {
     func pinConversation(id: String, project: String, item: String, at: Date?, text: String, reqId: String) {
         sendLive(Wire.conversationPin(id: id, project: project, item: item, at: at, text: text, reqId: reqId))
     }
-    func makeAnswerVideo(id: String, project: String, item: String, depth: AnswerVideoDepth, reqId: String) {
-        sendLive(Wire.answerVideo(id: id, project: project, item: item, depth: depth.rawValue, reqId: reqId))
+    func makeAnswerVideo(id: String, project: String, item: String, depth: AnswerVideoDepth, quality: VideoQuality?,
+                         reqId: String) {
+        sendLive(Wire.answerVideo(id: id, project: project, item: item, depth: depth.rawValue,
+                                  quality: quality?.rawValue, reqId: reqId))
+    }
+    func remakeAnswerVideo(id: String, project: String, video: String, quality: VideoQuality, reqId: String) {
+        sendLive(Wire.answerVideoRemake(id: id, project: project, video: video, quality: quality.rawValue,
+                                        reqId: reqId))
     }
     func removeAnswerVideo(id: String, video: String, reqId: String) {
         sendLive(Wire.answerVideoRemove(id: id, video: video, reqId: reqId))
@@ -2112,12 +2120,13 @@ final class LpmClient: NSObject {
                 default: self.fatal(e)
                 }
             case .projects(let p, let statuses, let order, let autoPullMode, let seenAgentsShown,
-                           let keepFinishedAgents):
+                           let keepFinishedAgents, let videoQuality):
                 self.onProjects?(p)
                 self.onWorkStatusPalette?(statuses, order)
                 self.onAutoPullMode?(autoPullMode)
                 self.onSeenAgentsShown?(seenAgentsShown)
                 self.onKeepFinishedAgents?(keepFinishedAgents)
+                self.onVideoQuality?(videoQuality)
             case .sidebar(let order, let groups, let pins): self.onSidebar?(order, groups, pins)
             case .sidebarChanged: self.onSidebarChanged?()
             case .stats(let stats, let error): self.onStats?(stats, error)

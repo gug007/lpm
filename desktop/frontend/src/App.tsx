@@ -18,6 +18,7 @@ import { ArchiveProjectDialog } from "./components/archive/ArchiveProjectDialog"
 import { useCloseLeftArchived } from "./hooks/useCloseLeftArchived";
 import { useProjectArchiveSync } from "./hooks/useProjectArchiveSync";
 import { useGallerySync } from "./hooks/useGallerySync";
+import { useMakingVideosSync } from "./hooks/useMakingVideosSync";
 import { useShownProjects } from "./store/shownProjects";
 import { useBoardKeys } from "./components/board/useBoardKeys";
 import { usePortsWiring } from "./components/ports/usePortsWiring";
@@ -211,6 +212,7 @@ export default function App() {
   useProjectsSync();
   useProjectArchiveSync();
   useGallerySync();
+  useMakingVideosSync();
   useCloseLeftArchived();
   useGlobalAgentStatusSync();
   useAgentToasts();

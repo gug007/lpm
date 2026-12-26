@@ -731,6 +731,7 @@ mod vaultkeyfile;
 mod video_settings;
 mod video_setup;
 mod video_voice_sample;
+mod videomaking;
 mod voicetotext;
 #[cfg(target_os = "macos")]
 mod voicetotext_api;
@@ -866,8 +867,9 @@ use file_replace::*;
 use file_search::*;
 use files::*;
 use fonts::*;
-use answervideo::{answer_video_remove, answer_video_start};
+use answervideo::{answer_video_remake, answer_video_remove, answer_video_start};
 use gallery::{gallery_media, gallery_trash, note_video_request};
+use videomaking::videos_making;
 use generate::approval::{generate_answer, generate_requests};
 use generate::commands::{
     clear_generate_key, generate_allowed_projects, generate_forget_projects, generate_key_status,

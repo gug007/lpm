@@ -1,4 +1,5 @@
 import type { CommandMap } from "../backend";
+import { listDemoVideos } from "./makingVideos";
 
 // The sample Mac has an OpenAI key and no Google ones, so Settings shows both
 // states; nothing waits for an answer and nothing has been made yet.
@@ -29,6 +30,7 @@ export const generateCommands: CommandMap = {
   generate_usage: () => ({ images: 0, clips: 0, cents: 0, todayCents: 0 }),
   generated_file_record: () => null,
   gallery_media: () => [],
+  videos_making: () => listDemoVideos(),
   gallery_trash: () => null,
   note_video_request: () => null,
   generate_allowed_projects: () => [...allowed],

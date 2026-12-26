@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { useOverlay } from "../store/overlay";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
-import { answerSendLabel, type AnswerKind } from "../answerKind";
+import { answerSendLabel, videoSendLabel, type AnswerKind } from "../answerKind";
 import { AnswerKindIcon } from "./AnswerKindIcon";
 import { ANSWER_ACCENT, SEND_SHELL_CLASS, sendAnswerFaceClass, sendFaceClass, sendGlow, sendShellTint } from "./composerSendStyles";
 import { MENU_PANEL_CLASS } from "./ui/ContextMenuShell";
@@ -13,6 +13,7 @@ import { ChevronUpIcon, SendIcon } from "./icons";
 import { SendMenuItems } from "./SendMenuItems";
 import { Tooltip } from "./ui/Tooltip";
 import { enterHint } from "../shortcutHints";
+import type { VideoQuality } from "../videoQuality";
 import { VIDEO_SUBJECT_SEND_LABEL, type VideoSubject } from "../videoSubjects";
 import { VideoSubjectMenuItems } from "./VideoSubjectMenuItems";
 
@@ -42,6 +43,8 @@ export interface SendSplitButtonProps {
   // The prompt asks for a video or an image instead of a text answer:
   // the button says which and wears the accent for answers that aren't text.
   answer?: AnswerKind | null;
+  // The quality of the video it asks for, said when it isn't the normal one.
+  quality?: VideoQuality;
   // Video is on and the field is empty: Send asks for a recap instead of
   // waiting for a prompt, and its menu lists what else a video can be about.
   subjects?: { items: VideoSubject[]; onPick: (s: VideoSubject) => void };
@@ -59,7 +62,7 @@ const MENU_WIDTH = 300;
 // prompt (unchanged ↵ behaviour) and whose caret half opens a menu of the other
 // ways to send it. The menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, subjects, label, seat = "", onEscape }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, quality, subjects, label, seat = "", onEscape }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -114,7 +117,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
   }, [inert, open]);
 
   const divider = inert ? "bg-[var(--composer-border)]" : "bg-[var(--bg-primary)]/20";
-  const sendLabel = subjects ? VIDEO_SUBJECT_SEND_LABEL : answer ? answerSendLabel(answer) : (label ?? "Send");
+  const sendLabel = subjects ? videoSendLabel(VIDEO_SUBJECT_SEND_LABEL, quality) : answer ? answerSendLabel(answer, quality) : (label ?? "Send");
 
   return (
     <div

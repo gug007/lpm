@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.conversation
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.makeAnswerVideo
 import cx.lpm.mobile.core.data.client.pinConversation
+import cx.lpm.mobile.core.data.client.remakeAnswerVideo
 import cx.lpm.mobile.core.data.client.removeAnswerVideo
 import cx.lpm.mobile.core.data.client.requestConversationDetail
 import cx.lpm.mobile.core.data.client.requestConversationImage
@@ -25,6 +26,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.splitConversationKey
 import cx.lpm.mobile.core.protocol.AnswerVideosReply
@@ -324,9 +326,20 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         terminal: String,
         project: String,
         item: String,
-        depth: AnswerVideoDepth
+        depth: AnswerVideoDepth,
+        quality: VideoQuality?
     ): String? = changeVideos(terminal) { client, reqId ->
-        client.makeAnswerVideo(terminal, project, item, depth, reqId)
+        client.makeAnswerVideo(terminal, project, item, depth, quality, reqId)
+    }
+
+    /** Has the Mac make a finished video again at another quality, as it is otherwise. */
+    suspend fun remakeVideo(
+        terminal: String,
+        project: String,
+        video: String,
+        quality: VideoQuality
+    ): String? = changeVideos(terminal) { client, reqId ->
+        client.remakeAnswerVideo(terminal, project, video, quality, reqId)
     }
 
     /** Takes a video away, or stops one on its way; what went wrong, or null. */

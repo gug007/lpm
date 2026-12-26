@@ -120,6 +120,7 @@ internal val conversationParsers = parsers {
     put("conversationPin", ::conversationPins)
     put("conversationUnpin", ::conversationPins)
     put("answerVideo", ::answerVideos)
+    put("answerVideoRemake", ::answerVideos)
     put("answerVideoRemove", ::answerVideos)
     put("conversationDetail") { o ->
         ConversationDetailReply(

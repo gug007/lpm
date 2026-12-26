@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A bar for each step of a video on its way, filled up to the one it's on.
+/// A bar for each step of a video on its way, the one it's on filled as far as it is.
 struct AnswerVideoSteps: View {
-    let step: Int
+    let video: AnswerVideo
 
     var body: some View {
         HStack(spacing: 4) {
@@ -13,13 +13,13 @@ struct AnswerVideoSteps: View {
                         GeometryReader { bar in
                             Capsule()
                                 .fill(AgentPause.tint)
-                                .frame(width: bar.size.width * (i < step ? 1 : i == step ? 0.5 : 0))
+                                .frame(width: bar.size.width * (i < video.step ? 1 : i == video.step ? video.stepShare : 0))
                         }
                     }
                     .frame(height: 3)
             }
         }
-        .animation(.easeOut(duration: 0.5), value: step)
+        .animation(.easeOut(duration: 0.5), value: video.progress)
         .accessibilityHidden(true)
     }
 }

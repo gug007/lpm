@@ -19,16 +19,16 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.ui.agentPausedTint
 
-/** A bar for each step of a video on its way, filled up to the one it's on. */
+/** A bar for each step of a video on its way, the one it's on filled as far as it is. */
 @Composable
-internal fun AnswerVideoSteps(step: Int, modifier: Modifier = Modifier) {
+internal fun AnswerVideoSteps(video: AnswerVideo, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         AnswerVideo.STEPS.indices.forEach { i ->
             val filled by animateFloatAsState(
-                targetValue = if (i < step) {
+                targetValue = if (i < video.step) {
                     1f
-                } else if (i == step) {
-                    0.5f
+                } else if (i == video.step) {
+                    video.stepShare
                 } else {
                     0f
                 },

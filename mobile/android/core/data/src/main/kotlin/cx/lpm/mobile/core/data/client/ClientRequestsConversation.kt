@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.client
 
 import cx.lpm.mobile.core.model.AnswerVideoDepth
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.protocol.Wire
 
 // An agent tab's conversation. Live like a subscription: a frame is worth nothing on a
@@ -41,8 +42,17 @@ fun LpmClient.makeAnswerVideo(
     project: String,
     item: String,
     depth: AnswerVideoDepth,
+    quality: VideoQuality?,
     reqId: String
-) = sendLive(Wire.answerVideo(id, project, item, depth.id, reqId))
+) = sendLive(Wire.answerVideo(id, project, item, depth.id, quality?.id, reqId))
+
+fun LpmClient.remakeAnswerVideo(
+    id: String,
+    project: String,
+    video: String,
+    quality: VideoQuality,
+    reqId: String
+) = sendLive(Wire.answerVideoRemake(id, project, video, quality.id, reqId))
 
 fun LpmClient.removeAnswerVideo(id: String, video: String, reqId: String) =
     sendLive(Wire.answerVideoRemove(id, video, reqId))

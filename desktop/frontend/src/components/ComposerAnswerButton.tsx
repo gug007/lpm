@@ -2,6 +2,7 @@ import type { MouseEvent } from "react";
 import type { AnswerKind } from "../answerKind";
 import { COMPOSER_TOOL_LABEL, type ComposerToolVariant } from "../composerTools";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
+import type { ComposerAnswerTool } from "../hooks/useComposerAnswer";
 import type { AICLI } from "../types";
 import { ANSWER_CARD_FOOT_BG } from "./AnswerCardFoot";
 import { AnswerKindIcon } from "./AnswerKindIcon";
@@ -19,6 +20,8 @@ export interface ComposerAnswerButtonProps {
   // Why this terminal can't ask for it. The tool then says so instead of
   // acting, rather than disappearing and leaving the feature a mystery.
   offReason: string | null;
+  // Video only: the next one's quality, picked on the hover card.
+  quality?: ComposerAnswerTool["quality"];
   // The agent the answer would come from, whose mark its hover card shows.
   agent: AICLI | null;
   variant?: ComposerToolVariant;
@@ -30,7 +33,7 @@ export interface ComposerAnswerButtonProps {
 // of a text answer, and back. Its hover card shows what it does by example, on
 // or off, ending on what makes the answer and a Settings link the pointer can
 // reach; where it can't be used, it says why in one line.
-export function ComposerAnswerButton({ kind, on, onToggle, offReason, agent, variant = "button", onPick }: ComposerAnswerButtonProps) {
+export function ComposerAnswerButton({ kind, on, onToggle, offReason, quality, agent, variant = "button", onPick }: ComposerAnswerButtonProps) {
   const blocked = offReason !== null;
   const label = COMPOSER_TOOL_LABEL[kind];
   // Don't pull focus off the composer editor: the prompt is typed next.
@@ -57,7 +60,7 @@ export function ComposerAnswerButton({ kind, on, onToggle, offReason, agent, var
     : {
         content:
           kind === "video" ? (
-            <VideoAnswerPreview agent={agent} on={on} />
+            <VideoAnswerPreview agent={agent} on={on} quality={quality} />
           ) : (
             <ImageAnswerPreview agent={agent} on={on} />
           ),

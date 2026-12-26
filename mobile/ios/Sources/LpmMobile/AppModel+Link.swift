@@ -21,6 +21,7 @@ extension AppModel {
         workStatuses = snapshot.workStatuses
         workStatusOrder = snapshot.workStatusOrder
         autoPullMode = snapshot.autoPullMode
+        videoQuality = snapshot.videoQuality
         sidebarOrder = snapshot.sidebarOrder
         groups = snapshot.groups
         pins = snapshot.pins

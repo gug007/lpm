@@ -85,6 +85,7 @@ afterEach(() => {
     videoLocalVoice: undefined,
     videoGoogleModel: undefined,
     videoGoogleVoice: undefined,
+    videoQuality: undefined,
   });
 });
 
@@ -139,6 +140,31 @@ describe("Video settings", () => {
     expect(useSettingsStore.getState().videoNarrator).toBe("google");
     await act(async () => group.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
     expect(useSettingsStore.getState().videoNarrator).toBe("local");
+  });
+
+  it("sets the quality new videos start with, saying what it changes", async () => {
+    const level = (name: string) =>
+      [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Video quality"] button')].find((b) => b.textContent === name)!;
+    await render();
+    expect(level("Normal").getAttribute("aria-pressed")).toBe("true");
+    expect(text()).toContain("Checked when done");
+    await act(async () => level("Low").click());
+    expect(useSettingsStore.getState().videoQuality).toBe("low");
+    expect(text()).toContain("Fastest to make, for a first look");
+    expect(text()).toContain("Skips the pauses");
+    expect(text()).toContain("Not checked");
+    await act(async () => level("Normal").click());
+    expect(useSettingsStore.getState().videoQuality).toBeUndefined();
+  });
+
+  it("leaves only Normal with an explaincast from before qualities", async () => {
+    useSettingsStore.setState({ videoQuality: "high" });
+    useVideoSetup.setState({ parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
+    await render();
+    const levels = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Video quality"] button')];
+    expect(levels.map((b) => b.disabled)).toEqual([true, false, true]);
+    expect(levels[1].getAttribute("aria-pressed")).toBe("true");
+    expect(text()).toContain("Update the explaincast skill to pick a quality");
   });
 
   it("sends the window to setup when parts are missing", async () => {

@@ -261,10 +261,19 @@ final class ConversationStore {
     }
 
     /// Has the Mac make a video of an answer, in place of the last one; gives what went wrong.
-    func makeVideo(_ source: AnswerSource, item: String, depth: AnswerVideoDepth) async -> String? {
+    func makeVideo(_ source: AnswerSource, item: String, depth: AnswerVideoDepth,
+                   quality: VideoQuality?) async -> String? {
         await changeVideos(source) { [weak self] reqId in
             self?.client?.makeAnswerVideo(id: source.terminal, project: source.project, item: item, depth: depth,
-                                          reqId: reqId)
+                                          quality: quality, reqId: reqId)
+        }
+    }
+
+    /// Has the Mac make a finished video again at another quality, as it is otherwise.
+    func remakeVideo(_ source: AnswerSource, video: String, quality: VideoQuality) async -> String? {
+        await changeVideos(source) { [weak self] reqId in
+            self?.client?.remakeAnswerVideo(id: source.terminal, project: source.project, video: video,
+                                            quality: quality, reqId: reqId)
         }
     }
 

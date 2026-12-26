@@ -101,7 +101,8 @@ internal fun DemoWorld.projectsPayload(): Dict {
         "workStatusOrder" to emptyList<String>(),
         "autoPullMode" to "all",
         "seenAgentsShown" to 3,
-        "keepFinishedAgents" to true
+        "keepFinishedAgents" to true,
+        "videoQuality" to "normal"
     )
 }
 

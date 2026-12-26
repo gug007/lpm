@@ -2784,6 +2784,7 @@ fn handle_msg(
                     "autoPullMode": crate::gitautopull::auto_pull_mode(),
                     "seenAgentsShown": crate::status::seen::seen_shown(&settings),
                     "keepFinishedAgents": crate::status::seen::keeps_finished(&settings),
+                    "videoQuality": crate::answervideo::usual_quality(),
                 }),
             )?
         }
@@ -5293,7 +5294,7 @@ fn handle_msg(
         }
         "conversationPage" | "conversationDetail" | "conversationImage" | "conversationPin"
         | "conversationUnpin" => conversation::handle(hub, out, t, &v),
-        "answerVideo" | "answerVideoRemove" => {
+        "answerVideo" | "answerVideoRemake" | "answerVideoRemove" => {
             answer_video::handle(hub, app, out, device_id, t, &v);
         }
         "answerAgent" => answer::handle(hub, app, out, &v),

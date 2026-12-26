@@ -6,6 +6,7 @@ import type { GenerateApprovalMode } from "../generate";
 import { MAX_LISTEN_HOURS, type SpeechPriceUnit } from "../speech";
 import type { Theme } from "../theme";
 import type { RunMode } from "../types";
+import { isVideoQuality, type VideoQuality } from "../videoQuality";
 import {
   normalizeGitPull,
   normalizeGitPush,
@@ -249,6 +250,9 @@ export interface Settings {
   videoGoogleVoice?: string;
   // How far the last video of an answer went; unset is its main idea.
   videoDepth?: AnswerVideoDepth;
+  // What every new video starts with (videoQuality.ts), which the backend reads
+  // for one a phone asks for; unset is Normal.
+  videoQuality?: VideoQuality;
   preferredEditor?: string;
   detachedWindows?: Record<string, DetachedWindowState>;
   searchFilterMode?: boolean;
@@ -429,6 +433,7 @@ function normalize(s: main.Settings): Settings {
     generateKeepOutOfGit: s.generateKeepOutOfGit === false ? false : undefined,
     videoNarrator: s.videoNarrator && VIDEO_NARRATORS.includes(s.videoNarrator) ? s.videoNarrator : undefined,
     videoDepth: isAnswerVideoDepth(s.videoDepth) ? s.videoDepth : undefined,
+    videoQuality: isVideoQuality(s.videoQuality) ? s.videoQuality : undefined,
     videoLocalVoice: s.videoLocalVoice || undefined,
     videoCloudVoice: s.videoCloudVoice || undefined,
     videoOpenAiModel: s.videoOpenAiModel || undefined,

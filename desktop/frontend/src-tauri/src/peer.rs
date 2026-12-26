@@ -222,6 +222,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     crate::ci_watch::RESULT_EVENT,
     // A video of an answer in a chat here is ready, for the Mac showing the chat.
     crate::answervideo::DONE_EVENT,
+    // How the videos being made here are going, for its sidebar and Gallery.
+    crate::videomaking::CHANGED_EVENT,
     // A pull request a Mac asked this computer to merge once its checks pass:
     // armed, merged or stopped.
     crate::pr_merge_watch::EVENT,

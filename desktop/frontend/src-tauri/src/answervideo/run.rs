@@ -1,10 +1,13 @@
 //! The agent making a video, in the background: started apart from lpm, its
 //! output in a file, so an lpm that restarts finds it again and goes on.
-use super::ask::{self, Talk, SKILL};
+use super::ask::{self, SKILL};
+use super::quality::Quality;
 use super::store::{self, Kept, Run, Stage};
 use super::{progress, tell};
+use crate::claude_dirs::modified;
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
+use crate::videomaking::progress_file::Progress;
 use serde_json::Value;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -39,11 +42,11 @@ fn videos_root() -> Option<PathBuf> {
     None
 }
 
-/// Starts `kept`'s agent on `talk` and watches it from a thread of its own.
+/// Starts `kept`'s agent on `prompt` and watches it from a thread of its own.
 pub(super) fn start(
     app: &AppHandle,
     mut kept: Kept,
-    talk: &Talk,
+    prompt: &str,
     root: &str,
 ) -> Result<(), String> {
     let cli = AgentSession::of_key(&kept.session)
@@ -56,7 +59,7 @@ pub(super) fn start(
     std::fs::create_dir_all(&videos).map_err(|e| e.to_string())?;
     let id = kept.id.clone();
     store::add(kept.clone())?;
-    let started = launch(&kept, &cli, talk, root, &videos);
+    let started = launch(&kept, &cli, prompt, root, &videos);
     let child = match started {
         Ok(child) => child,
         Err(e) => {
@@ -74,13 +77,18 @@ pub(super) fn start(
     Ok(())
 }
 
-fn launch(kept: &Kept, cli: &str, talk: &Talk, root: &str, videos: &Path) -> Result<Child, String> {
-    let prompt = ask::prompt(cli, talk, kept.depth, root);
+fn launch(
+    kept: &Kept,
+    cli: &str,
+    prompt: &str,
+    root: &str,
+    videos: &Path,
+) -> Result<Child, String> {
     let (args, cwd) = if cli == "codex" {
-        (ask::codex_args(&prompt, videos), videos)
+        (ask::codex_args(prompt, videos), videos)
     } else {
         (
-            ask::claude_args(&prompt, root, videos, &skills()),
+            ask::claude_args(prompt, root, videos, &skills()),
             Path::new(root),
         )
     };
@@ -92,6 +100,8 @@ fn launch(kept: &Kept, cli: &str, talk: &Talk, root: &str, videos: &Path) -> Res
         .stderr(private(&errors(&kept.id))?);
     let spawn = crate::claude_pool::spawn_env(&kept.project, None, true);
     crate::agent_env::AgentEnv::new(spawn.env, &kept.project, None).apply(&mut cmd);
+    // explaincast says these of a video made in a tab, which this one isn't.
+    cmd.env_remove("LPM_PROJECT_NAME").env_remove("LPM_PANE_ID");
     crate::osproc::detach(&mut cmd);
     cmd.spawn()
         .map_err(|e| format!("{cli} couldn't start: {e}"))
@@ -183,11 +193,19 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Kept> {
         if folder.is_none() {
             folder = progress::folder(videos, || read(&output(&id)), since);
         }
-        let step = folder.as_deref().map_or(0, progress::step);
+        let own = folder
+            .as_deref()
+            .and_then(|folder| Progress::of_run(folder, kept.started));
+        let mut step = match &own {
+            Some(own) => own.step(),
+            None => folder.as_deref().map_or(0, progress::step),
+        };
         let there = store::change(&id, |k| {
-            k.step = k.step.max(step);
+            step = k.step.max(step);
+            k.step = step;
             k.folder.clone_from(&folder);
         });
+        store::say(&id, own.and_then(|own| own.now(step)));
         if !there {
             // Stopped: its process is on the way out.
             if let Some(mut child) = child {
@@ -199,16 +217,21 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Kept> {
     }
     let said = read(&output(&id));
     let folder = progress::folder(videos, || &said, since).or(folder);
+    let own = folder
+        .as_deref()
+        .and_then(|folder| Progress::of_run(folder, kept.started));
     let made = folder.and_then(|folder| finished(folder, since));
     let reason = made
         .is_none()
-        .then(|| reason(worked, &said, &read(&errors(&id))))
+        .then(|| reason(worked, &said, &read(&errors(&id))).or_else(|| own?.why()))
         .flatten();
     store::change(&id, |k| {
         k.run = None;
         match made {
             Some((path, title)) => {
                 k.stage = Stage::Ready;
+                k.quality = path.parent().map_or(k.quality, Quality::made);
+                k.before = None;
                 k.path = Some(path);
                 k.title = title;
             }
@@ -218,25 +241,28 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Kept> {
             }
         }
     });
-    store::get(&id)
+    let done = store::get(&id);
+    store::fall_back(&id);
+    done
 }
 
 /// The MP4 in `folder` and its title, with the still and the chapters a video
-/// for one person comes without added beside it.
+/// for one person comes without added beside it. Ones from before this run are
+/// of the video it replaced.
 fn finished(folder: PathBuf, since: SystemTime) -> Option<(PathBuf, Option<String>)> {
     let mp4 = progress::video(&folder)?;
-    let made = std::fs::metadata(&mp4).and_then(|m| m.modified()).ok()?;
-    if made < since {
+    let current = |file: &Path| modified(file).is_some_and(|at| at >= since);
+    if !current(&mp4) {
         return None;
     }
     let list = folder.join("chapters.txt");
-    if !list.exists() {
+    if !current(&list) {
         if let Some(chapters) = progress::chapters(&folder) {
             let _ = std::fs::write(&list, chapters);
         }
     }
     let still = folder.join("thumbnail.jpg");
-    if !still.exists() {
+    if !current(&still) {
         take_still(&mp4, &still);
     }
     Some((mp4, progress::title(&folder)))
@@ -248,7 +274,7 @@ fn take_still(mp4: &Path, to: &Path) {
         .args([
             "-v",
             "error",
-            "-n",
+            "-y",
             "-ss",
             &format!("{:.2}", length * 0.4),
             "-i",

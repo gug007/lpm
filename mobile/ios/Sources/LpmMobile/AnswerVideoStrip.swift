@@ -20,9 +20,10 @@ struct AnswerVideoStrip: View {
                     Text(title(video))
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                    if video.stage == .making { AnswerVideoSteps(step: video.step) }
-                    Text(detail(video))
+                    if video.stage == .making { AnswerVideoSteps(video: video) }
+                    detail(video)
                         .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(video.stage == .failed ? 2 : 1)
                 }
@@ -35,9 +36,9 @@ struct AnswerVideoStrip: View {
             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contextMenu {
                 if video.stage != .making {
-                    Button { videos.start(video.item, video.depth) } label: {
-                        Label("Make It Again", systemImage: "arrow.clockwise")
-                    }
+                    AnswerVideoMakeButtons(video: video) {
+                        videos.start(video.item, video.depth, video.quality)
+                    } onRemake: { videos.remake(video, $0) }
                     Button(role: .destructive) { videos.remove(video) } label: { Label("Remove", systemImage: "trash") }
                 }
             }
@@ -53,11 +54,14 @@ struct AnswerVideoStrip: View {
         }
     }
 
-    private func detail(_ video: AnswerVideo) -> String {
+    @ViewBuilder private func detail(_ video: AnswerVideo) -> some View {
         switch video.stage {
-        case .making: return video.stepLabel
-        case .ready: return video.lengthLabel
-        case .failed: return video.failedLabel
+        case .making:
+            TimelineView(.periodic(from: .now, by: 15)) { clock in
+                Text(video.progressLabel(at: clock.date))
+            }
+        case .ready: Text(video.lengthLabel)
+        case .failed: Text(video.failedLabel)
         }
     }
 
@@ -94,7 +98,7 @@ struct AnswerVideoStrip: View {
         case .ready:
             pill("Watch", filled: true) { videos.watching = video }
         case .failed:
-            pill("Try Again") { videos.start(video.item, video.depth) }
+            pill("Try Again") { videos.start(video.item, video.depth, video.quality) }
         }
     }
 

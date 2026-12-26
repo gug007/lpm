@@ -99,7 +99,7 @@ export function itemAspect(item: GalleryItem, measured?: number): number {
   return Math.min(2.4, Math.max(0.5, ratio));
 }
 
-export function inProject(items: GalleryItem[], project: string | null): GalleryItem[] {
+export function inProject<T extends { project: string }>(items: T[], project: string | null): T[] {
   return project === null ? items : items.filter((i) => i.project === project);
 }
 

@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import cx.lpm.mobile.core.model.int
@@ -29,7 +30,8 @@ internal val projectParsers = parsers {
             workStatusOrder = o.strings("workStatusOrder").orEmpty(),
             autoPullMode = AutoPullMode.fromWire(o["autoPullMode"]),
             seenAgentsShown = (o.int("seenAgentsShown") ?: 3).coerceIn(1, 10),
-            keepFinishedAgents = o.bool("keepFinishedAgents") ?: false
+            keepFinishedAgents = o.bool("keepFinishedAgents") ?: false,
+            videoQuality = VideoQuality.of(o.string("videoQuality"))
         )
     }
     put("sidebar") { o ->

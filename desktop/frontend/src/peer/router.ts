@@ -211,6 +211,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "work-output",
   // Something lpm generated on the host, for the Gallery.
   "gallery-changed",
+  // The videos being made on the host moved on, for the sidebar and the Gallery.
+  "videos-making-changed",
   // A command saved on the host, so a Mac showing its project lists it again.
   "lpm-commands-changed",
   // An MCP server changed on the host, so a Mac showing its servers reads them again.
@@ -357,6 +359,15 @@ function translateGalleryItem(slug: string, entry: unknown): unknown {
   };
 }
 
+// Its tab is a pty of the host's, and a video made in a folder goes by that.
+function translateMakingVideo(slug: string, entry: unknown): unknown {
+  if (!hasText(entry, "id", "project")) return entry;
+  const video = prefixFields(entry, (name) => prefixName(slug, name), "project", "terminalId");
+  const { id } = entry as { id: string };
+  const files = id.startsWith("/") ? ["id", "path", "still"] : ["path", "still"];
+  return prefixFields(video, (path) => prefixRoot(slug, path), ...files);
+}
+
 function markPaths(slug: string, list: unknown): unknown {
   return Array.isArray(list) ? list.map((entry) => markPath(slug, entry)) : list;
 }
@@ -439,6 +450,9 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
   if (cmd === "locate_path") return markPath(slug, result);
   if (cmd === "gallery_media" && Array.isArray(result)) {
     return result.map((item) => translateGalleryItem(slug, item));
+  }
+  if (cmd === "videos_making" && Array.isArray(result)) {
+    return result.map((video) => translateMakingVideo(slug, video));
   }
   // The memory folder is the host's, and its name is the owner's name there.
   if (cmd === "read_memory_sessions" && result && typeof result === "object") {
@@ -591,6 +605,9 @@ export function translatePeerEventPayload(
     case "agent-turn-saved":
     case "pr-merge-watch":
       return prefixFields(payload, (path) => prefixRoot(slug, path), "path");
+    case "videos-making-changed":
+      // It says nothing but that; only the host's own list needs reading again.
+      return { machine: slug };
     case "ci-fix-loop":
     case "log-update":
     case "work-output":

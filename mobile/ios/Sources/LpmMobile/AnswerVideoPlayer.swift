@@ -9,16 +9,18 @@ struct AnswerVideoPlayer: View {
     let video: AnswerVideo
     let onCompose: (String) -> Void
     let onAgain: () -> Void
+    let onRemake: (VideoQuality) -> Void
     let onRemove: () -> Void
     @State private var fetch: FileFetch
     @State private var playback: AnswerVideoPlayback
 
     init(project: String, video: AnswerVideo, onCompose: @escaping (String) -> Void, onAgain: @escaping () -> Void,
-         onRemove: @escaping () -> Void) {
+         onRemake: @escaping (VideoQuality) -> Void, onRemove: @escaping () -> Void) {
         self.project = project
         self.video = video
         self.onCompose = onCompose
         self.onAgain = onAgain
+        self.onRemake = onRemake
         self.onRemove = onRemove
         _fetch = State(initialValue: FileFetch(project: project, candidates: [video.media?.path ?? ""]))
         _playback = State(initialValue: AnswerVideoPlayback(video))
@@ -110,10 +112,13 @@ struct AnswerVideoPlayer: View {
                 onCompose(question)
             } label: { Label("Ask About This Moment", systemImage: "text.bubble") }
             Divider()
-            Button {
+            AnswerVideoMakeButtons(video: video) {
                 dismiss()
                 onAgain()
-            } label: { Label("Make It Again", systemImage: "arrow.clockwise") }
+            } onRemake: {
+                dismiss()
+                onRemake($0)
+            }
             Button(role: .destructive) {
                 dismiss()
                 onRemove()

@@ -1,4 +1,5 @@
-//! Videos of answers on the phone: `answerVideo` starts one and
+//! Videos of answers on the phone: `answerVideo` starts one,
+//! `answerVideoRemake` makes one again at another quality and
 //! `answerVideoRemove` stops or takes one away, each answering with the
 //! conversation's `videos` as its frames carry them. When one is ready, the
 //! phone that asked for it hears, and every phone that hears about finished
@@ -45,17 +46,25 @@ fn answer(
     v: &Value,
 ) -> Result<Value, String> {
     let session = session.ok_or("There's no conversation to make a video of.")?;
-    let videos = if t == "answerVideo" {
-        crate::answervideo::start(
+    let videos = match t {
+        "answerVideo" => crate::answervideo::start(
             app,
             str_arg(v, "project"),
             &session,
             str_arg(v, "item"),
             str_arg(v, "depth"),
+            v.get("quality").and_then(Value::as_str),
             Some(device.to_string()),
-        )?
-    } else {
-        crate::answervideo::remove(&session, str_arg(v, "video"))
+        )?,
+        "answerVideoRemake" => crate::answervideo::remake(
+            app,
+            str_arg(v, "project"),
+            &session,
+            str_arg(v, "video"),
+            str_arg(v, "quality"),
+            Some(device.to_string()),
+        )?,
+        _ => crate::answervideo::remove(&session, str_arg(v, "video")),
     };
     Ok(json!(videos))
 }

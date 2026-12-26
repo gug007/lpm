@@ -12,6 +12,8 @@ pub struct VideoSetupPart {
     pub needs_homebrew: bool,
     /// The agent CLI still without a part another agent CLI already has.
     pub share_with: Option<&'static str>,
+    /// There, but from before videos had a quality to pick.
+    pub no_quality: bool,
 }
 
 pub(crate) const NOT_MAC: &str = "Videos record on a Mac";
@@ -20,6 +22,14 @@ pub(crate) const NOT_MAC: &str = "Videos record on a Mac";
 pub(crate) fn is_set_up() -> bool {
     #[cfg(target_os = "macos")]
     return mac::check().iter().all(|part| part.ready);
+    #[cfg(not(target_os = "macos"))]
+    return false;
+}
+
+/// Whether the skill here is new enough to be asked for a quality.
+pub(crate) fn takes_quality() -> bool {
+    #[cfg(target_os = "macos")]
+    return mac::takes_quality();
     #[cfg(not(target_os = "macos"))]
     return false;
 }
@@ -212,6 +222,7 @@ mod mac {
             ready,
             needs_homebrew,
             share_with: None,
+            no_quality: false,
         }
     }
 
@@ -224,6 +235,7 @@ mod mac {
                 (true, false) => Some("Claude Code"),
                 _ => None,
             },
+            no_quality: (codex || claude) && !takes_quality(),
             ..part("skill", codex && claude, false)
         }
     }
@@ -364,6 +376,10 @@ mod mac {
         run(osproc::command("node")
             .arg(core.join("cli.js"))
             .args(["install", "chromium"]))
+    }
+
+    pub(super) fn takes_quality() -> bool {
+        skill_lib().is_ok_and(|lib| lib.join("quality.js").is_file())
     }
 
     // The skill's scripts/lib, where its voices are.

@@ -7,6 +7,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -41,8 +42,8 @@ enum class AnswerKind(
     );
 
     /** The prompt as the agent receives it. */
-    fun request(cli: String, prompt: String): String = when (this) {
-        Video -> VideoRequest.build(cli, prompt)
+    fun request(cli: String, prompt: String, quality: VideoQuality): String = when (this) {
+        Video -> VideoRequest.build(cli, prompt, quality)
         Image -> ImageRequest.build(prompt)
     }
 }

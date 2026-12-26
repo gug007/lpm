@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { itemAspect, thumbPath, type GalleryItem, type GallerySection } from "../../gallery/galleryModel";
 import { GalleryTile } from "./GalleryTile";
 
@@ -11,7 +11,8 @@ interface GalleryGridProps {
   onMenu: (item: GalleryItem, at: { x: number; y: number }) => void;
 }
 
-export function GalleryGrid({ sections, src, projectName, onOpen, onMenu }: GalleryGridProps) {
+// Memoized: the page around it is drawn again as the videos being made move on.
+export const GalleryGrid = memo(function GalleryGrid({ sections, src, projectName, onOpen, onMenu }: GalleryGridProps) {
   // Shapes the log doesn't record, once each picture has loaded.
   const [measured, setMeasured] = useState<Record<string, number>>({});
   const onMeasured = useCallback(
@@ -51,4 +52,4 @@ export function GalleryGrid({ sections, src, projectName, onOpen, onMenu }: Gall
       ))}
     </div>
   );
-}
+});

@@ -5,6 +5,7 @@ import SwiftUI
 /// desktop's `ComposerAnswerChip`.
 struct ComposerAnswerChip: View {
     let kind: AnswerKind
+    let quality: VideoQuality
     let accent: Color
     let onOff: () -> Void
 
@@ -12,7 +13,7 @@ struct ComposerAnswerChip: View {
         Button(action: onOff) {
             HStack(spacing: 5) {
                 Image(systemName: kind.symbol)
-                Text(kind.chip)
+                Text(kind.chip(quality))
                 Image(systemName: "xmark").font(.caption2.weight(.bold))
             }
             .font(.footnote.weight(.medium))
@@ -22,6 +23,6 @@ struct ComposerAnswerChip: View {
             .background(accent.opacity(0.18), in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(kind.chip), \(AnswerKind.backToText)")
+        .accessibilityLabel("\(kind.chip(quality)), \(AnswerKind.backToText)")
     }
 }

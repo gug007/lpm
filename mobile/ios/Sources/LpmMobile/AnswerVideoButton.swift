@@ -24,7 +24,7 @@ struct AnswerVideoButton: View {
                 .frame(width: 34, height: 30)
                 .accessibilityElement()
                 .accessibilityLabel("Making a Video")
-                .accessibilityValue(video?.stepLabel ?? "")
+                .accessibilityValue(video?.doingLabel ?? "")
         case .ready:
             Button { videos.watching = video } label: { icon("play.fill", AgentPause.tint) }
                 .accessibilityLabel("Watch the Video")

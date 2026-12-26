@@ -2,22 +2,19 @@
 //! so every window, connected computer and phone showing the chat has them.
 use super::ask::Depth;
 use super::progress::{self, Line};
+use super::quality::Quality;
+use super::takes;
 use crate::agent_conversation_media::{video, Media};
+use crate::recent_folders::modified_ms;
 use crate::remote_answers::AgentSession;
+use crate::videomaking::progress_file::Now;
+pub(super) use crate::videomaking::Stage;
 use serde::{Deserialize, Serialize};
-use std::cell::OnceCell;
+use std::cell::{LazyCell, OnceCell};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 const KEEP: usize = 500;
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Stage {
-    Making,
-    Ready,
-    Failed,
-}
 
 /// The process making a video, told from a later one with its number by when
 /// it started, so lpm finds it again after a restart.
@@ -36,6 +33,8 @@ pub(super) struct Kept {
     /// The answer's entry.
     pub(super) item: String,
     pub(super) depth: Depth,
+    #[serde(default)]
+    pub(super) quality: Quality,
     pub(super) stage: Stage,
     /// Which of progress::STEPS it's on, or stopped at.
     #[serde(default)]
@@ -55,6 +54,10 @@ pub(super) struct Kept {
     /// The phone that asked for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) device: Option<String>,
+    /// The finished video this one is made from, back in its place if this one
+    /// is stopped or fails.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) before: Option<Box<Kept>>,
 }
 
 /// A video as a chat shows it under its answer.
@@ -64,9 +67,14 @@ pub struct AnswerVideo {
     pub(super) id: String,
     pub(super) item: String,
     pub(super) depth: Depth,
+    /// None where this computer's explaincast can't be asked for one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) quality: Option<Quality>,
     pub(super) stage: Stage,
     pub(super) step: usize,
     pub(super) started_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) now: Option<Now>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -83,6 +91,15 @@ pub struct AnswerVideo {
 struct Row {
     kept: Kept,
     details: OnceCell<Details>,
+    live: Live,
+}
+
+/// What an lpm that restarts finds out again rather than having it kept.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Live {
+    pub(super) now: Option<Now>,
+    /// In ms since the epoch.
+    pub(super) ended: Option<i64>,
 }
 
 struct Details {
@@ -112,6 +129,7 @@ impl Row {
         Self {
             kept,
             details: OnceCell::new(),
+            live: Live::default(),
         }
     }
 
@@ -120,7 +138,7 @@ impl Row {
     }
 
     /// None once its file is gone: moved to the Trash from the Gallery.
-    fn shown(&self) -> Option<AnswerVideo> {
+    fn shown(&self, with_quality: bool) -> Option<AnswerVideo> {
         let there = |media: &Media| Path::new(&media.path).is_file();
         let Details { media, lines } = self.details();
         if self.kept.stage == Stage::Ready && !media.as_ref().is_some_and(there) {
@@ -131,9 +149,11 @@ impl Row {
             id: kept.id.clone(),
             item: kept.item.clone(),
             depth: kept.depth,
+            quality: with_quality.then_some(kept.quality),
             stage: kept.stage,
             step: kept.step,
             started_at: kept.started,
+            now: self.live.now.clone(),
             title: kept.title.clone(),
             error: kept.error.clone(),
             media: media.clone(),
@@ -175,6 +195,7 @@ fn save(rows: &[Row]) {
     if let Err(e) = saved {
         eprintln!("warning: couldn't save the videos made of answers: {e}");
     }
+    crate::videomaking::changed();
 }
 
 fn with<T>(f: impl FnOnce(&mut Vec<Row>) -> T) -> T {
@@ -183,10 +204,11 @@ fn with<T>(f: impl FnOnce(&mut Vec<Row>) -> T) -> T {
 
 pub(super) fn of(session: &AgentSession) -> Vec<AnswerVideo> {
     let key = session.key();
+    let with_quality = LazyCell::new(crate::video_setup::takes_quality);
     with(|rows| {
         rows.iter()
             .filter(|row| row.kept.session == key)
-            .filter_map(Row::shown)
+            .filter_map(|row| row.shown(*with_quality))
             .collect()
     })
 }
@@ -220,10 +242,51 @@ pub(super) fn change(id: &str, f: impl FnOnce(&mut Kept)) -> bool {
         let mut next = row.kept.clone();
         f(&mut next);
         if next != row.kept {
+            let making = next.stage == Stage::Making;
+            let live = Live {
+                now: row.live.now.take().filter(|_| making),
+                ended: (!making).then(crate::status::now_millis),
+            };
             *row = Row::new(next);
+            row.live = live;
             save(rows);
         }
         true
+    })
+}
+
+/// Sets what video `id` is at now.
+pub(super) fn say(id: &str, now: Option<Now>) {
+    let new = with(|rows| {
+        let row = rows
+            .iter_mut()
+            .find(|row| row.kept.id == id && row.kept.stage == Stage::Making)?;
+        (row.live.now != now).then(|| row.live.now = now)
+    });
+    if new.is_some() {
+        crate::videomaking::changed();
+    }
+}
+
+/// The videos being made, and those begun at `since` or after that ended.
+pub(super) fn all_since(since: i64) -> Vec<(Kept, Live)> {
+    let ended = |row: &Row| match row.kept.stage {
+        Stage::Making => Some(None),
+        _ if row.kept.started < since => None,
+        Stage::Failed => row.live.ended.map(Some),
+        Stage::Ready => {
+            let made = modified_ms(row.kept.path.as_deref()?)?;
+            Some(row.live.ended.or(Some(made)))
+        }
+    };
+    with(|rows| {
+        rows.iter()
+            .filter_map(|row| {
+                let ended = ended(row)?;
+                let now = row.live.now.clone();
+                Some((row.kept.clone(), Live { now, ended }))
+            })
+            .collect()
     })
 }
 
@@ -249,7 +312,7 @@ pub(super) fn remove(session: &AgentSession, id: &str) -> Option<Kept> {
         let at = rows
             .iter()
             .position(|row| row.kept.id == id && row.kept.session == key)?;
-        let gone = rows.remove(at).kept;
+        let gone = take_out(rows, at);
         save(rows);
         Some(gone)
     })
@@ -257,9 +320,51 @@ pub(super) fn remove(session: &AgentSession, id: &str) -> Option<Kept> {
 
 pub(super) fn forget(id: &str) {
     with(|rows| {
-        rows.retain(|row| row.kept.id != id);
-        save(rows);
+        if let Some(at) = rows.iter().position(|row| row.kept.id == id) {
+            take_out(rows, at);
+            save(rows);
+        }
     });
+}
+
+/// Puts back the video that a failed `id` was made from. With that one's file
+/// gone too, the failure stays, to try again from.
+pub(super) fn fall_back(id: &str) {
+    with(|rows| {
+        let failed = rows
+            .iter_mut()
+            .find(|row| row.kept.id == id && row.kept.stage == Stage::Failed);
+        let Some(row) = failed else {
+            return;
+        };
+        if let Some(before) = made_from(&row.kept) {
+            *row = Row::new(before);
+            save(rows);
+        }
+    });
+}
+
+/// The finished video `kept` is made from, unless its file is gone. A new
+/// picture that was already in when the run ended keeps its quality's name.
+fn made_from(kept: &Kept) -> Option<Kept> {
+    let mut before = kept.before.as_deref()?.clone();
+    let mp4 = before.path.as_deref()?;
+    if !takes::bring_back(mp4) {
+        return None;
+    }
+    if modified_ms(mp4).is_some_and(|at| at >= kept.started) {
+        before.quality = kept.quality;
+    }
+    Some(before)
+}
+
+/// Takes a video out, leaving the one it was made from in its place.
+fn take_out(rows: &mut Vec<Row>, at: usize) -> Kept {
+    let gone = rows.remove(at).kept;
+    if let Some(before) = made_from(&gone) {
+        rows.insert(at, Row::new(before));
+    }
+    gone
 }
 
 /// The ones being made when lpm last closed.

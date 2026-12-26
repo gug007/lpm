@@ -5,6 +5,7 @@ import type { ReplyMedia } from "../../../conversation/types";
 import { revealLabel } from "../../../machineWords";
 import { toast } from "../../../notifications/toast";
 import { openAnswerVideo } from "../../../store/answerVideo";
+import { betterThan, VIDEO_QUALITY_INFO } from "../../../videoQuality";
 import { useGallerySrc } from "../../gallery/useGallerySrc";
 import { clock } from "../../mediaPreview";
 import { useConversationScope } from "../conversationScope";
@@ -12,7 +13,7 @@ import { useConversationMenu } from "../useConversationMenu";
 import { AnswerVideoTile } from "./AnswerVideoTile";
 
 // A finished video under its answer: its still, what it's called and how long
-// it is, and Watch.
+// it is, and Watch. One that could look better can be made again as it is.
 export function AnswerVideoReady({
   video,
   media,
@@ -28,6 +29,9 @@ export function AnswerVideoReady({
   const poster = media.poster ? src(resolve(media.poster)) : null;
   const chapters = media.chapters?.length ?? 0;
   const watch = () => openAnswerVideo(video.id);
+  const { quality } = video;
+  const shownQuality = quality && quality !== "normal" ? VIDEO_QUALITY_INFO[quality].name : undefined;
+  const better = quality ? betterThan(quality) : [];
   return (
     <>
       <AnswerVideoTile
@@ -67,6 +71,7 @@ export function AnswerVideoReady({
         <span className="truncate text-[12px] leading-4 text-[var(--text-muted)]">
           {clock(media.duration ?? 0)}
           {chapters > 1 && ` · ${chapters} chapters`}
+          {shownQuality && ` · ${shownQuality} quality`}
         </span>
       </AnswerVideoTile>
       {menu([
@@ -74,7 +79,12 @@ export function AnswerVideoReady({
           label: revealLabel(),
           onClick: () => void RevealInFinder(resolve(media.path)).catch((err: unknown) => toast.error(String(err))),
         },
-        { label: "Make it again", onClick: onAgain },
+        { label: "Make it again", group: true, trailing: shownQuality, onClick: onAgain },
+        ...better.map((to) => ({
+          label: `Make it in ${VIDEO_QUALITY_INFO[to].name} quality`,
+          description: "Keeps the script and the voice",
+          onClick: () => actions?.remake(video.id, to),
+        })),
         { label: "Remove", group: true, onClick: () => actions?.remove(video.id) },
       ])}
     </>

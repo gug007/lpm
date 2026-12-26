@@ -7,6 +7,10 @@ export interface ConversationMenuItem {
   label: string;
   onClick: () => void;
   shortcut?: string;
+  /** A second line under the label. */
+  description?: string;
+  /** A word at the row's end. */
+  trailing?: string;
   /** Starts a group of its own, under a line. */
   group?: boolean;
 }
@@ -37,6 +41,8 @@ export function ConversationMenu({
           <ContextMenuItem
             label={item.label}
             shortcut={item.shortcut}
+            description={item.description}
+            trailing={item.trailing && <span className="text-[10px]">{item.trailing}</span>}
             onClick={() => {
               item.onClick();
               onClose();

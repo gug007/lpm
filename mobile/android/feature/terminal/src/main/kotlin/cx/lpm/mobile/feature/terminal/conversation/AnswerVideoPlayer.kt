@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AnswerVideo
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictureView
 import cx.lpm.mobile.core.ui.media.VideoPlayback
@@ -49,6 +50,7 @@ internal fun AnswerVideoPlayer(
     media: ConversationMediaActions,
     onAsk: (String) -> Unit,
     onAgain: () -> Unit,
+    onRemake: (VideoQuality) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
     screen: @Composable (
@@ -68,13 +70,14 @@ internal fun AnswerVideoPlayer(
     }
     ModalSheet(onDismissRequest = onDismiss, state = sheet, plain = true) {
         AnswerVideoPlayerHeader(
-            title = video.name,
+            video = video,
             onClose = { leave {} },
             onAsk = {
                 val question = video.ask(playback.second)
                 leave { onAsk(question) }
             },
             onAgain = { leave(onAgain) },
+            onRemake = { leave { onRemake(it) } },
             onRemove = { leave(onRemove) }
         )
         Column(

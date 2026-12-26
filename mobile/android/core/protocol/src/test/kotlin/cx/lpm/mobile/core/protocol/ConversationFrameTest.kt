@@ -235,7 +235,21 @@ class ConversationFrameTest {
             Json.parseToJsonElement(
                 """{"t":"answerVideo","id":"t","project":"web","item":"a","depth":"idea","reqId":"1"}"""
             ),
-            Json.parseToJsonElement(Wire.answerVideo("t", "web", "a", "idea", "1"))
+            Json.parseToJsonElement(Wire.answerVideo("t", "web", "a", "idea", null, "1"))
+        )
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"t":"answerVideo","id":"t","project":"web","item":"a","depth":"idea",
+                    "quality":"low","reqId":"1"}"""
+            ),
+            Json.parseToJsonElement(Wire.answerVideo("t", "web", "a", "idea", "low", "1"))
+        )
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"t":"answerVideoRemake","id":"t","project":"web","video":"v",
+                    "quality":"high","reqId":"3"}"""
+            ),
+            Json.parseToJsonElement(Wire.answerVideoRemake("t", "web", "v", "high", "3"))
         )
         assertEquals(
             Json.parseToJsonElement(

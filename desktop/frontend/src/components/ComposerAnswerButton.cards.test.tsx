@@ -6,6 +6,7 @@ import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
 import { useAppStore } from "../store/app";
 import { useSettingsStore } from "../store/settings";
 import { useVideoSettings } from "../store/videoSettings";
+import type { VideoQuality } from "../videoQuality";
 import { ComposerAnswerButton } from "./ComposerAnswerButton";
 
 const lesson = vi.hoisted(() => ({ url: "https://www.youtube.com/watch?v=lesson", open: vi.fn() }));
@@ -58,6 +59,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
+  useSettingsStore.setState({ update: (partial) => Promise.resolve(void useSettingsStore.setState(partial)) });
 });
 
 afterEach(() => {
@@ -66,7 +68,12 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.useRealTimers();
   useVideoSettings.setState({ open: false });
-  useSettingsStore.setState({ videoNarrator: undefined, videoCloudVoice: undefined, generateImageModel: undefined });
+  useSettingsStore.setState({
+    videoNarrator: undefined,
+    videoCloudVoice: undefined,
+    videoQuality: undefined,
+    generateImageModel: undefined,
+  });
 });
 
 function render(props: Partial<Parameters<typeof ComposerAnswerButton>[0]> = {}) {
@@ -141,6 +148,48 @@ describe("ComposerAnswerButton video card", () => {
   it("says why where it can't be used", () => {
     render({ offReason: "Videos record on a Mac" });
     expect(hover()).toBe("Videos record on a Mac");
+  });
+});
+
+describe("the quality on the video card", () => {
+  const option = (name: string) => [...card()!.querySelectorAll("button")].find((b) => b.textContent === name)!;
+  const box = () => card()!.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  const pick = (value: VideoQuality, onPick: (quality: VideoQuality) => void = () => {}) =>
+    render({ quality: { value, onPick } });
+
+  it("picks one for the next video and stays open", () => {
+    const onPick = vi.fn();
+    pick("normal", onPick);
+    expect(hover()).toContain("Good for most videos");
+    expect(card()!.textContent).toContain("Normal is your default");
+    expect(option("Normal").getAttribute("aria-pressed")).toBe("true");
+    act(() => option("Low").click());
+    expect(onPick).toHaveBeenCalledWith("low");
+    expect(card()).not.toBeNull();
+    expect(useSettingsStore.getState().videoQuality).toBeUndefined();
+  });
+
+  it("makes the one picked the default, and goes back when unticked", () => {
+    useSettingsStore.setState({ videoQuality: "high" });
+    pick("low");
+    expect(hover()).toContain("Make Low the default");
+    expect(box()!.checked).toBe(false);
+    act(() => box()!.click());
+    expect(useSettingsStore.getState().videoQuality).toBe("low");
+    expect(box()!.checked).toBe(true);
+    act(() => box()!.click());
+    expect(useSettingsStore.getState().videoQuality).toBe("high");
+    expect(box()!.checked).toBe(false);
+  });
+
+  it("saves nothing for the one it starts with", () => {
+    useSettingsStore.setState({ videoQuality: "low" });
+    pick("normal");
+    hover();
+    act(() => box()!.click());
+    expect(useSettingsStore.getState().videoQuality).toBeUndefined();
+    pick("low");
+    expect(card()!.textContent).toContain("Make Low the default");
   });
 });
 

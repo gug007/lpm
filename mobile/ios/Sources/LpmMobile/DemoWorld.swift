@@ -935,6 +935,7 @@ extension DemoWorld {
             "autoPullMode": "all",
             "seenAgentsShown": 3,
             "keepFinishedAgents": true,
+            "videoQuality": "normal",
         ]
     }
 

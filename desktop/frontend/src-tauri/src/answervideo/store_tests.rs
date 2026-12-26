@@ -14,6 +14,7 @@ fn kept(id: &str, session_id: &str, item: &str) -> Kept {
         project: "web".into(),
         item: item.into(),
         depth: Depth::Idea,
+        quality: Quality::Low,
         stage: Stage::Making,
         step: 0,
         started: 1,
@@ -23,6 +24,7 @@ fn kept(id: &str, session_id: &str, item: &str) -> Kept {
         title: None,
         error: None,
         device: None,
+        before: None,
     }
 }
 
@@ -63,4 +65,121 @@ fn a_removed_video_takes_no_more_changes() {
     assert!(remove(&session("another"), "r1").is_none());
     assert!(remove(&chat, "r1").is_some());
     assert!(!change("r1", |k| k.step = 2));
+}
+
+/// A finished video in `dir`, and the one being made from it.
+fn made_again(dir: &Path, chat: &str) -> (PathBuf, Kept) {
+    let mp4 = dir.join("coupon.mp4");
+    std::fs::write(&mp4, b"mp4").unwrap();
+    let done = Kept {
+        stage: Stage::Ready,
+        path: Some(mp4.clone()),
+        ..kept(&format!("{chat}-old"), chat, "a")
+    };
+    add(done.clone()).unwrap();
+    let again = Kept {
+        started: i64::MAX,
+        quality: Quality::High,
+        before: Some(Box::new(done)),
+        ..kept(&format!("{chat}-new"), chat, "a")
+    };
+    add(again.clone()).unwrap();
+    (mp4, again)
+}
+
+fn shown(chat: &str) -> Vec<(String, Stage, Quality)> {
+    let videos = of(&session(chat)).into_iter();
+    videos
+        .map(|v| {
+            let quality = get(&v.id).unwrap().quality;
+            (v.id, v.stage, quality)
+        })
+        .collect()
+}
+
+#[test]
+fn stopping_a_video_made_again_brings_the_finished_one_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, again) = made_again(dir.path(), "stopped");
+    assert_eq!(
+        shown("stopped"),
+        [("stopped-new".into(), Stage::Making, Quality::High)]
+    );
+    remove(&session("stopped"), &again.id).unwrap();
+    assert_eq!(
+        shown("stopped"),
+        [("stopped-old".into(), Stage::Ready, Quality::Low)]
+    );
+    assert!(!change(&again.id, |k| k.step = 3));
+}
+
+#[test]
+fn a_video_that_fails_the_second_time_goes_back_to_the_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, again) = made_again(dir.path(), "fell-back");
+    fall_back(&again.id);
+    assert_eq!(shown("fell-back")[0].1, Stage::Making);
+    change(&again.id, |k| k.stage = Stage::Failed);
+    fall_back(&again.id);
+    assert_eq!(
+        shown("fell-back"),
+        [("fell-back-old".into(), Stage::Ready, Quality::Low)]
+    );
+}
+
+#[test]
+fn a_better_picture_already_in_keeps_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, again) = made_again(dir.path(), "late-stop");
+    change(&again.id, |k| k.started = 1);
+    remove(&session("late-stop"), &again.id).unwrap();
+    assert_eq!(
+        shown("late-stop"),
+        [("late-stop-old".into(), Stage::Ready, Quality::High)]
+    );
+}
+
+#[test]
+fn a_failure_stays_when_the_finished_file_is_gone_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mp4, again) = made_again(dir.path(), "both-gone");
+    std::fs::remove_file(mp4).unwrap();
+    change(&again.id, |k| k.stage = Stage::Failed);
+    fall_back(&again.id);
+    assert_eq!(
+        shown("both-gone"),
+        [("both-gone-new".into(), Stage::Failed, Quality::High)]
+    );
+}
+
+#[test]
+fn a_video_from_before_qualities_is_a_normal_one() {
+    let old = r#"{"id":"o","session":"claude/s","project":"web","item":"a","depth":"idea","stage":"ready","started":1}"#;
+    let read: Kept = serde_json::from_str(old).unwrap();
+    assert_eq!((read.quality, read.before), (Quality::Normal, None));
+}
+
+#[test]
+fn what_a_video_is_at_shows_while_it_is_made_and_goes_when_it_ends() {
+    let chat = session("live");
+    let started = crate::status::now_millis();
+    let mut making = kept("l1", "live", "a");
+    making.started = started;
+    add(making).unwrap();
+    let now = Now {
+        label: "Rendering the video".into(),
+        percent: Some(62),
+        ends_at: Some(started + 1000),
+    };
+    say("l1", Some(now.clone()));
+    change("l1", |k| k.step = 3);
+    assert_eq!(of(&chat)[0].now, Some(now));
+    let listed = |since| all_since(since).into_iter().find(|(k, _)| k.id == "l1");
+    assert_eq!(listed(started + 1).unwrap().1.ended, None);
+
+    change("l1", |k| k.stage = Stage::Failed);
+    say("l1", None);
+    assert_eq!(of(&chat)[0].now, None);
+    assert!(listed(started).unwrap().1.ended.is_some());
+    assert!(listed(started + 1).is_none());
 }

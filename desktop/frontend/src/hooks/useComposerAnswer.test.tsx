@@ -3,16 +3,22 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnswerMode } from "../store/answerMode";
+import { useSettingsStore } from "../store/settings";
+import { useVideoSetup } from "../store/videoSetup";
 import { useComposerAnswer } from "./useComposerAnswer";
 
-vi.mock("../store/videoSetup", () => ({ ensureVideoReady: async () => true }));
+vi.mock("../store/videoSetup", async () => {
+  const { create } = await import("zustand");
+  return { ensureVideoReady: async () => true, useVideoSetup: create(() => ({ parts: null })) };
+});
 const noted = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../../bridge/commands", async (actual) => ({
   ...(await actual<typeof import("../../bridge/commands")>()),
   NoteVideoRequest: noted,
 }));
 const host = vi.hoisted(() => ({ isMac: true }));
-vi.mock("../platform", () => ({
+vi.mock("../platform", async (original) => ({
+  ...(await original<typeof import("../platform")>()),
   get isMac() {
     return host.isMac;
   },
@@ -51,7 +57,9 @@ function render(props: Partial<Input> = {}) {
 beforeEach(() => {
   noted.mockClear();
   host.isMac = true;
-  useAnswerMode.setState({ modes: {} });
+  useAnswerMode.setState({ modes: {}, qualities: {} });
+  useSettingsStore.setState({ videoQuality: undefined });
+  useVideoSetup.setState({ parts: null });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -60,6 +68,39 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+describe("a video's quality", () => {
+  it("covers one video, then goes back to the usual one", async () => {
+    useSettingsStore.setState({ videoQuality: "high" });
+    render();
+    await act(async () => answer.tools.video!.onToggle());
+    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout --quality high");
+    act(() => answer.tools.video!.quality!.onPick("low"));
+    expect(answer.quality).toBe("low");
+    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout --quality low");
+    act(() => answer.sent("Show checkout"));
+    expect(answer.kind).toBeNull();
+    expect(answer.quality).toBe("high");
+  });
+
+  it("belongs to its own terminal, and stays when video is turned on after it", async () => {
+    render();
+    act(() => answer.tools.video!.quality!.onPick("low"));
+    render({ terminalId: "t2" });
+    expect(answer.quality).toBe("normal");
+    render();
+    await act(async () => answer.tools.video!.onToggle());
+    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout --quality low");
+  });
+
+  it("goes unasked where explaincast has none to pick", async () => {
+    useSettingsStore.setState({ videoQuality: "low" });
+    useVideoSetup.setState({ parts: [{ id: "skill", ready: true, needsHomebrew: false, noQuality: true }] });
+    render();
+    await act(async () => answer.tools.video!.onToggle());
+    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout");
+  });
 });
 
 describe("useComposerAnswer", () => {

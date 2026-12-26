@@ -16,6 +16,7 @@ struct ConversationVideosLayer: ViewModifier {
             .onChange(of: list.videos, initial: true) { _, made in
                 videos.made = made.map { Dictionary($0.map { ($0.item, $0) }, uniquingKeysWith: { $1 }) }
                 videos.start = start
+                videos.remake = remake
                 videos.remove = remove
                 // Taken away on another device while it's open here.
                 if let watching = videos.watching, made?.contains(where: { $0.id == watching.id }) != true {
@@ -24,20 +25,25 @@ struct ConversationVideosLayer: ViewModifier {
             }
             .onChange(of: list.videosOff, initial: true) { _, off in videos.off = off }
             .sheet(item: $videos.asking) { answer in
-                AnswerVideoSheet(depth: depth) { picked in
+                AnswerVideoSheet(depth: depth, quality: model.videoQuality) { picked, quality in
                     depth = picked
-                    start(answer.id, picked)
+                    start(answer.id, picked, quality)
                 }
             }
             .sheet(item: $videos.watching) { video in
                 AnswerVideoPlayer(project: source.project, video: video, onCompose: onCompose,
-                                  onAgain: { start(video.item, video.depth) }, onRemove: { remove(video) })
+                                  onAgain: { start(video.item, video.depth, video.quality) },
+                                  onRemake: { remake(video, $0) }, onRemove: { remove(video) })
                     .environment(model)
             }
     }
 
-    private func start(_ item: String, _ depth: AnswerVideoDepth) {
-        change { await model.conversations.makeVideo(source, item: item, depth: depth) }
+    private func start(_ item: String, _ depth: AnswerVideoDepth, _ quality: VideoQuality?) {
+        change { await model.conversations.makeVideo(source, item: item, depth: depth, quality: quality) }
+    }
+
+    private func remake(_ video: AnswerVideo, _ quality: VideoQuality) {
+        change { await model.conversations.remakeVideo(source, video: video.id, quality: quality) }
     }
 
     private func remove(_ video: AnswerVideo) {

@@ -2,7 +2,9 @@ import { useCallback, useRef } from "react";
 import { NoteVideoRequest } from "../../bridge/commands";
 import { buildAnswerRequest, type AnswerKind } from "../answerKind";
 import { useAnswerMode } from "../store/answerMode";
+import type { VideoQuality } from "../videoQuality";
 import { useComposerVideo, type ComposerVideoInput } from "./useComposerVideo";
+import { useUsualVideoQuality } from "./useVideoQuality";
 
 interface ComposerAnswerInput extends ComposerVideoInput {
   // The terminal belongs to an SSH project, whose agents can't reach lpm's
@@ -19,6 +21,8 @@ export interface ComposerAnswerTool {
   onToggle: () => void;
   // Why this terminal can't ask for it; the tool then says so instead of acting.
   offReason: string | null;
+  // The next video's quality, and picking another for it alone.
+  quality?: { value: VideoQuality; onPick: (quality: VideoQuality) => void };
 }
 
 // Each kind's tool; null where the terminal's agent can't make one.
@@ -31,6 +35,8 @@ export function useComposerAnswer({ ssh, project, ...input }: ComposerAnswerInpu
   const { terminalId, cli, guest } = input;
   const video = useComposerVideo(input);
   const picked = useAnswerMode((s) => s.modes[terminalId] ?? null);
+  const usual = useUsualVideoQuality();
+  const quality = useAnswerMode((s) => s.qualities[terminalId]) ?? usual;
 
   const toggleImage = () => {
     const { modes, setMode } = useAnswerMode.getState();
@@ -48,11 +54,11 @@ export function useComposerAnswer({ ssh, project, ...input }: ComposerAnswerInpu
 
   // Callers that read the prompt from a long-lived callback get today's mode,
   // not the one from the render that made the callback.
-  const now = useRef({ kind, project, cli });
-  now.current = { kind, project, cli };
+  const now = useRef({ kind, project, cli, quality });
+  now.current = { kind, project, cli, quality };
   const wrap = useCallback((text: string) => {
-    const { kind: k, cli: agent } = now.current;
-    return k ? buildAnswerRequest(k, agent, text) : text;
+    const { kind: k, cli: agent, quality: as } = now.current;
+    return k ? buildAnswerRequest(k, agent, text, as) : text;
   }, []);
   const turnOff = useCallback(() => useAnswerMode.getState().setMode(terminalId, null), [terminalId]);
   // A prompt asked for in this mode went out: the mode ends, and a video
@@ -70,6 +76,11 @@ export function useComposerAnswer({ ssh, project, ...input }: ComposerAnswerInpu
     const o = offers[k];
     return o && { on: kind === k, onToggle: o.toggle, offReason: o.offReason };
   };
-  const tools: ComposerAnswerTools = { video: tool("video"), image: tool("image") };
-  return { kind, wrap, turnOff, sent, tools };
+  const videoTool = tool("video");
+  const pickQuality = (next: VideoQuality) => useAnswerMode.getState().setQuality(terminalId, next);
+  const tools: ComposerAnswerTools = {
+    video: videoTool && { ...videoTool, quality: { value: quality, onPick: pickQuality } },
+    image: tool("image"),
+  };
+  return { kind, quality, wrap, turnOff, sent, tools };
 }

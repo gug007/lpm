@@ -69,6 +69,14 @@ describe("applyFrame's videos", () => {
     const off = applyFrame(made, { ok: true, reset: true, items: [text("z")], videosOff: "Videos record on a Mac" });
     expect(off).toMatchObject({ videos: undefined, videosOff: "Videos record on a Mac" });
   });
+
+  it("keep the ones a frame says nothing new about, so only the one moving on is drawn again", () => {
+    const [video] = videos;
+    const list = applyFrame(EMPTY_LIST, { ok: true, reset: true, items: [], videos: [video, { ...video, id: "w", item: "b" }] });
+    const next = applyFrame(list, { ok: true, reset: false, items: [], videos: [{ ...video }, { ...video, id: "w", item: "b", step: 1 }] });
+    expect(next.videos![0]).toBe(list.videos![0]);
+    expect(next.videos![1]).toMatchObject({ id: "w", step: 1 });
+  });
 });
 
 describe("prependPage", () => {

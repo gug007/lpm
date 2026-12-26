@@ -69,6 +69,7 @@ import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.UploadStep as UploadReply
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WeeklyRecap as WeekRecap
 import kotlinx.serialization.json.JsonObject
@@ -122,7 +123,9 @@ sealed interface Inbound {
         /** How many seen agents a project lists before folding the rest, 1–10. */
         val seenAgentsShown: Int = 3,
         /** The Mac keeps finished agents as seen once opened, until they're archived. */
-        val keepFinishedAgents: Boolean = false
+        val keepFinishedAgents: Boolean = false,
+        /** What the Mac starts a new video with; null where it can't be asked for one. */
+        val videoQuality: VideoQuality? = null
     ) : Inbound
 
     // `pins` is null from a Mac without "projectPins".

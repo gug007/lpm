@@ -134,6 +134,8 @@ struct TerminalComposer: View {
         return picked
     }
     private var answerOn: Bool { answerKind != nil }
+    /// What the Mac starts a new video with.
+    private var videoQuality: VideoQuality { model.videoQuality ?? .normal }
     /// The agent's question this message box writes the answer for (AskAnswer.swift).
     private var askTarget: AskAnswerTarget? { model.agentDialogs.answers.targets[termId] }
     /// The sent prompt Send takes the place of; an answer being written comes first.
@@ -550,7 +552,7 @@ struct TerminalComposer: View {
                                 onRemove: { store.removeAttachment($0) })
                 .equatable()
             if let answerKind {
-                ComposerAnswerChip(kind: answerKind, accent: Self.answerAccent) { store.answer = nil }
+                ComposerAnswerChip(kind: answerKind, quality: videoQuality, accent: Self.answerAccent) { store.answer = nil }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
                     .padding(.top, 8)
@@ -1159,7 +1161,7 @@ struct TerminalComposer: View {
     /// The composed prompt as it goes out: an ask for a video or an image
     /// while the next prompt is one, the prompt itself otherwise.
     private func outgoing(_ body: String) -> String {
-        answerKind?.request(cli: terminalCli, prompt: body) ?? body
+        answerKind?.request(cli: terminalCli, prompt: body, quality: videoQuality) ?? body
     }
 
     /// Deliver a composed body and reset the active tab (closing it if others

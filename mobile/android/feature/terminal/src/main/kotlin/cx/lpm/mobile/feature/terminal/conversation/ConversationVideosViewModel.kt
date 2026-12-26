@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.AnswerVideoDepth
+import cx.lpm.mobile.core.model.VideoQuality
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -34,8 +36,14 @@ class ConversationVideosViewModel @AssistedInject constructor(
         get() = AnswerVideoDepth.of(prefs.string(PreferenceKeys.CONVERSATION_VIDEO_DEPTH))
         set(picked) = prefs.setString(PreferenceKeys.CONVERSATION_VIDEO_DEPTH, picked.id)
 
-    fun start(item: String, depth: AnswerVideoDepth) =
-        change { makeVideo(target.terminal, target.project, item, depth) }
+    /** What the Mac starts a new video with; null where it can't be asked for one. */
+    val quality: VideoQuality? get() = session?.store<ProjectsStore>()?.state?.value?.videoQuality
+
+    fun start(item: String, depth: AnswerVideoDepth, quality: VideoQuality?) =
+        change { makeVideo(target.terminal, target.project, item, depth, quality) }
+
+    fun remake(video: AnswerVideo, quality: VideoQuality) =
+        change { remakeVideo(target.terminal, target.project, video.id, quality) }
 
     fun remove(video: AnswerVideo) = change { removeVideo(target.terminal, video.id) }
 

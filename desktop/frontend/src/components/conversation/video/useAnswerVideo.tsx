@@ -1,13 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Play, Video } from "lucide-react";
-import {
-  ANSWER_VIDEO_STEPS,
-  DEFAULT_ANSWER_VIDEO_DEPTH,
-  stepLabel,
-  type AnswerVideoDepth,
-} from "../../../conversation/answerVideo";
+import { DEFAULT_ANSWER_VIDEO_DEPTH, type AnswerVideoDepth } from "../../../conversation/answerVideo";
 import { closeAnswerVideo, openAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
+import { useUsualVideoQuality } from "../../../hooks/useVideoQuality";
 import { saveSettings, useSettingsStore } from "../../../store/settings";
+import { doingLabel, videoShare } from "../../../videoProgress";
+import type { VideoQuality } from "../../../videoQuality";
 import type { EntryAction } from "../ConversationEntryActions";
 import type { ConversationMenuItem } from "../ConversationMenu";
 import { useConversationScope, useConversationState } from "../conversationScope";
@@ -33,22 +31,26 @@ export function useAnswerVideo(id: string | undefined, reply: boolean | undefine
   const off = useConversationState((state) => state.videosOff);
   const open = useAnswerVideoStore((s) => video !== undefined && s.open === video.id);
   const depth = useSettingsStore((s) => s.videoDepth) ?? DEFAULT_ANSWER_VIDEO_DEPTH;
+  const usual = useUsualVideoQuality();
+  // Picked on the card, for the one video it starts.
+  const [picked, setPicked] = useState<VideoQuality | null>(null);
   if (!actions || !id || !reply) return { strip: null };
 
+  const quality = picked ?? usual;
   const start = (as: AnswerVideoDepth) => {
     if (as !== depth) void saveSettings({ videoDepth: as === DEFAULT_ANSWER_VIDEO_DEPTH ? undefined : as });
-    actions.start(id, as);
+    actions.start(id, as, quality);
   };
   const toggle = () => video && (open ? closeAnswerVideo(video.id) : openAnswerVideo(video.id));
-  const strip = video ? <AnswerVideoStrip video={video} open={open} onAgain={() => actions.start(id, video.depth)} /> : null;
+  const strip = video ? <AnswerVideoStrip video={video} open={open} onAgain={() => actions.start(id, video.depth, video.quality)} /> : null;
 
   if (video?.stage === "making") {
     return {
       strip,
       action: {
-        label: `Making a video · ${stepLabel(video)}`,
+        label: `Making a video · ${doingLabel(video)}`,
         icon: Video,
-        progress: (video.step + 0.5) / ANSWER_VIDEO_STEPS.length,
+        progress: videoShare(video),
         tint: "violet",
         onClick: () => {},
       },
@@ -68,7 +70,7 @@ export function useAnswerVideo(id: string | undefined, reply: boolean | undefine
       label: LABEL,
       icon: Video,
       onClick: () => start(depth),
-      card: <AnswerVideoCard depth={depth} onStart={start} />,
+      card: <AnswerVideoCard depth={depth} quality={quality} onQuality={setPicked} onStart={start} />,
       cardCloses: true,
     },
     item: { label: LABEL, onClick: () => start(depth) },

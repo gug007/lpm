@@ -34,7 +34,8 @@ export function AgentCheckpointPlan(projectName: string, terminalId: string, che
 export function AgentCheckpointRestore(projectName: string, terminalId: string, checkpoint: string, whole: boolean): Promise<import("../src/undoTurn/undoTurn").Undone>;
 export function AgentConversationPage(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, before: string, agent?: string, until?: string): Promise<import("../src/conversation/types").ConversationPage>;
 export function AnswerVideoRemove(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, id: string): Promise<import("../src/conversation/answerVideo").AnswerVideo[]>;
-export function AnswerVideoStart(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, depth: import("../src/conversation/answerVideo").AnswerVideoDepth): Promise<import("../src/conversation/answerVideo").AnswerVideo[]>;
+export function AnswerVideoStart(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, depth: import("../src/conversation/answerVideo").AnswerVideoDepth, quality?: import("../src/videoQuality").VideoQuality): Promise<import("../src/conversation/answerVideo").AnswerVideo[]>;
+export function AnswerVideoRemake(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, id: string, quality: import("../src/videoQuality").VideoQuality): Promise<import("../src/conversation/answerVideo").AnswerVideo[]>;
 export function AgentConversationPin(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, at: number | undefined, text: string): Promise<import("../src/conversation/chatPins").ChatPin[]>;
 export function AgentConversationUnpin(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string): Promise<import("../src/conversation/chatPins").ChatPin[]>;
 export function AgentConversationDetail(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, item: string, agent?: string): Promise<import("../src/conversation/types").ConversationDetail>;
@@ -739,6 +740,7 @@ export function GenerateOptions(): Promise<import("../src/generate").GenerateOpt
 export function GenerateUsage(): Promise<import("../src/generate").GenerateUsage>;
 export function GeneratedFileRecord(path: string): Promise<import("../src/generate").GeneratedRecord | null>;
 export function GalleryMedia(machine: string): Promise<unknown>;
+export function VideosMaking(machine: string): Promise<unknown>;
 export function GalleryTrash(path: string): Promise<void>;
 export function NoteVideoRequest(project: string, agent: string, prompt: string): Promise<void>;
 export function GenerateAllowedProjects(): Promise<string[]>;

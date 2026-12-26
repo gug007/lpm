@@ -118,8 +118,11 @@ export function AgentConversationPage(projectName, provider, sessionId, before, 
 export function AnswerVideoRemove(projectName, provider, sessionId, id) {
   return invoke("answer_video_remove", { projectName, provider, sessionId, id });
 }
-export function AnswerVideoStart(projectName, provider, sessionId, item, depth) {
-  return invoke("answer_video_start", { projectName, provider, sessionId, item, depth });
+export function AnswerVideoStart(projectName, provider, sessionId, item, depth, quality) {
+  return invoke("answer_video_start", { projectName, provider, sessionId, item, depth, quality });
+}
+export function AnswerVideoRemake(projectName, provider, sessionId, id, quality) {
+  return invoke("answer_video_remake", { projectName, provider, sessionId, id, quality });
 }
 export function AgentConversationPin(projectName, provider, sessionId, item, at, text) {
   return invoke("agent_conversation_pin", { projectName, provider, sessionId, item, at, text });
@@ -2241,6 +2244,10 @@ export function GeneratedFileRecord(path) {
 // `machine` routes the call: "" for this machine, a peer marker for a paired one.
 export function GalleryMedia(machine) {
   return invoke("gallery_media", { machine });
+}
+// `machine` as for GalleryMedia.
+export function VideosMaking(machine) {
+  return invoke("videos_making", { machine });
 }
 export function GalleryTrash(path) {
   return invoke("gallery_trash", { path });

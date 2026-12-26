@@ -114,13 +114,13 @@ fn script(folder: &Path) -> Option<Vec<Value>> {
 }
 
 /// The finished MP4 in `folder`.
-pub(super) fn video(folder: &Path) -> Option<PathBuf> {
+pub(crate) fn video(folder: &Path) -> Option<PathBuf> {
     let slug = folder.file_name()?.to_str()?;
     let mp4 = folder.join(format!("{slug}.mp4"));
     mp4.is_file().then_some(mp4)
 }
 
-pub(super) fn title(folder: &Path) -> Option<String> {
+pub(crate) fn title(folder: &Path) -> Option<String> {
     let title = read_json(&folder.join("video.json"))?;
     let title = title.get("title")?.as_str()?.trim();
     (!title.is_empty()).then(|| title.to_string())
@@ -153,7 +153,7 @@ pub(super) fn lines(folder: &Path) -> Vec<Line> {
 
 /// A picture from halfway through: a video made for one person comes without a
 /// thumbnail, and its first scene is still filling in.
-pub(super) fn still(folder: &Path) -> Option<String> {
+pub(crate) fn still(folder: &Path) -> Option<String> {
     let mut stills: Vec<_> = std::fs::read_dir(folder.join("frames"))
         .ok()?
         .flatten()

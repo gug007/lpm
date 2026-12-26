@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
@@ -41,6 +42,7 @@ class ProjectSnapshots(
         val workStatuses: List<CustomWorkStatus> = defaultWorkStatusPalette,
         val workStatusOrder: List<String> = emptyList(),
         val autoPullMode: AutoPullMode = AutoPullMode.Off,
+        val videoQuality: VideoQuality? = null,
         val sidebarOrder: List<String> = emptyList(),
         val groups: List<ProjectFolder> = emptyList(),
         val pins: List<String> = emptyList(),
@@ -79,6 +81,7 @@ class ProjectSnapshots(
             workStatuses = list.workStatuses,
             workStatusOrder = list.workStatusOrder,
             autoPullMode = list.autoPullMode,
+            videoQuality = list.videoQuality,
             sidebarOrder = sidebar?.order.orEmpty(),
             groups = sidebar?.groups.orEmpty(),
             pins = sidebar?.pins.orEmpty(),

@@ -23,3 +23,9 @@ export function findAnswerVideo(id: string): void {
 }
 
 export const foundAnswerVideo = () => useAnswerVideoStore.setState({ find: null });
+
+/** Brings video `id` into view in its chat as it is, still being made. */
+export function showAnswerVideo(id: string): void {
+  setAgentTabView("conversation");
+  useAnswerVideoStore.setState({ find: id });
+}

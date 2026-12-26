@@ -3,12 +3,19 @@ import sampleVideo from "../../../../../mobile/shared/demo/answer-video.mp4";
 import { serveMedia } from "../../components/fileMedia";
 import type { CommandMap } from "../backend";
 import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVideo";
+import { isVideoQuality, type VideoQuality } from "../../videoQuality";
+import { terminalOfSession } from "../agents/turnFiles";
+import { demoNow, listDemoVideo, unlistDemoVideo } from "./makingVideos";
 
 // The demo makes no videos: one goes through its steps in seconds and ends as
 // the sample the phones' Demo Mode plays too.
 const STEP_MS = 3000;
 const STEPS = 4;
+// How often a step moves on within itself.
+const PARTS = 3;
 const kept = new Map<string, AnswerVideo[]>();
+// The finished video each one made again came from, back if that one is stopped.
+const before = new Map<string, AnswerVideo>();
 const NONE: AnswerVideo[] = [];
 let next = 0;
 
@@ -16,6 +23,7 @@ let next = 0;
 export const demoVideos = (sessionId: string) => kept.get(sessionId) ?? NONE;
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
+const qualityOf = (value: unknown): VideoQuality => (isVideoQuality(value) ? value : "normal");
 
 const FOLDER = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice";
 const FILE = `${FOLDER}/why-checkout-checks-your-coupon-twice.mp4`;
@@ -66,16 +74,22 @@ const SAMPLE: Pick<AnswerVideo, "title" | "media" | "lines"> = {
   ],
 };
 
-function advance(sessionId: string, id: string): void {
+function advance(project: string, sessionId: string, id: string, part = 1): void {
   setTimeout(() => {
     const videos = demoVideos(sessionId);
     const video = videos.find((v) => v.id === id);
     if (!video) return;
-    const step = video.step + 1;
-    const now: AnswerVideo = step < STEPS ? { ...video, step } : { ...video, ...SAMPLE, stage: "ready" };
-    kept.set(sessionId, videos.map((v) => (v.id === id ? now : v)));
-    if (step < STEPS) advance(sessionId, id);
-  }, STEP_MS);
+    const step = video.step + Math.floor(part / PARTS);
+    const share = (part % PARTS) / PARTS;
+    const left = (STEPS - step - share) * STEP_MS;
+    const next: AnswerVideo =
+      step < STEPS
+        ? { ...video, step, now: demoNow(step, share, Date.now() + left) }
+        : { ...video, ...SAMPLE, stage: "ready", now: undefined };
+    kept.set(sessionId, videos.map((v) => (v.id === id ? next : v)));
+    listDemoVideo(next, project, terminalOfSession(sessionId));
+    if (step < STEPS) advance(project, sessionId, id, (part % PARTS) + 1);
+  }, STEP_MS / PARTS);
 }
 
 export const answerVideoCommands: CommandMap = {
@@ -86,16 +100,35 @@ export const answerVideoCommands: CommandMap = {
       id: `demo-video-${++next}`,
       item,
       depth: str(args.depth) as AnswerVideoDepth,
+      quality: qualityOf(args.quality),
       stage: "making",
       step: 0,
       startedAt: Date.now(),
     };
     kept.set(sessionId, [...demoVideos(sessionId).filter((v) => v.item !== item), video]);
-    advance(sessionId, video.id);
+    listDemoVideo(video, str(args.projectName), terminalOfSession(sessionId));
+    advance(str(args.projectName), sessionId, video.id);
     return structuredClone(demoVideos(sessionId));
   },
+  answer_video_remake: (args) => {
+    const sessionId = str(args.sessionId);
+    const id = `demo-video-${++next}`;
+    const videos = demoVideos(sessionId).map((video): AnswerVideo => {
+      if (video.id !== str(args.id)) return video;
+      before.set(id, video);
+      return { ...video, id, quality: qualityOf(args.quality), stage: "making", step: STEPS - 1, startedAt: Date.now() };
+    });
+    kept.set(sessionId, videos);
+    advance(str(args.projectName), sessionId, id);
+    return structuredClone(videos);
+  },
   answer_video_remove: (args) => {
-    const videos = demoVideos(str(args.sessionId)).filter((v) => v.id !== str(args.id));
+    unlistDemoVideo(str(args.id));
+    const videos = demoVideos(str(args.sessionId)).flatMap((v) => {
+      if (v.id !== str(args.id)) return [v];
+      const was = v.stage === "making" && before.get(v.id);
+      return was ? [was] : [];
+    });
     kept.set(str(args.sessionId), videos);
     return structuredClone(videos);
   },

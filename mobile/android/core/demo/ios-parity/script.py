@@ -210,13 +210,14 @@ at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', 
 at(47450, 'conversationPin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask',
    text='Implement the checkout redesign', reqId='c-2')
 at(47450, 'conversationUnpin', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', reqId='c-3')
-# videos of two of its answers: one made while the chat is followed, one stopped, then
-# the sample's own bytes
+# videos of two of its answers: one made while the chat is followed, then again in High,
+# one stopped, then the sample's own bytes
 at(48000, 'conversationWatch', id='demo-storefront-claude', project='storefront')
 at(48100, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', depth='steps', reqId='v-1')
 at(49000, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask', depth='idea', reqId='v-2')
 at(53000, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-2', reqId='v-3')
-at(61500, 'conversationUnwatch', id='demo-storefront-claude')
+at(60200, 'answerVideoRemake', id='demo-storefront-claude', project='storefront', video='demo-video-1', quality='high', reqId='v-6')
+at(63500, 'conversationUnwatch', id='demo-storefront-claude')
 SAMPLE = '/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/'
 at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'why-checkout-checks-your-coupon-twice.mp4', offset=0, length=64, reqId='v-4')
 at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'frames/04-again.jpg', offset=0, length=64, reqId='v-5')

@@ -15,6 +15,8 @@ export interface VideoSetupPart {
   needsHomebrew: boolean;
   // The agent CLI still without a part another agent CLI already has.
   shareWith?: string | null;
+  // The skill, from before videos had a quality to pick.
+  noQuality?: boolean;
 }
 
 export type VideoSetupRun = "installing" | "done" | "failed";

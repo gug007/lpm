@@ -23,6 +23,23 @@ final class AnswerVideoTests: XCTestCase {
         XCTAssertEqual(AnswerVideo(video(["step": 9]))?.stepLabel, "Putting it together")
     }
 
+    func testSaysHowFarItIsAndWhenItsReady() {
+        let at = Date(timeIntervalSince1970: 1000)
+        let rendering = AnswerVideo(video(["step": 3, "now": ["label": "Rendering the video", "percent": 62, "endsAt": 1_118_000]]))!
+        XCTAssertEqual(rendering.doingLabel, "Rendering the video")
+        XCTAssertEqual(rendering.progressLabel(at: at), "62% · about 2 min left")
+        XCTAssertEqual(rendering.progressLabel(at: at.addingTimeInterval(80)), "62% · under a minute left")
+        XCTAssertEqual(rendering.progressLabel(at: at.addingTimeInterval(200)), "62% · almost done")
+        XCTAssertEqual(rendering.progress, 0.905, accuracy: 0.001)
+
+        let voice = AnswerVideo(video(["now": ["label": "Recording the voice", "percent": 40]]))!
+        XCTAssertEqual(voice.progressLabel(at: at), "Recording the voice · 40%")
+        XCTAssertEqual(voice.stepShare, 0.4)
+        let checking = AnswerVideo(video(["step": 3, "now": ["label": "Checking the video", "percent": 100]]))!
+        XCTAssertEqual(checking.progressLabel(at: at), "Checking the video")
+        XCTAssertEqual(AnswerVideo(video())!.progressLabel(at: at), "Recording the voice", "a Mac that can't tell")
+    }
+
     func testReadsAFinishedOnesLengthAndChapters() {
         let ready = AnswerVideo(video(["stage": "ready", "title": "A coupon", "media": media]))!
         XCTAssertEqual(ready.name, "A coupon")
@@ -30,6 +47,38 @@ final class AnswerVideoTests: XCTestCase {
         XCTAssertEqual(ready.chapters.map(\.text), ["One", "Two"])
         XCTAssertNil(AnswerVideo(video(["stage": "ready"])), "there's no file to watch")
         XCTAssertNil(AnswerVideo(video(["stage": "drawn by a newer Mac"])))
+    }
+
+    func testSaysAQualityThatIsntTheNormalOneAndWhichAreBetter() {
+        let low = AnswerVideo(video(["stage": "ready", "media": media, "quality": "low"]))!
+        XCTAssertEqual(low.lengthLabel, "1:08 · Low quality")
+        XCTAssertEqual(low.quality?.better, [.normal, .high])
+        let normal = AnswerVideo(video(["stage": "ready", "media": media, "quality": "normal"]))!
+        XCTAssertEqual(normal.lengthLabel, "1:08 · 2 chapters")
+        XCTAssertEqual(VideoQuality.high.better, [])
+        XCTAssertNil(AnswerVideo(video())?.quality, "an older Mac can't be asked for one")
+    }
+
+    func testAsksForAQualityInThePromptUnlessItsTheNormalOne() {
+        XCTAssertEqual(VideoRequest.build(cli: "claude", prompt: "Show checkout", quality: .low),
+                       "/explaincast Show checkout --quality low")
+        XCTAssertEqual(VideoRequest.build(cli: "codex", prompt: "Show checkout"), "$explaincast Show checkout")
+        XCTAssertEqual(VideoRequest.build(cli: "claude", prompt: "Show checkout --quality high", quality: .low),
+                       "/explaincast Show checkout --quality high")
+        XCTAssertEqual(AnswerKind.video.chip(.low), "Video · Low")
+        XCTAssertEqual(AnswerKind.image.chip(.low), "Image")
+    }
+
+    func testReadsTheMacsDefaultQuality() {
+        let quality = { (extra: String) -> VideoQuality? in
+            guard case .projects(_, _, _, _, _, _, let quality) = Wire.Inbound.parse("{\"t\":\"projects\"\(extra)}") else {
+                return nil
+            }
+            return quality
+        }
+        XCTAssertEqual(quality(",\"videoQuality\":\"high\""), .high)
+        XCTAssertNil(quality(",\"videoQuality\":null"))
+        XCTAssertNil(quality(""))
     }
 
     func testSaysWhyOneStoppedElseWhereItGotTo() {
@@ -70,8 +119,17 @@ final class AnswerVideoTests: XCTestCase {
 
     func testAsksTheMacByTheTabAndTheAnswersEntry() throws {
         let read = { (text: String) in try JSONSerialization.jsonObject(with: Data(text.utf8)) as? NSDictionary }
-        XCTAssertEqual(try read(Wire.answerVideo(id: "t", project: "web", item: "a", depth: "idea", reqId: "1")),
+        XCTAssertEqual(try read(Wire.answerVideo(id: "t", project: "web", item: "a", depth: "idea", quality: nil,
+                                                 reqId: "1")),
                        ["t": "answerVideo", "id": "t", "project": "web", "item": "a", "depth": "idea", "reqId": "1"])
+        XCTAssertEqual(try read(Wire.answerVideo(id: "t", project: "web", item: "a", depth: "idea", quality: "low",
+                                                 reqId: "1")),
+                       ["t": "answerVideo", "id": "t", "project": "web", "item": "a", "depth": "idea",
+                        "quality": "low", "reqId": "1"])
+        XCTAssertEqual(try read(Wire.answerVideoRemake(id: "t", project: "web", video: "v", quality: "high",
+                                                       reqId: "3")),
+                       ["t": "answerVideoRemake", "id": "t", "project": "web", "video": "v", "quality": "high",
+                        "reqId": "3"])
         XCTAssertEqual(try read(Wire.answerVideoRemove(id: "t", video: "v", reqId: "2")),
                        ["t": "answerVideoRemove", "id": "t", "video": "v", "reqId": "2"])
     }

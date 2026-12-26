@@ -61,6 +61,7 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
             onAutoPullMode?.invoke(frame.autoPullMode)
             onSeenAgentsShown?.invoke(frame.seenAgentsShown)
             onKeepFinishedAgents?.invoke(frame.keepFinishedAgents)
+            onVideoQuality?.invoke(frame.videoQuality)
         }
 
         is Inbound.Sidebar -> onSidebar?.invoke(frame.order, frame.groups, frame.pins)

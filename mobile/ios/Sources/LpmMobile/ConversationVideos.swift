@@ -12,7 +12,9 @@ final class ConversationVideos {
     var asking: Answer?
     /// The video open in the player.
     var watching: AnswerVideo?
-    @ObservationIgnored var start: (_ item: String, _ depth: AnswerVideoDepth) -> Void = { _, _ in }
+    @ObservationIgnored var start: (_ item: String, _ depth: AnswerVideoDepth, _ quality: VideoQuality?) -> Void = { _, _, _ in }
+    /// Makes a finished one again at another quality, its script and voice kept.
+    @ObservationIgnored var remake: (_ video: AnswerVideo, _ quality: VideoQuality) -> Void = { _, _ in }
     @ObservationIgnored var remove: (_ video: AnswerVideo) -> Void = { _ in }
 
     struct Answer: Identifiable { let id: String }

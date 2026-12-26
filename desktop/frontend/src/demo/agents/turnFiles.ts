@@ -32,3 +32,6 @@ export function noteTerminalSession(terminalId: string, sessionId: string): void
 }
 
 export const terminalSession = (terminalId: string) => terminalSessions.get(terminalId);
+
+export const terminalOfSession = (sessionId: string) =>
+  [...terminalSessions].findLast(([, session]) => session === sessionId)?.[0];

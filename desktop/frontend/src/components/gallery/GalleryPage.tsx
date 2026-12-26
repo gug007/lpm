@@ -13,11 +13,13 @@ import {
 import { useGalleryOnScreen } from "../../hooks/useGallerySync";
 import { useAppStore } from "../../store/app";
 import { useGalleryStore } from "../../store/gallery";
+import { useMakingVideos } from "../../store/makingVideos";
 import { tabHomeName } from "../ProjectNameDisplay";
 import type { PageBack } from "../ui/PageHeader";
 import { GalleryEmpty } from "./GalleryEmpty";
 import { GalleryGrid } from "./GalleryGrid";
 import { GalleryHeader, type GalleryScope } from "./GalleryHeader";
+import { GalleryMaking } from "./GalleryMaking";
 import { GalleryTileMenu } from "./GalleryTileMenu";
 import { GalleryToolbar } from "./GalleryToolbar";
 import { GalleryViewer } from "./GalleryViewer";
@@ -66,6 +68,11 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
   const inScope = scope === "project" ? current : null;
 
   const scoped = useMemo(() => inProject(all, inScope), [all, inScope]);
+  const allMaking = useMakingVideos();
+  const making = useMemo(
+    () => (kind === "image" || query.trim() ? [] : inProject(allMaking, inScope)),
+    [allMaking, inScope, kind, query],
+  );
   const counts = useMemo(() => kindCounts(scoped), [scoped]);
   const shownItems = useMemo(
     () => ofKind(scoped, kind).filter((item) => matchesGallery(item, query, projectName)),
@@ -110,6 +117,9 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
         )}
       </div>
       <div className="-mx-6 mt-[18px] min-h-0 flex-1 overflow-y-auto px-6 pb-10">
+        {shown && making.length > 0 && (
+          <GalleryMaking videos={making} src={src} projectName={inScope === null ? projectName : null} />
+        )}
         {sections.length > 0 ? (
           <GalleryGrid
             sections={sections}
@@ -119,7 +129,7 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
             onMenu={openMenu}
           />
         ) : (
-          loaded && <GalleryEmpty copy={galleryEmpty(scoped.length, kind, query, inScope && projectName(inScope))} />
+          loaded && making.length === 0 && <GalleryEmpty copy={galleryEmpty(scoped.length, kind, query, inScope && projectName(inScope))} />
         )}
       </div>
       {shown && menu && (

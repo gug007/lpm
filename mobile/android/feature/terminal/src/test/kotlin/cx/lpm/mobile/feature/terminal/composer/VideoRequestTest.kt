@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.terminal.composer
 
+import cx.lpm.mobile.core.model.VideoQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,22 @@ class VideoRequestTest {
         assertEquals(
             "/explaincast /explaincasting is fun",
             VideoRequest.build("claude", "/explaincasting is fun")
+        )
+    }
+
+    @Test
+    fun `asks for a quality at the end, unless it's the normal one or the prompt names its own`() {
+        assertEquals(
+            "/explaincast Show checkout --quality low",
+            VideoRequest.build("claude", "Show checkout", VideoQuality.LOW)
+        )
+        assertEquals(
+            "/explaincast Show checkout",
+            VideoRequest.build("claude", "Show checkout", VideoQuality.NORMAL)
+        )
+        assertEquals(
+            "/explaincast Show checkout --quality high",
+            VideoRequest.build("claude", "Show checkout --quality high", VideoQuality.LOW)
         )
     }
 }

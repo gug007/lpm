@@ -23,15 +23,18 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AnswerVideo
+import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.feature.terminal.R
 
 /** The answer video player's bar: Close, the video's name, and what else to do with it. */
 @Composable
 internal fun AnswerVideoPlayerHeader(
-    title: String,
+    video: AnswerVideo,
     onClose: () -> Unit,
     onAsk: () -> Unit,
     onAgain: () -> Unit,
+    onRemake: (VideoQuality) -> Unit,
     onRemove: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -47,7 +50,7 @@ internal fun AnswerVideoPlayerHeader(
             modifier = Modifier.align(Alignment.CenterStart)
         )
         Text(
-            text = title,
+            text = video.name,
             style = LpmTheme.typography.headline,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -66,11 +69,7 @@ internal fun AnswerVideoPlayerHeader(
                     icon = painterResource(DesignR.drawable.ic_chat_bubble)
                 )
                 ContextMenuDivider()
-                ContextMenuItem(
-                    title = stringResource(R.string.conversation_video_again),
-                    onClick = onAgain,
-                    icon = painterResource(DesignR.drawable.ic_refresh)
-                )
+                AnswerVideoMakeItems(video, onAgain, onRemake)
                 ContextMenuItem(
                     title = stringResource(R.string.conversation_video_remove),
                     onClick = onRemove,

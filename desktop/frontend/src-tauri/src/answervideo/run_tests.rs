@@ -49,6 +49,7 @@ fn a_video_started_before_the_mac_slept_is_still_made() {
     let folder = videos.path().join("coupon");
     std::fs::create_dir(&folder).unwrap();
     std::fs::write(folder.join("thumbnail.jpg"), b"jpg").unwrap();
+    std::fs::write(folder.join("video.json"), r#"{"quality":"low"}"#).unwrap();
     let mp4 = folder.join("coupon.mp4");
     let agent = std::process::Command::new("sh")
         .args(["-c", "sleep 1; echo mp4 > \"$0\""])
@@ -63,6 +64,7 @@ fn a_video_started_before_the_mac_slept_is_still_made() {
         project: "web".into(),
         item: "a1".into(),
         depth: ask::Depth::Idea,
+        quality: Quality::High,
         stage: Stage::Making,
         step: 0,
         started: crate::status::now_millis() - nine_hours,
@@ -72,9 +74,11 @@ fn a_video_started_before_the_mac_slept_is_still_made() {
         title: None,
         error: None,
         device: None,
+        before: None,
     };
     store::add(kept.clone()).unwrap();
     let done = follow(kept, Some(agent), videos.path()).unwrap();
     store::forget("slept");
     assert_eq!((done.stage, done.path), (Stage::Ready, Some(mp4)));
+    assert_eq!(done.quality, Quality::Low, "the one it was really made at");
 }
