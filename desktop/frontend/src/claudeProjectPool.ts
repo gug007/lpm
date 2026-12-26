@@ -20,6 +20,15 @@ export function parentChoice(project: ProjectInfo, projects: ProjectInfo[]): Set
   return !choice || choice.kind === "parent" ? { kind: "main" } : choice;
 }
 
+/** The copies that change account along with the projects named, because they
+ *  follow them. Not an SSH project's: its Claude signs in on its own host. */
+export function followersOf(names: string[], projects: ProjectInfo[]): string[] {
+  return projects
+    .filter((p) => names.includes(p.parentName ?? "") && !names.includes(p.name))
+    .filter((p) => !p.isRemote && ownChoice(p).kind === "parent")
+    .map((p) => p.name);
+}
+
 /** What the project's new Claude sessions go by. Mirrors claude_choice.rs: a
  *  copy with no keys of its own follows its parent's. */
 export function effectiveChoice(project: ProjectInfo, projects: ProjectInfo[]): SettledChoice {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { accountLabel } from "../claudePoolText";
+import { followersOf } from "../claudeProjectPool";
 import { useKnownClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
-import { projectsText } from "../projectsText";
+import { projectsAndFollowersText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { answerTabAccountQuestion, dismissTabAccountQuestion, useTabAccountQuestion } from "../store/claudeAccountPick";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
@@ -10,9 +11,10 @@ import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { TEXT_ACTION } from "./ui/buttons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
-/** Asked when one account is picked for projects whose Claude tabs run on
- *  another: every such tab, each project's selected one ticked, to move along
- *  with the pick, or none to keep the account for new sessions only. */
+/** Asked when one account is picked for projects whose Claude tabs, or those of
+ *  the copies that follow them, run on another: every such tab, each project's
+ *  selected one ticked, to move along with the pick, or none to keep the
+ *  account for new sessions only. */
 export function ClaudeTabAccountQuestion() {
   const question = useTabAccountQuestion((s) => s.question);
   const projects = useAppStore((s) => s.projects);
@@ -34,7 +36,7 @@ export function ClaudeTabAccountQuestion() {
   const { projectNames, asked, account } = question;
   const label = (id: string) => accountLabel(id, machine?.pool ?? null, machine?.accounts);
   const to = label(account);
-  const several = projectNames.length > 1;
+  const several = projectNames.length + followersOf(projectNames, projects).length > 1;
   const toggle = (id: string) =>
     setTicked((was) => (was.includes(id) ? was.filter((t) => t !== id) : [...was, id]));
   const movable = asked.flatMap((p) => p.tabs.filter((t) => t.from !== account).map((t) => t.id));
@@ -50,8 +52,8 @@ export function ClaudeTabAccountQuestion() {
       body={
         <>
           <p>
-            New Claude sessions in {projectsText(projectNames, projects)} will start on {to}. Tick the tabs that should
-            move too.
+            New Claude sessions in {projectsAndFollowersText(projectNames, projects)} will start on {to}. Tick the tabs
+            that should move too.
           </p>
           {bulk && (
             <div className="mt-2 flex justify-end">

@@ -3,12 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ answer: vi.fn() }));
+const mocks = vi.hoisted(() => ({ answer: vi.fn(), projects: [] as unknown[] }));
 
 vi.mock("../../bridge/commands", () => ({}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../store/app", () => ({
-  useAppStore: (select: (state: unknown) => unknown) => select({ projects: [{ name: "storefront" }, { name: "api" }] }),
+  useAppStore: (select: (state: unknown) => unknown) => select({ projects: mocks.projects }),
 }));
 vi.mock("../hooks/useClaudeAccountsOf", () => ({
   useKnownClaudeAccountsOf: () => ({
@@ -55,6 +55,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   vi.clearAllMocks();
+  mocks.projects = [{ name: "storefront" }, { name: "api" }];
   useTerminalTitles.setState({
     byProject: { storefront: { t1: "Fix checkout rounding", t2: "Plan five features", t3: "Write release notes" } },
   });
@@ -144,5 +145,22 @@ describe("ClaudeTabAccountQuestion", () => {
     expect(mocks.answer).toHaveBeenCalledWith(["t1", "t2", "t4"]);
     act(() => button("Select none").click());
     expect(button("Move tabs").disabled).toBe(true);
+  });
+
+  it("names the copies that follow the project, and heads their tabs", () => {
+    mocks.projects = [{ name: "storefront" }, { name: "storefront-1", parentName: "storefront" }];
+    act(() =>
+      useTabAccountQuestion.setState((s) => ({
+        question: {
+          ...s.question!,
+          asked: [{ projectName: "storefront-1", tabs: [{ id: "t5", from: "work" }], selected: "t5" }],
+        },
+      })),
+    );
+    const text = document.body.textContent;
+    expect(text).toContain("New Claude sessions in storefront and 1 copy that follows it will start on Personal.");
+    expect(text).toContain("storefront-1Claude");
+    act(() => button("Move 1 tab").click());
+    expect(mocks.answer).toHaveBeenCalledWith(["t5"]);
   });
 });

@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { TerminalClaudeAccount } from "../../bridge/commands";
 import { MAIN_LOGIN } from "../claudePoolText";
+import { followersOf } from "../claudeProjectPool";
 import type { ClaudeAccountChoice } from "../types";
+import { useAppStore } from "./app";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
 import { okToUseAccount } from "./orgAccountQuestion";
 import { requestClaudeTabMoves } from "./claudeTabMoves";
@@ -21,7 +23,8 @@ export interface ProjectTabsOnAccount {
 }
 
 export interface TabAccountQuestion {
-  // Every project the account was picked for, and those of them to ask about.
+  // Every project the account was picked for, and those of them and of the
+  // copies that follow them to ask about.
   projectNames: string[];
   asked: ProjectTabsOnAccount[];
   choice: ClaudeAccountChoice;
@@ -43,15 +46,17 @@ async function tabsOnAccounts(projectName: string): Promise<ProjectTabsOnAccount
 }
 
 /** Picks the account new Claude sessions use in the projects, all on one
- *  machine. Picking one account while some of their Claude tabs run on another
- *  first asks which of those move too, and picking one an organization may pay
- *  for asks about that before anything else. */
+ *  machine, and in the copies that follow them. Picking one account while some
+ *  of their Claude tabs run on another first asks which of those move too, and
+ *  picking one an organization may pay for asks about that before anything
+ *  else. */
 export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAccountChoice): Promise<void> {
   if (projectNames.length === 0) return;
   if (choice.kind === "pin") {
     const account = choice.id || MAIN_LOGIN;
     if (!(await okToUseAccount(projectNames, account, "project"))) return;
-    const open = await Promise.all(projectNames.map(tabsOnAccounts));
+    const reached = [...projectNames, ...followersOf(projectNames, useAppStore.getState().projects)];
+    const open = await Promise.all(reached.map(tabsOnAccounts));
     const asked = open.filter((p) => p.tabs.some((t) => t.from !== account));
     if (asked.length > 0) {
       useTabAccountQuestion.setState({ question: { projectNames, asked, choice, account } });
@@ -66,7 +71,8 @@ export async function answerTabAccountQuestion(moveIds: string[]): Promise<void>
   if (!question) return;
   useTabAccountQuestion.setState({ question: null });
   const { projectNames, asked, choice, account } = question;
-  const changed = await setClaudeAccountChoice(projectNames, choice);
+  const set = await setClaudeAccountChoice(projectNames, choice);
+  const changed = [...set, ...followersOf(set, useAppStore.getState().projects)];
   for (const { projectName, tabs } of asked) {
     const ids = tabs.filter((t) => moveIds.includes(t.id)).map((t) => t.id);
     if (ids.length > 0 && changed.includes(projectName)) requestClaudeTabMoves(projectName, ids, account);

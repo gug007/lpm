@@ -1,4 +1,4 @@
-import { projectsText } from "../projectsText";
+import { projectsAndFollowersText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { answerOrgAccountQuestion, useOrgAccountQuestion, type OrgAccountUse } from "../store/orgAccountQuestion";
 import type { ProjectInfo } from "../types";
@@ -8,7 +8,7 @@ function wording(use: OrgAccountUse, name: string, projects: ProjectInfo[]): { t
   switch (use.kind) {
     case "project":
       return {
-        title: `Use ${name} for ${projectsText(use.projectNames, projects)}?`,
+        title: `Use ${name} for ${projectsAndFollowersText(use.projectNames, projects)}?`,
         confirm: `Use ${name}`,
       };
     case "tab":
