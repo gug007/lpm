@@ -19,6 +19,7 @@ import { answerTabAccountQuestion, dismissTabAccountQuestion, pickClaudeAccount,
 import { useProjectClaudeTabs } from "./projectClaudeTabs";
 
 const ACCOUNTS: Record<string, string> = { t1: "default", t2: "default", t3: "side" };
+const side = { kind: "pin", id: "side" } as const;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,7 +39,6 @@ describe("pickClaudeAccount", () => {
       projectNames: ["lpm"],
       choice: { kind: "pin", id: "side" },
       account: "side",
-      followers: [],
       asked: [
         {
           projectName: "lpm",
@@ -125,7 +125,6 @@ describe("answering", () => {
 });
 
 describe("several projects", () => {
-  const side = { kind: "pin", id: "side" } as const;
   const names = ["lpm", "lpm-2", "lpm-3"];
 
   beforeEach(() =>
@@ -173,10 +172,8 @@ describe("several projects", () => {
 });
 
 describe("a project and its copies", () => {
-  const side = { kind: "pin", id: "side" } as const;
   const tabs = (id: string) => ({ ids: [id], selected: id, working: [] });
 
-  // lpm-1 follows lpm; lpm-2 has an account of its own.
   beforeEach(() => {
     mocks.projects = [
       { name: "lpm" },
@@ -193,8 +190,7 @@ describe("a project and its copies", () => {
   it("asks about the tabs of the copies that follow the project, and no others", async () => {
     await pickClaudeAccount(["lpm"], side);
     const question = useTabAccountQuestion.getState().question!;
-    expect(mocks.ok).toHaveBeenCalledWith(["lpm", "lpm-1"], "side", "project");
-    expect(question.followers).toEqual(["lpm-1"]);
+    expect(mocks.ok).toHaveBeenCalledWith(["lpm"], "side", "project");
     expect(question.asked.map((p) => p.projectName)).toEqual(["lpm", "lpm-1"]);
   });
 

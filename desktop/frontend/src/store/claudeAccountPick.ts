@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { TerminalClaudeAccount } from "../../bridge/commands";
-import { followersOf } from "../claudeCopies";
 import { MAIN_LOGIN } from "../claudePoolText";
+import { followersOf } from "../claudeProjectPool";
 import type { ClaudeAccountChoice } from "../types";
 import { useAppStore } from "./app";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
@@ -23,10 +23,9 @@ export interface ProjectTabsOnAccount {
 }
 
 export interface TabAccountQuestion {
-  // Every project the account was picked for, the copies that follow them to
-  // it, and those of them all to ask about.
+  // Every project the account was picked for, and those of them and of the
+  // copies that follow them to ask about.
   projectNames: string[];
-  followers: string[];
   asked: ProjectTabsOnAccount[];
   choice: ClaudeAccountChoice;
   account: string;
@@ -55,13 +54,12 @@ export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAc
   if (projectNames.length === 0) return;
   if (choice.kind === "pin") {
     const account = choice.id || MAIN_LOGIN;
-    const followers = followersOf(projectNames, useAppStore.getState().projects);
-    const reached = [...projectNames, ...followers];
-    if (!(await okToUseAccount(reached, account, "project"))) return;
+    if (!(await okToUseAccount(projectNames, account, "project"))) return;
+    const reached = [...projectNames, ...followersOf(projectNames, useAppStore.getState().projects)];
     const open = await Promise.all(reached.map(tabsOnAccounts));
     const asked = open.filter((p) => p.tabs.some((t) => t.from !== account));
     if (asked.length > 0) {
-      useTabAccountQuestion.setState({ question: { projectNames, followers, asked, choice, account } });
+      useTabAccountQuestion.setState({ question: { projectNames, asked, choice, account } });
       return;
     }
   }

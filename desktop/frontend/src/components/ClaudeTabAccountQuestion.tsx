@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { accountLabel } from "../claudePoolText";
+import { followersOf } from "../claudeProjectPool";
 import { useKnownClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
-import { projectsText } from "../projectsText";
+import { projectsAndFollowersText } from "../projectsText";
 import { useAppStore } from "../store/app";
 import { answerTabAccountQuestion, dismissTabAccountQuestion, useTabAccountQuestion } from "../store/claudeAccountPick";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
@@ -32,14 +33,10 @@ export function ClaudeTabAccountQuestion() {
 
   if (!question) return null;
 
-  const { projectNames, followers, asked, account } = question;
+  const { projectNames, asked, account } = question;
   const label = (id: string) => accountLabel(id, machine?.pool ?? null, machine?.accounts);
   const to = label(account);
-  const several = projectNames.length + followers.length > 1;
-  const copies = followers.length === 1 ? "1 copy that follows" : `the ${followers.length} copies that follow`;
-  const where =
-    projectsText(projectNames, projects) +
-    (followers.length > 0 ? ` and ${copies} ${projectNames.length > 1 ? "them" : "it"}` : "");
+  const several = projectNames.length + followersOf(projectNames, projects).length > 1;
   const toggle = (id: string) =>
     setTicked((was) => (was.includes(id) ? was.filter((t) => t !== id) : [...was, id]));
   const movable = asked.flatMap((p) => p.tabs.filter((t) => t.from !== account).map((t) => t.id));
@@ -55,7 +52,8 @@ export function ClaudeTabAccountQuestion() {
       body={
         <>
           <p>
-            New Claude sessions in {where} will start on {to}. Tick the tabs that should move too.
+            New Claude sessions in {projectsAndFollowersText(projectNames, projects)} will start on {to}. Tick the tabs
+            that should move too.
           </p>
           {bulk && (
             <div className="mt-2 flex justify-end">

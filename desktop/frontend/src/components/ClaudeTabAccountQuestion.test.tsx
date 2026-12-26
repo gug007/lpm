@@ -3,12 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ answer: vi.fn() }));
+const mocks = vi.hoisted(() => ({ answer: vi.fn(), projects: [] as unknown[] }));
 
 vi.mock("../../bridge/commands", () => ({}));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../store/app", () => ({
-  useAppStore: (select: (state: unknown) => unknown) => select({ projects: [{ name: "storefront" }, { name: "api" }] }),
+  useAppStore: (select: (state: unknown) => unknown) => select({ projects: mocks.projects }),
 }));
 vi.mock("../hooks/useClaudeAccountsOf", () => ({
   useKnownClaudeAccountsOf: () => ({
@@ -55,6 +55,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   vi.clearAllMocks();
+  mocks.projects = [{ name: "storefront" }, { name: "api" }];
   useTerminalTitles.setState({
     byProject: { storefront: { t1: "Fix checkout rounding", t2: "Plan five features", t3: "Write release notes" } },
   });
@@ -66,7 +67,6 @@ beforeEach(() => {
       projectNames: ["storefront"],
       choice: { kind: "pin", id: "side" },
       account: "side",
-      followers: [],
       asked: [STOREFRONT],
     },
   });
@@ -132,9 +132,8 @@ describe("ClaudeTabAccountQuestion", () => {
           projectNames: ["storefront", "api", "docs"],
           choice: { kind: "pin", id: "side" },
           account: "side",
-          followers: [],
           asked: [STOREFRONT, { projectName: "api", tabs: [{ id: "t4", from: null }], selected: null }],
-            },
+        },
       }),
     );
     const text = document.body.textContent;
@@ -149,11 +148,11 @@ describe("ClaudeTabAccountQuestion", () => {
   });
 
   it("names the copies that follow the project, and heads their tabs", () => {
+    mocks.projects = [{ name: "storefront" }, { name: "storefront-1", parentName: "storefront" }];
     act(() =>
       useTabAccountQuestion.setState((s) => ({
         question: {
           ...s.question!,
-          followers: ["storefront-1"],
           asked: [{ projectName: "storefront-1", tabs: [{ id: "t5", from: "work" }], selected: "t5" }],
         },
       })),
