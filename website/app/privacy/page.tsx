@@ -184,7 +184,10 @@ export default function PrivacyPage() {
             <strong>Video answers</strong>: only when you set them up on a Mac.
             The setup downloads the explaincast skill from GitHub, its recording
             tools through Homebrew and npm, Playwright&rsquo;s Chromium, and a
-            voice model.
+            voice model. After that, the app asks GitHub&rsquo;s API at launch
+            and every 24 hours, without your account, whether the skill has a
+            newer version, and replaces the copy it downloaded, unless you
+            changed it.
           </li>
           <li>
             <strong>Crash reports</strong> are on until you turn off Send

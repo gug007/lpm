@@ -30,10 +30,11 @@ export function VideoReadiness({
   const parts = useVideoSetup((s) => s.parts);
   const running = useVideoSetup((s) => s.running);
 
-  // A Mac found ready stays ready, as the Video button treats it.
+  // A Mac found ready stays ready, as the Video button treats it. An old skill
+  // may have been updated since (explaincast_update.rs).
   useEffect(() => {
     const known = useVideoSetup.getState().parts;
-    if (!known || !isVideoSetUp(known)) void refreshVideoSetup();
+    if (!known || !isVideoSetUp(known) || known.some((p) => p.noQuality)) void refreshVideoSetup();
   }, []);
 
   const missing = parts ? videoSetupRows(parts).filter((p) => !p.ready).length : 0;

@@ -44,7 +44,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Video answers",
-    body: "Only when you set them up on a Mac. The setup downloads the explaincast skill from GitHub, its recording tools through Homebrew and npm, Playwright's Chromium, and a voice model.",
+    body: "Only when you set them up on a Mac. The setup downloads the explaincast skill from GitHub, its recording tools through Homebrew and npm, Playwright's Chromium, and a voice model. After that, the app asks GitHub's API at launch and every 24 hours, without your account, whether the skill has a newer version, and replaces the copy it downloaded, unless you changed it.",
   },
   {
     what: "Your other devices",

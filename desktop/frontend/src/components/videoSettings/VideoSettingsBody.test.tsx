@@ -46,7 +46,8 @@ const MODELS = [
   },
 ];
 // What the window's own setup check finds: the parts each test starts with.
-const found = (): VideoSetupPart[] | null => useVideoSetup.getState().parts;
+let newer: VideoSetupPart[] | null = null;
+const found = (): VideoSetupPart[] | null => newer ?? useVideoSetup.getState().parts;
 vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
 vi.mock("../../../bridge/commands", () => ({
   VideoSettingsInfo: () => Promise.resolve(info),
@@ -71,6 +72,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
+  newer = null;
   useVideoSetup.setState({ parts: [ready("skill"), ready("ffmpeg"), ready("voice")], running: false });
   useSettingsStore.setState({ update: (partial) => Promise.resolve(void useSettingsStore.setState(partial)) });
 });
@@ -165,6 +167,14 @@ describe("Video settings", () => {
     expect(levels.map((b) => b.disabled)).toEqual([true, false, true]);
     expect(levels[1].getAttribute("aria-pressed")).toBe("true");
     expect(text()).toContain("Update the explaincast skill to pick a quality");
+  });
+
+  it("has every quality once lpm has updated an old explaincast", async () => {
+    useVideoSetup.setState({ parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
+    newer = [ready("skill"), ready("ffmpeg"), ready("voice")];
+    await render();
+    const levels = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Video quality"] button')];
+    expect(levels.map((b) => b.disabled)).toEqual([false, false, false]);
   });
 
   it("sends the window to setup when parts are missing", async () => {

@@ -223,6 +223,8 @@ mod duplicate_space;
 mod envhand;
 mod envref;
 mod envsecret;
+#[cfg(target_os = "macos")]
+mod explaincast_update;
 mod fdlimit;
 mod file_browser;
 mod file_download;
@@ -1452,6 +1454,8 @@ pub fn run() {
                 updateidle::start(handle.clone());
                 dailyping::start(handle.clone());
                 disk::auto::start(handle.clone());
+                #[cfg(target_os = "macos")]
+                explaincast_update::start(handle.clone());
             }
 
             // Scheduled-jobs runner: a wall-clock tick that fires per-project

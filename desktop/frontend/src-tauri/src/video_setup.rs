@@ -94,7 +94,7 @@ fn voice_in(home: &std::path::Path) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) use mac::skill_lib;
+pub(crate) use mac::{agents_skill, download_skill, skill_lib};
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -126,7 +126,7 @@ mod mac {
             .join("Caches")
     }
 
-    fn agents_skill() -> PathBuf {
+    pub(crate) fn agents_skill() -> PathBuf {
         agents_skills_dir().join(SKILL)
     }
 
@@ -312,7 +312,7 @@ mod mac {
         crate::lpm_commands_local::link_dir(target, at).map_err(|e| e.to_string())
     }
 
-    fn download_skill(dest: &Path) -> Result<(), String> {
+    pub(crate) fn download_skill(dest: &Path) -> Result<(), String> {
         let tmp = tempfile::Builder::new()
             .prefix("lpm-explaincast-")
             .tempdir()
