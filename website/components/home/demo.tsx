@@ -247,6 +247,10 @@ const LESSON_CAPTION: Record<
     heading: "Free up space from Xcode, Docker and node_modules",
     blurb: "A short video: see what your dev files take up, clear what comes back by itself, and have lpm do it every week.",
   },
+  "claude-code-codex-video-reply": {
+    heading: "Turn any Claude Code or Codex answer into a video",
+    blurb: "A short video: click Video before you ask or under an answer, pick the quality and how deep it goes, then watch it in the chat and ask about any moment.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

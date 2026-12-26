@@ -571,4 +571,15 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [119, "Try it on your Mac"],
     ],
   },
+  "claude-code-codex-video-reply": {
+    seconds: 126,
+    chapters: [
+      [0, "Two Video buttons"],
+      [25, "Low, Normal or High"],
+      [43, "Ask for a video"],
+      [56, "Watch it being made"],
+      [78, "Turn an answer into a video"],
+      [105, "Play it and ask"],
+    ],
+  },
 };

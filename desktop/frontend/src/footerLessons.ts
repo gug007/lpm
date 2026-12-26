@@ -5,6 +5,7 @@ export const FOOTER_LEFT_OUT: ReadonlySet<string> = new Set(["kPiPnZyB7J0", "Pzx
 
 // What the footer says about every other lesson, in a few words.
 const FOOTER_SHORT: Record<string, string> = {
+  "cMpDHIUvYr0": "Turn a wall of text into a short video",
   "xW-XbPxwmZY": "Storage full? Clear out old dev files",
   "wBPfwVvk14Y": "See the time your other computers saved",
   "DN3ofCAi9uk": "Watch the full lpm tutorial",

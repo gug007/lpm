@@ -246,6 +246,10 @@ const LESSON_SEARCH: Record<YouTubeLessonId, LessonSearch> = {
     description:
       "See how much space Xcode, Docker and node_modules take up on your Mac, clear what comes back by itself, and keep your code and Git history.",
   },
+  "claude-code-codex-video-reply": {
+    description:
+      "Click Video before you ask Claude Code or Codex, or under an answer you already have, and watch it as a short narrated video. Pick its quality and depth.",
+  },
 };
 
 export function lessonSearch(id: YouTubeLessonId): Required<LessonSearch> {

@@ -8616,5 +8616,163 @@
    126.6,
    "try it on your own Mac, and tell me in the comments how much you found."
   ]
+ ],
+ "claude-code-codex-video-reply": [
+  [
+   0.5,
+   "This was a long answer from Codex."
+  ],
+  [
+   3.2,
+   "One click later, it's a short video, with a narrator."
+  ],
+  [
+   7.1,
+   "Let's rewind. This is lpm, a free app for running Claude Code and Codex."
+  ],
+  [
+   12.6,
+   "It has two Video buttons:"
+  ],
+  [
+   14.3,
+   "one in the message box, and one under each answer."
+  ],
+  [
+   17.4,
+   "Let's start with the message box,"
+  ],
+  [
+   19.8,
+   "this time with Claude. Rest on the Video button,"
+  ],
+  [
+   22.8,
+   "and you can pick the quality before you ask."
+  ],
+  [
+   25.6,
+   "Low is the fastest to make, so it's great for a first look."
+  ],
+  [
+   29.6,
+   "Normal is good for most videos."
+  ],
+  [
+   32,
+   "High takes the longest, and has the sharpest picture."
+  ],
+  [
+   35.1,
+   "Here's the difference up close."
+  ],
+  [
+   38.2,
+   "In Low, the edges are a little soft."
+  ],
+  [
+   40.8,
+   "In High, the letters are crisp."
+  ],
+  [
+   43,
+   "Let's keep Normal, and click Video."
+  ],
+  [
+   46.7,
+   "The first time, lpm installs what it needs."
+  ],
+  [
+   50.4,
+   "Now the box is violet, so ask your question as usual,"
+  ],
+  [
+   54.4,
+   "and click Send for a video."
+  ],
+  [
+   56.6,
+   "Claude writes the script,"
+  ],
+  [
+   59.2,
+   "records the voice, and draws the scenes, and you can watch it happen."
+  ],
+  [
+   63.8,
+   "It's sped up here. A Normal video takes five to fifteen minutes, so keep working."
+  ],
+  [
+   69.5,
+   "The sidebar shows how long is left."
+  ],
+  [
+   72.5,
+   "And there's your answer."
+  ],
+  [
+   74.8,
+   "Click Play, and jump to any chapter you like."
+  ],
+  [
+   78.4,
+   "But what if you already have an answer,"
+  ],
+  [
+   81,
+   "and it's a wall of text, like this one from Codex? Look right below it."
+  ],
+  [
+   86,
+   "There's the second Video button."
+  ],
+  [
+   88,
+   "Rest on it, and you get the same choice of quality,"
+  ],
+  [
+   90.8,
+   "and how deep to go."
+  ],
+  [
+   92.9,
+   "Main idea runs about a minute."
+  ],
+  [
+   95.1,
+   "Step by step, or Through the code, runs two to three."
+  ],
+  [
+   98.4,
+   "Click Main idea, and that's it."
+  ],
+  [
+   101.4,
+   "The bar fills up in four steps,"
+  ],
+  [
+   103.5,
+   "and the text is still there to read."
+  ],
+  [
+   105.7,
+   "When it's ready, click Watch. Missed something?"
+  ],
+  [
+   109.6,
+   "Click Ask about, and that moment goes into your next question."
+  ],
+  [
+   113.8,
+   "So click Video before you ask,"
+  ],
+  [
+   116.6,
+   "or under an answer you already have."
+  ],
+  [
+   119,
+   "And next time you get a wall of text, just press Play."
+  ]
  ]
 }

@@ -233,7 +233,7 @@ export const COMPOSER_AREA: FeatureArea = {
       body: "Turn on Video in the composer and ask as usual: the agent answers with a short narrated video instead of text, and it plays right in lpm. Preview the narrator's voice before you pick it.",
       note: "Needs a one-time setup the first time you turn it on.",
       since: "0.7.63",
-      href: lessonPath("claude-code-codex-video-answers"),
+      href: lessonPath("claude-code-codex-video-reply"),
       linkLabel: "Watch the video answers lesson",
     },
     {

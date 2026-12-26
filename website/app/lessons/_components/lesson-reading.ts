@@ -135,6 +135,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
     LINUX_HOST_PATH,
   ],
   "mac-storage-full": [FEATURES_PATH, docsPath("copies-and-worktrees"), MAC_TERMINAL_DEVELOPERS_PATH],
+  "claude-code-codex-video-reply": [docsPath("chat-view"), docsPath("agents"), CHAT_VIEW_PATH],
 };
 
 const LABELS = new Map<string, Omit<Reading, "href">>([

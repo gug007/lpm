@@ -315,6 +315,11 @@ const LESSONS: Record<
     title: "Free up space when your Mac is full",
     line: "Clear Xcode, Docker and node_modules safely.",
   },
+  "claude-code-codex-video-reply": {
+    topic: "agents",
+    title: "Turn any answer into a video",
+    line: "Before you ask, or under an answer you have.",
+  },
 };
 
 export type LessonCardData = {

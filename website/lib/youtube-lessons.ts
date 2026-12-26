@@ -373,6 +373,13 @@ const LESSONS = {
       "Mac storage full? If you write code, Xcode DerivedData, Docker's build cache, node_modules and old simulators may be taking the space. See what is safe to delete and free up space on your Mac without losing your code.",
     uploadDate: "2026-12-26T09:00:00+00:00",
   },
+  "claude-code-codex-video-reply": {
+    id: "cMpDHIUvYr0",
+    name: "Claude Code and Codex Reply with a Video Instead of Text",
+    description:
+      "Click Video in lpm, and Claude Code or Codex replies with a short narrated explainer video instead of a wall of text. Ask for one before you send, or turn an answer you already have into a video, and pick its quality and how deep it goes.",
+    uploadDate: "2026-12-26T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;
