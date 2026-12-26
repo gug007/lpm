@@ -44,6 +44,20 @@ pub struct Block {
     /// Which limit it was; None for a hold, and for a limit an older lpm filed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<Win>,
+    /// The Claude account signed in when a limit was hit; None for a hold, when
+    /// it wasn't known, and for a limit an older lpm filed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+}
+
+impl Block {
+    /// Whether the stop still holds for the account signed in as `identity`. A
+    /// limit belongs to the login that hit it, so it ends when the profile signs
+    /// in as another one. A hold stays until the user turns switching back on.
+    pub fn holds_for(&self, identity: Option<&str>) -> bool {
+        self.kind != "limit"
+            || !crate::agent_limits_login::switched(self.identity.as_deref(), identity)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -184,6 +198,7 @@ mod tests {
                 kind: "limit".into(),
                 until: 9,
                 window: Some(Win::Weekly),
+                identity: None,
             },
         );
         forget_in(&mut f, "work");
@@ -200,5 +215,25 @@ mod tests {
         assert_eq!(f.mode, Mode::Ask);
         let b: Block = serde_json::from_str(r#"{"kind":"limit","until":9}"#).unwrap();
         assert_eq!(b.window, None);
+        assert_eq!(b.identity, None);
+    }
+
+    #[test]
+    fn a_limit_ends_with_the_login_that_hit_it_but_a_hold_does_not() {
+        let block = |kind: &str, identity: Option<&str>| Block {
+            kind: kind.into(),
+            until: 9,
+            window: None,
+            identity: identity.map(str::to_string),
+        };
+        let limit = block("limit", Some("a:o"));
+        assert!(limit.holds_for(Some("a:o")));
+        assert!(!limit.holds_for(Some("b:o")));
+        assert!(limit.holds_for(None), "a profile signed out says nothing");
+        assert!(
+            block("limit", None).holds_for(Some("b:o")),
+            "a limit an older lpm filed is kept"
+        );
+        assert!(block("hold", Some("a:o")).holds_for(Some("b:o")));
     }
 }

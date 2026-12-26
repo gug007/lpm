@@ -133,6 +133,18 @@ fn window(w: &Option<crate::agent_limits::LimitWindow>) -> Option<Window> {
     })
 }
 
+/// The account's last reading, unless another login left it there: those are
+/// dropped only when someone asks for the readings (agent_limits.rs).
+fn own_reading<'a>(
+    limits: &'a HashMap<String, ProviderLimits>,
+    id: &str,
+    identity: Option<&str>,
+) -> Option<&'a ProviderLimits> {
+    limits
+        .get(&format!("claude:{id}"))
+        .filter(|r| !crate::agent_limits_login::switched(r.identity.as_deref(), identity))
+}
+
 /// Picker input for `ids`, in order.
 pub fn members(
     ids: &[String],
@@ -142,8 +154,11 @@ pub fn members(
     ids.iter()
         .map(|id| {
             let ident = ident_of(id);
-            let reading = limits.get(&format!("claude:{id}"));
-            let block = file.blocked.get(id);
+            let reading = own_reading(limits, id, ident.identity.as_deref());
+            let block = file
+                .blocked
+                .get(id)
+                .filter(|b| b.holds_for(ident.identity.as_deref()));
             Member {
                 id: id.clone(),
                 signed_in: ident.signed_in,
@@ -164,6 +179,18 @@ pub fn members(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reading_another_login_left_is_not_the_accounts() {
+        let reading = ProviderLimits {
+            identity: Some("a:o".into()),
+            ..Default::default()
+        };
+        let limits = HashMap::from([("claude:work".to_string(), reading)]);
+        assert!(own_reading(&limits, "work", Some("a:o")).is_some());
+        assert!(own_reading(&limits, "work", None).is_some());
+        assert!(own_reading(&limits, "work", Some("b:o")).is_none());
+    }
 
     #[test]
     fn reads_plan_and_identity_from_the_account_file() {
