@@ -1,9 +1,11 @@
 //! What package managers and build tools keep so the next install or build is
 //! faster. Each one fills up again by itself. Only a cache whose tool copes with
-//! it gone is here: not pnpm's store or uv's cache, which projects link to, nor
-//! npx's, where MCP servers run from.
+//! it gone is here: not pnpm's store or uv's cache, which projects link to. Of
+//! npx's, where MCP servers run from, only old ones go (npx.rs).
 use super::tools::Tool;
-use super::{is_real_dir, keep, last_size, unix, unused_for, Group, Item, Look, Place, DAY, SIZES};
+use super::{
+    is_real_dir, keep, last_size, npx, unix, unused_for, Group, Item, Look, Place, DAY, SIZES,
+};
 use crate::foldersize;
 use std::path::{Path, PathBuf};
 
@@ -73,29 +75,54 @@ fn find(id: &str) -> Option<Cache> {
     here().into_iter().find(|cache| cache.id == id)
 }
 
+/// The folders of all of them here.
+pub(super) fn folders() -> Vec<PathBuf> {
+    here().into_iter().map(|cache| cache.path).collect()
+}
+
 pub(super) fn places() -> Vec<Place> {
-    here()
-        .into_iter()
-        .map(|cache| Place {
-            kept: keep::is_kept(&item_id(cache.id), None),
-            ..Place::new(item_id(cache.id), cache.tool.name())
-        })
-        .collect()
+    let place = |id: &str, name: &str| Place {
+        kept: keep::is_kept(&item_id(id), None),
+        ..Place::new(item_id(id), name)
+    };
+    let mut places: Vec<Place> = here()
+        .iter()
+        .map(|cache| place(cache.id, cache.tool.name()))
+        .collect();
+    if npx::any() {
+        places.push(place(npx::ID, "npx"));
+    }
+    places
 }
 
 pub(super) fn look(id: &str) -> Result<Look, String> {
-    let Some(cache) = find(id) else {
-        return Ok(Look::default());
-    };
     if keep::has(&item_id(id), None)? {
         return Ok(Look::kept());
     }
+    if id == npx::ID {
+        return npx::look(item_id(id));
+    }
+    let Some(cache) = find(id) else {
+        return Ok(Look::default());
+    };
     if let Some(why) = cache.tool.used_by(&cache.path)? {
         return Ok(Look::left_alone(why, true));
     }
     let item = measured(&cache);
     SIZES.keep(cache.path, item.bytes);
     Ok(Look::of([item]))
+}
+
+/// Also when that can't be told.
+pub(super) fn is_used(id: &str) -> bool {
+    find(id).is_some_and(|cache| {
+        let used = cache.tool.used_by(&cache.path);
+        !used.is_ok_and(|by| by.is_none())
+    })
+}
+
+pub(super) fn size(id: &str) -> u64 {
+    find(id).map_or(0, |cache| measured(&cache).bytes)
 }
 
 fn item_id(id: &str) -> String {
@@ -116,18 +143,22 @@ fn measured(cache: &Cache) -> Item {
     }
 }
 
-/// What is in the cache, besides what it keeps.
-fn parts(cache: &Cache) -> Vec<PathBuf> {
-    std::fs::read_dir(&cache.path)
+/// What is in `folder`, besides what it keeps.
+pub(super) fn parts(folder: &Path, keep: Option<&str>) -> Vec<PathBuf> {
+    std::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|entry| cache.keep.is_none_or(|keep| entry.file_name() != keep))
+        .filter(|entry| keep.is_none_or(|keep| entry.file_name() != keep))
         .map(|entry| entry.path())
         .collect()
 }
 
 pub(super) fn clean(id: &str) -> Result<u64, String> {
+    if id == npx::ID {
+        keep::ensure_allowed(&item_id(id), None)?;
+        return npx::clean();
+    }
     let Some(cache) = find(id) else {
         return Ok(0);
     };
@@ -141,16 +172,19 @@ pub(super) fn clean(id: &str) -> Result<u64, String> {
         return Err(format!("{why}."));
     }
     keep::ensure_allowed(&item_id(id), None)?;
-    empty(&cache)?;
+    empty(&cache.path, cache.keep)?;
     Ok(bytes)
 }
 
-fn empty(cache: &Cache) -> Result<(), String> {
-    for part in parts(cache) {
+/// Deletes all that is in `folder` but `keep`. A link goes, not what it leads to.
+pub(super) fn empty(folder: &Path, keep: Option<&str>) -> Result<(), String> {
+    for part in parts(folder, keep) {
         if is_real_dir(&part) {
             crate::config::remove_folder(&part)?;
         } else {
-            std::fs::remove_file(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+            std::fs::remove_file(&part)
+                .or_else(|e| std::fs::remove_dir(&part).map_err(|_| e))
+                .map_err(|e| format!("{}: {e}", part.display()))?;
         }
     }
     Ok(())
@@ -177,8 +211,8 @@ mod tests {
         write(npm.path.join("content-v2/ab/cd"));
         write(npm.path.with_file_name("_npx/server/index.js"));
         write(npm.path.with_file_name("_logs/today.log"));
-        empty(&npm).unwrap();
-        assert!(parts(&npm).is_empty());
+        empty(&npm.path, npm.keep).unwrap();
+        assert!(parts(&npm.path, None).is_empty());
         assert!(npm.path.with_file_name("_npx/server/index.js").exists());
         assert!(npm.path.with_file_name("_logs/today.log").exists());
     }
@@ -190,8 +224,8 @@ mod tests {
         write(go.path.join("00/a"));
         write(go.path.join("trim.txt"));
         write(go.path.join("fuzz/pkg/FuzzParse/1"));
-        empty(&go).unwrap();
-        assert_eq!(parts(&go), Vec::<PathBuf>::new());
+        empty(&go.path, go.keep).unwrap();
+        assert_eq!(parts(&go.path, go.keep), Vec::<PathBuf>::new());
         assert!(go.path.join("fuzz/pkg/FuzzParse/1").exists());
     }
 
@@ -204,7 +238,7 @@ mod tests {
         write(elsewhere.join("mine"));
         std::fs::create_dir_all(&npm.path).unwrap();
         std::os::unix::fs::symlink(&elsewhere, npm.path.join("content-v2")).unwrap();
-        empty(&npm).unwrap();
+        empty(&npm.path, npm.keep).unwrap();
         assert!(elsewhere.join("mine").exists());
         std::fs::remove_dir(&npm.path).unwrap();
         std::os::unix::fs::symlink(&elsewhere, &npm.path).unwrap();

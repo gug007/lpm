@@ -125,6 +125,16 @@ pub fn disk_others() -> Vec<Place> {
     places
 }
 
+/// Where all of it is.
+pub(super) fn counted(home: &Path) -> Vec<PathBuf> {
+    let simulators = [
+        home.join("Library/Developer/CoreSimulator"),
+        PathBuf::from("/Library/Developer/CoreSimulator"),
+    ];
+    let others = OTHERS.iter().flat_map(|other| here(other, home));
+    others.chain(simulators).collect()
+}
+
 /// The bytes one of [`disk_others`] takes.
 #[tauri::command]
 pub async fn disk_other_size(id: String) -> Result<u64, String> {

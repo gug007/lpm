@@ -1,32 +1,29 @@
-import { FolderOpen, ShieldCheck } from "lucide-react";
+import { FolderMinus, FolderOpen, ShieldCheck } from "lucide-react";
 import { RevealInFinder } from "../../../bridge/commands";
-import type { DiskItem, DiskPlace } from "../../diskItems";
+import { isAddedFolder, keepPlace, type DiskItem } from "../../diskItems";
+import { saving } from "../../diskSaving";
 import { useDiskRoot } from "../../hooks/useDiskRoot";
 import { revealLabel } from "../../machineWords";
-import { toast } from "../../notifications/toast";
 import { useDisk } from "../../store/disk";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 
-/** What else to do with a row: see it, or keep lpm away from it for good. */
+/** What else to do with a row: see it, or keep lpm away from it. */
 export function DiskItemMenu({
   item,
-  place,
   anchor,
   onClose,
 }: {
   item: DiskItem;
-  place: DiskPlace;
   anchor: HTMLElement;
   onClose: () => void;
 }) {
   const root = useDiskRoot(item);
-  const keep = () => {
+  const place = keepPlace(item);
+  const { keep, forgetFolder } = useDisk.getState();
+  const save = (work: () => Promise<void>) => () => {
     onClose();
-    useDisk
-      .getState()
-      .keep(place)
-      .catch((err: unknown) => toast.error(`Couldn't save that: ${err instanceof Error ? err.message : String(err)}`));
+    void saving(work());
   };
 
   return (
@@ -41,11 +38,20 @@ export function DiskItemMenu({
           }}
         />
       )}
-      <ContextMenuItem
-        label={item.project ? "Never clean this project" : "Never clean this"}
-        icon={<ShieldCheck size={14} />}
-        onClick={keep}
-      />
+      {place && (
+        <ContextMenuItem
+          label={item.project ? "Never clean this project" : "Never clean this"}
+          icon={<ShieldCheck size={14} />}
+          onClick={save(() => keep({ id: place, name: item.name }))}
+        />
+      )}
+      {isAddedFolder(item.id) && (
+        <ContextMenuItem
+          label="Stop listing this folder"
+          icon={<FolderMinus size={14} />}
+          onClick={save(() => forgetFolder(item.id))}
+        />
+      )}
     </ContextMenuShell>
   );
 }

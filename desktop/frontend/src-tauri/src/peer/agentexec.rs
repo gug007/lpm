@@ -360,6 +360,9 @@ fn run(
     crate::agentfiles::log(logged);
     let mut reply = json!({ "code": status.code(), "signal": signal, "cwd": cwd_text });
     if let Some(landed) = landed {
+        if status.success() {
+            crate::runroom::measure_new(&landed.folder);
+        }
         if let Some(results) = landed.results(!status.success()) {
             reply["results"] = results;
             // Under the list's lock: a connection that went has been taken off

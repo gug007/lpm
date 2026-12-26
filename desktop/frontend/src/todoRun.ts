@@ -1,4 +1,5 @@
 import { makeCopyForTask } from "./copyForTask";
+import { errorText } from "./errorText";
 import { toast } from "./notifications/toast";
 import { newTabAgent, startPromptInNewTab } from "./sendToNewTab";
 import { useAppStore } from "./store/app";
@@ -6,7 +7,7 @@ import { findTodo, updateTodo } from "./store/todos";
 import { readTodoTabRef, todoTabRef, todoTitle, type Todo } from "./todos";
 import { AI_CLI_OPTIONS } from "./types";
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export { errorText };
 
 // Runs a to-do: its agent opens in a new tab of `project` (the to-do's own, or
 // a copy made for it), named after the to-do, with the to-do as the first

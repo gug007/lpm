@@ -1,4 +1,5 @@
-import { formatDisk, type DiskGroupRow } from "../../diskItems";
+import type { DiskGroupRow } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import { listNames } from "../ignored/syncWords";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
@@ -18,7 +19,8 @@ export function DiskConfirmDialog({
 }) {
   const chosen = groups.filter((g) => g.state !== "none");
   const size = formatDisk(chosen.reduce((n, g) => n + g.chosen, 0));
-  const back = chosen.filter((g) => !g.gone && !g.stops).map((g) => (g.id === "docker" ? g.name : g.name.toLowerCase()));
+  const back = chosen.filter((g) => !g.gone && !g.stops && !g.spare).map((g) => g.word);
+  const spare = chosen.filter((g) => g.spare).map((g) => g.word);
   const gone = [...new Set(chosen.flatMap((g) => g.gone ?? []))];
   const stops = chosen.flatMap((g) => g.stops ?? []);
   return (
@@ -33,11 +35,16 @@ export function DiskConfirmDialog({
       body={
         <div className="flex flex-col gap-2.5 text-pretty">
           <p>
-            <span className={LEAD}>Stays:</span> your code, changes, .env files, Git history and finished app builds.
+            <span className={LEAD}>Stays:</span> your projects' code, changes, .env files, Git history and finished app builds.
           </p>
           {back.length > 0 && (
             <p>
               <span className={LEAD}>Comes back:</span> {listNames(back)}. Your next build, install or start takes longer.
+            </p>
+          )}
+          {spare.length > 0 && (
+            <p>
+              <span className={LEAD}>Not needed any more:</span> {listNames(spare)}.
             </p>
           )}
           {stops.length > 0 && (

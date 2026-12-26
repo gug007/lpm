@@ -1,20 +1,30 @@
 import { BELOW_GB, CLEANUP_EVERY, nextCleanupText, UNUSED_DAYS } from "../../autoCleanup";
+import { autoKinds } from "../../autoCleanupItems";
+import { NO_PICKS } from "../../diskPicks";
 import { useAutoCleanup } from "../../hooks/useAutoCleanup";
 import { MACHINE } from "../../machineWords";
 import { plural } from "../../projectArchive";
+import { useDisk } from "../../store/disk";
+import { listNames } from "../ignored/syncWords";
 import { SettingsSelect } from "../SettingsSelect";
 import { CARD_CLASS } from "../ui/fields";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Toggle } from "../ui/Toggle";
 import { DiskAutomaticRow } from "./DiskAutomaticRow";
+import { DiskHistory } from "./DiskHistory";
 import { DiskLastCleanup } from "./DiskLastCleanup";
 import { DiskWouldClean } from "./DiskWouldClean";
 
-/** Cleaning up what's safe without being asked: whether, how often and what. */
+/** Cleaning up what's ticked without being asked: whether, how often and what. */
 export function DiskAutomatic({ machine }: { machine: string }) {
   const { settings, status, change } = useAutoCleanup(machine);
+  const { items, picks: ticked, memory } = useDisk();
   if (!settings) return null;
-  const { on, every, unusedDays, belowGb } = settings;
+  const { on, every, unusedDays, belowGb, forGood } = settings;
+  // An older lpm there goes by its own choice.
+  const picks = memory === "older" ? NO_PICKS : ticked;
+  const kinds = autoKinds(items, picks);
+  const goes = memory === "unread" ? [] : [...kinds.goes, ...(forGood ? kinds.forGood : [])];
   const next = status && nextCleanupText(status, Date.now(), machine ? "that computer" : `your ${MACHINE.noun}`);
 
   return (
@@ -25,7 +35,7 @@ export function DiskAutomatic({ machine }: { machine: string }) {
           <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
             {on
               ? "lpm tells you what it cleaned each time."
-              : "lpm can clear the safe things for you, once you've stopped using them."}
+              : "lpm can clean what's ticked for you, once you've stopped using it."}
           </p>
         </div>
         <Toggle aria-label="Clean up automatically" enabled={on} onChange={(v) => void change({ on: v })} />
@@ -66,14 +76,31 @@ export function DiskAutomatic({ machine }: { machine: string }) {
               ))}
             </SettingsSelect>
           </DiskAutomaticRow>
+          {(forGood || kinds.forGood.length > 0) && (
+            <DiskAutomaticRow
+              label={`Also clean ${listNames(kinds.forGood.map((g) => g.word)) || "what can't be restored"}`}
+              text="You can't undo it, so lpm only does it if you say so here."
+            >
+              <Toggle
+                aria-label="Also clean what can't be restored"
+                enabled={!!forGood}
+                onChange={(v) => void change({ forGood: v })}
+              />
+            </DiskAutomaticRow>
+          )}
           <p className="text-pretty px-4 py-3 text-[12px] text-[var(--text-muted)]">
-            {next} It only cleans what's under “Safe to clean”, and never anything in use.
+            {next}{" "}
+            {goes.length > 0
+              ? `It cleans what's ticked on this page: ${listNames(goes.map((g) => g.word))}. Never anything in use.`
+              : "Nothing it can clean is ticked on this page."}
+            {kinds.byHand.length > 0 && ` It leaves ${listNames(kinds.byHand.map((g) => g.word))} to you.`}
             {belowGb > 0 && ` With less than 10 GB free, it doesn't wait.`}
           </p>
         </>
       )}
-      <DiskWouldClean unusedDays={unusedDays} />
+      {memory !== "unread" && <DiskWouldClean settings={settings} picks={picks} />}
       {status?.last && <DiskLastCleanup status={status} />}
+      <DiskHistory machine={machine} />
     </section>
   );
 }

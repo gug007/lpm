@@ -14,7 +14,7 @@ import {
 } from "../../projectArchive";
 import { useAppStore } from "../../store/app";
 import { useProjectArchiveStore } from "../../store/projectArchive";
-import { formatBytes } from "../../syncApi";
+import { formatDisk } from "../../formatDisk";
 import { GLOBAL_COLUMN, GLOBAL_SCROLL, GlobalPageHeader } from "../GlobalPageHeader";
 import { PORT_ACTION } from "../ports/portsStyles";
 import { CAPS_LABEL } from "../settings/sectionStyles";
@@ -89,7 +89,7 @@ export function ArchiveView() {
     }
     remeasure();
     if (freed > 0) {
-      toast.success(`Freed ${formatBytes(freed)}`, {
+      toast.success(`Freed ${formatDisk(freed)}`, {
         description: `The folders are in the ${trashName()} until you empty it.`,
       });
     }
@@ -105,9 +105,9 @@ export function ArchiveView() {
         description={
           <>
             {archiveSummary(all)}
-            {measuredAll && total > 0 && ` · ${formatBytes(total)} on disk`}
+            {measuredAll && total > 0 && ` · ${formatDisk(total)} on disk`}
             {measuredAll && rebuildable > 0 && (
-              <span className="text-[var(--accent-cyan)]"> · {formatBytes(rebuildable)} rebuildable</span>
+              <span className="text-[var(--accent-cyan)]"> · {formatDisk(rebuildable)} rebuildable</span>
             )}
           </>
         }
@@ -131,7 +131,7 @@ export function ArchiveView() {
                   className={`${PORT_ACTION} h-8 px-3`}
                   title={`Move folders a reinstall recreates to the ${trashName()}`}
                 >
-                  Free {formatBytes(rebuildable)}…
+                  Free {formatDisk(rebuildable)}…
                 </button>
               )}
             </>
@@ -167,7 +167,7 @@ export function ArchiveView() {
                   />
                   <span className="whitespace-nowrap font-medium text-[var(--text-primary)]">{picked.length} selected</span>
                   {pickedBytes > 0 && (
-                    <span className="truncate tabular-nums text-[var(--text-muted)]">{formatBytes(pickedBytes)}</span>
+                    <span className="truncate tabular-nums text-[var(--text-muted)]">{formatDisk(pickedBytes)}</span>
                   )}
                   <span className="flex-1" />
                   <button type="button" onClick={() => setSelected(new Set())} className={PORT_ACTION}>

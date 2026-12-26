@@ -5,7 +5,7 @@ import { copyInUse, copySpaceChoice } from "../copySpaceChoice";
 import { toast } from "../notifications/toast";
 import { useAppStore } from "../store/app";
 import { useCopySpaceStore } from "../store/copySpace";
-import { formatBytes } from "../syncApi";
+import { formatDisk } from "../formatDisk";
 import type { ProjectInfo } from "../types";
 import { CopySpaceRow } from "./CopySpaceRow";
 import { HardDriveIcon } from "./icons";
@@ -40,7 +40,8 @@ export function CopySpaceDialog() {
   const measured = copies.every((p) => spaces.has(p.name));
   const total = copies.reduce((n, p) => n + (spaces.get(p.name)?.bytes ?? 0), 0);
   const scale = Math.max(0, ...copies.map((p) => spaces.get(p.name)?.bytes ?? 0));
-  const leftAlone = copies.some((p) => stateOf(p) !== null);
+  const states = copies.map(stateOf).filter((state) => state !== null);
+  const isAnyUsed = states.some((state) => state !== "kept");
 
   const free = async () => {
     setFreeing(true);
@@ -67,7 +68,7 @@ export function CopySpaceDialog() {
     tick(done, false);
     remeasure();
     if (freed > 0) {
-      toast.success(`Freed ${formatBytes(freed)}`, {
+      toast.success(`Freed ${formatDisk(freed)}`, {
         description: "Each copy installs its dependencies again on its next Start.",
       });
     }
@@ -91,11 +92,11 @@ export function CopySpaceDialog() {
           <h3 className="text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
             Free space in {title} copies
             {measured && total > 0 && (
-              <span className="font-normal text-[var(--text-muted)]"> · {formatBytes(total)}</span>
+              <span className="font-normal text-[var(--text-muted)]"> · {formatDisk(total)}</span>
             )}
           </h3>
           <p className="mt-1 text-[12px] leading-snug text-[var(--text-muted)]">
-            What each copy takes of its own. Dependencies and build caches come back by themselves: a
+            What each copy takes of its own. Dependencies and build files come back by themselves: a
             copy installs its dependencies again on its next Start. Code, changes and .env files stay.
           </p>
         </div>
@@ -116,9 +117,9 @@ export function CopySpaceDialog() {
         ))}
       </ul>
       <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-6 pt-4">
-        {leftAlone && (
+        {states.length > 0 && (
           <p className="mr-auto text-[11.5px] leading-snug text-[var(--text-muted)]">
-            Copies in use are left alone.
+            {isAnyUsed ? "Copies in use are left alone." : "You asked lpm never to clean some of these."}
           </p>
         )}
         <button

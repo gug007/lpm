@@ -38,7 +38,7 @@ export function useAutoCleanupNotice(): void {
         action: {
           label: "Free up space",
           onClick: () => {
-            if (slug !== useDisk.getState().machine) void useDisk.getState().scan(slug);
+            useDisk.getState().show(slug);
             useAppStore.getState().setView("disk");
           },
         },

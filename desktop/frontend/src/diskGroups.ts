@@ -1,4 +1,4 @@
-// The kinds of thing the Disk space page lists. src-tauri/src/disk.rs has the
+// The kinds of thing the Disk space page lists. src-tauri/src/disk/group.rs has the
 // same ones, by the same names.
 
 export type DiskGroupId =
@@ -8,38 +8,62 @@ export type DiskGroupId =
   | "caches"
   | "previews"
   | "docker"
+  | "versions"
   | "simulators"
   | "emulators"
   | "runtimes"
+  | "android"
   | "recent"
-  | "copies";
+  | "copies"
+  | "folders";
 
 export interface DiskGroup {
   id: DiskGroupId;
   // Whether lpm may pick from it by itself.
   safe: boolean;
   name: string;
+  // What it's called in a sentence.
+  word: string;
   text: string;
   // What goes with it for good.
   gone?: string;
   // What stops working until someone brings it back by hand.
   stops?: string;
+  // Nothing needs it, so it doesn't come back and isn't missed.
+  spare?: boolean;
   // Only one at a time, never all of it with one tick.
   single?: boolean;
+  // Never cleaned by itself: Docker and Android's tools don't say when they were last
+  // used, and only the page knows which copies are finished.
+  byHand?: boolean;
 }
 
 const SIMULATORS_GONE = "the simulators, with their apps and sign-ins.";
 
-export const GROUPS: readonly DiskGroup[] = [
+const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
   { id: "build", safe: true, name: "Build files", text: "Your next build makes them again" },
   { id: "runs", safe: true, name: "Old test runs", text: "Copies lpm made to run your tests" },
   { id: "caches", safe: true, name: "Download caches", text: "Kept to install faster" },
-  { id: "packages", safe: false, name: "Installed packages", text: "Installed again when you next start the project" },
+  {
+    id: "packages",
+    safe: false,
+    name: "Installed packages",
+    text: "Installed again when you next start the project",
+  },
   {
     id: "docker",
     safe: false,
     name: "Docker build cache",
+    word: "Docker's build cache",
     text: "Your next image build takes longer. Images, containers and volumes stay",
+    byHand: true,
+  },
+  {
+    id: "versions",
+    safe: false,
+    name: "Old agent versions",
+    text: "Cursor keeps them after it updates. The version you use stays",
+    spare: true,
   },
   {
     id: "previews",
@@ -53,6 +77,14 @@ export const GROUPS: readonly DiskGroup[] = [
     name: "Old iOS versions",
     text: "Their simulators weren't opened for over a month",
     stops: "simulators on those iOS versions, until you download the version again in Xcode.",
+  },
+  {
+    id: "android",
+    safe: false,
+    name: "Unused Android parts",
+    text: "No emulator or project in lpm uses them",
+    stops: "builds that need those Android parts, until you download them again.",
+    byHand: true,
   },
   {
     id: "simulators",
@@ -74,6 +106,7 @@ export const GROUPS: readonly DiskGroup[] = [
     name: "Finished project copies",
     text: "Their pull requests are merged. Can't be restored",
     gone: "the project copies, with their .env files. Their work is already merged.",
+    byHand: true,
   },
   {
     id: "recent",
@@ -82,9 +115,30 @@ export const GROUPS: readonly DiskGroup[] = [
     text: "Opened in the last month. Can't be restored",
     gone: SIMULATORS_GONE,
     single: true,
+    byHand: true,
+  },
+  {
+    id: "folders",
+    safe: false,
+    name: "Folders you added",
+    text: "Emptied, but the folder stays. Can't be restored",
+    gone: "everything in the folders you added.",
   },
 ];
 
+export const GROUPS: readonly DiskGroup[] = LISTED.map((g) => ({
+  word: g.name[0].toLowerCase() + g.name.slice(1),
+  ...g,
+}));
+
 export const DISK_GROUP_NAMES = Object.fromEntries(GROUPS.map((g) => [g.id, g.name])) as Record<DiskGroupId, string>;
 
-export const isSafeGroup = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && g.safe);
+/** Whether what goes is back by itself once it's needed, or never needed. */
+export const comesBack = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && !g.gone && !g.stops);
+
+/** Whether an automatic cleanup leaves it to someone. */
+export const isByHand = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && g.byHand);
+
+/** Whether a tick still stands once its item was cleaned or used: what turns up
+ *  under that name later is more of the same. */
+export const keepsTick = (id: DiskGroupId) => comesBack(id) || id === "folders";

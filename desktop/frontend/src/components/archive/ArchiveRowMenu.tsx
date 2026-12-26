@@ -5,7 +5,7 @@ import { toast } from "../../notifications/toast";
 import { stripMarker } from "../../peer/markers";
 import { trashName } from "../../platform";
 import type { ArchivedProject } from "../../projectArchive";
-import { formatBytes } from "../../syncApi";
+import { formatDisk } from "../../formatDisk";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
@@ -72,7 +72,7 @@ export function ArchiveRowMenu({
         <>
           <ContextMenuSeparator />
           <ContextMenuItem
-            label={`Free ${formatBytes(rebuildable)}…`}
+            label={`Free ${formatDisk(rebuildable)}…`}
             icon={<Sparkles size={14} />}
             onClick={close(onFree)}
           />

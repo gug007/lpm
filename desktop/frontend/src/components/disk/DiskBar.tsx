@@ -1,4 +1,4 @@
-import { formatDisk } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 
 export interface DiskBarPart {
   name: string;

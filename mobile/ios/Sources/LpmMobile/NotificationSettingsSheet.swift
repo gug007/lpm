@@ -93,6 +93,13 @@ struct NotificationSettingsView: View {
             .dimmed(unless: model.notifyEnabled)
 
             Section {
+                Toggle("Disk space", isOn: $model.notifyDisk)
+            } footer: {
+                Text("When your \(model.link.noun)'s disk is getting full, or automatic cleanup freed space")
+            }
+            .dimmed(unless: model.notifyEnabled)
+
+            Section {
                 Toggle("Show agents on the Lock Screen", isOn: $model.liveActivitiesEnabled)
             } header: {
                 Text("Live Activity")

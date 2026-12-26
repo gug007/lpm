@@ -11,7 +11,7 @@ pub(super) const PLACE: &str = "runtimes";
 
 pub(super) fn places() -> Vec<Place> {
     simulators::any()
-        .then(|| Place::new(PLACE, "iOS versions"))
+        .then(|| Place::for_good(PLACE, "iOS versions"))
         .into_iter()
         .collect()
 }

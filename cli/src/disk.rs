@@ -1,6 +1,6 @@
 //! `lpm disk` — what can be cleaned up on this computer, as the app's Disk space
-//! page lists it, and `lpm disk clean` for what that page ticks by itself. The
-//! app looks and deletes, one item at a time, and looks again right before each
+//! page lists it, and `lpm disk clean` for what is ticked there as safe. The app
+//! looks and deletes, one item at a time, and looks again right before each
 //! one goes; this only names the items.
 
 use crate::config::Ctx;
@@ -19,10 +19,11 @@ const VERB: &str = "disk";
 #[derive(Subcommand)]
 pub enum Command {
     #[command(
-        about = "Clean what the Disk space page ticks by itself",
-        long_about = "Clean what the Disk space page in lpm ticks by itself: build files, old test \
-runs and download caches, all of which come back when they're needed. Build files and test runs \
-used in the last day stay, and so does a project that is in use. It lists what goes and asks first; \
+        about = "Clean what is ticked as safe on the Disk space page",
+        long_about = "Clean what is ticked under \"Safe to clean\" on the Disk space page in lpm: \
+build files, old test runs and download caches, all of which come back when they're needed. lpm \
+ticks what wasn't used in the last day; what you ticked or unticked there yourself counts here, \
+too. A project that is in use stays. It lists what goes and asks first; \
 without a terminal it needs --yes. Name items to clean only those. The rest of what `lpm disk` \
 lists is yours to pick, on that page. Stopping it (Ctrl-C) stops after the item it is on. Exits 1 \
 when something it was to clean is still there."
@@ -77,6 +78,9 @@ pub struct Item {
     /// `lpm disk clean` takes it.
     #[serde(default)]
     pub tick: bool,
+    /// It would, but was unticked on the page.
+    #[serde(default)]
+    pub unticked: bool,
     #[serde(default)]
     pub note: Option<String>,
     #[serde(default)]
@@ -268,8 +272,13 @@ fn one_of<'a>(
         )));
     }
     if let Some((group, item)) = safe.first() {
+        let why = if item.unticked {
+            "isn't ticked on the Disk space page in lpm, so it stays. Tick it there to clean it."
+        } else {
+            "was used in the last day, so lpm leaves it. You can still tick it on the Disk space page in lpm."
+        };
         return Err(RunError::Internal(format!(
-            "{} was used in the last day, so lpm leaves it. You can still pick it on the Disk space page in lpm.",
+            "{} {why}",
             text::full_name(group, item)
         )));
     }

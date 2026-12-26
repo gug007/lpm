@@ -17,6 +17,11 @@ pub(crate) const CODE_GONE: &str = "the code that was sent is gone. Run it again
 
 /// Beside each folder, touched whenever it is used.
 const USED: &str = "used";
+/// Beside a folder made anew, until a run there did what it was asked and its
+/// size is known (runroom.rs).
+const UNMEASURED: &str = "unmeasured";
+/// A run can wait for its turn, or be between two commands, for this long.
+pub(crate) const JUST_USED: Duration = Duration::from_secs(60 * 60);
 const KEEP_UNUSED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 const ID_LEN: usize = 12;
 /// What a folder's name starts with while it's being made, and while it's being
@@ -81,6 +86,18 @@ pub(crate) fn used(place: &Path) -> Option<SystemTime> {
     crate::claude_dirs::modified(&place.join(USED))
 }
 
+/// Whether a run's code has been in `folder`, so its builds pick up from there.
+pub(crate) fn has_landed(folder: &Path) -> bool {
+    let root = folder.to_string_lossy();
+    folder.join(".git").is_dir()
+        && git_out(&root, &["rev-parse", "--verify", "--quiet", LANDED]).is_ok()
+}
+
+/// Whether the size of `place` is still to be measured. Said once.
+pub(crate) fn take_unmeasured(place: &Path) -> bool {
+    std::fs::remove_file(place.join(UNMEASURED)).is_ok()
+}
+
 /// The folder `id` names in `base`, one computer's for a repository, with the
 /// project's name.
 pub(crate) fn find(base: &Path, id: &str) -> Option<(PathBuf, String)> {
@@ -120,12 +137,12 @@ pub(crate) fn remove(base: &Path, place: &Path) -> Result<(), String> {
 
 /// Out of the way before it's deleted, so a run that starts meanwhile makes a
 /// folder of its own instead of landing in half of this one.
-fn set_aside(base: &Path, place: &Path) -> Result<(), String> {
+pub(crate) fn set_aside(base: &Path, place: &Path) -> Result<(), String> {
     let going = base.join(format!("{GOING}{}", uuid::Uuid::new_v4()));
     std::fs::rename(place, going).map_err(|e| format!("{}: {e}", place.display()))
 }
 
-fn sweep(base: &Path) -> Result<(), String> {
+pub(crate) fn sweep(base: &Path) -> Result<(), String> {
     for entry in std::fs::read_dir(base).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().starts_with(GOING) {
             crate::config::remove_folder(&entry.path())?;
@@ -170,6 +187,7 @@ pub(crate) fn prepare(
             let _ = std::fs::remove_dir_all(&fresh);
             return Err(format!("couldn't make a folder for the code there: {e}"));
         }
+        let _ = std::fs::write(parent.join(UNMEASURED), "");
     }
     touch(folder);
     Ok(())

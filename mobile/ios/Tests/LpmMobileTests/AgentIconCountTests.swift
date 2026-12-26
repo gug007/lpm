@@ -34,7 +34,8 @@ final class AgentIconCountTests: XCTestCase {
             let frame = Wire.apnsToken(token: "t", env: "sandbox", key: "k", notifyWaiting: true, notifyDone: true,
                                        notifyError: true, notifyAutomationStarted: false,
                                        notifyAutomationDone: true, notifyAutomationError: true,
-                                       notifyWeeklyRecap: true, notifyCi: true, notifyCount: count)
+                                       notifyWeeklyRecap: true, notifyCi: true, notifyDisk: true,
+                                       notifyCount: count)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: Any])
             return try XCTUnwrap(object["notify"] as? [String: Any])
         }

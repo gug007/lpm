@@ -78,11 +78,6 @@ pub(crate) fn remove_around(
     Ok(())
 }
 
-/// Delete what is in the build folder `dir`, but not a finished release.
-pub(crate) fn clear(dir: &Path) -> Result<(), String> {
-    remove_around(dir, &kept_in(dir), &delete)
-}
-
 /// Delete a file or a folder for good.
 pub(crate) fn delete(path: &Path) -> Result<(), String> {
     if is_real_dir(path) {

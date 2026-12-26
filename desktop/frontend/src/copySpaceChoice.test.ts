@@ -3,7 +3,7 @@ import { copyInUse, copySpaceChoice } from "./copySpaceChoice";
 import type { CopySpaceInfo } from "./diskSpace";
 import type { ProjectInfo } from "./types";
 
-const MB = 1024 * 1024;
+const MB = 1e6;
 const copy = (name: string, more: Partial<ProjectInfo> = {}) => ({ name, parentName: "app", ...more }) as ProjectInfo;
 const space = (mb: number, more: Partial<CopySpaceInfo> = {}): CopySpaceInfo => ({
   bytes: (mb + 100) * MB,
@@ -41,7 +41,7 @@ describe("the Free space button", () => {
 
   it("counts what is ticked", () => {
     const spaces: [string, CopySpaceInfo][] = [["a", space(700)], ["b", space(300)], ["c", space(0)]];
-    expect(label(copies, spaces, all)).toBe("Free 1000 MB in 2 copies");
+    expect(label(copies, spaces, all)).toBe("Free 1 GB in 2 copies");
     expect(label(copies, spaces, new Set(["b"]))).toBe("Free 300 MB in 1 copy");
     expect(label(copies, spaces, new Set())).toBe("Tick copies to free");
   });

@@ -2,7 +2,7 @@
 //! automatic cleanup on, and only when a cleanup would help. How much could go is
 //! worked out while nobody is at the computer, or right away on a nearly full disk.
 use super::plan::{self, DAY, GB};
-use super::{free, may_work, notice, now, save, Worker};
+use super::{free, may_work, notice, now, picks, save, Item, Worker};
 use crate::{diskspace, foldersize};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -95,7 +95,7 @@ impl Worker {
         nap
     }
 
-    /// Goes on adding up what the page would tick; false when someone came back
+    /// Goes on adding up what is ticked and comes back by itself; false when someone came back
     /// or turned automatic cleanup on.
     fn add_up(&mut self, urgent: bool) -> bool {
         let left = self.left.get_or_insert_default();
@@ -103,9 +103,14 @@ impl Worker {
             if super::chosen().is_some() || (!urgent && may_work(&self.app).is_err()) {
                 return false;
             }
-            let look = super::super::look(&self.app, &place.id).unwrap_or_default();
-            let ticked = look.items.iter().filter(|item| item.tick);
-            self.kept.low.found += ticked.map(|item| item.bytes).sum::<u64>();
+            if !place.for_good {
+                let look = super::super::look(&self.app, &place.id).unwrap_or_default();
+                let goes = |item: &&Item| {
+                    item.group.comes_back() && item.busy.is_none() && picks::has(item)
+                };
+                let ticked = look.items.iter().filter(goes);
+                self.kept.low.found += ticked.map(|item| item.bytes).sum::<u64>();
+            }
             left.pop_front();
         }
         true

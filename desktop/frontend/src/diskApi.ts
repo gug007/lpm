@@ -1,16 +1,30 @@
 import {
   CopySpace,
+  DiskAddFolder,
+  DiskChecked,
   DiskClean,
+  DiskForgetFolder,
+  DiskHistory,
   DiskInUseSize,
   DiskKeep,
+  DiskLargest,
   DiskLook as Look,
+  DiskNote,
   DiskOthers,
   DiskOtherSize,
+  DiskPick,
+  DiskPicks as Picks,
   DiskPlaces,
+  DiskResetPicks,
+  DiskWait,
+  DiskWaiting,
   MachineDiskSpace,
   PeerInvoke,
 } from "../bridge/commands";
+import type { Before } from "./diskGrowth";
+import type { Gone, PastCleaning } from "./diskHistory";
 import type { DiskCleaned, DiskItem, DiskLook, DiskPlace } from "./diskItems";
+import { readPicks, type DiskPicks, type PickChange } from "./diskPicks";
 import { parseDiskSpace, type CopySpaceInfo, type DiskSpace } from "./diskSpace";
 import { offeredCopies, readMergedCopy } from "./mergedCopies";
 import { peerSlugOf, stripMarker } from "./peer/markers";
@@ -39,10 +53,72 @@ export async function keepPlaceOn(machine: string, id: string, keep: boolean): P
   await (machine ? PeerInvoke(machine, "disk_keep", { place: id, keep }) : DiskKeep(id, keep));
 }
 
-/** What could go in the project `place` once nothing uses it. */
+export async function readPicksOn(machine: string): Promise<DiskPicks> {
+  return readPicks(await (machine ? PeerInvoke(machine, "disk_picks", {}) : Picks()));
+}
+
+export async function savePickOn(machine: string, change: PickChange): Promise<void> {
+  const { group, items, on } = change;
+  await (machine ? PeerInvoke(machine, "disk_pick", { ...change }) : DiskPick(group, items, on));
+}
+
+export async function resetPicksOn(machine: string): Promise<void> {
+  await (machine ? PeerInvoke(machine, "disk_reset_picks", {}) : DiskResetPicks());
+}
+
+/** What would go from `place`, in use now, once nothing uses it. */
 export async function sizeInUse(machine: string, place: string): Promise<number | null> {
   const bytes = await (machine ? PeerInvoke(machine, "disk_in_use_size", { place }) : DiskInUseSize(place));
   return typeof bytes === "number" ? bytes : null;
+}
+
+/** List the folder at `path` from now on. */
+export async function addFolderOn(machine: string, path: string): Promise<DiskPlace> {
+  return (await (machine ? PeerInvoke(machine, "disk_add_folder", { path }) : DiskAddFolder(path))) as DiskPlace;
+}
+
+/** Take a folder off the list again. What's in it stays. */
+export async function forgetFolderOn(machine: string, place: string): Promise<void> {
+  await (machine ? PeerInvoke(machine, "disk_forget_folder", { place }) : DiskForgetFolder(place));
+}
+
+/** The places cleaned once nothing uses them. */
+export async function readWaiting(machine: string): Promise<string[]> {
+  const places = await (machine ? PeerInvoke(machine, "disk_waiting", {}) : DiskWaiting());
+  return Array.isArray(places) ? (places as string[]) : [];
+}
+
+export async function waitOn(machine: string, place: string, on: boolean): Promise<void> {
+  await (machine ? PeerInvoke(machine, "disk_wait", { place, on }) : DiskWait(place, on));
+}
+
+/** Remember what the cleanup that started `at` (Unix seconds) took so far. */
+export async function noteCleaned(machine: string, at: number, cleaned: Gone[]): Promise<void> {
+  await (machine ? PeerInvoke(machine, "disk_note", { at, cleaned }) : DiskNote(at, cleaned));
+}
+
+export async function readHistory(machine: string): Promise<PastCleaning[]> {
+  const past = await (machine ? PeerInvoke(machine, "disk_history", {}) : DiskHistory());
+  return Array.isArray(past) ? (past as PastCleaning[]) : [];
+}
+
+/** Hands over what a check found, by item, for what each took before today. */
+export async function compareSizes(machine: string, sizes: Record<string, number>): Promise<Record<string, Before>> {
+  const before = await (machine ? PeerInvoke(machine, "disk_checked", { sizes }) : DiskChecked(sizes));
+  return (before ?? {}) as Record<string, Before>;
+}
+
+export interface BigFolder {
+  path: string;
+  // As its owner writes it: "~/Movies".
+  name: string;
+  bytes: number;
+}
+
+/** The biggest folders that aren't in a place the page names. */
+export async function readLargest(machine: string): Promise<BigFolder[]> {
+  const largest = await (machine ? PeerInvoke(machine, "disk_largest", {}) : DiskLargest());
+  return Array.isArray(largest) ? (largest as BigFolder[]) : [];
 }
 
 /** What else takes space there, for reading only. */

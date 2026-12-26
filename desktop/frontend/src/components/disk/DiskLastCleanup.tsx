@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { dayName, type AutoCleanupStatus } from "../../autoCleanup";
 import { DISK_GROUP_NAMES } from "../../diskGroups";
-import { formatDisk } from "../../diskItems";
+import { freedIn } from "../../diskHistory";
+import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { DiskCleanedRow } from "./DiskCleanedRow";
 import { DiskDisclosure } from "./DiskDisclosure";
@@ -23,13 +24,12 @@ export function DiskLastCleanup({ status }: { status: AutoCleanupStatus }) {
     <p className="px-4 py-3 text-[13px] text-[var(--text-secondary)]">Last looked {when(last)}: nothing to clean.</p>
   );
   if (!shown) return nothing;
-  const freed = shown.cleaned.reduce((n, item) => n + item.freed, 0);
   return (
     <>
       {nothing}
       <div ref={ref}>
         <DiskDisclosure
-          title={`Last cleanup: ${when(shown)}, freed ${formatDisk(freed)}`}
+          title={`Last cleanup: ${when(shown)}, freed ${formatDisk(freedIn(shown))}`}
           open={open}
           onToggle={() => useDisk.setState({ lastOpen: !open })}
         >

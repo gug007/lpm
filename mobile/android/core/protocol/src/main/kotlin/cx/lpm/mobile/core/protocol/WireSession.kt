@@ -90,6 +90,7 @@ sealed interface WireSession {
         notifyAutomationError: Boolean,
         notifyWeeklyRecap: Boolean,
         notifyCi: Boolean,
+        notifyDisk: Boolean,
         notifyProjects: Map<String, String> = emptyMap()
     ): String = frame("apnsToken") {
         put("token", token)
@@ -104,6 +105,7 @@ sealed interface WireSession {
             notifyAutomationError,
             notifyWeeklyRecap,
             notifyCi,
+            notifyDisk,
             notifyProjects
         )
     }
@@ -118,6 +120,7 @@ sealed interface WireSession {
         automationError: Boolean,
         weeklyRecap: Boolean,
         ci: Boolean,
+        disk: Boolean,
         projects: Map<String, String>
     ) = putJsonObject("notify") {
         put("waiting", waiting)
@@ -128,6 +131,7 @@ sealed interface WireSession {
         put("automationError", automationError)
         put("weeklyRecap", weeklyRecap)
         put("ci", ci)
+        put("disk", disk)
         // This app shows `lpm generate` and `lpm signin` requests, and people asking to
         // join a shared tab; the Mac sends them only with `waiting` on.
         put("generate", true)
@@ -173,6 +177,7 @@ sealed interface WireSession {
         notifyAutomationError: Boolean,
         notifyWeeklyRecap: Boolean,
         notifyCi: Boolean,
+        notifyDisk: Boolean,
         notifyProjects: Map<String, String> = emptyMap()
     ): String = frame("pushToken") {
         put("platform", platform)
@@ -188,6 +193,7 @@ sealed interface WireSession {
             notifyAutomationError,
             notifyWeeklyRecap,
             notifyCi,
+            notifyDisk,
             notifyProjects
         )
     }

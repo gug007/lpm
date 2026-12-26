@@ -533,13 +533,14 @@ enum Wire {
                           notifyWaiting: Bool, notifyDone: Bool, notifyError: Bool,
                           notifyAutomationStarted: Bool, notifyAutomationDone: Bool,
                           notifyAutomationError: Bool, notifyWeeklyRecap: Bool, notifyCi: Bool,
-                          notifyCount: Bool, notifyProjects: [String: String] = [:]) -> String {
+                          notifyDisk: Bool, notifyCount: Bool, notifyProjects: [String: String] = [:]) -> String {
         var notify: [String: Any] = ["waiting": notifyWaiting, "done": notifyDone, "error": notifyError,
                                      "automationStarted": notifyAutomationStarted,
                                      "automationDone": notifyAutomationDone,
                                      "automationError": notifyAutomationError,
                                      "weeklyRecap": notifyWeeklyRecap,
                                      "ci": notifyCi,
+                                     "disk": notifyDisk,
                                      "count": notifyCount,
                                      // This app shows `lpm generate` and `lpm signin`
                                      // requests, and people asking into a shared tab;

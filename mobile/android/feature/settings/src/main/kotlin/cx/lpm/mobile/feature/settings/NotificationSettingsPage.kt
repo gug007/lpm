@@ -127,6 +127,16 @@ fun ColumnScope.NotificationSettingsContent(
         }
     }
     FormSection(
+        dimmed = !on,
+        footer = {
+            FooterText(stringResource(R.string.notify_disk_footer, LocalMachineNoun.current))
+        }
+    ) {
+        Toggle(R.string.notify_disk, prefs.disk, on) { v ->
+            onChange { it.copy(disk = v) }
+        }
+    }
+    FormSection(
         header = stringResource(R.string.notify_live_header),
         footer = { FooterText(stringResource(R.string.notify_live_footer)) }
     ) {

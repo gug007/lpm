@@ -3,15 +3,15 @@ import {
   afterCleaning,
   cleaningPlan,
   cleaningSteps,
-  formatDisk,
   groupRows,
   itemNote,
   keepPlace,
   leftAloneTitle,
   UNCHECKED,
-  wouldClean,
   type DiskItem,
 } from "./diskItems";
+import { formatDisk } from "./formatDisk";
+import { NO_PICKS, type DiskPicks } from "./diskPicks";
 
 const GB = 1e9;
 
@@ -24,17 +24,21 @@ function item(id: string, over: Partial<DiskItem> = {}): DiskItem {
 }
 
 const ids = (items: { id: string }[]) => items.map((i) => i.id);
+const picks = (chosen: Record<string, boolean>): DiskPicks => ({
+  groups: {},
+  items: Object.fromEntries(Object.entries(chosen).map(([id, on]) => [id, { group: item(id).group, on, at: 0 }])),
+});
 
 describe("groupRows", () => {
   it("lists groups in the page's order, biggest item first, and drops empty ones", () => {
-    const rows = groupRows([item("cache/npm"), item("build/web"), item("build/api", { bytes: 3 * GB })], {});
+    const rows = groupRows([item("cache/npm"), item("build/web"), item("build/api", { bytes: 3 * GB })], NO_PICKS);
     expect(rows.map((g) => g.id)).toEqual(["build", "caches"]);
     expect(ids(rows[0]!.items)).toEqual(["build/api", "build/web"]);
     expect(rows[0]).toMatchObject({ bytes: 4 * GB, chosen: 4 * GB, state: "all" });
   });
 
   it("leaves packages, simulators and copies to the person", () => {
-    const rows = groupRows(["packages/web", "simulator/a", "copy/web-2", "cache/npm", "run/a", "build/web"].map((id) => item(id)), {});
+    const rows = groupRows(["packages/web", "simulator/a", "copy/web-2", "cache/npm", "run/a", "build/web"].map((id) => item(id)), NO_PICKS);
     expect(rows.filter((g) => g.safe).map((g) => g.id)).toEqual(["build", "runs", "caches"]);
     expect(rows.filter((g) => !g.safe).map((g) => g.id)).toEqual(["packages", "simulators", "copies"]);
     expect(rows.filter((g) => g.gone).map((g) => g.id)).toEqual(["simulators", "copies"]);
@@ -42,9 +46,9 @@ describe("groupRows", () => {
 
   it("follows what lpm picked until someone says otherwise", () => {
     const items = [item("build/web"), item("build/api", { tick: false })];
-    expect(groupRows(items, {})[0]).toMatchObject({ state: "some", chosen: GB });
-    expect(groupRows(items, { "build/web": false })[0]).toMatchObject({ state: "none", chosen: 0 });
-    expect(groupRows(items, { "build/api": true })[0]).toMatchObject({ state: "all" });
+    expect(groupRows(items, NO_PICKS)[0]).toMatchObject({ state: "some", chosen: GB });
+    expect(groupRows(items, picks({ "build/web": false }))[0]).toMatchObject({ state: "none", chosen: 0 });
+    expect(groupRows(items, picks({ "build/api": true }))[0]).toMatchObject({ state: "all" });
   });
 
   it("counts what a picked copy holds once", () => {
@@ -54,8 +58,8 @@ describe("groupRows", () => {
       item("packages/web-2"),
       item("copy/web-2", { bytes: 5 * GB, tick: false }),
     ];
-    expect(ids(cleaningPlan(groupRows(items, {})))).toEqual(["build/web-2", "build/web", "packages/web-2"]);
-    const rows = groupRows(items, { "copy/web-2": true });
+    expect(ids(cleaningPlan(groupRows(items, NO_PICKS)))).toEqual(["build/web-2", "build/web", "packages/web-2"]);
+    const rows = groupRows(items, picks({ "copy/web-2": true }));
     expect(ids(cleaningPlan(rows))).toEqual(["build/web", "copy/web-2"]);
     expect(rows.reduce((n, g) => n + g.chosen, 0)).toBe(6 * GB);
   });
@@ -66,21 +70,21 @@ describe("groupRows", () => {
       item("previews/a", { group: "previews", tick: false, within: "simulator/a" }),
       item("previews/b", { group: "previews", tick: false, within: "simulator/b" }),
     ];
-    expect(ids(groupRows(items, {}).flatMap((g) => g.items))).toEqual(["previews/a", "previews/b", "simulator/a"]);
-    const rows = groupRows(items, { "simulator/a": true, "previews/a": true, "previews/b": true });
+    expect(ids(groupRows(items, NO_PICKS).flatMap((g) => g.items))).toEqual(["previews/a", "previews/b", "simulator/a"]);
+    const rows = groupRows(items, picks({ "simulator/a": true, "previews/a": true, "previews/b": true }));
     expect(ids(cleaningPlan(rows))).toEqual(["previews/b", "simulator/a"]);
     expect(ids(afterCleaning(items, { "simulator/a": { freed: 5 * GB, problem: null } }))).toEqual(["previews/b"]);
   });
 
   it("never picks one that can't go now", () => {
     const items = [item("simulator/a", { tick: false, busy: "Open now" }), item("simulator/b", { tick: false })];
-    const [group] = groupRows(items, { "simulator/a": true, "simulator/b": true });
+    const [group] = groupRows(items, picks({ "simulator/a": true, "simulator/b": true }));
     expect(group).toMatchObject({ state: "all", chosen: GB, bytes: 2 * GB });
     expect(ids(cleaningPlan([group!]))).toEqual(["simulator/b"]);
   });
 
   it("names the caches it found", () => {
-    const [caches] = groupRows([item("cache/npm", { name: "npm" }), item("cache/go", { name: "Go", bytes: 1 })], {});
+    const [caches] = groupRows([item("cache/npm", { name: "npm" }), item("cache/go", { name: "Go", bytes: 1 })], NO_PICKS);
     expect(caches!.text).toBe("Kept by npm and Go to install faster");
   });
 });
@@ -125,23 +129,6 @@ describe("afterCleaning", () => {
     const items = [item("build/web-2"), item("build/web"), item("copy/web-2")];
     expect(ids(afterCleaning(items, { "copy/web-2": { freed: GB, problem: null } }))).toEqual(["build/web"]);
     expect(ids(afterCleaning(items, { "copy/web-2": { freed: 0, problem: "No." } }))).toHaveLength(3);
-  });
-});
-
-describe("wouldClean", () => {
-  it("takes what lpm ticked itself and nobody used for long enough", () => {
-    const now = 1_800_000_000_000;
-    const used = (days: number) => ({ usedAt: now / 1000 - days * 86_400 });
-    const items = [
-      item("build/old", used(4)),
-      item("cache/npm", { ...used(9), bytes: 2 * GB }),
-      item("build/new", used(2)),
-      item("build/unticked", { ...used(9), tick: false }),
-      item("packages/old", used(9)),
-      item("run/unknown"),
-    ];
-    expect(ids(wouldClean(items, 3, now))).toEqual(["cache/npm", "build/old"]);
-    expect(wouldClean(items, 30, now)).toEqual([]);
   });
 });
 

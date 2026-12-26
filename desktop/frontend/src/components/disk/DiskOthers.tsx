@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { formatDisk } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { useDiskOthers } from "../../store/diskOthers";
 import { CARD_CLASS } from "../ui/fields";
 import { DiskDisclosure } from "./DiskDisclosure";
+import { DiskRest } from "./DiskRest";
 
 /** What takes the rest of the disk, for reading only. Measured once it's open. */
 export function DiskOthers({ machine }: { machine: string }) {
@@ -37,12 +38,7 @@ export function DiskOthers({ machine }: { machine: string }) {
             <span className="shrink-0 tabular-nums text-[var(--text-secondary)]">{size(other.bytes)}</span>
           </li>
         ))}
-        {rest > 0 && (
-          <li className="flex items-baseline gap-3 text-[var(--text-muted)]">
-            <span className="min-w-0 flex-1">Everything else, not checked: the system, apps and your own files</span>
-            <span className="shrink-0 tabular-nums">{formatDisk(rest)}</span>
-          </li>
-        )}
+        {rest > 0 && <DiskRest machine={machine} bytes={rest} />}
       </DiskDisclosure>
     </section>
   );

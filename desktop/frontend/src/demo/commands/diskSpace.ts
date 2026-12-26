@@ -2,7 +2,7 @@ import type { CommandMap } from "../backend";
 import { cleanedBytes } from "./disk";
 import { project } from "./state";
 
-const GB = 1024 ** 3;
+const GB = 1e9;
 
 // A copy's own size made up from its name, the same on every visit.
 export function demoOwn(name: string): number {

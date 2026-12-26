@@ -74,17 +74,22 @@ fn says_when_there_is_nothing() {
 
 #[test]
 fn says_why_what_it_lists_would_stay() {
-    let item = json!({
-        "id": "build/demo", "name": "demo", "bytes": 300_000_000u64, "tick": false,
-        "usedAt": NOW / 1000,
-    });
-    let group = json!({
-        "name": "Build files", "safe": true, "bytes": 300_000_000u64, "items": [item],
-    });
-    let found: Found = serde_json::from_value(json!({ "groups": [group] })).unwrap();
-    let out = list(&PLAIN, &found, NOW);
-    assert!(out.ends_with("It was used in the last day, so `lpm disk clean` leaves it.\n"));
-    assert!(!out.contains("Nothing to clean"));
+    for (unticked, why) in [
+        (false, "It was used in the last day"),
+        (true, "None of it is ticked on the Disk space page"),
+    ] {
+        let item = json!({
+            "id": "build/demo", "name": "demo", "bytes": 300_000_000u64, "tick": false,
+            "unticked": unticked, "usedAt": NOW / 1000,
+        });
+        let group = json!({
+            "name": "Build files", "safe": true, "bytes": 300_000_000u64, "items": [item],
+        });
+        let found: Found = serde_json::from_value(json!({ "groups": [group] })).unwrap();
+        let out = list(&PLAIN, &found, NOW);
+        assert!(out.ends_with(&format!("{why}, so `lpm disk clean` leaves it.\n")));
+        assert!(!out.contains("Nothing to clean"));
+    }
 }
 
 #[test]

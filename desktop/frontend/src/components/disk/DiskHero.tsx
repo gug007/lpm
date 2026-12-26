@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { bytesOf, formatDisk, type DiskGroupRow } from "../../diskItems";
+import { bytesOf, type DiskGroupRow } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import type { DiskSpace } from "../../diskSpace";
+import { hasPicks } from "../../diskPicks";
 import { plural } from "../../projectArchive";
 import { useDisk, type CleanRun } from "../../store/disk";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
@@ -11,6 +13,8 @@ const ACTION =
   "h-10 shrink-0 rounded-lg px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] disabled:opacity-40";
 const PRIMARY = `${ACTION} ${BTN_PRIMARY_TONE}`;
 const QUIET = `${ACTION} border border-[var(--border)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]`;
+
+const RESET = `${ACTION} px-3! text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]`;
 
 const GONE = "bg-[var(--accent-cyan)]";
 const USED = "bg-[var(--text-muted)]";
@@ -27,7 +31,7 @@ interface Said {
 
 /** How much can go, with the button that starts it, and how it went. */
 export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[]; onClean: () => void }) {
-  const { disk, run, error, checkedAt, waiting, toCheck, stop, finish } = useDisk();
+  const { disk, run, error, checkedAt, waiting, toCheck, picks, memory, stop, finish, reset } = useDisk();
   const chosen = groups.reduce((n, g) => n + g.chosen, 0);
   const forGood = groups.reduce((n, g) => n + (g.gone ? g.chosen : 0), 0);
 
@@ -51,15 +55,23 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
         text: toCheck > 0 ? `${toCheck - waiting.length} of ${toCheck} places checked.` : "Looking for what can go.",
       };
     }
-    const clean = (
-      <button type="button" className={chosen > 0 ? PRIMARY : QUIET} onClick={onClean} disabled={chosen === 0}>
-        Clean up…
+    const undo = (hasPicks(picks) || memory === "unread") && (
+      <button type="button" className={RESET} onClick={reset}>
+        Reset to default
       </button>
+    );
+    const clean = (
+      <div className="flex flex-wrap items-center gap-2">
+        {undo}
+        <button type="button" className={chosen > 0 ? PRIMARY : QUIET} onClick={onClean} disabled={chosen === 0}>
+          Clean up…
+        </button>
+      </div>
     );
     if (chosen > 0) {
       return {
         title: `Free up ${formatDisk(chosen)}`,
-        text: "Your code and your changes stay.",
+        text: "Your projects' code and changes stay.",
         warn: forGood > 0 ? `${formatDisk(forGood)} of it can't be restored.` : undefined,
         action: clean,
       };
@@ -70,7 +82,7 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
     return {
       title: "All clean",
       text: `${disk ? `${formatDisk(disk.free)} is free. ` : ""}There will be more to clean after you build and test again.`,
-      action: groups.length > 0 && clean,
+      action: groups.length > 0 ? clean : undo,
     };
   };
 
@@ -83,6 +95,11 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
             {title}
           </h2>
           <p className="text-pretty text-[13px] tabular-nums text-[var(--text-secondary)]">{text}</p>
+          {memory === "unread" && !run && (
+            <p className="text-[13px] text-[var(--accent-amber-text)]">
+              What you ticked before can't be read any more. Reset to default to start over.
+            </p>
+          )}
           {warn && <p className="text-[13px] text-[var(--accent-amber-text)]">{warn}</p>}
         </div>
         {action}

@@ -247,7 +247,7 @@ describe("PeerRow", () => {
   });
 
   it("shows a connected host's free space, amber once it runs low", async () => {
-    const GB = 1024 ** 3;
+    const GB = 1e9;
     mocks.invoke.mockResolvedValueOnce({ free: 6 * GB, total: 100 * GB, clones: false });
     render(peer({ platform: "linux", version: "1.0.0", connected: true }));
     await act(async () => {});

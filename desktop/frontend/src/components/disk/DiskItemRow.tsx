@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
-import { formatDisk, itemNote, keepPlace, type DiskItemRow as Item } from "../../diskItems";
+import { growthText } from "../../diskGrowth";
+import { isAddedFolder, itemNote, keepPlace, type DiskItemRow as Item } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { ICON_ACTION } from "../ui/buttons";
 import { DiskCheckbox } from "./DiskCheckbox";
@@ -10,12 +12,13 @@ import { DiskItemParts } from "./DiskItemParts";
 /** One thing to clean: its tick, what exactly goes and what else to do with it. */
 export function DiskItemRow({ item, now }: { item: Item; now: number }) {
   const pick = useDisk((s) => s.pick);
+  const earlier = useDisk((s) => s.earlier);
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const place = keepPlace(item);
+  const hasMenu = keepPlace(item) !== null || isAddedFolder(item.id);
   const parts = item.parts ?? [];
-  const note = itemNote(item, now);
+  const note = [itemNote(item, now), growthText([item], earlier, now)].filter(Boolean).join(" · ");
   const said = (
     <span className="@container min-w-0 flex-1">
       <span className="flex flex-col gap-0.5 py-1.5 @xs:flex-row @xs:gap-3">
@@ -37,13 +40,13 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
         ) : (
           <DiskCheckbox
             state={item.checked ? "all" : "none"}
-            onToggle={(on) => pick([item.id], on)}
+            onToggle={(on) => pick(item.group, on, [item])}
             className="min-h-8 gap-3"
           >
             {said}
           </DiskCheckbox>
         )}
-        {place ? (
+        {hasMenu ? (
           <button
             ref={menuButton}
             type="button"
@@ -74,13 +77,8 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
         )}
       </div>
       {open && <DiskItemParts item={item} parts={parts} />}
-      {menuOpen && place && menuButton.current && (
-        <DiskItemMenu
-          item={item}
-          place={{ id: place, name: item.name }}
-          anchor={menuButton.current}
-          onClose={() => setMenuOpen(false)}
-        />
+      {menuOpen && menuButton.current && (
+        <DiskItemMenu item={item} anchor={menuButton.current} onClose={() => setMenuOpen(false)} />
       )}
     </li>
   );

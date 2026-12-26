@@ -22,6 +22,14 @@ fn found(items: Vec<Item>) -> Result<Look, String> {
 
 /// A disk with a project, a cache and a simulator, noting what gets deleted.
 fn with_disk<T>(work: impl FnOnce(&Disk, &RefCell<Vec<String>>) -> T) -> T {
+    with_history(&RefCell::default(), work)
+}
+
+/// The same, with what the history is told.
+fn with_history<T>(
+    noted: &RefCell<Vec<Gone>>,
+    work: impl FnOnce(&Disk, &RefCell<Vec<String>>) -> T,
+) -> T {
     let gone = RefCell::new(Vec::new());
     let disk = Disk {
         look: &|place| match place {
@@ -29,6 +37,7 @@ fn with_disk<T>(work: impl FnOnce(&Disk, &RefCell<Vec<String>>) -> T) -> T {
                 item("packages/web", Group::Packages, 900, false),
                 item("build/web", Group::Build, 500, true),
             ]),
+            "project/unticked" => found(vec![item("build/unticked", Group::Build, 600, true)]),
             "project/today" => found(vec![item("build/today", Group::Build, 700, false)]),
             "project/open" => Ok(Look {
                 items: Vec::new(),
@@ -43,6 +52,7 @@ fn with_disk<T>(work: impl FnOnce(&Disk, &RefCell<Vec<String>>) -> T) -> T {
             "cache/broken" => Err("can't read it".into()),
             _ => found(Vec::new()),
         },
+        picked: &|item| item.tick && item.id != "build/unticked",
         clean: &|id| {
             gone.borrow_mut().push(id.to_string());
             Ok(Cleaned {
@@ -50,6 +60,7 @@ fn with_disk<T>(work: impl FnOnce(&Disk, &RefCell<Vec<String>>) -> T) -> T {
                 ..Cleaned::default()
             })
         },
+        note: &|cleaned| *noted.borrow_mut() = cleaned.to_vec(),
     };
     work(&disk, &gone)
 }
@@ -60,6 +71,28 @@ fn cleaned(ids: &[&str]) -> (Value, Vec<String>) {
         let reply = clean_each(&ids, disk, &mut Vec::new()).unwrap();
         (reply, gone.take())
     })
+}
+
+#[test]
+fn the_history_hears_what_went_and_from_where() {
+    let noted = RefCell::default();
+    let ids = [
+        "build/web".to_string(),
+        "simulator/1".into(),
+        "cache/npm".into(),
+    ];
+    with_history(&noted, |disk, _| {
+        clean_each(&ids, disk, &mut Vec::new()).unwrap();
+    });
+    let gone = |group: &str, name: &str| Gone {
+        group: group.into(),
+        name: name.into(),
+        freed: 100,
+    };
+    assert_eq!(
+        noted.take(),
+        [gone("build", "build/web"), gone("caches", "cache/npm")]
+    );
 }
 
 /// Takes so many lines, then the other end is gone.
@@ -106,6 +139,7 @@ fn only_what_the_page_ticks_in_a_safe_group_goes() {
 
 #[test]
 fn a_ticked_item_outside_the_safe_groups_or_open_now_stays() {
+    let goes = |item: &Item| with_disk(|disk, _| goes(item, disk));
     assert!(goes(&item("build/web", Group::Build, 1, true)));
     assert!(!goes(&item("packages/web", Group::Packages, 1, true)));
     let open = Item {
@@ -113,6 +147,28 @@ fn a_ticked_item_outside_the_safe_groups_or_open_now_stays() {
         ..item("build/web", Group::Build, 1, true)
     };
     assert!(!goes(&open));
+}
+
+#[test]
+fn what_the_owner_unticked_stays_and_says_so() {
+    let (reply, gone) = cleaned(&["build/unticked"]);
+    assert!(gone.is_empty());
+    let why = reply["items"][0]["problem"].as_str().unwrap();
+    assert!(why.contains("isn't ticked"), "{why}");
+    let places = [
+        place("project/unticked", "Unticked"),
+        place("project/web", "Web"),
+    ];
+    let found = with_disk(|disk, _| look_in(&places, disk, &mut Vec::new()).unwrap());
+    let rows = &found["groups"][0]["items"];
+    assert_eq!(
+        (&rows[0]["tick"], &rows[0]["unticked"]),
+        (&json!(false), &json!(true))
+    );
+    assert_eq!(
+        (&rows[1]["tick"], &rows[1]["unticked"]),
+        (&json!(true), &Value::Null)
+    );
 }
 
 #[test]

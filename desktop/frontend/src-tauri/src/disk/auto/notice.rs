@@ -1,6 +1,7 @@
-//! What an automatic cleanup says once it's over, and that the disk is getting
-//! full: a toast in the app, and a banner while nobody is looking at it. A
-//! connected computer's shows here too.
+//! What a cleanup lpm did by itself says once it's over, and that the disk is getting
+//! full: a toast in the app, a banner while nobody is looking at it, and a
+//! notification on the paired phones. A connected computer's shows here too, but
+//! phones hear of it from that computer.
 use super::plan::GB;
 use super::{Cleanup, Group};
 use crate::notifychannels::NotificationEvent;
@@ -22,8 +23,28 @@ pub(super) fn send(app: &AppHandle, done: &Cleanup) {
     let Some((title, body)) = wording(done, free) else {
         return;
     };
+    say_done(app, &title, &body);
+}
+
+/// `name` was in use when someone asked to clean it, and isn't any more.
+pub(in crate::disk) fn say_waited(app: &AppHandle, name: &str, freed: u64) {
+    let free = crate::diskspace::machine_disk_space().map(|space| space.free);
+    let body = format!(
+        "Nothing was using {name} any more, so lpm cleaned it as you asked.{}",
+        free_now(free)
+    );
+    say_done(app, &format!("Freed {}", size(freed)), &body);
+}
+
+fn say_done(app: &AppHandle, title: &str, body: &str) {
     let _ = app.emit(DONE_EVENT, json!({ "title": title, "body": body }));
-    banner(app, NotificationEvent::DiskCleanup, &title, &body);
+    banner(app, NotificationEvent::DiskCleanup, title, body);
+    crate::remote::push_disk_cleaned(app, title, body);
+}
+
+fn free_now(free: Option<u64>) -> String {
+    free.map(|free| format!(" {} is free now.", size(free)))
+        .unwrap_or_default()
 }
 
 pub(super) fn say_low(app: &AppHandle, free: u64, could_go: u64) {
@@ -34,6 +55,7 @@ pub(super) fn say_low(app: &AppHandle, free: u64, could_go: u64) {
     );
     let _ = app.emit(LOW_EVENT, json!({ "title": LOW_TITLE, "body": body }));
     banner(app, NotificationEvent::DiskLow, LOW_TITLE, &body);
+    crate::remote::push_disk_low(app, &size(free), &size(could_go));
 }
 
 const LOW_TITLE: &str = "The disk is getting full";
@@ -65,22 +87,16 @@ pub(crate) fn from_peer(app: &AppHandle, slug: &str, name: &str, payload: &Value
 /// None when it freed nothing.
 fn wording(done: &Cleanup, free: Option<u64>) -> Option<(String, String)> {
     let freed: u64 = done.cleaned.iter().map(|gone| gone.freed).sum();
-    let what: Vec<&str> = [
-        (Group::Build, "build files"),
-        (Group::Runs, "old test runs"),
-        (Group::Caches, "download caches"),
-    ]
-    .into_iter()
-    .filter(|(group, _)| done.cleaned.iter().any(|gone| gone.group == *group))
-    .map(|(_, name)| name)
-    .collect();
+    let mut groups: Vec<Group> = done.cleaned.iter().map(|gone| gone.group).collect();
+    groups.sort_by_key(|group| group.rank());
+    groups.dedup();
+    let what: Vec<&str> = groups.into_iter().map(Group::word).collect();
     let (last, rest) = what.split_last()?;
     let what = if rest.is_empty() {
         last.to_string()
     } else {
         format!("{} and {last}", rest.join(", "))
     };
-    let free = free.map(|free| format!(" {} is free now.", size(free)));
     let why = match done.urgent {
         true => "The disk was nearly full, so lpm didn't wait until you were away. It",
         false => "lpm",
@@ -89,7 +105,7 @@ fn wording(done: &Cleanup, free: Option<u64>) -> Option<(String, String)> {
         format!("Freed {}", size(freed)),
         format!(
             "{why} cleaned up {what} you hadn't used lately.{}",
-            free.unwrap_or_default()
+            free_now(free)
         ),
     ))
 }

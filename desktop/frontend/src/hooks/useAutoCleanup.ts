@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { DiskAuto, PeerInvoke } from "../../bridge/commands";
-import { EventsOn } from "../../bridge/runtime";
-import { AUTO_CLEANUP_CHANGED, DEFAULT_AUTO_CLEANUP, type AutoCleanup, type AutoCleanupStatus } from "../autoCleanup";
+import { DEFAULT_AUTO_CLEANUP, type AutoCleanup, type AutoCleanupStatus } from "../autoCleanup";
+import { onDiskChange } from "../diskEvents";
 import { toast } from "../notifications/toast";
 import { useEditableHostSettings } from "../peer/useHostSettings";
 import { useSettingsStore } from "../store/settings";
@@ -23,11 +23,7 @@ export function useAutoCleanup(machine: string) {
     };
     setStatus(null);
     void read();
-    const off = machine
-      ? EventsOn(`peer-evt-${machine}`, (event: { name?: string } | null) => {
-          if (event?.name === AUTO_CLEANUP_CHANGED) void read();
-        })
-      : EventsOn(AUTO_CLEANUP_CHANGED, () => void read());
+    const off = onDiskChange(machine, () => void read());
     return () => {
       gone = true;
       off();

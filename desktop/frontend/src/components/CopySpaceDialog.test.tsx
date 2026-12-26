@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ProjectInfo } from "../types";
 
-const MB = 1024 * 1024;
+const MB = 1e6;
 const backend = vi.hoisted(() => ({ freed: [] as string[], onFree: (_: string) => {}, inUse: {} as Record<string, string> }));
 vi.mock("../../bridge/commands", () => ({
   CopySpace: async (name: string) => ({

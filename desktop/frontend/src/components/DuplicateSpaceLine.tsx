@@ -4,7 +4,7 @@ import { DuplicateSpace } from "../../bridge/commands";
 import { isLow, type DuplicateSpaceInfo } from "../diskSpace";
 import { peerSlugOf } from "../peer/markers";
 import { useDisk } from "../store/disk";
-import { formatBytes } from "../syncApi";
+import { formatDisk } from "../formatDisk";
 import { DiskSpaceModal } from "./disk/DiskSpaceModal";
 import { HardDriveIcon } from "./icons";
 import { TEXT_ACTION } from "./ui/buttons";
@@ -46,32 +46,31 @@ export function DuplicateSpaceLine({
   if (!space) return null;
   const need = (space.bytes ?? 0) * count;
   const low = isLow(space, need);
-  const free = `${low ? "only " : ""}${formatBytes(space.free)} free on ${where}`;
+  const free = `${low ? "only " : ""}${formatDisk(space.free)} free on ${where}`;
   const text =
     low && need > space.free
-      ? `Needs about ${formatBytes(need)}, but only ${formatBytes(space.free)} is free on ${where}`
+      ? `Needs about ${formatDisk(need)}, but only ${formatDisk(space.free)} is free on ${where}`
       : space.bytes === null
         ? `Shares unchanged files · ${free}`
-        : `About ${formatBytes(need)}${count > 1 ? ` for ${count} ${noun}` : ""} · ${free}`;
+        : `About ${formatDisk(need)}${count > 1 ? ` for ${count} ${noun}` : ""} · ${free}`;
 
   const freeUp = () => {
-    const machine = peerSlugOf(project) ?? "";
-    if (machine !== useDisk.getState().machine) void useDisk.getState().scan(machine);
+    useDisk.getState().show(peerSlugOf(project) ?? "");
     setFreeing(true);
   };
 
   return (
-    <div className="mr-auto flex min-w-0 items-center gap-2 self-center text-[12px]">
+    <div className="flex min-w-0 flex-1 items-center gap-2 self-center text-[12px]">
       <p
         className={`flex min-w-0 items-center gap-1.5 ${low ? "text-[var(--accent-amber-text)]" : "text-[var(--text-muted)]"}`}
         title={
           space.bytes === null
             ? "This disk clones files, so a copy takes room only as it changes."
-            : `${formatBytes(space.free)} of ${formatBytes(space.total)} is free.`
+            : `${formatDisk(space.free)} of ${formatDisk(space.total)} is free.`
         }
       >
         {low ? <AlertTriangle size={13} className="shrink-0" /> : <HardDriveIcon size={13} />}
-        <span className="truncate">{text}</span>
+        <span className={low ? "text-pretty" : "truncate"}>{text}</span>
       </p>
       {(low || freeing) && (
         <button type="button" onClick={freeUp} className={`${TEXT_ACTION} shrink-0`}>

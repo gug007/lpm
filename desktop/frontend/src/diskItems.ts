@@ -1,7 +1,8 @@
 import { checkState, type CheckState } from "./components/checkState";
 import { listNames } from "./components/ignored/syncWords";
-import { GROUPS, isSafeGroup, type DiskGroup, type DiskGroupId } from "./diskGroups";
-import { isWindows } from "./platform";
+import { GROUPS, type DiskGroup, type DiskGroupId } from "./diskGroups";
+import { isTicked, type DiskPicks } from "./diskPicks";
+import { formatDisk } from "./formatDisk";
 import { plural } from "./projectArchive";
 
 // A folder that goes with an item, by its path in the project.
@@ -19,7 +20,7 @@ export interface DiskItem {
   project: string | null;
   bytes: number;
   usedAt: number | null;
-  // Whether it's picked until someone says otherwise.
+  // Whether lpm picks it, until someone says otherwise (diskPicks.ts).
   tick: boolean;
   // A finished copy's pull request.
   mergedIn?: number;
@@ -31,6 +32,8 @@ export interface DiskItem {
   note?: string | null;
   // Why it's only shown and can't go now.
   busy?: string | null;
+  // The folder its parts are in, when it isn't a project's.
+  root?: string | null;
 }
 
 export interface DiskPlace {
@@ -38,6 +41,8 @@ export interface DiskPlace {
   name: string;
   // Someone said never to clean it.
   kept?: boolean;
+  // Nothing in it comes back by itself.
+  forGood?: boolean;
 }
 
 // Why nothing in a place can go for now.
@@ -61,8 +66,6 @@ export interface DiskCleaned {
 
 export type LeftAlone = DiskPlace & LeftAloneReason;
 
-export type Picked = Readonly<Record<string, boolean>>;
-
 export interface DiskItemRow extends DiskItem {
   checked: boolean;
 }
@@ -77,7 +80,7 @@ export interface DiskGroupRow extends DiskGroup {
 export const bytesOf = (items: readonly DiskItem[]) => items.reduce((n, item) => n + item.bytes, 0);
 
 /** Whether an item goes with one of `going`: what a copy or a simulator holds. */
-function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolean {
+export function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolean {
   const ids = new Set(going.map((i) => i.id));
   const copies = new Set(going.filter((i) => i.group === "copies").map((i) => i.project));
   return (item) =>
@@ -86,8 +89,8 @@ function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolean {
 
 /** The groups that have something in them, biggest item first. What goes with a
  *  picked copy or simulator isn't listed on its own as well. */
-export function groupRows(items: readonly DiskItem[], picked: Picked): DiskGroupRow[] {
-  const isPicked = (item: DiskItem) => !item.busy && (picked[item.id] ?? item.tick);
+export function groupRows(items: readonly DiskItem[], picks: DiskPicks): DiskGroupRow[] {
+  const isPicked = (item: DiskItem) => !item.busy && isTicked(item, picks);
   const isCovered = goesWith(items.filter(isPicked));
   return GROUPS.flatMap((group) => {
     const own = items
@@ -149,23 +152,7 @@ export function afterCleaning(
     .map((i) => ({ ...i, bytes: Math.max(0, i.bytes - (results[i.id]?.freed ?? 0)) }));
 }
 
-// macOS and Linux count a disk in thousands, as its maker does; Windows in 1024s.
-const UNIT = isWindows ? 1024 : 1000;
-
-/** "14.1 GB", as the system's own storage settings would say it. */
-export function formatDisk(bytes: number): string {
-  let value = Math.max(0, bytes) / UNIT ** 2;
-  let unit = "MB";
-  for (const bigger of ["GB", "TB"]) {
-    if (value < UNIT * 0.9995) break;
-    value /= UNIT;
-    unit = bigger;
-  }
-  const digits = unit === "MB" || value >= 99.95 ? 0 : 1;
-  return `${value.toFixed(digits).replace(/\.0$/, "")} ${unit}`;
-}
-
-const DAY_S = 86_400;
+export const DAY_S = 86_400;
 
 function ago(at: number, nowMs: number): string {
   const days = Math.floor((nowMs / 1000 - at) / DAY_S);
@@ -189,21 +176,17 @@ export const UNCHECKED: LeftAloneReason = { why: "Couldn't be checked", inUse: f
 export const KEPT: LeftAloneReason = { why: "You asked lpm never to clean this", inUse: false, kept: true };
 
 const PROJECT = "project/";
-export const isProjectPlace = (id: string) => id.startsWith(PROJECT);
+const CACHE = "cache/";
+const FOLDER = "folder/";
+const isProjectPlace = (id: string) => id.startsWith(PROJECT);
+/** One that someone added, and can take off the list again. */
+export const isAddedFolder = (id: string) => id.startsWith(FOLDER);
 
 /** The place to name when someone says never to clean `item`: all of a project,
  *  or a download cache. None for what can't be kept. */
 export function keepPlace(item: DiskItem): string | null {
   if (item.project) return PROJECT + item.project;
-  return item.id.startsWith("cache/") ? item.id : null;
-}
-
-/** What automatic cleanup would take now (disk/auto.rs), biggest first. */
-export function wouldClean(items: readonly DiskItem[], unusedDays: number, nowMs: number): DiskItem[] {
-  const before = nowMs / 1000 - unusedDays * DAY_S;
-  return items
-    .filter((i) => i.tick && !i.busy && isSafeGroup(i.group) && i.usedAt !== null && i.usedAt < before)
-    .sort((a, b) => b.bytes - a.bytes);
+  return item.id.startsWith(CACHE) ? item.id : null;
 }
 
 /** `held` is what the ones in use hold, by place, as far as it's known. */

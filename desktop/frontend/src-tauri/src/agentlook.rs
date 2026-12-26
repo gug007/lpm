@@ -1,15 +1,16 @@
 //! One look for a computer that takes a command now (agentany.rs): the question
 //! whether it may run on another one, and the command's place in every
 //! computer's line at once (runqueue.rs, peer/agentturn.rs) until its turn comes
-//! at one. A computer switched on for the project, or connected, while the
-//! command waits is asked too, and one switched off or gone is asked no more.
+//! at one with room on its disk (runroom.rs). A computer switched on for the
+//! project, or connected, while the command waits is asked too, and one switched
+//! off or gone is asked no more.
 use crate::agentany::Job;
 use crate::agentapprove::{self, Decision};
 use crate::agentexec::{self, LONGEST};
-use crate::agentrace::{note_run, order, race, runs, Event, ANSWERS_IN, HERE, STOPPED};
+use crate::agentrace::{note_run, order, race, runs, Event, ANSWERS_IN, DENIED, HERE, STOPPED};
 use crate::peerclient::{Computer, PeerClientHub};
 use crate::runqueue::{Turn, HEAVY};
-use crate::{agentgrant, workchoice, worksharing};
+use crate::{agentgrant, runroom, workchoice, workruns, worksharing};
 use serde_json::json;
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -61,7 +62,8 @@ pub(crate) struct Place {
     computer: Option<Computer>,
     /// It can't take the command any more: lost, or switched off.
     gone: AtomicBool,
-    /// It holds off for lack of memory, not behind another run.
+    /// It holds off for lack of memory, or makes room on its disk, and isn't
+    /// behind another run.
     short: AtomicBool,
     /// The question lpm shows about it, and the turn there it waits for.
     question: Mutex<Option<String>>,
@@ -108,7 +110,7 @@ fn waiting() -> &'static Mutex<HashMap<String, Waiting>> {
 }
 
 /// An `agentExecState` frame for a turn rather than a command. `short`: that
-/// computer holds off for lack of memory, not behind another run.
+/// computer holds off for lack of memory or room, not behind another run.
 pub(crate) fn route_busy(id: &str, short: bool) {
     if let Some(waiting) = waiting().lock().unwrap().get(id) {
         waiting.place.short.store(short, Ordering::SeqCst);
@@ -146,6 +148,8 @@ struct Look {
     places: Mutex<Vec<Arc<Place>>>,
     /// The computers that could take it when they were last looked at.
     able: Mutex<BTreeSet<String>>,
+    /// Why those that dropped out did.
+    lost: Mutex<Vec<String>>,
     over: AtomicBool,
 }
 
@@ -214,12 +218,18 @@ impl Look {
         let place = self.places.lock().unwrap()[i].clone();
         let tx = self.tx.lock().unwrap().clone();
         let event = match &place.computer {
-            None => match self.wait_here(&place, |_| {
-                let _ = tx.send((i, Event::Busy));
-            }) {
-                Some(turn) => Event::Won(Got::Here(turn)),
-                None => return,
-            },
+            None => {
+                let mut busy = || {
+                    let _ = tx.send((i, Event::Busy));
+                };
+                let Some(turn) = self.wait_here(&place, |_| busy()) else {
+                    return;
+                };
+                match self.room_here(&place, &mut busy) {
+                    Ok(()) => Event::Won(Got::Here(turn)),
+                    Err(why) => Event::Lost(why),
+                }
+            }
             Some(computer) => match self.allowed(&place, computer, i, &tx) {
                 Ok(false) => Event::Denied,
                 Ok(true) => match self.wait_there(&place, i, &tx) {
@@ -229,8 +239,9 @@ impl Look {
                 Err(e) => Event::Lost(e),
             },
         };
-        if matches!(event, Event::Lost(_)) {
+        if let Event::Lost(why) = &event {
             place.gone.store(true, Ordering::SeqCst);
+            self.lost.lock().unwrap().push(why.clone());
         }
         let _ = tx.send((i, event));
     }
@@ -240,6 +251,23 @@ impl Look {
         let another = || self.places().iter().any(|p| p.is_another_that_can());
         let wanted = || !self.over() && !place.gone();
         HEAVY.spare_turn(&self.job.ask.command, &another, &wanted, behind)
+    }
+
+    /// Whether there's room here for the code and what it builds, old runs making
+    /// way for it if need be.
+    fn room_here(&self, place: &Place, busy: &mut dyn FnMut()) -> Result<(), String> {
+        let folder = self.job.code.folder_here()?;
+        let wanted = || !self.over() && !place.gone();
+        runroom::make(&folder, &wanted, busy).map_err(|short| short.on("this computer"))
+    }
+
+    /// Why no computer took it, `last` being the last one's reason: for want of
+    /// room, what each of them has, unless someone stopped it.
+    fn none_took(&self, last: String) -> String {
+        if [DENIED, STOPPED, workruns::STOPPED].contains(&last.as_str()) {
+            return last;
+        }
+        runroom::none_has(&self.lost.lock().unwrap()).unwrap_or(last)
     }
 
     /// A person's yes to running on `computer`, asked one at a time: "always" or
@@ -307,7 +335,10 @@ impl Look {
             place: place.clone(),
         };
         waiting().lock().unwrap().insert(turn.id.clone(), place);
-        let frame = json!({ "t": "agentTurnWait", "id": turn.id, "command": self.job.ask.command });
+        // An lpm there from before it looked for room makes nothing of the last two.
+        let (repo, name) = self.job.code.identity();
+        let frame = json!({ "t": "agentTurnWait", "id": turn.id, "command": self.job.ask.command,
+            "repo": repo, "name": name });
         let granted = self.job.hub.peer_request(&turn.slug, LONGEST, frame);
         waiting().lock().unwrap().remove(&turn.id);
         granted.map(|_| turn)
@@ -347,6 +378,7 @@ pub(crate) fn pick(job: &Arc<Job>, w: &mut impl Write) -> Result<Taken, String> 
         tx: Mutex::new(tx),
         places: Mutex::new(places),
         able: Mutex::new(able),
+        lost: Mutex::default(),
         over: AtomicBool::new(false),
     });
     {
@@ -367,7 +399,7 @@ pub(crate) fn pick(job: &Arc<Job>, w: &mut impl Write) -> Result<Taken, String> 
         writeln!(w, "PROGRESS {word}").and_then(|_| w.flush())
     });
     look.end(won.as_ref().ok().map(|(i, _)| *i));
-    let (i, got) = won?;
+    let (i, got) = won.map_err(|why| look.none_took(why))?;
     let place = look.places()[i].clone();
     note_run(&mut runs().lock().unwrap(), place.id());
     Ok(match got {

@@ -20,6 +20,7 @@ class NotificationPrefsTest {
                     automationDone = true,
                     automationError = true,
                     weeklyRecap = true,
+                    disk = true,
                     liveActivity = true
                 ),
                 prefs.notificationPrefs
@@ -35,6 +36,7 @@ class NotificationPrefsTest {
                 enabled = false,
                 done = false,
                 weeklyRecap = false,
+                disk = false,
                 liveActivity = false
             )
         )
@@ -49,12 +51,14 @@ class NotificationPrefsTest {
         assertEquals(true, reloaded.bool("lpm.notify.automation.done"))
         assertEquals(true, reloaded.bool("lpm.notify.automation.error"))
         assertEquals(false, reloaded.bool("lpm.notify.weeklyRecap"))
+        assertEquals(false, reloaded.bool("lpm.notify.disk"))
         assertEquals(false, reloaded.bool("lpm.notify.liveActivity"))
         assertEquals(
             NotificationPrefs(
                 enabled = false,
                 done = false,
                 weeklyRecap = false,
+                disk = false,
                 liveActivity = false
             ),
             reloaded.notificationPrefs

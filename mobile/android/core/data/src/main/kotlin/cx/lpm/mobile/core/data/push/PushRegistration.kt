@@ -22,6 +22,7 @@ data class PushRegistration(
     val automationError: Boolean,
     val weeklyRecap: Boolean,
     val ci: Boolean,
+    val disk: Boolean,
     val live: Boolean,
     /** Projects heard less about: "waiting" or "off", by project name. */
     val projects: Map<String, String> = emptyMap()
@@ -42,6 +43,7 @@ data class PushRegistration(
                 automationError,
                 weeklyRecap,
                 ci,
+                disk,
                 live
             )
                 .joinToString("") { if (it) "1" else "0" }
@@ -69,6 +71,7 @@ data class PushRegistration(
                 automationError = prefs.enabled && prefs.automationError,
                 weeklyRecap = prefs.enabled && prefs.weeklyRecap,
                 ci = prefs.enabled && prefs.ci,
+                disk = prefs.enabled && prefs.disk,
                 live = prefs.liveActivity,
                 projects = if (prefs.enabled) prefs.projects else emptyMap()
             )

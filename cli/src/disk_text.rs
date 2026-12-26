@@ -113,6 +113,10 @@ pub fn list(s: &Style, found: &Found, now_ms: i64) -> String {
     }
     out.push_str(&match ticked {
         0 if safe.is_empty() => "  Nothing to clean here now.\n".to_string(),
+        0 if safe.iter().flat_map(|g| &g.items).any(|item| item.unticked) => {
+            "  None of it is ticked on the Disk space page, so `lpm disk clean` leaves it.\n"
+                .to_string()
+        }
         0 => "  It was used in the last day, so `lpm disk clean` leaves it.\n".to_string(),
         _ => format!(
             "  `lpm disk clean` frees {} (✓). It all comes back when it's needed.\n",

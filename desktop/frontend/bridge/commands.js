@@ -190,8 +190,8 @@ export function AddPortForward(project, remotePort, localPort) {
 export function AttachProject(projectName) {
   return invoke("attach_project", { projectName });
 }
-export function BrowseFolder(defaultDir) {
-  return invoke("browse_folder", { defaultDir });
+export function BrowseFolder(defaultDir, title) {
+  return invoke("browse_folder", { defaultDir, title });
 }
 export function RecentFolders() {
   return invoke("recent_folders", {});
@@ -1601,6 +1601,39 @@ export function DiskInUseSize(place) {
 }
 export function DiskKeep(place, keep) {
   return invoke("disk_keep", { place, keep });
+}
+export function DiskPicks() {
+  return invoke("disk_picks");
+}
+export function DiskPick(group, items, on) {
+  return invoke("disk_pick", { group, items, on });
+}
+export function DiskResetPicks() {
+  return invoke("disk_reset_picks");
+}
+export function DiskAddFolder(path) {
+  return invoke("disk_add_folder", { path });
+}
+export function DiskForgetFolder(place) {
+  return invoke("disk_forget_folder", { place });
+}
+export function DiskWait(place, on) {
+  return invoke("disk_wait", { place, on });
+}
+export function DiskWaiting() {
+  return invoke("disk_waiting");
+}
+export function DiskNote(at, cleaned) {
+  return invoke("disk_note", { at, cleaned });
+}
+export function DiskHistory() {
+  return invoke("disk_history");
+}
+export function DiskChecked(sizes) {
+  return invoke("disk_checked", { sizes });
+}
+export function DiskLargest() {
+  return invoke("disk_largest");
 }
 export function DiskOthers() {
   return invoke("disk_others");

@@ -5,7 +5,22 @@ use super::{
     RemoteHub,
 };
 use crate::remotestore::load_config;
+use serde_json::json;
 use std::sync::atomic::Ordering;
+
+/// The payload of one the phone has no page for: it shows `title` and `body` as
+/// given, and a tap opens the Mac's own page.
+pub(super) fn words(server_id: &str, key: &str, title: &str, body: &str, ts: i64) -> String {
+    json!({
+        "serverId": server_id,
+        "target": "keepAwake",
+        "title": title,
+        "body": body,
+        "ts": ts,
+        "key": key,
+    })
+    .to_string()
+}
 
 /// Sends the payload `build` makes from the server id and the time to every
 /// phone that `wants` it and isn't showing the app right now. Sending one with
@@ -55,4 +70,22 @@ pub(super) fn send_in(
 /// The same, to every phone that isn't showing the app right now.
 pub(crate) fn send_all(hub: &RemoteHub, key: &str, build: impl FnOnce(&str, i64) -> String) {
     send(hub, key, |_| true, build);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_phone_shows_the_words_it_is_given() {
+        let (title, body) = ("Freed 2 GB on Studio", "lpm cleaned up.");
+        let sent: serde_json::Value =
+            serde_json::from_str(&words("srv", "disk", title, body, 7)).unwrap();
+        assert_eq!(sent["serverId"], "srv");
+        assert_eq!(sent["target"], "keepAwake");
+        assert_eq!(sent["title"], title);
+        assert_eq!(sent["body"], body);
+        assert_eq!(sent["key"], "disk");
+        assert_eq!(sent["ts"], 7);
+    }
 }

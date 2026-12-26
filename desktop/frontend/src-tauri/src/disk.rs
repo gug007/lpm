@@ -6,23 +6,37 @@
 use crate::rebuildable::Kind;
 use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
-use serde::{Deserialize, Serialize};
+use crate::{foldersize, project_size};
+pub use group::Group;
+use history::{By, Gone};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+mod agent_versions;
+mod android_parts;
 pub(crate) mod auto;
 mod caches;
 pub(crate) mod cli;
 mod docker;
 mod emulators;
+pub(crate) mod folders;
+mod group;
+pub(crate) mod history;
 pub(crate) mod keep;
+pub(crate) mod largest;
+mod npx;
 pub(crate) mod others;
+pub(crate) mod picks;
 mod previews;
 mod projects;
 mod runs;
 mod runtimes;
+pub(crate) mod saved;
 mod simulators;
+pub(crate) mod sizes;
 mod tools;
+pub(crate) mod waiting;
 
 /// Less than this isn't worth a line.
 const WORTH_LISTING: u64 = 1_000_000;
@@ -34,11 +48,14 @@ static SIZES: TtlCache<PathBuf, u64> = TtlCache::new(Duration::from_secs(60 * 60
 
 /// Somewhere to look, named for the page while it does.
 #[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Place {
     id: String,
     name: String,
     /// The owner said never to clean it (keep.rs).
     kept: bool,
+    /// Nothing in it comes back by itself.
+    for_good: bool,
 }
 
 impl Place {
@@ -47,49 +64,15 @@ impl Place {
             id: id.into(),
             name: name.into(),
             kept: false,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Group {
-    Build,
-    Packages,
-    Runs,
-    Caches,
-    /// The pictures of their lock screen that simulators keep.
-    Previews,
-    Docker,
-    Simulators,
-    Emulators,
-    /// The iOS versions simulators run.
-    Runtimes,
-    /// Simulators opened in the last month.
-    Recent,
-}
-
-impl Group {
-    /// As the page calls it (diskItems.ts).
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Group::Build => "Build files",
-            Group::Packages => "Installed packages",
-            Group::Runs => "Old test runs",
-            Group::Caches => "Download caches",
-            Group::Previews => "Simulator pictures",
-            Group::Docker => "Docker build cache",
-            Group::Simulators => "Unused simulators",
-            Group::Emulators => "Unused Android emulators",
-            Group::Runtimes => "Old iOS versions",
-            Group::Recent => "Simulators you use",
+            for_good: false,
         }
     }
 
-    /// Whether lpm may pick from it by itself: all of it comes back when it's
-    /// needed. The rest is for the owner to pick.
-    pub(crate) fn is_safe(self) -> bool {
-        matches!(self, Group::Build | Group::Runs | Group::Caches)
+    fn for_good(id: impl Into<String>, name: impl Into<String>) -> Self {
+        Place {
+            for_good: true,
+            ..Place::new(id, name)
+        }
     }
 }
 
@@ -112,7 +95,7 @@ pub struct Item {
     bytes: u64,
     /// Unix seconds.
     used_at: Option<u64>,
-    /// Whether the page picks it from the start.
+    /// Whether lpm picks it, until the owner says otherwise (picks.rs).
     tick: bool,
     /// What exactly goes, biggest first, where one name stands for several folders.
     parts: Vec<Part>,
@@ -122,6 +105,8 @@ pub struct Item {
     note: Option<String>,
     /// Why it's only shown and can't go now: "Open now".
     busy: Option<String>,
+    /// The folder `parts` are in, when it isn't a project's.
+    root: Option<String>,
 }
 
 impl Item {
@@ -138,6 +123,7 @@ impl Item {
             within: None,
             note: None,
             busy: None,
+            root: None,
         }
     }
 }
@@ -208,20 +194,24 @@ pub fn disk_places() -> Result<Vec<Place>, String> {
     places.extend(runtimes::places());
     places.extend(emulators::places());
     places.extend(docker::places());
+    places.extend(agent_versions::places());
+    places.extend(android_parts::places());
     places.extend(caches::places());
     places.extend(runs::places());
+    places.extend(folders::places());
     places.extend(previews::places());
     places.extend(projects::places()?);
     Ok(places)
 }
 
-/// What could go in a project that's in use, once nothing is: the page says it
-/// beside the reason lpm leaves it alone.
+/// What would go from a place that's in use, cleaned once nothing uses it
+/// (waiting.rs): the page says it beside the reason lpm leaves it alone.
 #[tauri::command]
 pub async fn disk_in_use_size(place: String) -> Result<u64, String> {
-    in_background(move || match place.strip_prefix("project/") {
-        Some(name) => projects::size(name),
-        None => Ok(0),
+    in_background(move || match place.split_once('/') {
+        Some(("project", name)) => projects::size(name),
+        Some(("cache", id)) => Ok(caches::size(id)),
+        _ => Ok(0),
     })
     .await
 }
@@ -253,6 +243,9 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
         Some(("project", name)) => projects::look(app, name),
         Some(("run", id)) => runs::look(id),
         Some(("cache", id)) => caches::look(id),
+        Some((folders::PREFIX, id)) => folders::look(id),
+        None if place == agent_versions::PLACE => agent_versions::look(),
+        None if place == android_parts::PLACE => android_parts::look(),
         None if place == simulators::PLACE => simulators::look(),
         None if place == runtimes::PLACE => runtimes::look(),
         None if place == emulators::PLACE => emulators::look(),
@@ -263,22 +256,61 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
 }
 
 pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
+    let done = match item.split_once('/') {
+        Some(("build", name)) => projects::clean(app, name, Kind::Build)?,
+        Some(("packages", name)) => projects::clean(app, name, Kind::Packages)?,
+        _ => Cleaned {
+            freed: clean_whole(item)?,
+            ..Cleaned::default()
+        },
+    };
+    sizes::cleaned(item, done.freed);
+    Ok(done)
+}
+
+/// Everything that comes back in the project `name`, for the window about a copy.
+/// An error says when some of it went all the same.
+pub(crate) fn clean_project(app: &AppHandle, name: &str) -> Result<u64, String> {
+    let label = crate::config::project_display_name(name);
+    let (mut gone, mut problem) = (Vec::new(), None);
+    for (kind, group) in [("build", Group::Build), ("packages", Group::Packages)] {
+        let done = clean(app, &format!("{kind}/{name}")).unwrap_or_else(|why| Cleaned {
+            problem: Some(why),
+            ..Cleaned::default()
+        });
+        gone.push(Gone::new(group, &label, done.freed));
+        problem = done.problem;
+        if problem.is_some() {
+            break;
+        }
+    }
+    let freed = gone.iter().map(|gone| gone.freed).sum();
+    history::add(By::You, gone);
+    project_size::outcome(freed, problem)
+}
+
+/// Deletes an item that goes all at once or not at all; returns what that freed.
+fn clean_whole(item: &str) -> Result<u64, String> {
     let freed = match item.split_once('/') {
-        Some(("build", name)) => return projects::clean(app, name, Kind::Build),
-        Some(("packages", name)) => return projects::clean(app, name, Kind::Packages),
         Some(("run", id)) => runs::clean(id)?,
         Some(("cache", id)) => caches::clean(id)?,
         Some(("simulator", udid)) => simulators::clean(udid)?,
         Some(("previews", udid)) => previews::clean(udid)?,
         Some(("runtime", id)) => runtimes::clean(id)?,
         Some(("emulator", name)) => emulators::clean(name)?,
+        Some(("version", id)) => agent_versions::clean(id)?,
+        Some(("android", package)) => android_parts::clean(package)?,
+        Some((folders::PREFIX, id)) => folders::clean(id)?,
         None if item == docker::PLACE => docker::clean()?,
         _ => return Err(format!("lpm doesn't know the item {item:?}")),
     };
-    Ok(Cleaned {
-        freed,
-        ..Cleaned::default()
-    })
+    picks::forget_gone(item);
+    Ok(freed)
+}
+
+/// All that is in `folder`.
+fn whole_size(folder: &Path) -> u64 {
+    foldersize::measure(folder, &[]).bytes
 }
 
 /// What `folder` took at the last look, else what `measure` says now.

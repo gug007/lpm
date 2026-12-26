@@ -91,7 +91,7 @@ class WireSessionTest {
             """{ "t": "apnsToken", "token": "ab", "env": "production", "key": "a2V5",
                  "notify": { "waiting": true, "done": false, "error": true, "automationStarted": false,
                              "automationDone": true, "automationError": true, "weeklyRecap": false,
-                             "ci": true, "generate": true, "signin": true, "share": true } }""",
+                             "ci": true, "disk": false, "generate": true, "signin": true, "share": true } }""",
             Wire.apnsToken(
                 token = "ab",
                 env = "production",
@@ -103,7 +103,8 @@ class WireSessionTest {
                 notifyAutomationDone = true,
                 notifyAutomationError = true,
                 notifyWeeklyRecap = false,
-                notifyCi = true
+                notifyCi = true,
+                notifyDisk = false
             )
         )
     }
@@ -114,7 +115,7 @@ class WireSessionTest {
             """{ "t": "pushToken", "platform": "fcm", "token": "f:A-b_1", "key": "a2V5",
                  "notify": { "waiting": true, "done": true, "error": false, "automationStarted": false,
                              "automationDone": true, "automationError": false, "weeklyRecap": true,
-                             "ci": false, "generate": true, "signin": true, "share": true } }""",
+                             "ci": false, "disk": true, "generate": true, "signin": true, "share": true } }""",
             Wire.pushToken(
                 platform = "fcm",
                 token = "f:A-b_1",
@@ -127,7 +128,8 @@ class WireSessionTest {
                 notifyAutomationDone = true,
                 notifyAutomationError = false,
                 notifyWeeklyRecap = true,
-                notifyCi = false
+                notifyCi = false,
+                notifyDisk = true
             )
         )
     }

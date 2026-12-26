@@ -270,8 +270,8 @@ internal fun Context.alertNotification(
 }
 
 /**
- * A limit reminder, Keep awake about to let go, a CI result or a tab sent from the Mac,
- * as the Mac words it; a tap opens that Mac's Usage screen, its connection page, the
+ * A limit reminder, Keep awake about to let go, news of the disk, a CI result or a tab sent
+ * from the Mac, as the Mac words it; a tap opens that Mac's Usage screen, its connection page, the
  * project or the tab. A tab was asked for just now, so quiet hours don't hold it.
  */
 internal fun Context.macNoticeNotification(
@@ -291,13 +291,14 @@ internal fun Context.macNoticeNotification(
     notice.title,
     notice.body,
     when (notice.target) {
-        // A mail account that stopped is sent under the switch for automation errors.
-        PushMacNotice.KEEP_AWAKE ->
-            if (notice.key.startsWith("mail:")) {
-                PushKind.AutomationError.channelId
-            } else {
-                KEEP_AWAKE_CHANNEL
-            }
+        PushMacNotice.KEEP_AWAKE -> when {
+            // A mail account that stopped is sent under the switch for automation errors.
+            notice.key.startsWith("mail:") -> PushKind.AutomationError.channelId
+
+            notice.key == PushMacNotice.DISK_KEY -> DISK_CHANNEL
+
+            else -> KEEP_AWAKE_CHANNEL
+        }
 
         PushMacNotice.CI -> CI_CHANNEL
 
@@ -341,6 +342,8 @@ internal const val REMINDER_CHANNEL = "limit-reminders"
 internal const val KEEP_AWAKE_CHANNEL = "keep-awake"
 
 internal const val CI_CHANNEL = "ci-results"
+
+internal const val DISK_CHANNEL = "disk-space"
 
 internal const val TELL_WHEN_CHANNEL = "tell-when"
 

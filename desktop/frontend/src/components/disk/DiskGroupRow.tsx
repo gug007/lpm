@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { formatDisk, type DiskGroupRow as Group } from "../../diskItems";
+import { growthText } from "../../diskGrowth";
+import type { DiskGroupRow as Group } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { ICON_ACTION } from "../ui/buttons";
 import { DiskCheckbox } from "./DiskCheckbox";
@@ -10,14 +12,17 @@ import { DiskItemRow } from "./DiskItemRow";
  *  each. */
 export function DiskGroupRow({ group }: { group: Group }) {
   const pick = useDisk((s) => s.pick);
+  const earlier = useDisk((s) => s.earlier);
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const { name, text, items, bytes, chosen, state, single } = group;
+  const { id, name, text, items, bytes, chosen, state, single } = group;
   const now = Date.now();
+  const grew = growthText(items, earlier, now);
   const said = (
     <span className="min-w-0">
       <span className="block text-[13px] font-medium text-[var(--text-primary)]">{name}</span>
       <span className="block text-[12px] text-[var(--text-muted)]">{text}</span>
+      {grew && <span className="block text-[12px] text-[var(--text-secondary)]">{grew}</span>}
     </span>
   );
 
@@ -29,7 +34,7 @@ export function DiskGroupRow({ group }: { group: Group }) {
         ) : (
           <DiskCheckbox
             state={state}
-            onToggle={(on) => pick(items.map((i) => i.id), on)}
+            onToggle={(on) => pick(id, on)}
             className="min-h-11 gap-3.5"
           >
             {said}

@@ -1,8 +1,9 @@
 import { useCallback } from "react";
+import { errorText } from "../errorText";
 import { toast } from "../notifications/toast";
 import { RunJobNow, SetJobEnabled } from "../../bridge/commands";
 
-export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+export { errorText };
 
 /** Runs a job now; a refusal (job off, waiting on an answer) is told as a toast. */
 export function runJobNow(project: string, id: string): void {

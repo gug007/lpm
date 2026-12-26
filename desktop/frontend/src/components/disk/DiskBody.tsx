@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { cleaningSteps, groupRows } from "../../diskItems";
 import { isCleaning, useDisk } from "../../store/disk";
+import { DiskAddFolder } from "./DiskAddFolder";
 import { DiskAutomatic } from "./DiskAutomatic";
 import { DiskConfirmDialog } from "./DiskConfirmDialog";
 import { DiskGroups } from "./DiskGroups";
@@ -18,14 +19,14 @@ export function DiskBody() {
   // Opened from the notice of an automatic cleanup: what it's about comes first,
   // as the rows a check finds would keep pushing it down.
   const [cameForLast] = useState(disk.lastOpen);
-  const { open, leave, machine, run, items, picked, left } = disk;
+  const { open, leave, machine, run, items, picks } = disk;
 
   useEffect(() => {
     open();
     return leave;
   }, [open, leave]);
 
-  const groups = groupRows(items, picked);
+  const groups = groupRows(items, picks);
   const automatic = !isCleaning(disk) && !disk.error && <DiskAutomatic key={machine} machine={machine} />;
   const problems = run?.over ? run.plan.filter((item) => run.results[item.id]?.problem) : [];
 
@@ -45,11 +46,13 @@ export function DiskBody() {
             text="All of it comes back by itself when you need it."
             groups={groups.filter((g) => g.safe)}
           />
-          <DiskGroups title="You decide" text="lpm never ticks these for you." groups={groups.filter((g) => !g.safe)} />
-          {(left.length > 0 || !disk.error) && (
+          <DiskGroups title="You decide" text="lpm ticks none of these until you do." groups={groups.filter((g) => !g.safe)}>
+            {!disk.error && <DiskAddFolder machine={machine} />}
+          </DiskGroups>
+          {!disk.error && (
             <div className="flex flex-col gap-3">
-              {left.length > 0 && <DiskLeftAlone left={left} />}
-              {!disk.error && <DiskOthers key={machine} machine={machine} />}
+              <DiskLeftAlone key={`left/${machine}`} machine={machine} />
+              <DiskOthers key={machine} machine={machine} />
             </div>
           )}
         </>

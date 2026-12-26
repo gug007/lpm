@@ -370,6 +370,31 @@ class PushNotifierTest {
     }
 
     @Test
+    fun aFullDiskShowsAsGivenUntilItIsCleanedAndOpensItsMac() = runTest {
+        val (notifier, t) = notifier()
+        val key = t.credentials.loadPushKey()!!
+        fun disk(title: String, body: String) = """{"serverId":"srv-2","target":"keepAwake",""" +
+            """"title":"$title","body":"$body","ts":7,"key":"disk"}"""
+        listOf(
+            disk("Studio is low on disk space", "21 GB is free."),
+            disk("Freed 45 GB on Studio", "66 GB is free now.")
+        ).forEach { notifier.handle(mapOf("blob" to seal(it, key))) }
+        val note = shown().single()
+        assertEquals(DISK_CHANNEL, note.channelId)
+        assertEquals("Freed 45 GB on Studio", note.extras.getString(Notification.EXTRA_TITLE))
+        val opens = shadowOf(note.contentIntent).savedIntent
+        assertEquals(
+            NotificationOpenTarget(
+                serverId = "srv-2",
+                project = "",
+                kind = NotificationOpenTarget.Kind.KeepAwake,
+                itemId = null
+            ),
+            NotificationOpenTarget.from(opens::getStringExtra)
+        )
+    }
+
+    @Test
     fun garbageAndForeignBlobsShowNothing() = runTest {
         val (notifier, _) = notifier()
         notifier.handle(mapOf("blob" to "not a blob"))

@@ -25,7 +25,7 @@ pub(super) fn any() -> bool {
 
 pub(super) fn places() -> Vec<Place> {
     any()
-        .then(|| Place::new(PLACE, "Simulators"))
+        .then(|| Place::for_good(PLACE, "Simulators"))
         .into_iter()
         .collect()
 }

@@ -3,7 +3,7 @@ use super::Kept;
 use serde_json::Value;
 use std::time::Duration;
 
-/// `{on, every, unusedDays, belowGb}`, as src/autoCleanup.ts writes it. Per
+/// `{on, every, unusedDays, belowGb, forGood}`, as src/autoCleanup.ts writes it. Per
 /// machine (syncsurface.rs): what may be deleted here is decided here.
 pub(crate) const SETTINGS_KEY: &str = "autoCleanup";
 pub(crate) const EVERY: &[&str] = &["day", "week", "month"];
@@ -14,7 +14,7 @@ pub(crate) const BELOW_GB: &[u64] = &[0, 50, 100, 200];
 const HOUR: u64 = 60 * 60;
 pub(super) const DAY: u64 = 24 * HOUR;
 /// As the page counts them (diskItems.ts).
-pub(super) const GB: u64 = if cfg!(windows) {
+pub(crate) const GB: u64 = if cfg!(windows) {
     1 << 30
 } else {
     1_000_000_000
@@ -51,6 +51,8 @@ pub(super) struct Plan {
     pub unused_days: u64,
     /// Clean up early with fewer bytes free than this.
     pub below: u64,
+    /// Take ticked simulators and the like, too, which can't be restored.
+    pub for_good: bool,
 }
 
 impl Plan {
@@ -73,6 +75,7 @@ impl Plan {
             every: days * DAY,
             unused_days: number("unusedDays", UNUSED_DAYS, 3),
             below: number("belowGb", BELOW_GB, 100) * GB,
+            for_good: chosen.get("forGood") == Some(&Value::Bool(true)),
         })
     }
 
@@ -146,13 +149,18 @@ mod tests {
             Some(Plan {
                 every: DAY,
                 unused_days: 7,
-                below: 0
+                below: 0,
+                for_good: false,
             })
         );
         let odd = json!({ "on": true, "every": "hour", "unusedDays": 0, "belowGb": 9000 });
         assert_eq!(chosen(odd), Some(weekly()));
         assert_eq!(weekly().unused_days, 3);
         assert_eq!(weekly().below, 100 * GB);
+        let for_good = |word: Value| {
+            chosen(json!({ "on": true, "forGood": word })).is_some_and(|plan| plan.for_good)
+        };
+        assert!(for_good(json!(true)) && !for_good(json!("yes")) && !weekly().for_good);
     }
 
     #[test]

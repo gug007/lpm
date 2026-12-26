@@ -1,0 +1,42 @@
+import { dayName } from "./autoCleanup";
+import type { DiskGroupId } from "./diskGroups";
+import type { DiskCleaned, DiskItem } from "./diskItems";
+import { capitalized } from "./speech";
+
+export interface Gone {
+  group: DiskGroupId;
+  name: string;
+  freed: number;
+}
+
+// src-tauri/src/disk/history.rs keeps them, the latest first.
+export interface PastCleaning {
+  // When it started, in Unix seconds.
+  at: number;
+  by: "you" | "lpm" | "command";
+  cleaned: Gone[];
+}
+
+/** What a cleanup took so far, to remember. */
+export function takenSoFar(plan: readonly DiskItem[], results: Readonly<Record<string, DiskCleaned>>): Gone[] {
+  return plan.flatMap(({ id, group, name }) => {
+    const freed = results[id]?.freed ?? 0;
+    return freed > 0 ? [{ group, name, freed }] : [];
+  });
+}
+
+const BY: Record<PastCleaning["by"], string> = {
+  you: "You",
+  lpm: "lpm, by itself",
+  command: "lpm disk clean",
+};
+
+export const cleanedBy = (past: PastCleaning) => BY[past.by] ?? BY.you;
+
+/** "Yesterday, 14:05". */
+export function cleanedWhen(past: PastCleaning, nowMs: number): string {
+  const time = new Date(past.at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return `${capitalized(dayName(past.at, nowMs))}, ${time}`;
+}
+
+export const freedIn = ({ cleaned }: { cleaned: readonly Gone[] }) => cleaned.reduce((n, gone) => n + gone.freed, 0);

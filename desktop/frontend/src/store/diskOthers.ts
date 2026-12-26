@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { readOthers, sizeOfOther } from "../diskApi";
+import { readLargest, readOthers, sizeOfOther, type BigFolder } from "../diskApi";
 import type { DiskPlace } from "../diskItems";
+import { peerLacks } from "../peer/lacks";
 
 // Measuring all of it reads much of the disk, so a list this young is shown again.
 const FRESH_MS = 10 * 60_000;
@@ -15,7 +16,11 @@ interface DiskOthersState {
   // Null until it's known what there is.
   others: Other[] | null;
   failed: boolean;
+  // The biggest folders in the rest, once someone asked; "older" when that
+  // computer's lpm can't tell.
+  largest: BigFolder[] | "looking" | "older" | "failed" | null;
   measure: (machine: string) => Promise<void>;
+  lookFurther: (machine: string) => Promise<void>;
   stop: () => void;
   // A cleanup changed what they take.
   forget: () => void;
@@ -29,6 +34,7 @@ export const useDiskOthers = create<DiskOthersState>((set, get) => ({
   machine: "",
   others: null,
   failed: false,
+  largest: null,
 
   measure: async (machine) => {
     const run = ++runs;
@@ -36,7 +42,7 @@ export const useDiskOthers = create<DiskOthersState>((set, get) => ({
     const known = get().machine === machine && Date.now() - startedAt < FRESH_MS;
     if (!known || !get().others) {
       startedAt = Date.now();
-      set({ machine, others: null, failed: false });
+      set({ machine, others: null, failed: false, largest: null });
       const others = await readOthers(machine).catch(() => null);
       if (!current()) return;
       set({ others, failed: !others });
@@ -50,12 +56,20 @@ export const useDiskOthers = create<DiskOthersState>((set, get) => ({
     }
   },
 
+  lookFurther: async (machine) => {
+    if (get().largest === "looking") return;
+    set({ largest: "looking" });
+    const largest = await readLargest(machine).catch((err: unknown) => (peerLacks("disk_largest", err) ? "older" : "failed"));
+    // It goes on while the list is folded, but not for another computer.
+    if (get().machine === machine && get().largest === "looking") set({ largest });
+  },
+
   stop: () => {
     runs += 1;
   },
 
   forget: () => {
     runs += 1;
-    set({ others: null });
+    set({ others: null, largest: null });
   },
 }));

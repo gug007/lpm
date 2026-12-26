@@ -1,12 +1,11 @@
 // What each copy of a project costs the disk, and freeing an idle copy's
-// dependencies and build caches. Only what comes back by itself is removed:
-// node_modules beside a package.json (the copy's next Start installs it again,
-// copy_reinstall), Cargo's target beside a Cargo.toml, and framework caches.
-// Code, uncommitted changes, .env files and anything git tracks stay.
-use crate::project_size::{self, Found, NoGit, Step};
+// dependencies and build files: the folders the Disk space page finds in it, by
+// the same rules (rebuildable.rs). Code, uncommitted changes, .env files and
+// anything git tracks stay.
+use crate::project_size;
 use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
-use crate::{config, foldersize, releases};
+use crate::{config, deletable, disk, foldersize, rebuildable};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -49,6 +48,8 @@ pub struct CopySpace {
     running: bool,
     /// What is using the copy, when something is.
     in_use: Option<String>,
+    /// The owner said never to clean it.
+    kept: bool,
 }
 
 /// Whether `dir` is a folder this copy's next Start, build or dev server makes
@@ -62,39 +63,17 @@ pub(crate) fn freeable_dir(dir: &Path, name: &str) -> bool {
     }
 }
 
-/// A freeable folder is measured whole and never searched for more of them; one
-/// git tracks anything inside is left out.
 fn measure(root: &Path) -> CopyUse {
-    let mut found = Vec::new();
-    let pick = |dir: &Path, name: &str| match freeable_dir(dir, name) {
-        true => Step::Take(()),
-        false => Step::Enter,
-    };
-    project_size::search(root, pick, |seen| {
-        if let Found::Folder(path, ()) = seen {
-            found.push(path);
-        }
-    });
-    let tracked = project_size::tracked(root, &found, NoGit::Untracked);
-    let mut freeable: Vec<(PathBuf, u64)> = found
-        .into_iter()
-        .filter(|path| !tracked.contains(path))
-        .map(|path| {
-            let dir = root.join(&path);
-            let bytes = foldersize::measure(&dir, &releases::kept_in(&dir)).bytes;
-            (path, bytes)
-        })
-        .filter(|(_, bytes)| *bytes > 0)
-        .collect();
-    freeable.sort_by_key(|(_, bytes)| std::cmp::Reverse(*bytes));
+    let inside = deletable::folders_inside(root).unwrap_or_default();
+    let found = rebuildable::find(root, &inside).folders;
     CopyUse {
         bytes: foldersize::measure(root, &[]).bytes,
-        freeable,
+        freeable: found.into_iter().map(|f| (f.path, f.bytes)).collect(),
     }
 }
 
 fn measured(root: &Path) -> CopyUse {
-    USES.get_or(root.to_path_buf(), || measure(root))
+    USES.get_or(root.to_path_buf(), || measure(&deletable::real(root)))
 }
 
 /// Measure `root` afresh next time, after something under it was freed.
@@ -116,6 +95,7 @@ pub fn copy_space(app: AppHandle, name: String) -> Result<Option<CopySpace>, Str
         return Ok(None);
     };
     let used = measured(&root);
+    let kept = disk::keep::is_kept(&format!("project/{name}"), Some(&deletable::real(&root)));
     Ok(Some(CopySpace {
         bytes: used.bytes,
         freeable: used
@@ -128,6 +108,7 @@ pub fn copy_space(app: AppHandle, name: String) -> Result<Option<CopySpace>, Str
             .collect(),
         running: is_running(&name),
         in_use: crate::inuse::look(&app, &root).map(|why| why.said),
+        kept,
     }))
 }
 
@@ -142,16 +123,7 @@ pub fn free_copy_space(app: AppHandle, name: String) -> Result<u64, String> {
             config::project_display_name(&name)
         ));
     }
-    let Some(root) = project_size::local_root(&name)? else {
-        return Ok(0);
-    };
-    let found = measure(&root).freeable;
-    let done = crate::inuse::while_idle(&app, &name, &root, |still_idle| {
-        crate::copy_reinstall::remember(&name, &found)?;
-        project_size::free_each(found, still_idle, |rel| releases::clear(&root.join(rel)))
-    });
-    forget(&root);
-    done
+    disk::clean_project(&app, &name)
 }
 
 #[cfg(test)]
@@ -196,6 +168,28 @@ mod tests {
     }
 
     #[test]
+    fn finds_phone_builds_and_marked_folders_as_the_page_does() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "android/settings.gradle.kts", 10);
+        write(dir.path(), "android/build/out.apk.tmp", 9000);
+        write(dir.path(), "android/.gradle/x", 9000);
+        write(dir.path(), "ios/Package.swift", 10);
+        write(dir.path(), "ios/.build/debug/x", 9000);
+        write(dir.path(), "agent-out/.rustc_info.json", 10);
+        write(dir.path(), "agent-out/CACHEDIR.TAG", 10);
+        write(dir.path(), "agent-out/debug/x", 9000);
+        assert_eq!(
+            paths(&measure(dir.path())),
+            [
+                "agent-out",
+                "android/.gradle",
+                "android/build",
+                "ios/.build"
+            ]
+        );
+    }
+
+    #[test]
     fn leaves_folders_nothing_would_bring_back() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "node_modules/a.js", 9000);
@@ -214,6 +208,7 @@ mod tests {
         write(dir.path(), "package.json", 10);
         write(dir.path(), "node_modules/vendored.js", 9000);
         write(dir.path(), ".turbo/cache", 9000);
+        std::fs::write(dir.path().join(".gitignore"), ".turbo\n").unwrap();
         git(&["add", "-f", "node_modules/vendored.js"]);
         assert_eq!(paths(&measure(dir.path())), vec![".turbo"]);
     }

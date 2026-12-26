@@ -39,17 +39,22 @@ fn kind(dir: &Path, name: &str) -> Option<Kind> {
         "build" | ".gradle" => gradle(),
         ".build" => beside(&["Package.swift"]),
         "DerivedData" => releases::looks_like_xcode(dir),
-        _ => freeable_dir(dir, name) || is_marked(dir),
+        _ => freeable_dir(dir, name) || made_by(dir).is_some(),
     };
     made.then_some(Kind::Build)
 }
 
-/// Whether Cargo or Xcode says that it builds in `dir`: agents often give that
-/// folder a name of their own. One with a finished app in it stays as it is.
-fn is_marked(dir: &Path) -> bool {
+/// The tool that says it builds in `dir`: agents often give that folder a name of
+/// their own. None for one with a finished app in it, which stays as it is.
+pub(crate) fn made_by(dir: &Path) -> Option<&'static str> {
     let cargo = || dir.join(".rustc_info.json").is_file() && dir.join("CACHEDIR.TAG").is_file();
     let xcode = || releases::looks_like_xcode(dir) && dir.join("Build").is_dir();
-    (cargo() || xcode()) && releases::kept_in(dir).is_empty()
+    let tool = match () {
+        _ if cargo() => "Cargo",
+        _ if xcode() => "Xcode",
+        _ => return None,
+    };
+    releases::kept_in(dir).is_empty().then_some(tool)
 }
 
 #[derive(Debug, PartialEq)]

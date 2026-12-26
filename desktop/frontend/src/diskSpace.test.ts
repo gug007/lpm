@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { diskSummary, folderKinds, freeableBytes, isLow, parseDiskSpace } from "./diskSpace";
 
-const GB = 1024 ** 3;
+const GB = 1e9;
 
 describe("isLow", () => {
   it("calls under a tenth of the disk low", () => {

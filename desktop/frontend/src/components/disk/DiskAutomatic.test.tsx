@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   handlers: new Map<string, (payload: unknown) => void>(),
   bridge: {
     DiskAuto: vi.fn(),
+    DiskHistory: vi.fn(),
     LoadSettings: vi.fn(),
     PeerInvoke: vi.fn(),
     PeerSettingsGet: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("../../../bridge/runtime", () => ({
 
 const { useSettingsStore } = await import("../../store/settings");
 const { useDisk } = await import("../../store/disk");
+const { NO_PICKS } = await import("../../diskPicks");
 const { DiskAutomatic } = await import("./DiskAutomatic");
 
 const SLUG = "aaaaaaaa";
@@ -49,7 +51,7 @@ beforeEach(() => {
   h.bridge.LoadSettings.mockResolvedValue({});
   h.bridge.SaveSettings.mockResolvedValue(null);
   useSettingsStore.setState({ autoCleanup: undefined });
-  useDisk.setState({ lastOpen: false });
+  useDisk.setState({ lastOpen: false, checkedAt: null, items: [], picks: NO_PICKS, memory: "kept" });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -122,5 +124,59 @@ describe("Clean up automatically", () => {
     await click(button("Right now it would clean about 4 GB"));
     expect(container.textContent).toContain("webBuild files4 GB");
     expect(container.textContent).not.toContain("api");
+  });
+
+  describe("by what is ticked", () => {
+    const old = { project: null, usedAt: now() - 40 * 86_400, bytes: 1e9 };
+    const tick = (group: "packages" | "simulators" | "docker", id: string) => ({ [id]: { group, on: true, at: now() } });
+    const onlyFor = () => container.querySelector('[role="switch"][aria-label="Also clean what can\'t be restored"]');
+
+    beforeEach(() => {
+      useSettingsStore.setState({ autoCleanup: { on: true, every: "week", unusedDays: 3, belowGb: 0 } });
+      useDisk.setState({
+        checkedAt: Date.now(),
+        items: [
+          { ...old, id: "build/web", group: "build", name: "web", tick: true },
+          { ...old, id: "packages/web", group: "packages", name: "web", tick: false },
+          { ...old, id: "simulator/1", group: "simulators", name: "iPad", tick: false },
+          { ...old, id: "docker", group: "docker", name: "Docker build cache", usedAt: null, tick: false },
+        ],
+      });
+    });
+
+    it("names the kinds it takes and what it leaves", async () => {
+      await render("");
+      expect(container.textContent).toContain("on this page: build files, old test runs and download caches.");
+      expect(onlyFor()).toBeNull();
+      act(() => useDisk.setState({ picks: { groups: { build: false }, items: { ...tick("packages", "packages/web"), ...tick("docker", "docker") } } }));
+      expect(container.textContent).toContain("on this page: old test runs, download caches and installed packages.");
+      expect(container.textContent).toContain("It leaves Docker's build cache to you.");
+      expect(container.textContent).toContain("Right now it would clean about 1 GB");
+      act(() => useDisk.setState({ picks: { groups: { build: false, runs: false, caches: false }, items: {} } }));
+      expect(container.textContent).toContain("Nothing it can clean is ticked on this page.");
+      expect(container.textContent).toContain("Right now it would clean nothing.");
+    });
+
+    it("asks once more before it takes what can't be restored", async () => {
+      useDisk.setState({ picks: { groups: {}, items: tick("simulators", "simulator/1") } });
+      await render("");
+      expect(container.textContent).toContain("Also clean unused simulators");
+      expect(container.textContent).toContain("Right now it would clean about 1 GB");
+      expect(onlyFor()?.getAttribute("aria-checked")).toBe("false");
+      await click(onlyFor());
+      expect(useSettingsStore.getState().autoCleanup).toMatchObject({ on: true, forGood: true });
+      expect(container.textContent).toContain("download caches and unused simulators.");
+      expect(container.textContent).toContain("Right now it would clean about 2 GB");
+    });
+
+    it("promises an older lpm's own choice, and nothing when the ticks can't be read", async () => {
+      useDisk.setState({ memory: "older", picks: { groups: { build: false }, items: tick("simulators", "simulator/1") } });
+      await render("");
+      expect(container.textContent).toContain("on this page: build files, old test runs");
+      expect(onlyFor()).toBeNull();
+      act(() => useDisk.setState({ memory: "unread", picks: NO_PICKS }));
+      expect(container.textContent).toContain("Nothing it can clean is ticked");
+      expect(container.textContent).not.toContain("Right now it would");
+    });
   });
 });

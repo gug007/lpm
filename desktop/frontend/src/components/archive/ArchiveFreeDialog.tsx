@@ -6,7 +6,7 @@ import {
   type ArchivedProject,
   type ProjectSize,
 } from "../../projectArchive";
-import { formatBytes } from "../../syncApi";
+import { formatDisk } from "../../formatDisk";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
 // More kinds than this are named as "and N more", so the sentence stays short.
@@ -41,7 +41,7 @@ export function ArchiveFreeDialog({
   return (
     <ConfirmDialog
       open
-      title={`Free ${formatBytes(total)}?`}
+      title={`Free ${formatDisk(total)}?`}
       confirmLabel={`Move to ${trashName()}`}
       onCancel={onCancel}
       onConfirm={onConfirm}

@@ -277,6 +277,7 @@ fun LpmClient.sendPushToken(p: PushRegistration) = send(
         notifyAutomationError = p.automationError,
         notifyWeeklyRecap = p.weeklyRecap,
         notifyCi = p.ci,
+        notifyDisk = p.disk,
         notifyProjects = p.projects
     )
 )

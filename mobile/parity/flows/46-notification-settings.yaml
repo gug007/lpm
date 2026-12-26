@@ -39,3 +39,10 @@ tags: [demo, settings]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 3-weekly-recap
+- scrollUntilVisible:
+    element: "When your .*'s disk is getting full, or automatic cleanup freed space"
+    direction: DOWN
+- assertVisible: "Disk space"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-disk-space

@@ -6,7 +6,8 @@
 //! line at once (agentlook.rs) and leaves the others when its turn comes at one.
 //! When the connection to that one is lost, it goes to another. `--on here` is
 //! this computer alone, in turn with the rest. The computers switched off for
-//! the project (worksharing.rs) take no part in `--on any`.
+//! the project (worksharing.rs) take no part in `--on any`, and one without room
+//! on its disk (runroom.rs) leaves it to the others.
 //!
 //! Here too the command runs on a copy of the code as it was asked (agentcode.rs).
 //! `lpm exec` runs it itself, as the agent could have: this side keeps its turn,
@@ -23,6 +24,7 @@ use crate::rt::AppHandle;
 use crate::runfolder::{Sent, CODE_GONE};
 use crate::runqueue::{Turn, TURN_GONE};
 use crate::runresults::Before;
+use crate::runroom::{self, InUse};
 use crate::runsetup::{self, Setup};
 use crate::workruns::{self, Run};
 use serde_json::{json, Value};
@@ -222,7 +224,9 @@ fn run_here(
 ) -> Result<Option<Value>, String> {
     let gone = |_| STOPPED.to_string();
     job.run.runs_on(HERE);
-    let folder = job.code.land_here(&job.sent)?;
+    let folder = job.code.folder_here()?;
+    let _in_use = InUse::of(&folder);
+    job.code.land_here(&job.sent, &folder)?;
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }
@@ -252,6 +256,9 @@ fn run_here(
         return Ok(None);
     };
     job.run.ended(Some(code.into()));
+    if code == 0 {
+        runroom::measure_new(&folder);
+    }
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }

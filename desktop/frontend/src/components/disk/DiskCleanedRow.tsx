@@ -1,6 +1,6 @@
-import { formatDisk } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 
-/** What an automatic cleanup took, or would take. */
+/** What a cleanup took, or would take. */
 export function DiskCleanedRow({ name, kind, bytes }: { name: string; kind: string; bytes: number }) {
   return (
     <li className="flex items-baseline gap-3">

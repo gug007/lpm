@@ -1,4 +1,4 @@
-import type { DiskGroupId } from "./diskGroups";
+import type { Gone } from "./diskHistory";
 
 // Disk space › Clean up automatically. disk/auto/plan.rs reads it the same way
 // and offers the same choices.
@@ -11,6 +11,9 @@ export interface AutoCleanup {
   unusedDays: number;
   // Clean up early with less free than this; 0 is never.
   belowGb: number;
+  // Take ticked simulators and the like, too, which can't be restored. Left out
+  // while it's off: an older lpm on a connected computer doesn't know it.
+  forGood?: boolean;
 }
 
 export const DEFAULT_AUTO_CLEANUP: AutoCleanup = { on: false, every: "week", unusedDays: 3, belowGb: 100 };
@@ -24,12 +27,13 @@ export const UNUSED_DAYS = [1, 3, 7, 30];
 export const BELOW_GB = [0, 50, 100, 200];
 
 export function normalizeAutoCleanup(raw: unknown): AutoCleanup {
-  const { on, every, unusedDays, belowGb } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const { on, every, unusedDays, belowGb, forGood } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
   return {
     on: on === true,
     every: CLEANUP_EVERY.find((e) => e.value === every)?.value ?? DEFAULT_AUTO_CLEANUP.every,
     unusedDays: UNUSED_DAYS.find((n) => n === unusedDays) ?? DEFAULT_AUTO_CLEANUP.unusedDays,
     belowGb: BELOW_GB.find((n) => n === belowGb) ?? DEFAULT_AUTO_CLEANUP.belowGb,
+    ...(forGood === true && { forGood }),
   };
 }
 
@@ -38,7 +42,7 @@ export interface PastCleanup {
   started: number;
   // None while it's still going, or waits for nobody to be around again.
   finished: number | null;
-  cleaned: { group: DiskGroupId; name: string; freed: number }[];
+  cleaned: Gone[];
   // The disk was nearly full, so it didn't wait until nobody was around.
   urgent?: boolean;
 }

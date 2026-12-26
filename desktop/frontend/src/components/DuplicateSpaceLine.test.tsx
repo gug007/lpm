@@ -4,19 +4,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { prefixName } from "../peer/markers";
 
-const h = vi.hoisted(() => ({ DuplicateSpace: vi.fn(), scan: vi.fn() }));
+const h = vi.hoisted(() => ({ DuplicateSpace: vi.fn(), show: vi.fn() }));
 vi.mock("../../bridge/commands", async (original) => ({
   ...(await original<typeof import("../../bridge/commands")>()),
   DuplicateSpace: h.DuplicateSpace,
 }));
-vi.mock("../store/disk", () => ({ useDisk: { getState: () => ({ machine: "", scan: h.scan }) } }));
+vi.mock("../store/disk", () => ({ useDisk: { getState: () => ({ show: h.show }) } }));
 vi.mock("./disk/DiskSpaceModal", () => ({
   DiskSpaceModal: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
     open ? <button onClick={onClose}>Close the page</button> : null,
 }));
 
 const { DuplicateSpaceLine } = await import("./DuplicateSpaceLine");
-const GB = 1024 ** 3;
+const GB = 1e9;
 const space = (free: number) => ({ free: free * GB, total: 500 * GB, clones: false, bytes: 2 * GB });
 let container: HTMLElement;
 let root: Root;
@@ -51,7 +51,7 @@ it("reads the free space again once the page closes", async () => {
   h.DuplicateSpace.mockResolvedValue(space(30));
   await render("web");
   await click("Free up space");
-  expect(h.scan).not.toHaveBeenCalled();
+  expect(h.show).toHaveBeenCalledWith("");
   h.DuplicateSpace.mockResolvedValue(space(90));
   await click("Close the page");
   expect(container.textContent).toContain("90 GB free on this Mac");
@@ -62,5 +62,5 @@ it("opens the page for the computer the copies go to", async () => {
   h.DuplicateSpace.mockResolvedValue(space(30));
   await render(prefixName("aaaaaaaa", "web"));
   await click("Free up space");
-  expect(h.scan).toHaveBeenCalledWith("aaaaaaaa");
+  expect(h.show).toHaveBeenCalledWith("aaaaaaaa");
 });

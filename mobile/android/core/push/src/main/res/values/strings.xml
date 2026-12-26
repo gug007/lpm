@@ -13,6 +13,7 @@
     <string name="push_channel_quiet">Quiet hours</string>
     <string name="push_channel_reminders">Limit reminders</string>
     <string name="push_channel_ci">CI results</string>
+    <string name="push_channel_disk">Disk space</string>
     <string name="push_channel_tell_when">Tell Me When It Finishes</string>
     <string name="push_channel_keep_awake">Keep awake</string>
     <string name="push_channel_live">Agents at work</string>

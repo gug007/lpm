@@ -72,6 +72,7 @@ mod conversation;
 mod copy_scripts;
 mod dialog;
 mod dictation;
+mod disk_push;
 mod drafts;
 mod duplicate;
 mod env_secrets;
@@ -127,6 +128,7 @@ mod withdraw;
 
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sandbox_asks, sees_screens};
+pub(crate) use disk_push::{push_disk_cleaned, push_disk_low};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use mail_push::push_mail_stopped;
@@ -374,6 +376,7 @@ struct PushPreferences {
     automation_error: bool,
     weekly_recap: bool,
     ci: bool,
+    disk: bool,
     generate: bool,
     signin: bool,
     share: bool,
@@ -382,7 +385,7 @@ struct PushPreferences {
 
 impl PushPreferences {
     /// A registration's `notify` object: a missing object or any missing field
-    /// keeps agent alerts on and automation, weekly recap and CI alerts off.
+    /// keeps agent alerts on and automation, weekly recap, CI and disk alerts off.
     fn from_notify(notify: Option<&Value>) -> Self {
         let pref = |name: &str, fallback: bool| {
             notify
@@ -399,6 +402,7 @@ impl PushPreferences {
             automation_error: pref("automationError", false),
             weekly_recap: pref("weeklyRecap", false),
             ci: pref("ci", false),
+            disk: pref("disk", false),
             generate: pref("generate", false),
             signin: pref("signin", false),
             share: pref("share", false),
@@ -5883,6 +5887,7 @@ fn apply_push_token(devices: &mut [Device], device_id: &str, reg: &PushRegistrat
             d.push_automation_error = reg.prefs.automation_error;
             d.push_weekly_recap = reg.prefs.weekly_recap;
             d.push_ci = reg.prefs.ci;
+            d.push_disk = reg.prefs.disk;
             d.push_generate = reg.prefs.generate;
             d.push_signin = reg.prefs.signin;
             d.push_share = reg.prefs.share;
@@ -5989,6 +5994,7 @@ struct PushDevice {
     push_automation_error: bool,
     push_weekly_recap: bool,
     push_ci: bool,
+    push_disk: bool,
     push_generate: bool,
     push_signin: bool,
     push_share: bool,
@@ -6067,6 +6073,7 @@ impl PushDevice {
             || self.push_automation_error
             || self.push_weekly_recap
             || self.push_ci
+            || self.push_disk
     }
 }
 
@@ -6173,6 +6180,7 @@ fn make_push_device(d: &Device) -> Option<PushDevice> {
         push_automation_error: d.push_automation_error,
         push_weekly_recap: d.push_weekly_recap,
         push_ci: d.push_ci,
+        push_disk: d.push_disk,
         push_generate: d.push_generate,
         push_signin: d.push_signin,
         push_share: d.push_share,
@@ -8908,6 +8916,7 @@ mod tests {
             automation_error: true,
             weekly_recap: true,
             ci: true,
+            disk: true,
             generate: true,
             signin: true,
             share: true,
@@ -8940,6 +8949,7 @@ mod tests {
             (true, false, true)
         );
         assert!(new.push_weekly_recap);
+        assert!(new.push_disk);
 
         // The stale record survives but loses its push identity, so it stops pushing.
         let old = devices.iter().find(|d| d.id == "old").unwrap();
@@ -8982,6 +8992,8 @@ mod tests {
 
         let mut automation = dev("automation", "ee", b64([6u8; 32]), (false, false, false));
         automation.push_automation_done = true;
+        let mut disk = dev("disk", "ff", b64([7u8; 32]), (false, false, false));
+        disk.push_disk = true;
         let devices = vec![
             // Opted in with a valid key: an alert recipient and a clear recipient.
             dev("opted", "aa", b64([1u8; 32]), (true, false, false)),
@@ -8999,18 +9011,16 @@ mod tests {
                 (true, true, true),
             ),
             automation,
+            disk,
         ];
 
         let connected: HashSet<String> = ["connected".to_string()].into_iter().collect();
 
-        let alert_ids: Vec<String> = alert_recipients(&devices, &connected)
-            .into_iter()
-            .map(|d| d.id)
-            .collect();
-        assert_eq!(
-            alert_ids,
-            vec!["opted".to_string(), "automation".to_string()]
-        );
+        let alerted = alert_recipients(&devices, &connected);
+        let ids: Vec<&str> = alerted.iter().map(|d| d.id.as_str()).collect();
+        assert_eq!(ids, ["opted", "automation", "disk"]);
+        let told_of_the_disk: Vec<bool> = alerted.iter().map(|d| d.push_disk).collect();
+        assert_eq!(told_of_the_disk, [false, false, true]);
     }
 
     #[test]
@@ -9043,6 +9053,7 @@ mod tests {
                 push_automation_error: false,
                 push_weekly_recap: true,
                 push_ci: true,
+                push_disk: true,
                 push_generate: true,
                 push_signin: true,
                 push_share: true,
@@ -9095,6 +9106,7 @@ mod tests {
         assert!(back.devices[0].push_automation_done);
         assert!(back.devices[0].push_weekly_recap);
         assert!(back.devices[0].push_ci);
+        assert!(back.devices[0].push_disk);
         assert!(back.devices[0].push_generate);
         assert!(back.devices[0].push_signin);
         assert!(!back.devices[0].push_automation_error);
@@ -9191,6 +9203,7 @@ mod tests {
             "older phones can't show the recap"
         );
         assert!(!apns.prefs.ci, "older phones can't show CI results");
+        assert!(!apns.prefs.disk, "older phones have no switch for it");
         assert!(!apns.prefs.count, "older phones show no count");
 
         // `apnsToken` stays APNs even if it names another platform.
@@ -9205,12 +9218,13 @@ mod tests {
             &json!({
                 "t": "pushToken", "platform": "fcm", "token": "cZ1:APA91b-x_y",
                 "env": "production", "key": key,
-                "notify": { "waiting": false, "automationDone": true, "weeklyRecap": true, "ci": true, "count": true },
+                "notify": { "waiting": false, "automationDone": true, "weeklyRecap": true, "ci": true, "disk": true, "count": true },
             }),
         )
         .unwrap();
         assert!(fcm.prefs.weekly_recap);
         assert!(fcm.prefs.ci);
+        assert!(fcm.prefs.disk);
         assert!(fcm.prefs.count);
         assert_eq!(fcm.platform, PUSH_PLATFORM_FCM);
         assert_eq!(fcm.token, "cZ1:APA91b-x_y");
@@ -9615,6 +9629,7 @@ mod tests {
             push_automation_error: false,
             push_weekly_recap: false,
             push_ci: false,
+            push_disk: false,
             push_generate: generate,
             push_signin: false,
             push_share: false,
@@ -9643,6 +9658,7 @@ mod tests {
             push_automation_error: false,
             push_weekly_recap: false,
             push_ci: false,
+            push_disk: false,
             push_generate: false,
             push_signin: signin,
             push_share: false,
@@ -9671,6 +9687,7 @@ mod tests {
             push_automation_error: false,
             push_weekly_recap: false,
             push_ci: false,
+            push_disk: false,
             push_generate: false,
             push_signin: false,
             push_share: false,
@@ -9722,6 +9739,7 @@ mod tests {
             push_automation_error: true,
             push_weekly_recap: false,
             push_ci: false,
+            push_disk: false,
             push_generate: false,
             push_signin: false,
             push_share: false,

@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   warning: vi.fn(),
   setView: vi.fn(),
   showLast: vi.fn(),
-  scan: vi.fn(),
+  show: vi.fn(),
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, handler: (payload: unknown) => void) => {
@@ -19,7 +19,7 @@ vi.mock("../../bridge/runtime", () => ({
 }));
 vi.mock("../notifications/toast", () => ({ toast: { success: h.success, warning: h.warning } }));
 vi.mock("../store/app", () => ({ useAppStore: { getState: () => ({ setView: h.setView }) } }));
-vi.mock("../store/disk", () => ({ useDisk: { getState: () => ({ machine: "", showLast: h.showLast, scan: h.scan }) } }));
+vi.mock("../store/disk", () => ({ useDisk: { getState: () => ({ showLast: h.showLast, show: h.show }) } }));
 
 import { useAutoCleanupNotice } from "./useAutoCleanupNotice";
 
@@ -59,8 +59,8 @@ it("says when a disk is getting full, and leads to its page", () => {
   const [here, there] = h.warning.mock.calls;
   expect(here![1]).toMatchObject({ description: "31 GB is free.", event: "diskLow" });
   here![1].action.onClick();
-  expect(h.scan).not.toHaveBeenCalled();
+  expect(h.show).toHaveBeenLastCalledWith("");
   there![1].action.onClick();
-  expect(h.scan).toHaveBeenCalledWith("aaaaaaaa");
+  expect(h.show).toHaveBeenLastCalledWith("aaaaaaaa");
   expect(h.setView).toHaveBeenCalledTimes(2);
 });

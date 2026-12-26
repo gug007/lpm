@@ -9,13 +9,14 @@ import { isPeerName, peerSlugOf } from "../../peer/markers";
 import { openClaudeAccountSettings } from "../../store/claudeAccountPin";
 import { useTerminalTargets } from "../../store/terminalTargets";
 import type { AICLI } from "../../types";
-import { ChevronDownIcon, XIcon } from "../icons";
+import { ChevronDownIcon } from "../icons";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { LimitModelButton } from "./LimitModelButton";
 import { LimitResetActions } from "./LimitResetActions";
 import { LIMIT_BUTTON as BUTTON, LIMIT_PRIMARY as PRIMARY } from "./limitButton";
 import { TabAgentList } from "./TabAgentList";
 import { TabClaudeAccountList } from "./TabClaudeAccountList";
+import { TerminalNoticeBar } from "./TerminalNoticeBar";
 
 interface LimitStopBarProps {
   projectName: string;
@@ -55,92 +56,67 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
   // One model's limit leaves Claude working, so the agents all go in the menu.
   const firstAgent = stop.kind === "model" ? undefined : agents[0];
   const moreAgents = firstAgent ? agents.slice(1) : agents;
-  const tone = stop.kind === "model" ? "var(--accent-amber)" : "var(--accent-red)";
   const machine = isPeerName(terminalId) ? peerSlugOf(projectName) : null;
 
   return (
-    <div
-      role="status"
-      data-testid="limit-stop-bar"
-      className="terminal-surface relative flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t px-3 py-1.5 text-[12px]"
-      style={{
-        borderTopColor: `color-mix(in srgb, ${tone} 40%, var(--border))`,
-        background: `color-mix(in srgb, ${tone} 6%, var(--terminal-bg))`,
-      }}
+    <TerminalNoticeBar
+      testId="limit-stop-bar"
+      tone={stop.kind === "model" ? "var(--accent-amber)" : "var(--accent-red)"}
+      headline={limitStopHeadline(stop)}
+      aside={reset && <span className="whitespace-nowrap">{reset}</span>}
+      detail={limitStopDetail(stop, now)}
+      onDismiss={dismiss}
     >
-      <span className="flex min-w-0 flex-1 basis-64 items-baseline gap-2">
-        <span className="h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full" style={{ background: tone }} />
-        <span className="min-w-0">
-          <span className="font-semibold text-[var(--text-primary)]">{limitStopHeadline(stop)}</span>
-          {reset && (
-            <span className="text-[var(--text-secondary)]">
-              {" · "}
-              <span className="whitespace-nowrap">{reset}</span>
-            </span>
-          )}
-          <span className="block text-[var(--text-muted)]">{limitStopDetail(stop, now)}</span>
-        </span>
-      </span>
-      <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-        {stop.kind === "model" && <LimitModelButton projectName={projectName} terminalId={terminalId} model={stop.model} />}
-        {atReset && (
-          <LimitResetActions projectName={projectName} target={atReset} stop={stop} continues={continues} now={now} />
-        )}
-        {offer && onContinue && (
-          <>
-            <button
-              type="button"
-              onClick={() => onContinue(offer.account, offer.label)}
-              className={PRIMARY}
-            >
-              Continue on {offer.label}
-            </button>
-            <button
-              type="button"
-              aria-expanded={!!menuAnchor}
-              onClick={(e) => setMenuAnchor(menuAnchor ? null : e.currentTarget)}
-              className={BUTTON}
-            >
-              Other account
-              <ChevronDownIcon />
-            </button>
-          </>
-        )}
-        {firstAgent && onContinueIn && (
+      {stop.kind === "model" && <LimitModelButton projectName={projectName} terminalId={terminalId} model={stop.model} />}
+      {atReset && (
+        <LimitResetActions projectName={projectName} target={atReset} stop={stop} continues={continues} now={now} />
+      )}
+      {offer && onContinue && (
+        <>
           <button
             type="button"
-            title="Saves this conversation to memory, then opens the agent with it"
-            onClick={() => onContinueIn(firstAgent)}
-            className={atReset ? BUTTON : PRIMARY}
+            onClick={() => onContinue(offer.account, offer.label)}
+            className={PRIMARY}
           >
-            Continue in {agentName(firstAgent)}
+            Continue on {offer.label}
           </button>
-        )}
-        {moreAgents.length > 0 && (
           <button
             type="button"
-            aria-expanded={!!agentAnchor}
-            onClick={(e) => setAgentAnchor(agentAnchor ? null : e.currentTarget)}
+            aria-expanded={!!menuAnchor}
+            onClick={(e) => setMenuAnchor(menuAnchor ? null : e.currentTarget)}
             className={BUTTON}
           >
-            Other agent
+            Other account
             <ChevronDownIcon />
           </button>
-        )}
-        {stop.kind === "hold" && (
-          <button type="button" onClick={() => openClaudeAccountSettings(machine)} className={BUTTON}>
-            Open settings
-          </button>
-        )}
+        </>
+      )}
+      {firstAgent && onContinueIn && (
         <button
           type="button"
-          aria-label="Dismiss"
-          onClick={dismiss}
-          className="flex shrink-0 items-center rounded-md px-1 py-0.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          title="Saves this conversation to memory, then opens the agent with it"
+          onClick={() => onContinueIn(firstAgent)}
+          className={atReset ? BUTTON : PRIMARY}
         >
-          <XIcon />
+          Continue in {agentName(firstAgent)}
         </button>
-      </span>
+      )}
+      {moreAgents.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={!!agentAnchor}
+          onClick={(e) => setAgentAnchor(agentAnchor ? null : e.currentTarget)}
+          className={BUTTON}
+        >
+          Other agent
+          <ChevronDownIcon />
+        </button>
+      )}
+      {stop.kind === "hold" && (
+        <button type="button" onClick={() => openClaudeAccountSettings(machine)} className={BUTTON}>
+          Open settings
+        </button>
+      )}
       {menuAnchor && onContinue && (
         <ContextMenuShell
           anchor={menuAnchor}
@@ -167,6 +143,6 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
           />
         </ContextMenuShell>
       )}
-    </div>
+    </TerminalNoticeBar>
   );
 }

@@ -101,6 +101,12 @@ class PushNotifier @Inject constructor(
                     .setName(context.getString(R.string.push_channel_ci))
                     .build() +
                 NotificationChannelCompat.Builder(
+                    DISK_CHANNEL,
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                    .setName(context.getString(R.string.push_channel_disk))
+                    .build() +
+                NotificationChannelCompat.Builder(
                     TELL_WHEN_CHANNEL,
                     NotificationManager.IMPORTANCE_DEFAULT
                 )

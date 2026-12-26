@@ -46,6 +46,8 @@ pub(crate) struct Code {
     sub: String,
     /// What to copy back, from `root`.
     pub(crate) bring: Vec<String>,
+    /// Where its remote is.
+    origin: Option<String>,
 }
 
 /// Why a command can't start in `sub`.
@@ -131,12 +133,18 @@ impl Code {
             .iter()
             .map(|raw| bring_path(&sub, raw))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Code { root, sub, bring })
+        let origin = origin_of(Path::new(&root));
+        Ok(Code {
+            root,
+            sub,
+            bring,
+            origin,
+        })
     }
 
     /// Where the command starts, as the person allowing it reads it.
     pub(crate) fn place(&self) -> String {
-        let (_, name) = identity(&self.root, origin_of(Path::new(&self.root)).as_deref());
+        let (_, name) = self.identity();
         if self.sub.is_empty() {
             name
         } else {
@@ -154,22 +162,28 @@ impl Code {
         })
     }
 
-    /// Put `sent` in this computer's own folder for it, with the turn to do so.
-    pub(crate) fn land_here(&self, sent: &Sent) -> Result<PathBuf, String> {
+    /// What another computer tells this repository by, and its folder's name there.
+    pub(crate) fn identity(&self) -> (String, String) {
+        identity(&self.root, self.origin.as_deref())
+    }
+
+    /// This computer's own folder for its runs.
+    pub(crate) fn folder_here(&self) -> Result<PathBuf, String> {
+        let (repo, name) = self.identity();
+        Ok(runfolder::locate(&runfolder::base()?, HERE, &repo, &name))
+    }
+
+    /// Put `sent` in `folder`, this computer's own for it, with the turn to do so.
+    pub(crate) fn land_here(&self, sent: &Sent, folder: &Path) -> Result<(), String> {
         let root = &self.root;
-        let origin = origin_of(Path::new(root));
-        let (repo, name) = identity(root, origin.as_deref());
-        let base = runfolder::base()?;
-        runfolder::reap(&base);
-        let folder = runfolder::locate(&base, HERE, &repo, &name);
+        runfolder::reap(&runfolder::base()?);
         let like = || Some(PathBuf::from(root));
-        runfolder::prepare(&folder, origin.as_deref(), like)?;
+        runfolder::prepare(folder, self.origin.as_deref(), like)?;
         let there = folder.to_string_lossy();
         let haves = packing::filter_haves(root, Some(&json!(runfolder::haves(&there))));
         let pack = TempPath::try_from_path(packing::pack(root, sent.target(), &haves)?)
             .map_err(|e| e.to_string())?;
-        runfolder::land(&there, Some(&pack), sent)?;
-        Ok(folder)
+        runfolder::land(&there, Some(&pack), sent)
     }
 
     /// Where in `folder`, which holds this code, the command starts.
@@ -212,13 +226,12 @@ impl Code {
     ) -> Result<SentCode<'a>, String> {
         writeln!(w, "PROGRESS sending 0 0").map_err(|_| STOPPED)?;
         let root = &self.root;
-        let origin = origin_of(Path::new(root));
-        let (repo, name) = identity(root, origin.as_deref());
+        let (repo, name) = self.identity();
         let open = json!({
             "t": "agentWorkOpen",
             "repo": repo,
             "name": name,
-            "origin": origin.as_deref().map(without_login),
+            "origin": self.origin.as_deref().map(without_login),
         });
         let opened = hub.peer_request(slug, OPEN_TIMEOUT, open)?;
         let code = SentCode {

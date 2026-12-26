@@ -98,6 +98,7 @@ import {
   TerminalClaimControl,
 } from "../../bridge/commands";
 import { useEndedTerminals } from "../store/endedTerminals";
+import { hearStorageFull, useTerminalStorageFull } from "../store/terminalStorageFull";
 import { provideDeliverToPane, terminalTarget } from "../store/terminalTargets";
 import "@xterm/xterm/css/xterm.css";
 import { MACHINE } from "../machineWords";
@@ -385,6 +386,7 @@ function ensureThemeObserver() {
 
 export function disposeInteractivePaneSession(terminalId: string) {
   discardCarriedOutput(terminalId);
+  useTerminalStorageFull.getState().forget(terminalId);
   const s = interactiveSessions.get(terminalId);
   if (!s) return;
   disposeSession(s);
@@ -1106,9 +1108,11 @@ function createInteractiveSession(
 
   const placeNotice = relaunchNoticePlacer(relaunchNotice);
   let heardOutput = false;
+  const hearStorage = hearStorageFull(terminalId);
   const writeOutput = (data: string, replayed = isFullReplay(data)) => {
     heardOutput = true;
     session.lastOutputAt = performance.now();
+    hearStorage(data);
     const placed = placeNotice(data, session.fitted);
     if (!placed) {
       writeData(data, replayed);

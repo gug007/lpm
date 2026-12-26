@@ -1,18 +1,19 @@
 import { count } from "./count";
 import { freeableBytes, type CopySpaceInfo } from "./diskSpace";
 import { agentBusy } from "./sidebarAgents";
-import { formatBytes } from "./syncApi";
+import { formatDisk } from "./formatDisk";
 import type { ProjectInfo } from "./types";
 
 export type CopySpaces = ReadonlyMap<string, CopySpaceInfo | null>;
 
-export type CopyUse = "running" | "agent" | "inUse";
+export type CopyUse = "running" | "agent" | "inUse" | "kept";
 
 /** Why a copy is left alone, if it is. */
 export function copyInUse(copy: ProjectInfo, space?: CopySpaceInfo | null): CopyUse | null {
   if (copy.running || space?.running) return "running";
   if (agentBusy(copy)) return "agent";
-  return space?.inUse ? "inUse" : null;
+  if (space?.inUse) return "inUse";
+  return space?.kept ? "kept" : null;
 }
 
 export interface CopySpaceChoice {
@@ -42,7 +43,7 @@ export function copySpaceChoice(
     measuring > 0
       ? `Measuring ${count(measuring, "copy", "copies")}…`
       : chosen.length > 0
-        ? `Free ${formatBytes(bytes)} in ${count(chosen.length, "copy", "copies")}`
+        ? `Free ${formatDisk(bytes)} in ${count(chosen.length, "copy", "copies")}`
         : freeable.length > 0
           ? "Tick copies to free"
           : "Nothing to free";

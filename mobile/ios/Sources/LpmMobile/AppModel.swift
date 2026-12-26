@@ -274,6 +274,9 @@ final class AppModel {
     var notifyCi: Bool = AppModel.loadBoolPref(AppModel.notifyCiKey) {
         didSet { persistNotifyPrefs(); syncPushRegistration() }
     }
+    var notifyDisk: Bool = AppModel.loadBoolPref(AppModel.notifyDiskKey) {
+        didSet { persistNotifyPrefs(); syncPushRegistration() }
+    }
     var notifyCount: Bool = AppModel.loadBoolPref(AppModel.notifyCountKey) {
         didSet { persistNotifyPrefs(); syncPushRegistration() }
     }
@@ -1739,6 +1742,7 @@ final class AppModel {
                              notifyAutomationError: payload.automationError,
                              notifyWeeklyRecap: payload.weeklyRecap,
                              notifyCi: payload.ci,
+                             notifyDisk: payload.disk,
                              notifyCount: payload.count,
                              notifyProjects: payload.projects)
     }
@@ -1760,6 +1764,7 @@ final class AppModel {
             automationError: notifyEnabled && notifyAutomationError,
             weeklyRecap: notifyEnabled && notifyWeeklyRecap,
             ci: notifyEnabled && notifyCi,
+            disk: notifyEnabled && notifyDisk,
             count: countsOnIcon,
             projects: notifyEnabled ? notifyProjectLevels : [:],
             live: liveActivitiesEnabled,
@@ -1818,6 +1823,7 @@ final class AppModel {
     static let notifyAutomationErrorKey = "lpm.notify.automation.error"
     static let notifyWeeklyRecapKey = "lpm.notify.weeklyRecap"
     static let notifyCiKey = "lpm.notify.ci"
+    static let notifyDiskKey = "lpm.notify.disk"
     static let notifyCountKey = "lpm.notify.count"
     static let notifyProjectsKey = "lpm.notify.projects"
     static let liveActivitiesKey = "lpm.notify.liveActivity"
@@ -1841,6 +1847,7 @@ final class AppModel {
         d.set(notifyAutomationError, forKey: Self.notifyAutomationErrorKey)
         d.set(notifyWeeklyRecap, forKey: Self.notifyWeeklyRecapKey)
         d.set(notifyCi, forKey: Self.notifyCiKey)
+        d.set(notifyDisk, forKey: Self.notifyDiskKey)
         d.set(notifyCount, forKey: Self.notifyCountKey)
     }
 

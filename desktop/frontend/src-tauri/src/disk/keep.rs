@@ -1,12 +1,14 @@
 //! What the owner said never to clean, on the computer it's on: a project,
 //! wherever it moves or whatever it's called later, or a download cache. Asked
 //! when lpm looks and again right before it deletes.
-use crate::{config, fsatomic, project_size};
+use super::saved::Saved;
+use crate::project_size;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
-static SAVING: Mutex<()> = Mutex::new(());
+/// One that can't be read is an error rather than an empty list: with that lpm
+/// would clean what the owner said to keep.
+static KEPT: Saved<Vec<Kept>> = Saved::new("disk-keep.json", "what lpm should never clean");
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 struct Kept {
@@ -16,32 +18,17 @@ struct Kept {
     root: Option<PathBuf>,
 }
 
-fn file() -> PathBuf {
-    config::lpm_dir().join("disk-keep.json")
-}
-
-/// An error rather than an empty list: with one lpm would clean what the owner
-/// said to keep.
-fn load(file: &Path) -> Result<Vec<Kept>, String> {
-    match std::fs::read(file) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|e| format!("what lpm should never clean couldn't be read: {e}")),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(format!("what lpm should never clean couldn't be read: {e}")),
-    }
-}
-
 fn is_same(kept: &Kept, id: &str, root: Option<&Path>) -> bool {
     kept.id == id || (root.is_some() && kept.root.as_deref() == root)
 }
 
 /// Whether `id` is kept, or the project in the folder `root`.
 pub(crate) fn has(id: &str, root: Option<&Path>) -> Result<bool, String> {
-    Ok(load(&file())?.iter().any(|kept| is_same(kept, id, root)))
+    Ok(KEPT.load()?.iter().any(|kept| is_same(kept, id, root)))
 }
 
 /// The same for the page's list, where one that can't be read stays, too.
-pub(super) fn is_kept(id: &str, root: Option<&Path>) -> bool {
+pub(crate) fn is_kept(id: &str, root: Option<&Path>) -> bool {
     has(id, root).unwrap_or(true)
 }
 
@@ -70,10 +57,7 @@ pub fn disk_keep(place: String, keep: bool) -> Result<(), String> {
         Some(("cache", _)) => None,
         _ => return Err(format!("lpm doesn't know the place {place:?}")),
     };
-    let _saving = SAVING.lock().unwrap();
-    let all = changed(load(&file())?, place, root, keep);
-    let bytes = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
-    fsatomic::write(&file(), &bytes, fsatomic::Mode::Preserve(0o644)).map_err(|e| e.to_string())
+    KEPT.change(|all| Ok(changed(all?, place, root, keep)))
 }
 
 #[cfg(test)]
@@ -110,14 +94,5 @@ mod tests {
         let all = changed(Vec::new(), "cache/npm".into(), None, true);
         assert!(all.iter().any(|k| is_same(k, "cache/npm", None)));
         assert!(!all.iter().any(|k| is_same(k, "cache/go", None)));
-    }
-
-    #[test]
-    fn a_list_that_cannot_be_read_is_an_error() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("disk-keep.json");
-        assert_eq!(load(&file), Ok(Vec::new()));
-        std::fs::write(&file, "{").unwrap();
-        assert!(load(&file).is_err());
     }
 }

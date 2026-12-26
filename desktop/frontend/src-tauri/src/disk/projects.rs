@@ -1,9 +1,9 @@
 //! What a project's builds and installs left in its folder. A copy or a worktree
 //! is a project like any other.
 use super::{
-    keep, last_size, unix, unused_for, Cleaned, Group, Item, Look, Part, Place, DAY, SIZES,
+    keep, last_size, unix, unused_for, waiting, Cleaned, Group, Item, Look, Part, Place, DAY, SIZES,
 };
-use crate::rebuildable::{self, Kind};
+use crate::rebuildable::{self, Kind, Search};
 use crate::rt::AppHandle;
 use crate::{config, copy_reinstall, foldersize, inuse, project_size, releases};
 use std::cell::Cell;
@@ -51,11 +51,7 @@ fn find(name: &str) -> Result<Option<(Project, Vec<PathBuf>)>, String> {
     let Some(project) = project(name) else {
         return Ok(None);
     };
-    let inside = crate::deletable::projects_in(&project.root)?
-        .into_iter()
-        .map(|(_, root)| root)
-        .filter(|root| *root != project.root)
-        .collect();
+    let inside = crate::deletable::folders_inside(&project.root)?;
     Ok(Some((project, inside)))
 }
 
@@ -76,6 +72,10 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
     for folder in &found.folders {
         SIZES.keep(project.root.join(&folder.path), folder.bytes);
     }
+    Ok(Look::of(items(&project, found)))
+}
+
+fn items(project: &Project, found: Search) -> [Item; 2] {
     let item = |kind: Kind| {
         let (group, id) = match kind {
             Kind::Build => (Group::Build, "build"),
@@ -98,16 +98,23 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
             ..Item::new(id, group, project.label.clone(), bytes)
         }
     };
-    Ok(Look::of([item(Kind::Build), item(Kind::Packages)]))
+    [item(Kind::Build), item(Kind::Packages)]
 }
 
-/// What could go in the project `name` once nothing uses it.
+/// Whether something uses the project `name`. Not one that isn't here any more.
+pub(super) fn is_used(app: &AppHandle, name: &str) -> bool {
+    project(name).is_some_and(|project| inuse::look(app, &project.root).is_some())
+}
+
+/// What would go from the project `name` once nothing uses it.
 pub(super) fn size(name: &str) -> Result<u64, String> {
     let Some((project, inside)) = find(name)? else {
         return Ok(0);
     };
     let found = rebuildable::find(&project.root, &inside);
-    Ok(found.folders.iter().map(|folder| folder.bytes).sum())
+    let items = items(&project, found);
+    let going = items.iter().filter(|item| waiting::goes(item));
+    Ok(going.map(|item| item.bytes).sum())
 }
 
 /// Packages are for the owner to pick: until they are installed again, the
@@ -166,7 +173,7 @@ fn remove(
 }
 
 #[cfg(unix)]
-fn on_one_disk(a: &Path, b: &Path) -> bool {
+pub(super) fn on_one_disk(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     match (std::fs::metadata(a), std::fs::metadata(b)) {
         (Ok(a), Ok(b)) => a.dev() == b.dev(),
@@ -175,7 +182,7 @@ fn on_one_disk(a: &Path, b: &Path) -> bool {
 }
 
 #[cfg(windows)]
-fn on_one_disk(a: &Path, b: &Path) -> bool {
+pub(super) fn on_one_disk(a: &Path, b: &Path) -> bool {
     use std::path::{Component, Prefix};
     let drive = |path: &Path| match path.components().next()? {
         Component::Prefix(p) => match p.kind() {

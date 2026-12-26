@@ -1,9 +1,10 @@
 //! Android emulators nobody has started for over a month. Deleting one takes its
 //! apps and sign-ins with it, so the page never picks one by itself. Android
 //! doesn't say when one last ran; the files it writes at every start do.
-use super::tools::command_lines;
-use super::{is_real_dir, last_size, unix, unused_for, Group, Item, Look, Place, DAY, SIZES};
-use crate::{foldersize, osproc};
+use super::tools::running_programs;
+use super::{is_real_dir, last_size, unix, unused_for, whole_size, Group, Item, Look, Place, DAY, SIZES};
+use crate::osproc;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -29,12 +30,17 @@ struct Emulator {
     folder: PathBuf,
 }
 
+/// The folder the shell names as `name`.
+pub(super) fn set(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
+
 /// Where Android Studio and its tools keep them.
 fn home() -> Option<PathBuf> {
-    let set = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
     set("ANDROID_AVD_HOME")
-        .map(PathBuf::from)
-        .or_else(|| set("ANDROID_USER_HOME").map(|dir| PathBuf::from(dir).join("avd")))
+        .or_else(|| set("ANDROID_USER_HOME").map(|dir| dir.join("avd")))
         .or_else(|| dirs::home_dir().map(|home| home.join(".android/avd")))
 }
 
@@ -71,13 +77,56 @@ fn is_same(a: &str, b: &Path) -> bool {
 }
 
 /// What `key=` or `key = ` is in one of Android's files.
-fn value(file: &Path, key: &str) -> Option<String> {
+pub(super) fn value(file: &Path, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(file).ok()?;
     text.lines()
         .filter_map(|line| line.split_once('='))
         .find(|(name, _)| name.trim() == key)
         .map(|(_, value)| value.trim().to_string())
         .filter(|value| !value.is_empty())
+}
+
+/// The system images the emulators here run, relative to Android's tools:
+/// "system-images/android-37/google_apis/arm64-v8a". Also the ones of emulators
+/// kept elsewhere, and of those Gradle makes for its tests. An error when one
+/// doesn't say.
+pub(super) fn images() -> Result<HashSet<String>, String> {
+    let Some(home) = home() else {
+        return Ok(HashSet::new());
+    };
+    let mut images = images_in(&home)?;
+    images.extend(images_in(&home.join("gradle-managed"))?);
+    Ok(images)
+}
+
+fn images_in(home: &Path) -> Result<HashSet<String>, String> {
+    let mut images = HashSet::new();
+    for entry in std::fs::read_dir(home).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let folder = match path.extension().and_then(|end| end.to_str()) {
+            Some("avd") => path,
+            Some("ini") => match value(&path, "path") {
+                Some(folder) => PathBuf::from(folder),
+                None => continue,
+            },
+            _ => continue,
+        };
+        // What's left of a deleted emulator has no settings, and can't start.
+        let config = folder.join("config.ini");
+        if std::fs::metadata(&config).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            continue;
+        }
+        let image = value(&config, "image.sysdir.1").ok_or_else(|| {
+            format!(
+                "{} doesn't say which system image it uses",
+                folder.display()
+            )
+        })?;
+        let image = image.replace('\\', "/");
+        let at = image.find("system-images/").unwrap_or(0);
+        images.insert(image[at..].trim_end_matches('/').to_string());
+    }
+    Ok(images)
 }
 
 impl Emulator {
@@ -114,23 +163,11 @@ impl Emulator {
     fn may_go(&self, lines: &[String]) -> bool {
         unused_for(self.started(), UNUSED) && !self.is_running(lines)
     }
-
-    fn size(&self) -> u64 {
-        foldersize::measure(&self.folder, &[]).bytes
-    }
-}
-
-fn running_programs() -> Result<Vec<String>, String> {
-    let lines = command_lines()?;
-    match lines.is_empty() {
-        true => Err("the list of running programs couldn't be read".into()),
-        false => Ok(lines),
-    }
 }
 
 pub(super) fn places() -> Vec<Place> {
     let any = home().is_some_and(|home| !all_in(&home).is_empty());
-    any.then(|| Place::new(PLACE, "Android emulators"))
+    any.then(|| Place::for_good(PLACE, "Android emulators"))
         .into_iter()
         .collect()
 }
@@ -139,7 +176,7 @@ pub(super) fn look() -> Result<Look, String> {
     let all = home().map(|home| all_in(&home)).unwrap_or_default();
     let lines = running_programs()?;
     let item = |emulator: Emulator| {
-        let bytes = emulator.size();
+        let bytes = whole_size(&emulator.folder);
         SIZES.keep(emulator.folder.clone(), bytes);
         Item {
             used_at: emulator.started().and_then(unix),
@@ -160,7 +197,7 @@ pub(super) fn clean(id: &str) -> Result<u64, String> {
     let Some(emulator) = all.into_iter().find(|e| e.id == id) else {
         return Ok(0);
     };
-    let bytes = last_size(&emulator.folder, || emulator.size());
+    let bytes = last_size(&emulator.folder, || whole_size(&emulator.folder));
     if !emulator.may_go(&running_programs()?) {
         return Err("It was started since, so it stays.".into());
     }
@@ -231,5 +268,35 @@ mod tests {
         std::fs::write(&moved.ini, format!("path={}\n", elsewhere.path().display())).unwrap();
         std::fs::write(home.path().join("Gone.ini"), "path=/nowhere\n").unwrap();
         assert!(all_in(home.path()).is_empty());
+    }
+
+    #[test]
+    fn says_which_images_are_in_use_wherever_the_emulator_is() {
+        let home = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let image = "system-images/android-37/google_apis/arm64-v8a";
+        let config = |folder: &Path, image: &str| {
+            std::fs::create_dir_all(folder).unwrap();
+            let said = format!("abi.type=arm64-v8a\nimage.sysdir.1 = {image}\n");
+            std::fs::write(folder.join("config.ini"), said).unwrap();
+        };
+        config(&home.path().join("Pixel_11.avd"), &format!("{image}/"));
+        config(
+            elsewhere.path(),
+            r"system-images\android-36\default\x86_64\",
+        );
+        let ini = format!("path={}\n", elsewhere.path().display());
+        std::fs::write(home.path().join("Moved.ini"), ini).unwrap();
+        std::fs::write(home.path().join("Gone.ini"), "path=/nowhere\n").unwrap();
+        let images = images_in(home.path()).unwrap();
+        assert_eq!(images.len(), 2);
+        assert!(images.contains(image));
+        assert!(images.contains("system-images/android-36/default/x86_64"));
+
+        let odd = home.path().join("Odd.avd");
+        std::fs::create_dir_all(&odd).unwrap();
+        assert_eq!(images_in(home.path()).unwrap().len(), 2);
+        std::fs::write(odd.join("config.ini"), "hw.ramSize=2048\n").unwrap();
+        assert!(images_in(home.path()).is_err());
     }
 }

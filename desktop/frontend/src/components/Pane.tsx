@@ -12,6 +12,7 @@ import { applyFilterQuery, ensureFilterMirror, FilterMirror, type FilterSpec } f
 import { bufferToPlainText } from "./terminal/consoleActions";
 import { EMPTY_TALLY, tallyLines, type SeverityTally } from "./terminal/logSeverity";
 import { useServiceLogs } from "../store/serviceLogs";
+import { hearStorageFull, useTerminalStorageFull } from "../store/terminalStorageFull";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { useTerminalFont } from "../hooks/useTerminalFont";
@@ -55,6 +56,7 @@ interface PaneSession {
   // Errors and warnings written since the session started or was cleared.
   tally: SeverityTally;
   onTally?: (tally: SeverityTally) => void;
+  hearStorage?: (output: string) => void;
 }
 
 const paneSessions = new Map<string, PaneSession>();
@@ -160,6 +162,7 @@ function clearPaneSession(session: PaneSession): void {
 function recountPaneSession(session: PaneSession, lines: string[], from: SeverityTally = EMPTY_TALLY): void {
   session.tally = tallyLines(lines, from);
   session.onTally?.(session.tally);
+  session.hearStorage?.(lines.join("\n"));
 }
 
 /** Everything a service's pane holds, as plain text, or "" for no such pane. */
@@ -181,6 +184,7 @@ export function disposePaneSession(key: string): void {
   session.host.remove();
   paneSessions.delete(key);
   useServiceLogs.getState().forget(key);
+  useTerminalStorageFull.getState().forget(key);
 }
 
 export interface PaneHandle {
@@ -347,6 +351,7 @@ export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, l
         ? ({ errors, warnings }) => useServiceLogs.getState().setCounts(sessionKey, { errors, warnings })
         : undefined;
       session.onTally?.(session.tally);
+      session.hearStorage ??= sessionKey ? hearStorageFull(sessionKey) : undefined;
 
       fitPaneSession(session);
 

@@ -59,6 +59,10 @@ pub(crate) struct Device {
     // from before CI alerts, which couldn't show them.
     #[serde(default)]
     pub(crate) push_ci: bool,
+    // What automatic cleanup freed, and the disk getting full (remote/disk_push.rs);
+    // off for a phone from before those, which has no switch for them.
+    #[serde(default)]
+    pub(crate) push_disk: bool,
     // The phone can show an agent's `lpm generate` request (generate/approval.rs);
     // off for a phone from before it could.
     #[serde(default)]
@@ -137,6 +141,7 @@ impl Default for Device {
             push_automation_error: false,
             push_weekly_recap: false,
             push_ci: false,
+            push_disk: false,
             push_generate: false,
             push_signin: false,
             push_share: false,

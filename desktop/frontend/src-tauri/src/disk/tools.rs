@@ -111,10 +111,7 @@ impl Tool {
     /// What uses `cache` right now, and what to do about it when that's sure:
     /// this tool at work, or any program that names it.
     pub(super) fn used_by(self, cache: &Path) -> Result<Option<String>, String> {
-        let lines = command_lines()?;
-        if lines.is_empty() {
-            return Err("the list of running programs couldn't be read".into());
-        }
+        let lines = running_programs()?;
         Ok(self.why_busy(&lines, &cache.to_string_lossy()))
     }
 
@@ -146,7 +143,7 @@ impl Tool {
 }
 
 /// The words of a command line; one in double quotes may hold spaces.
-fn words(line: &str) -> Vec<&str> {
+pub(super) fn words(line: &str) -> Vec<&str> {
     let mut words = Vec::new();
     let mut rest = line.trim_start();
     while !rest.is_empty() {
@@ -169,8 +166,17 @@ fn name(word: &str) -> &str {
         .unwrap_or(base)
 }
 
+/// What every program was started with; an error when that can't be told.
+pub(super) fn running_programs() -> Result<Vec<String>, String> {
+    let lines = command_lines()?;
+    match lines.is_empty() {
+        true => Err("the list of running programs couldn't be read".into()),
+        false => Ok(lines),
+    }
+}
+
 #[cfg(target_os = "linux")]
-pub(super) fn command_lines() -> Result<Vec<String>, String> {
+fn command_lines() -> Result<Vec<String>, String> {
     let all = std::fs::read_dir("/proc").map_err(|e| e.to_string())?;
     Ok(all
         .flatten()
@@ -186,7 +192,7 @@ pub(super) fn command_lines() -> Result<Vec<String>, String> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub(super) fn command_lines() -> Result<Vec<String>, String> {
+fn command_lines() -> Result<Vec<String>, String> {
     let (program, args): (_, &[&str]) = if cfg!(windows) {
         (
             "powershell.exe",

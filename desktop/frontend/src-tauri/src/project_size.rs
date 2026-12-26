@@ -163,7 +163,7 @@ fn candidate(name: &str) -> bool {
 
 /// What a folder outside every git repository counts as.
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum NoGit {
+enum NoGit {
     Tracked,
     Untracked,
 }
@@ -171,7 +171,7 @@ pub(crate) enum NoGit {
 /// The paths among `dirs` that git tracks something inside. A repository says
 /// nothing about one nested in it, so each folder is asked of its own. A
 /// repository that can't answer counts as tracking them all.
-pub(crate) fn tracked(root: &Path, dirs: &[PathBuf], no_git: NoGit) -> Vec<PathBuf> {
+fn tracked(root: &Path, dirs: &[PathBuf], no_git: NoGit) -> Vec<PathBuf> {
     listed(root, dirs, no_git, &[])
 }
 
@@ -328,18 +328,23 @@ pub fn free_project_space(app: AppHandle, name: String) -> Result<u64, String> {
 /// Remove each of `folders` while nothing uses the project, answering with the
 /// bytes freed. It stops at the first sign of use. An error says when some of
 /// them went all the same.
-pub(crate) fn free_each(
+fn free_each(
     folders: Vec<(PathBuf, u64)>,
     still_idle: &dyn Fn() -> Result<(), String>,
     remove: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<u64, String> {
-    match remove_each(folders, still_idle, remove) {
-        (freed, Some(e)) if freed > 0 => Err(format!(
+    let (freed, problem) = remove_each(folders, still_idle, remove);
+    outcome(freed, problem)
+}
+
+pub(crate) fn outcome(freed: u64, problem: Option<String>) -> Result<u64, String> {
+    match problem {
+        Some(why) if freed > 0 => Err(format!(
             "{}. Some of its space was freed.",
-            e.trim_end_matches('.')
+            why.trim_end_matches('.')
         )),
-        (_, Some(e)) => Err(e),
-        (freed, None) => Ok(freed),
+        Some(why) => Err(why),
+        None => Ok(freed),
     }
 }
 

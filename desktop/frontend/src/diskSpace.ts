@@ -1,5 +1,5 @@
 import { folderBytes, sumByKind, type RebuildableFolder } from "./projectArchive";
-import { formatBytes } from "./syncApi";
+import { formatDisk } from "./formatDisk";
 
 export interface DiskSpace {
   free: number;
@@ -21,6 +21,8 @@ export interface CopySpaceInfo {
   running: boolean;
   // What is using the copy, in words. An older paired computer doesn't say.
   inUse?: string | null;
+  // Someone said never to clean it.
+  kept?: boolean;
 }
 
 // Below this share of the disk free, the space is called low.
@@ -49,6 +51,6 @@ export function parseDiskSpace(value: unknown): DiskSpace | null {
 
 /** "41 GB free of 250 GB", or the warning when it's low. */
 export function diskSummary(disk: DiskSpace): string {
-  const free = `${formatBytes(disk.free)} free of ${formatBytes(disk.total)}`;
+  const free = `${formatDisk(disk.free)} free of ${formatDisk(disk.total)}`;
   return isLow(disk) ? `Low on space: ${free}` : free;
 }

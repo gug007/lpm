@@ -53,6 +53,7 @@ import { ServiceExitBar } from "./terminal/ServiceExitBar";
 import { ServiceCommand } from "./terminal/ServiceCommand";
 import { LimitStopBar } from "./terminal/LimitStopBar";
 import { TerminalEndedBar } from "./terminal/TerminalEndedBar";
+import { TerminalStorageFull } from "./terminal/TerminalStorageFull";
 import { useEndedTerminals } from "../store/endedTerminals";
 import { IconBtn } from "./terminal/IconBtn";
 import {
@@ -1010,6 +1011,7 @@ function PaneViewImpl(props: PaneViewProps) {
                     : undefined
                 }
               />
+              {!sshRoot && <TerminalStorageFull id={svc.sessionKey} visible={visible && isVisible} />}
               {svc.exited && (
                 <ServiceExitBar
                   projectName={projectName}
@@ -1212,6 +1214,7 @@ function PaneViewImpl(props: PaneViewProps) {
           }
         />
       )}
+      {composerTab && !sshRoot && <TerminalStorageFull key={composerTab.id} id={composerTab.id} visible={visible} />}
       {composerTab && composerEnded !== undefined ? (
         <TerminalEndedBar
           targetLabel={terminalDisplayLabel(composerTab)}

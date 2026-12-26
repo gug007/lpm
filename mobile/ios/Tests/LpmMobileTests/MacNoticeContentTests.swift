@@ -28,6 +28,34 @@ final class MacNoticeContentTests: XCTestCase {
         XCTAssertEqual(target.project, "")
     }
 
+    func testADiskGettingFullShowsAsGivenAndOpensItsMac() throws {
+        let content = try XCTUnwrap(filled([
+            "serverId": "srv-2", "target": "keepAwake",
+            "title": "Studio is low on disk space",
+            "body": "21 GB is free. Open Disk space there to clean up about 45 GB that comes back by itself.",
+            "ts": 7, "key": "disk",
+        ]))
+        XCTAssertEqual(content.title, "Studio is low on disk space")
+        XCTAssertEqual(content.body,
+                       "21 GB is free. Open Disk space there to clean up about 45 GB that comes back by itself.")
+        let target = try XCTUnwrap(NotificationOpenTarget(userInfo: content.userInfo))
+        XCTAssertEqual(target.kind, .keepAwake)
+        XCTAssertEqual(target.serverId, "srv-2")
+    }
+
+    func testTheRegistrationSaysWhetherDiskNoticesAreWanted() throws {
+        func notify(_ disk: Bool) throws -> [String: Any] {
+            let frame = Wire.apnsToken(token: "t", env: "sandbox", key: "k", notifyWaiting: true, notifyDone: true,
+                                       notifyError: true, notifyAutomationStarted: false,
+                                       notifyAutomationDone: true, notifyAutomationError: true,
+                                       notifyWeeklyRecap: true, notifyCi: true, notifyDisk: disk, notifyCount: true)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(frame.utf8)) as? [String: Any])
+            return try XCTUnwrap(object["notify"] as? [String: Any])
+        }
+        XCTAssertEqual(try notify(true)["disk"] as? Bool, true)
+        XCTAssertEqual(try notify(false)["disk"] as? Bool, false)
+    }
+
     func testANoticeWithoutWhatItsTargetNeedsIsNotFilledIn() {
         XCTAssertNil(filled(["target": "keepAwake", "body": "No title"]))
         XCTAssertNil(filled(["target": "ci", "title": "lpm · main"]))

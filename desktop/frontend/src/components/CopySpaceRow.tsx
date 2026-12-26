@@ -1,6 +1,6 @@
 import type { CopyUse } from "../copySpaceChoice";
 import { folderKinds, freeableBytes, type CopySpaceInfo } from "../diskSpace";
-import { formatBytes } from "../syncApi";
+import { formatDisk } from "../formatDisk";
 
 // More kinds than this are counted, so the line stays short.
 const KINDS_NAMED = 3;
@@ -15,6 +15,7 @@ const STATES: Record<CopyUse, { text: string; color: string }> = {
   running: { text: "Running", color: "text-[var(--accent-green-text)]" },
   agent: { text: "Agent at work", color: "text-[var(--accent-amber-text)]" },
   inUse: { text: "In use", color: "text-[var(--accent-amber-text)]" },
+  kept: { text: "Never cleaned", color: "text-[var(--text-muted)]" },
 };
 
 /** One copy in the Free space panel: whether to free it, and its own disk use,
@@ -67,7 +68,7 @@ export function CopySpaceRow({
             {worktree && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">worktree</span>}
             {state && <span className={`shrink-0 text-[11px] ${STATES[state].color}`}>{STATES[state].text}</span>}
             <span className="ml-auto shrink-0 tabular-nums text-[var(--text-secondary)]">
-              {space === undefined ? "Measuring…" : space === null ? "—" : formatBytes(space.bytes)}
+              {space === undefined ? "Measuring…" : space === null ? "—" : formatDisk(space.bytes)}
             </span>
           </div>
           {space && (
@@ -79,7 +80,7 @@ export function CopySpaceRow({
                 </div>
               </div>
               <p className="text-[11.5px] text-[var(--text-muted)]">
-                {freeable > 0 ? `${formatBytes(freeable)} can go · ${kindsText(space)}` : "Nothing to free"}
+                {freeable > 0 ? `${formatDisk(freeable)} can go · ${kindsText(space)}` : "Nothing to free"}
               </p>
               {state === "inUse" && (
                 <p className="text-[11.5px] text-[var(--text-muted)]">{space.inUse}</p>

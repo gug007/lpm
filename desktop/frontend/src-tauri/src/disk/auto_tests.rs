@@ -35,6 +35,7 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
                     _ => vec![item("c-old", Some(30), true)],
                 })
             },
+            picked: &|item| item.tick,
             clean: &|item| {
                 cleaned.borrow_mut().push(item.to_string());
                 Cleaned {
@@ -49,6 +50,15 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
 }
 
 #[test]
+fn does_not_look_where_only_what_is_gone_for_good_is() {
+    let mut left = places(&["a", "c"]);
+    left.push_front(Place::for_good("simulators", "Simulators"));
+    let (over, cleaned) = run(&mut Kept::default(), &mut left, 9);
+    assert!(over);
+    assert_eq!(cleaned, ["a-old", "c-old"]);
+}
+
+#[test]
 fn cleans_only_what_the_page_ticks_and_nobody_used_for_long() {
     let mut kept = Kept::default();
     let (over, cleaned) = run(&mut kept, &mut places(&["a", "b", "c"]), 9);
@@ -56,6 +66,45 @@ fn cleans_only_what_the_page_ticks_and_nobody_used_for_long() {
     assert_eq!(cleaned, ["a-old", "c-old"]);
     let last = kept.last.unwrap();
     assert_eq!(last.cleaned.iter().map(|gone| gone.freed).sum::<u64>(), 10);
+}
+
+#[test]
+fn takes_what_comes_back_and_the_rest_only_with_the_owners_word() {
+    let of = |group| Item {
+        used_at: Some(now() - 40 * DAYS),
+        ..Item::new("x".into(), group, "x", 1)
+    };
+    let careful = weekly();
+    let all = Plan {
+        for_good: true,
+        ..careful
+    };
+    for group in [
+        Group::Build,
+        Group::Runs,
+        Group::Caches,
+        Group::Packages,
+        Group::Previews,
+    ] {
+        assert!(is_wanted(&of(group), &careful), "{group:?}");
+    }
+    for group in [Group::Simulators, Group::Emulators, Group::Runtimes] {
+        assert!(
+            !is_wanted(&of(group), &careful) && is_wanted(&of(group), &all),
+            "{group:?}"
+        );
+    }
+    assert!(!is_wanted(&of(Group::Recent), &all));
+    let docker = Item {
+        used_at: None,
+        ..of(Group::Docker)
+    };
+    assert!(!is_wanted(&docker, &all));
+    let open = Item {
+        busy: Some("Open now".into()),
+        ..of(Group::Simulators)
+    };
+    assert!(!is_wanted(&open, &all));
 }
 
 #[test]

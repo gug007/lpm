@@ -29,6 +29,8 @@ data class NotificationPrefs(
     val weeklyRecap: Boolean = true,
     /** CI on a commit pushed from a Mac: failed, or passing again. */
     val ci: Boolean = true,
+    /** A Mac's disk getting full, and what its automatic cleanup freed. */
+    val disk: Boolean = true,
     val liveActivity: Boolean = true,
     /** Projects heard less about: "waiting" (only when it needs you) or "off", by name. */
     val projects: Map<String, String> = emptyMap(),
@@ -62,6 +64,7 @@ val AppPreferences.notificationPrefs: NotificationPrefs
                 ?: defaults.automationError,
             weeklyRecap = bool(PreferenceKeys.NOTIFY_WEEKLY_RECAP) ?: defaults.weeklyRecap,
             ci = bool(PreferenceKeys.NOTIFY_CI) ?: defaults.ci,
+            disk = bool(PreferenceKeys.NOTIFY_DISK) ?: defaults.disk,
             liveActivity = bool(PreferenceKeys.NOTIFY_LIVE_ACTIVITY) ?: defaults.liveActivity,
             projects = projectLevels(string(PreferenceKeys.NOTIFY_PROJECTS)),
             quiet = QuietHours(
@@ -90,7 +93,7 @@ private fun projectLevels(json: String?): Map<String, String> {
 fun AppPreferences.notificationPrefsFlow(): Flow<NotificationPrefs> =
     data.map { notificationPrefs }.distinctUntilChanged()
 
-/** Stores every kind, as iOS does on any change, so all nine keys hold a value after. */
+/** Stores every kind, as iOS does on any change, so every key holds a value after. */
 fun AppPreferences.setNotificationPrefs(prefs: NotificationPrefs) {
     setBool(PreferenceKeys.NOTIFY_ENABLED, prefs.enabled)
     setBool(PreferenceKeys.NOTIFY_WAITING, prefs.waiting)
@@ -101,6 +104,7 @@ fun AppPreferences.setNotificationPrefs(prefs: NotificationPrefs) {
     setBool(PreferenceKeys.NOTIFY_AUTOMATION_ERROR, prefs.automationError)
     setBool(PreferenceKeys.NOTIFY_WEEKLY_RECAP, prefs.weeklyRecap)
     setBool(PreferenceKeys.NOTIFY_CI, prefs.ci)
+    setBool(PreferenceKeys.NOTIFY_DISK, prefs.disk)
     setBool(PreferenceKeys.NOTIFY_LIVE_ACTIVITY, prefs.liveActivity)
     setString(
         PreferenceKeys.NOTIFY_PROJECTS,

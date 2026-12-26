@@ -12,17 +12,22 @@ use crate::runfolder::CODE_GONE;
 use crate::runfolder::{self, Sent};
 use crate::runqueue::{Turn, HEAVY, TURN_GONE};
 use crate::runresults::Before;
+use crate::runroom::{self, InUse, Short};
 use crate::runsetup::Setup;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::SyncSender;
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Advertised in `ready`: this host takes a command's code along with it.
 pub(crate) const FEATURE: &str = "agentExecCode";
 
 const TTL_MS: i64 = 10 * 60 * 1000;
+/// How long old folders may take to make way: the other computer gives up on the
+/// answer after ten minutes, and a new folder may have to be cloned too.
+const CLEARS_IN: Duration = Duration::from_secs(5 * 60);
 
 /// Code on its way here, until the command that runs on it claims it.
 struct Incoming {
@@ -30,6 +35,7 @@ struct Incoming {
     conn_id: u64,
     repo: String,
     folder: PathBuf,
+    _in_use: InUse,
     pack: PathBuf,
     touched_at: i64,
 }
@@ -60,6 +66,7 @@ pub(crate) fn is_arriving(place: &Path) -> bool {
 struct Held {
     device: String,
     folder: PathBuf,
+    _in_use: InUse,
     _turn: Turn,
 }
 
@@ -112,7 +119,8 @@ fn project_like(repo: &str) -> Option<PathBuf> {
     })
 }
 
-/// Ready the folder for the code and say what it already has.
+/// Ready the folder for the code, on a disk with room for it, and say what it
+/// already has.
 fn open(device: &str, conn_id: u64, v: &Value) -> Result<Value, String> {
     let now = crate::status::now_millis();
     arriving().retain(|_, i| now - i.touched_at <= TTL_MS);
@@ -123,6 +131,11 @@ fn open(device: &str, conn_id: u64, v: &Value) -> Result<Value, String> {
     let base = runfolder::base()?;
     runfolder::reap(&base);
     let folder = runfolder::locate(&base, device, repo, str_arg(v, "name"));
+    let in_use = InUse::of(&folder);
+    if !agentturn::has_room(conn_id, &folder) {
+        let since = Instant::now();
+        make_room(&folder, &|| since.elapsed() < CLEARS_IN)?;
+    }
     let origin = Some(origin).filter(|o| !o.is_empty());
     runfolder::prepare(&folder, origin, || project_like(repo))?;
     let have = runfolder::haves(&folder.to_string_lossy());
@@ -133,11 +146,17 @@ fn open(device: &str, conn_id: u64, v: &Value) -> Result<Value, String> {
         conn_id,
         repo: repo.to_string(),
         folder,
+        _in_use: in_use,
         pack,
         touched_at: crate::status::now_millis(),
     };
     arriving().insert(id.clone(), incoming);
     Ok(json!({ "id": id, "have": have }))
+}
+
+fn make_room(folder: &Path, wanted: &dyn Fn() -> bool) -> Result<(), String> {
+    let on = |short: Short| short.on(&super::machine_name());
+    runroom::make(folder, wanted, &mut || {}).map_err(on)
 }
 
 fn put(device: &str, v: &Value) -> Result<Value, String> {
@@ -178,6 +197,7 @@ pub(super) struct Landed {
     before: Before,
     /// The setup script this folder still needs.
     pub(super) setup: Option<Setup>,
+    in_use: InUse,
     turn: Turn,
 }
 
@@ -225,11 +245,18 @@ impl Work {
         wanted: &dyn Fn() -> bool,
         behind: impl FnMut(&str),
     ) -> Result<Option<Landed>, String> {
-        let turn = self.turn.or_else(|| HEAVY.turn(command, wanted, behind));
-        let Some(turn) = turn else {
-            return Ok(None);
-        };
         let folder = &self.incoming.folder;
+        let turn = match self.turn {
+            Some(turn) => turn,
+            None => {
+                let Some(turn) = HEAVY.turn(command, wanted, behind) else {
+                    return Ok(None);
+                };
+                // The runs before it may have filled the disk.
+                make_room(folder, wanted)?;
+                turn
+            }
+        };
         let pack = Some(self.incoming.pack.as_path()).filter(|p| p.is_file());
         runfolder::land(&folder.to_string_lossy(), pack, &self.sent)?;
         let cwd = if self.sub.is_empty() {
@@ -247,6 +274,7 @@ impl Work {
             keep: self.keep,
             before: Before::of(folder, &self.bring),
             setup: self.setup.filter(|setup| setup.is_due(folder)),
+            in_use: InUse::of(folder),
             turn,
         }))
     }
@@ -272,6 +300,7 @@ impl Landed {
         let holding = Held {
             device: device.to_string(),
             folder: self.folder,
+            _in_use: self.in_use,
             _turn: self.turn,
         };
         held().insert((conn_id, id.to_string()), holding);

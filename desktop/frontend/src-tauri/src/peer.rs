@@ -2406,8 +2406,10 @@ const AGENT_COMMANDS: &[&str] = &[
 /// Commands that go through every file of a project or a cache.
 const DISK_COMMANDS: &[&str] = &[
     "copy_space",
+    "disk_add_folder",
     "disk_clean",
     "disk_in_use_size",
+    "disk_largest",
     "disk_look",
     "disk_other_size",
     "free_copy_space",

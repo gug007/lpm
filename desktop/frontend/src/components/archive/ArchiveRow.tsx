@@ -11,7 +11,7 @@ import {
   type ProjectSize,
 } from "../../projectArchive";
 import { fullStamp, relativeAgo } from "../../relativeTime";
-import { formatBytes } from "../../syncApi";
+import { formatDisk } from "../../formatDisk";
 import { PORT_ACTION } from "../ports/portsStyles";
 import { StatusChip } from "../ui/StatusChip";
 import { ARCHIVE_GRID, ARCHIVE_NARROW_ONLY, ARCHIVE_OPEN, ARCHIVE_WIDE_ONLY } from "./archiveStyles";
@@ -47,17 +47,17 @@ function SizeCell({ size }: { size: ProjectSize | null | undefined }) {
   if (size === null) return <span className="text-[var(--text-muted)]">—</span>;
   const rebuildable = rebuildableBytes(size);
   const kinds = rebuildableKinds([size]);
-  const named = kinds.slice(0, KINDS_SHOWN).map((k) => `${formatBytes(k.bytes)} ${k.path}`);
+  const named = kinds.slice(0, KINDS_SHOWN).map((k) => `${formatDisk(k.bytes)} ${k.path}`);
   if (kinds.length > KINDS_SHOWN) named.push(`+${kinds.length - KINDS_SHOWN} more`);
   return (
     <span className="min-w-0">
-      <span className="block tabular-nums text-[var(--text-primary)]">{formatBytes(size.bytes)}</span>
+      <span className="block tabular-nums text-[var(--text-primary)]">{formatDisk(size.bytes)}</span>
       {rebuildable > 0 && size.bytes > 0 && (
         <>
           <span
             className="mt-1 block h-1 overflow-hidden rounded-full bg-[var(--bg-active)]"
             role="img"
-            aria-label={`${formatBytes(rebuildable)} of it can be rebuilt`}
+            aria-label={`${formatDisk(rebuildable)} of it can be rebuilt`}
           >
             <span
               className="block h-full rounded-full bg-[var(--accent-cyan)]"

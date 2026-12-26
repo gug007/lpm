@@ -1,0 +1,100 @@
+//! The kinds of thing the page lists. src/diskGroups.ts has the same ones, by the
+//! same names.
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Group {
+    Build,
+    Packages,
+    Runs,
+    Caches,
+    /// The pictures of their lock screen that simulators keep.
+    Previews,
+    Docker,
+    /// Old versions of agents that nothing starts any more.
+    Versions,
+    Simulators,
+    Emulators,
+    /// The iOS versions simulators run.
+    Runtimes,
+    /// Parts of Android's tools that nothing here names.
+    Android,
+    /// Folders the owner added.
+    Folders,
+    /// Simulators opened in the last month.
+    Recent,
+}
+
+impl Group {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Group::Build => "Build files",
+            Group::Packages => "Installed packages",
+            Group::Runs => "Old test runs",
+            Group::Caches => "Download caches",
+            Group::Previews => "Simulator pictures",
+            Group::Docker => "Docker build cache",
+            Group::Versions => "Old agent versions",
+            Group::Simulators => "Unused simulators",
+            Group::Emulators => "Unused Android emulators",
+            Group::Runtimes => "Old iOS versions",
+            Group::Android => "Unused Android parts",
+            Group::Folders => "Folders you added",
+            Group::Recent => "Simulators you use",
+        }
+    }
+
+    /// In a sentence that says they weren't used lately.
+    pub(super) fn word(self) -> &'static str {
+        match self {
+            Group::Build => "build files",
+            Group::Packages => "installed packages",
+            Group::Runs => "old test runs",
+            Group::Caches => "download caches",
+            Group::Previews => "simulator pictures",
+            Group::Docker => "Docker's build cache",
+            Group::Versions => "old agent versions",
+            Group::Simulators | Group::Recent => "simulators",
+            Group::Emulators => "Android emulators",
+            Group::Runtimes => "old iOS versions",
+            Group::Android => "Android parts",
+            Group::Folders => "folders you added",
+        }
+    }
+
+    /// Where it comes in a list: the safe ones first.
+    pub(super) fn rank(self) -> (bool, u8) {
+        (!self.is_safe(), self as u8)
+    }
+
+    /// Whether lpm may pick from it by itself: all of it comes back when it's
+    /// needed. The rest is for the owner to pick.
+    pub(crate) fn is_safe(self) -> bool {
+        matches!(self, Group::Build | Group::Runs | Group::Caches)
+    }
+
+    /// The name the page and what's saved know it by.
+    pub(super) fn id(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|id| id.as_str().map(str::to_string))
+            .unwrap_or_default()
+    }
+
+    /// Whether what goes is back by itself once it's needed, or never needed. The
+    /// rest is gone, or has to be downloaded by hand.
+    pub(crate) fn comes_back(self) -> bool {
+        self.is_safe()
+            || matches!(
+                self,
+                Group::Packages | Group::Previews | Group::Docker | Group::Versions
+            )
+    }
+
+    /// Whether a tick still stands once its item was cleaned or used: what turns up
+    /// under that name later is more of the same.
+    pub(super) fn keeps_tick(self) -> bool {
+        self.comes_back() || self == Group::Folders
+    }
+}

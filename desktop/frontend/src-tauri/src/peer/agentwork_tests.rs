@@ -25,6 +25,7 @@ fn arrived(root: &str, folder: &Path, device: &str, id: &str) -> Value {
             conn_id: 900,
             repo: "none/here".into(),
             folder: folder.to_path_buf(),
+            _in_use: InUse::of(folder),
             pack,
             touched_at: crate::status::now_millis(),
         },

@@ -1,11 +1,11 @@
 import UserNotifications
 
 /// News in the Mac's own words: Monday's weekly recap, a limit reminder, Keep
-/// awake letting go, a mail account that stopped listening, CI on a commit pushed
-/// from it, a command this phone asked about ending, or a tab sent from it. A tap
-/// opens `target` on that Mac (the recap of the week it names, Usage, or the Mac's
-/// own page), the project CI is about, with whose other notifications it's
-/// grouped, or the tab.
+/// awake letting go, a mail account that stopped listening, its disk getting full or
+/// cleaned up, CI on a commit pushed from it, a command this phone asked about
+/// ending, or a tab sent from it. A tap opens `target` on that Mac (the recap of the
+/// week it names, Usage, or the Mac's own page), the project CI is about, with whose
+/// other notifications it's grouped, or the tab.
 enum MacNoticeContent {
     private static let targets: Set = ["recap", "usage", "keepAwake", "ci", "generate", "signin", "share", "openTab", "tellWhen"]
 

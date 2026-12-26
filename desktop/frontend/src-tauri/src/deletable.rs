@@ -42,6 +42,12 @@ pub(crate) fn projects_in(folder: &Path) -> Result<Vec<(String, PathBuf)>, Strin
         .collect())
 }
 
+/// The folders of the projects inside the one in `root`, which is resolved.
+pub(crate) fn folders_inside(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let all = projects_in(root)?.into_iter().map(|(_, at)| at);
+    Ok(all.filter(|at| at != root).collect())
+}
+
 /// Refuses to move `root` away when it's the home folder, holds it, or holds
 /// lpm's own data.
 pub(crate) fn ensure_movable(name: &str, root: &str) -> Result<(), String> {
@@ -98,9 +104,14 @@ pub(crate) fn holds(folder: &Path, place: &Path) -> bool {
     within(folder, place).is_some()
 }
 
+/// `path` with its links followed, or as it is when nothing is there.
+pub(crate) fn real(path: &Path) -> PathBuf {
+    dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// The way from `folder` down to `place`, when that's where it is.
 fn within(folder: &Path, place: &Path) -> Option<PathBuf> {
-    let real = dunce::canonicalize(place).unwrap_or_else(|_| place.to_path_buf());
+    let real = real(place);
     let up = real
         .ancestors()
         .find(|up| *up == folder || same_folder(up, folder))?;

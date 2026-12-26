@@ -1467,7 +1467,7 @@ final class LpmClient: NSObject {
                        notifyWaiting: Bool, notifyDone: Bool, notifyError: Bool,
                        notifyAutomationStarted: Bool, notifyAutomationDone: Bool,
                        notifyAutomationError: Bool, notifyWeeklyRecap: Bool, notifyCi: Bool,
-                       notifyCount: Bool, notifyProjects: [String: String] = [:]) {
+                       notifyDisk: Bool, notifyCount: Bool, notifyProjects: [String: String] = [:]) {
         send(Wire.apnsToken(token: token, env: env, key: key,
                             notifyWaiting: notifyWaiting, notifyDone: notifyDone,
                             notifyError: notifyError,
@@ -1476,6 +1476,7 @@ final class LpmClient: NSObject {
                             notifyAutomationError: notifyAutomationError,
                             notifyWeeklyRecap: notifyWeeklyRecap,
                             notifyCi: notifyCi,
+                            notifyDisk: notifyDisk,
                             notifyCount: notifyCount,
                             notifyProjects: notifyProjects))
     }

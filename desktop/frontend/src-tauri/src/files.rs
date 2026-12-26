@@ -37,7 +37,11 @@ fn resolve_existing(abs: &str) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn browse_folder(app: AppHandle, default_dir: Option<String>) -> Result<String, String> {
+pub async fn browse_folder(
+    app: AppHandle,
+    default_dir: Option<String>,
+    title: Option<String>,
+) -> Result<String, String> {
     let start = default_dir
         .map(|d| expand_home(&d))
         .filter(|d| !d.is_empty() && std::path::Path::new(d).is_dir());
@@ -46,7 +50,8 @@ pub async fn browse_folder(app: AppHandle, default_dir: Option<String>) -> Resul
     #[cfg(target_os = "linux")]
     let start = start.or_else(|| dirs::home_dir().map(|h| h.to_string_lossy().into_owned()));
     let picked = pick_path(app, move |app| {
-        let mut builder = app.dialog().file().set_title("Select project folder");
+        let title = title.as_deref().unwrap_or("Select project folder");
+        let mut builder = app.dialog().file().set_title(title);
         if let Some(dir) = start {
             builder = builder.set_directory(dir);
         }

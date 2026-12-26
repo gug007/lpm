@@ -10,6 +10,8 @@ describe("automatic cleanup", () => {
     expect(normalizeAutoCleanup({ on: 1, every: "hour", unusedDays: 0, belowGb: 9000 })).toEqual(DEFAULT_AUTO_CLEANUP);
     const chosen = { on: true, every: "day", unusedDays: 7, belowGb: 0 };
     expect(normalizeAutoCleanup(chosen)).toEqual(chosen);
+    expect(normalizeAutoCleanup({ ...chosen, forGood: true })).toEqual({ ...chosen, forGood: true });
+    expect(Object.keys(normalizeAutoCleanup({ ...chosen, forGood: false }))).not.toContain("forGood");
   });
 
   it("names days as people do", () => {

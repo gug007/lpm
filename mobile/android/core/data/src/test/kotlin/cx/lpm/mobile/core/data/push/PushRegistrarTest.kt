@@ -118,6 +118,22 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun turningDiskNoticesOffTellsTheMacAgain() = runTest {
+        val h = SessionHarness(this)
+        h.pushTokens.token.value = "fcm:tok-1"
+        h.registrar.start()
+        val live = h.connectReady()
+        settle()
+        h.prefs.setNotificationPrefs(NotificationPrefs(disk = false))
+        settle()
+
+        val frames = live.sentOf("pushToken")
+        assertEquals(2, frames.size)
+        assertEquals(true, frames[0].obj("notify")?.bool("disk"))
+        assertEquals(false, frames[1].obj("notify")?.bool("disk"))
+    }
+
+    @Test
     fun otherSavedMacsAreSweptOverThrowawayConnections() = runTest {
         val h = SessionHarness(this)
         h.pushTokens.token.value = "fcm:tok-1"

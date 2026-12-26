@@ -415,7 +415,7 @@ a pinned self-signed cert).
 | Application Support `saved-macs.json` (Android: `lpm.macs`, `lpm.activeMacId` in Preferences) | `macs`, `active` | saved Macs (`MacRecord` JSON) and the active one. iOS can start the app before the first unlock after a restart, when UserDefaults read as empty; Android can't, as nothing here is `directBootAware` |
 | UserDefaults | `lpm.machineImports`, `lpm.machineImportsRevoked` | machine-import ledger, machines that removed this phone |
 | UserDefaults | `lpm.push.registered.<localId>` | last acknowledged push registration |
-| UserDefaults | `lpm.notify.enabled` / `.waiting` / `.done` / `.error` / `.automation.started` / `.automation.done` / `.automation.error` / `.liveActivity` | missing = on, except `automation.started` (off) |
+| UserDefaults | `lpm.notify.enabled` / `.waiting` / `.done` / `.error` / `.automation.started` / `.automation.done` / `.automation.error` / `.weeklyRecap` / `.ci` / `.disk` / `.liveActivity` | missing = on, except `automation.started` (off) |
 | Android only | `liveActivity.dismissed` | Macs whose agents-at-work card was swiped away, kept off until their agents are done (iOS's system ends a dismissed Live Activity) |
 | UserDefaults | `appearanceMode`, `terminalFontSize` (12, 8–24), `terminalTheme` (`claude-dark`), `terminal.view` (`terminal`; missing = conversation) | appearance |
 | UserDefaults | `conversation.replyFooter` (a JSON object of only the items turned away from their default, keys sorted: `{"time":false,"tokens":true}`; "" or missing = the defaults, everything shown but tokens and cost) | the buttons and details under every reply (More › Customize Footer…) |

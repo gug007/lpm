@@ -5,12 +5,13 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * A notification in the Mac's own words: a limit reminder that fired, which opens that
- * Mac's Usage screen, Keep awake about to let go, which opens that Mac's connection page,
- * CI on a commit pushed from it, which opens [project], an agent's `lpm generate`
- * waiting for a yes, `lpm signin` waiting on the person or someone at a shared tab's
- * door, which opens the app on that Mac, where the request shows itself, a tab sent with the
- * Mac's Open on <phone>, which opens [terminalId], or the command or action it was asked to
- * tell the end of, which opens [terminalId] or [project].
+ * Mac's Usage screen, Keep awake about to let go, a mail account that stopped listening or
+ * the disk getting full or cleaned up, which open that Mac's connection page, CI on a commit
+ * pushed from it, which opens [project], an agent's `lpm generate` waiting for a yes,
+ * `lpm signin` waiting on the person or someone at a shared tab's door, which opens the app
+ * on that Mac, where the request shows itself, a tab sent with the Mac's Open on <phone>,
+ * which opens [terminalId], or the command or action it was asked to tell the end of, which
+ * opens [terminalId] or [project].
  */
 data class PushMacNotice(
     val serverId: String?,
@@ -30,6 +31,9 @@ data class PushMacNotice(
         const val SHARE = "share"
         const val OPEN_TAB = "openTab"
         const val TELL_WHEN = "tellWhen"
+
+        /** The [key] of news about the disk, which comes with [KEEP_AWAKE]. */
+        const val DISK_KEY = "disk"
 
         private val TARGETS =
             setOf(USAGE, KEEP_AWAKE, CI, GENERATE, SIGNIN, SHARE, OPEN_TAB, TELL_WHEN)

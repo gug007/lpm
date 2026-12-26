@@ -32,6 +32,8 @@ final class PushRegistrar {
         let automationError: Bool
         let weeklyRecap: Bool
         let ci: Bool
+        /// The Mac's disk getting full, and what automatic cleanup freed.
+        let disk: Bool
         /// The app icon counts waiting agents.
         let count: Bool
         /// Projects heard less about: "waiting" or "off", by project name.
@@ -169,6 +171,7 @@ final class PushRegistrar {
                                  notifyAutomationError: p.automationError,
                                  notifyWeeklyRecap: p.weeklyRecap,
                                  notifyCi: p.ci,
+                                 notifyDisk: p.disk,
                                  notifyCount: p.count,
                                  notifyProjects: p.projects)
         }
@@ -185,7 +188,8 @@ final class PushRegistrar {
     /// key is a secret and UserDefaults is not a secret store.
     private static func signature(_ p: Payload) -> String {
         let bits = [p.waiting, p.done, p.error,
-                    p.automationStarted, p.automationDone, p.automationError, p.weeklyRecap, p.ci, p.count]
+                    p.automationStarted, p.automationDone, p.automationError, p.weeklyRecap, p.ci, p.disk,
+                    p.count]
             .map { $0 ? "1" : "0" }
             .joined()
         // Levels only when set, so a phone without any keeps the signature it had.

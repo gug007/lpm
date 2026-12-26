@@ -1,11 +1,13 @@
-//! Cleaning up by itself: what the Disk space page would tick, once it hasn't
+//! Cleaning up by itself: what is ticked on the Disk space page, once it hasn't
 //! been used for as long as the owner said, while nobody is at the computer and
-//! it's plugged in, or right away on a disk that is nearly full. Off until someone
-//! turns it on; until then lpm only says when the disk is getting full (low.rs).
-use super::{Cleaned, Group, Item, Look, Place};
+//! it's plugged in, or right away on a disk that is nearly full. What can't be
+//! restored only with the owner's word for it. Off until someone turns it on;
+//! until then lpm only says when the disk is getting full (low.rs).
+use super::history::{self, By, Past};
+use super::{picks, saved, waiting, Cleaned, Group, Item, Look, Place};
 use crate::keepawake_hold::{self, Flags};
 use crate::rt::AppHandle;
-use crate::{away, config, diskspace, foldersize, fsatomic};
+use crate::{away, config, diskspace, foldersize};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -19,11 +21,13 @@ mod low;
 mod notice;
 mod plan;
 use low::LowSpace;
+pub(super) use notice::say_waited;
 pub(crate) use notice::{from_peer, DONE_EVENT, LOW_EVENT};
 use plan::Plan;
-pub(crate) use plan::{BELOW_GB, EVERY, SETTINGS_KEY, UNUSED_DAYS};
+pub(crate) use plan::{BELOW_GB, EVERY, GB, SETTINGS_KEY, UNUSED_DAYS};
 
-/// The page's word that a cleanup started, went on or ended.
+/// The page's word that a cleanup started, went on or ended, or that what waits to
+/// be cleaned changed.
 pub(crate) const CHANGED_EVENT: &str = "disk-auto-changed";
 /// Sooner than a Mac on power goes to sleep by default.
 const AWAY_FOR: Duration = Duration::from_secs(5 * 60);
@@ -84,6 +88,24 @@ impl Kept {
     }
 }
 
+impl Cleanup {
+    fn past(&self) -> Past {
+        let gone = |gone: &Gone| history::Gone::new(gone.group, &gone.name, gone.freed);
+        Past {
+            at: self.started,
+            by: By::Lpm,
+            cleaned: self.cleaned.iter().map(gone).collect(),
+        }
+    }
+}
+
+/// The ones kept here, for a history that was started later.
+pub(super) fn past() -> Vec<Past> {
+    let kept = load();
+    let both = kept.earlier.iter().chain(&kept.last);
+    both.map(Cleanup::past).collect()
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoStatus {
@@ -98,16 +120,11 @@ fn file() -> PathBuf {
 }
 
 fn load() -> Kept {
-    std::fs::read(file())
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+    saved::load(&file(), "the last cleanup").unwrap_or_default()
 }
 
 fn save(app: &AppHandle, kept: &Kept) {
-    if let Ok(bytes) = serde_json::to_vec_pretty(kept) {
-        let _ = fsatomic::write(&file(), &bytes, fsatomic::Mode::Preserve(0o644));
-    }
+    let _ = saved::save(&file(), kept);
     let _ = app.emit(CHANGED_EVENT, ());
 }
 
@@ -119,7 +136,7 @@ fn free() -> Option<u64> {
     diskspace::machine_disk_space().map(|space| space.free)
 }
 
-fn now() -> u64 {
+pub(super) fn now() -> u64 {
     super::unix(SystemTime::now()).unwrap_or(0)
 }
 
@@ -141,6 +158,7 @@ pub(crate) fn start(app: AppHandle) {
     if WAKE.set(tx).is_err() {
         return;
     }
+    waiting::listen(&app);
     let work = move || {
         let mut lock = None;
         let mut worker = None;
@@ -154,7 +172,11 @@ pub(crate) fn start(app: AppHandle) {
                 lock = crate::daemonize::acquire(&config::lpm_dir().join("disk-cleanup.lock"));
             }
             nap = match lock {
-                Some(_) => worker.get_or_insert_with(|| Worker::new(&app)).tick(),
+                Some(_) => {
+                    let soon = waiting::tick(&app);
+                    let worker = worker.get_or_insert_with(|| Worker::new(&app));
+                    worker.tick().min(soon)
+                }
                 // Another copy of lpm does it.
                 None => STAND_BY,
             };
@@ -257,6 +279,7 @@ impl Worker {
             &Disk {
                 goes_on: &goes_on,
                 look: &|place| super::look(app, place).unwrap_or_default(),
+                picked: &picks::has,
                 clean: &|item| super::clean(app, item).unwrap_or_default(),
                 save: &|kept| save(app, kept),
             },
@@ -268,6 +291,7 @@ impl Worker {
         let last = self.kept.last.as_mut();
         if let Some(last) = last.filter(|last| last.finished.is_none()) {
             last.finished = Some(now());
+            let _ = history::note(last.past());
             notice::send(&self.app, last);
         }
         save(&self.app, &self.kept);
@@ -290,6 +314,7 @@ fn may_work(app: &AppHandle) -> Result<(), Duration> {
 struct Disk<'a> {
     goes_on: &'a dyn Fn() -> bool,
     look: &'a dyn Fn(&str) -> Look,
+    picked: &'a dyn Fn(&Item) -> bool,
     clean: &'a dyn Fn(&str) -> Cleaned,
     save: &'a dyn Fn(&Kept),
 }
@@ -310,11 +335,15 @@ fn clean_up(
         last.urgent |= urgent;
     }
     while let Some(place) = places.front() {
+        if place.for_good && !plan.for_good {
+            places.pop_front();
+            continue;
+        }
         if !(disk.goes_on)() {
             return false;
         }
         for item in (disk.look)(&place.id).items {
-            if !is_wanted(&item, plan) {
+            if !is_wanted(&item, plan) || !(disk.picked)(&item) {
                 continue;
             }
             if !(disk.goes_on)() {
@@ -335,12 +364,14 @@ fn clean_up(
     true
 }
 
-/// Never more than the page ticks by itself.
+/// Whether it may go by itself when it's ticked. One without a time of last use,
+/// like Docker's, stays, and so does a simulator opened in the last month.
 fn is_wanted(item: &Item, plan: &Plan) -> bool {
+    let may = item.group.comes_back() || (plan.for_good && item.group != Group::Recent);
     let used = item
         .used_at
         .map(|at| SystemTime::UNIX_EPOCH + Duration::from_secs(at));
-    item.tick && super::unused_for(used, plan.unused())
+    may && item.busy.is_none() && super::unused_for(used, plan.unused())
 }
 
 #[cfg(test)]

@@ -1,11 +1,8 @@
-import { FolderOpen } from "lucide-react";
-import { RevealInFinder } from "../../../bridge/commands";
-import { formatDisk, type DiskItem, type DiskPart } from "../../diskItems";
-import { revealLabel } from "../../machineWords";
-import { toast } from "../../notifications/toast";
+import type { DiskItem, DiskPart } from "../../diskItems";
+import { formatDisk } from "../../formatDisk";
 import { useDiskRoot } from "../../hooks/useDiskRoot";
 import { plural } from "../../projectArchive";
-import { ICON_ACTION } from "../ui/buttons";
+import { DiskRevealButton } from "./DiskRevealButton";
 
 const SHOWN = 8;
 
@@ -13,8 +10,6 @@ const SHOWN = 8;
 export function DiskItemParts({ item, parts }: { item: DiskItem; parts: DiskPart[] }) {
   const root = useDiskRoot(item);
   const more = parts.length - SHOWN;
-  const reveal = (path: string) =>
-    void RevealInFinder(`${root}/${path}`).catch(() => toast.error("That folder isn't there any more"));
 
   return (
     <ul aria-label={`Folders of ${item.name}`} className="mb-1.5 text-[12px] text-[var(--text-muted)]">
@@ -25,15 +20,7 @@ export function DiskItemParts({ item, parts }: { item: DiskItem; parts: DiskPart
           </span>
           <span className="w-16 shrink-0 text-right tabular-nums">{formatDisk(bytes)}</span>
           {root ? (
-            <button
-              type="button"
-              title={revealLabel()}
-              aria-label={`${revealLabel()}: ${path}`}
-              onClick={() => reveal(path)}
-              className={ICON_ACTION}
-            >
-              <FolderOpen size={13} />
-            </button>
+            <DiskRevealButton path={`${root}/${path}`} name={path} />
           ) : (
             <span aria-hidden className="w-7 shrink-0" />
           )}

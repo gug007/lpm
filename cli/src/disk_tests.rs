@@ -6,6 +6,8 @@ fn found() -> Found {
         json!({ "id": id, "name": name, "bytes": bytes, "tick": tick, "group": "build",
             "project": id.strip_prefix("build/"), "usedAt": null, "parts": [], "note": null })
     };
+    let mut unticked = item("build/not", "Not this", 1, false);
+    unticked["unticked"] = json!(true);
     let reply = json!({
         "ok": true,
         "space": { "free": 41_200_000_000u64, "total": 994_000_000_000u64 },
@@ -13,6 +15,7 @@ fn found() -> Found {
             { "id": "build", "name": "Build files", "safe": true, "bytes": 3, "items": [
                 item("build/web", "Web shop", 2, true),
                 item("build/today", "Today", 1, false),
+                unticked,
                 item("build/npm", "npm", 1, true),
             ] },
             { "id": "caches", "name": "Download caches", "safe": true, "bytes": 1,
@@ -63,6 +66,8 @@ fn refuses_what_is_the_users_to_decide() {
 fn says_why_a_named_item_stays() {
     let (code, why) = picked(&["today"]).unwrap_err();
     assert!(code == 1 && why.contains("used in the last day"), "{why}");
+    let (code, why) = picked(&["build/not"]).unwrap_err();
+    assert!(code == 1 && why.contains("isn't ticked"), "{why}");
     for word in ["open", "build/open"] {
         let (code, why) = picked(&[word]).unwrap_err();
         assert!(

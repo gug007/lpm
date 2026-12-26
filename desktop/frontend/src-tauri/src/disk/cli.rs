@@ -1,8 +1,9 @@
 //! `disk --request-hex=<JSON>`: `lpm disk` and `lpm disk clean`. The CLI names
-//! items, never a path, and only what the page ticks by itself goes: each item
-//! is looked at again right before. Every step goes out as a `PROGRESS <JSON>`
-//! line, so a CLI that is gone stops it after the item it is on.
-use super::{Cleaned, Group, Item, Look, Place};
+//! items, never a path, and only what is ticked under the page's "Safe to clean"
+//! goes: each item is looked at again right before. Every step goes out as a
+//! `PROGRESS <JSON>` line, so a CLI that is gone stops it after the item it is on.
+use super::history::{self, By, Gone, Past};
+use super::{picks, Cleaned, Group, Item, Look, Place};
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use serde::Deserialize;
@@ -26,13 +27,25 @@ enum Ask {
 
 struct Disk<'a> {
     look: &'a dyn Fn(&str) -> Result<Look, String>,
+    picked: &'a dyn Fn(&Item) -> bool,
     clean: &'a dyn Fn(&str) -> Result<Cleaned, String>,
+    /// Remembers what one `lpm disk clean` took so far.
+    note: &'a dyn Fn(&[Gone]),
 }
 
 pub(crate) fn cmd_disk(args: &[String], app: &AppHandle, w: &mut impl Write) -> io::Result<()> {
+    let at = super::auto::now();
     let disk = Disk {
         look: &|place| super::look(app, place),
+        picked: &picks::has,
         clean: &|item| super::clean(app, item),
+        note: &|cleaned| {
+            let _ = history::note(Past {
+                at,
+                by: By::Command,
+                cleaned: cleaned.to_vec(),
+            });
+        },
     };
     let (_, options) = crate::socketsrv::parse_options(args);
     let ask = options
@@ -98,9 +111,14 @@ fn around(places: Vec<Place>, items: &[String]) -> Vec<Place> {
         .collect()
 }
 
-/// What `lpm disk clean` may take: what the page ticks where all of it is safe.
-fn goes(item: &Item) -> bool {
-    item.group.is_safe() && item.tick && item.busy.is_none()
+/// What `lpm disk clean` may take: what is ticked where all of it is safe.
+fn goes(item: &Item, disk: &Disk) -> bool {
+    item.group.is_safe() && item.busy.is_none() && (disk.picked)(item)
+}
+
+/// Whether it only stays because the owner unticked it.
+fn is_unticked(item: &Item, disk: &Disk) -> bool {
+    item.group.is_safe() && item.tick && !(disk.picked)(item)
 }
 
 fn look_in(places: &[Place], disk: &Disk, w: &mut impl Write) -> io::Result<Value> {
@@ -123,16 +141,15 @@ fn look_in(places: &[Place], disk: &Disk, w: &mut impl Write) -> io::Result<Valu
             Err(why) => problems.push(json!({ "name": place.name, "problem": why })),
         }
     }
-    Ok(json!({ "ok": true, "groups": grouped(items), "leftAlone": left, "problems": problems }))
+    Ok(
+        json!({ "ok": true, "groups": grouped(items, disk), "leftAlone": left, "problems": problems }),
+    )
 }
 
 /// The groups that have something in them, the safe ones first, each with its
 /// biggest item first.
-fn grouped(mut items: Vec<Item>) -> Vec<Value> {
-    items.sort_by_key(|item| {
-        let group = item.group;
-        (!group.is_safe(), group as u8, std::cmp::Reverse(item.bytes))
-    });
+fn grouped(mut items: Vec<Item>, disk: &Disk) -> Vec<Value> {
+    items.sort_by_key(|item| (item.group.rank(), std::cmp::Reverse(item.bytes)));
     items
         .chunk_by(|a, b| a.group == b.group)
         .map(|own| {
@@ -141,7 +158,10 @@ fn grouped(mut items: Vec<Item>) -> Vec<Value> {
                 .iter()
                 .map(|item| {
                     let mut row = json!(item);
-                    row["tick"] = json!(goes(item));
+                    row["tick"] = json!(goes(item, disk));
+                    if is_unticked(item, disk) {
+                        row["unticked"] = json!(true);
+                    }
                     row
                 })
                 .collect();
@@ -154,17 +174,18 @@ fn grouped(mut items: Vec<Item>) -> Vec<Value> {
 }
 
 fn clean_each(items: &[String], disk: &Disk, w: &mut impl Write) -> io::Result<Value> {
-    let (mut rows, mut freed) = (Vec::new(), 0);
+    let (mut rows, mut gone, mut freed) = (Vec::new(), Vec::new(), 0);
     for (at, item) in items.iter().enumerate() {
         tell(
             w,
             json!({ "cleaning": item, "nth": at + 1, "of": items.len() }),
         )?;
-        let done = clean_one(item, disk).unwrap_or_else(|why| Cleaned {
+        let done = clean_one(item, disk, &mut gone).unwrap_or_else(|why| Cleaned {
             problem: Some(why),
             ..Cleaned::default()
         });
         freed += done.freed;
+        (disk.note)(&gone);
         let mut row = json!(done);
         row["id"] = json!(item);
         tell(w, json!({ "cleaned": row }))?;
@@ -173,7 +194,7 @@ fn clean_each(items: &[String], disk: &Disk, w: &mut impl Write) -> io::Result<V
     Ok(json!({ "ok": true, "freed": freed, "items": rows }))
 }
 
-fn clean_one(id: &str, disk: &Disk) -> Result<Cleaned, String> {
+fn clean_one(id: &str, disk: &Disk, gone: &mut Vec<Gone>) -> Result<Cleaned, String> {
     let only_the_page = || "Only the Disk space page in lpm can clean this.".to_string();
     let look = (disk.look)(&place_of(id).ok_or_else(only_the_page)?)?;
     if let Some(left) = look.left_alone {
@@ -185,10 +206,15 @@ fn clean_one(id: &str, disk: &Disk) -> Result<Cleaned, String> {
     if !item.group.is_safe() {
         return Err(only_the_page());
     }
-    if !goes(item) {
+    if is_unticked(item, disk) {
+        return Err("It isn't ticked on the Disk space page in lpm, so it stays.".into());
+    }
+    if !goes(item, disk) {
         return Err("It was used in the last day, so lpm leaves it.".into());
     }
-    (disk.clean)(id)
+    let done = (disk.clean)(id)?;
+    gone.push(Gone::new(item.group, &item.name, done.freed));
+    Ok(done)
 }
 
 #[cfg(test)]
