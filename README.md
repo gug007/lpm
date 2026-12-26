@@ -1,8 +1,8 @@
-# lpm: run dev projects and AI coding agents in one window
+# lpm: run AI coding agents in parallel, next to your dev servers
 
 <p align="center">
-  <i>Start, stop, and duplicate your dev projects in one click.
-  Run Claude Code, Codex, and other AI agents side by side on the same codebase.</i>
+  <i>Start every service in one click, give each agent its own copy of the project,
+  and answer the one that needs you, at your desk or on your phone.</i>
 </p>
 
 <p align="center">
