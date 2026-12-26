@@ -1596,6 +1596,9 @@ export function DiskLook(place) {
 export function DiskClean(item) {
   return invoke("disk_clean", { item });
 }
+export function DiskReset(item) {
+  return invoke("disk_reset", { item });
+}
 export function DiskInUseSize(place) {
   return invoke("disk_in_use_size", { place });
 }
@@ -1643,6 +1646,9 @@ export function DiskOtherSize(id) {
 }
 export function DiskAuto() {
   return invoke("disk_auto");
+}
+export function DiskOutlook() {
+  return invoke("disk_outlook");
 }
 export function MachineDiskSpace() {
   return invoke("machine_disk_space");

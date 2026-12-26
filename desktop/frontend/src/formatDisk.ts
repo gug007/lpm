@@ -2,6 +2,7 @@ import { isWindows } from "./platform";
 
 // macOS and Linux count a disk in thousands, as its maker does; Windows in 1024s.
 const UNIT = isWindows ? 1024 : 1000;
+export const GB = UNIT ** 3;
 
 /** "14.1 GB", as the system's own storage settings would say it. */
 export function formatDisk(bytes: number): string {

@@ -1,15 +1,22 @@
 //! What a project's builds and installs left in its folder. A copy or a worktree
 //! is a project like any other.
+use super::builds::{self, Build};
 use super::{
-    keep, last_size, unix, unused_for, waiting, Cleaned, Group, Item, Look, Part, Place, DAY, SIZES,
+    keep, last_size, unix, unused_for, waiting, worktrees, Cleaned, Group, Item, Look, Part, Place,
+    DAY, SIZES, WORTH_LISTING,
 };
-use crate::rebuildable::{self, Kind, Search};
+use crate::rebuildable::{self, Folder, Kind, Search};
 use crate::rt::AppHandle;
+use crate::ttl_cache::TtlCache;
 use crate::{config, copy_reinstall, foldersize, inuse, project_size, releases};
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+/// What the last look left alone in each project in use, so the page can say it
+/// without going through all of it again.
+static HELD: TtlCache<String, u64> = TtlCache::new(Duration::from_secs(10 * 60));
 
 struct Project {
     name: String,
@@ -28,7 +35,7 @@ fn project(name: &str) -> Option<Project> {
     })
 }
 
-fn place_id(name: &str) -> String {
+pub(super) fn place_id(name: &str) -> String {
     format!("project/{name}")
 }
 
@@ -55,6 +62,8 @@ fn find(name: &str) -> Result<Option<(Project, Vec<PathBuf>)>, String> {
     Ok(Some((project, inside)))
 }
 
+/// While the project is in use, only the old builds that nothing works in are
+/// offered. The rest is left alone until it isn't.
 pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
     let Some((project, inside)) = find(name)? else {
         return Ok(Look::default());
@@ -65,40 +74,115 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
     if keep::has(&place_id(name), Some(&project.root))? {
         return Ok(Look::kept());
     }
-    if let Some(why) = inuse::look(app, &project.root) {
-        return Ok(Look::left_alone(why.short, why.checked));
-    }
+    let in_use = inuse::look(app, &project.root);
     let found = rebuildable::find(&project.root, &inside);
     for folder in &found.folders {
         SIZES.keep(project.root.join(&folder.path), folder.bytes);
     }
-    Ok(Look::of(items(&project, found)))
+    let items = items(&project, found);
+    let Some(why) = in_use else {
+        return Ok(Look::of(items.into_iter().map(|(item, _)| item)));
+    };
+    let around = inuse::around(app, &project.root)
+        .ok()
+        .filter(|_| why.checked);
+    let is_apart = |build: &Build| {
+        let build = build.in_project(&project.root);
+        around.as_ref().is_some_and(|around| !around.need(&build))
+    };
+    let (free, held) = apart(items, is_apart);
+    HELD.keep(project.name.clone(), going(&held));
+    let left = Look::left_alone(why.short, why.checked).left_alone;
+    let mut look = Look::of(free);
+    look.left_alone = left.filter(|_| held.iter().any(|item| item.bytes >= WORTH_LISTING));
+    Ok(look)
 }
 
-fn items(project: &Project, found: Search) -> [Item; 2] {
-    let item = |kind: Kind| {
-        let (group, id) = match kind {
-            Kind::Build => (Group::Build, "build"),
-            Kind::Packages => (Group::Packages, "packages"),
-        };
-        let own = found.folders.iter().filter(|folder| folder.kind == kind);
-        let parts: Vec<Part> = own
-            .map(|folder| Part {
-                path: folder.path.to_string_lossy().into_owned(),
-                bytes: folder.bytes,
-            })
-            .collect();
-        let id = format!("{id}/{}", project.name);
-        let bytes = parts.iter().map(|part| part.bytes).sum();
-        Item {
-            project: Some(project.name.clone()),
-            used_at: found.used_at.and_then(unix),
-            tick: is_ticked(kind, found.used_at),
-            parts,
-            ..Item::new(id, group, project.label.clone(), bytes)
-        }
+/// The builds that can go though the project is in use, and all that can't.
+fn apart(
+    items: Vec<(Item, Option<Build>)>,
+    is_apart: impl Fn(&Build) -> bool,
+) -> (Vec<Item>, Vec<Item>) {
+    let (free, held): (Vec<_>, Vec<_>) = items.into_iter().partition(|(item, build)| {
+        item.tick && item.bytes >= WORTH_LISTING && build.as_ref().is_some_and(&is_apart)
+    });
+    let items = |rows: Vec<(Item, Option<Build>)>| rows.into_iter().map(|(item, _)| item).collect();
+    (items(free), items(held))
+}
+
+/// Each build with what it's made of, and the packages, which go together.
+fn items(project: &Project, found: Search) -> Vec<(Item, Option<Build>)> {
+    let used_at = found.used_at;
+    let (built, packages): (Vec<Folder>, Vec<Folder>) = found
+        .folders
+        .into_iter()
+        .partition(|folder| folder.kind == Kind::Build);
+    let builds = builds::of(
+        &project.root,
+        built.iter().map(|folder| folder.path.clone()),
+    );
+    let own = |build: &Build| -> Vec<&Folder> {
+        let is_own = |folder: &&Folder| build.folders.contains(&folder.path);
+        built.iter().filter(is_own).collect()
     };
-    [item(Kind::Build), item(Kind::Packages)]
+    let big = |build: &&Build| own(build).iter().map(|f| f.bytes).sum::<u64>() >= WORTH_LISTING;
+    let is_one_of_many = builds.iter().filter(big).count() > 1;
+    let trees = worktrees::inside(&project.name, &project.root);
+    // A worktree inside the project takes what was built there with it.
+    let within = |build: &Build| {
+        let holds =
+            |(tree, _): &&(PathBuf, String)| build.folders.iter().all(|f| f.starts_with(tree));
+        trees.iter().find(holds).map(|(_, item)| item.clone())
+    };
+    let mut items: Vec<(Item, Option<Build>)> = Vec::new();
+    for build in builds {
+        let folders = own(&build);
+        let used_at = folders.iter().filter_map(|folder| folder.used_at).max();
+        let item = Item {
+            tick: unused_for(used_at, DAY) && !build.is_slow(),
+            note: build
+                .is_slow()
+                .then(|| "Unity can take hours to make it again".into()),
+            folder: is_one_of_many.then(|| build.key.clone()),
+            within: within(&build),
+            ..item(
+                project,
+                format!("build/{}/{}", project.name, build.key),
+                Group::Build,
+                &folders,
+                used_at,
+            )
+        };
+        items.push((item, Some(build)));
+    }
+    // For the owner to pick: until they are installed again, the project doesn't run.
+    let folders: Vec<&Folder> = packages.iter().collect();
+    let id = format!("packages/{}", project.name);
+    items.push((item(project, id, Group::Packages, &folders, used_at), None));
+    items
+}
+
+fn item(
+    project: &Project,
+    id: String,
+    group: Group,
+    folders: &[&Folder],
+    used_at: Option<SystemTime>,
+) -> Item {
+    let parts: Vec<Part> = folders
+        .iter()
+        .map(|folder| Part {
+            path: folder.path.to_string_lossy().into_owned(),
+            bytes: folder.bytes,
+        })
+        .collect();
+    let bytes = parts.iter().map(|part| part.bytes).sum();
+    Item {
+        project: Some(project.name.clone()),
+        used_at: used_at.and_then(unix),
+        parts,
+        ..Item::new(id, group, project.label.clone(), bytes)
+    }
 }
 
 /// Whether something uses the project `name`. Not one that isn't here any more.
@@ -108,19 +192,55 @@ pub(super) fn is_used(app: &AppHandle, name: &str) -> bool {
 
 /// What would go from the project `name` once nothing uses it.
 pub(super) fn size(name: &str) -> Result<u64, String> {
-    let Some((project, inside)) = find(name)? else {
-        return Ok(0);
-    };
-    let found = rebuildable::find(&project.root, &inside);
-    let items = items(&project, found);
-    let going = items.iter().filter(|item| waiting::goes(item));
-    Ok(going.map(|item| item.bytes).sum())
+    HELD.try_get_or(name.to_string(), || {
+        let Some((project, inside)) = find(name)? else {
+            return Ok(0);
+        };
+        let items = items(&project, rebuildable::find(&project.root, &inside));
+        Ok(going(items.iter().map(|(item, _)| item)))
+    })
 }
 
-/// Packages are for the owner to pick: until they are installed again, the
-/// project doesn't run.
-fn is_ticked(kind: Kind, used_at: Option<SystemTime>) -> bool {
-    kind == Kind::Build && unused_for(used_at, DAY)
+fn going<'a>(items: impl IntoIterator<Item = &'a Item>) -> u64 {
+    let going = items.into_iter().filter(|item| waiting::goes(item));
+    going.map(|item| item.bytes).sum()
+}
+
+/// Deletes the build `which` names, by its project and its key: "web/core/target".
+/// With only a project it's all of them.
+pub(super) fn clean_build(app: &AppHandle, which: &str) -> Result<Cleaned, String> {
+    let Some((name, key)) = which.split_once('/') else {
+        return clean(app, which, Kind::Build);
+    };
+    let Some((project, inside)) = find(name)? else {
+        return Ok(Cleaned::default());
+    };
+    let root = &project.root;
+    let found = folders(&project, &inside, Kind::Build);
+    let Some(build) = builds::of(root, found).into_iter().find(|b| b.key == key) else {
+        return Ok(Cleaned::default());
+    };
+    let act = |still_idle: &dyn Fn() -> Result<(), String>| {
+        keep::ensure_allowed(&place_id(name), Some(root))?;
+        remove(&project, build.folders.clone(), Kind::Build, still_idle)
+    };
+    // Someone may have built since the page looked.
+    let is_old = || {
+        let changed = build
+            .folders
+            .iter()
+            .map(|f| rebuildable::last_change(&root.join(f)));
+        unused_for(changed.max().flatten(), DAY)
+    };
+    let done = match inuse::look(app, root) {
+        Some(why) if why.checked && is_old() => {
+            inuse::while_apart(app, name, root, &build.in_project(root), act)
+        }
+        Some(why) => Err(why.said),
+        None => inuse::while_idle(app, name, root, act),
+    };
+    forget(name);
+    done
 }
 
 pub(super) fn clean(app: &AppHandle, name: &str, kind: Kind) -> Result<Cleaned, String> {
@@ -129,27 +249,37 @@ pub(super) fn clean(app: &AppHandle, name: &str, kind: Kind) -> Result<Cleaned, 
     };
     let done = inuse::while_idle(app, name, &project.root, |still_idle| {
         keep::ensure_allowed(&place_id(name), Some(&project.root))?;
-        remove(&project, &inside, kind, still_idle)
+        remove(&project, folders(&project, &inside, kind), kind, still_idle)
     });
+    forget(name);
+    done
+}
+
+/// What is known of its sizes isn't true any more.
+fn forget(name: &str) {
+    HELD.forget(&name.to_string());
     if let Ok(Some(root)) = project_size::local_root(name) {
         crate::copy_space::forget(&root);
     }
-    done
+}
+
+fn folders(project: &Project, inside: &[PathBuf], kind: Kind) -> Vec<PathBuf> {
+    let (found, _) = rebuildable::locate(&project.root, inside);
+    let own = found.into_iter().filter(|(_, found)| *found == kind);
+    own.map(|(path, _)| path).collect()
 }
 
 /// Where packages go, the project's next Start installs them first.
 fn remove(
     project: &Project,
-    inside: &[PathBuf],
+    folders: Vec<PathBuf>,
     kind: Kind,
     still_idle: &dyn Fn() -> Result<(), String>,
 ) -> Result<Cleaned, String> {
     let apps = Cell::new(0);
-    let folders: Vec<(PathBuf, u64)> = rebuildable::locate(&project.root, inside)
-        .0
+    let folders: Vec<(PathBuf, u64)> = folders
         .into_iter()
-        .filter(|(_, found)| *found == kind)
-        .map(|(path, _)| {
+        .map(|path| {
             let dir = project.root.join(&path);
             let measure = || foldersize::measure(&dir, &rebuildable::kept(&dir, kind)).bytes;
             let bytes = last_size(&dir, measure);
@@ -157,7 +287,7 @@ fn remove(
         })
         .filter(|(_, bytes)| *bytes > 0)
         .collect();
-    copy_reinstall::remember(&project.name, &folders)?;
+    copy_reinstall::remember(&project.name, &project.root, &folders)?;
     let (freed, problem) = project_size::remove_each(folders, still_idle, |path| {
         let dir = project.root.join(path);
         let kept = rebuildable::kept(&dir, kind);

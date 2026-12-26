@@ -11,10 +11,12 @@ fn cleaned_title(machine: &str, title: &str) -> String {
     format!("{title} on {machine}")
 }
 
-fn low_words(machine: &str, free: &str, could_go: &str) -> (String, String) {
+fn low_words(machine: &str, said: &str, could_go: &str) -> (String, String) {
     (
         format!("{machine} is low on disk space"),
-        format!("{free} is free. Open Disk space there to clean up about {could_go} that comes back by itself."),
+        format!(
+            "{said} Open Disk space there to clean up about {could_go} that comes back by itself."
+        ),
     )
 }
 
@@ -24,8 +26,9 @@ pub(crate) fn push_disk_cleaned(app: &AppHandle, title: &str, body: &str) {
     send(app, &title, body);
 }
 
-pub(crate) fn push_disk_low(app: &AppHandle, free: &str, could_go: &str) {
-    let (title, body) = low_words(&crate::sys::machine_name(), free, could_go);
+/// `said` is how much is free, when that runs out and what grew.
+pub(crate) fn push_disk_low(app: &AppHandle, said: &str, could_go: &str) {
+    let (title, body) = low_words(&crate::sys::machine_name(), said, could_go);
     send(app, &title, &body);
 }
 
@@ -51,7 +54,7 @@ mod tests {
             cleaned_title("Studio", "Freed 12.4 GB"),
             "Freed 12.4 GB on Studio"
         );
-        let (title, body) = low_words("Studio", "21 GB", "45 GB");
+        let (title, body) = low_words("Studio", "21 GB is free.", "45 GB");
         assert_eq!(title, "Studio is low on disk space");
         assert_eq!(
             body,

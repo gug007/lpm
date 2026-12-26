@@ -3,6 +3,7 @@
 //! worked out while nobody is at the computer, or right away on a nearly full disk.
 use super::plan::{self, DAY, GB};
 use super::{free, may_work, notice, now, picks, save, Item, Worker};
+use crate::disk::outlook;
 use crate::{diskspace, foldersize};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -84,10 +85,17 @@ impl Worker {
             return Duration::ZERO;
         }
         self.left = None;
+        let grew = std::mem::take(&mut self.seen).note();
         let could_go = std::mem::take(&mut self.kept.low.found);
         if could_go >= WORTH_SAYING {
             self.kept.low.told = true;
-            notice::say_low(&self.app, free().unwrap_or(space.free), could_go);
+            let low = notice::Low {
+                free: free().unwrap_or(space.free),
+                could_go,
+                full_in_days: outlook::disk_outlook().full_in_days,
+                grew,
+            };
+            notice::say_low(&self.app, &low);
         } else {
             self.kept.low.look_again = Some(now() + LOOK_AGAIN_AFTER);
         }
@@ -108,6 +116,7 @@ impl Worker {
                 let goes = |item: &&Item| {
                     item.group.comes_back() && item.busy.is_none() && picks::has(item)
                 };
+                self.seen.add(&look.items);
                 let ticked = look.items.iter().filter(goes);
                 self.kept.low.found += ticked.map(|item| item.bytes).sum::<u64>();
             }

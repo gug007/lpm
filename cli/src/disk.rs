@@ -21,12 +21,13 @@ pub enum Command {
     #[command(
         about = "Clean what is ticked as safe on the Disk space page",
         long_about = "Clean what is ticked under \"Safe to clean\" on the Disk space page in lpm: \
-build files, old test runs and download caches, all of which come back when they're needed. lpm \
-ticks what wasn't used in the last day; what you ticked or unticked there yourself counts here, \
-too. A project that is in use stays. It lists what goes and asks first; \
-without a terminal it needs --yes. Name items to clean only those. The rest of what `lpm disk` \
-lists is yours to pick, on that page. Stopping it (Ctrl-C) stops after the item it is on. Exits 1 \
-when something it was to clean is still there."
+build files, old test runs, download caches and the lock screen pictures iOS simulators keep, all \
+of which come back when they're needed. lpm ticks what wasn't used in the last day; what you \
+ticked or unticked there yourself counts here, too. Each build folder counts on its own, and one \
+that is in use stays. It lists what goes and asks first; without a terminal it needs --yes. Name \
+items to clean only those; a project's name is all of its ticked builds. The rest of what \
+`lpm disk` lists is yours to pick, on that page. Stopping it (Ctrl-C) stops after the item it is \
+on. Exits 1 when something it was to clean is still there."
     )]
     Clean {
         #[arg(help = "Clean only these: names or ids, as `lpm disk` prints them")]
@@ -50,9 +51,12 @@ pub struct Found {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Space {
     pub free: u64,
     pub total: u64,
+    /// At the pace of the last days, when they agree on one.
+    pub full_in_days: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +73,9 @@ pub struct Group {
 pub struct Item {
     pub id: String,
     pub name: String,
+    /// Which one it is where `name` alone doesn't say: "core/target".
+    #[serde(default)]
+    pub folder: Option<String>,
     #[serde(default)]
     pub project: Option<String>,
     pub bytes: u64,
@@ -85,6 +92,15 @@ pub struct Item {
     pub note: Option<String>,
     #[serde(default)]
     pub busy: Option<String>,
+}
+
+impl Item {
+    pub fn title(&self) -> String {
+        match &self.folder {
+            Some(folder) => format!("{} · {folder}", self.name),
+            None => self.name.clone(),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -241,30 +257,47 @@ fn pick<'a>(found: &'a Found, typed: &[String]) -> Result<Vec<(&'a Group, &'a It
         if own.is_empty() {
             own = all().filter(|(_, item)| is_called(item, word)).collect();
         }
-        let one = one_of(found, word, &own)?;
-        if !picked.iter().any(|(_, item)| item.id == one.1.id) {
-            picked.push(one);
+        for one in ticked_of(found, word, &own)? {
+            if !picked.iter().any(|(_, item)| item.id == one.1.id) {
+                picked.push(one);
+            }
         }
     }
     Ok(picked)
 }
 
 fn is_called(item: &Item, word: &str) -> bool {
-    item.name.eq_ignore_ascii_case(word) || item.project.as_deref() == Some(word)
+    item.name.eq_ignore_ascii_case(word)
+        || item.title().eq_ignore_ascii_case(word)
+        || item.project.as_deref() == Some(word)
+        || (word.contains('/') && is_in(&item.id, word))
 }
 
-/// The one item in `own`, all that `word` names, that may go.
-fn one_of<'a>(
+/// Whether `id` is part of `whole`, as "build/web/core/target" is of "build/web".
+fn is_in(id: &str, whole: &str) -> bool {
+    id.strip_prefix(whole)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// "build/web" for each of that project's builds.
+fn whole(item: &Item) -> &str {
+    let mut slashes = item.id.match_indices('/');
+    slashes.nth(1).map_or(&item.id, |(at, _)| &item.id[..at])
+}
+
+/// What may go of `own`, all that `word` names: one item, or several that are
+/// parts of one, such as the builds of a project.
+fn ticked_of<'a>(
     found: &Found,
     word: &str,
     own: &[(&'a Group, &'a Item)],
-) -> Result<(&'a Group, &'a Item), RunError> {
+) -> Result<Vec<(&'a Group, &'a Item)>, RunError> {
     let safe: Vec<_> = own.iter().filter(|(group, _)| group.safe).collect();
     let ticked: Vec<_> = safe.iter().filter(|(_, item)| item.tick).collect();
-    if let [one] = ticked[..] {
-        return Ok(**one);
-    }
-    if !ticked.is_empty() {
+    if let Some((_, first)) = ticked.first() {
+        if ticked.iter().all(|(_, item)| whole(item) == whole(first)) {
+            return Ok(ticked.into_iter().map(|one| **one).collect());
+        }
         let ids: Vec<&str> = ticked.iter().map(|(_, item)| item.id.as_str()).collect();
         return Err(RunError::NotFound(format!(
             "{word:?} is ambiguous — matches: {}",
@@ -288,7 +321,7 @@ fn one_of<'a>(
             || left
                 .id
                 .split_once('/')
-                .is_some_and(|(_, name)| name == tail)
+                .is_some_and(|(_, name)| name == tail || is_in(tail, name) || is_in(name, tail))
     };
     if let Some(left) = found.left_alone.iter().find(is_left) {
         return Err(RunError::Internal(format!(

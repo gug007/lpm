@@ -12,7 +12,14 @@ export interface Before {
 
 export type Earlier = Readonly<Record<string, Before>>;
 
-const WORTH_SAYING = 1e9;
+export const WORTH_SAYING = 1e9;
+
+/** How much more each of `items` takes than on the earlier day it is compared with. */
+export const changesIn = (items: readonly DiskItem[], earlier: Earlier) =>
+  items.flatMap((item) => {
+    const before = earlier[keyOf(item)];
+    return before ? [{ item, at: before.at, more: item.bytes - before.bytes }] : [];
+  });
 
 /** What a check found, by item, to compare a later one with. */
 export const sizesOf = (items: readonly DiskItem[]): Record<string, number> =>
@@ -21,10 +28,7 @@ export const sizesOf = (items: readonly DiskItem[]): Record<string, number> =>
 /** "12 GB more than Monday", when `items` grew that much. Only the ones that were
  *  there on that day count, so a new project isn't called growth. */
 export function growthText(items: readonly DiskItem[], earlier: Earlier, nowMs: number): string {
-  const known = items.flatMap((item) => {
-    const before = earlier[keyOf(item)];
-    return before ? [{ at: before.at, more: item.bytes - before.bytes }] : [];
-  });
+  const known = changesIn(items, earlier);
   const at = Math.max(0, ...known.map((one) => one.at));
   const more = known.reduce((n, one) => n + (one.at === at ? one.more : 0), 0);
   return more >= WORTH_SAYING ? `${formatDisk(more)} more than ${dayName(at, nowMs)}` : "";

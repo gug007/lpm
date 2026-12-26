@@ -76,7 +76,7 @@ fn python(step: &Step, project: &Project) -> Option<Missing> {
     if there.exists() && !project.fixing(&step.dir) {
         return None;
     }
-    if there.exists() && !project.installing(&step.dir) && settled(&packages_of(&there)) {
+    if there.exists() && !project.installing(&step.dir) && settled(&packages_in(&there).unwrap_or(there)) {
         return None;
     }
     let has = |file: &str| step.dir.join(file).exists();
@@ -98,15 +98,15 @@ fn python(step: &Step, project: &Project) -> Option<Missing> {
     })
 }
 
-fn packages_of(venv: &Path) -> PathBuf {
+/// The folder of the packages in a Python environment.
+pub(crate) fn packages_in(venv: &Path) -> Option<PathBuf> {
     let windows = venv.join("Lib/site-packages");
     if windows.is_dir() {
-        return windows;
+        return Some(windows);
     }
-    std::fs::read_dir(venv.join("lib"))
-        .ok()
-        .and_then(|mut dirs| dirs.find_map(|d| Some(d.ok()?.path().join("site-packages"))))
-        .unwrap_or_else(|| venv.to_path_buf())
+    let versions = std::fs::read_dir(venv.join("lib")).ok()?.flatten();
+    let mut all = versions.map(|version| version.path().join("site-packages"));
+    all.find(|packages| packages.is_dir())
 }
 
 fn poetry(step: &Step, project: &Project) -> Option<Missing> {

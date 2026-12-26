@@ -12,9 +12,11 @@ import {
   DiskNote,
   DiskOthers,
   DiskOtherSize,
+  DiskOutlook as Outlook,
   DiskPick,
   DiskPicks as Picks,
   DiskPlaces,
+  DiskReset,
   DiskResetPicks,
   DiskWait,
   DiskWaiting,
@@ -24,9 +26,12 @@ import {
 import type { Before } from "./diskGrowth";
 import type { Gone, PastCleaning } from "./diskHistory";
 import type { DiskCleaned, DiskItem, DiskLook, DiskPlace } from "./diskItems";
+import { parseOutlook, type DiskOutlook } from "./diskOutlook";
 import { readPicks, type DiskPicks, type PickChange } from "./diskPicks";
 import { parseDiskSpace, type CopySpaceInfo, type DiskSpace } from "./diskSpace";
+import { errorText } from "./errorText";
 import { offeredCopies, readMergedCopy } from "./mergedCopies";
+import { peerLacks } from "./peer/lacks";
 import { peerSlugOf, stripMarker } from "./peer/markers";
 import { agentBusy } from "./sidebarAgents";
 import { useAppStore } from "./store/app";
@@ -150,6 +155,15 @@ export async function readDisk(machine: string): Promise<DiskSpace | null> {
   }
 }
 
+/** How the free space changes; null when an older lpm there doesn't say. */
+export async function readOutlook(machine: string): Promise<DiskOutlook | null> {
+  try {
+    return parseOutlook(await (machine ? PeerInvoke(machine, "disk_outlook", {}) : Outlook()));
+  } catch {
+    return null;
+  }
+}
+
 const COPY = "copy/";
 const isCopy = (id: string) => id.startsWith(COPY);
 
@@ -215,6 +229,17 @@ export async function cleanItem(machine: string, item: DiskItem): Promise<DiskCl
     const done = await (machine ? PeerInvoke(machine, "disk_clean", { item: item.id }) : DiskClean(item.id));
     return done as DiskCleaned;
   } catch (err) {
-    return { freed: 0, problem: err instanceof Error ? err.message : String(err) };
+    return { freed: 0, problem: errorText(err) };
+  }
+}
+
+/** Empties a simulator, which stays with its name and ID. */
+export async function resetItem(machine: string, item: DiskItem): Promise<DiskCleaned> {
+  try {
+    const done = await (machine ? PeerInvoke(machine, "disk_reset", { item: item.id }) : DiskReset(item.id));
+    return done as DiskCleaned;
+  } catch (err) {
+    const isOlder = peerLacks("disk_reset", err);
+    return { freed: 0, problem: isOlder ? "Update lpm on that computer to reset it from here." : errorText(err) };
   }
 }

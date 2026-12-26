@@ -28,6 +28,7 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
         left,
         &Disk {
             goes_on: &|| cleaned.borrow().len() < most,
+            is_low: &|| false,
             look: &|place| {
                 Look::of(match place {
                     "a" => vec![item("a-old", Some(8), true), item("a-new", Some(6), true)],
@@ -37,7 +38,7 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
             },
             picked: &|item| item.tick,
             clean: &|item| {
-                cleaned.borrow_mut().push(item.to_string());
+                cleaned.borrow_mut().push(item.id.clone());
                 Cleaned {
                     freed: 5,
                     ..Cleaned::default()
@@ -75,6 +76,7 @@ fn takes_what_comes_back_and_the_rest_only_with_the_owners_word() {
         ..Item::new("x".into(), group, "x", 1)
     };
     let careful = weekly();
+    let is_wanted = |item: &Item, plan: &Plan| is_wanted(item, plan, &|| false);
     let all = Plan {
         for_good: true,
         ..careful
@@ -85,6 +87,7 @@ fn takes_what_comes_back_and_the_rest_only_with_the_owners_word() {
         Group::Caches,
         Group::Packages,
         Group::Previews,
+        Group::Leftovers,
     ] {
         assert!(is_wanted(&of(group), &careful), "{group:?}");
     }

@@ -3,6 +3,7 @@
 // before any service runs, so freeing space never leaves a copy that can't start.
 use crate::config;
 use crate::copy_space::DEPENDENCIES;
+use crate::packages_back;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -42,9 +43,10 @@ fn key(rel: &Path) -> String {
     rel.to_string_lossy().replace('\\', "/")
 }
 
-/// Note which of `going`, folders of the project about to be deleted, the next
-/// Start has to install again.
-pub(crate) fn remember(name: &str, going: &[(PathBuf, u64)]) -> Result<(), String> {
+/// Note which of `going`, folders of the project in `root` about to be deleted, the
+/// next Start has to install again.
+pub(crate) fn remember(name: &str, root: &Path, going: &[(PathBuf, u64)]) -> Result<(), String> {
+    packages_back::remember(name, root, going)?;
     let dirs: Vec<String> = going
         .iter()
         .filter(|(dir, _)| dir.file_name().is_some_and(|n| n == DEPENDENCIES))
@@ -68,7 +70,7 @@ pub(crate) fn remember(name: &str, going: &[(PathBuf, u64)]) -> Result<(), Strin
 /// Whether `name`'s next Start installs its dependencies by itself.
 pub(crate) fn is_pending(name: &str) -> bool {
     let _guard = LOCK.lock().unwrap();
-    load().contains_key(name)
+    load().contains_key(name) || packages_back::is_pending(name)
 }
 
 /// Duplicate's Reinstall, in a copy that came without its dependencies: installs
@@ -150,6 +152,23 @@ pub(crate) fn install_order(root: &Path, dirs: &[String]) -> Vec<PathBuf> {
 /// Before `name` starts: install the dependencies freeing space removed. A
 /// failed install stops the start and is tried again next time.
 pub(crate) fn reinstall_before_start(name: &str) -> Result<(), String> {
+    if !is_pending(name) {
+        return Ok(());
+    }
+    let root = crate::project_size::local_root(name)?;
+    let why = |e| format!("Couldn't install dependencies before starting: {e}");
+    install_node(name, root.as_deref()).map_err(why)?;
+    // After Node's, which some of them are made from.
+    match root {
+        Some(root) => {
+            packages_back::install(name, &root, crate::projects_crud::run_install_command)
+                .map_err(why)
+        }
+        None => Ok(()),
+    }
+}
+
+fn install_node(name: &str, root: Option<&Path>) -> Result<(), String> {
     let dirs = {
         let _guard = LOCK.lock().unwrap();
         match load().remove(name) {
@@ -157,16 +176,15 @@ pub(crate) fn reinstall_before_start(name: &str) -> Result<(), String> {
             None => return Ok(()),
         }
     };
-    if let Some(root) = crate::project_size::local_root(name)? {
-        for dir in install_order(&root, &dirs) {
-            if dir.join(crate::copy_space::DEPENDENCIES).is_dir() {
+    if let Some(root) = root {
+        for dir in install_order(root, &dirs) {
+            if dir.join(DEPENDENCIES).is_dir() {
                 continue;
             }
             let Some(pm) = crate::detect::package_manager_of(&dir) else {
                 continue;
             };
-            crate::projects_crud::run_install(&dir, pm)
-                .map_err(|e| format!("Couldn't install dependencies before starting: {e}"))?;
+            crate::projects_crud::run_install(&dir, pm)?;
         }
     }
     let _guard = LOCK.lock().unwrap();

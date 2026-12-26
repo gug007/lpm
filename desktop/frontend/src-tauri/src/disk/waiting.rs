@@ -124,11 +124,11 @@ fn clean(app: &AppHandle, place: &str) -> bool {
     let mut cleaned = Vec::new();
     for item in look.items.iter().filter(|item| goes(item)) {
         let done = super::clean(app, &item.id).unwrap_or_default();
-        cleaned.push(Gone::new(item.group, &item.name, done.freed));
+        cleaned.push(Gone::new(item.group, &item.title(), done.freed));
     }
     let freed: u64 = cleaned.iter().map(|gone| gone.freed).sum();
     if freed > 0 {
-        let name = cleaned[0].name.clone();
+        let name = look.items[0].name.clone();
         history::add(By::Lpm, cleaned);
         auto::say_waited(app, &name, freed);
     }

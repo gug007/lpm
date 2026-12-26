@@ -60,6 +60,26 @@ it("shows which folders go, the biggest ones, and where they are", async () => {
   expect(bridge.RevealInFinder).toHaveBeenCalledWith("/code/web/apps/0/build");
 });
 
+it("says which build it is where a project has several", async () => {
+  await render({ ...web, id: "build/web/core/target", folder: "core/target", usedAt: Date.now() / 1000 - 9 * 86_400 });
+  expect(container.textContent).toContain("web · core/target");
+  expect(container.textContent).toContain("Used 9 days ago");
+  await click(labelled("More for web · core/target"));
+  await click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Never clean this project")));
+  expect(useDisk.getState().left).toMatchObject([{ id: "project/web", name: "web", kept: true }]);
+});
+
+it("keeps lpm away from what Xcode built for one app", async () => {
+  const shop: Item = { ...web, id: "cache/xcode/Shop-a", name: "Xcode", folder: "Shop", project: null };
+  useDisk.setState({ items: [shop, web] });
+  await render(shop);
+  await click(labelled("More for Xcode · Shop"));
+  await click([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Never clean this")));
+  expect(bridge.DiskKeep).toHaveBeenCalledWith("cache/xcode/Shop-a", true);
+  expect(useDisk.getState().items).toEqual([web]);
+  expect(useDisk.getState().left).toMatchObject([{ id: "cache/xcode/Shop-a", name: "Xcode · Shop" }]);
+});
+
 it("only names the folders of a project on another computer", async () => {
   useDisk.setState({ machine: "aaaaaaaa" });
   await render(web);

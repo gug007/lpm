@@ -31,6 +31,16 @@ describe("what is ticked", () => {
     expect(picks).toEqual(NO_PICKS);
   });
 
+  it("holds a tick for all of a project's builds, made before each had its own", () => {
+    const pick = { group: "build" as const, on: false, at: 1 };
+    const old: DiskPicks = { groups: {}, items: { "build/web": pick } };
+    const [core, next, other] = ["build/web/core/target", "build/web/.next", "build/web-2/.next"].map((id) => item(id));
+    expect([core, next, other].map((i) => isTicked(i!, old))).toEqual([false, false, true]);
+    const picks = choose(old, [core!], true);
+    expect([core, next].map((i) => isTicked(i!, picks))).toEqual([true, false]);
+    expect(choose(picks, [core!], false)).toEqual(old);
+  });
+
   it("holds for what turns up later in a group that was ticked as a whole", () => {
     let picks = choose(NO_PICKS, [packages], true, true);
     expect(isTicked(item("packages/new", { group: "packages", tick: false }), picks)).toBe(true);

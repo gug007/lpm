@@ -16,10 +16,17 @@ export interface DiskItem {
   id: string;
   group: DiskGroupId;
   name: string;
+  // Which one it is where `name` alone doesn't say: "core/target".
+  folder?: string | null;
   // The project it's in, by its name on its own computer.
   project: string | null;
   bytes: number;
   usedAt: number | null;
+  // When lpm last emptied a download cache; null for never.
+  emptiedAt?: number | null;
+  // How much of it nothing used for so many days, for each choice of
+  // UNUSED_DAYS; empty when that can't be told.
+  aged?: { days: number; bytes: number }[];
   // Whether lpm picks it, until someone says otherwise (diskPicks.ts).
   tick: boolean;
   // A finished copy's pull request.
@@ -45,7 +52,7 @@ export interface DiskPlace {
   forGood?: boolean;
 }
 
-// Why nothing in a place can go for now.
+// Why what isn't listed of a place can't go for now.
 export interface LeftAloneReason {
   why: string;
   inUse: boolean;
@@ -77,6 +84,9 @@ export interface DiskGroupRow extends DiskGroup {
   state: CheckState;
 }
 
+/** What an item is called where its row isn't there to look at. */
+export const itemTitle = ({ name, folder }: Pick<DiskItem, "name" | "folder">) => (folder ? `${name} · ${folder}` : name);
+
 export const bytesOf = (items: readonly DiskItem[]) => items.reduce((n, item) => n + item.bytes, 0);
 
 /** Whether an item goes with one of `going`: what a copy or a simulator holds. */
@@ -85,6 +95,16 @@ export function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolea
   const copies = new Set(going.filter((i) => i.group === "copies").map((i) => i.project));
   return (item) =>
     (!!item.within && ids.has(item.within)) || (item.group !== "copies" && !!item.project && copies.has(item.project));
+}
+
+const MOST_TOOLS = 5;
+
+/** "npm, Go and Cargo", with the smallest ones only counted. */
+function toolsOf(caches: readonly DiskItem[]): string {
+  const names = [...new Set(caches.map((i) => i.name))];
+  if (names.length <= MOST_TOOLS) return listNames(names);
+  const shown = names.slice(0, MOST_TOOLS - 1);
+  return listNames([...shown, `${names.length - shown.length} more`]);
 }
 
 /** The groups that have something in them, biggest item first. What goes with a
@@ -99,7 +119,7 @@ export function groupRows(items: readonly DiskItem[], picks: DiskPicks): DiskGro
       .sort((a, b) => b.bytes - a.bytes);
     if (own.length === 0) return [];
     const chosen = own.filter((i) => i.checked);
-    const text = group.id === "caches" ? `Kept by ${listNames(own.map((i) => i.name))} to install faster` : group.text;
+    const text = group.id === "caches" ? `Kept by ${toolsOf(own)} to install faster` : group.text;
     return [
       { ...group, text, items: own, bytes: bytesOf(own), chosen: bytesOf(chosen), state: checkState(chosen.length, own.filter((i) => !i.busy).length) },
     ];
@@ -164,12 +184,16 @@ function ago(at: number, nowMs: number): string {
 
 /** What an item's row says beside its name. */
 export function itemNote(item: DiskItem, nowMs: number): string {
+  if (item.group === "worktrees") {
+    const changed = item.usedAt !== null && `Changed ${ago(item.usedAt, nowMs)}`;
+    return [item.busy || item.note, changed].filter(Boolean).join(" · ");
+  }
   if (item.busy || item.note) return item.busy || item.note!;
   if (item.mergedIn) return `Merged in #${item.mergedIn}`;
   if (item.group === "caches") return "All projects";
   if (item.usedAt === null) return "";
   const used = ago(item.usedAt, nowMs);
-  return item.group === "build" && !item.project ? `All projects, used ${used}` : `Used ${used}`;
+  return item.group === "build" && !item.project && !item.folder ? `All projects, used ${used}` : `Used ${used}`;
 }
 
 export const UNCHECKED: LeftAloneReason = { why: "Couldn't be checked", inUse: false };

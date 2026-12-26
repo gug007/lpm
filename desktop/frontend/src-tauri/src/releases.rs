@@ -152,8 +152,8 @@ fn archives(dir: &Path, depth: usize, kept: &mut Vec<PathBuf>) {
     }
 }
 
-fn entries(dir: &Path) -> Vec<PathBuf> {
-    // A folder that is a link leads out of the build folder.
+/// What is directly in `dir`. Nothing where it's a link, which leads elsewhere.
+pub(crate) fn entries(dir: &Path) -> Vec<PathBuf> {
     if !is_real_dir(dir) {
         return Vec::new();
     }

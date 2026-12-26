@@ -14,7 +14,7 @@ describe("what goes by itself", () => {
     project: null,
     bytes: 1e9,
     usedAt: days === null ? null : now / 1000 - days * 86_400,
-    tick: ["build", "runs", "caches"].includes(group),
+    tick: ["build", "runs", "caches", "previews"].includes(group),
     ...over,
   });
   const items = [
@@ -42,9 +42,9 @@ describe("what goes by itself", () => {
     },
   };
   const goes = (chosen: DiskPicks, unusedDays: number, forGood?: boolean) =>
-    wouldClean(items, chosen, { unusedDays, forGood }, now).map((i) => i.id);
-  const words = (chosen: DiskPicks) => {
-    const { goes, forGood, byHand } = autoKinds(items, chosen);
+    wouldClean(items, chosen, { unusedDays, belowGb: 0, forGood }, now, null).map((i) => i.id);
+  const words = (chosen: DiskPicks, found = items) => {
+    const { goes, forGood, byHand } = autoKinds(found, chosen);
     return [goes, forGood, byHand].map((kinds) => kinds.map((g) => g.id));
   };
 
@@ -62,10 +62,49 @@ describe("what goes by itself", () => {
 
   it("counts the pictures of a simulator that goes once", () => {
     const withPictures = [...items, item("previews/1", "previews", 40, { within: "simulator/1" })];
-    const chosen = { ...picks, groups: { ...picks.groups, previews: true } };
-    const ids = (forGood: boolean) => wouldClean(withPictures, chosen, { unusedDays: 30, forGood }, now).map((i) => i.id);
+    const ids = (forGood: boolean) => wouldClean(withPictures, picks, { unusedDays: 30, belowGb: 0, forGood }, now, null).map((i) => i.id);
     expect(ids(false)).toEqual(["previews/1"]);
     expect(ids(true)).toEqual(["simulator/1"]);
+  });
+
+  it("takes a cache used today about once a month, and sooner when space is low", () => {
+    const cache = (emptied: number | null | undefined) =>
+      item("cache/npm", "caches", 0, { emptiedAt: emptied == null ? emptied : at - emptied * 86_400 });
+    const goes = (emptied: number | null | undefined, free: number | null) =>
+      wouldClean([cache(emptied)], NO_PICKS, { unusedDays: 3, belowGb: 100 }, now, free).length === 1;
+    expect(goes(null, 500e9)).toBe(true);
+    expect(goes(28, 500e9)).toBe(true);
+    expect(goes(21, 500e9)).toBe(false);
+    expect(goes(4, 40e9)).toBe(true);
+    expect(goes(2, 40e9)).toBe(false);
+    expect(goes(4, null)).toBe(false);
+    // An older lpm there goes by when it was last used.
+    expect(goes(undefined, 40e9)).toBe(false);
+  });
+
+  it("takes only the part of Docker's cache that is old enough, once Docker says", () => {
+    const docker = item("docker", "docker", 0, {
+      bytes: 9e9,
+      aged: [
+        { days: 3, bytes: 5e9 },
+        { days: 7, bytes: 5e5 },
+      ],
+    });
+    const took = (unusedDays: number) =>
+      wouldClean([docker], picks, { unusedDays, belowGb: 0 }, now, null).map((i) => i.bytes);
+    expect(took(3)).toEqual([5e9]);
+    expect(took(7)).toEqual([]);
+    expect(took(0)).toEqual([9e9]);
+    expect(words(picks, [docker])[0]).toContain("docker");
+    const silent = { ...docker, aged: [] };
+    expect(wouldClean([silent], picks, { unusedDays: 3, belowGb: 0 }, now, null)).toEqual([]);
+    expect(words(picks, [silent])[2]).toContain("docker");
+  });
+
+  it("names simulator pictures only on a computer that has some", () => {
+    const pictures = item("previews/1", "previews", 0, { tick: false });
+    expect(words(NO_PICKS, [...items, pictures])[0]).toEqual(["build", "runs", "caches", "previews"]);
+    expect(words({ ...NO_PICKS, groups: { previews: false } }, [...items, pictures])[0]).toEqual(["build", "runs", "caches"]);
   });
 
   it("names a kind that is off no more, and one ticked in a project that is in use", () => {

@@ -83,6 +83,11 @@ impl Plan {
         Duration::from_secs(self.unused_days * DAY)
     }
 
+    /// Whether less is free than the owner wants.
+    pub fn is_low(&self, free: Option<u64>) -> bool {
+        free.is_some_and(|free| free < self.below)
+    }
+
     /// Whether the disk is so full that the next one shouldn't wait until nobody
     /// is around. Never for someone who said not to clean up early.
     pub fn is_urgent(&self, free: Option<u64>) -> bool {
@@ -96,7 +101,7 @@ impl Plan {
         let last = kept.last.as_ref();
         let started = last.map(|last| last.started);
         let regular = kept.on_since.max(started).unwrap_or(0) + self.every;
-        if !free.is_some_and(|free| free < self.below) {
+        if !self.is_low(free) {
             return regular;
         }
         let wait = match (self.is_urgent(free), last) {

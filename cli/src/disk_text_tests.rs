@@ -15,7 +15,7 @@ fn found() -> Found {
         "space": { "free": 41_200_000_000u64, "total": 994_000_000_000u64 },
         "groups": [
             { "name": "Build files", "safe": true, "bytes": 8_600_000_000u64, "items": [
-                { "id": "build/web", "name": "Web shop", "bytes": 8_100_000_000u64, "tick": true, "usedAt": days_ago(3) },
+                { "id": "build/web/core/target", "name": "Web shop", "folder": "core/target", "bytes": 8_100_000_000u64, "tick": true, "usedAt": days_ago(3) },
                 { "id": "build/api", "name": "API", "bytes": 500_000_000, "usedAt": days_ago(0) },
             ] },
             { "name": "Installed packages", "safe": false, "bytes": 28_000_000_000u64, "items": packages },
@@ -31,6 +31,25 @@ fn found() -> Found {
 }
 
 #[test]
+fn says_when_the_disk_is_full_only_when_lpm_can_tell() {
+    let first_line = |space: Value| {
+        let found = serde_json::from_value(json!({ "space": space, "groups": [] })).unwrap();
+        let out = list(&PLAIN, &found, NOW);
+        out.lines().next().unwrap().to_string()
+    };
+    let full = |days: u64| first_line(json!({ "free": 9, "total": 10, "fullInDays": days }));
+    assert!(full(1).ends_with(", full in about a day at this pace"));
+    assert!(full(13).ends_with(", full in about 13 days at this pace"));
+    assert!(full(18).ends_with(", full in about 3 weeks at this pace"));
+    for space in [
+        json!({ "free": 9, "total": 10, "fullInDays": null }),
+        json!({ "free": 9, "total": 10 }),
+    ] {
+        assert!(!first_line(space).contains("full in"));
+    }
+}
+
+#[test]
 #[cfg(not(windows))]
 fn lists_what_goes_what_the_user_decides_and_what_stays() {
     let out = list(&PLAIN, &found(), NOW);
@@ -39,17 +58,17 @@ fn lists_what_goes_what_the_user_decides_and_what_stays() {
 
 Safe to clean
   Build files · 8.6 GB
-    ✓ Web shop    8.1 GB  build/web  used 3d ago
-      API         500 MB  build/api  used just now
+    ✓ Web shop · core/target    8.1 GB  build/web/core/target  used 3d ago
+      API                       500 MB  build/api  used just now
   `lpm disk clean` frees 8.1 GB (✓). It all comes back when it's needed.
 
 You decide
   Installed packages · 28 GB
-      p1            7 GB  packages/p1
-      p2            6 GB  packages/p2
-      p3            5 GB  packages/p3
-      p4            4 GB  packages/p4
-      p5            3 GB  packages/p5
+      p1                          7 GB  packages/p1
+      p2                          6 GB  packages/p2
+      p3                          5 GB  packages/p3
+      p4                          4 GB  packages/p4
+      p5                          3 GB  packages/p5
       and 2 more, 3 GB
   Pick these on the Disk space page in lpm.
 
@@ -99,7 +118,10 @@ fn the_plan_names_each_item_and_the_total() {
     let group = &found.groups[0];
     let picked: Vec<_> = group.items.iter().map(|item| (group, item)).collect();
     let out = plan(&PLAIN, &picked, NOW);
-    assert!(out.starts_with("  Build files\n      Web shop"), "{out}");
+    assert!(
+        out.starts_with("  Build files\n      Web shop · core/target"),
+        "{out}"
+    );
     assert!(
         out.ends_with("8.6 GB in all. It comes back when it's needed.\n"),
         "{out}"

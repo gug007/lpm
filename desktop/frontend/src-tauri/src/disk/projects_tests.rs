@@ -45,7 +45,10 @@ fn deletes_the_builds_and_leaves_the_rest() {
         freed,
         problem,
         kept,
-    } = remove(&web, &[], Kind::Build, &|| Ok(())).unwrap();
+    } = remove(&web, folders(&web, &[], Kind::Build), Kind::Build, &|| {
+        Ok(())
+    })
+    .unwrap();
     assert!(freed >= 32 * 1024, "{freed}");
     assert_eq!((problem, kept), (None, 0));
     assert_eq!(
@@ -65,7 +68,10 @@ fn a_finished_release_stays_and_is_not_promised() {
     let one_file = target.unwrap().bytes;
     assert!((16 * 1024..32 * 1024).contains(&one_file), "{one_file}");
 
-    let done = remove(&web, &[], Kind::Build, &|| Ok(())).unwrap();
+    let done = remove(&web, folders(&web, &[], Kind::Build), Kind::Build, &|| {
+        Ok(())
+    })
+    .unwrap();
     assert_eq!((done.problem, done.kept), (None, 1));
     assert!(dir.path().join(release).exists());
     assert!(!dir.path().join("core/target/debug").exists());
@@ -106,7 +112,13 @@ fn stops_when_someone_starts_using_the_project() {
             Err("Web is running. Stop it first.".to_string())
         }
     };
-    let Cleaned { freed, problem, .. } = remove(&web, &[], Kind::Build, &still_idle).unwrap();
+    let Cleaned { freed, problem, .. } = remove(
+        &web,
+        folders(&web, &[], Kind::Build),
+        Kind::Build,
+        &still_idle,
+    )
+    .unwrap();
     assert!(freed > 0);
     assert_eq!(problem.as_deref(), Some("Web is running. Stop it first."));
     let builds = ["web/.next", "core/target"];
@@ -140,7 +152,13 @@ fn deleted_packages_come_back_with_the_next_start() {
 
     let (web, inside) = find("web").unwrap().unwrap();
     assert_eq!(inside, [root.join("apps/api")]);
-    let Cleaned { problem, .. } = remove(&web, &inside, Kind::Packages, &|| Ok(())).unwrap();
+    let Cleaned { problem, .. } = remove(
+        &web,
+        folders(&web, &inside, Kind::Packages),
+        Kind::Packages,
+        &|| Ok(()),
+    )
+    .unwrap();
     assert_eq!(problem, None);
     assert_eq!(
         left(&root),
@@ -151,11 +169,97 @@ fn deleted_packages_come_back_with_the_next_start() {
     assert!(!copy_reinstall::is_pending("api"));
 }
 
+fn searched(folders: &[(&str, Kind, u64, u64)]) -> Search {
+    let folder = |(path, kind, megabytes, days): &(&str, Kind, u64, u64)| Folder {
+        path: path.into(),
+        kind: *kind,
+        bytes: megabytes * WORTH_LISTING,
+        used_at: SystemTime::now().checked_sub(DAY * *days as u32 + DAY / 2),
+    };
+    Search {
+        folders: folders.iter().map(folder).collect(),
+        used_at: Some(SystemTime::now()),
+    }
+}
+
+fn web(root: &Path) -> Project {
+    Project {
+        name: "web".into(),
+        label: "Web".into(),
+        root: root.to_path_buf(),
+    }
+}
+
 #[test]
-fn only_builds_unused_for_a_day_are_ticked() {
-    let ago = |time| SystemTime::now().checked_sub(time);
-    assert!(is_ticked(Kind::Build, ago(2 * DAY)));
-    assert!(!is_ticked(Kind::Build, ago(DAY / 2)));
-    assert!(!is_ticked(Kind::Build, None));
-    assert!(!is_ticked(Kind::Packages, ago(90 * DAY)));
+fn each_build_is_ticked_by_its_own_age_and_packages_never() {
+    let found = searched(&[
+        ("core/target", Kind::Build, 9, 3),
+        ("web/.next", Kind::Build, 5, 0),
+        ("node_modules", Kind::Packages, 7, 90),
+        ("web/node_modules", Kind::Packages, 1, 90),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let items = items(&web(dir.path()), found);
+    let said: Vec<_> = items
+        .iter()
+        .map(|(i, _)| (i.id.as_str(), i.title(), i.parts.len(), i.tick))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("build/web/core/target", "Web · core/target".into(), 1, true),
+            ("build/web/web/.next", "Web · web/.next".into(), 1, false),
+            ("packages/web", "Web".into(), 2, false),
+        ]
+    );
+}
+
+#[test]
+fn a_projects_only_build_goes_by_the_projects_name() {
+    let found = searched(&[
+        ("target", Kind::Build, 9, 3),
+        ("x/.next", Kind::Build, 0, 3),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let items = items(&web(dir.path()), found);
+    assert_eq!(items[0].0.id, "build/web/target");
+    assert_eq!(items[0].0.title(), "Web");
+}
+
+#[test]
+fn in_a_project_in_use_only_old_builds_nothing_works_in_go() {
+    let found = searched(&[
+        ("core/target", Kind::Build, 9, 3),
+        ("web/.next", Kind::Build, 5, 3),
+        ("app/target", Kind::Build, 4, 0),
+        ("tiny/target", Kind::Build, 0, 3),
+        ("node_modules", Kind::Packages, 7, 3),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let items = items(&web(dir.path()), found);
+    let (free, held) = apart(items, |build| build.key != "web/.next");
+    let ids = |items: &[Item]| items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&free), ["build/web/core/target"]);
+    assert_eq!(
+        ids(&held),
+        [
+            "build/web/web/.next",
+            "build/web/app/target",
+            "build/web/tiny/target",
+            "packages/web"
+        ]
+    );
+}
+
+#[test]
+fn one_build_goes_and_the_others_stay() {
+    let dir = tempfile::tempdir().unwrap();
+    let web = project(dir.path());
+    let all = folders(&web, &[], Kind::Build);
+    let builds = builds::of(dir.path(), all);
+    let core = builds.iter().find(|b| b.key == "core/target").unwrap();
+    let done = remove(&web, core.folders.clone(), Kind::Build, &|| Ok(())).unwrap();
+    assert!(done.freed >= 16 * 1024 && done.problem.is_none());
+    assert!(!left(dir.path()).contains(&"core/target"));
+    assert!(left(dir.path()).contains(&"web/.next"));
 }

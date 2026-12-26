@@ -1,6 +1,6 @@
 import { dayName } from "./autoCleanup";
 import type { DiskGroupId } from "./diskGroups";
-import type { DiskCleaned, DiskItem } from "./diskItems";
+import { itemTitle, type DiskCleaned, type DiskItem } from "./diskItems";
 import { capitalized } from "./speech";
 
 export interface Gone {
@@ -19,9 +19,9 @@ export interface PastCleaning {
 
 /** What a cleanup took so far, to remember. */
 export function takenSoFar(plan: readonly DiskItem[], results: Readonly<Record<string, DiskCleaned>>): Gone[] {
-  return plan.flatMap(({ id, group, name }) => {
-    const freed = results[id]?.freed ?? 0;
-    return freed > 0 ? [{ group, name, freed }] : [];
+  return plan.flatMap((item) => {
+    const freed = results[item.id]?.freed ?? 0;
+    return freed > 0 ? [{ group: item.group, name: itemTitle(item), freed }] : [];
   });
 }
 

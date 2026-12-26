@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   bridge: {
     CopySpace: vi.fn(),
     DiskClean: vi.fn(),
+    DiskReset: vi.fn(),
+    DiskOutlook: vi.fn(),
     DiskLook: vi.fn(),
     DiskPlaces: vi.fn(),
     DiskInUseSize: vi.fn(),
@@ -29,7 +31,7 @@ vi.mock("./mergedCopies", async (original) => ({
   readMergedCopy: h.readMergedCopy,
 }));
 
-const { cleanItem, lookIn, readPlaces } = await import("./diskApi");
+const { cleanItem, lookIn, readOutlook, readPlaces, resetItem } = await import("./diskApi");
 
 const SLUG = "aaaaaaaa";
 const merged = { number: 212, title: "Fix", clean: true };
@@ -121,6 +123,34 @@ describe("finished copies", () => {
   it("count as kept when deleting them fails", async () => {
     h.app.removeProjectsBatch.mockResolvedValue([]);
     expect(await cleanItem("", row)).toMatchObject({ freed: 0, problem: "It couldn't be deleted." });
+  });
+});
+
+describe("a simulator to reset", () => {
+  const simulator = { ...row, id: "simulator/1", group: "simulators" as const };
+
+  it("is emptied where it is", async () => {
+    h.bridge.DiskReset.mockResolvedValue({ freed: 3, problem: null });
+    expect(await resetItem("", simulator)).toEqual({ freed: 3, problem: null });
+    h.bridge.PeerInvoke.mockResolvedValue({ freed: 4, problem: null });
+    expect(await resetItem(SLUG, simulator)).toEqual({ freed: 4, problem: null });
+    expect(h.bridge.PeerInvoke).toHaveBeenCalledWith(SLUG, "disk_reset", { item: "simulator/1" });
+  });
+
+  it("is never deleted instead by an lpm that can't", async () => {
+    h.bridge.PeerInvoke.mockRejectedValue("Command disk_reset not found");
+    const done = await resetItem(SLUG, simulator);
+    expect(done).toEqual({ freed: 0, problem: "Update lpm on that computer to reset it from here." });
+    expect(h.bridge.PeerInvoke).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("how the disk fills up", () => {
+  it("isn't known on an older lpm", async () => {
+    h.bridge.DiskOutlook.mockResolvedValue({ fullInDays: 9, less: null });
+    expect(await readOutlook("")).toEqual({ fullInDays: 9, less: null });
+    h.bridge.PeerInvoke.mockRejectedValue("Command disk_outlook not found");
+    expect(await readOutlook(SLUG)).toBeNull();
   });
 });
 

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// The file `name`, which holds a `T`: `what` says so when it can't be read.
-pub(super) struct Saved<T> {
+pub(crate) struct Saved<T> {
     name: &'static str,
     what: &'static str,
     changing: Mutex<()>,
@@ -15,7 +15,7 @@ pub(super) struct Saved<T> {
 }
 
 impl<T: DeserializeOwned + Default + Serialize> Saved<T> {
-    pub(super) const fn new(name: &'static str, what: &'static str) -> Self {
+    pub(crate) const fn new(name: &'static str, what: &'static str) -> Self {
         Saved {
             name,
             what,
@@ -28,13 +28,13 @@ impl<T: DeserializeOwned + Default + Serialize> Saved<T> {
         config::lpm_dir().join(self.name)
     }
 
-    pub(super) fn load(&self) -> Result<T, String> {
+    pub(crate) fn load(&self) -> Result<T, String> {
         load(&self.file(), self.what)
     }
 
     /// Saves what `change` makes of it, one change after another. An error from it
     /// leaves the file as it was.
-    pub(super) fn change(
+    pub(crate) fn change(
         &self,
         change: impl FnOnce(Result<T, String>) -> Result<T, String>,
     ) -> Result<(), String> {

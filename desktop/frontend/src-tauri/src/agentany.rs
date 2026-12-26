@@ -18,6 +18,7 @@ use crate::agentcode::Code;
 use crate::agentexec::{self, Along, Ask, Failed};
 use crate::agentlook::{able, pick, Place, Reserved, Taken};
 use crate::agentrace::{DENIED, HERE, NONE_ON, STOPPED};
+use crate::disk::run_trim;
 use crate::peerclient::{is_lost, take_computer, PeerClientHub, PEER_REQUEST_TIMED_OUT};
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
@@ -230,8 +231,13 @@ fn run_here(
     if job.run.stopped() {
         return Err(workruns::STOPPED.into());
     }
+    let run = run_trim::Run::of(&folder);
+    let slow = run.slow_because();
+    if let Some(why) = &slow {
+        job.run.prints(format!("{why}\n").as_bytes());
+    }
     let before = Before::of(&folder, &job.code.bring);
-    let mut reply = json!({ "ok": true, "here": true, "shell": crate::sys::login_shell(),
+    let mut reply = json!({ "ok": true, "here": true, "said": slow, "shell": crate::sys::login_shell(),
         "cwd": job.code.start_in(&folder)?, "output": crate::workoutput::SHOWN });
     let setup = job.setup.as_ref().filter(|s| s.is_due(&folder));
     if let Some(setup) = setup {

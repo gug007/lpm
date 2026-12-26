@@ -15,6 +15,8 @@ import { DiskHistory } from "./DiskHistory";
 import { DiskLastCleanup } from "./DiskLastCleanup";
 import { DiskWouldClean } from "./DiskWouldClean";
 
+const CACHES = " Download caches go about once a month, even if you use them, and sooner when space is low.";
+
 /** Cleaning up what's ticked without being asked: whether, how often and what. */
 export function DiskAutomatic({ machine }: { machine: string }) {
   const { settings, status, change } = useAutoCleanup(machine);
@@ -25,6 +27,9 @@ export function DiskAutomatic({ machine }: { machine: string }) {
   const picks = memory === "older" ? NO_PICKS : ticked;
   const kinds = autoKinds(items, picks);
   const goes = memory === "unread" ? [] : [...kinds.goes, ...(forGood ? kinds.forGood : [])];
+  // An older lpm there waits until a cache is unused, too.
+  const isOlder = items.some((i) => i.group === "caches" && i.emptiedAt === undefined);
+  const cachesGoAnyway = !isOlder && goes.some((g) => g.id === "caches");
   const next = status && nextCleanupText(status, Date.now(), machine ? "that computer" : `your ${MACHINE.noun}`);
 
   return (
@@ -91,7 +96,7 @@ export function DiskAutomatic({ machine }: { machine: string }) {
           <p className="text-pretty px-4 py-3 text-[12px] text-[var(--text-muted)]">
             {next}{" "}
             {goes.length > 0
-              ? `It cleans what's ticked on this page: ${listNames(goes.map((g) => g.word))}. Never anything in use.`
+              ? `It cleans what's ticked on this page: ${listNames(goes.map((g) => g.word))}. Never anything in use.${cachesGoAnyway ? CACHES : ""}`
               : "Nothing it can clean is ticked on this page."}
             {kinds.byHand.length > 0 && ` It leaves ${listNames(kinds.byHand.map((g) => g.word))} to you.`}
             {belowGb > 0 && ` With less than 10 GB free, it doesn't wait.`}

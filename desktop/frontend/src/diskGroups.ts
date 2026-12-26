@@ -9,12 +9,14 @@ export type DiskGroupId =
   | "previews"
   | "docker"
   | "versions"
+  | "leftovers"
   | "simulators"
   | "emulators"
   | "runtimes"
   | "android"
   | "recent"
   | "copies"
+  | "worktrees"
   | "folders";
 
 export interface DiskGroup {
@@ -33,8 +35,13 @@ export interface DiskGroup {
   spare?: boolean;
   // Only one at a time, never all of it with one tick.
   single?: boolean;
-  // Never cleaned by itself: Docker and Android's tools don't say when they were last
-  // used, and only the page knows which copies are finished.
+  // Only some computers can have it, so it isn't named where none was found.
+  notEverywhere?: boolean;
+  // Its item says how much of it is how old, and by itself only the old part goes. One
+  // that can't say, as with an older Docker or an older lpm there, waits for its owner.
+  byAge?: boolean;
+  // Never cleaned by itself: Android's tools don't say when they were last used, and
+  // only the page knows which copies are finished.
   byHand?: boolean;
 }
 
@@ -44,6 +51,13 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
   { id: "build", safe: true, name: "Build files", text: "Your next build makes them again" },
   { id: "runs", safe: true, name: "Old test runs", text: "Copies lpm made to run your tests" },
   { id: "caches", safe: true, name: "Download caches", text: "Kept to install faster" },
+  {
+    id: "previews",
+    safe: true,
+    name: "Simulator pictures",
+    text: "Lock screen pictures, which iOS makes again. Apps and sign-ins stay",
+    notEverywhere: true,
+  },
   {
     id: "packages",
     safe: false,
@@ -56,7 +70,7 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
     name: "Docker build cache",
     word: "Docker's build cache",
     text: "Your next image build takes longer. Images, containers and volumes stay",
-    byHand: true,
+    byAge: true,
   },
   {
     id: "versions",
@@ -66,10 +80,11 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
     spare: true,
   },
   {
-    id: "previews",
+    id: "leftovers",
     safe: false,
-    name: "Simulator pictures",
-    text: "Lock screen pictures, which iOS makes again. Apps and sign-ins stay",
+    name: "Simulator recordings and logs",
+    text: "More than a day old. Apps, sign-ins and settings stay",
+    spare: true,
   },
   {
     id: "runtimes",
@@ -118,6 +133,13 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
     byHand: true,
   },
   {
+    id: "worktrees",
+    safe: false,
+    name: "Leftover worktrees",
+    text: "Not projects in lpm, and unchanged for over a week. Can't be restored",
+    gone: "the worktrees, with files Git ignores in them, like .env. Their branches and commits stay.",
+  },
+  {
     id: "folders",
     safe: false,
     name: "Folders you added",
@@ -136,8 +158,8 @@ export const DISK_GROUP_NAMES = Object.fromEntries(GROUPS.map((g) => [g.id, g.na
 /** Whether what goes is back by itself once it's needed, or never needed. */
 export const comesBack = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && !g.gone && !g.stops);
 
-/** Whether an automatic cleanup leaves it to someone. */
-export const isByHand = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && g.byHand);
+/** Whether it's a simulator, which can be emptied instead of deleted. */
+export const isSimulator = (id: DiskGroupId) => id === "simulators" || id === "recent";
 
 /** Whether a tick still stands once its item was cleaned or used: what turns up
  *  under that name later is more of the same. */

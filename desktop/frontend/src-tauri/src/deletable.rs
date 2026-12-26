@@ -110,7 +110,7 @@ pub(crate) fn real(path: &Path) -> PathBuf {
 }
 
 /// The way from `folder` down to `place`, when that's where it is.
-fn within(folder: &Path, place: &Path) -> Option<PathBuf> {
+pub(crate) fn within(folder: &Path, place: &Path) -> Option<PathBuf> {
     let real = real(place);
     let up = real
         .ancestors()

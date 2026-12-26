@@ -4,6 +4,7 @@
 //! restored only with the owner's word for it. Off until someone turns it on;
 //! until then lpm only says when the disk is getting full (low.rs).
 use super::history::{self, By, Past};
+use super::sizes::Seen;
 use super::{picks, saved, waiting, Cleaned, Group, Item, Look, Place};
 use crate::keepawake_hold::{self, Flags};
 use crate::rt::AppHandle;
@@ -20,11 +21,13 @@ use tauri::Emitter;
 mod low;
 mod notice;
 mod plan;
+mod wanted;
 use low::LowSpace;
 pub(super) use notice::say_waited;
 pub(crate) use notice::{from_peer, DONE_EVENT, LOW_EVENT};
 use plan::Plan;
 pub(crate) use plan::{BELOW_GB, EVERY, GB, SETTINGS_KEY, UNUSED_DAYS};
+use wanted::is_wanted;
 
 /// The page's word that a cleanup started, went on or ended, or that what waits to
 /// be cleaned changed.
@@ -174,6 +177,8 @@ pub(crate) fn start(app: AppHandle) {
             nap = match lock {
                 Some(_) => {
                     let soon = waiting::tick(&app);
+                    super::run_trim::tick();
+                    super::outlook::tick();
                     let worker = worker.get_or_insert_with(|| Worker::new(&app));
                     worker.tick().min(soon)
                 }
@@ -201,6 +206,8 @@ struct Worker {
     kept: Kept,
     /// Where the one that was cut short still has to look.
     left: Option<VecDeque<Place>>,
+    /// What the places it looked in take.
+    seen: Seen,
 }
 
 impl Worker {
@@ -209,6 +216,7 @@ impl Worker {
             app: app.clone(),
             kept: load(),
             left: None,
+            seen: Seen::default(),
         }
     }
 
@@ -260,6 +268,7 @@ impl Worker {
 
     fn clean_up(&mut self, plan: &Plan, urgent: bool) -> bool {
         let app = &self.app;
+        let seen = RefCell::new(&mut self.seen);
         let awake = RefCell::new(keepawake_hold::acquire(Flags::default()));
         let goes_on = || {
             if let Some(hold) = awake.borrow_mut().as_mut() {
@@ -278,9 +287,18 @@ impl Worker {
             self.left.get_or_insert_default(),
             &Disk {
                 goes_on: &goes_on,
-                look: &|place| super::look(app, place).unwrap_or_default(),
+                is_low: &|| plan.is_low(free()),
+                look: &|place| {
+                    let look = super::look(app, place).unwrap_or_default();
+                    seen.borrow_mut().add(&look.items);
+                    look
+                },
                 picked: &picks::has,
-                clean: &|item| super::clean(app, item).unwrap_or_default(),
+                clean: &|item| {
+                    let done = clean(app, item, plan).unwrap_or_default();
+                    seen.borrow_mut().cleaned(&item.id, done.freed);
+                    done
+                },
                 save: &|kept| save(app, kept),
             },
         )
@@ -288,6 +306,7 @@ impl Worker {
 
     fn finish(&mut self) {
         self.left = None;
+        std::mem::take(&mut self.seen).note();
         let last = self.kept.last.as_mut();
         if let Some(last) = last.filter(|last| last.finished.is_none()) {
             last.finished = Some(now());
@@ -311,11 +330,21 @@ fn may_work(app: &AppHandle) -> Result<(), Duration> {
     }
 }
 
+/// As the page does, but of an item that is only partly old no more than that part.
+fn clean(app: &AppHandle, item: &Item, plan: &Plan) -> Result<Cleaned, String> {
+    match item.aged.is_empty() {
+        true => super::clean(app, &item.id),
+        false => super::clean_unused(&item.id, plan.unused_days),
+    }
+}
+
 struct Disk<'a> {
     goes_on: &'a dyn Fn() -> bool,
+    /// Whether less is free than the owner wants.
+    is_low: &'a dyn Fn() -> bool,
     look: &'a dyn Fn(&str) -> Look,
     picked: &'a dyn Fn(&Item) -> bool,
-    clean: &'a dyn Fn(&str) -> Cleaned,
+    clean: &'a dyn Fn(&Item) -> Cleaned,
     save: &'a dyn Fn(&Kept),
 }
 
@@ -343,17 +372,17 @@ fn clean_up(
             return false;
         }
         for item in (disk.look)(&place.id).items {
-            if !is_wanted(&item, plan) || !(disk.picked)(&item) {
+            if !is_wanted(&item, plan, disk.is_low) || !(disk.picked)(&item) {
                 continue;
             }
             if !(disk.goes_on)() {
                 return false;
             }
-            let done = (disk.clean)(&item.id);
+            let done = (disk.clean)(&item);
             if let Some(last) = kept.last.as_mut().filter(|_| done.freed > 0) {
                 last.cleaned.push(Gone {
                     group: item.group,
-                    name: item.name,
+                    name: item.title(),
                     freed: done.freed,
                 });
                 (disk.save)(kept);
@@ -362,16 +391,6 @@ fn clean_up(
         places.pop_front();
     }
     true
-}
-
-/// Whether it may go by itself when it's ticked. One without a time of last use,
-/// like Docker's, stays, and so does a simulator opened in the last month.
-fn is_wanted(item: &Item, plan: &Plan) -> bool {
-    let may = item.group.comes_back() || (plan.for_good && item.group != Group::Recent);
-    let used = item
-        .used_at
-        .map(|at| SystemTime::UNIX_EPOCH + Duration::from_secs(at));
-    may && item.busy.is_none() && super::unused_for(used, plan.unused())
 }
 
 #[cfg(test)]

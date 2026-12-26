@@ -9,6 +9,7 @@ import { DiskConfirmDialog } from "./DiskConfirmDialog";
 
 let container: HTMLElement;
 let root: Root;
+const onConfirm = vi.fn();
 
 const ticked = (group: DiskGroupId): DiskItem => ({
   id: `${group}/1`,
@@ -22,7 +23,7 @@ const ticked = (group: DiskGroupId): DiskItem => ({
 
 async function ask(...groups: DiskGroupId[]) {
   const rows = groupRows(groups.map(ticked), NO_PICKS);
-  await act(async () => root.render(<DiskConfirmDialog open groups={rows} onCancel={vi.fn()} onConfirm={vi.fn()} />));
+  await act(async () => root.render(<DiskConfirmDialog open groups={rows} onCancel={vi.fn()} onConfirm={onConfirm} />));
   return document.body.textContent ?? "";
 }
 
@@ -44,6 +45,25 @@ it("tells apart what comes back, what nobody misses, what stops working and what
   expect(said).toContain("Not needed any more: old agent versions.");
   expect(said).toContain("Stops working: builds that need those Android parts");
   expect(said).toContain("Can't be restored: everything in the folders you added.");
+});
+
+const press = (name: string) =>
+  act(async () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === name)!.click());
+
+it("empties simulators instead of deleting them only when that is chosen, each time", async () => {
+  expect(await ask("simulators")).toContain("Can't be restored: the simulators, with their apps and sign-ins.");
+  await press("Reset");
+  expect(document.body.textContent).toContain("Can't be restored: the apps and sign-ins in the simulators.");
+  expect(document.body.textContent).toContain("Each keeps its name and ID");
+  await press("Free 1 GB");
+  expect(onConfirm).toHaveBeenLastCalledWith(true);
+  expect(document.body.textContent).toContain("Can't be restored: the simulators, with");
+  await press("Free 1 GB");
+  expect(onConfirm).toHaveBeenLastCalledWith(false);
+});
+
+it("offers no reset without a simulator", async () => {
+  expect(await ask("build", "folders")).not.toContain("Reset");
 });
 
 it("warns of nothing when it all comes back", async () => {

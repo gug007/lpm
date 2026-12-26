@@ -9,13 +9,15 @@ import {
   lookIn,
   noteCleaned,
   readDisk,
+  readOutlook,
   readPicksOn,
   readPlaces,
+  resetItem,
   resetPicksOn,
   savePickOn,
   sizeInUse,
 } from "../diskApi";
-import { keepsTick, type DiskGroupId } from "../diskGroups";
+import { isSimulator, keepsTick, type DiskGroupId } from "../diskGroups";
 import { sizesOf, type Earlier } from "../diskGrowth";
 import { takenSoFar } from "../diskHistory";
 import {
@@ -31,6 +33,7 @@ import {
   type DiskPlace,
   type LeftAlone,
 } from "../diskItems";
+import type { DiskOutlook } from "../diskOutlook";
 import { applyPick, changeOf, NO_PICKS, type DiskPicks } from "../diskPicks";
 import type { DiskSpace } from "../diskSpace";
 import { errorText } from "../errorText";
@@ -57,6 +60,7 @@ interface DiskState {
   // "" for this computer, else a paired one's slug.
   machine: string;
   disk: DiskSpace | null;
+  outlook: DiskOutlook | null;
   items: DiskItem[];
   left: LeftAlone[];
   // What could go in the places in use, by place, once nothing uses them.
@@ -85,7 +89,8 @@ interface DiskState {
   // Ticks `items` of one group, or all of it.
   pick: (group: DiskGroupId, on: boolean, items?: readonly DiskItem[]) => void;
   reset: () => void;
-  clean: () => Promise<void>;
+  // `emptied` keeps the ticked simulators and only empties them.
+  clean: (emptied?: boolean) => Promise<void>;
   stop: () => void;
   finish: () => void;
   showLast: (machine: string) => void;
@@ -121,13 +126,17 @@ async function recall(machine: string): Promise<Pick<DiskState, "picks" | "memor
   }
 }
 
-const belongsTo = (place: string) => (item: DiskItem) => keepPlace(item) === place || item.id === place;
+// A project's leftover worktrees have a place of their own.
+const WORKTREES = "worktrees/";
+const placeOf = (item: DiskItem) => (item.group === "worktrees" ? WORKTREES + item.project : keepPlace(item));
+const belongsTo = (place: string) => (item: DiskItem) => placeOf(item) === place || item.id === place;
 
 export const isCleaning = (s: Pick<DiskState, "run">) => !!s.run && !s.run.over;
 
 export const useDisk = create<DiskState>((set, get) => ({
   machine: "",
   disk: null,
+  outlook: null,
   items: [],
   left: [],
   held: {},
@@ -202,6 +211,7 @@ export const useDisk = create<DiskState>((set, get) => ({
     set({
       machine,
       disk: same ? get().disk : null,
+      outlook: same ? get().outlook : null,
       items: [],
       left: [],
       held: {},
@@ -215,6 +225,7 @@ export const useDisk = create<DiskState>((set, get) => ({
     });
     const current = () => scan === scans;
     void readDisk(machine).then((disk) => current() && disk && set({ disk }));
+    void readOutlook(machine).then((outlook) => current() && set({ outlook }));
 
     const remembered = recall(machine);
     const places = await readPlaces(machine).catch((err: unknown) => {
@@ -259,7 +270,12 @@ export const useDisk = create<DiskState>((set, get) => ({
   allow: async (place) => {
     const { machine } = get();
     await keepPlaceOn(machine, place.id, false);
-    if (machine === get().machine) await get().lookAgain(place);
+    if (machine !== get().machine) return;
+    await get().lookAgain(place);
+    if (!place.id.startsWith("project/")) return;
+    const beside = place.id.replace("project/", WORKTREES);
+    const trees = (await readPlaces(machine).catch(() => [])).find((p) => p.id === beside);
+    if (trees && machine === get().machine) await get().lookAgain(trees);
   },
 
   lookAgain: async (place) => {
@@ -307,7 +323,7 @@ export const useDisk = create<DiskState>((set, get) => ({
     if (memory !== "older") save(() => resetPicksOn(machine));
   },
 
-  clean: async () => {
+  clean: async (emptied = false) => {
     const { machine, items, picks, checkedAt, disk, run } = get();
     const plan = cleaningPlan(groupRows(items, picks));
     if (run || checkedAt === null || plan.length === 0) return;
@@ -315,7 +331,7 @@ export const useDisk = create<DiskState>((set, get) => ({
     set({ run: { plan, results: {}, stopping: false, over: false, freeBefore: disk?.free ?? null } });
     for (const item of plan) {
       if (get().run?.stopping) break;
-      const done = await cleanItem(machine, item);
+      const done = await (emptied && isSimulator(item.group) ? resetItem : cleanItem)(machine, item);
       set((s) => ({ run: s.run && { ...s.run, results: { ...s.run.results, [item.id]: done } } }));
       // As it goes, so it's there when lpm closes halfway. An older lpm keeps none.
       const taken = takenSoFar(plan, get().run?.results ?? {});
@@ -324,8 +340,8 @@ export const useDisk = create<DiskState>((set, get) => ({
       if (!done.problem && !keepsTick(item.group)) get().pick(item.group, false, [item]);
     }
     useDiskOthers.getState().forget();
-    const after = await readDisk(machine);
-    set((s) => ({ disk: after ?? s.disk, run: s.run && { ...s.run, over: true } }));
+    const [after, outlook] = await Promise.all([readDisk(machine), readOutlook(machine)]);
+    set((s) => ({ disk: after ?? s.disk, outlook, run: s.run && { ...s.run, over: true } }));
   },
 
   stop: () => set((s) => ({ run: s.run && { ...s.run, stopping: true } })),

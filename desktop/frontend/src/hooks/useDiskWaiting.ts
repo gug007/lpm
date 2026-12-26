@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readWaiting, waitOn } from "../diskApi";
 import { onDiskChange } from "../diskEvents";
+import { itemTitle } from "../diskItems";
 import { saving } from "../diskSaving";
 import { useDisk } from "../store/disk";
 
@@ -39,11 +40,13 @@ export function useDiskWaiting(machine: string) {
   return { places, wait };
 }
 
-type Named = { id: string; name: string; project?: string | null };
+type Named = { id: string; name: string; folder?: string | null; project?: string | null };
 
 /** What the page calls the place `id`. */
 export function placeName(id: string, left: readonly Named[], items: readonly Named[]): string {
   const own = id.slice(id.indexOf("/") + 1);
-  const known = left.find((l) => l.id === id) ?? items.find((i) => i.id === id || (i.project && i.project === own));
+  const item = items.find((i) => i.id === id);
+  if (item) return itemTitle(item);
+  const known = left.find((l) => l.id === id) ?? items.find((i) => i.project && i.project === own);
   return known?.name ?? own;
 }

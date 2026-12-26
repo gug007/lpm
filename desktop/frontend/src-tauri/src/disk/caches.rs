@@ -1,111 +1,90 @@
 //! What package managers and build tools keep so the next install or build is
 //! faster. Each one fills up again by itself. Only a cache whose tool copes with
-//! it gone is here: not pnpm's store or uv's cache, which projects link to. Of
-//! npx's, where MCP servers run from, only old ones go (npx.rs).
-use super::tools::Tool;
+//! it gone is emptied (cache_list.rs); of pnpm's and uv's, which projects link to,
+//! only what nothing links to goes (prunes.rs), and of npx's, where MCP servers run
+//! from, only old ones (npx.rs).
+use super::cache_list::{here, Cache};
+use super::prunes::{self, Prune};
+use super::tools::programs_lately;
 use super::{
-    is_real_dir, keep, last_size, npx, unix, unused_for, Group, Item, Look, Place, DAY, SIZES,
+    emptied, is_real_dir, keep, last_size, npx, unix, xcode, Group, Item, Look, Place, SIZES,
 };
 use crate::foldersize;
 use std::path::{Path, PathBuf};
 
-struct Cache {
-    id: &'static str,
-    tool: Tool,
-    group: Group,
-    path: PathBuf,
-    /// Left in place: Go's fuzzing finds are the user's, not a cache.
-    keep: Option<&'static str>,
+/// One of them, by how it is looked at and cleaned.
+enum Source {
+    Plain(Cache),
+    Prune(Prune),
+    Npx,
+    Xcode(xcode::Build),
 }
 
-/// Where each cache is by default. One moved elsewhere isn't looked for.
-fn all(home: &Path, caches: &Path) -> Vec<Cache> {
-    let cache = |id, tool, path| Cache {
-        id,
-        tool,
-        group: Group::Caches,
-        path,
-        keep: None,
-    };
-    let npm = if cfg!(windows) {
-        caches.join("npm-cache/_cacache")
-    } else {
-        home.join(".npm/_cacache")
-    };
-    let (yarn, pip) = if cfg!(windows) {
-        ("Yarn/Cache", "pip/Cache")
-    } else if cfg!(target_os = "macos") {
-        ("Yarn", "pip")
-    } else {
-        ("yarn", "pip")
-    };
-    let mut out = vec![
-        cache("npm", Tool::Npm, npm),
-        cache("yarn", Tool::Yarn, caches.join(yarn)),
-        cache("pip", Tool::Pip, caches.join(pip)),
-        cache("gradle", Tool::Gradle, home.join(".gradle/caches")),
-        Cache {
-            keep: Some("fuzz"),
-            ..cache("go", Tool::Go, caches.join("go-build"))
-        },
-    ];
-    if cfg!(target_os = "macos") {
-        let derived = home.join("Library/Developer/Xcode/DerivedData");
-        out.extend([
-            cache("cocoapods", Tool::CocoaPods, caches.join("CocoaPods")),
-            Cache {
-                group: Group::Build,
-                ..cache("xcode", Tool::Xcode, derived)
-            },
-        ]);
+fn all() -> Vec<Source> {
+    let plain = here().into_iter().map(Source::Plain);
+    let npx = npx::any().then_some(Source::Npx);
+    plain
+        .chain(prunes::all().map(Source::Prune))
+        .chain(npx)
+        .chain(xcode::all().into_iter().map(Source::Xcode))
+        .collect()
+}
+
+fn find(id: &str) -> Option<Source> {
+    if id == npx::ID {
+        return Some(Source::Npx);
     }
-    out
+    let plain = || here().into_iter().find(|cache| cache.id == id);
+    prunes::find(id)
+        .map(Source::Prune)
+        .or_else(|| xcode::find(id).map(Source::Xcode))
+        .or_else(|| plain().map(Source::Plain))
 }
 
-fn here() -> Vec<Cache> {
-    let (Some(home), Some(caches)) = (dirs::home_dir(), dirs::cache_dir()) else {
-        return Vec::new();
-    };
-    let mut here = all(&home, &caches);
-    here.retain(|cache| is_real_dir(&cache.path));
-    here
-}
-
-fn find(id: &str) -> Option<Cache> {
-    here().into_iter().find(|cache| cache.id == id)
+impl Source {
+    fn place(&self) -> Place {
+        let (id, title) = match self {
+            Source::Plain(cache) => (cache.id, cache.title()),
+            Source::Prune(own) => (own.id(), own.id().into()),
+            Source::Npx => (npx::ID, "npx".into()),
+            Source::Xcode(build) => (build.id.as_str(), build.title()),
+        };
+        Place {
+            kept: keep::is_kept(&item_id(id), None),
+            ..Place::new(item_id(id), title)
+        }
+    }
 }
 
 /// The folders of all of them here.
 pub(super) fn folders() -> Vec<PathBuf> {
-    here().into_iter().map(|cache| cache.path).collect()
+    let caches = here().into_iter().map(|cache| cache.path);
+    caches.chain(xcode::base()).collect()
 }
 
 pub(super) fn places() -> Vec<Place> {
-    let place = |id: &str, name: &str| Place {
-        kept: keep::is_kept(&item_id(id), None),
-        ..Place::new(item_id(id), name)
-    };
-    let mut places: Vec<Place> = here()
-        .iter()
-        .map(|cache| place(cache.id, cache.tool.name()))
-        .collect();
-    if npx::any() {
-        places.push(place(npx::ID, "npx"));
-    }
-    places
+    all().iter().map(Source::place).collect()
 }
 
 pub(super) fn look(id: &str) -> Result<Look, String> {
     if keep::has(&item_id(id), None)? {
         return Ok(Look::kept());
     }
-    if id == npx::ID {
-        return npx::look(item_id(id));
-    }
-    let Some(cache) = find(id) else {
-        return Ok(Look::default());
+    let mut look = match find(id) {
+        Some(Source::Plain(cache)) => look_in(cache)?,
+        Some(Source::Prune(own)) => own.look(item_id(id))?,
+        Some(Source::Npx) => npx::look(item_id(id))?,
+        Some(Source::Xcode(build)) => build.look(item_id(id))?,
+        None => Look::default(),
     };
-    if let Some(why) = cache.tool.used_by(&cache.path)? {
+    for item in &mut look.items {
+        item.emptied_at = emptied::at(&item.id).filter(|_| item.group == Group::Caches);
+    }
+    Ok(look)
+}
+
+fn look_in(cache: Cache) -> Result<Look, String> {
+    if let Some(why) = cache.tool.why_busy(&programs_lately()?, &cache.path) {
         return Ok(Look::left_alone(why, true));
     }
     let item = measured(&cache);
@@ -115,14 +94,21 @@ pub(super) fn look(id: &str) -> Result<Look, String> {
 
 /// Also when that can't be told.
 pub(super) fn is_used(id: &str) -> bool {
-    find(id).is_some_and(|cache| {
-        let used = cache.tool.used_by(&cache.path);
-        !used.is_ok_and(|by| by.is_none())
-    })
+    match find(id) {
+        Some(Source::Plain(cache)) => cache.tool.used_by(&cache.path) != Ok(None),
+        Some(Source::Prune(own)) => own.is_used(),
+        Some(Source::Xcode(build)) => build.is_used(),
+        Some(Source::Npx) | None => false,
+    }
 }
 
 pub(super) fn size(id: &str) -> u64 {
-    find(id).map_or(0, |cache| measured(&cache).bytes)
+    match find(id) {
+        Some(Source::Plain(cache)) => measured(&cache).bytes,
+        Some(Source::Prune(own)) => own.size(),
+        Some(Source::Xcode(build)) => build.last_bytes(),
+        Some(Source::Npx) | None => 0,
+    }
 }
 
 fn item_id(id: &str) -> String {
@@ -137,9 +123,16 @@ fn measured(cache: &Cache) -> Item {
         .collect();
     let all = foldersize::measure(&cache.path, &kept);
     Item {
+        folder: cache.part.map(str::to_string),
         used_at: all.newest.and_then(unix),
-        tick: cache.group == Group::Caches || unused_for(all.newest, DAY),
-        ..Item::new(item_id(cache.id), cache.group, cache.tool.name(), all.bytes)
+        tick: true,
+        note: cache.note.map(str::to_string),
+        ..Item::new(
+            item_id(cache.id),
+            Group::Caches,
+            cache.tool.name(),
+            all.bytes,
+        )
     }
 }
 
@@ -155,53 +148,69 @@ pub(super) fn parts(folder: &Path, keep: Option<&str>) -> Vec<PathBuf> {
 }
 
 pub(super) fn clean(id: &str) -> Result<u64, String> {
-    if id == npx::ID {
-        keep::ensure_allowed(&item_id(id), None)?;
-        return npx::clean();
-    }
-    let Some(cache) = find(id) else {
-        return Ok(0);
+    let is_allowed = || keep::ensure_allowed(&item_id(id), None);
+    let freed = match find(id) {
+        Some(Source::Plain(cache)) => empty_one(&cache, is_allowed)?,
+        Some(Source::Prune(own)) => own.clean(is_allowed)?,
+        Some(Source::Npx) => is_allowed().and_then(|()| npx::clean())?,
+        // A build goes by its age, not by when lpm last emptied it.
+        Some(Source::Xcode(build)) => return build.clean(is_allowed),
+        None => 0,
     };
-    let bytes = last_size(&cache.path, || measured(&cache).bytes);
-    let name = cache.tool.name();
-    let used = cache
-        .tool
-        .used_by(&cache.path)
-        .map_err(|why| format!("lpm couldn't check whether {name} is running: {why}"))?;
-    if let Some(why) = used {
-        return Err(format!("{why}."));
+    if freed > 0 {
+        emptied::note(&item_id(id));
     }
-    keep::ensure_allowed(&item_id(id), None)?;
+    Ok(freed)
+}
+
+fn empty_one(
+    cache: &Cache,
+    is_allowed: impl FnOnce() -> Result<(), String>,
+) -> Result<u64, String> {
+    let bytes = last_size(&cache.path, || measured(cache).bytes);
+    ensure_unused(cache.tool.name(), cache.tool.used_by(&cache.path))?;
+    is_allowed()?;
     empty(&cache.path, cache.keep)?;
     Ok(bytes)
 }
 
+/// `used` is what uses something of `name`'s, if that can be told.
+pub(super) fn ensure_unused(
+    name: &str,
+    used: Result<Option<String>, String>,
+) -> Result<(), String> {
+    match used {
+        Ok(None) => Ok(()),
+        Ok(Some(why)) => Err(format!("{why}.")),
+        Err(why) => Err(format!(
+            "lpm couldn't check whether {name} is running: {why}"
+        )),
+    }
+}
+
 /// Deletes all that is in `folder` but `keep`. A link goes, not what it leads to.
 pub(super) fn empty(folder: &Path, keep: Option<&str>) -> Result<(), String> {
-    for part in parts(folder, keep) {
-        if is_real_dir(&part) {
-            crate::config::remove_folder(&part)?;
-        } else {
-            std::fs::remove_file(&part)
-                .or_else(|e| std::fs::remove_dir(&part).map_err(|_| e))
-                .map_err(|e| format!("{}: {e}", part.display()))?;
-        }
+    parts(folder, keep).iter().try_for_each(|part| delete(part))
+}
+
+/// Deletes `part`, and only the link where it is one.
+pub(super) fn delete(part: &Path) -> Result<(), String> {
+    if is_real_dir(part) {
+        return crate::config::remove_folder(part);
     }
-    Ok(())
+    std::fs::remove_file(part)
+        .or_else(|e| std::fs::remove_dir(part).map_err(|_| e))
+        .map_err(|e| format!("{}: {e}", part.display()))
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::cache_list::tests::named;
     use super::*;
 
     fn write(path: PathBuf) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, vec![b'x'; 64 * 1024]).unwrap();
-    }
-
-    fn named(home: &Path, id: &str) -> Cache {
-        let caches = home.join("Caches");
-        all(home, &caches).into_iter().find(|c| c.id == id).unwrap()
     }
 
     #[test]
@@ -245,14 +254,19 @@ mod tests {
         assert!(!is_real_dir(&npm.path));
     }
 
+    #[cfg(unix)]
     #[test]
-    fn every_cache_has_its_own_id_and_place() {
-        let caches = all(Path::new("/home/me"), Path::new("/home/me/caches"));
-        for (i, a) in caches.iter().enumerate() {
-            for b in &caches[i + 1..] {
-                assert_ne!(a.id, b.id);
-                assert!(!a.path.starts_with(&b.path) && !b.path.starts_with(&a.path));
-            }
+    fn go_modules_are_made_read_only_and_go_all_the_same() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().unwrap();
+        let modules = named(home.path(), "go-modules");
+        let source = modules.path.join("github.com/a/b@v1.0.0/deep/x.go");
+        write(source.clone());
+        for path in source.ancestors().take(3) {
+            let mode = if path.is_dir() { 0o555 } else { 0o444 };
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
         }
+        empty(&modules.path, modules.keep).unwrap();
+        assert!(parts(&modules.path, None).is_empty());
     }
 }

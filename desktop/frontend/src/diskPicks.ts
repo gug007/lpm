@@ -31,9 +31,18 @@ export function readPicks(raw: unknown): DiskPicks {
 /** A copy goes by its name on its own computer, whichever one asks. */
 export const keyOf = (item: DiskItem) => (item.group === "copies" ? `copy/${item.project}` : item.id);
 
+/** The pick for `key`, or else for what it's part of: a tick for "build/web" from
+ *  when that was all of a project's builds holds for each. */
+function pickFor(picks: DiskPicks, key: string) {
+  for (let id = key; ; id = id.slice(0, id.lastIndexOf("/"))) {
+    const own = picks.items[id];
+    if (own || !id.includes("/")) return own;
+  }
+}
+
 // Using a simulator again takes back the tick to delete it.
 const ownPick = (picks: DiskPicks, item: DiskItem) => {
-  const own = picks.items[keyOf(item)];
+  const own = pickFor(picks, keyOf(item));
   return own && (keepsTick(item.group) || (item.usedAt ?? 0) <= own.at) ? own.on : undefined;
 };
 
@@ -51,8 +60,9 @@ export function changeOf(
   if (whole && comesBack(group)) {
     return { group, items: null, on: items.every((i) => i.tick === on) ? null : on };
   }
-  const usual = (item: DiskItem) => picks.groups[group] ?? item.tick;
-  return { group, items: items.map(keyOf), on: items.every((i) => usual(i) === on) ? null : on };
+  const keys = items.map(keyOf);
+  const usual = applyPick(picks, { group, items: keys, on: null }, 0);
+  return { group, items: keys, on: items.every((i) => isTicked(i, usual) === on) ? null : on };
 }
 
 const without = <T>(all: Readonly<Record<string, T>>, drop: (key: string, value: T) => boolean) =>

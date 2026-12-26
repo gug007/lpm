@@ -13,6 +13,7 @@
 use super::agentfiles::{policy_of, SERVED_EVENT};
 use super::agentstart::{Filter, Start};
 use super::{agentwork, result_frame, PeerHub};
+use crate::disk::run_trim::Run;
 use crate::rt::AppHandle;
 use crate::runsetup;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -346,6 +347,10 @@ fn run(
         "cwd": cwd_text });
     let _ = app.emit(SERVED_EVENT, &entry);
     let mut env = Env::new();
+    let run = landed.as_ref().map(|landed| Run::of(&landed.folder));
+    if let Some(why) = run.as_ref().and_then(Run::slow_because) {
+        let _ = out.send(out_frame(id, "e", format!("{why}\n").as_bytes()));
+    }
     if let Some(landed) = &landed {
         set_up(landed, out, listed)?;
         env.insert(IN_TURN, "1".into());

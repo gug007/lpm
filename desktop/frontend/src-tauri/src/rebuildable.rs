@@ -1,19 +1,23 @@
 //! The folders of a project that come back by themselves once they are gone: what
-//! a build makes, and what the next Start installs. Only a folder that nothing
-//! else explains is taken: `target` beside a Cargo.toml, `build` beside a Gradle
-//! file, or one that Cargo or Xcode left its mark in, whatever it's called. One
+//! a build makes (made.rs), and what the next Start installs. Only a folder that
+//! nothing else explains is taken: `target` beside a Cargo.toml, `build` beside a
+//! Gradle file, or one that a tool left its mark in, whatever it's called. One
 //! that Git tracks something in, or would offer to add a file from, stays, and so
 //! do the finished releases in one (releases.rs).
 use crate::claude_dirs::modified;
 use crate::copy_prune::copied_whole;
 use crate::copy_space::{freeable_dir, DEPENDENCIES};
+use crate::packages_back::{self, PODS, VENV};
 use crate::project_size::{self, Found, Step};
 use crate::{foldersize, releases};
+pub(crate) use made::{holds_file, made_by};
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+mod made;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Kind {
@@ -22,39 +26,11 @@ pub(crate) enum Kind {
 }
 
 fn kind(dir: &Path, name: &str) -> Option<Kind> {
-    let beside = |files: &[&str]| {
-        dir.parent()
-            .is_some_and(|p| files.iter().any(|f| p.join(f).is_file()))
-    };
-    let gradle = || {
-        beside(&[
-            "build.gradle",
-            "build.gradle.kts",
-            "settings.gradle",
-            "settings.gradle.kts",
-        ])
-    };
-    let made = match name {
-        DEPENDENCIES => return freeable_dir(dir, name).then_some(Kind::Packages),
-        "build" | ".gradle" => gradle(),
-        ".build" => beside(&["Package.swift"]),
-        "DerivedData" => releases::looks_like_xcode(dir),
-        _ => freeable_dir(dir, name) || made_by(dir).is_some(),
-    };
-    made.then_some(Kind::Build)
-}
-
-/// The tool that says it builds in `dir`: agents often give that folder a name of
-/// their own. None for one with a finished app in it, which stays as it is.
-pub(crate) fn made_by(dir: &Path) -> Option<&'static str> {
-    let cargo = || dir.join(".rustc_info.json").is_file() && dir.join("CACHEDIR.TAG").is_file();
-    let xcode = || releases::looks_like_xcode(dir) && dir.join("Build").is_dir();
-    let tool = match () {
-        _ if cargo() => "Cargo",
-        _ if xcode() => "Xcode",
-        _ => return None,
-    };
-    releases::kept_in(dir).is_empty().then_some(tool)
+    match name {
+        DEPENDENCIES => freeable_dir(dir, name).then_some(Kind::Packages),
+        PODS | VENV => packages_back::is_restorable(dir).then_some(Kind::Packages),
+        _ => made::is_build(dir, name).then_some(Kind::Build),
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -64,6 +40,8 @@ pub(crate) struct Folder {
     pub kind: Kind,
     /// What deleting it frees.
     pub bytes: u64,
+    /// When something in it last changed, or it was put here.
+    pub used_at: Option<SystemTime>,
 }
 
 #[derive(Debug, Default)]
@@ -126,6 +104,7 @@ pub(crate) fn find(root: &Path, others: &[PathBuf]) -> Search {
                 path,
                 kind,
                 bytes: inside.bytes,
+                used_at: inside.newest.max(put_here(&dir)),
             }
         })
         .filter(|folder| folder.bytes > 0)
@@ -135,6 +114,18 @@ pub(crate) fn find(root: &Path, others: &[PathBuf]) -> Search {
         folders,
         used_at: newest,
     }
+}
+
+/// When something in the build folder `dir` last changed, or it was put here.
+pub(crate) fn last_change(dir: &Path) -> Option<SystemTime> {
+    let inside = foldersize::measure(dir, &kept(dir, Kind::Build));
+    inside.newest.max(put_here(dir))
+}
+
+/// A copy's builds keep the times of the ones they were copied from: the folder
+/// itself says when they came.
+fn put_here(dir: &Path) -> Option<SystemTime> {
+    placed(&std::fs::symlink_metadata(dir).ok()?)
 }
 
 /// What stays when the folder `dir` goes.

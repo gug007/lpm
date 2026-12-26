@@ -16,27 +16,37 @@ use std::time::{Duration, SystemTime};
 mod agent_versions;
 mod android_parts;
 pub(crate) mod auto;
+mod builds;
+mod cache_list;
 mod caches;
 pub(crate) mod cli;
 mod docker;
+mod emptied;
 mod emulators;
 pub(crate) mod folders;
 mod group;
 pub(crate) mod history;
 pub(crate) mod keep;
 pub(crate) mod largest;
+mod leftovers;
 mod npx;
 pub(crate) mod others;
+pub(crate) mod outlook;
 pub(crate) mod picks;
 mod previews;
 mod projects;
-mod runs;
+mod prunes;
+pub(crate) mod reset;
+pub(crate) mod run_trim;
+pub(crate) mod runs;
 mod runtimes;
 pub(crate) mod saved;
 mod simulators;
 pub(crate) mod sizes;
 mod tools;
 pub(crate) mod waiting;
+mod worktrees;
+mod xcode;
 
 /// Less than this isn't worth a line.
 const WORTH_LISTING: u64 = 1_000_000;
@@ -84,21 +94,35 @@ pub struct Part {
     bytes: u64,
 }
 
+/// How much of an item wasn't used for so many days.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Aged {
+    days: u64,
+    bytes: u64,
+}
+
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
     id: String,
     group: Group,
     name: String,
+    /// Which one it is where `name` alone doesn't say: "core/target".
+    folder: Option<String>,
     /// The project it's in, by name.
     project: Option<String>,
     bytes: u64,
     /// Unix seconds.
     used_at: Option<u64>,
+    /// When lpm last emptied a download cache, in Unix seconds.
+    emptied_at: Option<u64>,
     /// Whether lpm picks it, until the owner says otherwise (picks.rs).
     tick: bool,
     /// What exactly goes, biggest first, where one name stands for several folders.
     parts: Vec<Part>,
+    /// Where only a part of it is old: lpm by itself cleans no more than nothing used
+    /// for the days the owner chose (auto/plan.rs).
+    aged: Vec<Aged>,
     /// The item that takes this one with it.
     within: Option<String>,
     /// What else to say about it: the simulators that stop working without it.
@@ -115,20 +139,31 @@ impl Item {
             id,
             group,
             name: name.into(),
+            folder: None,
             project: None,
             bytes,
             used_at: None,
+            emptied_at: None,
             tick: false,
             parts: Vec::new(),
+            aged: Vec::new(),
             within: None,
             note: None,
             busy: None,
             root: None,
         }
     }
+
+    /// What it's called where its row isn't there to look at.
+    fn title(&self) -> String {
+        match &self.folder {
+            Some(folder) => format!("{} · {folder}", self.name),
+            None => self.name.clone(),
+        }
+    }
 }
 
-/// Why nothing in a place can go for now: "Its services are running".
+/// Why what isn't listed of a place can't go for now: "Its services are running".
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LeftAlone {
@@ -185,9 +220,25 @@ pub struct Cleaned {
     kept: usize,
 }
 
+impl Cleaned {
+    fn all(freed: u64) -> Self {
+        Cleaned {
+            freed,
+            ..Cleaned::default()
+        }
+    }
+
+    /// Keeps what has to be known of `item` from here on.
+    fn noted(self, item: &str) -> Self {
+        picks::forget_gone(item);
+        sizes::cleaned(item, self.freed);
+        self
+    }
+}
+
 /// Where the page has to look: the simulators and emulators, Docker, then each
-/// download cache, test run's folder and project here. The quickest come first,
-/// so its list fills from the start.
+/// download cache, test run's folder, leftover worktree and project here. The
+/// quickest come first, so its list fills from the start.
 #[tauri::command(async)]
 pub fn disk_places() -> Result<Vec<Place>, String> {
     let mut places = simulators::places();
@@ -200,6 +251,8 @@ pub fn disk_places() -> Result<Vec<Place>, String> {
     places.extend(runs::places());
     places.extend(folders::places());
     places.extend(previews::places());
+    places.extend(leftovers::places());
+    places.extend(worktrees::places()?);
     places.extend(projects::places()?);
     Ok(places)
 }
@@ -244,12 +297,15 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
         Some(("run", id)) => runs::look(id),
         Some(("cache", id)) => caches::look(id),
         Some((folders::PREFIX, id)) => folders::look(id),
+        Some((worktrees::PLACE, project)) => worktrees::look(project),
+        Some((previews::PLACE, udid)) => previews::look_at(udid),
         None if place == agent_versions::PLACE => agent_versions::look(),
         None if place == android_parts::PLACE => android_parts::look(),
         None if place == simulators::PLACE => simulators::look(),
         None if place == runtimes::PLACE => runtimes::look(),
         None if place == emulators::PLACE => emulators::look(),
         None if place == previews::PLACE => previews::look(),
+        None if place == leftovers::PLACE => leftovers::look(),
         None if place == docker::PLACE => docker::look(),
         _ => Err(format!("lpm doesn't know the place {place:?}")),
     }
@@ -257,15 +313,19 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
 
 pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
     let done = match item.split_once('/') {
-        Some(("build", name)) => projects::clean(app, name, Kind::Build)?,
+        Some(("build", which)) => projects::clean_build(app, which)?,
         Some(("packages", name)) => projects::clean(app, name, Kind::Packages)?,
-        _ => Cleaned {
-            freed: clean_whole(item)?,
-            ..Cleaned::default()
-        },
+        _ => Cleaned::all(clean_whole(item)?),
     };
-    sizes::cleaned(item, done.freed);
-    Ok(done)
+    Ok(done.noted(item))
+}
+
+/// Deletes only what of `item` nothing used for so many days (`Item::aged`).
+fn clean_unused(item: &str, days: u64) -> Result<Cleaned, String> {
+    match item {
+        docker::PLACE => Ok(Cleaned::all(docker::clean_unused(days)?).noted(item)),
+        _ => Err(format!("lpm can't clean only a part of {item:?}")),
+    }
 }
 
 /// Everything that comes back in the project `name`, for the window about a copy.
@@ -291,21 +351,21 @@ pub(crate) fn clean_project(app: &AppHandle, name: &str) -> Result<u64, String> 
 
 /// Deletes an item that goes all at once or not at all; returns what that freed.
 fn clean_whole(item: &str) -> Result<u64, String> {
-    let freed = match item.split_once('/') {
-        Some(("run", id)) => runs::clean(id)?,
-        Some(("cache", id)) => caches::clean(id)?,
-        Some(("simulator", udid)) => simulators::clean(udid)?,
-        Some(("previews", udid)) => previews::clean(udid)?,
-        Some(("runtime", id)) => runtimes::clean(id)?,
-        Some(("emulator", name)) => emulators::clean(name)?,
-        Some(("version", id)) => agent_versions::clean(id)?,
-        Some(("android", package)) => android_parts::clean(package)?,
-        Some((folders::PREFIX, id)) => folders::clean(id)?,
-        None if item == docker::PLACE => docker::clean()?,
-        _ => return Err(format!("lpm doesn't know the item {item:?}")),
-    };
-    picks::forget_gone(item);
-    Ok(freed)
+    match item.split_once('/') {
+        Some(("run", id)) => runs::clean(id),
+        Some(("cache", id)) => caches::clean(id),
+        Some((simulators::PREFIX, udid)) => simulators::clean(udid),
+        Some((previews::PLACE, udid)) => previews::clean(udid),
+        Some((leftovers::PLACE, which)) => leftovers::clean(which),
+        Some(("runtime", id)) => runtimes::clean(id),
+        Some(("emulator", name)) => emulators::clean(name),
+        Some(("version", id)) => agent_versions::clean(id),
+        Some(("android", package)) => android_parts::clean(package),
+        Some((folders::PREFIX, id)) => folders::clean(id),
+        Some((worktrees::PREFIX, which)) => worktrees::clean(which),
+        None if item == docker::PLACE => docker::clean(),
+        _ => Err(format!("lpm doesn't know the item {item:?}")),
+    }
 }
 
 /// All that is in `folder`.
@@ -331,6 +391,10 @@ fn unix(at: SystemTime) -> Option<u64> {
     at.duration_since(SystemTime::UNIX_EPOCH)
         .ok()
         .map(|since| since.as_secs())
+}
+
+fn at_unix(seconds: u64) -> Option<SystemTime> {
+    SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
 }
 
 /// Whether `path` is a folder itself, not a link to one.

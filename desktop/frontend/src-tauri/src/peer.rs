@@ -2412,6 +2412,7 @@ const DISK_COMMANDS: &[&str] = &[
     "disk_largest",
     "disk_look",
     "disk_other_size",
+    "disk_reset",
     "free_copy_space",
 ];
 

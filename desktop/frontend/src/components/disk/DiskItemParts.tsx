@@ -1,4 +1,4 @@
-import type { DiskItem, DiskPart } from "../../diskItems";
+import { itemTitle, type DiskItem, type DiskPart } from "../../diskItems";
 import { formatDisk } from "../../formatDisk";
 import { useDiskRoot } from "../../hooks/useDiskRoot";
 import { plural } from "../../projectArchive";
@@ -12,7 +12,7 @@ export function DiskItemParts({ item, parts }: { item: DiskItem; parts: DiskPart
   const more = parts.length - SHOWN;
 
   return (
-    <ul aria-label={`Folders of ${item.name}`} className="mb-1.5 text-[12px] text-[var(--text-muted)]">
+    <ul aria-label={`Folders of ${itemTitle(item)}`} className="mb-1.5 text-[12px] text-[var(--text-muted)]">
       {parts.slice(0, SHOWN).map(({ path, bytes }) => (
         <li key={path} className="flex min-h-7 items-center gap-3 pl-[26px]">
           <span className="min-w-0 flex-1 select-text truncate" title={path}>

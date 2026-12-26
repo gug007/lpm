@@ -1,9 +1,10 @@
 //! `disk --request-hex=<JSON>`: `lpm disk` and `lpm disk clean`. The CLI names
 //! items, never a path, and only what is ticked under the page's "Safe to clean"
-//! goes: each item is looked at again right before. Every step goes out as a
-//! `PROGRESS <JSON>` line, so a CLI that is gone stops it after the item it is on.
+//! goes: a place is looked at again right before its items go. Every step goes out
+//! as a `PROGRESS <JSON>` line, so a CLI that is gone stops it after the item it is
+//! on.
 use super::history::{self, By, Gone, Past};
-use super::{picks, Cleaned, Group, Item, Look, Place};
+use super::{keep, picks, previews, projects, Cleaned, Group, Item, Look, Place};
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use serde::Deserialize;
@@ -63,7 +64,11 @@ pub(crate) fn cmd_disk(args: &[String], app: &AppHandle, w: &mut impl Write) -> 
         None => Refusal::usage("usage: disk --request-hex=<JSON>").reply(),
     };
     if let Some(space) = crate::diskspace::machine_disk_space() {
-        reply["space"] = json!({ "free": space.free, "total": space.total });
+        reply["space"] = json!({
+            "free": space.free,
+            "total": space.total,
+            "fullInDays": super::outlook::disk_outlook().full_in_days,
+        });
     }
     writeln!(w, "{reply}")
 }
@@ -83,11 +88,14 @@ fn tell(w: &mut impl Write, step: Value) -> io::Result<()> {
     w.flush()
 }
 
-/// The place an item was found in. None for what only the page cleans.
+/// Where to look for an item again. None for what only the page cleans.
 fn place_of(item: &str) -> Option<String> {
     match item.split_once('/')? {
-        ("build" | "packages", name) => Some(format!("project/{name}")),
-        ("run" | "cache", _) => Some(item.into()),
+        ("build" | "packages", which) => {
+            let name = which.split_once('/').map_or(which, |(name, _)| name);
+            Some(projects::place_id(name))
+        }
+        ("run" | "cache" | previews::PLACE, _) => Some(item.into()),
         _ => None,
     }
 }
@@ -96,7 +104,15 @@ fn place_of(item: &str) -> Option<String> {
 fn around(places: Vec<Place>, items: &[String]) -> Vec<Place> {
     let is_in = |item: &String, place: &Place| {
         place_of(item).as_ref() == Some(&place.id)
+            || item
+                .split_once('/')
+                .is_some_and(|(kind, _)| kind == place.id)
+            || keep::is_in(&place.id, item)
             || place.name.eq_ignore_ascii_case(item)
+            || place
+                .name
+                .split_once(" · ")
+                .is_some_and(|(name, _)| name.eq_ignore_ascii_case(item))
             || place.id.strip_prefix("project/") == Some(item)
     };
     let everywhere = items
@@ -173,14 +189,19 @@ fn grouped(mut items: Vec<Item>, disk: &Disk) -> Vec<Value> {
         .collect()
 }
 
+/// A place, and what a look there found.
+type Looked = Option<(String, Look)>;
+
 fn clean_each(items: &[String], disk: &Disk, w: &mut impl Write) -> io::Result<Value> {
-    let (mut rows, mut gone, mut freed) = (Vec::new(), Vec::new(), 0);
-    for (at, item) in items.iter().enumerate() {
+    let mut rows = vec![Value::Null; items.len()];
+    let (mut looked, mut gone, mut freed) = (Looked::None, Vec::new(), 0);
+    for (nth, at) in by_place(items).into_iter().enumerate() {
+        let item = &items[at];
         tell(
             w,
-            json!({ "cleaning": item, "nth": at + 1, "of": items.len() }),
+            json!({ "cleaning": item, "nth": nth + 1, "of": items.len() }),
         )?;
-        let done = clean_one(item, disk, &mut gone).unwrap_or_else(|why| Cleaned {
+        let done = clean_one(item, disk, &mut looked, &mut gone).unwrap_or_else(|why| Cleaned {
             problem: Some(why),
             ..Cleaned::default()
         });
@@ -189,19 +210,41 @@ fn clean_each(items: &[String], disk: &Disk, w: &mut impl Write) -> io::Result<V
         let mut row = json!(done);
         row["id"] = json!(item);
         tell(w, json!({ "cleaned": row }))?;
-        rows.push(row);
+        rows[at] = row;
     }
     Ok(json!({ "ok": true, "freed": freed, "items": rows }))
 }
 
-fn clean_one(id: &str, disk: &Disk, gone: &mut Vec<Gone>) -> Result<Cleaned, String> {
+/// Which of `items` to clean first, second and so on: those of one place one after
+/// another, so that one look there does for all. Each build of a project is an item,
+/// and a look goes through the whole project.
+fn by_place(items: &[String]) -> Vec<usize> {
+    let first = |place| items.iter().position(|item| place_of(item) == place);
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by_cached_key(|at| first(place_of(&items[*at])));
+    order
+}
+
+fn clean_one(
+    id: &str,
+    disk: &Disk,
+    looked: &mut Looked,
+    gone: &mut Vec<Gone>,
+) -> Result<Cleaned, String> {
     let only_the_page = || "Only the Disk space page in lpm can clean this.".to_string();
-    let look = (disk.look)(&place_of(id).ok_or_else(only_the_page)?)?;
-    if let Some(left) = look.left_alone {
-        return Err(format!("lpm leaves it alone: {}.", left.why));
-    }
+    let place = place_of(id).ok_or_else(only_the_page)?;
+    let (_, look) = match looked.take().filter(|(at, _)| *at == place) {
+        Some(same) => looked.insert(same),
+        None => {
+            let look = (disk.look)(&place)?;
+            looked.insert((place, look))
+        }
+    };
     let Some(item) = look.items.iter().find(|item| item.id == id) else {
-        return Ok(Cleaned::default());
+        return match &look.left_alone {
+            Some(left) => Err(format!("lpm leaves it alone: {}.", left.why)),
+            None => Ok(Cleaned::default()),
+        };
     };
     if !item.group.is_safe() {
         return Err(only_the_page());
@@ -213,7 +256,7 @@ fn clean_one(id: &str, disk: &Disk, gone: &mut Vec<Gone>) -> Result<Cleaned, Str
         return Err("It was used in the last day, so lpm leaves it.".into());
     }
     let done = (disk.clean)(id)?;
-    gone.push(Gone::new(item.group, &item.name, done.freed));
+    gone.push(Gone::new(item.group, &item.title(), done.freed));
     Ok(done)
 }
 

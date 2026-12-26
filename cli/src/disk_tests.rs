@@ -53,6 +53,53 @@ fn takes_everything_ticked_unless_something_is_named() {
 }
 
 #[test]
+fn a_project_or_what_xcode_built_names_each_ticked_build_of_it() {
+    let item = |id: &str, name: &str, folder: Option<&str>, tick: bool| {
+        json!({ "id": id, "name": name, "folder": folder, "bytes": 1, "tick": tick,
+            "project": id.strip_prefix("build/").and_then(|id| id.split('/').next()) })
+    };
+    let reply = json!({
+        "groups": [{ "name": "Build files", "safe": true, "bytes": 5, "items": [
+            item("build/web/core/target", "Web shop", Some("core/target"), true),
+            item("build/web/web/.next", "Web shop", Some("web/.next"), true),
+            item("build/web/app/target", "Web shop", Some("app/target"), false),
+            item("build/web-2/target", "Web shop", None, false),
+            item("cache/xcode/Shop-a", "Xcode", Some("Shop"), true),
+            item("cache/xcode/shared", "Xcode", None, true),
+        ] }],
+        "leftAlone": [
+            { "id": "project/open", "name": "Open", "why": "Its services are running" },
+            { "id": "cache/xcode/Mine-a", "name": "Xcode · Mine", "why": "It's open" },
+        ],
+    });
+    let found = read(&reply).unwrap();
+    let picked = |word: &str| -> Vec<String> {
+        let picked = pick(&found, &[word.to_string()]).unwrap();
+        picked.iter().map(|(_, item)| item.id.clone()).collect()
+    };
+    for all in ["web", "Web shop", "build/web"] {
+        assert_eq!(
+            picked(all),
+            ["build/web/core/target", "build/web/web/.next"]
+        );
+    }
+    for one in ["build/web/core/target", "web shop · core/target"] {
+        assert_eq!(picked(one), ["build/web/core/target"]);
+    }
+    for xcode in ["xcode", "cache/xcode"] {
+        assert_eq!(picked(xcode), ["cache/xcode/Shop-a", "cache/xcode/shared"]);
+    }
+    let why = |word: &str| match pick(&found, &[word.to_string()]) {
+        Err(why) => why.message().to_string(),
+        Ok(_) => panic!("{word}"),
+    };
+    assert!(why("build/web/app/target").contains("Web shop · app/target was used"));
+    assert!(why("build/open/core/target").contains("Its services are running"));
+    assert!(why("cache/xcode/Mine-a").contains("It's open"));
+    assert!(why("build").contains("nothing to clean is called"));
+}
+
+#[test]
 fn refuses_what_is_the_users_to_decide() {
     for word in ["packages/web", "packages/api", "API"] {
         let (code, why) = picked(&[word]).unwrap_err();

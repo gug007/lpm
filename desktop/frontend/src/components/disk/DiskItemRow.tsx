@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { growthText } from "../../diskGrowth";
-import { isAddedFolder, itemNote, keepPlace, type DiskItemRow as Item } from "../../diskItems";
+import { isAddedFolder, itemNote, itemTitle, keepPlace, type DiskItemRow as Item } from "../../diskItems";
 import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { ICON_ACTION } from "../ui/buttons";
@@ -17,13 +17,15 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const hasMenu = keepPlace(item) !== null || isAddedFolder(item.id);
+  const title = itemTitle(item);
   const parts = item.parts ?? [];
   const note = [itemNote(item, now), growthText([item], earlier, now)].filter(Boolean).join(" · ");
   const said = (
     <span className="@container min-w-0 flex-1">
       <span className="flex flex-col gap-0.5 py-1.5 @xs:flex-row @xs:gap-3">
-        <span className="min-w-0 truncate text-[var(--text-primary)] @xs:flex-1" title={item.name}>
+        <span className="min-w-0 truncate text-[var(--text-primary)] @xs:flex-1" title={title}>
           {item.name}
+          {item.folder && <span className="text-[var(--text-secondary)]"> · {item.folder}</span>}
         </span>
         <span className="min-w-0 truncate text-[var(--text-muted)] @xs:flex-1" title={note}>
           {note}
@@ -50,7 +52,7 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
           <button
             ref={menuButton}
             type="button"
-            aria-label={`More for ${item.name}`}
+            aria-label={`More for ${title}`}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
@@ -66,7 +68,7 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
           <button
             type="button"
             aria-expanded={open}
-            aria-label={`${open ? "Hide" : "Show"} the folders of ${item.name}`}
+            aria-label={`${open ? "Hide" : "Show"} the folders of ${title}`}
             onClick={() => setOpen(!open)}
             className={ICON_ACTION}
           >

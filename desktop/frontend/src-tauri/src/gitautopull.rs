@@ -15,13 +15,14 @@ use tauri::Emitter;
 
 const KEY: &str = "autoPull";
 
-const IN_PROGRESS: [&str; 6] = [
-    "MERGE_HEAD",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-    "BISECT_LOG",
-    "rebase-merge",
-    "rebase-apply",
+/// What Git left halfway, by the file it keeps about it.
+pub(crate) const HALFWAY: [(&str, &str); 6] = [
+    ("rebase-merge", "a rebase"),
+    ("rebase-apply", "a rebase"),
+    ("MERGE_HEAD", "a merge"),
+    ("CHERRY_PICK_HEAD", "a cherry-pick"),
+    ("REVERT_HEAD", "a revert"),
+    ("BISECT_LOG", "a bisect"),
 ];
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq)]
@@ -115,7 +116,7 @@ pub(crate) fn current_branch(cwd: &str) -> Option<String> {
 
 fn in_progress(cwd: &str) -> bool {
     let mut args = vec!["rev-parse"];
-    for name in IN_PROGRESS {
+    for (name, _) in HALFWAY {
         args.extend(["--git-path", name]);
     }
     git_out(cwd, &args)

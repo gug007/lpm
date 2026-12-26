@@ -8,7 +8,7 @@ mod databases;
 mod envfiles;
 mod find;
 mod node;
-mod packages;
+pub(crate) mod packages;
 pub(crate) mod phone;
 mod ports;
 pub(crate) mod socket;

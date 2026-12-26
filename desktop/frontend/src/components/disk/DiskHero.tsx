@@ -8,6 +8,7 @@ import { useDisk, type CleanRun } from "../../store/disk";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
 import { DiskBar, type DiskBarPart } from "./DiskBar";
+import { DiskOutlook } from "./DiskOutlook";
 
 const ACTION =
   "h-10 shrink-0 rounded-lg px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] disabled:opacity-40";
@@ -105,6 +106,7 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
         {action}
       </div>
       <DiskBar parts={bar(run, disk, chosen)} />
+      {!run && !error && <DiskOutlook />}
     </section>
   );
 }

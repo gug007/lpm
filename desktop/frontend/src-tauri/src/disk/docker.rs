@@ -1,16 +1,21 @@
 //! What Docker keeps from earlier builds, so the next one is faster. Docker's own
 //! command deletes it and leaves images, containers and volumes, databases
-//! included. Only a Docker that already runs on this computer is asked, never
-//! one it's set to use on a server. On Windows its disk doesn't shrink again.
+//! included: all of it for someone who picks it, and only what no build used for a
+//! while when lpm cleans up by itself. Only a Docker that already runs on this
+//! computer is asked, never one it's set to use on a server. On Windows its disk
+//! doesn't shrink again.
+use super::auto::UNUSED_DAYS;
 use super::tools::output_within;
-use super::{Group, Item, Look, Place};
+use super::{unix, Aged, Group, Item, Look, Place, DAY};
 use crate::{osproc, sys};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 pub(super) const PLACE: &str = "docker";
 const SOON: Duration = Duration::from_secs(20);
+const LONG: Duration = Duration::from_secs(120);
 
 fn docker(args: &[&str], patience: Duration) -> Result<String, String> {
     let mut ask = osproc::command("docker");
@@ -44,11 +49,89 @@ pub(super) fn places() -> Vec<Place> {
     is_here().then(place).into_iter().collect()
 }
 
+/// One step of an earlier build.
+#[derive(Debug, PartialEq)]
+struct Record {
+    id: String,
+    /// What it was built on.
+    parents: Vec<String>,
+    bytes: u64,
+    used: Option<SystemTime>,
+    /// Deleting it frees what it takes: no build or image needs it.
+    is_free: bool,
+}
+
+fn records() -> Option<Vec<Record>> {
+    let format = "{{json .BuildCache}}";
+    let said = docker(&["system", "df", "-v", "--format", format], LONG).ok()?;
+    records_in(&said)
+}
+
+/// None from a Docker that doesn't say this much.
+fn records_in(said: &str) -> Option<Vec<Record>> {
+    let all: Vec<Value> = serde_json::from_str(said.trim()).ok()?;
+    let read = |record: &Value| {
+        let text = |key: &str| record[key].as_str();
+        let used = text("LastUsedAt").filter(|at| !at.is_empty());
+        Some(Record {
+            id: text("ID")?.into(),
+            parents: text("Parent")
+                .into_iter()
+                .flat_map(|ids| ids.split(", "))
+                .filter(|id| !id.is_empty())
+                .map(str::to_string)
+                .collect(),
+            bytes: size(text("Size")?)?,
+            used: time(used.or_else(|| text("CreatedAt"))?),
+            is_free: text("InUse")? == "false" && text("Shared")? == "false",
+        })
+    };
+    all.iter().map(read).collect()
+}
+
+/// "2026-12-26 08:18:44.048624045 +0000 UTC"
+fn time(said: &str) -> Option<SystemTime> {
+    let said: Vec<&str> = said.split_whitespace().take(3).collect();
+    chrono::DateTime::parse_from_str(&said.join(" "), "%Y-%m-%d %H:%M:%S%.f %z")
+        .ok()
+        .map(SystemTime::from)
+}
+
+/// What goes when Docker deletes only what no build used since `since`. It keeps
+/// an old step, too, when a newer one was built on it.
+fn unused_since(records: &[Record], since: SystemTime) -> u64 {
+    let is_new = |record: &&Record| record.used.is_none_or(|used| used >= since);
+    let mut stays: HashSet<&str> = HashSet::new();
+    let mut left: Vec<&Record> = records.iter().filter(is_new).collect();
+    while let Some(record) = left.pop() {
+        if stays.insert(&record.id) {
+            let is_parent = |one: &&Record| record.parents.contains(&one.id);
+            left.extend(records.iter().filter(is_parent));
+        }
+    }
+    let goes = |record: &&Record| record.is_free && !stays.contains(record.id.as_str());
+    records.iter().filter(goes).map(|record| record.bytes).sum()
+}
+
+fn item(records: &[Record], now: SystemTime) -> Item {
+    let aged = |days: &u64| Aged {
+        days: *days,
+        bytes: unused_since(records, now - Duration::from_secs(days * DAY.as_secs())),
+    };
+    let free = || records.iter().filter(|record| record.is_free);
+    Item {
+        used_at: free().filter_map(|record| record.used).max().and_then(unix),
+        aged: UNUSED_DAYS.iter().map(aged).collect(),
+        ..whole(free().map(|record| record.bytes).sum())
+    }
+}
+
+fn whole(bytes: u64) -> Item {
+    Item::new(PLACE.into(), Group::Docker, "Docker build cache", bytes)
+}
+
 fn reclaimable() -> Result<u64, String> {
-    let said = docker(
-        &["system", "df", "--format", "{{json .}}"],
-        Duration::from_secs(120),
-    )?;
+    let said = docker(&["system", "df", "--format", "{{json .}}"], LONG)?;
     Ok(build_cache(&said))
 }
 
@@ -78,28 +161,32 @@ fn size(said: &str) -> Option<u64> {
 }
 
 pub(super) fn look() -> Result<Look, String> {
-    // One that doesn't answer isn't running.
-    let Some(bytes) = reclaimable().ok().filter(|_| is_here()) else {
+    if !is_here() {
         return Ok(Look::default());
-    };
-    let name = "Docker build cache";
-    Ok(Look::of([Item::new(
-        PLACE.into(),
-        Group::Docker,
-        name,
-        bytes,
-    )]))
+    }
+    if let Some(records) = records() {
+        return Ok(Look::of([item(&records, SystemTime::now())]));
+    }
+    // One that doesn't answer isn't running.
+    Ok(Look::of(reclaimable().ok().map(whole)))
 }
 
 pub(super) fn clean() -> Result<u64, String> {
+    prune(None)
+}
+
+/// Deletes what no build used for so many days.
+pub(super) fn clean_unused(days: u64) -> Result<u64, String> {
+    prune(Some(format!("until={}h", days * 24)))
+}
+
+fn prune(filter: Option<String>) -> Result<u64, String> {
     if !is_here() {
         return Err("Docker isn't running here any more.".into());
     }
-    let said = docker(
-        &["builder", "prune", "--all", "--force"],
-        Duration::from_secs(15 * 60),
-    )?;
-    Ok(freed(&said))
+    let mut args = vec!["builder", "prune", "--all", "--force"];
+    args.extend(filter.iter().flat_map(|filter| ["--filter", filter]));
+    Ok(freed(&docker(&args, Duration::from_secs(15 * 60))?))
 }
 
 /// From its last line: "Total reclaimed space: 11.2GB", or "Total: 11.2GB".
@@ -122,6 +209,40 @@ mod tests {
 {"Active":"0","Reclaimable":"11.2GB","Size":"12GB","TotalCount":"140","Type":"Build Cache"}"#;
         assert_eq!(build_cache(said), 11_200_000_000);
         assert_eq!(build_cache("Cannot connect to the Docker daemon"), 0);
+    }
+
+    /// As Docker 29 wrote it, with two builds on the same image.
+    const SAID: &str = r#"[
+        {"CacheType":"regular","CreatedAt":"2026-12-26 08:18:42.9 +0000 UTC","ID":"two","InUse":"false","LastUsedAt":"2026-12-26 08:18:44.048624045 +0000 UTC","Parent":"one","Shared":"false","Size":"42MB"},
+        {"CacheType":"regular","CreatedAt":"2026-12-26 08:18:42.6 +0000 UTC","ID":"one","InUse":"false","LastUsedAt":"2026-12-26 08:18:44.0 +0000 UTC","Parent":"base","Shared":"false","Size":"62.9MB"},
+        {"CacheType":"regular","CreatedAt":"2026-12-26 08:18:41.7 +0000 UTC","ID":"base","InUse":"false","LastUsedAt":"2026-12-26 08:19:05.2 +0000 UTC","Parent":"","Shared":"false","Size":"6.22MB"},
+        {"CacheType":"regular","CreatedAt":"2026-12-29 08:18:41.7 +0000 UTC","ID":"three","InUse":"false","LastUsedAt":"2026-12-29 08:18:41.7 +0000 UTC","Parent":"base","Shared":"false","Size":"83.9MB"},
+        {"CacheType":"source.local","CreatedAt":"2026-12-20 08:18:41.7 +0000 UTC","ID":"image","InUse":"false","LastUsedAt":"","Parent":"","Shared":"true","Size":"500MB"}
+    ]"#;
+
+    #[test]
+    fn says_how_much_no_build_used_for_a_while() {
+        let records = records_in(SAID).unwrap();
+        let day = |day: u32| time(&format!("2026-12-{day} 12:00:00 +0000 UTC")).unwrap();
+        let mb = |bytes: u64| bytes as f64 / 1e6;
+        assert_eq!(mb(unused_since(&records, day(25))), 0.0);
+        // The newer build still needs the image both started from.
+        assert_eq!(mb(unused_since(&records, day(28))), 104.9);
+        assert_eq!(mb(unused_since(&records, day(30))), 195.02);
+
+        let item = item(&records, day(30));
+        assert_eq!(mb(item.bytes), 195.02);
+        let aged: Vec<(u64, f64)> = item.aged.iter().map(|a| (a.days, mb(a.bytes))).collect();
+        assert_eq!(aged, [(1, 195.02), (3, 104.9), (7, 0.0), (30, 0.0)]);
+        assert_eq!(item.used_at, records[3].used.and_then(unix));
+    }
+
+    #[test]
+    fn a_docker_that_does_not_say_when_gives_only_the_total() {
+        assert_eq!(records_in("Cannot connect to the Docker daemon"), None);
+        let without = r#"[{"ID":"a","Size":"1GB","InUse":"false","Shared":"false"}]"#;
+        assert_eq!(records_in(without), None);
+        assert_eq!(records_in("[]"), Some(Vec::new()));
     }
 
     #[test]

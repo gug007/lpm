@@ -52,6 +52,11 @@ pub struct CopySpace {
     kept: bool,
 }
 
+/// Whether `name` is a cache a dev server or an interpreter reads as it runs.
+pub(crate) fn is_cache(name: &str) -> bool {
+    CACHES.contains(&name)
+}
+
 /// Whether `dir` is a folder this copy's next Start, build or dev server makes
 /// again.
 pub(crate) fn freeable_dir(dir: &Path, name: &str) -> bool {
@@ -59,7 +64,7 @@ pub(crate) fn freeable_dir(dir: &Path, name: &str) -> bool {
     match name {
         DEPENDENCIES => beside("package.json"),
         "target" => beside("Cargo.toml"),
-        _ => CACHES.contains(&name),
+        _ => is_cache(name),
     }
 }
 

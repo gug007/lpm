@@ -29,6 +29,15 @@ pub(crate) struct Measured {
     pub newest: Option<SystemTime>,
 }
 
+impl std::iter::Sum for Measured {
+    fn sum<I: Iterator<Item = Self>>(all: I) -> Self {
+        all.fold(Measured::default(), |sum, one| Measured {
+            bytes: sum.bytes + one.bytes,
+            newest: sum.newest.max(one.newest),
+        })
+    }
+}
+
 /// Goes through `dir`, leaving out the files and folders in `skip`. Links aren't
 /// followed, and what can't be read counts as empty.
 pub(crate) fn measure(dir: &Path, skip: &[PathBuf]) -> Measured {

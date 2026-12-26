@@ -2558,11 +2558,13 @@ way to every device with `disk` on, whatever its own Settings → Notifications 
 `{ "serverId", "target": "keepAwake", "title", "body", "ts", "key": "disk" }`
 (`title` like "Freed 12.4 GB on Studio", `body` like "lpm cleaned up build files and
 download caches you hadn't used lately. 136 GB is free now."; `title` like "Studio is low
-on disk space", `body` like "21 GB is free. Open Disk space there to clean up about 45 GB
-that comes back by itself."). Both have the same `key`, so what was freed replaces the
-warning. The phone only tells: cleaning stays on the Mac, whose connection page a tap
-opens, as for mail. A connected computer's news isn't passed on; each Mac the phone is
-paired with sends its own. Android shows it on the "Disk space" notification channel.
+on disk space", `body` like "21 GB is free, and at this pace the disk is full in about 2
+weeks. web · target grew most, by 12 GB since Monday. Open Disk space there to clean up
+about 45 GB that comes back by itself.", without what the Mac can't tell). Both have the
+same `key`, so what was freed replaces the warning. The phone only tells: cleaning stays
+on the Mac, whose connection page a tap opens, as for mail. A connected computer's news
+isn't passed on; each Mac the phone is paired with sends its own. Android shows it on the
+"Disk space" notification channel.
 
 #### Show on the Mac, open on the phone
 

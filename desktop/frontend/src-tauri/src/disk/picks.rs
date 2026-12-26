@@ -48,9 +48,11 @@ impl Picks {
             .unwrap_or(item.tick)
     }
 
-    /// What the owner said about `id`, or else about all of its `group`.
+    /// What the owner said about `id`, or else about all of its `group`. A tick for
+    /// "build/web" from when that was all of a project's builds holds for each.
     fn chosen(&self, id: &str, group: Group, holds: impl Fn(&&Pick) -> bool) -> Option<bool> {
-        let own = self.items.get(id).filter(holds);
+        let mut around = std::iter::successors(Some(id), |id| Some(id.rsplit_once('/')?.0));
+        let own = around.find_map(|id| self.items.get(id)).filter(holds);
         own.map(|pick| pick.on)
             .or_else(|| self.groups.get(&group.id()).copied())
     }
@@ -94,7 +96,7 @@ pub(super) fn has(item: &Item) -> bool {
 }
 
 /// Whether the owner said to leave `id`, or that can't be told.
-pub(crate) fn is_unticked(id: &str, group: Group) -> bool {
+pub(super) fn is_unticked(id: &str, group: Group) -> bool {
     let chosen = |picks: Picks| picks.chosen(id, group, |_| true);
     PICKS.load().map_or(Some(false), chosen) == Some(false)
 }
@@ -221,6 +223,18 @@ mod tests {
             (Some(true), Some(false))
         );
         assert_eq!(picks.chosen("cache/npm", Group::Caches, |_| true), None);
+    }
+
+    #[test]
+    fn what_was_said_about_all_builds_of_a_project_holds_for_each() {
+        let picks = picked(&[
+            ("build", Some("build/web"), Some(false)),
+            ("build", Some("build/web/core/target"), Some(true)),
+        ]);
+        let has = |id| picks.has(&item(id, Group::Build, true));
+        assert!(has("build/web/core/target"));
+        assert!(!has("build/web/.next") && !has("build/web/apps/web/.next"));
+        assert!(has("build/web-2/.next"));
     }
 
     #[test]

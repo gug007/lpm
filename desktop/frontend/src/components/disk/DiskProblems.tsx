@@ -1,4 +1,4 @@
-import type { DiskCleaned, DiskItem } from "../../diskItems";
+import { itemTitle, type DiskCleaned, type DiskItem } from "../../diskItems";
 import { CARD_CLASS } from "../ui/fields";
 import { DiskSection } from "./DiskSection";
 
@@ -15,7 +15,7 @@ export function DiskProblems({
       <ul className={`flex select-text flex-col gap-2.5 px-4 py-3.5 text-[12px] ${CARD_CLASS}`}>
         {items.map((item) => (
           <li key={item.id}>
-            <span className="font-medium text-[var(--text-primary)]">{item.name}</span>{" "}
+            <span className="font-medium text-[var(--text-primary)]">{itemTitle(item)}</span>{" "}
             <span className="text-[var(--text-secondary)]">{results[item.id]?.problem}</span>
           </li>
         ))}

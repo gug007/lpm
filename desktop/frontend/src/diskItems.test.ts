@@ -147,6 +147,23 @@ describe("wording", () => {
     expect(itemNote(item("simulator/a", { usedAt: 1, busy: "Open now" }), 1e12)).toBe("Open now");
   });
 
+  it("says of a worktree what is only there, and when it last changed", () => {
+    const tree = (over: Partial<DiskItem>) =>
+      itemNote(item("worktree/web/fix", { group: "worktrees", usedAt: 1e9 - 30 * 86_400, ...over }), 1e12);
+    expect(tree({ busy: "12 files not committed", note: "Has a .env of its own" })).toBe(
+      "12 files not committed · Changed 4 weeks ago",
+    );
+    expect(tree({ note: "Has a .env of its own" })).toBe("Has a .env of its own · Changed 4 weeks ago");
+    expect(tree({})).toBe("Changed 4 weeks ago");
+  });
+
+  it("names each tool with a cache once, and only counts the smallest of many", () => {
+    const text = (...names: string[]) =>
+      groupRows(names.map((name, i) => item(`cache/${i}`, { name, bytes: GB * (names.length - i) })), NO_PICKS)[0]!.text;
+    expect(text("Go", "Cargo", "Go")).toBe("Kept by Go and Cargo to install faster");
+    expect(text("Go", "npm", "Cargo", "pip", "uv", "Bun")).toBe("Kept by Go, npm, Cargo, pip and 2 more to install faster");
+  });
+
   it("says what the projects in use hold once that is known", () => {
     const left = ["project/web", "project/api"].map((id) => ({ id, name: id, why: "", inUse: true }));
     expect(leftAloneTitle(left, { "project/web": 2 * GB, "project/api": 3 * GB })).toBe(

@@ -157,6 +157,18 @@ describe("Clean up automatically", () => {
       expect(container.textContent).toContain("Right now it would clean nothing.");
     });
 
+    it("says that caches go though they're used, unless an older lpm there keeps them", async () => {
+      const cache = { ...old, id: "cache/npm", group: "caches" as const, name: "npm", usedAt: now(), tick: true };
+      useDisk.setState({ items: [{ ...cache, emptiedAt: null }] });
+      await render("");
+      expect(container.textContent).toContain("Download caches go about once a month, even if you use them");
+      expect(container.textContent).toContain("Right now it would clean about 1 GB");
+      act(() => useDisk.setState({ items: [{ ...cache, emptiedAt: now() - 86_400 }] }));
+      expect(container.textContent).toContain("Right now it would clean nothing.");
+      act(() => useDisk.setState({ items: [cache] }));
+      expect(container.textContent).not.toContain("even if you use them");
+    });
+
     it("asks once more before it takes what can't be restored", async () => {
       useDisk.setState({ picks: { groups: {}, items: tick("simulators", "simulator/1") } });
       await render("");

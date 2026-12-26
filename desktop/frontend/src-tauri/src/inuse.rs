@@ -15,7 +15,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::Manager;
 
+mod builds;
 mod programs;
+pub(crate) use builds::{Around, Build};
 
 /// How long one look serves while many small folders go one after another.
 const FRESH: Duration = Duration::from_millis(200);
@@ -44,6 +46,12 @@ pub(crate) fn has_program_in(folder: &Path) -> bool {
     !running.is_ok_and(|names| names.is_empty())
 }
 
+/// What works in the project in `root`, which is resolved: while it's in use, a
+/// build that none of it needs can go all the same.
+pub(crate) fn around(app: &AppHandle, root: &Path) -> Result<Around, String> {
+    Around::of(root, &agents(app, |_| true))
+}
+
 /// Runs `act` while nothing uses `root`, or says what does. No service of
 /// `name` starts meanwhile, and `act` is handed the same check to repeat before
 /// each thing it deletes.
@@ -51,6 +59,31 @@ pub(crate) fn while_idle<T>(
     app: &AppHandle,
     name: &str,
     root: &Path,
+    act: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<T, String>,
+) -> Result<T, String> {
+    hold(app, name, root, &|_| false, act)
+}
+
+/// [`while_idle`] for one `build`, which something else in the project, in the
+/// resolved folder `root`, doesn't keep from going.
+pub(crate) fn while_apart<T>(
+    app: &AppHandle,
+    name: &str,
+    root: &Path,
+    build: &Build,
+    act: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<T, String>,
+) -> Result<T, String> {
+    let is_apart =
+        |why: &InUse| why.checked && around(app, root).is_ok_and(|around| !around.need(build));
+    hold(app, name, root, &is_apart, act)
+}
+
+/// `is_fine` says whether a use of the folder isn't one that counts.
+fn hold<T>(
+    app: &AppHandle,
+    name: &str,
+    root: &Path,
+    is_fine: &dyn Fn(&InUse) -> bool,
     act: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<T, String>,
 ) -> Result<T, String> {
     let op = app.state::<ServiceState>().op_lock(name);
@@ -61,7 +94,10 @@ pub(crate) fn while_idle<T>(
         if looked.get().is_some_and(|at| at.elapsed() < FRESH) {
             return Ok(());
         }
-        folder.ensure_idle(app).map_err(|why| why.said)?;
+        match folder.ensure_idle(app) {
+            Err(why) if !is_fine(&why) => return Err(why.said),
+            _ => {}
+        }
         looked.set(Some(Instant::now()));
         Ok(())
     };
@@ -224,13 +260,19 @@ fn said(what: &Use, label: &str) -> InUse {
 }
 
 /// The processes of each tab's agent that has nothing to do right now.
-#[cfg(unix)]
 fn idle_agents(app: &AppHandle) -> HashSet<i32> {
-    let ptys = app.state::<PtyState>();
     let live = app.state::<Arc<StatusStore>>().live_agent_panes();
+    agents(app, |pane| !live.contains(pane))
+}
+
+/// The processes of the agents in the tabs that `counts` picks, without what those
+/// started.
+#[cfg(unix)]
+fn agents(app: &AppHandle, counts: impl Fn(&String) -> bool) -> HashSet<i32> {
+    let ptys = app.state::<PtyState>();
     crate::agentexit::followed()
         .into_iter()
-        .filter(|(pane, _)| !live.contains(pane))
+        .filter(|(pane, _)| counts(pane))
         .filter_map(|(pane, pid)| {
             let shell = crate::pty::local_session_pid(&ptys, &pane)?;
             Some(programs::from_shell(shell, pid as i32))
@@ -240,7 +282,7 @@ fn idle_agents(app: &AppHandle) -> HashSet<i32> {
 }
 
 #[cfg(windows)]
-fn idle_agents(_: &AppHandle) -> HashSet<i32> {
+fn agents(_: &AppHandle, _: impl Fn(&String) -> bool) -> HashSet<i32> {
     HashSet::new()
 }
 

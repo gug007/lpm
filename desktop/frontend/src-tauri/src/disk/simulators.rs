@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 pub(super) const PLACE: &str = "simulators";
+pub(super) const PREFIX: &str = "simulator";
 /// Xcode makes many that were never opened, and hold next to nothing.
 const MUCH: u64 = 100_000_000;
 pub(super) const UNUSED: Duration = Duration::from_secs(30 * DAY.as_secs());
@@ -60,7 +61,7 @@ pub(super) struct Device {
 
 impl Device {
     pub fn id(&self) -> String {
-        format!("simulator/{}", self.udid)
+        format!("{PREFIX}/{}", self.udid)
     }
 
     pub fn title(&self) -> String {
@@ -130,14 +131,29 @@ pub(super) fn look() -> Result<Look, String> {
     })))
 }
 
+pub(super) fn one(udid: &str) -> Result<Option<Device>, String> {
+    Ok(all()?.into_iter().find(|device| device.udid == udid))
+}
+
+fn as_listed(udid: &str) -> Result<Device, String> {
+    let device = one(udid)?.filter(may_go);
+    device.ok_or_else(|| "It was opened or changed since, so it stays.".into())
+}
+
 pub(super) fn clean(udid: &str) -> Result<u64, String> {
-    let device = all()?.into_iter().find(|device| device.udid == udid);
-    let Some(device) = device.filter(|device| may_go(device)) else {
-        return Err("It was opened or changed since, so it stays.".into());
-    };
+    let device = as_listed(udid)?;
     simctl(&["delete", udid], Duration::from_secs(5 * 60))?;
     LISTED.forget(&device.udid);
     Ok(device.bytes)
+}
+
+/// Empties it, so it's as new; its name and ID stay.
+pub(super) fn reset(udid: &str) -> Result<u64, String> {
+    let device = as_listed(udid)?;
+    simctl(&["erase", udid], Duration::from_secs(5 * 60))?;
+    LISTED.forget(&device.udid);
+    let left = one(udid).ok().flatten().map_or(0, |device| device.bytes);
+    Ok(device.bytes.saturating_sub(left))
 }
 
 /// Whether it is off, and nobody opened it since the page listed it.

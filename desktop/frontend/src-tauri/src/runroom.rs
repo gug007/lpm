@@ -6,7 +6,7 @@
 //! page. When that isn't enough either, the run goes to another computer
 //! (agentlook.rs) or doesn't start.
 use crate::disk::auto::GB;
-use crate::disk::{picks, saved, Group};
+use crate::disk::{runs, saved};
 use crate::runfolder::{self, JUST_USED};
 use crate::{foldersize, inuse};
 use std::collections::BTreeMap;
@@ -53,6 +53,14 @@ impl Drop for InUse {
             all.swap_remove(own);
         }
     }
+}
+
+/// Runs `act` with no run in `place`, one computer's folder for a repository, nor
+/// one that can start there meanwhile. None when one uses it.
+pub(crate) fn while_unused<T>(place: &Path, act: impl FnOnce() -> T) -> Option<T> {
+    let used = in_use();
+    let is_used = used.iter().any(|folder| folder.starts_with(place));
+    (!is_used).then(act)
 }
 
 /// Too little room, even with the old folders gone.
@@ -111,8 +119,7 @@ pub(crate) fn make(
             there.map(|space| space.free)
         },
         stays: &|place| {
-            picks::is_unticked(&format!("run/{}", id_of(place)), Group::Runs)
-                || inuse::has_program_in(place)
+            runs::is_unticked(&id_of(place)) || inuse::has_program_in(place)
         },
         settles: SETTLES,
         cleared: &crate::disk::history::note_run,
@@ -199,14 +206,8 @@ impl Disk<'_> {
     fn clear(&self, place: &Path) -> u64 {
         let project = runfolder::find(self.base, &id_of(place)).map(|(_, name)| name);
         let took = foldersize::measure(place, &[]).bytes;
-        // Out of the way with the list held, so no run can start in it meanwhile.
-        let used = in_use();
-        if used.iter().any(|folder| folder.starts_with(place)) {
-            return 0;
-        }
-        let aside = runfolder::set_aside(self.base, place);
-        drop(used);
-        if aside.is_err() {
+        let aside = while_unused(place, || runfolder::set_aside(self.base, place));
+        if !matches!(aside, Some(Ok(()))) {
             return 0;
         }
         let _ = runfolder::sweep(self.base);

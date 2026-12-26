@@ -768,29 +768,28 @@ pub(crate) fn remove_linked_worktree(
 /// Login shell (`-ilc`) so PATH and version managers (nvm/fnm/volta, corepack)
 /// resolve the binary, matching how actions run.
 pub(crate) fn run_install(root: &Path, pm: crate::detect::PackageManager) -> Result<(), String> {
+    run_install_command(root, pm.install_cmd())
+}
+
+pub(crate) fn run_install_command(root: &Path, command: &str) -> Result<(), String> {
     let shell = crate::sys::login_shell();
     let script = format!(
-        "cd {} && {} 2>&1",
+        "cd {} && {command} 2>&1",
         config::shell_quote(&root.to_string_lossy()),
-        pm.install_cmd()
     );
     let out = crate::osproc::command(shell)
         .arg("-ilc")
         .arg(script)
         .current_dir(root)
         .output()
-        .map_err(|e| format!("failed to launch {}: {e}", pm.install_cmd()))?;
+        .map_err(|e| format!("failed to launch {command}: {e}"))?;
     if out.status.success() {
         return Ok(());
     }
     let text = String::from_utf8_lossy(&out.stdout);
     let mut tail: Vec<&str> = text.lines().rev().take(20).collect();
     tail.reverse();
-    Err(format!(
-        "{} failed:\n{}",
-        pm.install_cmd(),
-        tail.join("\n").trim()
-    ))
+    Err(format!("{command} failed:\n{}", tail.join("\n").trim()))
 }
 
 /// The reserved name and resolved paths for one duplicate, produced by the fast

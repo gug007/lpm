@@ -1,5 +1,6 @@
 import { AUTO_CLEANUP_CHANGED, type AutoCleanupStatus } from "../../autoCleanup";
-import { KEPT, type DiskCleaned, type DiskItem, type DiskLook, type DiskPlace } from "../../diskItems";
+import { bytesOf, KEPT, type DiskCleaned, type DiskItem, type DiskLook, type DiskPlace } from "../../diskItems";
+import type { DiskOutlook } from "../../diskOutlook";
 import { applyPick, NO_PICKS, type PickChange } from "../../diskPicks";
 import type { Gone } from "../../diskHistory";
 import type { CommandMap } from "../backend";
@@ -9,19 +10,24 @@ import { demoOwn } from "./diskSpace";
 import { autoCleanup } from "./settings";
 import { project, projects, type Project } from "./state";
 
+const XCODE_APP = "cache/xcode/Shop-bqvzmdkfjhwnyclxgtreapsoiumb";
+
+const WORKTREE = { group: "worktrees", name: "saas-app", project: "saas-app", tick: false } as const;
+
 // Everything outside the projects, by the place it's found in.
-const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[]; inUse?: string }> = {
+type SharedItem = Omit<DiskItem, "project"> & { project?: string };
+const SHARED: Record<string, { name: string; items: SharedItem[]; inUse?: string }> = {
   "run/3f9a1c07be52": {
     name: "saas-app",
     items: [{ id: "run/3f9a1c07be52", group: "runs", name: "saas-app", bytes: 5.2 * GB, usedAt: daysAgo(5), tick: true }],
   },
   "cache/gradle": {
     name: "Gradle",
-    items: [{ id: "cache/gradle", group: "caches", name: "Gradle", bytes: 1.5 * GB, usedAt: null, tick: true }],
+    items: [{ id: "cache/gradle", group: "caches", name: "Gradle", bytes: 1.5 * GB, usedAt: daysAgo(0), emptiedAt: null, tick: true }],
   },
   "cache/npm": {
     name: "npm",
-    items: [{ id: "cache/npm", group: "caches", name: "npm", bytes: 0.8 * GB, usedAt: null, tick: true }],
+    items: [{ id: "cache/npm", group: "caches", name: "npm", bytes: 0.8 * GB, usedAt: daysAgo(0), emptiedAt: daysAgo(9), tick: true }],
   },
   "cache/npx": {
     name: "npx",
@@ -32,6 +38,7 @@ const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[];
         name: "npx",
         bytes: 0.6 * GB,
         usedAt: null,
+        emptiedAt: null,
         tick: true,
         note: "Commands not run with npx for a month",
         parts: [
@@ -40,6 +47,14 @@ const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[];
         ],
       },
     ],
+  },
+  "cache/go-modules": {
+    name: "Go",
+    items: [{ id: "cache/go-modules", group: "caches", name: "Go", folder: "modules", bytes: 1.2 * GB, usedAt: daysAgo(3), emptiedAt: null, tick: true }],
+  },
+  "cache/pnpm": {
+    name: "pnpm",
+    items: [{ id: "cache/pnpm", group: "caches", name: "pnpm", bytes: 0.7 * GB, usedAt: null, emptiedAt: null, tick: true, note: "Only what no project links to" }],
   },
   versions: {
     name: "Agent versions",
@@ -61,7 +76,22 @@ const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[];
       { id: "android/ndk;25.0.1234567", group: "android", name: "NDK r25 (25.0.1234567)", bytes: 2.4 * GB, usedAt: null, tick: false, note: "No project in lpm names it" },
     ],
   },
-  "cache/xcode": { name: "Xcode", items: [], inUse: "It's open. Close it to clean this" },
+  [XCODE_APP]: {
+    name: "Xcode · Shop",
+    items: [
+      {
+        id: XCODE_APP,
+        group: "build",
+        name: "Xcode",
+        folder: "Shop",
+        bytes: 3.4 * GB,
+        usedAt: daysAgo(16),
+        tick: true,
+        parts: [{ path: XCODE_APP.slice("cache/xcode/".length), bytes: 3.4 * GB }],
+      },
+    ],
+  },
+  "cache/xcode/shared": { name: "Xcode", items: [], inUse: "It's open. Close it to clean this" },
   simulators: {
     name: "Simulators",
     items: [
@@ -74,8 +104,15 @@ const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[];
   previews: {
     name: "Simulator pictures",
     items: [
-      { id: "previews/1", group: "previews", name: "iPhone 17 Pro (iOS 27.0)", bytes: 2.6 * GB, usedAt: daysAgo(54), tick: false, within: "simulator/1" },
-      { id: "previews/4", group: "previews", name: "iPhone 17e (iOS 27.2)", bytes: 1.9 * GB, usedAt: daysAgo(4), tick: false, within: "simulator/4" },
+      { id: "previews/1", group: "previews", name: "iPhone 17 Pro (iOS 27.0)", bytes: 2.6 * GB, usedAt: daysAgo(54), tick: true, within: "simulator/1" },
+      { id: "previews/4", group: "previews", name: "iPhone 17e (iOS 27.2)", bytes: 1.9 * GB, usedAt: daysAgo(4), tick: true, within: "simulator/4" },
+    ],
+  },
+  leftovers: {
+    name: "Simulator recordings and logs",
+    items: [
+      { id: "leftovers/4/recordings", group: "leftovers", name: "iPhone 17e (iOS 27.2)", folder: "test recordings", bytes: 1.3 * GB, usedAt: daysAgo(4), tick: false, within: "simulator/4" },
+      { id: "leftovers/1/logs", group: "leftovers", name: "iPhone 17 Pro (iOS 27.0)", folder: "system logs", bytes: 0.5 * GB, usedAt: daysAgo(54), tick: false, within: "simulator/1" },
     ],
   },
   runtimes: {
@@ -90,7 +127,29 @@ const SHARED: Record<string, { name: string; items: Omit<DiskItem, "project">[];
   },
   docker: {
     name: "Docker",
-    items: [{ id: "docker", group: "docker", name: "Docker build cache", bytes: 9.7 * GB, usedAt: null, tick: false }],
+    items: [
+      {
+        id: "docker",
+        group: "docker",
+        name: "Docker build cache",
+        bytes: 9.7 * GB,
+        usedAt: daysAgo(0),
+        tick: false,
+        aged: [
+          { days: 1, bytes: 8.3 * GB },
+          { days: 3, bytes: 7.6 * GB },
+          { days: 7, bytes: 5.9 * GB },
+          { days: 30, bytes: 1.4 * GB },
+        ],
+      },
+    ],
+  },
+  "worktrees/saas-app": {
+    name: "Worktrees of saas-app",
+    items: [
+      { ...WORKTREE, id: "worktree/saas-app/fix-login", folder: "fix-login", bytes: 1.6 * GB, usedAt: daysAgo(23), note: "Has a .env of its own" },
+      { ...WORKTREE, id: "worktree/saas-app/try-queue", folder: "try-queue", bytes: 0.9 * GB, usedAt: daysAgo(40), busy: "12 files not committed" },
+    ],
   },
 };
 
@@ -127,27 +186,37 @@ const kept = new Set<string>();
 let picks = NO_PICKS;
 export const cleanedBytes = () => [...cleaned.values()].reduce((n, bytes) => n + bytes, 0);
 
+// Each build folder by its share of the project, and how many days longer than
+// the project it went unused.
+const BUILDS = { "core/target": [2.2, 9], "apps/web/.next": [0.6, 0], "apps/mobile/build": [0.3, 30] } as const;
+const PACKAGES = { node_modules: 0.5, "apps/web/node_modules": 0.14 };
+
 function projectItems(p: Project): DiskItem[] {
   const own = demoOwn(p.name);
   const days = 1 + (own % 21);
-  const item = (kind: "build" | "packages", folders: Record<string, number>): DiskItem => {
-    const parts = Object.entries(folders).map(([path, share]) => ({ path, bytes: Math.round(own * share) }));
+  const part = (path: string, share: number) => ({ path, bytes: Math.round(own * share) });
+  const about = { name: p.label ?? p.name, project: p.name };
+  const builds = Object.entries(BUILDS).map(([path, [share, more]]): DiskItem => {
+    const parts = [part(path, share)];
+    const unused = days + more;
     return {
-      id: `${kind}/${p.name}`,
-      group: kind,
-      name: p.label ?? p.name,
-      project: p.name,
-      bytes: parts.reduce((n, part) => n + part.bytes, 0),
-      usedAt: daysAgo(days),
-      tick: kind === "build" && days > 3,
+      ...about,
+      id: `build/${p.name}/${path}`,
+      group: "build",
+      folder: path,
+      bytes: parts[0]!.bytes,
+      usedAt: daysAgo(unused),
+      tick: unused > 3,
       parts,
     };
-  };
-  return [
-    item("build", { "core/target": 2.2, "apps/web/.next": 0.6, "apps/mobile/build": 0.3 }),
-    item("packages", { node_modules: 0.5, "apps/web/node_modules": 0.14 }),
-  ];
+  });
+  const parts = Object.entries(PACKAGES).map(([path, share]) => part(path, share));
+  const bytes = parts.reduce((n, one) => n + one.bytes, 0);
+  return [...builds, { ...about, id: `packages/${p.name}`, group: "packages", bytes, usedAt: daysAgo(days), tick: false, parts }];
 }
+
+// What stays while the project's services run: only old builds nothing works in go.
+const isHeld = (item: DiskItem) => !item.tick || item.folder === "apps/web/.next";
 
 function look(place: string): DiskLook {
   if (kept.has(place)) return { items: [], leftAlone: KEPT };
@@ -155,11 +224,12 @@ function look(place: string): DiskLook {
   if (inUse) return { items: [], leftAlone: { why: inUse, inUse: true } };
   const name = place.startsWith("project/") ? place.slice("project/".length) : null;
   const p = name === null ? undefined : project(name);
-  if (p?.running.size) return { items: [], leftAlone: { why: "Its services are running", inUse: true } };
   const folder = added.get(place);
   if (folder) return { items: [folderItem(place, folder)].filter((item) => !cleaned.has(item.id)), leftAlone: null };
-  const items = p ? projectItems(p) : (SHARED[place]?.items ?? []).map((item) => ({ ...item, project: null }));
-  return { items: items.filter((item) => !cleaned.has(item.id)), leftAlone: null };
+  const items = p ? projectItems(p) : (SHARED[place]?.items ?? []).map((item) => ({ ...item, project: item.project ?? null }));
+  const left = items.filter((item) => !cleaned.has(item.id));
+  if (!p?.running.size) return { items: left, leftAlone: null };
+  return { items: left.filter((item) => !isHeld(item)), leftAlone: { why: "Its services are running", inUse: true } };
 }
 
 function places(): DiskPlace[] {
@@ -184,7 +254,7 @@ export const diskCommands: CommandMap = {
   disk_look: ({ place }) => look(String(place)),
   disk_in_use_size: ({ place }) => {
     const p = project(String(place).slice("project/".length));
-    return p ? projectItems(p).reduce((n, item) => n + item.bytes, 0) : 0;
+    return p ? bytesOf(projectItems(p).filter(isHeld)) : 0;
   },
   disk_keep: ({ place, keep }) => {
     if (keep) kept.add(String(place));
@@ -230,13 +300,17 @@ export const diskCommands: CommandMap = {
     await new Promise((resolve) => setTimeout(resolve, 250));
     return OTHERS[id as keyof typeof OTHERS]?.bytes ?? null;
   },
-  disk_clean: async ({ item }): Promise<DiskCleaned> => {
-    const id = String(item);
-    const all = places().map((place) => look(place.id));
-    const found = all.flatMap((l) => l.items).find((i) => i.id === id);
-    if (!found) return { freed: 0, problem: "It was opened or changed since, so it stays." };
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    cleaned.set(id, found.bytes);
-    return { freed: found.bytes, problem: null };
-  },
+  disk_clean: ({ item }) => clean(String(item)),
+  // An emptied one takes too little to be listed.
+  disk_reset: ({ item }) => clean(String(item)),
+  disk_outlook: (): DiskOutlook => ({ fullInDays: 27, less: { bytes: 38 * GB, since: daysAgo(6) } }),
 };
+
+async function clean(id: string): Promise<DiskCleaned> {
+  const all = places().map((place) => look(place.id));
+  const found = all.flatMap((l) => l.items).find((i) => i.id === id);
+  if (!found) return { freed: 0, problem: "It was opened or changed since, so it stays." };
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  cleaned.set(id, found.bytes);
+  return { freed: found.bytes, problem: null };
+}

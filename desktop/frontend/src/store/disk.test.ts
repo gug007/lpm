@@ -6,7 +6,9 @@ const api = vi.hoisted(() => ({
   readPlaces: vi.fn(),
   lookIn: vi.fn(),
   readDisk: vi.fn(),
+  readOutlook: vi.fn(),
   cleanItem: vi.fn(),
+  resetItem: vi.fn(),
   keepPlaceOn: vi.fn(),
   readPicksOn: vi.fn(),
   savePickOn: vi.fn(),
@@ -47,7 +49,9 @@ beforeEach(() => {
   api.readPlaces.mockResolvedValue([place("project/web"), place("project/api")]);
   api.lookIn.mockImplementation(async (_: string, { id }: DiskPlace) => found(item(id.replace("project", "build"))));
   api.readDisk.mockResolvedValue({ free: 1000, total: 5000, clones: true });
+  api.readOutlook.mockResolvedValue({ fullInDays: 14, less: null });
   api.cleanItem.mockResolvedValue({ freed: 100, problem: null });
+  api.resetItem.mockResolvedValue({ freed: 90, problem: null });
   api.keepPlaceOn.mockResolvedValue(undefined);
   api.sizeInUse.mockResolvedValue(700);
   api.compareSizes.mockResolvedValue({});
@@ -220,6 +224,44 @@ describe("what is remembered of a check and a cleanup", () => {
   });
 });
 
+describe("resetting simulators", () => {
+  const simulators = [
+    item("simulator/1", { group: "simulators" }),
+    item("simulator/2", { group: "recent" }),
+    item("build/web"),
+  ];
+
+  beforeEach(async () => {
+    api.readPlaces.mockResolvedValue([place("simulators")]);
+    api.lookIn.mockResolvedValue(found(...simulators));
+    void useDisk.getState().scan();
+    await scanned();
+  });
+
+  it("empties them and deletes the rest", async () => {
+    await useDisk.getState().clean(true);
+    expect(api.resetItem.mock.calls.map(([, one]) => one.id)).toEqual(["simulator/1", "simulator/2"]);
+    expect(api.cleanItem.mock.calls.map(([, one]) => one.id)).toEqual(["build/web"]);
+  });
+
+  it("deletes them unless that was chosen", async () => {
+    await useDisk.getState().clean();
+    expect(api.resetItem).not.toHaveBeenCalled();
+    expect(api.cleanItem).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("how the disk fills up", () => {
+  it("is read with a check and again after a cleanup", async () => {
+    useDisk.getState().open();
+    await scanned();
+    await vi.waitFor(() => expect(useDisk.getState().outlook?.fullInDays).toBe(14));
+    api.readOutlook.mockResolvedValue({ fullInDays: null, less: null });
+    await useDisk.getState().clean();
+    expect(useDisk.getState().outlook).toEqual({ fullInDays: null, less: null });
+  });
+});
+
 describe("folders someone adds", () => {
   const scratch = { id: "folder/1", name: "~/scratch" };
   const own = item("folder/1", { group: "folders", tick: false });
@@ -369,6 +411,22 @@ describe("never cleaning something", () => {
     expect(api.keepPlaceOn).toHaveBeenLastCalledWith("", "project/web", false);
     expect(useDisk.getState().left).toEqual([]);
     expect(ids()).toEqual(["build/api", "packages/api", "build/web", "packages/web"]);
+  });
+
+  it("keeps its leftover worktrees through another look at it, and brings them back with it", async () => {
+    const trees = { id: "worktrees/web", name: "Worktrees of web" };
+    const tree = item("worktree/web/fix", { group: "worktrees", project: "web", tick: false });
+    api.readPlaces.mockResolvedValue([place("project/web"), place("project/api"), trees]);
+    const look = api.lookIn.getMockImplementation()!;
+    api.lookIn.mockImplementation(async (machine: string, one: DiskPlace) => (one.id === trees.id ? found(tree) : look(machine, one)));
+    void useDisk.getState().scan();
+    await scanned();
+    await useDisk.getState().lookAgain(web);
+    expect(ids()).toContain(tree.id);
+    await useDisk.getState().keep(web);
+    expect(ids()).not.toContain(tree.id);
+    await useDisk.getState().allow(web);
+    expect(ids().filter((id) => id === tree.id)).toHaveLength(1);
   });
 
   it("changes nothing on the page when it couldn't be saved", async () => {

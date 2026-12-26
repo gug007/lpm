@@ -132,6 +132,12 @@ fn run_here(
     let (shell, cwd) = (text("shell"), text("cwd"));
     let shows = value["output"].as_u64().map(|bytes| bytes as usize);
     output.runs_on(THIS_ONE);
+    if let Some(why) = value["said"].as_str() {
+        output.say(why);
+        if output.is_kept() {
+            output.stderr.extend(format!("{why}\n").bytes());
+        }
+    }
     if value["setup"].is_object() {
         conn = exec_here::set_up(conn, &shell, &value["setup"], output, shows)?;
     }

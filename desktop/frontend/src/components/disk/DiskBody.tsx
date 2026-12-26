@@ -62,9 +62,9 @@ export function DiskBody() {
         open={asking && groups.some((g) => g.state !== "none")}
         groups={groups}
         onCancel={() => setAsking(false)}
-        onConfirm={() => {
+        onConfirm={(emptied) => {
           setAsking(false);
-          void disk.clean();
+          void disk.clean(emptied);
         }}
       />
     </div>

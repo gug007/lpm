@@ -33,9 +33,19 @@ fn total<'a>(items: impl Iterator<Item = &'a Item>) -> u64 {
     items.map(|item| item.bytes).sum()
 }
 
-/// "Build files · web-app".
+/// Worded as the Disk space page has it.
+fn full_when(days: u64) -> String {
+    let when = match days {
+        0 | 1 => "a day".to_string(),
+        2..=13 => format!("{days} days"),
+        _ => format!("{} weeks", (days + 3) / 7),
+    };
+    format!(", full in about {when} at this pace")
+}
+
+/// "Build files · web-app", or "Build files · web-app · core/target".
 pub fn full_name(group: &Group, item: &Item) -> String {
-    format!("{} · {}", group.name, item.name)
+    format!("{} · {}", group.name, item.title())
 }
 
 fn cut(name: &str) -> String {
@@ -55,7 +65,7 @@ fn row(s: &Style, item: &Item, mark: &str, width: usize, now_ms: i64) -> String 
         .collect();
     let line = format!(
         "    {mark} {:<width$}  {:>8}  {}  {}",
-        cut(&item.name),
+        cut(&item.title()),
         size(item.bytes),
         s.dim(&item.id),
         s.dim(&about.join(" · ")),
@@ -65,7 +75,7 @@ fn row(s: &Style, item: &Item, mark: &str, width: usize, now_ms: i64) -> String 
 
 fn widest<'a>(items: impl Iterator<Item = &'a Item>) -> usize {
     items
-        .map(|item| cut(&item.name).chars().count())
+        .map(|item| cut(&item.title()).chars().count())
         .max()
         .unwrap_or(0)
 }
@@ -102,7 +112,8 @@ pub fn list(s: &Style, found: &Found, now_ms: i64) -> String {
     let mut out = String::new();
     if let Some(space) = &found.space {
         let free = s.bold(&size(space.free));
-        out.push_str(&format!("{free} free of {}\n", size(space.total)));
+        let full = space.full_in_days.map(full_when).unwrap_or_default();
+        out.push_str(&format!("{free} free of {}{full}\n", size(space.total)));
     }
     let width = widest(found.groups.iter().flat_map(|group| shown(group).0));
     let (safe, yours): (Vec<_>, Vec<_>) = found.groups.iter().partition(|group| group.safe);

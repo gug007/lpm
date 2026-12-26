@@ -89,7 +89,7 @@ pub(super) fn add(by: By, gone: Vec<Gone>) {
     let _ = PAST.change(|all| Ok(with_more(all?, auto::now(), by, gone)));
 }
 
-/// An old run folder of `project` went to make room for another run.
+/// A run folder of `project` went to make room for another run, or lost its builds.
 pub(crate) fn note_run(project: &str, freed: u64) {
     add(By::Lpm, vec![Gone::new(Group::Runs, project, freed)]);
 }

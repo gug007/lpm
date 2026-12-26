@@ -1,6 +1,6 @@
 import { FolderMinus, FolderOpen, ShieldCheck } from "lucide-react";
 import { RevealInFinder } from "../../../bridge/commands";
-import { isAddedFolder, keepPlace, type DiskItem } from "../../diskItems";
+import { isAddedFolder, itemTitle, keepPlace, type DiskItem } from "../../diskItems";
 import { saving } from "../../diskSaving";
 import { useDiskRoot } from "../../hooks/useDiskRoot";
 import { revealLabel } from "../../machineWords";
@@ -42,7 +42,7 @@ export function DiskItemMenu({
         <ContextMenuItem
           label={item.project ? "Never clean this project" : "Never clean this"}
           icon={<ShieldCheck size={14} />}
-          onClick={save(() => keep({ id: place, name: item.name }))}
+          onClick={save(() => keep({ id: place, name: item.project ? item.name : itemTitle(item) }))}
         />
       )}
       {isAddedFolder(item.id) && (

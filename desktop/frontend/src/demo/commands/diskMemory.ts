@@ -32,7 +32,7 @@ export function noteCleanup(at: number, cleaned: Gone[]) {
 }
 
 // What each took three days ago, where that was less.
-const GREW: Record<string, number> = { "build/saas-app": 3.2 * GB, docker: 2.5 * GB };
+const GREW: Record<string, number> = { "build/saas-app/core/target": 3.2 * GB, docker: 2.5 * GB };
 
 export function sizesBefore(sizes: Record<string, number>): Record<string, Before> {
   const at = daysAgo(3);

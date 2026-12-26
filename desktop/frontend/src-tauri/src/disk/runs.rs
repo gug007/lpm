@@ -1,6 +1,6 @@
 //! The folders `lpm exec --with-changes` runs in (runfolder.rs): a copy of the
 //! code with what its builds left there. The next run makes a new one.
-use super::{last_size, unix, unused_for, whole_size, Group, Item, Look, Place, DAY, SIZES};
+use super::{last_size, picks, unix, unused_for, whole_size, Group, Item, Look, Place, DAY, SIZES};
 use crate::runfolder::{self, JUST_USED};
 use crate::runqueue::HEAVY;
 use std::path::Path;
@@ -9,11 +9,20 @@ pub(super) fn places() -> Vec<Place> {
     let runs = runfolder::base().map(|base| runfolder::all(&base));
     runs.unwrap_or_default()
         .into_iter()
-        .map(|(id, name)| Place::new(format!("run/{id}"), name))
+        .map(|(id, name)| Place::new(item_id(&id), name))
         .collect()
 }
 
-fn is_busy(folder: &Path) -> bool {
+fn item_id(id: &str) -> String {
+    format!("run/{id}")
+}
+
+/// Whether the owner said on the page that this one stays.
+pub(crate) fn is_unticked(id: &str) -> bool {
+    picks::is_unticked(&item_id(id), Group::Runs)
+}
+
+pub(super) fn is_busy(folder: &Path) -> bool {
     !HEAVY.is_empty()
         || crate::peer::code_is_arriving(folder)
         || !unused_for(runfolder::used(folder), JUST_USED)
@@ -41,7 +50,7 @@ pub(super) fn look(id: &str) -> Result<Look, String> {
     Ok(Look::of([Item {
         used_at: used.and_then(unix),
         tick: unused_for(used, DAY),
-        ..Item::new(format!("run/{id}"), Group::Runs, name, bytes)
+        ..Item::new(item_id(id), Group::Runs, name, bytes)
     }]))
 }
 

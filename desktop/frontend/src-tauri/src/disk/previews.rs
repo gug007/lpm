@@ -3,8 +3,7 @@
 //! Only those folders go, and only in a simulator that is off: its apps,
 //! sign-ins and settings stay.
 use super::simulators::{self, Device};
-use super::{is_real_dir, last_size, Group, Item, Look, Place, SIZES};
-use crate::foldersize;
+use super::{is_real_dir, last_size, unused_for, whole_size, Group, Item, Look, Place, DAY, SIZES};
 use std::path::{Path, PathBuf};
 
 pub(super) const PLACE: &str = "previews";
@@ -46,11 +45,7 @@ fn collect(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) {
 }
 
 fn size(data: &Path) -> u64 {
-    let sizes = pictures(data);
-    sizes
-        .iter()
-        .map(|dir| foldersize::measure(dir, &[]).bytes)
-        .sum()
+    pictures(data).iter().map(|dir| whole_size(dir)).sum()
 }
 
 fn item(device: &Device) -> Item {
@@ -58,6 +53,7 @@ fn item(device: &Device) -> Item {
     SIZES.keep(store(&device.data), bytes);
     Item {
         used_at: device.opened.and_then(super::unix),
+        tick: unused_for(device.opened, DAY),
         within: Some(device.id()),
         ..Item::new(
             format!("previews/{}", device.udid),
@@ -73,13 +69,24 @@ pub(super) fn look() -> Result<Look, String> {
     Ok(Look::of(off.map(|device| item(&device))))
 }
 
+/// The same for one simulator, without going through the pictures of the rest.
+pub(super) fn look_at(udid: &str) -> Result<Look, String> {
+    Ok(look_in(simulators::one(udid)?))
+}
+
+fn look_in(device: Option<Device>) -> Look {
+    match device {
+        Some(device) if !device.is_off => Look::left_alone("It's open", true),
+        device => Look::of(device.as_ref().map(item)),
+    }
+}
+
 pub(super) fn clean(udid: &str) -> Result<u64, String> {
-    let find = || simulators::all().map(|all| all.into_iter().find(|d| d.udid == udid));
-    let Some(device) = find()? else {
+    let Some(device) = simulators::one(udid)? else {
         return Ok(0);
     };
     let bytes = last_size(&store(&device.data), || size(&device.data));
-    if !find()?.is_some_and(|device| device.is_off) {
+    if !simulators::one(udid)?.is_some_and(|device| device.is_off) {
         return Err("It's open. Close it first.".into());
     }
     for dir in pictures(&device.data) {
@@ -122,6 +129,41 @@ mod tests {
             .path()
             .join("Containers/Data/SnapshotCache.cachedb/mine.png")
             .exists());
+    }
+
+    fn device(data: &Path, days_ago: Option<u32>, is_off: bool) -> Device {
+        let picture = store(data).join("61/SnapshotCache.cachedb/1.png");
+        std::fs::create_dir_all(picture.parent().unwrap()).unwrap();
+        std::fs::write(picture, vec![7; 2_000_000]).unwrap();
+        Device {
+            udid: "1".into(),
+            name: "iPhone 17".into(),
+            runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-0".into(),
+            opened: days_ago.map(|days| std::time::SystemTime::now() - DAY * days),
+            is_off,
+            data: data.into(),
+            bytes: 0,
+        }
+    }
+
+    #[test]
+    fn ticks_the_ones_nobody_opened_in_the_last_day() {
+        let data = tempfile::tempdir().unwrap();
+        let ticked = |days_ago| item(&device(data.path(), days_ago, true)).tick;
+        assert!(ticked(Some(2)));
+        assert!(!ticked(Some(0)));
+        assert!(!ticked(None));
+    }
+
+    #[test]
+    fn a_simulator_that_is_open_keeps_its_pictures() {
+        let data = tempfile::tempdir().unwrap();
+        let off = look_in(Some(device(data.path(), Some(2), true)));
+        assert_eq!(off.items[0].id, "previews/1");
+        assert!(off.items[0].tick && off.left_alone.is_none());
+        let open = look_in(Some(device(data.path(), Some(2), false)));
+        assert!(open.items.is_empty() && open.left_alone.is_some());
+        assert_eq!(look_in(None), Look::default());
     }
 
     #[test]

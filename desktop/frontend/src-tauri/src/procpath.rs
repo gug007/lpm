@@ -104,6 +104,21 @@ pub fn folder(pid: i32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
 }
 
+/// The file `pid` runs; None when it is gone or not ours to read.
+#[cfg(target_os = "macos")]
+pub fn program(pid: i32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    let len = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
+    path.truncate(usize::try_from(len).ok().filter(|len| *len > 0)?);
+    Some(PathBuf::from(std::ffi::OsStr::from_bytes(&path)))
+}
+
+#[cfg(target_os = "linux")]
+pub fn program(pid: i32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/exe")).ok()
+}
+
 /// Whether `pid` has a terminal it can be typed into.
 #[cfg(target_os = "macos")]
 pub fn has_terminal(pid: i32) -> bool {
@@ -154,6 +169,13 @@ mod tests {
         let parent = unsafe { libc::getppid() };
         assert_eq!(entry(me), Some(ps(me)));
         assert_eq!(entry(parent), Some(ps(parent)));
+    }
+
+    #[test]
+    fn a_process_says_which_file_it_runs() {
+        let own = std::env::current_exe().unwrap().canonicalize().unwrap();
+        assert_eq!(program(std::process::id() as i32), Some(own));
+        assert_eq!(program(-1), None);
     }
 
     #[test]

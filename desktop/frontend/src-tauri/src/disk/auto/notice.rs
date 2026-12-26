@@ -4,11 +4,14 @@
 //! phones hear of it from that computer.
 use super::plan::GB;
 use super::{Cleanup, Group};
+use crate::disk::sizes::Grew;
+use crate::disk::{at_unix, outlook};
 use crate::notifychannels::NotificationEvent;
 use crate::projectnotify::About;
 use crate::rt::AppHandle;
 use crate::statusnotify::{notify, should_notify};
 use serde_json::{json, Value};
+use std::time::SystemTime;
 use tauri::{Emitter, Manager};
 
 pub(crate) const DONE_EVENT: &str = "disk-auto-done";
@@ -47,15 +50,52 @@ fn free_now(free: Option<u64>) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn say_low(app: &AppHandle, free: u64, could_go: u64) {
-    let body = format!(
-        "{} is free. lpm can clean up about {} that comes back by itself.",
-        size(free),
-        size(could_go)
-    );
+/// A disk that is getting full.
+pub(super) struct Low {
+    pub free: u64,
+    /// What a cleanup would free.
+    pub could_go: u64,
+    pub full_in_days: Option<u64>,
+    pub grew: Option<Grew>,
+}
+
+impl Low {
+    /// "31 GB is free, and at this pace the disk is full in about 2 weeks. web grew
+    /// most, by 12 GB since Monday."
+    fn wording(&self, now: SystemTime) -> String {
+        let mut said = format!("{} is free", size(self.free));
+        if let Some(days) = self.full_in_days {
+            let when = outlook::when(days);
+            said += &format!(", and at this pace the disk is full {when}");
+        }
+        said += ".";
+        if let Some(Grew { name, more, since }) = &self.grew {
+            let since = day_name(*since, now);
+            said += &format!(" {name} grew most, by {} since {since}.", size(*more));
+        }
+        said
+    }
+}
+
+/// "yesterday", "Monday" within a week, else "December 3" (autoCleanup.ts).
+fn day_name(at: u64, now: SystemTime) -> String {
+    let day = |at: SystemTime| chrono::DateTime::<chrono::Local>::from(at).date_naive();
+    let then = day(at_unix(at).unwrap_or(now));
+    match (day(now) - then).num_days() {
+        ..1 => "today".into(),
+        1 => "yesterday".into(),
+        2..7 => then.format("%A").to_string(),
+        _ => then.format("%B %-d").to_string(),
+    }
+}
+
+pub(super) fn say_low(app: &AppHandle, low: &Low) {
+    let said = low.wording(SystemTime::now());
+    let could_go = size(low.could_go);
+    let body = format!("{said} lpm can clean up about {could_go} that comes back by itself.");
     let _ = app.emit(LOW_EVENT, json!({ "title": LOW_TITLE, "body": body }));
     banner(app, NotificationEvent::DiskLow, LOW_TITLE, &body);
-    crate::remote::push_disk_low(app, &size(free), &size(could_go));
+    crate::remote::push_disk_low(app, &said, &could_go);
 }
 
 const LOW_TITLE: &str = "The disk is getting full";
@@ -90,12 +130,14 @@ fn wording(done: &Cleanup, free: Option<u64>) -> Option<(String, String)> {
     let mut groups: Vec<Group> = done.cleaned.iter().map(|gone| gone.group).collect();
     groups.sort_by_key(|group| group.rank());
     groups.dedup();
-    let what: Vec<&str> = groups.into_iter().map(Group::word).collect();
-    let (last, rest) = what.split_last()?;
-    let what = if rest.is_empty() {
-        last.to_string()
-    } else {
-        format!("{} and {last}", rest.join(", "))
+    // Caches go however lately they were used.
+    let (used, unused): (Vec<Group>, Vec<Group>) = groups
+        .into_iter()
+        .partition(|group| *group == Group::Caches);
+    let what = match (listed(unused), listed(used)) {
+        (Some(unused), None) => format!("{unused} you hadn't used lately"),
+        (Some(unused), Some(used)) => format!("{unused} you hadn't used lately, and {used}"),
+        (None, used) => used?,
     };
     let why = match done.urgent {
         true => "The disk was nearly full, so lpm didn't wait until you were away. It",
@@ -103,11 +145,18 @@ fn wording(done: &Cleanup, free: Option<u64>) -> Option<(String, String)> {
     };
     Some((
         format!("Freed {}", size(freed)),
-        format!(
-            "{why} cleaned up {what} you hadn't used lately.{}",
-            free_now(free)
-        ),
+        format!("{why} cleaned up {what}.{}", free_now(free)),
     ))
+}
+
+/// "build files and simulator pictures"; None without any.
+fn listed(groups: Vec<Group>) -> Option<String> {
+    let words: Vec<&str> = groups.into_iter().map(Group::word).collect();
+    let (last, rest) = words.split_last()?;
+    Some(match rest {
+        [] => last.to_string(),
+        rest => format!("{} and {last}", rest.join(", ")),
+    })
 }
 
 /// As the page says it (diskItems.ts).
@@ -152,7 +201,16 @@ mod tests {
         assert_eq!(title, "Freed 12.4 GB");
         assert_eq!(
             body,
-            "lpm cleaned up build files and download caches you hadn't used lately. 136 GB is free now."
+            "lpm cleaned up build files you hadn't used lately, and download caches. 136 GB is free now."
+        );
+        let body = |groups: &[(Group, u64)]| wording(&cleaned(groups), None).unwrap().1;
+        assert_eq!(
+            body(&[(Group::Caches, GB)]),
+            "lpm cleaned up download caches."
+        );
+        assert_eq!(
+            body(&[(Group::Previews, GB), (Group::Build, GB)]),
+            "lpm cleaned up build files and simulator pictures you hadn't used lately."
         );
     }
 
@@ -172,6 +230,33 @@ mod tests {
     #[test]
     fn says_nothing_when_nothing_went() {
         assert_eq!(wording(&cleaned(&[]), Some(GB)), None);
+    }
+
+    #[test]
+    fn a_disk_that_fills_up_is_told_with_when_and_why() {
+        let now = SystemTime::now();
+        let days_ago = |days: u64| super::super::now() - days * 24 * 60 * 60;
+        let mut low = Low {
+            free: 31 * GB,
+            could_go: GB,
+            full_in_days: None,
+            grew: None,
+        };
+        assert_eq!(low.wording(now), "31 GB is free.");
+        low.full_in_days = Some(15);
+        low.grew = Some(Grew {
+            name: "web · core/target".into(),
+            more: 12 * GB,
+            since: days_ago(1),
+        });
+        assert_eq!(
+            low.wording(now),
+            "31 GB is free, and at this pace the disk is full in about 2 weeks. web · core/target grew most, by 12 GB since yesterday."
+        );
+        let day = day_name(days_ago(4), now);
+        assert!(day.ends_with("day"), "{day}");
+        let long_ago = day_name(days_ago(20), now);
+        assert!(long_ago.split_once(' ').is_some(), "{long_ago}");
     }
 
     #[test]

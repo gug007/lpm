@@ -9,30 +9,42 @@ use std::path::Path;
 #[cfg(unix)]
 const KEEPS_AWAKE: &str = "caffeinate";
 
-/// The names of the programs working in `folder` or below it, besides lpm,
-/// `idle` and the shells of open terminals.
+/// Every program but lpm and `idle`.
 #[cfg(unix)]
-pub(super) fn inside(folder: &Path, idle: &HashSet<i32>) -> Result<Vec<String>, String> {
-    let pids: Vec<i32> = crate::osproc::process_starts()
+pub(super) fn others(idle: &HashSet<i32>) -> Result<Vec<i32>, String> {
+    let own = std::process::id() as i32;
+    let mut pids: Vec<i32> = crate::osproc::process_starts()
         .into_iter()
         .map(|(pid, _, _)| pid as i32)
         .collect();
     if pids.is_empty() {
         return Err("the list of running programs couldn't be read".into());
     }
-    let own = std::process::id() as i32;
-    Ok(pids
+    pids.retain(|pid| *pid != own && !idle.contains(pid));
+    Ok(pids)
+}
+
+/// What `pid` is called, unless it's one that uses no files: the shell of an open
+/// terminal, or what keeps the Mac awake.
+#[cfg(unix)]
+pub(super) fn counted(pid: i32) -> Option<String> {
+    let (_, name) = crate::procpath::entry(pid)?;
+    (!is_terminal_shell(pid, &name))
+        .then(|| short(&name).to_string())
+        .filter(|name| name != KEEPS_AWAKE)
+}
+
+/// The names of the programs working in `folder` or below it, besides lpm,
+/// `idle` and the shells of open terminals.
+#[cfg(unix)]
+pub(super) fn inside(folder: &Path, idle: &HashSet<i32>) -> Result<Vec<String>, String> {
+    Ok(others(idle)?
         .into_iter()
-        .filter(|pid| *pid != own && !idle.contains(pid))
         .filter(|pid| {
             crate::procpath::folder(*pid)
                 .is_some_and(|at| at != Path::new("/") && crate::deletable::holds(folder, &at))
         })
-        .filter_map(|pid| {
-            let (_, name) = crate::procpath::entry(pid)?;
-            (!is_terminal_shell(pid, &name)).then(|| short(&name).to_string())
-        })
-        .filter(|name| name != KEEPS_AWAKE)
+        .filter_map(counted)
         .collect())
 }
 
@@ -83,7 +95,7 @@ fn short(name: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -100,7 +112,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    struct Running(std::process::Child);
+    pub(in crate::inuse) struct Running(pub std::process::Child);
 
     #[cfg(unix)]
     impl Drop for Running {
@@ -111,7 +123,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn run_in(dir: &Path, program: &str, args: &[&str]) -> Running {
+    pub(in crate::inuse) fn run_in(dir: &Path, program: &str, args: &[&str]) -> Running {
         let child = crate::osproc::command(program)
             .args(args)
             .current_dir(dir)
@@ -124,7 +136,7 @@ mod tests {
     /// Waits for `want` to run in `base`: a program is still another one for a
     /// moment after it's started.
     #[cfg(unix)]
-    fn until(base: &std::path::Path, want: &[&str]) {
+    pub(in crate::inuse) fn until(base: &std::path::Path, want: &[&str]) {
         let give_up = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let seen = inside(base, &HashSet::new()).unwrap();
