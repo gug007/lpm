@@ -5,7 +5,7 @@ use super::{is_real_dir, others};
 use crate::{config, foldersize};
 use serde::Serialize;
 use std::cmp::Reverse;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const SHOWN: usize = 5;
@@ -122,6 +122,15 @@ fn biggest(parts: Vec<PathBuf>, counted: &[PathBuf]) -> Vec<Folder> {
     all
 }
 
+/// Where all that the page measures elsewhere is, and what isn't looked in.
+pub(super) fn counted(home: &Path) -> Vec<PathBuf> {
+    let mut all = others::counted(home);
+    if cfg!(target_os = "macos") {
+        all.extend(PRIVATE.iter().map(|rel| home.join(rel)));
+    }
+    all
+}
+
 fn look() -> Result<Vec<Folder>, String> {
     // It goes through most of the disk: a second page asking waits for the first.
     static ONE: Mutex<()> = Mutex::new(());
@@ -130,10 +139,7 @@ fn look() -> Result<Vec<Folder>, String> {
     let under = |all: &[&str]| all.iter().map(|rel| home.join(rel)).collect::<Vec<_>>();
     let mut split = under(SPLIT);
     split.extend(system());
-    let mut counted = others::counted(&home);
-    if cfg!(target_os = "macos") {
-        counted.extend(under(PRIVATE));
-    }
+    let counted = counted(&home);
     Ok(biggest(parts(&split, &counted), &counted))
 }
 
@@ -146,7 +152,6 @@ pub async fn disk_largest() -> Result<Vec<Folder>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     fn write(path: PathBuf, kilobytes: usize) {
         use std::io::Write;

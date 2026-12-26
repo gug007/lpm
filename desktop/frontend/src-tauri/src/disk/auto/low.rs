@@ -3,7 +3,7 @@
 //! worked out while nobody is at the computer, or right away on a nearly full disk.
 use super::plan::{self, DAY, GB};
 use super::{free, may_work, notice, now, picks, save, Item, Worker};
-use crate::disk::outlook;
+use crate::disk::{bytes_of, outlook};
 use crate::{diskspace, foldersize};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -117,8 +117,8 @@ impl Worker {
                     item.group.comes_back() && item.busy.is_none() && picks::has(item)
                 };
                 self.seen.add(&look.items);
-                let ticked = look.items.iter().filter(goes);
-                self.kept.low.found += ticked.map(|item| item.bytes).sum::<u64>();
+                let ticked: Vec<&Item> = look.items.iter().filter(goes).collect();
+                self.kept.low.found += bytes_of(&ticked);
             }
             left.pop_front();
         }

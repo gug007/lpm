@@ -1,5 +1,5 @@
 import { dayName } from "./autoCleanup";
-import type { DiskItem } from "./diskItems";
+import { goesWith, type DiskItem } from "./diskItems";
 import { keyOf } from "./diskPicks";
 import { formatDisk } from "./formatDisk";
 
@@ -28,7 +28,8 @@ export const sizesOf = (items: readonly DiskItem[]): Record<string, number> =>
 /** "12 GB more than Monday", when `items` grew that much. Only the ones that were
  *  there on that day count, so a new project isn't called growth. */
 export function growthText(items: readonly DiskItem[], earlier: Earlier, nowMs: number): string {
-  const known = changesIn(items, earlier);
+  const isPart = goesWith(items);
+  const known = changesIn(items, earlier).filter((one) => !isPart(one.item));
   const at = Math.max(0, ...known.map((one) => one.at));
   const more = known.reduce((n, one) => n + (one.at === at ? one.more : 0), 0);
   return more >= WORTH_SAYING ? `${formatDisk(more)} more than ${dayName(at, nowMs)}` : "";

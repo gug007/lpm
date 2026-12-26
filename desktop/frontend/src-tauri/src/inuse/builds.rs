@@ -66,6 +66,11 @@ impl Around {
     pub(crate) fn need(&self, build: &Build) -> bool {
         self.0.iter().any(|program| program.needs(build))
     }
+
+    /// Whether a program runs from one of `paths`.
+    pub(crate) fn runs_from(&self, paths: &[PathBuf]) -> bool {
+        self.0.iter().any(|program| program.runs_from(paths))
+    }
 }
 
 #[cfg(windows)]
@@ -77,17 +82,22 @@ impl Around {
     pub(crate) fn need(&self, _: &Build) -> bool {
         true
     }
+
+    /// Windows itself refuses to delete a program that runs.
+    pub(crate) fn runs_from(&self, _: &[PathBuf]) -> bool {
+        false
+    }
 }
 
 #[cfg(unix)]
 impl Program {
+    fn runs_from(&self, paths: &[PathBuf]) -> bool {
+        let is_in = |runs: &PathBuf| paths.iter().any(|path| runs.starts_with(path));
+        self.runs.as_ref().is_some_and(is_in)
+    }
+
     fn needs(&self, build: &Build) -> bool {
-        let is_in = |folder: &PathBuf| {
-            self.runs
-                .as_ref()
-                .is_some_and(|runs| runs.starts_with(folder))
-        };
-        if build.folders.iter().any(is_in) {
+        if self.runs_from(&build.folders) {
             return true;
         }
         self.works.as_ref().is_some_and(|(at, name)| {
@@ -156,9 +166,13 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        let is_used = || Around::of(&root, &HashSet::new()).unwrap().need(&core);
-        assert!(is_used());
+        // One look for all: macOS soon stops a copy of its own programs.
+        let around = || Around::of(&root, &HashSet::new()).unwrap();
+        let now = around();
+        assert!(now.need(&core));
+        assert!(now.runs_from(std::slice::from_ref(&app)));
+        assert!(!now.runs_from(&[core.folders[0].join("other")]));
         drop(running);
-        assert!(!is_used());
+        assert!(!around().need(&core));
     }
 }

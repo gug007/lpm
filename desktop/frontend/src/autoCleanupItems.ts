@@ -18,6 +18,8 @@ interface AutoKinds {
 const isByHand = ({ group, aged }: DiskItem) =>
   GROUPS.some((g) => g.id === group && (g.byHand || (g.byAge && !aged?.length)));
 
+const isGoing = (item: DiskItem, picks: DiskPicks) => !item.busy && !item.onlyHere && isTicked(item, picks);
+
 /** The kinds of thing an automatic cleanup takes, by what is ticked. */
 export function autoKinds(items: readonly DiskItem[], picks: DiskPicks): AutoKinds {
   // One in a project that is in use isn't listed now, but goes later.
@@ -27,7 +29,7 @@ export function autoKinds(items: readonly DiskItem[], picks: DiskPicks): AutoKin
     ({ id, safe, notEverywhere }) =>
       (picks.groups[id] ?? (safe && (!notEverywhere || isFound(id)))) ||
       later.some((pick) => pick.group === id) ||
-      items.some((i) => i.group === id && !i.busy && isTicked(i, picks)),
+      items.some((i) => i.group === id && isGoing(i, picks)),
   );
   const waits = (g: DiskGroup) => g.byHand || items.some((i) => i.group === g.id && isByHand(i));
   const own = ticked.filter((g) => !waits(g));
@@ -66,7 +68,7 @@ export function wouldClean(
       ? { ...item, bytes: item.aged.find((part) => part.days === unusedDays)?.bytes ?? 0 }
       : item;
   const going = items
-    .filter((i) => !isByHand(i) && (comesBack(i.group) || forGood) && !i.busy && isTicked(i, picks))
+    .filter((i) => !isByHand(i) && (comesBack(i.group) || forGood) && isGoing(i, picks))
     .map(oldPart)
     .filter(isDue);
   const isCovered = goesWith(going);

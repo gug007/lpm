@@ -10,6 +10,11 @@ export interface Lesson {
 // lists them. The lesson-publish skill prints the entry to add at the top.
 export const LESSONS: readonly Lesson[] = [
   {
+    id: "xW-XbPxwmZY",
+    title: "Mac Storage Full? Free Up Space from Xcode, Docker & node_modules",
+    published: "2026-12-26",
+  },
+  {
     id: "wBPfwVvk14Y",
     title: "Make Claude Code and Codex Faster with Your Other Computers",
     published: "2026-12-25",

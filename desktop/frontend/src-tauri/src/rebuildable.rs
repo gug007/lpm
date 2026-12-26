@@ -7,10 +7,11 @@
 use crate::claude_dirs::modified;
 use crate::copy_prune::copied_whole;
 use crate::copy_space::{freeable_dir, DEPENDENCIES};
+use crate::foldersize::{self, Measured};
 use crate::packages_back::{self, PODS, VENV};
 use crate::project_size::{self, Found, Step};
-use crate::{foldersize, releases};
-pub(crate) use made::{holds_file, made_by};
+use crate::releases;
+pub(crate) use made::{holds_file, made_by, MARKS};
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::fs::Metadata;
@@ -116,15 +117,23 @@ pub(crate) fn find(root: &Path, others: &[PathBuf]) -> Search {
     }
 }
 
+/// What deleting the build folder `dir` frees, and [`last_change`].
+pub(crate) fn measured(dir: &Path) -> Measured {
+    let inside = foldersize::measure(dir, &kept(dir, Kind::Build));
+    Measured {
+        newest: inside.newest.max(put_here(dir)),
+        ..inside
+    }
+}
+
 /// When something in the build folder `dir` last changed, or it was put here.
 pub(crate) fn last_change(dir: &Path) -> Option<SystemTime> {
-    let inside = foldersize::measure(dir, &kept(dir, Kind::Build));
-    inside.newest.max(put_here(dir))
+    measured(dir).newest
 }
 
 /// A copy's builds keep the times of the ones they were copied from: the folder
 /// itself says when they came.
-fn put_here(dir: &Path) -> Option<SystemTime> {
+pub(crate) fn put_here(dir: &Path) -> Option<SystemTime> {
     placed(&std::fs::symlink_metadata(dir).ok()?)
 }
 

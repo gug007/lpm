@@ -366,6 +366,13 @@ const LESSONS = {
       "Claude Code and Codex spend a lot of their time waiting for your tests and builds. Connect your other computers to share that work, and your agents finish sooner.",
     uploadDate: "2026-12-25T09:00:00+00:00",
   },
+  "mac-storage-full": {
+    id: "xW-XbPxwmZY",
+    name: "Mac Storage Full? Free Up Space from Xcode, Docker & node_modules",
+    description:
+      "Mac storage full? If you write code, Xcode DerivedData, Docker's build cache, node_modules and old simulators may be taking the space. See what is safe to delete and free up space on your Mac without losing your code.",
+    uploadDate: "2026-12-26T09:00:00+00:00",
+  },
 } as const;
 
 export type YouTubeLessonId = keyof typeof LESSONS;

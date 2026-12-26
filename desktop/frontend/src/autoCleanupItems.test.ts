@@ -54,6 +54,13 @@ describe("what goes by itself", () => {
     expect(words(NO_PICKS)).toEqual([["build", "runs", "caches"], [], []]);
   });
 
+  it("leaves builds outside your projects to you, whatever is allowed", () => {
+    const stray = item("stray/1", "strays", 40, { tick: true });
+    const allowed = { unusedDays: 3, belowGb: 0, forGood: true };
+    expect(wouldClean([stray], NO_PICKS, allowed, now, null)).toEqual([]);
+    expect(words(NO_PICKS, [stray])).toEqual([["build", "runs", "caches"], [], ["strays"]]);
+  });
+
   it("follows the ticks, and what can't be restored only with a yes to that", () => {
     expect(goes(picks, 3)).toEqual(["cache/npm", "build/old", "packages/old"]);
     expect(goes(picks, 3, true)).toEqual(["cache/npm", "build/old", "packages/old", "simulator/1"]);
@@ -99,6 +106,34 @@ describe("what goes by itself", () => {
     const silent = { ...docker, aged: [] };
     expect(wouldClean([silent], picks, { unusedDays: 3, belowGb: 0 }, now, null)).toEqual([]);
     expect(words(picks, [silent])[2]).toContain("docker");
+  });
+
+  it("takes only the replaced builds of a folder that is used every day", () => {
+    const target = item("build/web/target", "build", 0, { tick: false, bytes: 14e9 });
+    const old = item("build/web/target/old-builds", "build", null, {
+      bytes: 4e9,
+      within: target.id,
+      aged: [
+        { days: 3, bytes: 3e9 },
+        { days: 7, bytes: 0 },
+      ],
+    });
+    const took = (usedDays: number, unusedDays: number) =>
+      wouldClean([{ ...target, usedAt: at - usedDays * 86_400, tick: usedDays > 1 }, old], NO_PICKS, { unusedDays, belowGb: 0 }, now, null).map((i) => i.bytes);
+    expect(took(0, 3)).toEqual([3e9]);
+    expect(took(0, 7)).toEqual([]);
+    expect(took(4, 3)).toEqual([14e9]);
+  });
+
+  it("never takes work that is nowhere else", () => {
+    const folder = (over: Partial<DiskItem>) => [item("folder/1", "folders", 90, over)];
+    const ticked: DiskPicks = { groups: {}, items: { "folder/1": { group: "folders", on: true, at } } };
+    const took = (over: Partial<DiskItem>) =>
+      wouldClean(folder(over), ticked, { unusedDays: 3, belowGb: 0, forGood: true }, now, null).length;
+    expect(took({})).toBe(1);
+    expect(took({ onlyHere: true })).toBe(0);
+    expect(words(ticked, folder({}))[1]).toEqual(["folders"]);
+    expect(words(ticked, folder({ onlyHere: true }))[1]).toEqual([]);
   });
 
   it("names simulator pictures only on a computer that has some", () => {

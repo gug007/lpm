@@ -134,6 +134,7 @@ const READING: Record<YouTubeLessonId, string[]> = {
     MAC_MINI_PATH,
     LINUX_HOST_PATH,
   ],
+  "mac-storage-full": [FEATURES_PATH, docsPath("copies-and-worktrees"), MAC_TERMINAL_DEVELOPERS_PATH],
 };
 
 const LABELS = new Map<string, Omit<Reading, "href">>([

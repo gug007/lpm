@@ -5,7 +5,7 @@
 //! until then lpm only says when the disk is getting full (low.rs).
 use super::history::{self, By, Past};
 use super::sizes::Seen;
-use super::{picks, saved, waiting, Cleaned, Group, Item, Look, Place};
+use super::{picks, saved, strays, waiting, Cleaned, Group, Item, Look, Place};
 use crate::keepawake_hold::{self, Flags};
 use crate::rt::AppHandle;
 use crate::{away, config, diskspace, foldersize};
@@ -261,7 +261,10 @@ impl Worker {
 
     fn know_places(&mut self) -> bool {
         if self.left.is_none() {
-            self.left = super::disk_places().ok().map(VecDeque::from);
+            // Nothing there goes by itself, and finding it goes through the home folder.
+            let may_go = |place: &Place| place.id != strays::PLACE;
+            let places = super::disk_places().ok();
+            self.left = places.map(|all| all.into_iter().filter(may_go).collect());
         }
         self.left.is_some()
     }
@@ -334,7 +337,7 @@ fn may_work(app: &AppHandle) -> Result<(), Duration> {
 fn clean(app: &AppHandle, item: &Item, plan: &Plan) -> Result<Cleaned, String> {
     match item.aged.is_empty() {
         true => super::clean(app, &item.id),
-        false => super::clean_unused(&item.id, plan.unused_days),
+        false => super::clean_unused(app, &item.id, plan.unused_days),
     }
 }
 
@@ -371,8 +374,10 @@ fn clean_up(
         if !(disk.goes_on)() {
             return false;
         }
+        let mut gone: Vec<String> = Vec::new();
         for item in (disk.look)(&place.id).items {
-            if !is_wanted(&item, plan, disk.is_low) || !(disk.picked)(&item) {
+            let is_gone = item.within.as_ref().is_some_and(|by| gone.contains(by));
+            if is_gone || !is_wanted(&item, plan, disk.is_low) || !(disk.picked)(&item) {
                 continue;
             }
             if !(disk.goes_on)() {
@@ -386,6 +391,9 @@ fn clean_up(
                     freed: done.freed,
                 });
                 (disk.save)(kept);
+            }
+            if done.freed > 0 && done.problem.is_none() {
+                gone.push(item.id);
             }
         }
         places.pop_front();

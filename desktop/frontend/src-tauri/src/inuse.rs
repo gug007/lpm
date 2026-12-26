@@ -18,6 +18,11 @@ use tauri::Manager;
 mod builds;
 mod programs;
 pub(crate) use builds::{Around, Build};
+#[cfg(all(test, unix))]
+pub(crate) use programs::tests::run_in;
+
+/// Whether the system says which programs work or run in a folder.
+pub(crate) const TELLS_PROGRAMS: bool = cfg!(unix);
 
 /// How long one look serves while many small folders go one after another.
 const FRESH: Duration = Duration::from_millis(200);
@@ -44,6 +49,13 @@ pub(crate) fn has_program_in(folder: &Path) -> bool {
         .map_err(|e| e.to_string())
         .and_then(|folder| programs::inside(&folder, &HashSet::new()));
     !running.is_ok_and(|names| names.is_empty())
+}
+
+/// Whether a program runs from `folder`, which is resolved. Also when that can't be
+/// told.
+pub(crate) fn runs_from(folder: &Path) -> bool {
+    let around = Around::of(folder, &HashSet::new());
+    around.map_or(true, |around| around.runs_from(&[folder.to_path_buf()]))
 }
 
 /// What works in the project in `root`, which is resolved: while it's in use, a
@@ -76,6 +88,18 @@ pub(crate) fn while_apart<T>(
     let is_apart =
         |why: &InUse| why.checked && around(app, root).is_ok_and(|around| !around.need(build));
     hold(app, name, root, &is_apart, act)
+}
+
+/// [`while_idle`] for what nothing in the project reads any more, so that working
+/// there doesn't keep it from going. A program can still run from it, which `act` has
+/// to look for ([`Around::runs_from`]).
+pub(crate) fn while_known<T>(
+    app: &AppHandle,
+    name: &str,
+    root: &Path,
+    act: impl FnOnce(&dyn Fn() -> Result<(), String>) -> Result<T, String>,
+) -> Result<T, String> {
+    hold(app, name, root, &|why| why.checked && TELLS_PROGRAMS, act)
 }
 
 /// `is_fine` says whether a use of the folder isn't one that counts.

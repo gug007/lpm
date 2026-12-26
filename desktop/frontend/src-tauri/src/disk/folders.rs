@@ -2,19 +2,20 @@
 //! empties it and leaves the folder. One that holds work Git hasn't saved is
 //! left alone, and so are the places where people and systems keep their own:
 //! asked when it's added, when lpm looks and again right before it empties it.
-use super::tools::running_programs;
 use super::saved::Saved;
+use super::tools::running_programs;
 use super::{
     caches, is_real_dir, last_size, projects, unix, whole_size, Group, Item, Look, Part, Place,
     SIZES, WORTH_LISTING,
 };
 use crate::deletable::{self, real};
-use crate::project_size::{self, Found, Step};
-use crate::{config, foldersize, git, inuse, rebuildable, runfolder};
+use crate::{config, foldersize, inuse, rebuildable, runfolder};
+use saved_work::{ensure_saved, has_unpushed};
 use sha2::{Digest, Sha256};
-use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::path::{Component, Path, PathBuf};
+
+mod saved_work;
 
 pub(super) const PREFIX: &str = "folder";
 static ADDED: Saved<Vec<PathBuf>> = Saved::new("disk-folders.json", "the folders you added");
@@ -56,11 +57,15 @@ const SYSTEM: &[&str] = &[
 ];
 
 fn id_of(folder: &Path) -> String {
-    let key = hex::encode(Sha256::digest(folder.to_string_lossy().as_bytes()));
-    format!("{PREFIX}/{}", &key[..12])
+    format!("{PREFIX}/{}", key_of(folder))
 }
 
-fn name_of(folder: &Path) -> String {
+pub(super) fn key_of(folder: &Path) -> String {
+    let key = hex::encode(Sha256::digest(folder.to_string_lossy().as_bytes()));
+    key[..12].into()
+}
+
+pub(super) fn name_of(folder: &Path) -> String {
     config::collapse_home(&folder.to_string_lossy())
 }
 
@@ -69,7 +74,7 @@ fn place(folder: &Path) -> Place {
 }
 
 /// The ones that are there, in the order they were added.
-fn here() -> Vec<PathBuf> {
+pub(super) fn here() -> Vec<PathBuf> {
     let mut all = ADDED.load().unwrap_or_default();
     all.retain(|folder| is_real_dir(folder));
     all
@@ -139,7 +144,7 @@ fn ensure_unlisted(folder: &Path) -> Result<(), String> {
     }
 }
 
-fn overlap(a: &Path, b: &Path) -> bool {
+pub(super) fn overlap(a: &Path, b: &Path) -> bool {
     a.starts_with(b) || b.starts_with(a)
 }
 
@@ -157,79 +162,6 @@ fn ensure_may_go(folder: &Path) -> Result<Vec<PathBuf>, String> {
     ensure_saved(folder)
 }
 
-/// The repositories in `folder`, itself included.
-fn repositories(folder: &Path) -> Vec<PathBuf> {
-    let found = RefCell::new(Vec::new());
-    let note = |git: &Path| {
-        found
-            .borrow_mut()
-            .extend(git.parent().map(Path::to_path_buf))
-    };
-    let pick = |dir: &Path, name: &str| match name {
-        ".git" => {
-            note(dir);
-            Step::<()>::Skip
-        }
-        _ => Step::Enter,
-    };
-    project_size::search(folder, pick, |seen| {
-        if let Found::File { path, .. } = seen {
-            // A worktree or a submodule has a file by that name.
-            if path.file_name().is_some_and(|name| name == ".git") {
-                note(path);
-            }
-        }
-    });
-    found.into_inner()
-}
-
-/// Refuses a folder with work in it that Git hasn't saved, else returns the
-/// repositories in it.
-fn ensure_saved(folder: &Path) -> Result<Vec<PathBuf>, String> {
-    let ask = |at: &Path, args: &[&str]| {
-        git::git_out(&at.to_string_lossy(), args)
-            .map_err(|_| format!("lpm couldn't check the Git changes in {}.", name_of(at)))
-    };
-    let above = folder.ancestors().skip(1);
-    if let Some(repo) = above.into_iter().find(|up| up.join(".git").exists()) {
-        let here = folder.to_string_lossy();
-        if !ask(repo, &["ls-files", "--", &here])?.is_empty() {
-            return Err(format!(
-                "Files in it belong to the Git repository {}.",
-                name_of(repo)
-            ));
-        }
-        let new = ["ls-files", "--others", "--exclude-standard", "--", &here];
-        if !ask(repo, &new)?.is_empty() {
-            return Err("It has uncommitted Git changes.".into());
-        }
-    }
-    let repos = repositories(folder);
-    for repo in &repos {
-        let said = |what: &str| {
-            Err(match repo == folder {
-                true => format!("It has {what}."),
-                false => format!("{} has {what}.", name_of(repo)),
-            })
-        };
-        if !ask(repo, &["status", "--porcelain"])?.is_empty() {
-            return said("uncommitted Git changes");
-        }
-        if !ask(repo, &["stash", "list"])?.is_empty() {
-            return said("stashed Git changes");
-        }
-    }
-    Ok(repos)
-}
-
-/// Whether one of `repos` has commits that are nowhere else.
-fn has_unpushed(repos: &[PathBuf]) -> bool {
-    let only_here = ["rev-list", "-1", "--branches", "--not", "--remotes"];
-    repos.iter().any(|repo| {
-        git::git_out(&repo.to_string_lossy(), &only_here).is_ok_and(|said| !said.is_empty())
-    })
-}
-
 /// What made everything in it, when that's a build tool.
 fn made_by(folder: &Path, inside: &[PathBuf]) -> Option<&'static str> {
     if let Some(tool) = rebuildable::made_by(folder) {
@@ -242,7 +174,7 @@ fn made_by(folder: &Path, inside: &[PathBuf]) -> Option<&'static str> {
     is_all.then_some(first)
 }
 
-fn is_open(folder: &Path) -> Result<bool, String> {
+pub(super) fn is_open(folder: &Path) -> Result<bool, String> {
     let at = folder.to_string_lossy();
     let is_named = running_programs()?.iter().any(|line| line.contains(&*at));
     Ok(is_named || inuse::has_program_in(folder))
@@ -283,8 +215,9 @@ pub(super) fn look(id: &str) -> Result<Look, String> {
     parts.retain(|part| part.bytes >= WORTH_LISTING);
     parts.sort_by_key(|part| Reverse(part.bytes));
     SIZES.keep(folder.clone(), bytes);
+    let only_here = has_unpushed(&folder, &repos);
     let note = match made_by(&folder, &inside) {
-        _ if has_unpushed(&repos) => Some("Has commits that aren't pushed".into()),
+        _ if only_here => Some("May have commits that aren't pushed. Only goes by hand".into()),
         Some(tool) => Some(format!("{tool} makes all of it again")),
         None => None,
     };
@@ -292,6 +225,7 @@ pub(super) fn look(id: &str) -> Result<Look, String> {
         used_at: newest.and_then(unix),
         parts,
         note,
+        only_here,
         busy: (bytes < WORTH_LISTING).then(|| "Nothing much in it now".into()),
         root: Some(folder.to_string_lossy().into_owned()),
         ..Item::new(id_of(&folder), Group::Folders, name_of(&folder), bytes)
@@ -369,4 +303,4 @@ pub fn disk_forget_folder(place: String) -> Result<(), String> {
 
 #[cfg(test)]
 #[path = "folders_tests.rs"]
-mod tests;
+pub(super) mod tests;

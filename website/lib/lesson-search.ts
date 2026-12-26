@@ -241,6 +241,11 @@ const LESSON_SEARCH: Record<YouTubeLessonId, LessonSearch> = {
     description:
       "Connect your other Mac or a Linux server in lpm, and Claude Code and Codex finish tests and builds sooner. See the time saved and what runs where.",
   },
+  "mac-storage-full": {
+    title: "Mac Storage Full? Clear Xcode, Docker and node_modules",
+    description:
+      "See how much space Xcode, Docker and node_modules take up on your Mac, clear what comes back by itself, and keep your code and Git history.",
+  },
 };
 
 export function lessonSearch(id: YouTubeLessonId): Required<LessonSearch> {

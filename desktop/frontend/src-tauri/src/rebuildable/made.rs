@@ -32,6 +32,9 @@ pub(super) fn is_build(dir: &Path, name: &str) -> bool {
     is_made || made_by(dir).is_some() || is_tagged(dir)
 }
 
+/// Only a folder with one of these in it can be a build by its tool's own word.
+pub(crate) const MARKS: &[&str] = &[".rustc_info.json", "ModuleCache.noindex"];
+
 /// The tool that says it builds in `dir`: agents often give that folder a name of
 /// their own. None for one with a finished app in it, which stays as it is.
 pub(crate) fn made_by(dir: &Path) -> Option<&'static str> {

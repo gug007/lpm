@@ -33,6 +33,13 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
                 Look::of(match place {
                     "a" => vec![item("a-old", Some(8), true), item("a-new", Some(6), true)],
                     "b" => vec![item("b-kept", Some(90), false), item("b-odd", None, true)],
+                    "whole" => vec![
+                        item("whole", Some(30), true),
+                        Item {
+                            within: Some("whole".into()),
+                            ..item("part", Some(30), true)
+                        },
+                    ],
                     _ => vec![item("c-old", Some(30), true)],
                 })
             },
@@ -57,6 +64,12 @@ fn does_not_look_where_only_what_is_gone_for_good_is() {
     let (over, cleaned) = run(&mut Kept::default(), &mut left, 9);
     assert!(over);
     assert_eq!(cleaned, ["a-old", "c-old"]);
+}
+
+#[test]
+fn a_part_of_what_is_gone_is_not_cleaned_as_well() {
+    let (_, cleaned) = run(&mut Kept::default(), &mut places(&["whole", "c"]), 9);
+    assert_eq!(cleaned, ["whole", "c-old"]);
 }
 
 #[test]
@@ -97,7 +110,9 @@ fn takes_what_comes_back_and_the_rest_only_with_the_owners_word() {
             "{group:?}"
         );
     }
-    assert!(!is_wanted(&of(Group::Recent), &all));
+    for group in [Group::Recent, Group::Strays, Group::Android] {
+        assert!(!is_wanted(&of(group), &all), "{group:?}");
+    }
     let docker = Item {
         used_at: None,
         ..of(Group::Docker)

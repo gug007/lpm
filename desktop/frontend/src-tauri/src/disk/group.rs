@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 pub enum Group {
     Build,
     Packages,
+    /// Build folders outside every project here, most of them left by agents and tests.
+    Strays,
     Runs,
     Caches,
     /// The pictures of their lock screen that simulators keep.
@@ -35,6 +37,7 @@ impl Group {
         match self {
             Group::Build => "Build files",
             Group::Packages => "Installed packages",
+            Group::Strays => "Builds outside your projects",
             Group::Runs => "Old test runs",
             Group::Caches => "Download caches",
             Group::Previews => "Simulator pictures",
@@ -56,6 +59,7 @@ impl Group {
         match self {
             Group::Build => "build files",
             Group::Packages => "installed packages",
+            Group::Strays => "builds outside your projects",
             Group::Runs => "old test runs",
             Group::Caches => "download caches",
             Group::Previews => "simulator pictures",
@@ -94,13 +98,18 @@ impl Group {
     }
 
     /// Whether what goes is back by itself once it's needed, or never needed. The
-    /// rest is gone, or has to be downloaded by hand.
+    /// rest is gone, has to be downloaded by hand, or may be someone else's.
     pub(crate) fn comes_back(self) -> bool {
         self.is_safe()
             || matches!(
                 self,
                 Group::Packages | Group::Leftovers | Group::Docker | Group::Versions
             )
+    }
+
+    /// Whether lpm never cleans it by itself, as `byHand` in src/diskGroups.ts says too.
+    pub(super) fn is_by_hand(self) -> bool {
+        matches!(self, Group::Android | Group::Strays | Group::Recent)
     }
 
     /// Whether a tick still stands once its item was cleaned or used: what turns up

@@ -4,6 +4,7 @@
 export type DiskGroupId =
   | "build"
   | "packages"
+  | "strays"
   | "runs"
   | "caches"
   | "previews"
@@ -40,8 +41,9 @@ export interface DiskGroup {
   // Its item says how much of it is how old, and by itself only the old part goes. One
   // that can't say, as with an older Docker or an older lpm there, waits for its owner.
   byAge?: boolean;
-  // Never cleaned by itself: Android's tools don't say when they were last used, and
-  // only the page knows which copies are finished.
+  // Never cleaned by itself: Android's tools don't say when they were last used, only
+  // the page knows which copies are finished, and lpm can't tell whose a build outside
+  // your projects is.
   byHand?: boolean;
 }
 
@@ -63,6 +65,13 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
     safe: false,
     name: "Installed packages",
     text: "Installed again when you next start the project",
+  },
+  {
+    id: "strays",
+    safe: false,
+    name: "Builds outside your projects",
+    text: "Left by agents, tests or other work, and unchanged for a day. The next build there makes them again",
+    byHand: true,
   },
   {
     id: "docker",
@@ -155,8 +164,9 @@ export const GROUPS: readonly DiskGroup[] = LISTED.map((g) => ({
 
 export const DISK_GROUP_NAMES = Object.fromEntries(GROUPS.map((g) => [g.id, g.name])) as Record<DiskGroupId, string>;
 
-/** Whether what goes is back by itself once it's needed, or never needed. */
-export const comesBack = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && !g.gone && !g.stops);
+/** Whether what goes is back by itself once it's needed, or never needed, and is yours
+ *  to begin with. */
+export const comesBack = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && !g.gone && !g.stops && !g.byHand);
 
 /** Whether it's a simulator, which can be emptied instead of deleted. */
 export const isSimulator = (id: DiskGroupId) => id === "simulators" || id === "recent";

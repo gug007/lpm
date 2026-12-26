@@ -310,6 +310,11 @@ const LESSONS: Record<
     title: "Make agents faster with your computers",
     line: "See the time saved, and choose who helps.",
   },
+  "mac-storage-full": {
+    topic: "get-started",
+    title: "Free up space when your Mac is full",
+    line: "Clear Xcode, Docker and node_modules safely.",
+  },
 };
 
 export type LessonCardData = {

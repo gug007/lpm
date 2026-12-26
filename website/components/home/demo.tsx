@@ -243,6 +243,10 @@ const LESSON_CAPTION: Record<
     heading: "Make Claude Code and Codex faster with your other computers",
     blurb: "A short video: connect another computer, see the time it saved today, follow or stop a command on it, and choose which computers help.",
   },
+  "mac-storage-full": {
+    heading: "Free up space from Xcode, Docker and node_modules",
+    blurb: "A short video: see what your dev files take up, clear what comes back by itself, and have lpm do it every week.",
+  },
 };
 
 // The frame sits in the first viewport, so the observer fires on load. Waiting

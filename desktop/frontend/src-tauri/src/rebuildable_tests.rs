@@ -10,6 +10,12 @@ pub(crate) fn write(root: &Path, rel: &str) {
     file.sync_all().unwrap();
 }
 
+/// Sets the time of a file back.
+pub(crate) fn aged(at: &Path, ago: Duration) {
+    let file = std::fs::File::options().write(true).open(at).unwrap();
+    file.set_modified(SystemTime::now() - ago).unwrap();
+}
+
 fn found(root: &Path, others: &[PathBuf]) -> Vec<(String, Kind)> {
     let mut out: Vec<(String, Kind)> = find(root, others)
         .folders

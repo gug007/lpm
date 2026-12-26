@@ -9,10 +9,11 @@ use std::time::Duration;
 const CACHES_AGAIN: Duration = Duration::from_secs(27 * DAY);
 
 /// Whether it may go by itself when it's ticked. One without a time of last use
-/// stays, and so does a simulator opened in the last month.
+/// stays, and so does what may hold work that is nowhere else.
 pub(super) fn is_wanted(item: &Item, plan: &Plan, is_low: &dyn Fn() -> bool) -> bool {
-    let may = item.group.comes_back() || (plan.for_good && item.group != Group::Recent);
+    let may = item.group.comes_back() || plan.for_good;
     may && item.busy.is_none()
+        && !item.is_by_hand()
         && match item.group {
             Group::Caches => is_due(item, plan, is_low),
             // Only the part nothing used for so long goes.
@@ -76,6 +77,19 @@ mod tests {
         assert!(!is_wanted(&docker(0), &plan, &|| true));
         let silent = Item::new("docker".into(), Group::Docker, "Docker", u64::MAX);
         assert!(!is_wanted(&silent, &plan, &|| true));
+    }
+
+    #[test]
+    fn work_that_is_nowhere_else_never_goes() {
+        let settings = serde_json::json!({ SETTINGS_KEY: { "on": true, "forGood": true } });
+        let plan = Plan::chosen(&settings).unwrap();
+        let folder = |only_here| Item {
+            used_at: Some(1),
+            only_here,
+            ..Item::new("folder/1".into(), Group::Folders, "scratch", 9)
+        };
+        assert!(is_wanted(&folder(false), &plan, &|| true));
+        assert!(!is_wanted(&folder(true), &plan, &|| true));
     }
 
     #[test]

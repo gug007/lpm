@@ -37,6 +37,8 @@ export interface DiskItem {
   within?: string | null;
   // What to say instead of when it was last used.
   note?: string | null;
+  // It may hold work that is nowhere else, so it goes only by hand.
+  onlyHere?: boolean;
   // Why it's only shown and can't go now.
   busy?: string | null;
   // The folder its parts are in, when it isn't a project's.
@@ -87,7 +89,11 @@ export interface DiskGroupRow extends DiskGroup {
 /** What an item is called where its row isn't there to look at. */
 export const itemTitle = ({ name, folder }: Pick<DiskItem, "name" | "folder">) => (folder ? `${name} · ${folder}` : name);
 
-export const bytesOf = (items: readonly DiskItem[]) => items.reduce((n, item) => n + item.bytes, 0);
+/** What `items` take: one that goes with another of them counts once. */
+export function bytesOf(items: readonly DiskItem[]): number {
+  const isPart = goesWith(items);
+  return items.reduce((n, item) => n + (isPart(item) ? 0 : item.bytes), 0);
+}
 
 /** Whether an item goes with one of `going`: what a copy or a simulator holds. */
 export function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolean {
@@ -167,9 +173,11 @@ export function afterCleaning(
 ): DiskItem[] {
   const gone = (item: DiskItem) => !!results[item.id] && !results[item.id].problem;
   const isCovered = goesWith(items.filter(gone));
+  const freed = (item: DiskItem) =>
+    [item, ...items.filter((i) => i.within === item.id)].reduce((n, i) => n + (results[i.id]?.freed ?? 0), 0);
   return items
     .filter((i) => !gone(i) && !isCovered(i))
-    .map((i) => ({ ...i, bytes: Math.max(0, i.bytes - (results[i.id]?.freed ?? 0)) }));
+    .map((i) => ({ ...i, bytes: Math.max(0, i.bytes - freed(i)) }));
 }
 
 export const DAY_S = 86_400;

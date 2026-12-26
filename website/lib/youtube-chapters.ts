@@ -559,4 +559,16 @@ export const LESSON_CHAPTERS: Record<YouTubeLessonId, LessonChapters> = {
       [89, "Choose who helps"],
     ],
   },
+  "mac-storage-full": {
+    seconds: 134,
+    chapters: [
+      [0, "Why your Mac storage is full"],
+      [17, "Find what takes the space"],
+      [31, "Clear Xcode build files"],
+      [54, "Clear node_modules and Docker"],
+      [77, "Free up the space"],
+      [107, "Clean up automatically"],
+      [119, "Try it on your Mac"],
+    ],
+  },
 };

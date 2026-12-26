@@ -1,5 +1,6 @@
 //! What each row of the page took on earlier days, so it can say what grew. A
 //! check hands over the sizes it worked out anyway; the last one of a day stays.
+use super::picks::with_holders;
 use super::saved::Saved;
 use super::{auto, Item};
 use serde::{Deserialize, Serialize};
@@ -85,8 +86,10 @@ impl Seen {
     }
 
     pub fn cleaned(&mut self, id: &str, freed: u64) {
-        if let Some((_, bytes)) = self.0.get_mut(id) {
-            *bytes = bytes.saturating_sub(freed);
+        for id in with_holders(id) {
+            if let Some((_, bytes)) = self.0.get_mut(id) {
+                *bytes = bytes.saturating_sub(freed);
+            }
         }
     }
 
@@ -115,14 +118,16 @@ impl Seen {
     }
 }
 
-/// `id` is smaller by `freed` than when it was last checked: what it takes from
-/// there on is what grew.
+/// `id` and what it's a part of are smaller by `freed` than when they were last
+/// checked: what they take from there on is what grew.
 pub(super) fn cleaned(id: &str, freed: u64) {
     let _ = CHECKS.change(|checks| {
         let mut checks = checks?;
-        let mut latest = checks.iter_mut().rev();
-        if let Some(bytes) = latest.find_map(|check| check.sizes.get_mut(id)) {
-            *bytes = bytes.saturating_sub(freed);
+        for id in with_holders(id) {
+            let mut latest = checks.iter_mut().rev();
+            if let Some(bytes) = latest.find_map(|check| check.sizes.get_mut(id)) {
+                *bytes = bytes.saturating_sub(freed);
+            }
         }
         Ok(checks)
     });
@@ -138,6 +143,16 @@ mod tests {
             at,
             sizes: sizes.iter().map(|(id, n)| (id.to_string(), *n)).collect(),
         }
+    }
+
+    #[test]
+    fn a_folder_is_smaller_by_what_went_from_it() {
+        let sizes = [("build/web/target", 9), ("build/web/target/old-builds", 4)];
+        let row = |(id, bytes): (&str, u64)| (id.to_string(), (String::new(), bytes));
+        let mut seen = Seen(sizes.map(row).into());
+        seen.cleaned("build/web/target/old-builds", 4);
+        let left: Vec<u64> = seen.0.into_values().map(|(_, bytes)| bytes).collect();
+        assert_eq!(left, [5, 0]);
     }
 
     #[test]

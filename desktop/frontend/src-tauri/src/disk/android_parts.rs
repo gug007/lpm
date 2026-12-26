@@ -2,10 +2,10 @@
 //! runs, and versions of the NDK no project in lpm names. Google's sdkmanager
 //! removes them, so Android Studio knows that they're gone. Its own latest NDK
 //! stays, as a build that names none takes one like it.
-use super::tools::{output_within, running_programs};
 use super::emulators::{self, set, value};
-use super::{is_real_dir, last_size, whole_size, Group, Item, Look, Place, SIZES};
-use crate::{config, git, osproc, project_size, sys};
+use super::tools::{output_within, running_programs};
+use super::{is_real_dir, last_size, projects, whole_size, Group, Item, Look, Place, SIZES};
+use crate::{git, osproc, sys};
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -127,19 +127,6 @@ fn named(names: &[String], roots: &[PathBuf]) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-fn project_roots() -> Result<Vec<PathBuf>, String> {
-    let names = config::try_project_names()?;
-    let roots = names.iter().map(|name| project_size::local_root(name));
-    let mut roots: Vec<PathBuf> = roots
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .flatten()
-        .collect();
-    roots.sort_unstable();
-    roots.dedup();
-    Ok(roots)
-}
-
 /// What nothing uses of the parts someone `asks` about, going by the emulators'
 /// settings, the projects' files, what the shell names and `lines`, what every
 /// program was started with.
@@ -188,7 +175,7 @@ fn unused_here(asks: impl Fn(&Part) -> bool) -> Result<Option<(PathBuf, Vec<Part
     let Some(sdk) = sdk() else {
         return Ok(None);
     };
-    let unused = unused(&sdk, &running_programs()?, &project_roots()?, asks)?;
+    let unused = unused(&sdk, &running_programs()?, &projects::roots()?, asks)?;
     Ok(Some((sdk, unused)))
 }
 

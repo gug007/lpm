@@ -112,7 +112,7 @@ pub(super) mod tests {
     }
 
     #[cfg(unix)]
-    pub(in crate::inuse) struct Running(pub std::process::Child);
+    pub(crate) struct Running(pub std::process::Child);
 
     #[cfg(unix)]
     impl Drop for Running {
@@ -123,7 +123,7 @@ pub(super) mod tests {
     }
 
     #[cfg(unix)]
-    pub(in crate::inuse) fn run_in(dir: &Path, program: &str, args: &[&str]) -> Running {
+    pub(crate) fn run_in(dir: &Path, program: &str, args: &[&str]) -> Running {
         let child = crate::osproc::command(program)
             .args(args)
             .current_dir(dir)

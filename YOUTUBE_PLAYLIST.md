@@ -67,3 +67,4 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - Found a Bug in lpm? Let Your Agent Fix It — https://youtu.be/zQoeNveyx-Q
 - lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel — https://youtu.be/DN3ofCAi9uk
 - Make Claude Code and Codex Faster with Your Other Computers — https://youtu.be/wBPfwVvk14Y
+- Mac Storage Full? Free Up Space from Xcode, Docker & node_modules — https://youtu.be/xW-XbPxwmZY

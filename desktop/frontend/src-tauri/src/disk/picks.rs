@@ -38,6 +38,12 @@ fn comes_back(id: &str) -> bool {
     group(id).is_some_and(Group::comes_back)
 }
 
+/// `id`, and by the start of it what it's a part of: "build/web/target" for
+/// "build/web/target/old-builds".
+pub(super) fn with_holders(id: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(id), |id| Some(id.rsplit_once('/')?.0))
+}
+
 impl Picks {
     fn has(&self, item: &Item) -> bool {
         // Using a simulator again takes back the tick to delete it.
@@ -51,8 +57,9 @@ impl Picks {
     /// What the owner said about `id`, or else about all of its `group`. A tick for
     /// "build/web" from when that was all of a project's builds holds for each.
     fn chosen(&self, id: &str, group: Group, holds: impl Fn(&&Pick) -> bool) -> Option<bool> {
-        let mut around = std::iter::successors(Some(id), |id| Some(id.rsplit_once('/')?.0));
-        let own = around.find_map(|id| self.items.get(id)).filter(holds);
+        let own = with_holders(id)
+            .find_map(|id| self.items.get(id))
+            .filter(holds);
         own.map(|pick| pick.on)
             .or_else(|| self.groups.get(&group.id()).copied())
     }

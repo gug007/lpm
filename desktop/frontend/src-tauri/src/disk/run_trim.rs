@@ -1,9 +1,11 @@
 //! A run's folder (runfolder.rs) keeps what every build there made, and Cargo, for
 //! one, never deletes what older ones left. One that has grown past the limit
-//! loses its biggest build folders once no run has needed it for an hour. Its code
-//! and its installed packages stay. The next run there builds from scratch, and
-//! says why. The thread that cleans up by itself (auto.rs) looks at them.
+//! loses what newer Rust builds replaced once no run has needed it for an hour, and
+//! when that isn't enough, its biggest build folders. Its code and its installed
+//! packages stay. After the second the next run there builds from scratch, and says
+//! why. The thread that cleans up by itself (auto.rs) looks at them.
 use super::auto::GB;
+use super::cargo_builds::{is_target, Target};
 use super::{history, is_real_dir, runs, unused_for, whole_size, SIZES};
 use crate::claude_dirs::modified;
 use crate::rebuildable::{self, Kind};
@@ -65,7 +67,7 @@ pub(super) fn tick() {
         if runs::is_unticked(&id) {
             continue;
         }
-        let freed = foldersize::gently(|| trim(&base, &place, &project, LIMIT));
+        let freed = foldersize::gently(|| trim(&base, &place, &project, LIMIT, &trim_replaced));
         if freed > 0 {
             SIZES.forget(&place);
             history::note_run(&project, freed);
@@ -73,8 +75,14 @@ pub(super) fn tick() {
     }
 }
 
-/// Returns what that freed.
-fn trim(base: &Path, place: &Path, project: &str, limit: u64) -> u64 {
+/// Returns what that freed. `trim_replaced` does without a build from scratch.
+fn trim(
+    base: &Path,
+    place: &Path,
+    project: &str,
+    limit: u64,
+    trim_replaced: &dyn Fn(&Path, &Path) -> u64,
+) -> u64 {
     let was = whole_size(place);
     if was < limit {
         return 0;
@@ -82,11 +90,19 @@ fn trim(base: &Path, place: &Path, project: &str, limit: u64) -> u64 {
     let folder = place.join(project);
     let mut builds = rebuildable::find(&folder, &[]).folders;
     builds.retain(|build| build.kind == Kind::Build);
-    // Less isn't worth a build from scratch.
-    if builds.iter().map(|build| build.bytes).sum::<u64>() < limit / 4 {
-        return 0;
-    }
     let mut freed = 0;
+    for build in &mut builds {
+        let replaced = trim_replaced(place, &folder.join(&build.path));
+        build.bytes = build.bytes.saturating_sub(replaced);
+        freed += replaced;
+    }
+    // Less isn't worth a build from scratch.
+    let is_little = builds.iter().map(|build| build.bytes).sum::<u64>() < limit / 4;
+    if is_little || was.saturating_sub(freed) < limit {
+        return freed;
+    }
+    builds.sort_by_key(|build| std::cmp::Reverse(build.bytes));
+    let mut emptied = false;
     for build in builds {
         // So that the next few builds don't bring it over the limit again.
         if was.saturating_sub(freed) <= limit / 2 {
@@ -101,16 +117,31 @@ fn trim(base: &Path, place: &Path, project: &str, limit: u64) -> u64 {
         };
         let gone = runroom::while_unused(place, || releases::remove_around(&dir, &kept, &aside));
         match gone {
-            Some(Ok(())) => freed += build.bytes,
+            Some(Ok(())) => {
+                freed += build.bytes;
+                emptied = true;
+            }
             Some(Err(_)) => {}
             None => break,
         }
     }
-    if freed > 0 {
+    if emptied {
         let _ = std::fs::write(place.join(TRIMMED), was.to_string());
     }
     let _ = runfolder::sweep(base);
     freed
+}
+
+/// Deletes what newer builds in `dir` replaced, and stops once a run starts: Cargo
+/// goes on from whatever is left. Returns what that freed.
+fn trim_replaced(place: &Path, dir: &Path) -> u64 {
+    if !is_target(dir) {
+        return 0;
+    }
+    let still_free = |_: &[PathBuf]| {
+        runroom::while_unused(place, || true).ok_or_else(|| "A test run started.".to_string())
+    };
+    Target::at(dir, &[]).trim(JUST_USED, &still_free).0
 }
 
 #[cfg(test)]
@@ -155,7 +186,7 @@ mod tests {
     fn a_folder_past_the_limit_loses_its_biggest_builds_and_nothing_else() {
         let base = tempfile::tempdir().unwrap();
         let place = place(base.path(), "e00000000001");
-        let freed = trim(base.path(), &place, "app", 8 * FILE);
+        let freed = trim(base.path(), &place, "app", 8 * FILE, &trim_replaced);
         assert!((3 * FILE..5 * FILE).contains(&freed), "{freed}");
         assert_eq!(
             there(&place),
@@ -170,16 +201,35 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_built_from_scratch_when_old_builds_are_enough() {
+        let base = tempfile::tempdir().unwrap();
+        let place = place(base.path(), "e00000000004");
+        let old = |_: &Path, dir: &Path| match std::fs::remove_file(dir.join("debug/c")) {
+            Ok(()) => FILE,
+            Err(_) => 0,
+        };
+        assert_eq!(trim(base.path(), &place, "app", 9 * FILE, &old), FILE);
+        assert_eq!(there(&place).len(), 5);
+        assert!(!place.join(TRIMMED).exists());
+    }
+
+    #[test]
     fn a_small_one_or_one_a_run_uses_stays_as_it_is() {
         let base = tempfile::tempdir().unwrap();
         let place = place(base.path(), "e00000000002");
-        assert_eq!(trim(base.path(), &place, "app", 900 * FILE), 0);
+        assert_eq!(
+            trim(base.path(), &place, "app", 900 * FILE, &trim_replaced),
+            0
+        );
         let used = runroom::InUse::of(&place.join("app"));
-        assert_eq!(trim(base.path(), &place, "app", 8 * FILE), 0);
+        assert_eq!(
+            trim(base.path(), &place, "app", 8 * FILE, &trim_replaced),
+            0
+        );
         assert_eq!(there(&place).len(), 5);
         assert!(!place.join(TRIMMED).exists());
         drop(used);
-        assert!(trim(base.path(), &place, "app", 8 * FILE) > 0);
+        assert!(trim(base.path(), &place, "app", 8 * FILE, &trim_replaced) > 0);
     }
 
     #[test]

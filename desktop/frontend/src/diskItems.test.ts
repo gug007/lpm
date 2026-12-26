@@ -76,6 +76,19 @@ describe("groupRows", () => {
     expect(ids(afterCleaning(items, { "simulator/a": { freed: 5 * GB, problem: null } }))).toEqual(["previews/b"]);
   });
 
+  it("counts old builds once, with or without the folder they are in", () => {
+    const items = [
+      item("build/web/target", { project: "web", bytes: 9 * GB, tick: false }),
+      item("build/web/target/old-builds", { project: "web", bytes: 4 * GB, within: "build/web/target" }),
+    ];
+    expect(groupRows(items, NO_PICKS)[0]).toMatchObject({ bytes: 9 * GB, chosen: 4 * GB, state: "some" });
+    const all = groupRows(items, picks({ "build/web/target": true }));
+    expect(all[0]).toMatchObject({ bytes: 9 * GB, chosen: 9 * GB, state: "all" });
+    expect(ids(cleaningPlan(all))).toEqual(["build/web/target"]);
+    const left = afterCleaning(items, { "build/web/target/old-builds": { freed: 4 * GB, problem: null } });
+    expect(left.map((i) => [i.id, i.bytes])).toEqual([["build/web/target", 5 * GB]]);
+  });
+
   it("never picks one that can't go now", () => {
     const items = [item("simulator/a", { tick: false, busy: "Open now" }), item("simulator/b", { tick: false })];
     const [group] = groupRows(items, picks({ "simulator/a": true, "simulator/b": true }));

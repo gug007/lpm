@@ -305,6 +305,24 @@ fn lists_the_safe_groups_first_and_the_biggest_items_first() {
 }
 
 #[test]
+fn a_part_of_a_build_is_counted_once_and_goes_with_a_ticked_one() {
+    let build = |is_ticked| {
+        let part = Item {
+            within: Some("build/web/target".into()),
+            ..item("build/web/target/old-builds", Group::Build, 300, true)
+        };
+        vec![item("build/web/target", Group::Build, 900, is_ticked), part]
+    };
+    let said = |is_ticked| {
+        let group = &with_disk(|disk, _| grouped(build(is_ticked), disk))[0];
+        let rows = group["items"].as_array().unwrap().len();
+        (group["bytes"].as_u64(), rows)
+    };
+    assert_eq!(said(false), (Some(900), 2));
+    assert_eq!(said(true), (Some(900), 1));
+}
+
+#[test]
 fn looks_only_around_what_was_named_when_it_knows_where_that_is() {
     let looks = |items: &[&str]| {
         let items: Vec<String> = items.iter().map(|item| item.to_string()).collect();

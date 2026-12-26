@@ -144,6 +144,13 @@ const SHARED: Record<string, { name: string; items: SharedItem[]; inUse?: string
       },
     ],
   },
+  strays: {
+    name: "Builds outside your projects",
+    items: [
+      { id: "stray/1", group: "strays", name: "~/.cache/agent-tests/target", bytes: 3.4 * GB, usedAt: daysAgo(11), tick: false },
+      { id: "stray/2", group: "strays", name: "/private/tmp/try-fix/target", bytes: 1.2 * GB, usedAt: daysAgo(3), tick: false },
+    ],
+  },
   "worktrees/saas-app": {
     name: "Worktrees of saas-app",
     items: [

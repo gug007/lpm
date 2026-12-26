@@ -5,7 +5,7 @@
 use super::auto::{self, CHANGED_EVENT};
 use super::history::{self, By, Gone};
 use super::saved::Saved;
-use super::{caches, folders, picks, projects, runs, Item};
+use super::{caches, folders, goes_with, picks, projects, runs, Item};
 use crate::foldersize;
 use crate::rt::AppHandle;
 use std::collections::BTreeMap;
@@ -109,10 +109,10 @@ fn is_settled(place: &str, is_used: bool, now: Instant) -> bool {
 }
 
 /// What goes from a place someone asked to clean: what lpm may take anyway,
-/// however new it is, and what is ticked.
+/// however new it is, and what is ticked, but no work that is nowhere else.
 pub(super) fn goes(item: &Item) -> bool {
     let is_asked = item.group.is_safe() || item.group == super::Group::Folders;
-    item.busy.is_none() && (is_asked || picks::has(item))
+    item.busy.is_none() && !item.is_by_hand() && (is_asked || picks::has(item))
 }
 
 /// False when it's in use again by now.
@@ -121,8 +121,9 @@ fn clean(app: &AppHandle, place: &str) -> bool {
     if look.left_alone.is_some_and(|left| left.in_use) {
         return false;
     }
+    let going: Vec<&Item> = look.items.iter().filter(|item| goes(item)).collect();
     let mut cleaned = Vec::new();
-    for item in look.items.iter().filter(|item| goes(item)) {
+    for item in going.iter().filter(|item| !goes_with(item, &going)) {
         let done = super::clean(app, &item.id).unwrap_or_default();
         cleaned.push(Gone::new(item.group, &item.title(), done.freed));
     }
@@ -140,6 +141,20 @@ mod tests {
     use super::*;
 
     const MINUTE: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn work_that_is_nowhere_else_stays() {
+        let folder = |only_here| Item {
+            only_here,
+            ..Item::new(
+                "folder/1".into(),
+                super::super::Group::Folders,
+                "scratch",
+                9,
+            )
+        };
+        assert!(goes(&folder(false)) && !goes(&folder(true)));
+    }
 
     #[test]
     fn a_place_is_cleaned_only_once_it_has_been_free_for_a_while() {

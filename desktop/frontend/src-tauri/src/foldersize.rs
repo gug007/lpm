@@ -54,17 +54,31 @@ pub(crate) fn measure(dir: &Path, skip: &[PathBuf]) -> Measured {
         return first.tally.sum();
     }
 
+    let mut all = Tally::default();
+    for worker in spread(first, waiting, |worker, dir| worker.look_in(&dir, skip)) {
+        all.add(&worker.tally);
+    }
+    all.sum()
+}
+
+/// Looks at each of `waiting`, and at whatever a look answers with, on a few threads.
+/// Each notes what it finds in a `T` of its own, this one in `first`.
+pub(crate) fn spread<T: Default + Send, W: Send>(
+    first: T,
+    waiting: Vec<W>,
+    look: impl Fn(&mut T, W) -> Vec<W> + Sync,
+) -> Vec<T> {
     let queue = Queue::of(waiting);
-    let work = |mut worker: Worker| {
-        while let Some(dir) = queue.next() {
-            queue.done(worker.look_in(&dir, skip));
+    let work = |mut own: T| {
+        while let Some(one) = queue.next() {
+            queue.done(look(&mut own, one));
         }
-        worker.tally
+        own
     };
     let gentle = is_gentle();
     let help = || match gentle {
-        true => gently(|| work(Worker::default())),
-        false => work(Worker::default()),
+        true => gently(|| work(T::default())),
+        false => work(T::default()),
     };
     std::thread::scope(|scope| {
         let helpers: Vec<_> = (1..workers(gentle))
@@ -75,11 +89,9 @@ pub(crate) fn measure(dir: &Path, skip: &[PathBuf]) -> Measured {
                     .ok()
             })
             .collect();
-        let mut all = work(first);
-        for helper in helpers {
-            all.add(helper.join().unwrap());
-        }
-        all.sum()
+        let mut all = vec![work(first)];
+        all.extend(helpers.into_iter().map(|helper| helper.join().unwrap()));
+        all
     })
 }
 
@@ -95,20 +107,20 @@ fn workers(gentle: bool) -> usize {
 
 /// The folders still to look in. It ends once none is left and nobody is looking
 /// in one that could hold more.
-struct Queue {
-    state: Mutex<(Vec<PathBuf>, usize)>,
+struct Queue<W> {
+    state: Mutex<(Vec<W>, usize)>,
     changed: Condvar,
 }
 
-impl Queue {
-    fn of(waiting: Vec<PathBuf>) -> Self {
+impl<W> Queue<W> {
+    fn of(waiting: Vec<W>) -> Self {
         Queue {
             state: Mutex::new((waiting, 0)),
             changed: Condvar::new(),
         }
     }
 
-    fn next(&self) -> Option<PathBuf> {
+    fn next(&self) -> Option<W> {
         let mut state = self.state.lock().unwrap();
         loop {
             if let Some(dir) = state.0.pop() {
@@ -122,7 +134,7 @@ impl Queue {
         }
     }
 
-    fn done(&self, found: Vec<PathBuf>) {
+    fn done(&self, found: Vec<W>) {
         let mut state = self.state.lock().unwrap();
         state.1 -= 1;
         let is_news = !found.is_empty() || state.1 == 0;
@@ -145,6 +157,16 @@ struct File {
     bytes: u64,
     modified: Option<SystemTime>,
     links: Option<Links>,
+}
+
+impl File {
+    fn at(path: &Path, meta: &std::fs::Metadata) -> Self {
+        File {
+            bytes: data_bytes(path, meta),
+            modified: meta.modified().ok(),
+            links: links(path, meta),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -193,24 +215,22 @@ fn one_by_one(dir: &Path, skip: &[&OsStr]) -> Listing {
         if meta.is_dir() {
             found.dirs.push(path);
         } else if meta.is_file() {
-            found.files.push(File {
-                bytes: data_bytes(&path, &meta),
-                modified: meta.modified().ok(),
-                links: links(&path, &meta),
-            });
+            found.files.push(File::at(&path, &meta));
         }
     }
     found
 }
 
+/// Files counted so far, to be added up with others.
 #[derive(Default)]
-struct Tally {
+pub(crate) struct Tally {
     bytes: u64,
     newest: Option<SystemTime>,
     linked: HashMap<(u64, u64), Linked>,
 }
 
 /// A file with several names, so far.
+#[derive(Clone, Copy)]
 struct Linked {
     seen: u64,
     of: u64,
@@ -218,6 +238,23 @@ struct Linked {
 }
 
 impl Tally {
+    /// The files and folders `paths`, with all that is in them.
+    pub(crate) fn of(paths: &[PathBuf]) -> Self {
+        let mut worker = Worker::default();
+        let mut waiting = Vec::new();
+        for path in paths {
+            match std::fs::symlink_metadata(path) {
+                Ok(meta) if meta.is_dir() => waiting.push(path.clone()),
+                Ok(meta) if meta.is_file() => worker.tally.count(File::at(path, &meta)),
+                _ => {}
+            }
+        }
+        while let Some(dir) = waiting.pop() {
+            waiting.extend(worker.look_in(&dir, &[]));
+        }
+        worker.tally
+    }
+
     fn count(&mut self, file: File) {
         self.newest = self.newest.max(file.modified);
         match file.links {
@@ -243,16 +280,16 @@ impl Tally {
             .or_insert(more);
     }
 
-    fn add(&mut self, other: Tally) {
+    pub(crate) fn add(&mut self, other: &Tally) {
         self.bytes += other.bytes;
         self.newest = self.newest.max(other.newest);
-        for (file, linked) in other.linked {
-            self.count_linked(file, linked);
+        for (file, linked) in &other.linked {
+            self.count_linked(*file, *linked);
         }
     }
 
     /// A file with a name outside stays on the disk.
-    fn sum(&self) -> Measured {
+    pub(crate) fn sum(&self) -> Measured {
         let whole = self.linked.values().filter(|file| file.seen >= file.of);
         Measured {
             bytes: self.bytes + whole.map(|file| file.bytes).sum::<u64>(),

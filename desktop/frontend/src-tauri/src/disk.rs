@@ -3,15 +3,17 @@
 //! places to look in, looks in each, then names the items to delete. It never
 //! sends a path: each item is found again here, and checked again for use, right
 //! before it goes.
+use crate::project_size;
 use crate::rebuildable::Kind;
 use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
-use crate::{foldersize, project_size};
 pub use group::Group;
 use history::{By, Gone};
+use measures::{at_unix, is_real_dir, last_size, unix, unused_for, whole_size};
+use projects::cargo_parts;
 use serde::Serialize;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::path::PathBuf;
+use std::time::Duration;
 
 mod agent_versions;
 mod android_parts;
@@ -19,6 +21,7 @@ pub(crate) mod auto;
 mod builds;
 mod cache_list;
 mod caches;
+mod cargo_builds;
 pub(crate) mod cli;
 mod docker;
 mod emptied;
@@ -29,6 +32,7 @@ pub(crate) mod history;
 pub(crate) mod keep;
 pub(crate) mod largest;
 mod leftovers;
+mod measures;
 mod npx;
 pub(crate) mod others;
 pub(crate) mod outlook;
@@ -43,6 +47,7 @@ mod runtimes;
 pub(crate) mod saved;
 mod simulators;
 pub(crate) mod sizes;
+mod strays;
 mod tools;
 pub(crate) mod waiting;
 mod worktrees;
@@ -50,6 +55,8 @@ mod xcode;
 
 /// Less than this isn't worth a line.
 const WORTH_LISTING: u64 = 1_000_000;
+/// The same where there can be many small ones.
+const WORTH_A_ROW: u64 = 50_000_000;
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What each folder took when it was last looked at, so that deleting it doesn't
@@ -127,6 +134,8 @@ pub struct Item {
     within: Option<String>,
     /// What else to say about it: the simulators that stop working without it.
     note: Option<String>,
+    /// It may hold work that is nowhere else, so it goes only by hand.
+    only_here: bool,
     /// Why it's only shown and can't go now: "Open now".
     busy: Option<String>,
     /// The folder `parts` are in, when it isn't a project's.
@@ -149,9 +158,15 @@ impl Item {
             aged: Vec::new(),
             within: None,
             note: None,
+            only_here: false,
             busy: None,
             root: None,
         }
+    }
+
+    /// Whether lpm never cleans it by itself, whatever the owner ticked and allowed.
+    fn is_by_hand(&self) -> bool {
+        self.only_here || self.group.is_by_hand()
     }
 
     /// What it's called where its row isn't there to look at.
@@ -161,6 +176,18 @@ impl Item {
             None => self.name.clone(),
         }
     }
+}
+
+/// Whether one of `items` takes `item` with it.
+fn goes_with(item: &Item, items: &[&Item]) -> bool {
+    let is_in = |id: &String| items.iter().any(|one| one.id == *id);
+    item.within.as_ref().is_some_and(is_in)
+}
+
+/// What `items` take: a part of another one of them counts once.
+fn bytes_of(items: &[&Item]) -> u64 {
+    let own = items.iter().filter(|item| !goes_with(item, items));
+    own.map(|item| item.bytes).sum()
 }
 
 /// Why what isn't listed of a place can't go for now: "Its services are running".
@@ -237,8 +264,8 @@ impl Cleaned {
 }
 
 /// Where the page has to look: the simulators and emulators, Docker, then each
-/// download cache, test run's folder, leftover worktree and project here. The
-/// quickest come first, so its list fills from the start.
+/// download cache, test run's folder, leftover worktree and project here, and what
+/// is outside them. The quickest come first, so its list fills from the start.
 #[tauri::command(async)]
 pub fn disk_places() -> Result<Vec<Place>, String> {
     let mut places = simulators::places();
@@ -254,6 +281,7 @@ pub fn disk_places() -> Result<Vec<Place>, String> {
     places.extend(leftovers::places());
     places.extend(worktrees::places()?);
     places.extend(projects::places()?);
+    places.push(strays::place());
     Ok(places)
 }
 
@@ -307,12 +335,16 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
         None if place == previews::PLACE => previews::look(),
         None if place == leftovers::PLACE => leftovers::look(),
         None if place == docker::PLACE => docker::look(),
+        None if place == strays::PLACE => strays::look(),
         _ => Err(format!("lpm doesn't know the place {place:?}")),
     }
 }
 
 pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
     let done = match item.split_once('/') {
+        Some(("build", which)) if cargo_parts::is_old(which) => {
+            cargo_parts::clean_old(app, which, 1)?
+        }
         Some(("build", which)) => projects::clean_build(app, which)?,
         Some(("packages", name)) => projects::clean(app, name, Kind::Packages)?,
         _ => Cleaned::all(clean_whole(item)?),
@@ -321,11 +353,15 @@ pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
 }
 
 /// Deletes only what of `item` nothing used for so many days (`Item::aged`).
-fn clean_unused(item: &str, days: u64) -> Result<Cleaned, String> {
-    match item {
-        docker::PLACE => Ok(Cleaned::all(docker::clean_unused(days)?).noted(item)),
-        _ => Err(format!("lpm can't clean only a part of {item:?}")),
-    }
+fn clean_unused(app: &AppHandle, item: &str, days: u64) -> Result<Cleaned, String> {
+    let done = match item.split_once('/') {
+        None if item == docker::PLACE => Cleaned::all(docker::clean_unused(days)?),
+        Some(("build", which)) if cargo_parts::is_old(which) => {
+            cargo_parts::clean_old(app, which, days)?
+        }
+        _ => return Err(format!("lpm can't clean only a part of {item:?}")),
+    };
+    Ok(done.noted(item))
 }
 
 /// Everything that comes back in the project `name`, for the window about a copy.
@@ -363,41 +399,8 @@ fn clean_whole(item: &str) -> Result<u64, String> {
         Some(("android", package)) => android_parts::clean(package),
         Some((folders::PREFIX, id)) => folders::clean(id),
         Some((worktrees::PREFIX, which)) => worktrees::clean(which),
+        Some((strays::PREFIX, key)) => strays::clean(key),
         None if item == docker::PLACE => docker::clean(),
         _ => Err(format!("lpm doesn't know the item {item:?}")),
     }
-}
-
-/// All that is in `folder`.
-fn whole_size(folder: &Path) -> u64 {
-    foldersize::measure(folder, &[]).bytes
-}
-
-/// What `folder` took at the last look, else what `measure` says now.
-fn last_size(folder: &Path, measure: impl FnOnce() -> u64) -> u64 {
-    let folder = folder.to_path_buf();
-    let bytes = SIZES.get_or(folder.clone(), measure);
-    SIZES.forget(&folder);
-    bytes
-}
-
-/// Whether `at` is longer ago than `least`. Not when that can't be told.
-fn unused_for(at: Option<SystemTime>, least: Duration) -> bool {
-    at.and_then(|at| at.elapsed().ok())
-        .is_some_and(|ago| ago > least)
-}
-
-fn unix(at: SystemTime) -> Option<u64> {
-    at.duration_since(SystemTime::UNIX_EPOCH)
-        .ok()
-        .map(|since| since.as_secs())
-}
-
-fn at_unix(seconds: u64) -> Option<SystemTime> {
-    SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
-}
-
-/// Whether `path` is a folder itself, not a link to one.
-fn is_real_dir(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }

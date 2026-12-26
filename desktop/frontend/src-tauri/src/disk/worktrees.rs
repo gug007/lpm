@@ -119,8 +119,11 @@ fn left_in(repo: &Repo, projects: &[PathBuf]) -> Vec<Worktree> {
     all
 }
 
+fn is_kept(repo: &Repo) -> bool {
+    keep::is_kept(&place_id(&repo.project), Some(&repo.root))
+}
+
 pub(super) fn places() -> Result<Vec<Place>, String> {
-    let is_kept = |repo: &Repo| keep::is_kept(&place_id(&repo.project), Some(&repo.root));
     let place = |repo: &Repo| {
         let label = config::project_display_name(&repo.project);
         Place::for_good(
@@ -133,6 +136,21 @@ pub(super) fn places() -> Result<Vec<Place>, String> {
         .iter()
         .filter(|repo| !left_in(repo, &projects).is_empty() && !is_kept(repo));
     Ok(some.map(place).collect())
+}
+
+/// All that are no project here, each with the item that takes it; none where the
+/// owner said never to clean its project.
+pub(super) fn all_left() -> Result<Vec<(PathBuf, Option<String>)>, String> {
+    let (repos, projects) = repos()?;
+    let mut all = Vec::new();
+    for repo in &repos {
+        let is_kept = is_kept(repo);
+        for tree in left_in(repo, &projects) {
+            let item = (!is_kept).then(|| item_id(&repo.project, &tree.name));
+            all.push((tree.folder, item));
+        }
+    }
+    Ok(all)
 }
 
 fn item_id(project: &str, name: &str) -> String {

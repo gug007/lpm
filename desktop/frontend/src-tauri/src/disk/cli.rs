@@ -4,7 +4,9 @@
 //! as a `PROGRESS <JSON>` line, so a CLI that is gone stops it after the item it is
 //! on.
 use super::history::{self, By, Gone, Past};
-use super::{keep, picks, previews, projects, Cleaned, Group, Item, Look, Place};
+use super::{
+    bytes_of, goes_with, keep, picks, previews, projects, Cleaned, Group, Item, Look, Place,
+};
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
 use serde::Deserialize;
@@ -163,10 +165,13 @@ fn look_in(places: &[Place], disk: &Disk, w: &mut impl Write) -> io::Result<Valu
 }
 
 /// The groups that have something in them, the safe ones first, each with its
-/// biggest item first.
-fn grouped(mut items: Vec<Item>, disk: &Disk) -> Vec<Value> {
-    items.sort_by_key(|item| (item.group.rank(), std::cmp::Reverse(item.bytes)));
-    items
+/// biggest item first. What a ticked one takes with it isn't listed as well.
+fn grouped(items: Vec<Item>, disk: &Disk) -> Vec<Value> {
+    let going: Vec<&Item> = items.iter().filter(|item| goes(item, disk)).collect();
+    let is_apart = |item: &&Item| !goes_with(item, &going);
+    let mut listed: Vec<&Item> = items.iter().filter(is_apart).collect();
+    listed.sort_by_key(|item| (item.group.rank(), std::cmp::Reverse(item.bytes)));
+    listed
         .chunk_by(|a, b| a.group == b.group)
         .map(|own| {
             let group: Group = own[0].group;
@@ -183,7 +188,7 @@ fn grouped(mut items: Vec<Item>, disk: &Disk) -> Vec<Value> {
                 .collect();
             json!({
                 "id": group, "name": group.name(), "safe": group.is_safe(),
-                "bytes": own.iter().map(|item| item.bytes).sum::<u64>(), "items": rows,
+                "bytes": bytes_of(own), "items": rows,
             })
         })
         .collect()

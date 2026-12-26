@@ -2,8 +2,8 @@
 //! is a project like any other.
 use super::builds::{self, Build};
 use super::{
-    keep, last_size, unix, unused_for, waiting, worktrees, Cleaned, Group, Item, Look, Part, Place,
-    DAY, SIZES, WORTH_LISTING,
+    bytes_of, cargo_builds, keep, last_size, unix, unused_for, waiting, worktrees, Cleaned, Group,
+    Item, Look, Part, Place, DAY, SIZES, WORTH_LISTING,
 };
 use crate::rebuildable::{self, Folder, Kind, Search};
 use crate::rt::AppHandle;
@@ -13,6 +13,17 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
+
+pub(super) mod cargo_parts;
+
+/// What keeps an item from going while its project is in use.
+enum Needed {
+    /// What works where this is made, or runs from it.
+    By(Build),
+    /// Nothing reads it any more.
+    ByNothing,
+    ByAll,
+}
 
 /// What the last look left alone in each project in use, so the page can say it
 /// without going through all of it again.
@@ -86,9 +97,12 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
     let around = inuse::around(app, &project.root)
         .ok()
         .filter(|_| why.checked);
-    let is_apart = |build: &Build| {
-        let build = build.in_project(&project.root);
-        around.as_ref().is_some_and(|around| !around.need(&build))
+    let is_apart = |needed: &Needed| {
+        around.as_ref().is_some_and(|around| match needed {
+            Needed::By(build) => !around.need(&build.in_project(&project.root)),
+            Needed::ByNothing => inuse::TELLS_PROGRAMS,
+            Needed::ByAll => false,
+        })
     };
     let (free, held) = apart(items, is_apart);
     HELD.keep(project.name.clone(), going(&held));
@@ -99,19 +113,16 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
 }
 
 /// The builds that can go though the project is in use, and all that can't.
-fn apart(
-    items: Vec<(Item, Option<Build>)>,
-    is_apart: impl Fn(&Build) -> bool,
-) -> (Vec<Item>, Vec<Item>) {
-    let (free, held): (Vec<_>, Vec<_>) = items.into_iter().partition(|(item, build)| {
-        item.tick && item.bytes >= WORTH_LISTING && build.as_ref().is_some_and(&is_apart)
-    });
-    let items = |rows: Vec<(Item, Option<Build>)>| rows.into_iter().map(|(item, _)| item).collect();
+fn apart(items: Vec<(Item, Needed)>, is_apart: impl Fn(&Needed) -> bool) -> (Vec<Item>, Vec<Item>) {
+    let (free, held): (Vec<_>, Vec<_>) = items
+        .into_iter()
+        .partition(|(item, needed)| item.tick && item.bytes >= WORTH_LISTING && is_apart(needed));
+    let items = |rows: Vec<(Item, Needed)>| rows.into_iter().map(|(item, _)| item).collect();
     (items(free), items(held))
 }
 
 /// Each build with what it's made of, and the packages, which go together.
-fn items(project: &Project, found: Search) -> Vec<(Item, Option<Build>)> {
+fn items(project: &Project, found: Search) -> Vec<(Item, Needed)> {
     let used_at = found.used_at;
     let (built, packages): (Vec<Folder>, Vec<Folder>) = found
         .folders
@@ -134,7 +145,7 @@ fn items(project: &Project, found: Search) -> Vec<(Item, Option<Build>)> {
             |(tree, _): &&(PathBuf, String)| build.folders.iter().all(|f| f.starts_with(tree));
         trees.iter().find(holds).map(|(_, item)| item.clone())
     };
-    let mut items: Vec<(Item, Option<Build>)> = Vec::new();
+    let mut items: Vec<(Item, Needed)> = Vec::new();
     for build in builds {
         let folders = own(&build);
         let used_at = folders.iter().filter_map(|folder| folder.used_at).max();
@@ -153,12 +164,15 @@ fn items(project: &Project, found: Search) -> Vec<(Item, Option<Build>)> {
                 used_at,
             )
         };
-        items.push((item, Some(build)));
+        let parts = cargo_parts::items(project, &build, &item);
+        items.push((item, Needed::By(build)));
+        items.extend(parts);
     }
     // For the owner to pick: until they are installed again, the project doesn't run.
     let folders: Vec<&Folder> = packages.iter().collect();
     let id = format!("packages/{}", project.name);
-    items.push((item(project, id, Group::Packages, &folders, used_at), None));
+    let packages = item(project, id, Group::Packages, &folders, used_at);
+    items.push((packages, Needed::ByAll));
     items
 }
 
@@ -185,6 +199,20 @@ fn item(
     }
 }
 
+/// The folders of the projects on this computer.
+pub(super) fn roots() -> Result<Vec<PathBuf>, String> {
+    let names = config::try_project_names()?;
+    let roots = names.iter().map(|name| project_size::local_root(name));
+    let mut roots: Vec<PathBuf> = roots
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+    roots.sort_unstable();
+    roots.dedup();
+    Ok(roots)
+}
+
 /// Whether something uses the project `name`. Not one that isn't here any more.
 pub(super) fn is_used(app: &AppHandle, name: &str) -> bool {
     project(name).is_some_and(|project| inuse::look(app, &project.root).is_some())
@@ -202,12 +230,12 @@ pub(super) fn size(name: &str) -> Result<u64, String> {
 }
 
 fn going<'a>(items: impl IntoIterator<Item = &'a Item>) -> u64 {
-    let going = items.into_iter().filter(|item| waiting::goes(item));
-    going.map(|item| item.bytes).sum()
+    let going: Vec<&Item> = items.into_iter().filter(|i| waiting::goes(i)).collect();
+    bytes_of(&going)
 }
 
-/// Deletes the build `which` names, by its project and its key: "web/core/target".
-/// With only a project it's all of them.
+/// Deletes the build `which` names, by its project and its key: "web/core/target",
+/// or with a platform after it. With only a project it's all of them.
 pub(super) fn clean_build(app: &AppHandle, which: &str) -> Result<Cleaned, String> {
     let Some((name, key)) = which.split_once('/') else {
         return clean(app, which, Kind::Build);
@@ -216,12 +244,19 @@ pub(super) fn clean_build(app: &AppHandle, which: &str) -> Result<Cleaned, Strin
         return Ok(Cleaned::default());
     };
     let root = &project.root;
-    let found = folders(&project, &inside, Kind::Build);
-    let Some(build) = builds::of(root, found).into_iter().find(|b| b.key == key) else {
+    let all = builds::of(root, folders(&project, &inside, Kind::Build));
+    let platform = all
+        .iter()
+        .find_map(|b| cargo_parts::platform_named(root, b, key));
+    let platform_dir = platform.as_ref().map(|build| root.join(&build.folders[0]));
+    let whole = all.into_iter().find(|build| build.key == key);
+    let Some(build) = whole.or(platform) else {
         return Ok(Cleaned::default());
     };
     let act = |still_idle: &dyn Fn() -> Result<(), String>| {
         keep::ensure_allowed(&place_id(name), Some(root))?;
+        let locks = platform_dir.as_deref().map(cargo_builds::lock_platform);
+        let _locks = locks.transpose()?;
         remove(&project, build.folders.clone(), Kind::Build, still_idle)
     };
     // Someone may have built since the page looked.
@@ -239,6 +274,10 @@ pub(super) fn clean_build(app: &AppHandle, which: &str) -> Result<Cleaned, Strin
         Some(why) => Err(why.said),
         None => inuse::while_idle(app, name, root, act),
     };
+    // The whole folder is smaller by now.
+    if let Some(target) = platform_dir.as_ref().and_then(|dir| dir.parent()) {
+        SIZES.forget(&target.to_path_buf());
+    }
     forget(name);
     done
 }

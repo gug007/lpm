@@ -137,6 +137,13 @@ export const PROJECTS_AREA: FeatureArea = {
       linkLabel: "Watch the archiving lesson",
     },
     {
+      title: "Free up disk space",
+      body: "More → Disk space shows what your projects and developer tools take up: build files, download caches, node_modules, Docker's build cache, and old simulators. lpm ticks what comes back by itself, marks what can't be restored, and leaves your code and Git history alone. Turn on Clean up automatically to have it done every day, week, or month.",
+      since: "0.8.2",
+      href: lessonPath("mac-storage-full"),
+      linkLabel: "Watch the disk space lesson",
+    },
+    {
       title: "Fast switching",
       body: "Jump straight to a project, flip between recent ones like switching apps, and hide or resize the sidebar.",
       keys: ["⌘1–9", "⌃Tab", "⌘B"],

@@ -237,7 +237,9 @@ fn in_a_project_in_use_only_old_builds_nothing_works_in_go() {
     ]);
     let dir = tempfile::tempdir().unwrap();
     let items = items(&web(dir.path()), found);
-    let (free, held) = apart(items, |build| build.key != "web/.next");
+    let is_apart =
+        |needed: &Needed| matches!(needed, Needed::By(build) if build.key != "web/.next");
+    let (free, held) = apart(items, is_apart);
     let ids = |items: &[Item]| items.iter().map(|i| i.id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(&free), ["build/web/core/target"]);
     assert_eq!(

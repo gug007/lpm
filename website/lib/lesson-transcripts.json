@@ -8458,5 +8458,163 @@
    116.3,
    "Claude Code and Codex wait less, and so do you."
   ]
+ ],
+ "mac-storage-full": [
+  [
+   0.5,
+   "Mac storage full?"
+  ],
+  [
+   2.4,
+   "If you write code, your photos may not be the problem."
+  ],
+  [
+   5.9,
+   "It could be Xcode's build files,"
+  ],
+  [
+   9,
+   "Docker's build cache, and node_modules in every single project."
+  ],
+  [
+   13.4,
+   "Here's how to get that space back, without losing your code."
+  ],
+  [
+   17.2,
+   "I'm using lpm, which is free and open source."
+  ],
+  [
+   21.9,
+   "Click More, then Disk space."
+  ],
+  [
+   24.4,
+   "It checks your projects and your developer tools."
+  ],
+  [
+   27.5,
+   "On this sample Mac, it finds 45 gigabytes to clear right away."
+  ],
+  [
+   32,
+   "Start with Safe to clean."
+  ],
+  [
+   34.7,
+   "All of this comes back by itself when you need it,"
+  ],
+  [
+   37.6,
+   "so lpm ticks what you haven't used lately."
+  ],
+  [
+   41.3,
+   "Open Build files, and there's the big one."
+  ],
+  [
+   44.2,
+   "Xcode, with more than 21 gigabytes that nobody has used in two weeks."
+  ],
+  [
+   49.7,
+   "One tip: quit Xcode first."
+  ],
+  [
+   52.1,
+   "While it's open, lpm leaves its files alone."
+  ],
+  [
+   54.9,
+   "Next, scroll to You decide."
+  ],
+  [
+   57.9,
+   "Installed packages, that's your node_modules."
+  ],
+  [
+   60.9,
+   "Tick it, and they're installed again when you next start the project."
+  ],
+  [
+   64.5,
+   "Then tick Docker build cache."
+  ],
+  [
+   67.1,
+   "Your images, containers and volumes stay."
+  ],
+  [
+   69.7,
+   "But stop when you read Can't be restored."
+  ],
+  [
+   73.4,
+   "Delete a simulator, and its apps and sign-ins are gone for good."
+  ],
+  [
+   77.2,
+   "Now scroll back up, and look at the total."
+  ],
+  [
+   80.5,
+   "We're at almost 72 gigabytes."
+  ],
+  [
+   83.3,
+   "Click Clean up, and lpm tells you what stays and what comes back."
+  ],
+  [
+   88.7,
+   "Your code, your changes and your Git history all stay."
+  ],
+  [
+   93.1,
+   "Ready? Click Free, and watch the bar. First the build files go,"
+  ],
+  [
+   98.1,
+   "then your caches, node_modules, and Docker."
+  ],
+  [
+   101.8,
+   "And there it is."
+  ],
+  [
+   104,
+   "Nearly 72 gigabytes, back on this Mac."
+  ],
+  [
+   107.2,
+   "Don't want to do this by hand next time?"
+  ],
+  [
+   110.1,
+   "Turn on Clean up automatically."
+  ],
+  [
+   112.2,
+   "It can run every week, once your Mac is idle and plugged in."
+  ],
+  [
+   116.1,
+   "And it never cleans anything in use."
+  ],
+  [
+   119,
+   "So we went from 9 gigabytes free,"
+  ],
+  [
+   120.9,
+   "to more than 80."
+  ],
+  [
+   122.9,
+   "Get lpm for free at lpm.cx,"
+  ],
+  [
+   126.6,
+   "try it on your own Mac, and tell me in the comments how much you found."
+  ]
  ]
 }

@@ -28,6 +28,12 @@ it("adds up a group against one day, the latest", () => {
   expect(growthText(items, earlier, NOW)).toBe("2 GB more than Monday");
 });
 
+it("counts what a folder's old builds grew by once", () => {
+  const earlier = { web: { at: MONDAY, bytes: GB }, old: { at: MONDAY, bytes: GB } };
+  const items = [item("web", 6 * GB), item("old", 4 * GB, { within: "web" })];
+  expect(growthText(items, earlier, NOW)).toBe("5 GB more than Monday");
+});
+
 it("knows a copy by its name on its own computer", () => {
   const copy = item("copy/web-2@peer", 2, { group: "copies", project: "web-2" });
   expect(sizesOf([copy, item("build/web", 1)])).toEqual({ "copy/web-2": 2, "build/web": 1 });
