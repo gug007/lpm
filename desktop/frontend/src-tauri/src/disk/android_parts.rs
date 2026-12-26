@@ -3,7 +3,7 @@
 //! removes them, so Android Studio knows that they're gone. Its own latest NDK
 //! stays, as a build that names none takes one like it.
 use super::emulators::{self, set, value};
-use super::tools::{output_within, running_programs};
+use super::tools::{names_folder, output_within, running_programs};
 use super::{is_real_dir, last_size, projects, whole_size, Group, Item, Look, Place, SIZES};
 use crate::{git, osproc, sys};
 use std::cmp::Reverse;
@@ -142,9 +142,7 @@ fn unused(
             .iter()
             .flatten()
             .any(|dir| dir.starts_with(&part.folder))
-            || lines
-                .iter()
-                .any(|line| line.contains(&*part.folder.to_string_lossy()))
+            || lines.iter().any(|line| names_folder(line, &part.folder))
     };
     let mut ndks = ndks(sdk);
     ndks.sort_by_key(|(_, part)| Reverse(version(part)));

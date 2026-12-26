@@ -55,7 +55,7 @@ fn a_run_is_shown_with_its_project_and_tab_until_the_video_is_ready() {
     assert_eq!(shown[0].terminal_id.as_deref(), Some("t1"));
     assert_eq!(shown[0].now.as_ref().unwrap().percent, Some(20));
 
-    let mp4 = videos.root.path().join("export/export.mp4");
+    let mp4 = videos.root.path().join("export").join("export.mp4");
     std::fs::write(&mp4, b"mp4").unwrap();
     videos.says("export", json!({ "state": "done", "percent": 100 }));
     let shown = videos.after(1, Agent::Busy);

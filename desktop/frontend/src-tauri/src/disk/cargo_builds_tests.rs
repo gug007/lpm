@@ -8,8 +8,9 @@ const FILE: usize = 16 * 1024;
 fn file(at: PathBuf, hours: u64) -> PathBuf {
     fs::create_dir_all(at.parent().unwrap()).unwrap();
     fs::write(&at, vec![b'x'; FILE]).unwrap();
-    // It takes no room until it's on the disk.
-    File::open(&at).unwrap().sync_all().unwrap();
+    // It takes no room until it's on the disk, and Windows flushes only what it may write.
+    let written = File::options().write(true).open(&at).unwrap();
+    written.sync_all().unwrap();
     aged(&at, hours);
     at
 }

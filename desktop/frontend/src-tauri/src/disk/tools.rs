@@ -147,10 +147,9 @@ impl Tool {
 
     /// The same among the programs started with `lines`.
     pub(super) fn why_busy(self, lines: &[String], cache: &Path) -> Option<String> {
-        let cache = cache.to_string_lossy();
         let busy: Vec<&String> = lines
             .iter()
-            .filter(|line| self.is_at_work(line) || line.contains(&*cache))
+            .filter(|line| self.is_at_work(line) || names_folder(line, cache))
             .collect();
         let first = busy.first()?;
         let waits = |line: &&String| match self {
@@ -173,6 +172,17 @@ impl Tool {
             },
         })
     }
+}
+
+/// Whether a program started with `line` was given `folder`, or something in it.
+/// Windows takes either slash and any case, and tools there write paths their own way.
+pub(super) fn names_folder(line: &str, folder: &Path) -> bool {
+    let folder = folder.to_string_lossy();
+    if cfg!(windows) {
+        let spelled = |path: &str| path.replace('\\', "/").to_lowercase();
+        return spelled(line).contains(&spelled(&folder));
+    }
+    line.contains(&*folder)
 }
 
 /// The words of a command line; one in double quotes may hold spaces.

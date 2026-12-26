@@ -80,7 +80,7 @@ impl Short {
 }
 
 fn in_gb(bytes: u64, round: impl Fn(u64, u64) -> u64) -> String {
-    let tenths = round(bytes, GB / 10);
+    let tenths = round(bytes * 10, GB);
     if tenths >= 100 {
         return format!("{} GB", round(bytes, GB));
     }

@@ -3,7 +3,7 @@
 //! left alone, and so are the places where people and systems keep their own:
 //! asked when it's added, when lpm looks and again right before it empties it.
 use super::saved::Saved;
-use super::tools::running_programs;
+use super::tools::{names_folder, running_programs};
 use super::{
     caches, is_real_dir, last_size, projects, unix, whole_size, Group, Item, Look, Part, Place,
     SIZES, WORTH_LISTING,
@@ -175,8 +175,9 @@ fn made_by(folder: &Path, inside: &[PathBuf]) -> Option<&'static str> {
 }
 
 pub(super) fn is_open(folder: &Path) -> Result<bool, String> {
-    let at = folder.to_string_lossy();
-    let is_named = running_programs()?.iter().any(|line| line.contains(&*at));
+    let is_named = running_programs()?
+        .iter()
+        .any(|line| names_folder(line, folder));
     Ok(is_named || inuse::has_program_in(folder))
 }
 

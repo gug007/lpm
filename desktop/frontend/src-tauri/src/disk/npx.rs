@@ -2,7 +2,7 @@
 //! never deletes these, and the next npx of the same packages installs them
 //! again. MCP servers run from here for days, so one goes only when it's old and
 //! no program runs from it.
-use super::tools::{running_programs, words};
+use super::tools::{names_folder, running_programs, words};
 use super::{is_real_dir, last_size, unix, unused_for, whole_size, Group, Item, Look, Part, DAY, SIZES};
 use crate::claude_dirs::modified;
 use crate::inuse;
@@ -88,9 +88,8 @@ impl Install {
     /// Whether one of `lines`, what every program was started with, runs from it,
     /// or is the npx that waits for one that does.
     fn is_running(&self, lines: &[String]) -> bool {
-        let at = self.folder.to_string_lossy().replace('\\', "/");
         lines.iter().any(|line| {
-            line.replace('\\', "/").contains(&at)
+            names_folder(line, &self.folder)
                 || (is_npx(line)
                     && words(line).iter().any(|word| {
                         self.packages

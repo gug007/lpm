@@ -147,6 +147,22 @@ fn says_what_to_do_only_when_that_helps() {
     }
 }
 
+#[test]
+fn windows_names_a_folder_with_either_slash_and_in_any_case() {
+    let ndk = Path::new(r"C:\Me\Android/Sdk\ndk\21.9");
+    assert!(names_folder(
+        r"C:\Me\Android/Sdk\ndk\21.9\clang.exe -c a.c",
+        ndk
+    ));
+    for line in [
+        r"C:\Me\Android\Sdk\ndk\21.9\clang.exe -c a.c",
+        "ninja c:/me/android/sdk/ndk/21.9/clang.exe",
+    ] {
+        assert_eq!(names_folder(line, ndk), cfg!(windows), "{line}");
+    }
+    assert!(!names_folder(r"C:\Me\Android\Sdk\ndk\30.0\clang.exe", ndk));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_command_that_hangs_is_ended() {
