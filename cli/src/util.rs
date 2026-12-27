@@ -29,6 +29,12 @@ pub fn print_json(value: &Value) {
     println!("{}", format_json(value, std::io::stdout().is_terminal()));
 }
 
+/// The warnings there are, one to a line.
+pub fn joined_warnings(warnings: &[Option<&str>]) -> Option<String> {
+    let said: Vec<&str> = warnings.iter().copied().flatten().collect();
+    (!said.is_empty()).then(|| said.join("\n"))
+}
+
 /// Current unix time in milliseconds (0 if the clock is before the epoch).
 /// "1 file", "3 files".
 pub fn files_count(n: u64) -> String {

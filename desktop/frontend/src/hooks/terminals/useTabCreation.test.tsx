@@ -20,8 +20,9 @@ vi.mock("../../diagnostics", () => ({ logDiagnostic: vi.fn() }));
 vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 const app = vi.hoisted(() => ({ bulkDuplicate: vi.fn(async () => {}) }));
 vi.mock("../../store/app", () => ({ useAppStore: { getState: () => app } }));
+const commands = vi.hoisted(() => ({ byId: {} as Record<string, { running: boolean }> }));
 vi.mock("../../store/terminalCommands", () => ({
-  useTerminalCommands: { getState: () => ({ byId: {} }) },
+  useTerminalCommands: { getState: () => commands },
 }));
 vi.mock("../../peer/openedByOtherMac", () => ({ noteOpenedByOtherMac: vi.fn() }));
 vi.mock("../../terminals", () => ({
@@ -37,6 +38,7 @@ import { toast } from "../../notifications/toast";
 import { collectTerminals, makePaneLeaf, makeTerminal, type PaneLeaf } from "../../paneTree";
 import { tabAgent } from "../../tabAgent";
 import { loadComposerDraft } from "../../store/composerDrafts";
+import { sendTerminalInput } from "../../terminal-io";
 import { useTabCreation } from "./useTabCreation";
 import { useTreeCore } from "./useTreeCore";
 
@@ -109,6 +111,27 @@ describe("useTabCreation", () => {
       ["pty-3", "Claude 3"],
     ]);
     expect(scheduleCmdInject.mock.calls.map(([id]) => id)).toEqual(["pty-2", "pty-3"]);
+  });
+
+  it("sends the command to a reused tab, and says when it was busy and got the prompt alone", async () => {
+    act(() => core.applyTree(makePaneLeaf("p1", [makeTerminal("pty-1", "Claude", { actionName: "claude" })]), "p1"));
+    const again = () =>
+      act(() =>
+        tabs.createTerminalWithCmd("Claude", "claude", {
+          actionName: "claude",
+          reuse: true,
+          launchModel: { model: "opus", effort: "" },
+        }),
+      );
+    vi.mocked(sendTerminalInput).mockClear();
+
+    expect(await again()).toEqual({ id: "pty-1", reused: true, busy: false });
+    expect(vi.mocked(sendTerminalInput).mock.calls).toEqual([["pty-1", "claude --model opus\n"]]);
+
+    commands.byId = { "pty-1": { running: true } };
+    expect(await again()).toEqual({ id: "pty-1", reused: true, busy: true });
+    commands.byId = {};
+    expect(sendTerminalInput).toHaveBeenCalledTimes(1);
   });
 
   it("gives every fork its own session, a fork of a fork included", async () => {

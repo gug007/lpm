@@ -5,11 +5,7 @@ use crate::rt::AppHandle;
 use crate::tab_requests;
 use crate::windowready;
 use serde_json::{json, Value};
-use std::time::Duration;
 use tauri::Emitter;
-
-const UNUSED_PROMPT_EVENT: &str = "unused-prompt-request";
-const UNUSED_PROMPT_WAIT: Duration = Duration::from_secs(5);
 
 pub(crate) struct CopyTasks<'a> {
     app: &'a AppHandle,
@@ -53,9 +49,8 @@ impl<'a> CopyTasks<'a> {
     /// The sentence that says the task's prompt goes nowhere, when it does, as the
     /// window that runs it knows. `project` is the one the copies are made from.
     pub(crate) fn unused_prompt(&self, project: &str) -> Option<String> {
-        let asked = prompt_question(self.task.as_ref()?, project)?;
-        let said =
-            tab_requests::ask_within(self.app, UNUSED_PROMPT_EVENT, asked, UNUSED_PROMPT_WAIT)?;
+        let task = self.task.as_ref().filter(|task| has_prompt(task))?;
+        let said = tab_requests::check_task(self.app, project, task)?;
         said["warning"].as_str().map(str::to_string)
     }
 
@@ -69,11 +64,8 @@ impl<'a> CopyTasks<'a> {
     }
 }
 
-/// What the window is asked about a task's prompt. None for a task without one.
-fn prompt_question(task: &Value, project: &str) -> Option<Value> {
-    task["prompt"]
-        .is_string()
-        .then(|| json!({ "project": project, "task": task }))
+fn has_prompt(task: &Value) -> bool {
+    task["prompt"].is_string()
 }
 
 struct Queue {
@@ -98,12 +90,9 @@ mod tests {
     #[test]
     fn only_a_task_with_a_prompt_is_asked_about() {
         let mut task = json!({ "kind": "action", "actionName": "review", "prompt": null });
-        assert_eq!(prompt_question(&task, "shop"), None);
+        assert!(!has_prompt(&task));
         task["prompt"] = json!("Go");
-        assert_eq!(
-            prompt_question(&task, "shop"),
-            Some(json!({ "project": "shop", "task": task }))
-        );
+        assert!(has_prompt(&task));
     }
 
     #[test]

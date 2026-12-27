@@ -239,7 +239,7 @@ export function useTabCreation({
             const reused = reuseLaunch(cmd, opts.prompt, busy);
             if (reused.cmd) await sendTerminalInput(tabId, reused.cmd + "\n");
             scheduleSeedInject(tabId, reused.prompt, reused.cmd);
-            return { id: tabId, reused: true };
+            return { id: tabId, reused: true, busy };
           }
         }
       }

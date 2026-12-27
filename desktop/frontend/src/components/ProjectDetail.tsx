@@ -75,6 +75,7 @@ import { loadLevelMap, levelOf as levelOfMap, type LevelMap } from "../actionLev
 import { type StructuralOp, structuralSubject } from "../actionsGesture";
 import { resolveRunnableAction } from "../actionTree";
 import { actionFromConfig } from "../queuedAction";
+import { unusedPick } from "../refusedPick";
 import { unusedPrompt } from "../unusedPrompt";
 import { displayNameForProjectName, findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import {
@@ -301,7 +302,12 @@ export function ProjectDetail({
               prompt: spawnPrompt(task, action.cmd),
               launchModel: task.launchModel,
               fixedAccount: task.fixedAccount,
-              onTab: report && ((opened) => report({ ...opened, warning: unusedPrompt(task, action) })),
+              onTab:
+                report &&
+                ((opened) => {
+                  const unused = [unusedPrompt(task, action), unusedPick(task.launchModel, opened.tab)];
+                  report({ ...opened, warning: unused.filter(Boolean).join("\n") });
+                }),
             });
             return;
           }

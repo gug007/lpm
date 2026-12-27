@@ -243,9 +243,7 @@ fn tab_of(reply: &str) -> Option<Tab> {
 /// What the app says went otherwise than asked, though the task started.
 fn warning_of(reply: &str, pick: &LaunchPick) -> Option<String> {
     let reply: serde_json::Value = serde_json::from_str(reply).unwrap_or_default();
-    let said = [reply["warning"].as_str(), pick.missed(&reply)];
-    let said: Vec<&str> = said.into_iter().flatten().collect();
-    (!said.is_empty()).then(|| said.join("\n"))
+    crate::util::joined_warnings(&[reply["warning"].as_str(), pick.missed(&reply)])
 }
 
 #[cfg(test)]

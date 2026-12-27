@@ -12,6 +12,7 @@ use tauri::{Emitter, Manager};
 /// Long enough for a project not shown since lpm started to bring its saved tabs
 /// back first.
 const WAIT: Duration = Duration::from_secs(20);
+const CHECK_WAIT: Duration = Duration::from_secs(5);
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
@@ -49,6 +50,14 @@ pub fn ask_within(
         .flatten();
     waiting().lock().unwrap().remove(&request);
     given
+}
+
+/// What the window knows of `task` before it runs in `project` (src/taskCheck.ts):
+/// a `warning` when its prompt goes nowhere, and an `error` when its agent can't
+/// start on the model or effort it names.
+pub fn check_task(app: &AppHandle, project: &str, task: &Value) -> Option<Value> {
+    let asked = json!({ "project": project, "task": task });
+    ask_within(app, "task-check-request", asked, CHECK_WAIT)
 }
 
 /// The error for a request no window here could answer, so the command stops

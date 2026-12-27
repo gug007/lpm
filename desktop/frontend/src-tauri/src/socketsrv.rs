@@ -631,8 +631,7 @@ fn cmd_duplicate_project(
         None
     };
     if let Some(task) = run_task.as_mut() {
-        crate::launch_pick::put(task, &options);
-        if let Some(error) = crate::launch_pick::refusal(app, &name, task) {
+        if let Err(error) = crate::launch_pick::put(app, &name, task, &options) {
             return writeln!(w, "{}", serde_json::json!({ "ok": false, "error": error }));
         }
     }
@@ -809,13 +808,12 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
         }
         (None, Some(c)) => serde_json::json!({ "kind": "command", "command": c, "prompt": prompt }),
     };
-    crate::launch_pick::put(&mut task, &options);
-    if let Some(error) = crate::launch_pick::refusal(app, &positional[0], &task) {
+    if let Err(error) = crate::launch_pick::put(app, &positional[0], &mut task, &options) {
         return format!("ERROR: {error}");
     }
     let run = serde_json::json!({ "project": positional[0], "task": task });
     if options.contains_key("report-tab") {
-        return run_reporting_tab(app, run);
+        return run_reporting_tab(app, run, &task);
     }
     let _ = app.emit("remote-run-task", run);
     "OK".into()
@@ -823,8 +821,11 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
 
 /// Queues a task and says which tab it opened. None for a task with no tab of
 /// its own, and for one whose tab is still to come.
-fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
-    let task = run["task"].clone();
+fn run_reporting_tab(
+    app: &AppHandle,
+    run: serde_json::Value,
+    task: &serde_json::Value,
+) -> String {
     let Some(opened) = crate::tab_requests::ask(app, "remote-run-task", run) else {
         return "ERROR: lpm's window didn't answer; the task may still start, so look for its tab before running it again".into();
     };
@@ -836,7 +837,7 @@ fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
         crate::tab_close::opened(id, opened["startsTurn"] == true);
     }
     let mut reply = opened_reply(&opened, reused);
-    crate::launch_pick::note(&mut reply, &task);
+    crate::launch_pick::note(&mut reply, task);
     reply.to_string()
 }
 

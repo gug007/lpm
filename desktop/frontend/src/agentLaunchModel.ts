@@ -13,22 +13,21 @@ export const FLAG_VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
 
 // `claude --effort` refuses Ultracode, which is a setting of its own.
 export const CLAUDE_ULTRACODE_FLAG = `--settings '{"ultracode":true}'`;
-const claudeLevel = (v: string) => (v === ULTRACODE.value ? CLAUDE_ULTRACODE_FLAG : `--effort ${shellQuote(v)}`);
+const claudeLevel = (v: string) => (v === ULTRACODE.value ? CLAUDE_ULTRACODE_FLAG : `--effort ${v}`);
 
 // Each CLI's own spelling of the model and level flags: how to find one
 // already on the command (it is replaced, not left to fight the new one) and
-// how to write it. A value is quoted when the shell would read it otherwise, as
-// zsh does the brackets of `opus[1m]`.
+// how to write it.
 const FLAGS: Record<SwitchableCLI, Record<keyof ModelPick, { existing: RegExp; write: (v: string) => string }>> = {
   claude: {
-    model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${shellQuote(v)}` },
+    model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${v}` },
     effort: { existing: new RegExp(String.raw`\s--effort${FLAG_VALUE}`, "g"), write: claudeLevel },
   },
   codex: {
-    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${shellQuote(v)}` },
+    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${v}` },
     effort: {
       existing: /\s(?:-c|--config)\s+(?:"model_reasoning_effort=[^"]*"|'model_reasoning_effort=[^']*'|model_reasoning_effort=\S*)/g,
-      write: (v) => `-c model_reasoning_effort=${shellQuote(v)}`,
+      write: (v) => `-c model_reasoning_effort=${v}`,
     },
   },
 };
@@ -47,7 +46,8 @@ export function pinLaunchCommand(cmd: string, pick: ModelPick | undefined): stri
     if (!pick[half]) continue;
     const flag = FLAGS[cli][half];
     rest = rest.replace(flag.existing, "");
-    added.push(flag.write(pick[half]));
+    // Quoted when the shell would read it otherwise, as zsh does `opus[1m]`.
+    added.push(flag.write(shellQuote(pick[half])));
   }
   return added.length ? `${cmd.slice(0, found.end)} ${added.join(" ")}${rest}` : cmd;
 }

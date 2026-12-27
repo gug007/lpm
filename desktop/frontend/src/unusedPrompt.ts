@@ -1,6 +1,5 @@
 import { spawnPrompt } from "./spawnPrompt";
-import { runsName, taskRuns, type TaskRuns } from "./taskRuns";
-import type { SpawnTask } from "./types";
+import { runsName, type TaskRuns } from "./taskRuns";
 
 type AskedPrompt = { prompt?: string | string[]; agentOnly?: boolean };
 
@@ -12,12 +11,4 @@ export function unusedPrompt(asked: AskedPrompt, runs: TaskRuns): string | null 
   const given = typeof prompt === "string" ? prompt.trim() : prompt;
   if (!given?.length || (runs.type === "terminal" && spawnPrompt(asked, runs.cmd))) return null;
   return `The prompt wasn't used: ${runsName(runs)} can't take one.`;
-}
-
-// The same for a task a copy of `project` was given by `lpm duplicate` or a
-// phone, whose reply says it.
-export async function unusedTaskPrompt(project: string, task: SpawnTask): Promise<string | null> {
-  if (task.kind === "fork") return null;
-  const runs = await taskRuns(project, task);
-  return runs && unusedPrompt(task, runs);
 }

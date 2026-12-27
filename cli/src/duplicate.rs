@@ -39,12 +39,13 @@ pub fn run(
     no_pull: bool,
     as_json: bool,
 ) -> Result<(), RunError> {
-    if prompt.is_some() && run_action.is_none() && run_command.is_none() {
+    let runs_nothing = run_action.is_none() && run_command.is_none();
+    if prompt.is_some() && runs_nothing {
         return Err(RunError::NotFound(
             "--prompt needs --run <action> or --command <cmd>".into(),
         ));
     }
-    if !pick.is_empty() && run_action.is_none() && run_command.is_none() {
+    if !pick.is_empty() && runs_nothing {
         return Err(RunError::NotFound(
             "--model and --effort need --run <action> or --command <cmd>".into(),
         ));
@@ -169,12 +170,8 @@ pub fn run(
         .unwrap_or_default();
     let warning = parsed.get("warning").and_then(Value::as_str);
     let missed = from.filter(|_| parsed.get("from").is_none()).map(missed_from);
-    let warning = [warning, missed.as_deref(), pick.missed(&parsed)]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join("\n");
-    let warning = (!warning.is_empty()).then_some(warning.as_str());
+    let warning =
+        crate::util::joined_warnings(&[warning, missed.as_deref(), pick.missed(&parsed)]);
 
     let copies = build_copies(&names, |name| {
         config::resolve_project(ctx, name)

@@ -48,6 +48,8 @@ export interface TerminalStartOpts {
 export interface StartedTab {
   id: string;
   reused: boolean;
+  // A reused tab whose last run is still going: it was only sent the prompt.
+  busy?: boolean;
 }
 
 // The tab a fork opened in.

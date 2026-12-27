@@ -25,7 +25,7 @@ import { revealTerminal } from "../revealTerminal";
 import { openKeptQuickTerminal, QUICK_TERMINAL_KEPT } from "../keptQuickTerminal";
 import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
 import { useReplacedEditsEvents } from "./useReplacedEditsEvents";
-import { answerTaskQuestions } from "./taskQuestions";
+import { answerTaskChecks } from "../taskCheck";
 import { useAccountsStore } from "../store/accounts";
 import { useClaudePoolStore } from "../store/claudePool";
 import { useCodexAccountsStore } from "../store/codexAccounts";
@@ -289,7 +289,7 @@ export function useAppEvents(): void {
         .then((answer) => AnswerTabRequest(asked.request, answer))
         .catch(() => {});
     });
-    const cancelTaskQuestions = answerTaskQuestions();
+    const cancelTaskChecks = answerTaskChecks();
     const cancelUnsent = EventsOn(
       "terminal-unsent-text",
       ({ id, from, unsent }: { id: string; from: string; unsent: boolean }) => noteUnsentElsewhere(id, from, unsent),
@@ -394,7 +394,7 @@ export function useAppEvents(): void {
       if (typeof cancelKept === "function") cancelKept();
       if (typeof cancelCloseTab === "function") cancelCloseTab();
       if (typeof cancelWhenDone === "function") cancelWhenDone();
-      cancelTaskQuestions();
+      cancelTaskChecks();
       if (typeof cancelUnsent === "function") cancelUnsent();
       if (typeof cancelRestoreProject === "function") cancelRestoreProject();
       if (typeof cancelComposerDraft === "function") cancelComposerDraft();

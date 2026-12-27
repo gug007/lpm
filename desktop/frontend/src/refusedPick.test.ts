@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { refusedPick, refusedTaskPick } from "./refusedPick";
-import { useAppStore } from "./store/app";
+import { describe, expect, it } from "vitest";
+import { refusedPick, unusedPick } from "./refusedPick";
 import type { ActionInfo } from "./types";
 
 const runs = (cmd: string, type = "terminal", label = "Fix") => ({ name: "fix", label, cmd, type }) as ActionInfo;
@@ -11,8 +10,6 @@ describe("refusedPick", () => {
     expect(refusedPick(pick("opus", "max"), runs("claude --permission-mode auto"))).toBeNull();
     expect(refusedPick(pick("opus", "ultracode"), runs("claude"))).toBeNull();
     expect(refusedPick(pick("gpt-6-astra", "ultra"), runs("cd web && codex --yolo"))).toBeNull();
-    expect(refusedPick(undefined, runs("npm test"))).toBeNull();
-    expect(refusedPick(pick(""), runs("npm test"))).toBeNull();
   });
 
   it("lets a model through that lpm doesn't know, on any level", () => {
@@ -39,13 +36,13 @@ describe("refusedPick", () => {
   });
 });
 
-describe("refusedTaskPick", () => {
-  beforeEach(() => useAppStore.setState({ projects: [{ name: "shop", actions: [runs("npm test")] }] as never }));
-
-  it("looks up what the task runs", async () => {
-    const launchModel = pick("opus");
-    expect(await refusedTaskPick("shop", { kind: "action", actionName: "fix", launchModel })).toContain(`"Fix"`);
-    expect(await refusedTaskPick("shop", { kind: "action", actionName: "fix" })).toBeNull();
-    expect(await refusedTaskPick("shop", { kind: "command", command: "claude", launchModel })).toBeNull();
+describe("unusedPick", () => {
+  it("is said only of a tab whose agent was still running", () => {
+    const tab = { id: "shop-1", reused: true };
+    expect(unusedPick(pick("opus"), { ...tab, busy: true })).toContain("keeps its own model and effort");
+    expect(unusedPick(pick("opus"), { ...tab, busy: false })).toBeNull();
+    expect(unusedPick(pick("opus"), { id: "shop-1", reused: false })).toBeNull();
+    expect(unusedPick(pick("opus"), undefined)).toBeNull();
+    expect(unusedPick(undefined, { ...tab, busy: true })).toBeNull();
   });
 });

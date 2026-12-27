@@ -11,16 +11,12 @@ use std::collections::HashSet;
 /// computer, whose folder stays.
 pub(crate) fn refusal(name: &str) -> Option<String> {
     config::peek_parent(name)?;
-    let (root, is_remote) = config::project_root(name).ok()?;
-    if is_remote || root.trim().is_empty() {
-        return None;
-    }
+    let root = crate::gitbring::local_root(name).ok()?;
     let lost = lost_with(
         &root,
         || copy_only_here::of_project(name),
         || {
-            crate::pull_request::branch_pull_request(root.clone())
-                .is_some_and(|pr| pr.state == "MERGED" && pr.head_merged)
+            crate::pull_request::branch_pull_request(root.clone()).is_some_and(|pr| pr.head_merged)
         },
     );
     said(&config::project_display_name(name), &root, lost)
@@ -49,15 +45,14 @@ fn lost_with(
 }
 
 fn listed(files: &[ChangedFile], only: &OnlyHere) -> Vec<String> {
-    let (untracked, changed): (Vec<_>, Vec<_>) =
-        files.iter().partition(|f| f.status == "untracked");
-    let paths = |files: Vec<&ChangedFile>| {
-        let paths: HashSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    let paths = |untracked: bool| {
+        let of_kind = files.iter().filter(|f| (f.status == "untracked") == untracked);
+        let paths: HashSet<&str> = of_kind.map(|f| f.path.as_str()).collect();
         paths.len() as u64
     };
     [
-        (paths(changed), "uncommitted file", "uncommitted files"),
-        (paths(untracked), "untracked file", "untracked files"),
+        (paths(false), "uncommitted file", "uncommitted files"),
+        (paths(true), "untracked file", "untracked files"),
         (only.stashes, "stash", "stashes"),
         (
             only.commits,
