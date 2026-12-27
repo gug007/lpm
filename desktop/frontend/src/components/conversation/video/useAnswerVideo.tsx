@@ -1,14 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Video } from "lucide-react";
-import { DEFAULT_ANSWER_VIDEO_DEPTH, type AnswerVideoDepth } from "../../../conversation/answerVideo";
+import { DEFAULT_ANSWER_VIDEO_DEPTH } from "../../../conversation/answerVideo";
 import { useUsualVideoQuality } from "../../../hooks/useVideoQuality";
 import { saveSettings, useSettingsStore } from "../../../store/settings";
 import { doingLabel, videoShare } from "../../../videoProgress";
-import type { VideoQuality } from "../../../videoQuality";
 import type { EntryAction } from "../ConversationEntryActions";
 import type { ConversationMenuItem } from "../ConversationMenu";
 import { useConversationScope, useConversationState } from "../conversationScope";
-import { AnswerVideoCard } from "./AnswerVideoCard";
+import { AnswerVideoCard, type AnswerVideoPick } from "./AnswerVideoCard";
 import { AnswerVideoFigure } from "./AnswerVideoFigure";
 
 const LABEL = "Explain in a video";
@@ -30,16 +29,17 @@ export function useAnswerVideo(id: string | undefined, reply: boolean | undefine
   const { video: actions } = useConversationScope();
   const video = useConversationState((state) => (id && reply ? state.videos?.get(id) : undefined));
   const off = useConversationState((state) => state.videosOff);
-  const depth = useSettingsStore((s) => s.videoDepth) ?? DEFAULT_ANSWER_VIDEO_DEPTH;
+  const last = useSettingsStore((s) => s.videoDepth) ?? DEFAULT_ANSWER_VIDEO_DEPTH;
   const usual = useUsualVideoQuality();
   // Picked on the card, for the one video it starts.
-  const [picked, setPicked] = useState<VideoQuality | null>(null);
+  const [picked, setPicked] = useState<AnswerVideoPick | null>(null);
+  const pick = useCallback((more: AnswerVideoPick | null) => setPicked((now) => more && { ...now, ...more }), []);
   if (!actions || !id || !reply) return { figure: null };
 
-  const quality = picked ?? usual;
-  const start = (as: AnswerVideoDepth) => {
-    if (as !== depth) void saveSettings({ videoDepth: as === DEFAULT_ANSWER_VIDEO_DEPTH ? undefined : as });
-    actions.start(id, as, quality);
+  const { depth = last, quality = usual } = picked ?? {};
+  const start = () => {
+    if (depth !== last) void saveSettings({ videoDepth: depth === DEFAULT_ANSWER_VIDEO_DEPTH ? undefined : depth });
+    actions.start(id, depth, quality);
   };
   const figure = video ? (
     <AnswerVideoFigure video={video} onAgain={() => actions.start(id, video.depth, video.quality)} />
@@ -66,10 +66,10 @@ export function useAnswerVideo(id: string | undefined, reply: boolean | undefine
       id: ACTION,
       label: LABEL,
       icon: Video,
-      onClick: () => start(depth),
-      card: <AnswerVideoCard depth={depth} quality={quality} onQuality={setPicked} onStart={start} />,
+      onClick: start,
+      card: <AnswerVideoCard depth={depth} quality={quality} onPick={pick} onStart={start} />,
       cardCloses: true,
     },
-    item: { label: LABEL, onClick: () => start(depth) },
+    item: { label: LABEL, onClick: start },
   };
 }

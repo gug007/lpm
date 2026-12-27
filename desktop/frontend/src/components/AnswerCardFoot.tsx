@@ -9,11 +9,13 @@ interface AnswerCardFootProps {
   icon: ReactNode;
   children: ReactNode;
   onSettings: () => void;
+  // Names a gear alone, for a line that needs the room.
+  settingsLabel?: string;
 }
 
 // The foot of an answer tool's hover card, a band of its own: what the answer
 // is made with, what that costs, and the settings that change it.
-export function AnswerCardFoot({ icon, children, onSettings }: AnswerCardFootProps) {
+export function AnswerCardFoot({ icon, children, onSettings, settingsLabel }: AnswerCardFootProps) {
   return (
     <div
       style={{ background: ANSWER_CARD_FOOT_BG }}
@@ -25,10 +27,15 @@ export function AnswerCardFoot({ icon, children, onSettings }: AnswerCardFootPro
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onSettings}
-        className="ml-auto flex h-[26px] shrink-0 items-center gap-[5px] rounded-[7px] px-2 font-medium text-[var(--accent-violet-text)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent-violet)_12%,transparent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-violet)]/40"
+        aria-label={settingsLabel}
+        className={`ml-auto flex h-[26px] shrink-0 items-center rounded-[7px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-violet)]/40 ${
+          settingsLabel
+            ? "w-[26px] justify-center hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            : "gap-[5px] px-2 font-medium text-[var(--accent-violet-text)] hover:bg-[color-mix(in_srgb,var(--accent-violet)_12%,transparent)]"
+        }`}
       >
-        <Settings aria-hidden size={12} />
-        Settings
+        <Settings aria-hidden size={settingsLabel ? 13 : 12} />
+        {!settingsLabel && "Settings"}
       </button>
     </div>
   );

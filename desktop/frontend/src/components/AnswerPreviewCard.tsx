@@ -14,8 +14,6 @@ interface AnswerPreviewCardProps {
   title: string;
   about: string;
   on: boolean;
-  // Anything after the description, such as a lesson link.
-  extra?: ReactNode;
   // The band that ends the card, edge to edge.
   foot: ReactNode;
 }
@@ -23,7 +21,7 @@ interface AnswerPreviewCardProps {
 // An answer tool's hover card: a prompt and the reply it gets, so the button
 // explains itself by example, then what it does and what makes it. It pads
 // itself, so the foot can end it as a band from edge to edge.
-export function AnswerPreviewCard({ kind, agent, question, reply, title, about, on, extra, foot }: AnswerPreviewCardProps) {
+export function AnswerPreviewCard({ kind, agent, question, reply, title, about, on, foot }: AnswerPreviewCardProps) {
   return (
     <div className="w-[318px]">
       <div className="flex flex-col gap-3 px-3.5 pb-3 pt-3.5">
@@ -55,7 +53,6 @@ export function AnswerPreviewCard({ kind, agent, question, reply, title, about, 
               Click the button again for a text answer.
             </span>
           )}
-          {extra}
         </div>
       </div>
       {foot}

@@ -27,6 +27,11 @@ vi.mock("../../../../bridge/commands", async (original) => ({
   SaveSettings: async () => {},
 }));
 vi.mock("../../../../bridge/runtime", () => ({ BrowserOpenURL: () => {}, EventsOn: () => () => {} }));
+vi.mock("../../videoSettings/videoSpeech", () => ({
+  VIDEO_SPEECH: {
+    models: async () => [{ id: "gpt-4o-mini-tts", provider: "openai", centsPerMinute: 1.5, defaultVoice: "marin", isDefault: true }],
+  },
+}));
 vi.mock("../../useMediaHttpBase", () => ({ useMediaHttpBase: () => ({ base: null, ready: true }) }));
 vi.mock("../ConversationMarkdown", () => ({ ConversationMarkdown: ({ text }: { text: string }) => <p>{text}</p> }));
 
@@ -94,7 +99,7 @@ beforeEach(() => {
   root = createRoot(container);
   HTMLMediaElement.prototype.canPlayType = () => "maybe";
   vi.clearAllMocks();
-  useSettingsStore.setState({ replyFooter: undefined, videoDepth: undefined, videoQuality: undefined });
+  useSettingsStore.setState({ replyFooter: undefined, videoDepth: undefined, videoQuality: undefined, videoNarrator: undefined });
   useAnswerVideoStore.setState({ open: null, find: null });
   useVideoPlayerStore.setState({ speed: 1, captions: false });
   localStorage.clear();
@@ -156,7 +161,15 @@ describe("the row under a reply", () => {
 
 describe("the quality of an answer's video", () => {
   const option = (name: string) => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === name);
+  const depth = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
   const onCard = () => document.querySelector(".tooltip-in");
+  const closeCard = () =>
+    act(() => {
+      button("Explain in a video")!.parentElement!.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+      );
+      vi.advanceTimersByTime(1000);
+    });
   function openCard() {
     const trigger = button("Explain in a video")!.parentElement!;
     act(() => {
@@ -170,18 +183,57 @@ describe("the quality of an answer's video", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("is picked on the card, which stays up until a depth starts the video", () => {
+  it("is picked on the card with how deep it goes, which stays up until its button starts the video", async () => {
     show();
     openCard();
-    expect(onCard()?.textContent).toContain("Ready in 5 to 15 minutes. Keep working.");
-    click(option("Low"));
+    expect(option("Normal5–15 min")?.getAttribute("aria-pressed")).toBe("true");
+    expect(depth("Main idea, 1 min")?.getAttribute("aria-pressed")).toBe("true");
+    click(option("LowFastest"));
+    expect(onCard()?.textContent).toContain("On-screen text isn't checked");
+    click(depth("Step by step, 2–3 min"));
+    expect(depth("Main idea, 1 min")?.getAttribute("aria-pressed")).toBe("false");
     expect(start).not.toHaveBeenCalled();
-    expect(onCard()?.textContent).toContain("Fastest to make. Keep working.");
-    click(document.querySelector<HTMLElement>('[aria-label="Step by step, 2–3 min"]'));
+    await act(async () => option("Make a 2–3 min video")!.click());
     expect(start).toHaveBeenCalledWith("t", "steps", "low");
+    expect(useSettingsStore.getState().videoDepth).toBe("steps");
     expect(onCard()).toBeNull();
     openCard();
-    expect(onCard()?.textContent).toContain("Normal is your default");
+    expect(onCard()?.textContent).toContain("Your default");
+  });
+
+  it("starts what the card has picked from the camera too, and forgets it once the card is gone", () => {
+    show();
+    openCard();
+    click(depth("Through the code, 2–3 min"));
+    click(option("HighSharpest"));
+    click(button("Explain in a video"));
+    expect(start).toHaveBeenLastCalledWith("t", "code", "high");
+    act(() => useSettingsStore.setState({ videoDepth: undefined }));
+    closeCard();
+    click(button("Explain in a video"));
+    expect(start).toHaveBeenLastCalledWith("t", "idea", "normal");
+  });
+
+  it("is priced for the length picked", async () => {
+    useSettingsStore.setState({ videoNarrator: "openai" });
+    show();
+    openCard();
+    await act(async () => {});
+    expect(onCard()?.textContent).toContain("Marin · voice about 2¢");
+    click(depth("Step by step, 2–3 min"));
+    expect(onCard()?.textContent).toContain("Marin · voice about 4–6¢");
+  });
+
+  it("leaves the narrator out for a chat on another computer, whose voice it isn't", () => {
+    show();
+    openCard();
+    expect(depth("Video settings")).not.toBeNull();
+    closeCard();
+    patchVideoSetup("0123abcd", { parts: [{ id: "skill", ready: true, needsHomebrew: false }] });
+    show({}, { projectName: "peer-0123abcd-app" });
+    openCard();
+    expect(onCard()?.textContent).toContain("Make a 1 min video");
+    expect(depth("Video settings")).toBeNull();
   });
 
   it("can be bettered in one click when it's low, and in the menu to any that's better", () => {

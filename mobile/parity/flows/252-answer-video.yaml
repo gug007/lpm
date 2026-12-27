@@ -1,5 +1,5 @@
-# A reply's Video button asks how good the video looks and how far it goes, and the player it
-# will be follows it under the reply, then plays it with its chapters. One in Low quality can
+# A reply's Video button asks how far the video goes and how good it looks, then starts it from
+# the button that says how long it will be, and the player it will be follows it under the reply, then plays it with its chapters. One in Low quality can
 # be made sharper. Ask About This Moment starts a question in the composer, and the video then
 # says how much of it is left, and goes on from there.
 # Fork Session has its own button in the row.
@@ -43,13 +43,20 @@ tags: [demo, terminal, conversation]
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
+- assertVisible: "Same explanation at every level"
+- assertVisible: "On-screen text is checked"
 - takeScreenshot: 2-sheet
-- tapOn: "Low"
+- tapOn: "Low.*"
 - extendedWaitUntil:
-    visible: "Low is the fastest to make.*"
+    visible: "On-screen text isn’t checked"
+    timeout: 5000
+- tapOn: "Step by step.*"
+- extendedWaitUntil:
+    visible: "Make a 2–3 min video"
     timeout: 5000
 - takeScreenshot: 2-sheet-low
 - tapOn: "Main idea.*"
+- tapOn: "Make a 1 min video"
 - extendedWaitUntil:
     visible: "Making a video of this answer"
     timeout: 5000

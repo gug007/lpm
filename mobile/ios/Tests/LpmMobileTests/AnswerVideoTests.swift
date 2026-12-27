@@ -65,6 +65,12 @@ final class AnswerVideoTests: XCTestCase {
         XCTAssertNil(AnswerVideo(video())?.quality, "an older Mac can't be asked for one")
     }
 
+    func testSaysWhatEachQualityIsBestAtAndThatOnlyLowGoesUnchecked() {
+        XCTAssertEqual(VideoQuality.allCases.map(\.tag), ["Fastest", "5–15 min", "Sharpest"])
+        XCTAssertEqual(VideoQuality.allCases.map(\.check),
+                       ["On-screen text isn’t checked", "On-screen text is checked", "On-screen text is checked. Slowest."])
+    }
+
     func testAsksForAQualityInThePromptUnlessItsTheNormalOne() {
         XCTAssertEqual(VideoRequest.build(cli: "claude", prompt: "Show checkout", quality: .low),
                        "/explaincast Show checkout --quality low")

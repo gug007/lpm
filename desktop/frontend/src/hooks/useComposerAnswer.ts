@@ -24,7 +24,8 @@ export interface ComposerAnswerTool {
   onToggle: () => void;
   // Why this terminal can't ask for it; the tool then says so instead of acting.
   offReason: string | null;
-  // The next video's quality, and picking another for it alone.
+  // The next video's quality, and picking one for it alone, which also turns
+  // video on.
   quality?: { value: VideoQuality; onPick: (quality: VideoQuality) => void };
 }
 
@@ -80,7 +81,11 @@ export function useComposerAnswer({ ssh, wsl, project, ...input }: ComposerAnswe
     return o && { on: kind === k, onToggle: o.toggle, offReason: o.offReason };
   };
   const videoTool = tool("video");
-  const pickQuality = (next: VideoQuality) => useAnswerMode.getState().setQuality(terminalId, next);
+  const pickQuality = (next: VideoQuality) => {
+    const { modes, setQuality } = useAnswerMode.getState();
+    setQuality(terminalId, next);
+    if (modes[terminalId] !== "video") video.toggle();
+  };
   const tools: ComposerAnswerTools = {
     video: videoTool && { ...videoTool, quality: { value: quality, onPick: pickQuality } },
     image: tool("image"),

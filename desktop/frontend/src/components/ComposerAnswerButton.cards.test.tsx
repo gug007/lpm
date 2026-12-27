@@ -6,12 +6,13 @@ import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
 import { useAppStore } from "../store/app";
 import { useSettingsStore } from "../store/settings";
 import { useVideoSettings } from "../store/videoSettings";
+import { HERE, patchVideoSetup } from "../store/videoSetup";
 import type { VideoQuality } from "../videoQuality";
 import { ComposerAnswerButton } from "./ComposerAnswerButton";
 
 const lesson = vi.hoisted(() => ({ url: "https://www.youtube.com/watch?v=lesson", open: vi.fn() }));
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: lesson.open }));
-vi.mock("../videoLesson", () => ({ VIDEO_LESSON_URL: lesson.url, VIDEO_LESSON_LENGTH: "2:27" }));
+vi.mock("../videoLesson", () => ({ VIDEO_LESSON_URL: lesson.url, VIDEO_LESSON_LENGTH: "2:06" }));
 const gen = vi.hoisted(() => ({ keys: { gemini: true, openai: false, "google-cloud": false } }));
 vi.mock("./videoSettings/videoSpeech", () => ({
   VIDEO_SPEECH: {
@@ -68,6 +69,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.useRealTimers();
   useVideoSettings.setState({ open: false });
+  patchVideoSetup(HERE, { parts: null });
   useSettingsStore.setState({
     videoNarrator: undefined,
     videoCloudVoice: undefined,
@@ -98,13 +100,12 @@ function hover(): string {
 const card = () => document.querySelector(".tooltip-in");
 
 describe("ComposerAnswerButton video card", () => {
-  it("shows a question and the video reply it gets, with the agent's mark", () => {
+  it("says how to turn it on, and once it's on how to go back", () => {
     render();
-    const text = hover();
-    expect(text).toContain("How does checkout apply a coupon?");
-    expect(text).toContain("How a coupon gets applied at checkout");
-    expect(text).toContain("Ask as usual. The reply is a narrated video.");
-    expect(card()?.querySelector('[data-agent="claude"]')).not.toBeNull();
+    expect(hover()).toContain("Click the camera or pick a quality to turn it on");
+    render({ on: true });
+    expect(card()!.textContent).toContain("Answer as a video");
+    expect(card()!.textContent).toContain("Click the camera again for text");
   });
 
   it("ends on the voice on this Mac, free, by default", () => {
@@ -117,32 +118,22 @@ describe("ComposerAnswerButton video card", () => {
     render();
     hover();
     await act(async () => {});
-    expect(card()?.textContent).toContain("Cedar · OpenAI · ≈\u00a0$0.021/min");
+    expect(card()?.textContent).toContain("Cedar · voice about 2¢ a minute");
   });
 
   it("opens Video settings from the card", () => {
     render();
     hover();
-    const settings = [...card()!.querySelectorAll("button")].find((b) => b.textContent === "Settings")!;
-    act(() => settings.click());
+    act(() => card()!.querySelector<HTMLElement>('[aria-label="Video settings"]')!.click());
     expect(useVideoSettings.getState().open).toBe(true);
   });
 
   it("opens the lesson on YouTube from the card", () => {
     render();
     hover();
-    const link = [...card()!.querySelectorAll("button")].find((b) => b.textContent === "Watch the lesson · 2:27")!;
+    const link = [...card()!.querySelectorAll("button")].find((b) => b.textContent === "Watch the lesson · 2:06")!;
     act(() => link.click());
     expect(lesson.open).toHaveBeenCalledWith(lesson.url);
-  });
-
-  it("keeps the same card once it is on, saying how to go back", () => {
-    render({ on: true });
-    const text = hover();
-    expect(text).toContain("How does checkout apply a coupon?");
-    expect(text).toContain("Answering as a video");
-    expect(text).toContain("Click the button again for a text answer.");
-    expect(text).toContain("Heart · this Mac · free");
   });
 
   it("says why where it can't be used", () => {
@@ -153,43 +144,56 @@ describe("ComposerAnswerButton video card", () => {
 
 describe("the quality on the video card", () => {
   const option = (name: string) => [...card()!.querySelectorAll("button")].find((b) => b.textContent === name)!;
-  const box = () => card()!.querySelector<HTMLInputElement>('input[type="checkbox"]');
-  const pick = (value: VideoQuality, onPick: (quality: VideoQuality) => void = () => {}) =>
-    render({ quality: { value, onPick } });
+  const pick = (value: VideoQuality, on = true, onPick: (quality: VideoQuality) => void = () => {}) =>
+    render({ on, quality: { value, onPick } });
 
   it("picks one for the next video and stays open", () => {
     const onPick = vi.fn();
-    pick("normal", onPick);
-    expect(hover()).toContain("Good for most videos");
-    expect(card()!.textContent).toContain("Normal is your default");
-    expect(option("Normal").getAttribute("aria-pressed")).toBe("true");
-    act(() => option("Low").click());
+    pick("normal", true, onPick);
+    expect(hover()).toContain("Same explanation at every level");
+    expect(card()!.textContent).toContain("On-screen text is checked");
+    expect(card()!.textContent).toContain("Your default");
+    expect(option("NormalMost videos").getAttribute("aria-pressed")).toBe("true");
+    act(() => option("LowFastest").click());
     expect(onPick).toHaveBeenCalledWith("low");
     expect(card()).not.toBeNull();
     expect(useSettingsStore.getState().videoQuality).toBeUndefined();
   });
 
-  it("makes the one picked the default, and goes back when unticked", () => {
+  it("has none picked while the answer is still text", () => {
+    pick("normal", false);
+    hover();
+    expect(card()!.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+    expect(card()!.textContent).toContain("Your default");
+  });
+
+  it("makes the one picked the default", () => {
     useSettingsStore.setState({ videoQuality: "high" });
     pick("low");
-    expect(hover()).toContain("Make Low the default");
-    expect(box()!.checked).toBe(false);
-    act(() => box()!.click());
+    expect(hover()).toContain("On-screen text isn't checked");
+    act(() => option("Make default").click());
     expect(useSettingsStore.getState().videoQuality).toBe("low");
-    expect(box()!.checked).toBe(true);
-    act(() => box()!.click());
-    expect(useSettingsStore.getState().videoQuality).toBe("high");
-    expect(box()!.checked).toBe(false);
+    expect(option("Make default")).toBeUndefined();
+    expect(card()!.textContent).toContain("Your default");
   });
 
   it("saves nothing for the one it starts with", () => {
     useSettingsStore.setState({ videoQuality: "low" });
     pick("normal");
     hover();
-    act(() => box()!.click());
+    act(() => option("Make default").click());
     expect(useSettingsStore.getState().videoQuality).toBeUndefined();
     pick("low");
-    expect(card()!.textContent).toContain("Make Low the default");
+    expect(option("Make default")).toBeDefined();
+  });
+
+  it("leaves only Normal to a skill from before there was a choice", () => {
+    patchVideoSetup(HERE, { parts: [{ id: "skill", ready: true, needsHomebrew: false, noQuality: true }] });
+    pick("normal");
+    expect(hover()).toContain("Update the explaincast skill to pick a quality");
+    expect(option("LowFastest").disabled).toBe(true);
+    expect(option("HighSharpest").disabled).toBe(true);
+    expect(option("NormalMost videos").disabled).toBe(false);
   });
 });
 

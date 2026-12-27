@@ -7,10 +7,10 @@ interface QualityInfo {
   name: string;
   /** Under the choice in Video settings. */
   about: string;
-  /** Beside the choice on a card. */
-  hint: string;
-  /** How long until a video of an answer is in. */
-  wait: string;
+  /** Under its name on a card. */
+  tag: string;
+  /** Whether the text on screen gets checked, under the choice on a card. */
+  check: string;
   recording: string;
   picture: string;
   /** Whether names and spelling on screen are checked against the narration. */
@@ -21,8 +21,8 @@ export const VIDEO_QUALITY_INFO: Record<VideoQuality, QualityInfo> = {
   low: {
     name: "Low",
     about: "Fastest to make, for a first look",
-    hint: "Fastest to make",
-    wait: "Fastest to make. Keep working.",
+    tag: "Fastest",
+    check: "On-screen text isn't checked",
     recording: "Skips the pauses",
     picture: "More compressed",
     names: "Not checked",
@@ -30,8 +30,8 @@ export const VIDEO_QUALITY_INFO: Record<VideoQuality, QualityInfo> = {
   normal: {
     name: "Normal",
     about: "Good for most videos",
-    hint: "Good for most videos",
-    wait: "Ready in 5 to 15 minutes. Keep working.",
+    tag: "Most videos",
+    check: "On-screen text is checked",
     recording: "In real time",
     picture: "Clear",
     names: "Checked when done",
@@ -39,13 +39,16 @@ export const VIDEO_QUALITY_INFO: Record<VideoQuality, QualityInfo> = {
   high: {
     name: "High",
     about: "Takes the longest to make",
-    hint: "Takes the longest",
-    wait: "Takes longer than Normal. Keep working.",
+    tag: "Sharpest",
+    check: "On-screen text is checked. Slowest.",
     recording: "In real time",
     picture: "Sharp text in zooms",
     names: "Checked when done",
   },
 };
+
+/** How long a video of an answer takes to make at the normal quality. */
+export const ANSWER_VIDEO_WAIT = "5–15 min";
 
 export const VIDEO_QUALITIES: readonly VideoQuality[] = ["low", "normal", "high"];
 

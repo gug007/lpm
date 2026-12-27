@@ -49,7 +49,7 @@ internal fun ConversationVideosHost(
         AnswerVideoSheet(
             depth = viewModel.depth,
             quality = viewModel.quality,
-            onPick = { depth, quality ->
+            onStart = { depth, quality ->
                 viewModel.depth = depth
                 viewModel.start(item, depth, quality)
             },

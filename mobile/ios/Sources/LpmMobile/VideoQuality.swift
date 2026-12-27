@@ -15,12 +15,21 @@ enum VideoQuality: String, CaseIterable, Identifiable {
         }
     }
 
-    /// How long until a video of an answer is in.
-    var wait: String {
+    /// What it's best at, and for the normal one how long a video of an answer takes.
+    var tag: String {
         switch self {
-        case .low: return "Low is the fastest to make."
-        case .normal: return "Your Mac makes it in 5 to 15 minutes."
-        case .high: return "High takes longer than Normal."
+        case .low: return "Fastest"
+        case .normal: return "5–15 min"
+        case .high: return "Sharpest"
+        }
+    }
+
+    /// Whether the text on screen gets checked.
+    var check: String {
+        switch self {
+        case .low: return "On-screen text isn’t checked"
+        case .normal: return "On-screen text is checked"
+        case .high: return "On-screen text is checked. Slowest."
         }
     }
 

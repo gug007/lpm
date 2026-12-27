@@ -5,12 +5,10 @@ import { DEFAULT_KOKORO_VOICE, kokoroVoiceShortName } from "./kokoroVoices";
 import { MACHINE } from "./machineWords";
 import {
   modelFor,
-  pricePer,
   PROVIDER_NAME,
   voiceLabel,
   WHISPER_CENTS_PER_MINUTE,
   type SpeechModel,
-  type SpeechPriceUnit,
   type SpeechProvider,
 } from "./speech";
 import { useSettingsStore, type Settings, type VideoNarrator } from "./store/settings";
@@ -73,22 +71,32 @@ export function videoCents(model: SpeechModel, timedHere = false): number {
   return model.centsPerMinute + timingCents(timedHere);
 }
 
-// One line, the same three parts either way: the voice, where it runs, and
-// what that costs (unknown until the models are).
+/** The shortest and the longest a video comes out. */
+export type VideoMinutes = readonly [from: number, to: number];
+
+// What that much video costs with `model`: "about 2¢", "about 4–6¢", "under 1¢".
+function videoCost(model: SpeechModel, minutes: VideoMinutes): string {
+  const [low, high] = minutes.map((m) => Math.round(videoCents(model) * m));
+  if (high < 1) return "under 1¢";
+  return low < 1 || low === high ? `about ${high}¢` : `about ${low}–${high}¢`;
+}
+
+// The voice, then what goes with it: a cloud one's price for a video this long
+// or for each minute (unknown until the models are), or that it's this
+// computer's and free.
 export function videoVoiceSummary(
   { narrator, voice, model }: VideoVoice,
   models: SpeechModel[] | null,
-  unit?: SpeechPriceUnit,
-): { name: string; where: string; cost: string | null } {
+  minutes?: VideoMinutes,
+): { name: string; note: string | null } {
   if (narrator === "local") {
-    return { name: kokoroVoiceShortName(voice ?? DEFAULT_KOKORO_VOICE), where: MACHINE.thisMachine, cost: "free" };
+    return { name: kokoroVoiceShortName(voice ?? DEFAULT_KOKORO_VOICE), note: `${MACHINE.thisMachine} · free` };
   }
   const picked = models ? modelFor(models, narrator, model) : null;
   const id = voice ?? picked?.defaultVoice;
   return {
     name: id ? voiceLabel(id) : PROVIDER_NAME[narrator],
-    where: PROVIDER_NAME[narrator],
-    cost: picked ? pricePer(videoCents(picked), unit) : null,
+    note: picked && `voice ${minutes ? videoCost(picked, minutes) : `${videoCost(picked, [1, 1])} a minute`}`,
   };
 }
 

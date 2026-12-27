@@ -22,7 +22,7 @@ export interface ComposerAnswerButtonProps {
   offReason: string | null;
   // Video only: the next one's quality, picked on the hover card.
   quality?: ComposerAnswerTool["quality"];
-  // The agent the answer would come from, whose mark its hover card shows.
+  // The agent the answer would come from, whose mark the image card shows.
   agent: AICLI | null;
   variant?: ComposerToolVariant;
   // Row only: the menu holding the row, told to fold away once picked.
@@ -30,9 +30,9 @@ export interface ComposerAnswerButtonProps {
 }
 
 // Turns the next prompt into a request for a video or an image instead
-// of a text answer, and back. Its hover card shows what it does by example, on
-// or off, ending on what makes the answer and a Settings link the pointer can
-// reach; where it can't be used, it says why in one line.
+// of a text answer, and back. Its hover card, on or off, picks a video's quality
+// or shows an image by example, ending on what makes the answer and a way to its
+// settings the pointer can reach; where it can't be used, it says why in one line.
 export function ComposerAnswerButton({ kind, on, onToggle, offReason, quality, agent, variant = "button", onPick }: ComposerAnswerButtonProps) {
   const blocked = offReason !== null;
   const label = COMPOSER_TOOL_LABEL[kind];
@@ -60,7 +60,7 @@ export function ComposerAnswerButton({ kind, on, onToggle, offReason, quality, a
     : {
         content:
           kind === "video" ? (
-            <VideoAnswerPreview agent={agent} on={on} quality={quality} />
+            <VideoAnswerPreview on={on} quality={quality} />
           ) : (
             <ImageAnswerPreview agent={agent} on={on} />
           ),

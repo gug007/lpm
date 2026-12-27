@@ -7,12 +7,14 @@ package cx.lpm.mobile.core.model
 enum class VideoQuality(
     val id: String,
     val label: String,
-    /** How long until a video of an answer is in. */
-    val wait: String
+    /** What it's best at, and for the normal one how long a video of an answer takes. */
+    val tag: String,
+    /** Whether the text on screen gets checked. */
+    val check: String
 ) {
-    LOW("low", "Low", "Low is the fastest to make."),
-    NORMAL("normal", "Normal", "Your Mac makes it in 5 to 15 minutes."),
-    HIGH("high", "High", "High takes longer than Normal.");
+    LOW("low", "Low", "Fastest", "On-screen text isn’t checked"),
+    NORMAL("normal", "Normal", "5–15 min", "On-screen text is checked"),
+    HIGH("high", "High", "Sharpest", "On-screen text is checked. Slowest.");
 
     /** The ones a video of this quality could be made again in. */
     val better: List<VideoQuality> get() = entries.drop(ordinal + 1)

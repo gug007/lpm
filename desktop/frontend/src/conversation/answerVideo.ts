@@ -1,5 +1,6 @@
 import type { VideoNow } from "../videoProgress";
 import type { VideoQuality } from "../videoQuality";
+import type { VideoMinutes } from "../videoVoice";
 import type { ReplyMedia } from "./types";
 
 // A video explaining one answer, made in the background by the computer the
@@ -37,10 +38,16 @@ export interface AnswerVideo {
   lines?: AnswerVideoLine[];
 }
 
-export const ANSWER_VIDEO_DEPTHS: readonly { id: AnswerVideoDepth; name: string; length: string }[] = [
-  { id: "idea", name: "Main idea", length: "1 min" },
-  { id: "steps", name: "Step by step", length: "2–3 min" },
-  { id: "code", name: "Through the code", length: "2–3 min" },
+export const ANSWER_VIDEO_DEPTHS: readonly {
+  id: AnswerVideoDepth;
+  name: string;
+  length: string;
+  /** The same length as numbers, to price it by. */
+  minutes: VideoMinutes;
+}[] = [
+  { id: "idea", name: "Main idea", length: "1 min", minutes: [1, 1] },
+  { id: "steps", name: "Step by step", length: "2–3 min", minutes: [2, 3] },
+  { id: "code", name: "Through the code", length: "2–3 min", minutes: [2, 3] },
 ];
 
 export const DEFAULT_ANSWER_VIDEO_DEPTH: AnswerVideoDepth = "idea";

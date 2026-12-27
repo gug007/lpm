@@ -1,17 +1,16 @@
 import { Cloud, Laptop } from "lucide-react";
 import { useSpeechModels } from "../hooks/useSpeechModels";
-import { useSpeechPriceUnit } from "../hooks/useSpeechPricing";
 import { openVideoSettings } from "../store/videoSettings";
-import { useVideoVoice, videoVoiceSummary } from "../videoVoice";
+import { useVideoVoice, videoVoiceSummary, type VideoMinutes } from "../videoVoice";
 import { AnswerCardFoot } from "./AnswerCardFoot";
 import { VIDEO_SPEECH } from "./videoSettings/videoSpeech";
 
-// The foot of the Video button's hover card: who will voice the answer, what
-// that costs, and the Video settings window to change it.
-export function VideoVoiceLine() {
+// The foot of a video card: who will voice it, what that costs for a video of
+// `minutes` or else for each minute, and the Video settings window to change it.
+export function VideoVoiceLine({ minutes }: { minutes?: VideoMinutes }) {
   const voice = useVideoVoice();
   const models = useSpeechModels(VIDEO_SPEECH);
-  const { name, where, cost } = videoVoiceSummary(voice, models, useSpeechPriceUnit());
+  const { name, note } = videoVoiceSummary(voice, models, minutes);
   const cloud = voice.narrator !== "local";
   const Icon = cloud ? Cloud : Laptop;
 
@@ -25,9 +24,10 @@ export function VideoVoiceLine() {
         />
       }
       onSettings={openVideoSettings}
+      settingsLabel="Video settings"
     >
-      <span className="text-[var(--text-primary)]">{name}</span> · {where}
-      {cost && ` · ${cost}`}
+      <span className="text-[var(--text-primary)]">{name}</span>
+      {note && ` · ${note}`}
     </AnswerCardFoot>
   );
 }

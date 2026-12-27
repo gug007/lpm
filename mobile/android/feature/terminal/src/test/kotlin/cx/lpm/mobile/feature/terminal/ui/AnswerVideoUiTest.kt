@@ -3,6 +3,8 @@ package cx.lpm.mobile.feature.terminal.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.VideoPlaces
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -184,23 +187,59 @@ class AnswerVideoUiTest {
         assertEquals(listOf("ask a"), events)
     }
 
-    @Test
-    fun `the sheet starts the depth tapped, with the last one checked`() {
-        compose.setContent {
-            LpmTheme(darkTheme = true) {
+    private fun showSheet(quality: VideoQuality?, uris: UriHandler? = null) = compose.setContent {
+        LpmTheme(darkTheme = true) {
+            CompositionLocalProvider(
+                LocalUriHandler provides (uris ?: LocalUriHandler.current)
+            ) {
                 AnswerVideoSheet(
                     AnswerVideoDepth.STEPS,
-                    VideoQuality.NORMAL,
-                    { depth, quality -> events += "pick ${depth.id} ${quality?.id}" }
+                    quality,
+                    { depth, picked -> events += "start ${depth.id} ${picked?.id}" }
                 ) { events += "closed" }
             }
         }
+    }
+
+    @Test
+    fun `the sheet picks a depth and a quality, then its button starts the video`() {
+        showSheet(VideoQuality.NORMAL)
         compose.onNodeWithText("Step by step").assertIsSelected()
+        compose.onNodeWithText("Normal").assertIsSelected()
+        compose.onNodeWithText("On-screen text is checked").assertExists()
         compose.onNodeWithText("Low").performClick()
-        compose.onNodeWithText("Low is the fastest to make.", substring = true).assertExists()
+        compose.onNodeWithText("On-screen text isn’t checked").assertExists()
+        compose.onNodeWithText("Main idea").performClick()
+        compose.onNodeWithText("Main idea").assertIsSelected()
+        compose.onNodeWithText("Make a 1 min video").assertExists()
         compose.onNodeWithText("Through the code").performClick()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText("Make a 2–3 min video").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(listOf("pick code low", "closed"), events)
+        assertEquals(listOf("start code low", "closed"), events)
+    }
+
+    @Test
+    fun `the sheet has no quality to pick where the Mac can't be asked for one`() {
+        showSheet(quality = null)
+        compose.onNodeWithText("Picture quality").assertDoesNotExist()
+        compose.onNodeWithText("Make a 2–3 min video").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("start steps null", "closed"), events)
+    }
+
+    @Test
+    fun `the sheet opens the lesson and stays up`() {
+        showSheet(
+            VideoQuality.NORMAL,
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    events += uri
+                }
+            }
+        )
+        compose.onNodeWithContentDescription("Watch the lesson, 2:06").performClick()
+        assertEquals(listOf("https://www.youtube.com/watch?v=cMpDHIUvYr0"), events)
     }
 
     @Test

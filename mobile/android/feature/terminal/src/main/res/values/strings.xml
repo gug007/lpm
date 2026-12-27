@@ -219,7 +219,13 @@
     <string name="conversation_video">Explain in a Video</string>
     <string name="conversation_video_making_label">Making a Video</string>
     <string name="conversation_video_sheet_title">Explain this answer in a video</string>
-    <string name="conversation_video_sheet_note">%1$s You’ll get a notification when it’s ready.</string>
+    <string name="conversation_video_sheet_depth">Explanation</string>
+    <string name="conversation_video_sheet_quality">Picture quality</string>
+    <string name="conversation_video_sheet_same">Same explanation at every level</string>
+    <string name="conversation_video_sheet_start">Make a %1$s video</string>
+    <string name="conversation_video_sheet_note">You’ll get a notification when it’s ready.</string>
+    <string name="conversation_video_lesson">Lesson · %1$s</string>
+    <string name="conversation_video_lesson_label">Watch the lesson, %1$s</string>
     <string name="conversation_video_making">Making a video of this answer</string>
     <string name="conversation_video_failed">The video didn’t finish</string>
     <string name="conversation_video_stop">Stop</string>

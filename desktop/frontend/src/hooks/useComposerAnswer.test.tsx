@@ -7,9 +7,13 @@ import { useSettingsStore } from "../store/settings";
 import { HERE, patchVideoSetup } from "../store/videoSetup";
 import { useComposerAnswer } from "./useComposerAnswer";
 
+const setup = vi.hoisted(() => ({ ready: true, then: null as { run: () => void } | null }));
 vi.mock("../store/videoSetup", async (actual) => ({
   ...(await actual<typeof import("../store/videoSetup")>()),
-  ensureVideoReady: async () => true,
+  ensureVideoReady: async (then: { run: () => void }) => {
+    setup.then = then;
+    return setup.ready;
+  },
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const noted = vi.hoisted(() => vi.fn(async () => {}));
@@ -51,6 +55,7 @@ function render(props: Partial<Input> = {}) {
 
 beforeEach(() => {
   noted.mockClear();
+  setup.ready = true;
   useAnswerMode.setState({ modes: {}, qualities: {} });
   useSettingsStore.setState({ videoQuality: undefined });
   patchVideoSetup(HERE, { parts: null });
@@ -78,14 +83,31 @@ describe("a video's quality", () => {
     expect(answer.quality).toBe("high");
   });
 
-  it("belongs to its own terminal, and stays when video is turned on after it", async () => {
+  it("turns video on for its own terminal, in an image's place too, and goes when it's turned off", async () => {
     render();
-    act(() => answer.tools.video!.quality!.onPick("low"));
+    act(() => answer.tools.image!.onToggle());
+    await act(async () => answer.tools.video!.quality!.onPick("low"));
+    expect(answer.kind).toBe("video");
+    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout --quality low");
     render({ terminalId: "t2" });
+    expect(answer.kind).toBeNull();
     expect(answer.quality).toBe("normal");
     render();
+    await act(async () => answer.tools.video!.quality!.onPick("high"));
+    expect(answer.kind).toBe("video");
     await act(async () => answer.tools.video!.onToggle());
-    expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout --quality low");
+    expect(answer.kind).toBeNull();
+    expect(answer.quality).toBe("normal");
+  });
+
+  it("waits for the one-time setup, then goes with the video it turns on", async () => {
+    setup.ready = false;
+    render({ local: true });
+    await act(async () => answer.tools.video!.quality!.onPick("low"));
+    expect(answer.kind).toBeNull();
+    act(() => setup.then!.run());
+    expect(answer.kind).toBe("video");
+    expect(answer.quality).toBe("low");
   });
 
   it("goes unasked where explaincast has none to pick", async () => {

@@ -1,33 +1,44 @@
-import { VIDEO_QUALITY_INFO, type VideoQuality } from "../videoQuality";
-import { VideoQualityChoice } from "./VideoQualityChoice";
-import { VideoQualityDefault } from "./VideoQualityDefault";
+import { useNoVideoQuality } from "../hooks/useVideoQuality";
+import { VIDEO_QUALITIES, VIDEO_QUALITY_INFO, type VideoQuality } from "../videoQuality";
+import { VideoQualityLevel } from "./VideoQualityLevel";
+import { VideoQualityNote } from "./VideoQualityNote";
 
-// One video's quality on a hover card. Picking doesn't finish the card's job,
-// so it stays up, and the prompt being typed keeps the focus.
+// One video's quality on a hover card, saying it's the picture alone that
+// changes. The prompt being typed keeps the focus.
 export function VideoQualityPicker({
   value,
   onPick,
-  hint = false,
-  className,
+  on = true,
+  normalTag = VIDEO_QUALITY_INFO.normal.tag,
 }: {
   value: VideoQuality;
   onPick: (quality: VideoQuality) => void;
-  /** Say what the quality is like, where nothing below does. */
-  hint?: boolean;
-  className: string;
+  /** There's a video to make: without one, picking a quality asks for it. */
+  on?: boolean;
+  /** Under Normal, where there's more to say than that it suits most videos. */
+  normalTag?: string;
 }) {
+  const none = useNoVideoQuality();
   return (
-    <div data-keeps-card onMouseDown={(e) => e.preventDefault()} className={`flex flex-col gap-1.5 ${className}`}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex min-w-0 flex-col gap-[3px] leading-tight">
-          <span className="text-[12.5px] text-[var(--text-primary)]">Quality</span>
-          {hint && (
-            <span className="truncate text-[11.5px] text-[var(--text-muted)]">{VIDEO_QUALITY_INFO[value].hint}</span>
-          )}
-        </span>
-        <VideoQualityChoice value={value} onChange={onPick} />
+    <div onMouseDown={(e) => e.preventDefault()} className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 whitespace-nowrap text-[11px] leading-4">
+        <span className="font-medium text-[var(--text-secondary)]">Picture quality</span>
+        <span className="text-[var(--text-muted)]">Same explanation at every level</span>
       </div>
-      <VideoQualityDefault quality={value} />
+      <div role="group" aria-label="Picture quality" className="grid grid-cols-3 gap-[3px] rounded-[9px] bg-[var(--bg-primary)] p-[3px]">
+        {VIDEO_QUALITIES.map((quality) => (
+          <VideoQualityLevel
+            key={quality}
+            quality={quality}
+            tag={quality === "normal" ? normalTag : VIDEO_QUALITY_INFO[quality].tag}
+            picked={quality === value}
+            waiting={!on}
+            disabled={none && quality !== "normal"}
+            onPick={() => onPick(quality)}
+          />
+        ))}
+      </div>
+      <VideoQualityNote quality={value} />
     </div>
   );
 }

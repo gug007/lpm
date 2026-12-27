@@ -285,6 +285,8 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `clock` / `exclamationmark.circle` / `arrow.clockwise` / `pencil` / `xmark` (sending prompt) | `schedule` / `error` / `refresh` / `edit` / `close` | 14 dp | a prompt on its way: "Sent · Claude reads it at its next step"; one that didn't reach the agent, its Retry, Edit and Dismiss | |
 | `terminal` / `text.alignleft` / `link` / `doc.text` (step) | `terminal` / `format_align_left` / `link` / `description` | 22 dp | a step's long-press Copy Command, Copy Output, Copy Path, Open File, Copy Link | |
 | `arrow.up.right` (step) | `arrow_outward` | 12 dp | a step's Open pill, after its chevron, opening the page it made (an artifact) | |
+| `arrow.up.right` (lesson) | `arrow_outward` | 12 dp | the answer video sheet's "Lesson · 2:06", opening it on YouTube | "Watch the lesson, 2:06" |
+| `checkmark.circle` / `exclamationmark.circle` (video quality) | `check_circle` / `error` | 16 dp | whether a video's on-screen text gets checked at the quality picked, in green or orange | |
 | `photo` (prompt image) | `image` | 22 dp | a prompt's image that couldn't load | |
 | `chevron.up` / `chevron.down` (find) | `keyboard_arrow_up` / `keyboard_arrow_down` | 24 dp | a step's output sheet: Previous Match, Next Match | "Previous Match", "Next Match" |
 | `doc.on.doc` / `speaker.wave.2` / `arrowshape.turn.up.left` / `slider.horizontal.3` (reply More) | `content_copy` / `volume_up` / `reply` / `tune` | 22 dp | a reply's More: Copy, Read Aloud and Quote in Reply when the footer leaves them out of the row, Customize Footer… | |

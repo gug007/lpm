@@ -38,29 +38,35 @@ describe("video voices", () => {
   it("sums a voice up as its name, where it runs and what a minute costs with timing", () => {
     expect(videoVoiceSummary({ narrator: "openai", voice: "marin", model: undefined }, MODELS)).toEqual({
       name: "Marin",
-      where: "OpenAI",
-      cost: "≈\u00a0$0.021/min",
+      note: "voice about 2¢ a minute",
     });
-    expect(videoVoiceSummary({ narrator: "openai", voice: "cedar", model: "gpt-realtime-2.1" }, MODELS).cost).toBe(
-      "≈\u00a0$0.086/min",
+    expect(videoVoiceSummary({ narrator: "openai", voice: "cedar", model: "gpt-realtime-2.1" }, MODELS).note).toBe(
+      "voice about 9¢ a minute",
     );
     expect(videoVoiceSummary({ narrator: "google", voice: undefined, model: undefined }, MODELS)).toEqual({
       name: "Kore",
-      where: "Google",
-      cost: "≈\u00a0$0.033/min",
+      note: "voice about 3¢ a minute",
     });
     expect(
       videoVoiceSummary({ narrator: "google", voice: "en-US-Neural2-F", model: "google-neural2" }, MODELS).name,
     ).toBe("Neural2 F");
     expect(videoVoiceSummary({ narrator: "local", voice: "af_heart", model: undefined }, null)).toEqual({
       name: "Heart",
-      where: "this Mac",
-      cost: "free",
+      note: "this Mac · free",
     });
   });
 
   it("waits for the models before pricing a cloud voice", () => {
-    expect(videoVoiceSummary({ narrator: "openai", voice: "marin", model: undefined }, null).cost).toBeNull();
+    expect(videoVoiceSummary({ narrator: "openai", voice: "marin", model: undefined }, null).note).toBeNull();
+  });
+
+  it("prices a cloud voice for the length of the video", () => {
+    const marin = { narrator: "openai", voice: "marin", model: undefined } as const;
+    expect(videoVoiceSummary(marin, MODELS, [1, 1]).note).toBe("voice about 2¢");
+    expect(videoVoiceSummary(marin, MODELS, [2, 3]).note).toBe("voice about 4–6¢");
+    const cheap = [model({ centsPerMinute: 0, isDefault: true })];
+    expect(videoVoiceSummary(marin, cheap, [0.5, 0.5]).note).toBe("voice under 1¢");
+    expect(videoVoiceSummary(marin, cheap, [0.5, 1]).note).toBe("voice about 1¢");
   });
 
   it("names a cloud voice the way explaincast reads it", () => {
