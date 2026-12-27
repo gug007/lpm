@@ -18,8 +18,11 @@
 //                     [--exclude-uncommitted=BOOL] [--reinstall-deps=BOOL]
 //                     [--pull-latest=BOOL] [--run-action=X | --run-command=X]
 //                     [--prompt=TEXT] [--issue=N]   (--issue: worktrees only)
-//   remove_project <project>
+//                     [--model=X] [--effort=X]   (launch_pick.rs)
+//   remove_project <project> [--force=BOOL]
+//               (--force: also a copy with work found nowhere else, copy_unsaved.rs)
 //   run_task <project> [--action=X | --command=X] [--prompt=TEXT] [--report-tab]
+//               [--model=X] [--effort=X]   (launch_pick.rs)
 //               (--report-tab: wait for the tab it opens and reply with its id)
 //   close_tab --request-hex=JSON   (tab_close.rs)
 //   when_done --request-hex=JSON   (tab_when_done.rs)
@@ -616,7 +619,7 @@ fn cmd_duplicate_project(
         Some(crate::untrusted::one_line(&text.prompt))
     });
 
-    let run_task = if run_action.is_some() {
+    let mut run_task = if run_action.is_some() {
         Some(serde_json::json!({
             "kind": "action", "actionName": run_action, "prompt": prompt, "agentOnly": agent_only,
         }))
@@ -627,8 +630,14 @@ fn cmd_duplicate_project(
     } else {
         None
     };
+    if let Some(task) = run_task.as_mut() {
+        crate::launch_pick::put(task, &options);
+        if let Some(error) = crate::launch_pick::refusal(app, &name, task) {
+            return writeln!(w, "{}", serde_json::json!({ "ok": false, "error": error }));
+        }
+    }
     // Showing the first copy mounts it, so its task starts without a click.
-    let mut tasks = crate::copy_tasks::CopyTasks::new(app, run_task, true);
+    let mut tasks = crate::copy_tasks::CopyTasks::new(app, run_task.clone(), true);
 
     let mut created: Vec<String> = Vec::new();
     let mut behind: Vec<(String, String)> = Vec::new();
@@ -715,6 +724,9 @@ fn cmd_duplicate_project(
     if let Some(from) = options.get("from") {
         reply["from"] = serde_json::json!(from);
     }
+    if let Some(task) = &run_task {
+        crate::launch_pick::note(&mut reply, task);
+    }
     if !warnings.is_empty() {
         reply["warning"] = serde_json::json!(warnings.join("\n"));
     }
@@ -742,9 +754,14 @@ fn issue_option(
 }
 
 fn cmd_remove_project(args: &[String], app: &AppHandle) -> String {
-    let (positional, _) = parse_options(args);
+    let (positional, options) = parse_options(args);
     if positional.is_empty() {
-        return "ERROR: usage: remove_project <project>".into();
+        return "ERROR: usage: remove_project <project> [--force=BOOL]".into();
+    }
+    if !bool_opt(&options, "force", false) {
+        if let Some(why) = crate::copy_unsaved::refusal(&positional[0]) {
+            return format!("ERROR: {why}");
+        }
     }
     match crate::projects_crud::remove_project_noted(app.clone(), positional[0].clone()) {
         Ok(Some(note)) => format!("OK {}", note.split_whitespace().collect::<Vec<_>>().join(" ")),
@@ -782,7 +799,7 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
         Ok(None) => None,
         Err(e) => return format!("ERROR: {e}"),
     };
-    let task = match (action, command) {
+    let mut task = match (action, command) {
         (Some(_), Some(_)) => {
             return "ERROR: run_task takes exactly one of --action / --command".into()
         }
@@ -792,6 +809,10 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
         }
         (None, Some(c)) => serde_json::json!({ "kind": "command", "command": c, "prompt": prompt }),
     };
+    crate::launch_pick::put(&mut task, &options);
+    if let Some(error) = crate::launch_pick::refusal(app, &positional[0], &task) {
+        return format!("ERROR: {error}");
+    }
     let run = serde_json::json!({ "project": positional[0], "task": task });
     if options.contains_key("report-tab") {
         return run_reporting_tab(app, run);
@@ -803,6 +824,7 @@ fn cmd_run_task(args: &[String], app: &AppHandle) -> String {
 /// Queues a task and says which tab it opened. None for a task with no tab of
 /// its own, and for one whose tab is still to come.
 fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
+    let task = run["task"].clone();
     let Some(opened) = crate::tab_requests::ask(app, "remote-run-task", run) else {
         return "ERROR: lpm's window didn't answer; the task may still start, so look for its tab before running it again".into();
     };
@@ -813,7 +835,9 @@ fn run_reporting_tab(app: &AppHandle, run: serde_json::Value) -> String {
     if let Some(id) = opened["tab"].as_str().filter(|_| !reused) {
         crate::tab_close::opened(id, opened["startsTurn"] == true);
     }
-    opened_reply(&opened, reused).to_string()
+    let mut reply = opened_reply(&opened, reused);
+    crate::launch_pick::note(&mut reply, &task);
+    reply.to_string()
 }
 
 fn opened_reply(opened: &serde_json::Value, reused: bool) -> serde_json::Value {

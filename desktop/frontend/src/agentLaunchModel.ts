@@ -6,27 +6,29 @@ import {
   type SwitchableCLI,
 } from "./agentModelSwitch";
 import { findAICLI } from "./slashCommands";
+import { shellQuote } from "./terminal-io";
 import { aiEfforts, type AICLI, type AIEffortOption } from "./types";
 
 export const FLAG_VALUE = String.raw`(?:=|\s+)(?:"[^"]*"|'[^']*'|\S+)`;
 
 // `claude --effort` refuses Ultracode, which is a setting of its own.
 export const CLAUDE_ULTRACODE_FLAG = `--settings '{"ultracode":true}'`;
-const claudeLevel = (v: string) => (v === ULTRACODE.value ? CLAUDE_ULTRACODE_FLAG : `--effort ${v}`);
+const claudeLevel = (v: string) => (v === ULTRACODE.value ? CLAUDE_ULTRACODE_FLAG : `--effort ${shellQuote(v)}`);
 
 // Each CLI's own spelling of the model and level flags: how to find one
 // already on the command (it is replaced, not left to fight the new one) and
-// how to write it.
+// how to write it. A value is quoted when the shell would read it otherwise, as
+// zsh does the brackets of `opus[1m]`.
 const FLAGS: Record<SwitchableCLI, Record<keyof ModelPick, { existing: RegExp; write: (v: string) => string }>> = {
   claude: {
-    model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${v}` },
+    model: { existing: new RegExp(String.raw`\s--model${FLAG_VALUE}`, "g"), write: (v) => `--model ${shellQuote(v)}` },
     effort: { existing: new RegExp(String.raw`\s--effort${FLAG_VALUE}`, "g"), write: claudeLevel },
   },
   codex: {
-    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${v}` },
+    model: { existing: new RegExp(String.raw`\s(?:-m|--model)${FLAG_VALUE}`, "g"), write: (v) => `-m ${shellQuote(v)}` },
     effort: {
       existing: /\s(?:-c|--config)\s+(?:"model_reasoning_effort=[^"]*"|'model_reasoning_effort=[^']*'|model_reasoning_effort=\S*)/g,
-      write: (v) => `-c model_reasoning_effort=${v}`,
+      write: (v) => `-c model_reasoning_effort=${shellQuote(v)}`,
     },
   },
 };

@@ -724,7 +724,15 @@
         },
         {
           "flags": "--prompt <PROMPT>",
-          "about": "Prompt to send to the queued action/command"
+          "about": "Prompt to send to the queued action/command, in place of a task it has of its own"
+        },
+        {
+          "flags": "--model <MODEL>",
+          "about": "Model to start Claude Code or Codex on, such as opus or gpt-6-astra, in place of the one the action or command names. Only for the tab it opens"
+        },
+        {
+          "flags": "--effort <LEVEL>",
+          "about": "Effort to start Claude Code or Codex at: low, medium, high, xhigh, or a higher one the model takes. Only for the tab it opens"
         },
         {
           "flags": "--exclude-uncommitted",
@@ -776,11 +784,23 @@
         },
         {
           "flags": "--prompt <PROMPT>",
-          "about": "Prompt to send to the queued action/command"
+          "about": "Prompt to send to the queued action/command, in place of a task it has of its own"
+        },
+        {
+          "flags": "--model <MODEL>",
+          "about": "Model to start Claude Code or Codex on, such as opus or gpt-6-astra, in place of the one the action or command names. Only for the tab it opens"
+        },
+        {
+          "flags": "--effort <LEVEL>",
+          "about": "Effort to start Claude Code or Codex at: low, medium, high, xhigh, or a higher one the model takes. Only for the tab it opens"
         },
         {
           "flags": "--issue <NUMBER>",
           "about": "Start from this open GitHub or GitLab issue: the branch is named from it, its pull request closes it, and --run or --command gets it as the prompt unless --prompt is given"
+        },
+        {
+          "flags": "--from <BRANCH>",
+          "about": "Start from this branch, such as main or origin/main, instead of the commit the project is on"
         },
         {
           "flags": "--reinstall-deps",
@@ -804,13 +824,13 @@
     },
     {
       "name": "remove",
-      "about": "Remove a project (via the running app). Originals and SSH projects require --force",
+      "about": "Remove a project (via the running app). Originals, SSH projects and copies with unsaved work require --force",
       "usage": "lpm remove [OPTIONS] <NAME>",
       "subcommands": [],
       "options": [
         {
           "flags": "--force",
-          "about": "Allow removing an original project (its source folder is kept)"
+          "about": "Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, stashes or commits found nowhere else (they are deleted for good)"
         }
       ]
     },
@@ -875,6 +895,14 @@
         {
           "flags": "--prompt <PROMPT>",
           "about": "Prompt to send to the action/command; `/name args` sends that saved command's prompt with the arguments filled in"
+        },
+        {
+          "flags": "--model <MODEL>",
+          "about": "Model to start Claude Code or Codex on, such as opus or gpt-6-astra, in place of the one the action or command names. Only for the tab it opens"
+        },
+        {
+          "flags": "--effort <LEVEL>",
+          "about": "Effort to start Claude Code or Codex at: low, medium, high, xhigh, or a higher one the model takes. Only for the tab it opens"
         },
         {
           "flags": "-p, --project <PROJECT>",

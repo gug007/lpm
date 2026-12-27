@@ -64,8 +64,8 @@ export default function Parallel() {
           <Comment># Block until a copy&apos;s agent settles (names come from the output above)</Comment>
           {"\n"}lpm wait myapp-k7q2xm --agent
           {"\n\n"}
-          <Comment># Keep the winner, remove the rest</Comment>
-          {"\n"}lpm remove myapp-3fz8ta
+          <Comment># Keep the winner, remove the rest (--force discards their unsaved work)</Comment>
+          {"\n"}lpm remove myapp-3fz8ta --force
         </CodeBlock>
 
         <ol className="mt-10 space-y-8">

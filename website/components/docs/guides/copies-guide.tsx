@@ -153,6 +153,16 @@ export function CopiesGuide() {
             From a terminal or an agent,{" "}
             <code className={CODE}>lpm duplicate</code>{" "}and{" "}
             <code className={CODE}>lpm worktree</code>{" "}make 1 to 50 at once.
+            Add{" "}
+            <code className={CODE}>--run claude --model opus --effort high</code>{" "}
+            to start an agent in each on that model and effort.
+          </>,
+          <>
+            <code className={CODE}>lpm remove</code>{" "}won&apos;t delete a copy
+            with uncommitted files, stashes or commits found nowhere else. Save
+            that work first, or add{" "}
+            <code className={CODE}>--force</code>{" "}to delete it for good. The
+            app lists the same work before you confirm.
           </>,
           "SSH projects can't be duplicated.",
         ]}

@@ -1,11 +1,12 @@
-//! `lpm run [action] [--command CMD] [--prompt TEXT] [-p project]` — queue an
-//! action or command in a new terminal in the running app and print the tab it
-//! opens, for `lpm close`. Fire-and-forget: the CLI can't await terminal output;
-//! observe it with `lpm logs` / `lpm status`.
+//! `lpm run [action] [--command CMD] [--prompt TEXT] [--model X] [--effort X]
+//! [-p project]` — queue an action or command in a new terminal in the running app
+//! and print the tab it opens, for `lpm close`. Fire-and-forget: the CLI can't
+//! await terminal output; observe it with `lpm logs` / `lpm status`.
 
 use crate::config::{self, Ctx, ResolvedAction, ResolvedProject};
 use crate::control;
 use crate::error::{resolve_or_infer, RunError};
+use crate::launch_pick::LaunchPick;
 use crate::statussock::{checked_arg, text_opt};
 use serde_json::json;
 
@@ -135,6 +136,7 @@ pub fn run(
     action: Option<&str>,
     command: Option<&str>,
     prompt: Option<&str>,
+    pick: &LaunchPick,
     project: Option<&str>,
     as_json: bool,
 ) -> Result<(), RunError> {
@@ -179,10 +181,11 @@ pub fn run(
     if let Some(pr) = prompt.filter(|p| !p.trim().is_empty()) {
         line.push_str(&text_opt("prompt", pr));
     }
+    line.push_str(&pick.options());
 
     line.push_str(" --report-tab=1");
     let reply = control::send_within(ctx, &line, control::SSH_REPLY)?;
-    let (tab, warning) = (tab_of(&reply), warning_of(&reply));
+    let (tab, warning) = (tab_of(&reply), warning_of(&reply, pick));
 
     if as_json {
         crate::util::print_json(&json!({
@@ -191,6 +194,8 @@ pub fn run(
             "action": action_name,
             "command": command_str,
             "prompt": prompt,
+            "model": pick.model,
+            "effort": pick.effort,
             "tab": tab.as_ref().map(|t| &t.id),
             "reused": tab.as_ref().is_some_and(|t| t.reused),
             "warning": warning,
@@ -236,9 +241,11 @@ fn tab_of(reply: &str) -> Option<Tab> {
 }
 
 /// What the app says went otherwise than asked, though the task started.
-fn warning_of(reply: &str) -> Option<String> {
-    let reply: serde_json::Value = serde_json::from_str(reply).ok()?;
-    Some(reply.get("warning")?.as_str()?.to_string())
+fn warning_of(reply: &str, pick: &LaunchPick) -> Option<String> {
+    let reply: serde_json::Value = serde_json::from_str(reply).unwrap_or_default();
+    let said = [reply["warning"].as_str(), pick.missed(&reply)];
+    let said: Vec<&str> = said.into_iter().flatten().collect();
+    (!said.is_empty()).then(|| said.join("\n"))
 }
 
 #[cfg(test)]
@@ -264,9 +271,17 @@ mod tests {
     fn reads_what_went_otherwise_than_asked() {
         let said = "The prompt wasn't used: \"Sum up\" can't take one.";
         let reply = json!({ "ok": true, "tab": null, "reused": false, "warning": said });
-        assert_eq!(warning_of(&reply.to_string()).as_deref(), Some(said));
-        assert_eq!(warning_of(r#"{"ok":true,"tab":"api-1"}"#), None);
-        assert_eq!(warning_of("OK"), None);
+        let none = LaunchPick::default();
+        assert_eq!(warning_of(&reply.to_string(), &none).as_deref(), Some(said));
+        assert_eq!(warning_of(r#"{"ok":true,"tab":"api-1"}"#, &none), None);
+        assert_eq!(warning_of("OK", &none), None);
+        let opus = LaunchPick {
+            model: Some("opus".into()),
+            effort: None,
+        };
+        assert!(warning_of("OK", &opus).unwrap().contains("too old"));
+        let missed = warning_of(&reply.to_string(), &opus).unwrap();
+        assert!(missed.starts_with(said) && missed.contains("too old"));
     }
 
     fn target(id: &str, label: &str) -> RunTarget {

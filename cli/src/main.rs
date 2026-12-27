@@ -48,6 +48,7 @@ mod job_move;
 mod job_open;
 mod job_runtime;
 mod job_fields;
+mod launch_pick;
 mod list;
 mod logs;
 mod lpm_commands;
@@ -645,6 +646,8 @@ or type one yourself."
         /// of its own.
         #[arg(long)]
         prompt: Option<String>,
+        #[command(flatten)]
+        pick: launch_pick::LaunchPick,
         /// Strip uncommitted changes from each copy (overrides the app setting).
         #[arg(long)]
         exclude_uncommitted: bool,
@@ -690,6 +693,8 @@ or type one yourself."
         /// of its own.
         #[arg(long)]
         prompt: Option<String>,
+        #[command(flatten)]
+        pick: launch_pick::LaunchPick,
         #[arg(
             long,
             value_name = "NUMBER",
@@ -727,11 +732,11 @@ or type one yourself."
         #[arg(long)]
         json: bool,
     },
-    /// Remove a project (via the running app). Originals and SSH projects require --force.
+    /// Remove a project (via the running app). Originals, SSH projects and copies with unsaved work require --force.
     Remove {
         /// Project stem, `name:` field, or unambiguous prefix (required).
         name: String,
-        /// Allow removing an original project (its source folder is kept).
+        /// Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, stashes or commits found nowhere else (they are deleted for good).
         #[arg(long)]
         force: bool,
         /// Emit a single machine-readable JSON object.
@@ -818,6 +823,8 @@ or type one yourself."
         /// command's prompt with the arguments filled in.
         #[arg(long)]
         prompt: Option<String>,
+        #[command(flatten)]
+        pick: launch_pick::LaunchPick,
         /// Project to run in; omit to infer from the environment / cwd.
         #[arg(long, short = 'p')]
         project: Option<String>,
@@ -1083,6 +1090,7 @@ fn main() -> ExitCode {
             run,
             command,
             prompt,
+            pick,
             exclude_uncommitted,
             include_uncommitted,
             reinstall_deps,
@@ -1099,6 +1107,7 @@ fn main() -> ExitCode {
             run.as_deref(),
             command.as_deref(),
             prompt.as_deref(),
+            &pick,
             None,
             None,
             exclude_uncommitted_override(exclude_uncommitted, include_uncommitted),
@@ -1115,6 +1124,7 @@ fn main() -> ExitCode {
             run,
             command,
             prompt,
+            pick,
             issue,
             from,
             reinstall_deps,
@@ -1130,6 +1140,7 @@ fn main() -> ExitCode {
             run.as_deref(),
             command.as_deref(),
             prompt.as_deref(),
+            &pick,
             issue,
             from.as_deref(),
             None,
@@ -1201,6 +1212,7 @@ fn main() -> ExitCode {
             action,
             command,
             prompt,
+            pick,
             project,
             json,
         } => run::run(
@@ -1208,6 +1220,7 @@ fn main() -> ExitCode {
             action.as_deref(),
             command.as_deref(),
             prompt.as_deref(),
+            &pick,
             project.as_deref(),
             json,
         ),

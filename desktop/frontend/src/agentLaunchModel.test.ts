@@ -32,6 +32,12 @@ describe("pinLaunchCommand", () => {
     ).toBe("codex -m gpt-6-astra -c model_reasoning_effort=ultra --yolo");
   });
 
+  it("quotes a model the shell would read as a pattern, and replaces it whole", () => {
+    const pinned = pinLaunchCommand("claude --verbose", { model: "opus[1m]", effort: "" });
+    expect(pinned).toBe("claude --model 'opus[1m]' --verbose");
+    expect(pinLaunchCommand(pinned, { model: "sonnet", effort: "" })).toBe("claude --model sonnet --verbose");
+  });
+
   it("finds a path-qualified CLI after other commands", () => {
     expect(
       pinLaunchCommand("cd web && /usr/local/bin/claude", { model: "opus", effort: "" }),

@@ -7,6 +7,7 @@
 use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_or_infer, RunError};
+use crate::launch_pick::LaunchPick;
 use crate::statussock::{self, checked_arg, quote_arg, text_opt};
 use serde_json::{json, Value};
 
@@ -30,6 +31,7 @@ pub fn run(
     run_action: Option<&str>,
     run_command: Option<&str>,
     prompt: Option<&str>,
+    pick: &LaunchPick,
     issue: Option<u64>,
     from: Option<&str>,
     exclude_uncommitted: Option<bool>,
@@ -40,6 +42,11 @@ pub fn run(
     if prompt.is_some() && run_action.is_none() && run_command.is_none() {
         return Err(RunError::NotFound(
             "--prompt needs --run <action> or --command <cmd>".into(),
+        ));
+    }
+    if !pick.is_empty() && run_action.is_none() && run_command.is_none() {
+        return Err(RunError::NotFound(
+            "--model and --effort need --run <action> or --command <cmd>".into(),
         ));
     }
     if run_command.is_some_and(|c| c.trim().is_empty()) {
@@ -111,6 +118,7 @@ pub fn run(
     if let Some(p) = prompt {
         line.push_str(&text_opt("prompt", p));
     }
+    line.push_str(&pick.options());
     if let Some(number) = issue {
         line.push_str(&format!(" --issue={number}"));
     }
@@ -161,7 +169,7 @@ pub fn run(
         .unwrap_or_default();
     let warning = parsed.get("warning").and_then(Value::as_str);
     let missed = from.filter(|_| parsed.get("from").is_none()).map(missed_from);
-    let warning = [warning, missed.as_deref()]
+    let warning = [warning, missed.as_deref(), pick.missed(&parsed)]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
@@ -190,7 +198,7 @@ pub fn run(
             "mode": if worktree { "worktree" } else { "copy" },
             "issue": issue,
             "from": from,
-            "task": task_echo(resolved_action.as_deref(), run_command, prompt),
+            "task": task_echo(resolved_action.as_deref(), run_command, prompt, pick),
             "warning": warning,
         }));
     } else {
@@ -252,14 +260,23 @@ fn list_flag(name: &str, values: &[String]) -> Result<Option<String>, serde_json
     Ok(Some(format!(" --{name}={}", quote_arg(&encoded))))
 }
 
-fn task_echo(action: Option<&str>, command: Option<&str>, prompt: Option<&str>) -> Value {
-    if let Some(a) = action {
-        json!({ "kind": "action", "action": a, "prompt": prompt })
+fn task_echo(
+    action: Option<&str>,
+    command: Option<&str>,
+    prompt: Option<&str>,
+    pick: &LaunchPick,
+) -> Value {
+    let mut task = if let Some(a) = action {
+        json!({ "kind": "action", "action": a })
     } else if let Some(c) = command {
-        json!({ "kind": "command", "command": c, "prompt": prompt })
+        json!({ "kind": "command", "command": c })
     } else {
-        Value::Null
-    }
+        return Value::Null;
+    };
+    task["prompt"] = json!(prompt);
+    task["model"] = json!(pick.model);
+    task["effort"] = json!(pick.effort);
+    task
 }
 
 /// Pair each copy name with its resolved root directory (or `None` when the copy
@@ -284,6 +301,19 @@ mod tests {
     #[test]
     fn an_app_too_old_for_from_is_named_with_the_branch_it_missed() {
         assert!(missed_from("origin/main").contains("not origin/main"));
+    }
+
+    #[test]
+    fn the_task_is_echoed_with_what_its_agent_starts_on() {
+        let pick = LaunchPick {
+            model: Some("opus".into()),
+            effort: None,
+        };
+        assert_eq!(
+            task_echo(Some("claude"), None, Some("Go"), &pick),
+            json!({ "kind": "action", "action": "claude", "prompt": "Go", "model": "opus", "effort": null })
+        );
+        assert!(task_echo(None, None, None, &pick).is_null());
     }
 
     #[test]
