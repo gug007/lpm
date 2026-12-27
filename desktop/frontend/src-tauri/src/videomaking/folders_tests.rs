@@ -44,6 +44,24 @@ impl Videos {
 }
 
 #[test]
+fn a_run_at_work_anywhere_is_told_from_one_that_ended() {
+    let mut videos = Videos::new();
+    let runs = |videos: &Videos, minutes: i64| {
+        is_any_running(videos.root.path(), videos.at + minutes * MIN)
+    };
+    assert!(!runs(&videos, 0));
+    videos.says("export", json!({ "state": "done" }));
+    assert!(!runs(&videos, 0));
+    videos.says("import", json!({ "project": "", "tab": "" }));
+    assert!(runs(&videos, 0));
+    assert!(runs(&videos, 10), "a step that keeps it from writing");
+    assert!(
+        !runs(&videos, 60),
+        "killed, and its pid is another program's"
+    );
+}
+
+#[test]
 fn a_run_is_shown_with_its_project_and_tab_until_the_video_is_ready() {
     let mut videos = Videos::new();
     videos.says("export", json!({}));
@@ -152,7 +170,7 @@ fn its_own_chat_has_it_from_the_newest_run_to_the_finished_file() {
     assert!(made[0].still.as_ref().unwrap().ends_with("01.jpg"));
     assert_eq!(made[0].media, None);
 
-    let mp4 = videos.root.path().join("a/a.mp4");
+    let mp4 = videos.root.path().join("a").join("a.mp4");
     std::fs::write(&mp4, b"mp4").unwrap();
     videos.says("a", json!({ "state": "done", "percent": 100 }));
     videos.after(1, Agent::Busy);

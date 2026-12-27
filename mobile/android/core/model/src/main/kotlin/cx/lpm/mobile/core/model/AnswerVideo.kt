@@ -1,7 +1,6 @@
 package cx.lpm.mobile.core.model
 
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 
 /** How far into an answer its video goes, as the desktop's card lists them. */
@@ -27,8 +26,11 @@ data class AnswerVideo(
     val stage: Stage,
     /** Which of [STEPS] it's on. */
     override val step: Int = 0,
+    /** In epoch ms. */
+    val startedAt: Long = 0,
     override val now: Now? = null,
     val title: String? = null,
+    override val still: String? = null,
     override val error: String? = null,
     val media: ConversationMedia? = null,
     val chapters: List<Mark> = emptyList(),
@@ -49,28 +51,6 @@ data class AnswerVideo(
     data class Mark(val at: Double, val text: String)
 
     val name: String get() = title ?: "A video of this answer"
-
-    /**
-     * What's under the bars: "Recording the voice · 40%", then "62% · about 2 min left",
-     * as the step's name would push the time left out of the strip.
-     */
-    fun progressLabel(at: Long): String {
-        val left = now?.endsAt?.let { leftLabel((it - at) / 1000.0) }
-        return listOfNotNull(doingLabel.takeIf { left == null }, percentLabel, left)
-            .joinToString(" · ")
-    }
-
-    /**
-     * "1:08 · 3 chapters", or "1:08 · Low quality" when it isn't the normal one: a phone's
-     * strip has no room for both.
-     */
-    val lengthLabel: String
-        get() {
-            val length = clock(media?.duration ?: 0.0)
-            val said = quality?.takeIf { it != VideoQuality.NORMAL }?.let { "${it.label} quality" }
-                ?: "${chapters.size} chapters".takeIf { chapters.size > 1 }
-            return listOfNotNull(length, said).joinToString(" · ")
-        }
 
     val longestLine: String get() = lines.maxByOrNull { it.text.length }?.text.orEmpty()
 
@@ -102,8 +82,10 @@ data class AnswerVideo(
                 depth = AnswerVideoDepth.of(o.string("depth")),
                 stage = stage,
                 step = (o.int("step") ?: 0).coerceIn(STEPS.indices),
+                startedAt = o.number("startedAt")?.toLong() ?: System.currentTimeMillis(),
                 now = o.obj("now")?.let(::now),
                 title = o.string("title"),
+                still = o.string("still"),
                 error = o.string("error"),
                 media = media?.let(ConversationMedia::parse),
                 chapters = media.marks("chapters", "title"),
@@ -125,12 +107,6 @@ data class AnswerVideo(
 
         internal fun now(o: JsonObject): Now? = o.string("label")?.ifEmpty { null }?.let {
             Now(it, o.number("percent"), o.number("endsAt")?.toLong())
-        }
-
-        private fun leftLabel(seconds: Double): String = when {
-            seconds <= 0 -> "almost done"
-            seconds < 60 -> "under a minute left"
-            else -> "about ${(seconds / 60).roundToInt()} min left"
         }
 
         fun clock(seconds: Double): String = MacKeepAwake.clock(maxOf(seconds, 0.0), ::floor)

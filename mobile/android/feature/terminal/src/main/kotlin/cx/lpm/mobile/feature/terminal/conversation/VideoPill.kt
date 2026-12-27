@@ -10,41 +10,41 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.ui.agentPausedTint
 
-/** The button at the end of an answer video's strip. */
+/** A button in the line under a video. */
 @Composable
-internal fun AnswerVideoPill(text: String, filled: Boolean = false, onClick: () -> Unit) {
+internal fun VideoPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    hint: String? = null
+) {
     val haptics = LocalHapticFeedback.current
-    val colors = LpmTheme.colors
     Box(
-        Modifier
+        modifier
+            .alpha(if (enabled) 1f else 0.6f)
             .clip(CircleShape)
-            .background(if (filled) agentPausedTint else colors.label.copy(alpha = 0.1f))
-            .clickable(role = Role.Button) {
+            .background(LpmTheme.colors.label.copy(alpha = 0.1f))
+            .clickable(enabled = enabled, onClickLabel = hint, role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()
             }
-            .heightIn(min = 36.dp)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = 32.dp)
+            .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-            color = when {
-                !filled -> colors.label
-                colors.isDark -> Color(0xFF1D1730)
-                else -> Color.White
-            },
+            style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
             maxLines = 1
         )
     }

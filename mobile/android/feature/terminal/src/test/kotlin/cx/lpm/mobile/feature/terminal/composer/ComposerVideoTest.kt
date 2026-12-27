@@ -48,7 +48,7 @@ class ComposerVideoTest {
     }
 
     private fun TestScope.setup(
-        platform: String? = "macos",
+        platform: String = "macos",
         screenOpen: Boolean = true,
         cli: String = "claude",
         commands: String = """{"name":"review"},{"name":"explaincast","source":"user"}""",
@@ -74,7 +74,7 @@ class ComposerVideoTest {
         )
         val mac = t.savedMac()
         val socket = t.connectReady(mac, features = listOf("lpmCommands"))
-        if (platform != null) t.session.learnIdentity(mac.localId, mac.serverId, mac.name, platform)
+        t.session.learnIdentity(mac.localId, mac.serverId, mac.name, platform)
         if (screenOpen) {
             t.store<TerminalsStore>().openTerminalScreen(
                 "t1",
@@ -234,23 +234,13 @@ class ComposerVideoTest {
     }
 
     @Test
-    fun `a computer that isn't a Mac says why it can't, and sends text`() = runTest {
+    fun `an agent on a Linux computer is asked as one on a Mac is`() = runTest {
         val s = setup(platform = "linux")
         turnOn(s.vm)
-        val video = s.vm.uiState.value.video!!
-        assertEquals(R.string.video_needs_mac, video.offReason)
-        assertFalse(s.vm.uiState.value.videoOn)
+        assertNull(s.vm.uiState.value.video!!.offReason)
         type(s.vm, "Explain retries")
         assertTrue(s.vm.send())
-        assertEquals(listOf("Explain retries"), submitted)
-    }
-
-    @Test
-    fun `a computer whose platform isn't known yet is taken for a Mac`() = runTest {
-        val s = setup(platform = null)
-        turnOn(s.vm)
-        assertNull(s.vm.uiState.value.video?.offReason)
-        assertTrue(s.vm.uiState.value.videoOn)
+        assertEquals(listOf("/explaincast Explain retries"), submitted)
     }
 
     @Test

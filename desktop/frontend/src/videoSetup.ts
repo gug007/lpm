@@ -1,10 +1,13 @@
-// The parts a Mac needs before the Video button's first video, as the setup
+import { MACHINE } from "./machineWords";
+import { isMac } from "./platform";
+
+// The parts a computer needs before the Video button's first video, as the setup
 // window lists them: what each is for, and how its row reads.
 
-// In the order video_setup_check reports them, which is install order: each
-// part's prerequisites first, and Apple's installer, which waits on the person,
-// after the downloads.
-export const VIDEO_SETUP_PARTS = ["skill", "node", "ffmpeg", "chromium", "voice", "xcodeTools"] as const;
+// In install order: each part's prerequisites first, and Apple's installer, which
+// waits on the person, after the downloads. A Mac reads the screen with Apple's
+// tools, and Linux and Windows with a reader of their own.
+export const VIDEO_SETUP_PARTS = ["skill", "node", "ffmpeg", "chromium", "reader", "voice", "xcodeTools"] as const;
 export type VideoSetupPartId = (typeof VIDEO_SETUP_PARTS)[number];
 
 // One part as video_setup_check reports it.
@@ -23,20 +26,40 @@ export type VideoSetupRun = "installing" | "done" | "failed";
 
 export type VideoSetupTone = "ok" | "add" | "you" | "run" | "bad";
 
+/** The computer being set up. */
+export interface VideoSetupPlace {
+  // As copy names it, after "on".
+  name: string;
+  mac: boolean;
+}
+
+export const THIS_COMPUTER: VideoSetupPlace = { name: MACHINE.thisMachine, mac: isMac };
+
 interface PartInfo {
   name: string;
-  about: string;
+  about: (at: VideoSetupPlace) => string;
   // How a missing part's row reads before Install all.
   missing: string;
 }
 
+const READS = "Reads the screen to check each take";
+
 export const VIDEO_SETUP_INFO: Record<VideoSetupPartId, PartInfo> = {
-  skill: { name: "explaincast skill", about: "Writes and records the video · from GitHub", missing: "Will add" },
-  node: { name: "Node.js", about: "Runs explaincast · from Homebrew", missing: "Will add" },
-  ffmpeg: { name: "ffmpeg", about: "Turns the recording into an MP4 · from Homebrew", missing: "Will add" },
-  xcodeTools: { name: "Xcode Command Line Tools", about: "Reads the screen to check each take", missing: "Apple's installer" },
-  chromium: { name: "Chromium", about: "Records web pages without touching your screen", missing: "Will add" },
-  voice: { name: "Local voice", about: "Speaks the narration on this Mac · English", missing: "About 1 GB" },
+  skill: { name: "explaincast skill", about: () => "Writes and records the video · from GitHub", missing: "Will add" },
+  node: {
+    name: "Node.js",
+    about: ({ mac }) => `Runs explaincast · from ${mac ? "Homebrew" : "nodejs.org"}`,
+    missing: "Will add",
+  },
+  ffmpeg: {
+    name: "ffmpeg",
+    about: ({ mac }) => `Turns the recording into an MP4 · from ${mac ? "Homebrew" : "GitHub"}`,
+    missing: "Will add",
+  },
+  xcodeTools: { name: "Xcode Command Line Tools", about: () => READS, missing: "Apple's installer" },
+  chromium: { name: "Chromium", about: () => "Records web pages without touching your screen", missing: "Will add" },
+  reader: { name: "Text reader", about: () => READS, missing: "Will add" },
+  voice: { name: "Local voice", about: ({ name }) => `Speaks the narration on ${name} · English`, missing: "About 1 GB" },
 };
 
 export function isVideoSetUp(parts: readonly VideoSetupPart[]): boolean {
@@ -44,7 +67,7 @@ export function isVideoSetUp(parts: readonly VideoSetupPart[]): boolean {
 }
 
 // The rows the window shows, in install order. Node.js is a row only when it's
-// missing: most Macs that run an agent CLI already have it.
+// missing: most computers that run an agent CLI already have it.
 export function videoSetupRows(parts: readonly VideoSetupPart[]): VideoSetupPart[] {
   return parts.filter((p) => p.id !== "node" || !p.ready);
 }
@@ -58,9 +81,9 @@ export function videoSetupQueue(parts: readonly VideoSetupPart[]): VideoSetupPar
 
 // The row's second line: what the part is for, what it's waiting on, or who
 // already has it.
-export function videoSetupAbout(part: VideoSetupPart): string {
+export function videoSetupAbout(part: VideoSetupPart, at: VideoSetupPlace = THIS_COMPUTER): string {
   if (part.needsHomebrew) return "Needs Homebrew first, from brew.sh";
-  if (part.ready || !part.shareWith) return VIDEO_SETUP_INFO[part.id].about;
+  if (part.ready || !part.shareWith) return VIDEO_SETUP_INFO[part.id].about(at);
   return `Already installed for ${part.shareWith === "Codex" ? "Claude Code" : "Codex"}`;
 }
 

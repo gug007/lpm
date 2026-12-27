@@ -58,9 +58,7 @@ pub fn save_settings(s: Value) -> Result<(), String> {
 }
 
 /// What has to hear about it at once when settings.json changes.
-#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub(crate) fn settings_saved(s: &Value) {
-    #[cfg(target_os = "macos")]
     crate::video_settings::sync_narrator(s);
     crate::hostautoupdate::nudge();
     crate::status::seen::nudge();

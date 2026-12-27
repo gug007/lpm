@@ -113,6 +113,14 @@ fn live_path_with(live: &OsStr, dir: &Path) -> Option<OsString> {
     Some(next)
 }
 
+/// The process PATH `live` with `dir` first, and nowhere else in it. None where a
+/// folder in it can't be written in a PATH.
+fn live_path_from(live: &OsStr, dir: &Path) -> Option<OsString> {
+    let dir_key = norm(&dir.to_string_lossy());
+    let rest = std::env::split_paths(live).filter(|d| norm(&d.to_string_lossy()) != dir_key);
+    std::env::join_paths(std::iter::once(dir.to_path_buf()).chain(rest)).ok()
+}
+
 fn split_dirs(value: &str) -> Vec<PathBuf> {
     value
         .split(';')
@@ -270,19 +278,35 @@ pub fn install() -> Result<Value, String> {
     let dir = bin_dir();
     place_copy(&bundled, &dir.join(EXE_NAME))
         .map_err(|e| format!("failed to copy the command line tool: {e}"))?;
+    add_to_path(&dir)?;
+    status()
+}
+
+/// Puts `dir` on the user's Path, and on this process's: lpm's terminals copy
+/// that one, which the registry edit and its broadcast never reach.
+#[cfg(windows)]
+pub(crate) fn add_to_path(dir: &Path) -> Result<(), String> {
     let current = crate::winpath::user_path()
         .map_err(|code| format!("failed to read your Path (error {code})"))?
         .unwrap_or_default();
     if let Some(next) = path_with(&current, &dir.to_string_lossy()) {
         crate::winpath::set_user_path(&next)?;
     }
-    // lpm's terminals copy this process's PATH, which the registry edit and
-    // its broadcast never reach.
     let live = std::env::var_os("PATH").unwrap_or_default();
-    if let Some(next) = live_path_with(&live, &dir) {
+    if let Some(next) = live_path_with(&live, dir) {
         std::env::set_var("PATH", next);
     }
-    status()
+    Ok(())
+}
+
+/// Puts `dir` first on this process's PATH, and so its terminals', whatever the
+/// computer's own Path has before the user's.
+#[cfg(windows)]
+pub(crate) fn put_first(dir: &Path) {
+    let live = std::env::var_os("PATH").unwrap_or_default();
+    if let Some(next) = live_path_from(&live, dir) {
+        std::env::set_var("PATH", next);
+    }
 }
 
 /// App uninstall: remove the copy and its Path entry.
@@ -454,6 +478,17 @@ mod tests {
         );
         let listed = format!("/usr/bin{sep}/HOME/Ada/lpm/bin/");
         assert_eq!(live_path_with(OsStr::new(&listed), dir), None);
+    }
+
+    #[test]
+    fn live_path_from_moves_the_folder_to_the_front() {
+        let sep = crate::sys::PATH_SEP;
+        let dir = Path::new("/home/ada/node");
+        let live = format!("/usr/bin{sep}/HOME/Ada/node/{sep}/opt/tools");
+        assert_eq!(
+            live_path_from(OsStr::new(&live), dir).unwrap(),
+            format!("/home/ada/node{sep}/usr/bin{sep}/opt/tools").as_str()
+        );
     }
 
     #[test]

@@ -10,6 +10,9 @@ interface ComposerAnswerInput extends ComposerVideoInput {
   // The terminal belongs to an SSH project, whose agents can't reach lpm's
   // image keys.
   ssh: boolean;
+  // Its agents run inside a WSL distro, away from the skill and the tools videos
+  // are made with, which are on Windows itself.
+  wsl: boolean;
   // The project the terminal is in, so a video made for it shows in its
   // Gallery; null where there is none to name.
   project: string | null;
@@ -31,7 +34,7 @@ export type ComposerAnswerTools = Record<AnswerKind, ComposerAnswerTool | null>;
 // One terminal's answer mode: whether the next prompt asks its agent for a
 // video or an image instead of a text answer, which of those its agent can
 // make, and the prompt as it goes out.
-export function useComposerAnswer({ ssh, project, ...input }: ComposerAnswerInput) {
+export function useComposerAnswer({ ssh, wsl, project, ...input }: ComposerAnswerInput) {
   const { terminalId, cli, guest } = input;
   const video = useComposerVideo(input);
   const picked = useAnswerMode((s) => s.modes[terminalId] ?? null);
@@ -43,7 +46,7 @@ export function useComposerAnswer({ ssh, project, ...input }: ComposerAnswerInpu
     setMode(terminalId, modes[terminalId] === "image" ? null : "image");
   };
   const offers: Record<AnswerKind, { offReason: string | null; toggle: () => void } | null> = {
-    video: video.available ? { offReason: video.offReason, toggle: video.toggle } : null,
+    video: video.available ? { offReason: wsl ? "Not available in WSL projects" : null, toggle: video.toggle } : null,
     image:
       cli !== null && !guest
         ? { offReason: ssh ? "Not available in SSH projects" : null, toggle: toggleImage }

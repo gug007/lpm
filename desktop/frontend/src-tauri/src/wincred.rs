@@ -1,6 +1,6 @@
 // Windows Credential Manager (generic credentials), the Windows counterpart of
 // the login Keychain items vaultkeychain.rs and secrets.rs keep on macOS. Items
-// are named `lpm/<account>`, mirroring the Keychain's service "lpm" + account.
+// are named `<service>/<account>`, mirroring the Keychain's service and account.
 // Credentials persist per user on this machine (DPAPI-protected, not roaming).
 use std::ptr;
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_NOT_FOUND};
@@ -9,6 +9,9 @@ use windows_sys::Win32::Security::Credentials::{
     CRED_TYPE_GENERIC,
 };
 
+/// The service lpm's own items are under.
+pub const LPM: &str = "lpm";
+
 /// CRED_MAX_CREDENTIAL_BLOB_SIZE: 5 * 512 bytes.
 const MAX_BLOB: usize = 5 * 512;
 
@@ -16,14 +19,14 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn target(account: &str) -> Vec<u16> {
-    wide(&format!("lpm/{account}"))
+fn target(service: &str, account: &str) -> Vec<u16> {
+    wide(&format!("{service}/{account}"))
 }
 
 /// The stored bytes, Ok(None) when no such credential exists, Err(win32 error)
 /// for anything else (e.g. no credential store in this logon session).
-pub fn read(account: &str) -> Result<Option<Vec<u8>>, u32> {
-    let name = target(account);
+pub fn read(service: &str, account: &str) -> Result<Option<Vec<u8>>, u32> {
+    let name = target(service, account);
     let mut cred: *mut CREDENTIALW = ptr::null_mut();
     unsafe {
         if CredReadW(name.as_ptr(), CRED_TYPE_GENERIC, 0, &mut cred) == 0 {
@@ -49,14 +52,14 @@ pub fn read(account: &str) -> Result<Option<Vec<u8>>, u32> {
 }
 
 /// Create or replace the credential.
-pub fn write(account: &str, label: &str, blob: &[u8]) -> Result<(), String> {
+pub fn write(service: &str, account: &str, label: &str, blob: &[u8]) -> Result<(), String> {
     if blob.len() > MAX_BLOB {
         return Err(format!(
             "value is too long for Credential Manager ({} bytes, max {MAX_BLOB})",
             blob.len()
         ));
     }
-    let mut name = target(account);
+    let mut name = target(service, account);
     let mut user = wide(account);
     let mut comment = wide(label);
     let cred = CREDENTIALW {
@@ -79,8 +82,8 @@ pub fn write(account: &str, label: &str, blob: &[u8]) -> Result<(), String> {
 }
 
 /// Remove the credential. Absent is success.
-pub fn delete(account: &str) -> Result<(), String> {
-    let name = target(account);
+pub fn delete(service: &str, account: &str) -> Result<(), String> {
+    let name = target(service, account);
     if unsafe { CredDeleteW(name.as_ptr(), CRED_TYPE_GENERIC, 0) } == 0 {
         let err = unsafe { GetLastError() };
         if err != ERROR_NOT_FOUND {

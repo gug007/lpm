@@ -1,3 +1,4 @@
+import { useVideoPlayerStore } from "../../../store/videoPlayer";
 import { useMediaPreview } from "../../mediaPreview";
 
 const STATUS = "text-[13px] text-white/60";
@@ -17,6 +18,7 @@ export function MediaViewerVideo({ path, startAt }: { path: string; startAt?: nu
       onError={video.onError}
       onLoadedMetadata={(e) => {
         video.onLoadedMetadata(e);
+        e.currentTarget.playbackRate = useVideoPlayerStore.getState().speed;
         if (startAt) e.currentTarget.currentTime = startAt;
       }}
       className="max-h-full max-w-full rounded-[10px] bg-black"

@@ -43,8 +43,6 @@ data class MacRecord(
 
     val isLinuxHost: Boolean get() = platform == "linux"
 
-    val isMac: Boolean get() = platform.isNullOrEmpty() || platform == "macos"
-
     /** "Mac", "PC" or "Linux host", for copy that names what it is. */
     val noun: String get() = MachineNoun.of(platform)
 

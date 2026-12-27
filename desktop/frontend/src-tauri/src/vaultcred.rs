@@ -14,7 +14,7 @@ use crate::wincred;
 
 /// Fetch the 32-byte key. Err(NotFound) when absent.
 pub fn fetch_key(item: &KeyItem) -> Result<[u8; KEY_LEN], VaultError> {
-    let mut bytes = match wincred::read(item.account) {
+    let mut bytes = match wincred::read(wincred::LPM, item.account) {
         Ok(Some(b)) => b,
         Ok(None) => return Err(VaultError::NotFound),
         Err(code) => {
@@ -41,7 +41,7 @@ pub fn write_key(item: &KeyItem, key: &[u8]) -> Result<(), VaultError> {
     if key.len() != KEY_LEN {
         return Err(VaultError::Other("vault: key must be 32 bytes".into()));
     }
-    match wincred::read(item.account) {
+    match wincred::read(wincred::LPM, item.account) {
         Ok(None) => {}
         Ok(Some(mut existing)) => {
             existing.zeroize();
@@ -53,7 +53,7 @@ pub fn write_key(item: &KeyItem, key: &[u8]) -> Result<(), VaultError> {
             )))
         }
     }
-    wincred::write(item.account, item.label, key)
+    wincred::write(wincred::LPM, item.account, item.label, key)
         .map_err(|e| VaultError::Other(format!("vault: {e}")))?;
     match fetch_key(item) {
         Ok(stored) if stored.as_slice() == key => Ok(()),

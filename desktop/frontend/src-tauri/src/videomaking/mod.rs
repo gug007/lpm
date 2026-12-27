@@ -6,6 +6,9 @@ pub(crate) mod chat;
 mod folders;
 pub(crate) mod progress_file;
 
+#[cfg(not(target_os = "macos"))]
+pub(crate) use folders::is_any_running;
+
 use crate::pty::PtyState;
 use crate::rt::AppHandle;
 use crate::status::{now_millis, StatusStore};

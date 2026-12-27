@@ -130,6 +130,7 @@ const HOST_FEATURES: &[&str] = &[
     CODE_FEATURE,
     crate::wakeonlan::FEATURE,
     crate::worktree_start::FEATURE,
+    crate::video_setup::FEATURE,
 ];
 
 /// HOST_FEATURES plus those this build offers only on some platforms.
@@ -2426,6 +2427,8 @@ pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
         AGENT_DISPATCH_TIMEOUT
     } else if matches!(cmd, "install_kokoro" | "uninstall_kokoro") {
         INSTALL_DISPATCH_TIMEOUT
+    } else if cmd == "video_setup_install" {
+        crate::video_setup::LONGEST_INSTALL
     } else if DISK_COMMANDS.contains(&cmd)
         || matches!(
             cmd,
@@ -3670,6 +3673,18 @@ mod tests {
     fn host_settings_are_advertised_in_ready() {
         assert!(HOST_FEATURES.contains(&crate::peersettings::HOST_SETTINGS_FEATURE));
         assert!(HOST_FEATURES.contains(&crate::peersettings::ALL_HOST_SETTINGS_FEATURE));
+    }
+
+    // Off this list a paired computer asks for an update instead of setting videos
+    // up here; with a shorter wait it says a part failed that is still installing.
+    #[test]
+    fn a_video_setup_is_offered_and_waited_for() {
+        assert!(HOST_FEATURES.contains(&crate::video_setup::FEATURE));
+        assert_eq!(
+            dispatch_timeout("video_setup_install"),
+            crate::video_setup::LONGEST_INSTALL
+        );
+        assert_eq!(dispatch_timeout("video_setup_check"), DISPATCH_TIMEOUT);
     }
 
     // Off this list a Mac shows this host's projects unfiled; without the event

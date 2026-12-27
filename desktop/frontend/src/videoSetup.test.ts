@@ -50,6 +50,16 @@ describe("isVideoSetUp", () => {
   });
 });
 
+describe("videoSetupAbout", () => {
+  it("says where a part comes from on the computer being set up", () => {
+    const about = (id: VideoSetupPart["id"], mac: boolean) => videoSetupAbout(part(id, false), { name: "build-server", mac });
+    expect(about("ffmpeg", true)).toBe("Turns the recording into an MP4 · from Homebrew");
+    expect(about("ffmpeg", false)).toBe("Turns the recording into an MP4 · from GitHub");
+    expect(about("node", false)).toBe("Runs explaincast · from nodejs.org");
+    expect(about("voice", false)).toBe("Speaks the narration on build-server · English");
+  });
+});
+
 describe("videoSetupStatus", () => {
   it("reads what a missing part will need", () => {
     expect(videoSetupStatus(part("skill", false))).toEqual({ label: "Will add", tone: "add" });

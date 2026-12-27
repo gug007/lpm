@@ -13,7 +13,7 @@ import cx.lpm.mobile.feature.terminal.TerminalSlots
 
 /**
  * A chat's videos of its answers (iOS `ConversationVideosLayer`): what their buttons and
- * strips in [content] read, the sheet that asks how far one goes, and the player.
+ * figures in [content] read, the sheet that asks how far one goes, and the player.
  */
 @Composable
 internal fun ConversationVideosHost(

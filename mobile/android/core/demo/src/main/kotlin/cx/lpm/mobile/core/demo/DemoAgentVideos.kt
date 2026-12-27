@@ -5,9 +5,6 @@ import cx.lpm.mobile.core.model.VideoRequest
 // Demo Mode's videos asked for in a chat, kept per tab. As with an answer's, the demo makes
 // none: one goes through its steps in seconds and ends as the sample.
 
-/** The first step with something to see. */
-private const val SCENES = 2
-
 /** What the agent says to a prompt that asks for a video; null for any other. */
 internal fun videoReply(prompt: String): String? =
     VideoRequest.read(prompt)?.about?.ifEmpty { null }?.let {

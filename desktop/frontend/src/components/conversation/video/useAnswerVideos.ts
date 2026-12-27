@@ -4,9 +4,9 @@ import type { AgentSessionRef } from "../../../agentSession";
 import type { AnswerVideo, AnswerVideoDepth } from "../../../conversation/answerVideo";
 import type { ConversationFeed } from "../../../conversation/useConversationFeed";
 import { toast } from "../../../notifications/toast";
-import { isPeerName } from "../../../peer/markers";
+import { peerSlugOf } from "../../../peer/markers";
 import { foundAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
-import { ensureVideoReady } from "../../../store/videoSetup";
+import { ensureVideoReady, HERE } from "../../../store/videoSetup";
 import type { VideoQuality } from "../../../videoQuality";
 import type { AnswerVideoActions } from "../conversationScope";
 
@@ -19,8 +19,8 @@ export interface AnswerVideos {
   actions: AnswerVideoActions | undefined;
 }
 
-// The videos made of a chat's answers: starting one, with this Mac set up for
-// it first, and taking one away. The computer running the chat makes them.
+// The videos made of a chat's answers: starting one, with the computer running the
+// chat, which makes them, set up for it first, and taking one away.
 export function useAnswerVideos(
   feed: ConversationFeed,
   projectName: string,
@@ -48,8 +48,8 @@ export function useAnswerVideos(
   const start = useCallback(
     (item: string, depth: AnswerVideoDepth, quality?: VideoQuality) => {
       const run = () => once(item, () => AnswerVideoStart(projectName, provider, sessionId, item, depth, quality));
-      if (isPeerName(projectName)) return run();
-      void ensureVideoReady({ run, says: "Your answer's video is on its way." }).then((ready) => {
+      const then = { run, says: "Your answer's video is on its way." };
+      void ensureVideoReady(then, peerSlugOf(projectName) ?? HERE).then((ready) => {
         if (ready) run();
       });
     },

@@ -8,6 +8,8 @@ extension DemoServer {
     static let answerVideoStillPath = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/frames/04-again.jpg"
     static let answerVideoSteps = 4
     static let answerVideoStep = 3.0
+    /// The first step with something to see.
+    static let answerVideoScenes = 2
 
     func registerAnswerVideoHandlers() {
         register("answerVideo") { [weak self] o in
@@ -35,6 +37,7 @@ extension DemoServer {
                     "step": Self.answerVideoSteps - 1, "startedAt": Int(Date().timeIntervalSince1970 * 1000),
                 ]) { $1 }
                 self.world.answerVideos[id]?[at]["now"] = Self.answerVideoNow(Self.answerVideoSteps - 1)
+                self.world.answerVideos[id]?[at]["still"] = Self.answerVideoStillPath
             }
             self.answerVideos("answerVideoRemake", o)
             self.advanceAnswerVideo(id, video)
@@ -60,9 +63,11 @@ extension DemoServer {
             if step < Self.answerVideoSteps {
                 self.world.answerVideos[id]?[at]["step"] = step
                 self.world.answerVideos[id]?[at]["now"] = Self.answerVideoNow(step)
+                if step >= Self.answerVideoScenes { self.world.answerVideos[id]?[at]["still"] = Self.answerVideoStillPath }
                 self.advanceAnswerVideo(id, video)
             } else {
                 self.world.answerVideos[id]?[at]["now"] = nil
+                self.world.answerVideos[id]?[at]["still"] = nil
                 self.world.answerVideos[id]?[at].merge(Self.answerVideoSample) { $1 }
             }
             guard self.world.conversationWatches.contains(id) else { return }

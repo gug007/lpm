@@ -16,6 +16,7 @@ const NAMES: &[&str] = &[
     "CODEX_HOME",
     "GEMINI_CLI_HOME",
     "PI_CODING_AGENT_DIR",
+    "XDG_CACHE_HOME",
     "XDG_CONFIG_HOME",
     "XDG_DATA_HOME",
     "XDG_STATE_HOME",
@@ -126,6 +127,18 @@ pub(crate) fn use_login_path() {
     });
     if first_launch {
         let _ = rx.recv_timeout(FIRST_LAUNCH);
+    }
+}
+
+/// Asks the login shell for its PATH again and takes that over: a program was put
+/// in a folder its startup files add only once it's there, as ~/.local/bin often is.
+#[cfg(target_os = "linux")]
+pub(crate) fn reread_path() {
+    let shell = login_shell();
+    let path = read_shell(&shell, LIMIT).and_then(|mut env| env.remove("PATH"));
+    if let Some(path) = path {
+        put_first(&path, &std::env::var("PATH").unwrap_or_default());
+        kept::write(&shell, &path);
     }
 }
 

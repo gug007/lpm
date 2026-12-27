@@ -2,6 +2,7 @@ import { VideoClearKey, VideoSetKey } from "../../../bridge/commands";
 import type { GenerateKeys } from "../../generate";
 import { forgetSpeechVoices } from "../../hooks/useSpeechVoices";
 import { modelsOf, type SpeechModel, type SpeechProvider } from "../../speech";
+import { platform, type Platform } from "../../platform";
 import { saveSettings } from "../../store/settings";
 import { explaincastVoice, timingCents, videoSample, videoTiming } from "../../videoVoice";
 import { CloudVoiceRows } from "../speech/CloudVoiceRows";
@@ -9,8 +10,14 @@ import { SpeechKeyRow } from "../speech/SpeechKeyRow";
 import { VideoTimingRow } from "./VideoTimingRow";
 import { VIDEO_SPEECH } from "./videoSpeech";
 
-// The cloud narrator's model, voice and key, in the Keychain item explaincast
-// reads: separate from lpm's own keys, so each can be billed and removed on
+const KEPT: Record<Platform, string> = {
+  macos: "in the Keychain",
+  windows: "in Credential Manager",
+  linux: "on this computer",
+};
+
+// The cloud narrator's model, voice and key, kept where explaincast reads
+// it: separate from lpm's own keys, so each can be billed and removed on
 // its own. A Google voice also needs its words timed.
 export function VideoCloudRows({
   provider,
@@ -35,7 +42,7 @@ export function VideoCloudRows({
     onKeysChange();
   };
   const saved = keys ? keys[model.key] : null;
-  const timedOnMac = !openai && videoTiming(keys, localVoiceReady) === "mac";
+  const timedHere = !openai && videoTiming(keys, localVoiceReady) === "here";
 
   return (
     <>
@@ -51,13 +58,13 @@ export function VideoCloudRows({
           )
         }
         loadSample={(m, v) => videoSample(explaincastVoice(provider, m, v))}
-        extraCents={timingCents(timedOnMac)}
+        extraCents={timingCents(timedHere)}
         keyRow={
           <SpeechKeyRow
             keyId={model.key}
             keyLabel={model.keyLabel}
             saved={saved}
-            where="in the Keychain"
+            where={KEPT[platform]}
             scope="For videos only"
             autoFocus={saved === false}
             onSave={(key) => VideoSetKey(model.key, key).then(afterKey)}

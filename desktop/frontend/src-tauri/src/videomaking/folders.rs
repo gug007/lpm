@@ -18,6 +18,10 @@ const QUIET_MS: i64 = 15 * 60 * 1000;
 /// A folder older than this when a run starts holds a video made before, not
 /// this one's first steps.
 const ONE_VIDEO_MS: i64 = 3 * 60 * 60 * 1000;
+/// A run writes its file every second, so one this long without a word was killed,
+/// and what has its pid now is another program.
+#[cfg(any(not(target_os = "macos"), test))]
+const DEAD_MS: i64 = 30 * 60 * 1000;
 /// Where a video's earlier recordings go, each in its own folder.
 const TAKES: &str = "_takes";
 
@@ -26,6 +30,19 @@ pub(super) enum Agent {
     Busy,
     Idle,
     Unknown,
+}
+
+/// Whether a run is at work in a folder of `root`, lpm's or not.
+#[cfg(any(not(target_os = "macos"), test))]
+pub(crate) fn is_any_running(root: &Path, now: i64) -> bool {
+    std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| modified_ms(&path.join(FILE)).is_some_and(|at| now - at < DEAD_MS))
+        .filter_map(|path| Progress::read(&path))
+        .any(|progress| progress.phase() == Phase::Running)
 }
 
 struct Folder {

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { basename } from "../../../path";
 import type { ReplyMedia } from "../../../conversation/types";
 import { wasPlayingAt } from "../../../conversation/videoHandover";
-import { formatDuration } from "../../mediaPreview";
 import { MediaVideoPlayer } from "./MediaVideoPlayer";
 import { MediaVideoPoster } from "./MediaVideoPoster";
 
@@ -25,12 +24,12 @@ export function MediaVideo({
     <figure className="m-0 flex w-[640px] max-w-full flex-col gap-2">
       <div className="relative aspect-video overflow-hidden rounded-[14px] bg-black">
         {started ? (
-          <MediaVideoPlayer media={media} poster={poster} from={from ?? 0} onOpen={onOpen} />
+          <MediaVideoPlayer media={media} poster={poster} from={from ?? undefined} onOpen={onOpen} />
         ) : (
           <MediaVideoPoster
             name={name}
+            media={media}
             poster={poster}
-            length={formatDuration(media.duration ?? 0)}
             onPlay={() => setStarted(true)}
           />
         )}

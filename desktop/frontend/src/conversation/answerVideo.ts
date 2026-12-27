@@ -29,6 +29,8 @@ export interface AnswerVideo {
   /** Absent while its script is written, and from a computer that can't tell. */
   now?: VideoNow;
   title?: string;
+  /** A picture of it so far, until it's ready. */
+  still?: string;
   error?: string;
   media?: ReplyMedia;
   /** What it says. */

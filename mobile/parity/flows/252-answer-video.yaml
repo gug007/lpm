@@ -1,6 +1,7 @@
-# A reply's Video button asks how good the video looks and how far it goes, a strip under
-# the reply follows it, and it plays with its chapters. One in Low quality can be made again
-# in a better one. Ask About This Moment starts a question in the composer.
+# A reply's Video button asks how good the video looks and how far it goes, and the player it
+# will be follows it under the reply, then plays it with its chapters. One in Low quality can
+# be made sharper. Ask About This Moment starts a question in the composer, and the video then
+# says how much of it is left, and goes on from there.
 # Fork Session has its own button in the row.
 appId: cx.lpm.mobile
 name: 252-answer-video
@@ -50,38 +51,38 @@ tags: [demo, terminal, conversation]
 - takeScreenshot: 2-sheet-low
 - tapOn: "Main idea.*"
 - extendedWaitUntil:
-    visible: "Making a video.*"
+    visible: "Making a video of this answer"
     timeout: 5000
 - assertVisible: "Stop"
 - takeScreenshot: 3-making
 - extendedWaitUntil:
-    visible: "(Recording|Trying) the .*[0-9]+%|[0-9]+% · .* left"
+    visible: ".*(Recording|Trying) the .*"
     timeout: 15000
 - takeScreenshot: 3-progress
 - extendedWaitUntil:
-    visible: "Watch"
+    visible: "Play Why checkout checks your coupon twice"
     timeout: 25000
-- assertVisible: ".*Low quality.*"
+- assertVisible: "Make It Sharper"
+- assertNotVisible: "Explain in a Video"
 - takeScreenshot: 4-ready
-- tapOn: "Watch"
-- extendedWaitUntil:
-    visible: "Checked again.*"
-    timeout: 10000
 - tapOn: "Video Options"
 - waitForAnimationToEnd:
     timeout: 3000
 - assertVisible: "Make It in Normal Quality.*"
 - takeScreenshot: 4-better
-- tapOn: "Make It in High Quality.*"
+- tapOn:
+    text: "Make It in High Quality.*"
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
-    visible: "62% · .* left"
+    visible: ".*under 1 min left.*"
     timeout: 5000
 - takeScreenshot: 4-time-left
 - extendedWaitUntil:
-    visible: ".*High quality.*"
+    visible: "Play Why checkout checks your coupon twice"
     timeout: 25000
+- assertNotVisible: "Make It Sharper"
 - takeScreenshot: 4-remade
-- tapOn: "Watch"
+- tapOn: "Play Why checkout checks your coupon twice"
 - extendedWaitUntil:
     visible: "Checked again.*"
     timeout: 10000
@@ -101,3 +102,12 @@ tags: [demo, terminal, conversation]
     visible: "At 0:[0-9]+ in the video.*"
     timeout: 5000
 - takeScreenshot: 7-asked
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Play Why checkout checks your coupon twice"
+- takeScreenshot: 8-left-partway
+- tapOn: "Play Why checkout checks your coupon twice"
+- extendedWaitUntil:
+    visible: "So when you place the order.*|The coupon comes off.*|That's why there are two.*"
+    timeout: 10000
+- takeScreenshot: 9-goes-on

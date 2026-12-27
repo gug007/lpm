@@ -1,25 +1,31 @@
-import { useRef, useState } from "react";
-import { Maximize2, Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Captions, Maximize2, Pause, Play } from "lucide-react";
 import { chapterAt } from "../../../gallery/galleryModel";
+import type { AnswerVideoLine } from "../../../conversation/answerVideo";
 import type { ReplyMedia } from "../../../conversation/types";
+import { keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
+import { nextVideoSpeed, toggleVideoCaptions, useVideoPlayerStore } from "../../../store/videoPlayer";
 import { clock, useMediaPreview } from "../../mediaPreview";
 
 const CONTROL =
-  "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15";
+  "flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15";
 
 // The video playing in the reply. Its bar is one segment per chapter, each as
 // long as the chapter runs; a click on one seeks to that point. The controls
-// step aside while it plays and come back on hover.
+// step aside while it plays and come back on hover. It goes on from where it was
+// left, and captions need the `lines` it says.
 export function MediaVideoPlayer({
   media,
   poster,
-  from = 0,
+  lines,
+  from: startAt,
   onOpen,
   onTime,
 }: {
   media: ReplyMedia;
   poster: string | null;
-  /** The second it starts at. */
+  lines?: AnswerVideoLine[];
+  /** The second it starts at, when that isn't where it was left. */
   from?: number;
   onOpen: (at: number) => void;
   /** Where it has got to, for what's shown beside it. */
@@ -27,12 +33,26 @@ export function MediaVideoPlayer({
 }) {
   const preview = useMediaPreview(media.path, "video");
   const video = useRef<HTMLVideoElement>(null);
+  const [from] = useState(() => startAt ?? videoPlace(media.path));
+  const speed = useVideoPlayerStore((s) => s.speed);
+  const captions = useVideoPlayerStore((s) => s.captions);
   const [time, setTime] = useState(from);
   const [length, setLength] = useState(media.duration ?? 0);
   const [playing, setPlaying] = useState(false);
   const chapters = media.chapters?.length ? media.chapters : [{ at: 0, title: "" }];
   const current = chapterAt(chapters, time);
+  const said = captions ? lines?.findLast((line) => line.at <= time)?.text : undefined;
 
+  useEffect(() => {
+    if (video.current) video.current.playbackRate = speed;
+  }, [speed]);
+  const keep = (el: HTMLVideoElement, settled = false) => {
+    if (Number.isFinite(el.duration)) keepVideoPlace(media.path, el.currentTime, el.duration, settled);
+  };
+  const goes = (el: HTMLVideoElement, on: boolean) => {
+    setPlaying(on);
+    if (!on) keep(el, true);
+  };
   const toggle = () => {
     const el = video.current;
     if (!el) return;
@@ -65,14 +85,16 @@ export function MediaVideoPlayer({
         autoPlay
         playsInline
         preload="metadata"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPlay={(e) => goes(e.currentTarget, true)}
+        onPause={(e) => goes(e.currentTarget, false)}
         onTimeUpdate={(e) => {
           setTime(e.currentTarget.currentTime);
+          keep(e.currentTarget);
           onTime?.(e.currentTarget);
         }}
         onLoadedMetadata={(e) => {
           preview.onLoadedMetadata(e);
+          e.currentTarget.playbackRate = speed;
           if (from > 0) e.currentTarget.currentTime = from;
           if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration);
         }}
@@ -80,6 +102,17 @@ export function MediaVideoPlayer({
         onClick={toggle}
         className="h-full w-full bg-black object-contain"
       />
+      {said && (
+        <p
+          className={`pointer-events-none absolute inset-x-0 m-0 flex justify-center px-10 transition-[bottom] ${
+            playing ? "bottom-4 group-focus-within/player:bottom-16 group-hover/player:bottom-16" : "bottom-16"
+          }`}
+        >
+          <span className="text-balance rounded-md bg-black/80 px-2.5 py-1 text-center text-[13px] leading-[18px] text-white">
+            {said}
+          </span>
+        </p>
+      )}
       <div
         className={`absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-b from-transparent to-black/60 px-3.5 pb-2.5 pt-12 transition-opacity ${
           playing ? "opacity-0 focus-within:opacity-100 group-hover/player:opacity-100" : "opacity-100"
@@ -110,14 +143,35 @@ export function MediaVideoPlayer({
             );
           })}
         </div>
-        <div className="flex items-center gap-2 text-[12px] text-white">
+        <div className="flex items-center gap-1 text-[12px] text-white">
           <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={toggle} className={CONTROL}>
             {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
           </button>
-          <span className="min-w-0 truncate opacity-90">{chapters[current].title}</span>
-          <span className="ml-auto shrink-0 tabular-nums opacity-80">
-            {clock(time)} / {clock(length)}
+          <span className="min-w-0 truncate pl-1 opacity-90">{chapters[current].title}</span>
+          <span className="ml-auto shrink-0 pl-2 pr-1.5 tabular-nums opacity-80">
+            {clock(Math.floor(time))} / {clock(Math.floor(length))}
           </span>
+          <button
+            type="button"
+            aria-label={`Speed, ${speed}×`}
+            title="Speed"
+            onClick={nextVideoSpeed}
+            className={`${CONTROL} w-11 font-semibold tabular-nums`}
+          >
+            {speed}×
+          </button>
+          {!!lines?.length && (
+            <button
+              type="button"
+              aria-label="Captions"
+              aria-pressed={captions}
+              title="Captions"
+              onClick={toggleVideoCaptions}
+              className={`${CONTROL} ${captions ? "" : "opacity-60 hover:opacity-100"}`}
+            >
+              <Captions size={16} />
+            </button>
+          )}
           <button
             type="button"
             aria-label="Full window"

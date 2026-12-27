@@ -562,8 +562,17 @@ pub fn list_agent_commands(cli: String, cwd: String) -> Result<Vec<AgentCommand>
         Some(ssh) => scan_custom_remote(&cli, &ssh, &cwd),
         None => scan_custom(&cli, &cwd),
     };
+    drop_video_in_wsl(&mut items, &cwd);
     items.extend(builtins(&cli));
     Ok(dedup_and_sort(items))
+}
+
+/// The video skill and its tools are on Windows itself, out of reach of an agent
+/// in a WSL project. The phones offer a video wherever this list has it.
+fn drop_video_in_wsl(items: &mut Vec<AgentCommand>, cwd: &str) {
+    if crate::wsl::parse(cwd).is_some() {
+        items.retain(|item| item.name != crate::video_setup::SKILL);
+    }
 }
 
 // ---- shared streaming run ---------------------------------------------------
@@ -1883,6 +1892,24 @@ mod remote_scan_tests {
         // Only Claude keeps commands on disk; other CLIs need no remote scan.
         assert!(remote_scan_script("codex", "/x").is_empty());
         assert!(remote_scan_script("gemini", "/x").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod wsl_commands_tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_in_a_wsl_project_isnt_offered_the_video_skill() {
+        let listed = |cwd: &str| {
+            let mut items = parse_remote_scan(
+                b"skill\x1fuser\x1fexplaincast\x1f0\nskill\x1fuser\x1ftidy\x1f0\n",
+            );
+            drop_video_in_wsl(&mut items, cwd);
+            items.into_iter().map(|item| item.name).collect::<Vec<_>>()
+        };
+        assert_eq!(listed(r"C:\Users\dana\app"), ["explaincast", "tidy"]);
+        assert_eq!(listed(r"\\wsl.localhost\Ubuntu\home\dana\app"), ["tidy"]);
     }
 }
 

@@ -7,9 +7,9 @@ struct AnswerOffer {
     let offReason: String?
 
     /// A video, where the agent's command list holds the skill.
-    static func video(cli: String, commands: [SlashCommand], record: MacRecord?) -> AnswerOffer? {
+    static func video(cli: String, commands: [SlashCommand]) -> AnswerOffer? {
         guard !cli.isEmpty, commands.contains(where: { $0.name == VideoRequest.skill }) else { return nil }
-        return AnswerOffer(offReason: record?.isMac == false ? "Videos record on a Mac" : nil)
+        return AnswerOffer(offReason: nil)
     }
 
     /// An image, wherever an agent runs.

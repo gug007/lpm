@@ -171,15 +171,43 @@ fn what_a_video_is_at_shows_while_it_is_made_and_goes_when_it_ends() {
         percent: Some(62),
         ends_at: Some(started + 1000),
     };
-    say("l1", Some(now.clone()));
+    say("l1", Some(now.clone()), None);
     change("l1", |k| k.step = 3);
     assert_eq!(of(&chat)[0].now, Some(now));
     let listed = |since| all_since(since).into_iter().find(|(k, _)| k.id == "l1");
     assert_eq!(listed(started + 1).unwrap().1.ended, None);
 
     change("l1", |k| k.stage = Stage::Failed);
-    say("l1", None);
+    say("l1", None, None);
     assert_eq!(of(&chat)[0].now, None);
     assert!(listed(started).unwrap().1.ended.is_some());
     assert!(listed(started + 1).is_none());
+}
+
+#[test]
+fn a_video_on_its_way_shows_a_picture_of_it_and_a_stopped_one_its_last() {
+    let dir = tempfile::tempdir().unwrap();
+    let frames = dir.path().join("frames");
+    std::fs::create_dir_all(&frames).unwrap();
+    std::fs::write(frames.join("00-typed.jpg"), b"jpg").unwrap();
+    let chat = session("pictures");
+    let still = || of(&chat)[0].still.clone();
+    add(kept("p1", "pictures", "a")).unwrap();
+    assert_eq!(still(), None);
+    say("p1", None, Some("/v/frames/00-typed.jpg".into()));
+    assert_eq!(still().unwrap(), "/v/frames/00-typed.jpg");
+    change("p1", |k| k.step = 2);
+    assert!(still().is_some(), "kept from step to step");
+    change("p1", |k| {
+        k.stage = Stage::Failed;
+        k.folder = Some(dir.path().to_path_buf());
+    });
+    assert!(still().unwrap().ends_with("00-typed.jpg"));
+    let mp4 = dir.path().join("coupon.mp4");
+    std::fs::write(&mp4, b"mp4").unwrap();
+    change("p1", |k| {
+        k.stage = Stage::Ready;
+        k.path = Some(mp4.clone());
+    });
+    assert_eq!(still(), None, "its media has a poster");
 }

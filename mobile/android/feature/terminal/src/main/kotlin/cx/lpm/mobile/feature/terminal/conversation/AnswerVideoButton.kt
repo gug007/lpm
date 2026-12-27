@@ -22,8 +22,9 @@ import cx.lpm.mobile.core.ui.agentPausedTint
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * A reply's Video button, for the answer in entry [item]: asks how far the video goes,
- * shows how far along it is, then opens it.
+ * A reply's Video button, for the answer in entry [item]: asks how far the video goes, then
+ * shows how far along it is. Once there's one to play, the player under the reply is the way
+ * to it.
  */
 @Composable
 internal fun AnswerVideoButton(videos: ConversationVideos, item: String) {
@@ -32,12 +33,7 @@ internal fun AnswerVideoButton(videos: ConversationVideos, item: String) {
     when (video?.stage) {
         AnswerVideo.Stage.Making -> Progress(video)
 
-        AnswerVideo.Stage.Ready -> ConversationActionIcon(
-            DesignR.drawable.ic_play_arrow_fill,
-            stringResource(R.string.conversation_video_watch_label),
-            onClick = { videos.watch(video) },
-            tint = agentPausedTint
-        )
+        AnswerVideo.Stage.Ready -> Unit
 
         AnswerVideo.Stage.Failed, null -> {
             val off = videos.off

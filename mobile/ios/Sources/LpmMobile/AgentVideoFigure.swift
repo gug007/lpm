@@ -15,11 +15,13 @@ struct AgentVideoFigure: View {
     var body: some View {
         if let video = videos?.agent[id] {
             VStack(alignment: .leading, spacing: 4) {
-                if let media = video.media {
+                if video.stage == .failed {
+                    AgentVideoFailed(project: actions.source.project, video: video)
+                } else if let media = video.media {
                     ConversationMediaVideo(project: actions.source.project, media: media, title: video.title,
                                            onOpen: actions.onOpenPath)
                 } else {
-                    AgentVideoFrame(project: actions.source.project, video: video, since: since)
+                    VideoMakingFrame(project: actions.source.project, video: video, since: since)
                 }
                 HStack(spacing: 8) {
                     Text(video.caption(several: several))
@@ -39,31 +41,18 @@ struct AgentVideoFigure: View {
         switch video.stage {
         case .ready: EmptyView()
         case .making:
-            pill(asked ? "Stopping…" : "Stop", asked: asked) { ask(video.stopAsk(several: several), video) }
+            VideoPill(asked ? "Stopping…" : "Stop") { ask(video.stopAsk(several: several), video) }
+                .disabled(asked)
+                .opacity(asked ? 0.6 : 1)
         case .failed:
-            pill("Try Again", asked: asked) { ask(video.againAsk(several: several), video) }
+            VideoPill("Try Again") { ask(video.againAsk(several: several), video) }
+                .disabled(asked)
+                .opacity(asked ? 0.6 : 1)
         }
     }
 
     /// Its agent makes it, so stopping it, or another go at it, is asked of the agent.
     private func ask(_ words: String, _ video: AgentVideo) {
-        Haptics.tap()
         if actions.onSend(words) { askedOf = video.runAt }
-    }
-
-    private func pill(_ label: String, asked: Bool, _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Text(label)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 13)
-                .frame(minHeight: 32)
-                .background(Color.primary.opacity(0.1), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .disabled(asked)
-        .opacity(asked ? 0.6 : 1)
     }
 }

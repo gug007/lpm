@@ -3,14 +3,13 @@ import { videoCaption } from "../../../conversation/agentVideos";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepPlaying } from "../../../conversation/videoHandover";
 import { useMakingVideosStore } from "../../../store/makingVideos";
-import { formatDuration } from "../../mediaPreview";
 import { useConversationScope, useConversationState } from "../conversationScope";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { MediaVideoPoster } from "../media/MediaVideoPoster";
 import { useMediaViewer } from "../media/useMediaViewer";
 import { AgentVideoAction } from "./AgentVideoAction";
 import { AgentVideoFailed } from "./AgentVideoFailed";
-import { AgentVideoMaking } from "./AgentVideoMaking";
+import { VideoMakingFrame } from "./VideoMakingFrame";
 
 const NONE: ReplyMedia[] = [];
 
@@ -42,7 +41,7 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
         {video.stage === "failed" ? (
           <AgentVideoFailed video={video} still={still} />
         ) : !made ? (
-          <AgentVideoMaking video={video} still={still} since={since} small={several} />
+          <VideoMakingFrame video={video} still={still} since={since} small={several} />
         ) : started ? (
           <MediaVideoPlayer
             media={made}
@@ -53,8 +52,8 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
         ) : (
           <MediaVideoPoster
             name={video.title}
+            media={made}
             poster={poster}
-            length={formatDuration(made.duration ?? 0)}
             onPlay={play}
           />
         )}

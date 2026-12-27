@@ -37,6 +37,7 @@ pub(super) fn folder<S: AsRef<str>>(
                 .ok()
                 .filter(|m| m.is_dir())?
                 .created()
+                .or_else(|_| entry.metadata()?.modified())
                 .ok()?;
             let recent = made >= since && !slug.starts_with(['_', '.']);
             recent.then(|| (made, slug, entry.path()))
@@ -55,10 +56,10 @@ pub(super) fn folder<S: AsRef<str>>(
 
 /// Whether `output` names the folder `slug`, and not only one it starts.
 fn names(output: &str, slug: &str) -> bool {
-    let key = format!("/{slug}");
-    output.match_indices(&key).any(|(at, _)| {
-        let next = output[at + key.len()..].chars().next();
-        next.is_none_or(|c| !(c.is_alphanumeric() || c == '-' || c == '_'))
+    output.match_indices(slug).any(|(at, _)| {
+        let next = output[at + slug.len()..].chars().next();
+        output[..at].ends_with(['/', '\\'])
+            && next.is_none_or(|c| !(c.is_alphanumeric() || c == '-' || c == '_'))
     })
 }
 

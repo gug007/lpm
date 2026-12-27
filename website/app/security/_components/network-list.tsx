@@ -40,11 +40,11 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Cloud voices and images",
-    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro downloads its model once, from PyPI and Hugging Face; it and the video voice on your Mac send your text nowhere.",
+    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro downloads its model once, from PyPI and Hugging Face; it and the local video voice send your text nowhere.",
   },
   {
     what: "Video answers",
-    body: "Only when you set them up on a Mac. The setup downloads the explaincast skill from GitHub, its recording tools through Homebrew and npm, Playwright's Chromium, and a voice model. After that, the app asks GitHub's API at launch and every 24 hours, without your account, whether the skill has a newer version, and replaces the copy it downloaded, unless you changed it.",
+    body: "Only when you set them up. The setup downloads the explaincast skill from GitHub, its recording tools (through Homebrew and npm on a Mac; from nodejs.org, GitHub and npm on Linux and Windows), Playwright's Chromium, with the system libraries it needs from your Linux distribution, and a voice model from Hugging Face. After that, the app asks GitHub's API at launch and every 24 hours, without your account, whether the skill has a newer version, and replaces the copy it downloaded, unless you changed it.",
   },
   {
     what: "Your other devices",

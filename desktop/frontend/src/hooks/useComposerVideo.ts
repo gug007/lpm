@@ -1,5 +1,4 @@
 import { useCallback } from "react";
-import { isMac } from "../platform";
 import { useAnswerMode } from "../store/answerMode";
 import { ensureVideoReady } from "../store/videoSetup";
 
@@ -20,15 +19,14 @@ export interface ComposerVideoInput {
 }
 
 // Whether one terminal's agent can make a video, and the toggle that asks for
-// one. An agent on this Mac always offers it: the first click installs what's
+// one. An agent on this computer always offers it: the first click installs what's
 // missing. One on another computer offers it only where that computer has the
 // skill.
 export function useComposerVideo({ terminalId, cli, cwd, listed, local, guest }: ComposerVideoInput) {
   const key = cli && !guest ? `${cli}\u0000${cwd}` : null;
   if (key && listed) skillSeen.add(key);
-  const setsUp = key !== null && local && isMac;
+  const setsUp = key !== null && local;
   const available = setsUp || (key !== null && skillSeen.has(key));
-  const offReason = local && !isMac ? "Videos record on a Mac" : null;
 
   const toggle = useCallback(() => {
     const { modes, setMode } = useAnswerMode.getState();
@@ -42,5 +40,5 @@ export function useComposerVideo({ terminalId, cli, cwd, listed, local, guest }:
     });
   }, [terminalId, setsUp]);
 
-  return { available, offReason, toggle };
+  return { available, toggle };
 }

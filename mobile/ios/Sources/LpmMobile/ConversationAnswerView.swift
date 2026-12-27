@@ -90,7 +90,7 @@ struct ConversationAnswer: View, Equatable {
                 } meta: {
                     metaLine(shown)
                 }
-                AnswerVideoStrip(project: project, item: item)
+                AnswerVideoFigure(project: project, item: item)
                 if filesOpen, footer.shows(.files), let changes = meta?.changes, let source {
                     ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath,
                                             onReview: onReview)

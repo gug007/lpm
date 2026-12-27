@@ -38,7 +38,6 @@ struct MacRecord: Codable, Identifiable, Equatable {
     var id: UUID { localId }
 
     var isLinuxHost: Bool { platform == "linux" }
-    var isMac: Bool { (platform ?? "").isEmpty || platform == "macos" }
     /// "Mac", "PC" or "Linux host", for copy that names what it is.
     var noun: String { MachineNoun.of(platform) }
 

@@ -1,12 +1,10 @@
-import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useSpeechModels } from "../../hooks/useSpeechModels";
 import { useUsualVideoQuality } from "../../hooks/useVideoQuality";
 import { useVideoSettingsInfo } from "../../hooks/useVideoSettingsInfo";
-import { isMac } from "../../platform";
 import { modelFor } from "../../speech";
 import { saveSettings, useSettingsStore } from "../../store/settings";
-import { useVideoSetup } from "../../store/videoSetup";
+import { HERE, useVideoSetupOf } from "../../store/videoSetup";
 import { savedVideoQuality } from "../../videoQuality";
 import { useVideoVoice, videoTiming } from "../../videoVoice";
 import { SettingsSection } from "../SettingsSection";
@@ -27,28 +25,8 @@ export function VideoSettingsBody({ onDone }: { onDone: () => void }) {
   const quality = useUsualVideoQuality();
   const { info, refresh } = useVideoSettingsInfo();
   const models = useSpeechModels(VIDEO_SPEECH);
-  const localVoiceReady = useVideoSetup((s) => s.parts?.find((p) => p.id === "voice")?.ready ?? null);
+  const localVoiceReady = useVideoSetupOf(HERE, (s) => s.parts?.find((p) => p.id === "voice")?.ready ?? null);
   const keys = info?.keys ?? null;
-
-  const footer = (status: ReactNode) => (
-    <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3">
-      {status}
-      <button type="button" onClick={onDone} className={`${BTN_PRIMARY} ml-auto shrink-0`}>
-        Done
-      </button>
-    </div>
-  );
-
-  if (!isMac) {
-    return (
-      <>
-        <p className="px-5 py-4 text-sm text-[var(--text-muted)]">
-          Video answers are recorded on a Mac, so there's nothing to set here.
-        </p>
-        {footer(null)}
-      </>
-    );
-  }
 
   const openaiModel = models ? modelFor(models, "openai", picked.openai) : null;
   const googleModel = models ? modelFor(models, "google", picked.google) : null;
@@ -105,7 +83,12 @@ export function VideoSettingsBody({ onDone }: { onDone: () => void }) {
           />
         </SettingsSection>
       </div>
-      {footer(<VideoReadiness narratorIssue={narratorIssue} videosDir={info?.videosDir ?? null} />)}
+      <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3">
+        <VideoReadiness narratorIssue={narratorIssue} videosDir={info?.videosDir ?? null} />
+        <button type="button" onClick={onDone} className={`${BTN_PRIMARY} ml-auto shrink-0`}>
+          Done
+        </button>
+      </div>
     </>
   );
 }

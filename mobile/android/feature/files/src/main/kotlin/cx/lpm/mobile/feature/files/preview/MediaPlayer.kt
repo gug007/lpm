@@ -1,12 +1,15 @@
 package cx.lpm.mobile.feature.files.preview
 
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import cx.lpm.mobile.core.ui.media.LocalVideoPlaces
 import cx.lpm.mobile.core.ui.media.VideoPlayback
 import java.io.File
 import kotlinx.coroutines.delay
@@ -26,14 +30,22 @@ import kotlinx.coroutines.delay
  * Video and audio in the platform player (iOS `MediaPlayerView`, AVKit): playing
  * at once, with scrubbing and its controls; it pauses when the app leaves the
  * screen and lets go of the audio when the sheet closes. A [playback] has it start where
- * that is, and follows it.
+ * that is, and follows it. A video with a [place], its path on the Mac, goes on from where it
+ * was left.
  */
 @Composable
 internal fun MediaPlayer(
     file: File,
     modifier: Modifier = Modifier,
+    place: String? = null,
     playback: VideoPlayback? = null
 ) {
+    val places = LocalVideoPlaces.current
+    val follows = playback ?: place?.let {
+        rememberSaveable(it, saver = VideoPlayback.Saver) {
+            VideoPlayback(places?.place(it) ?: 0.0)
+        }
+    }
     val context = LocalContext.current
     val player = remember(file) {
         ExoPlayer.Builder(context)
@@ -47,14 +59,26 @@ internal fun MediaPlayer(
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
-                playback?.let { seekTo((it.second * 1000).toLong()) }
+                follows?.let { seekTo((it.second * 1000).toLong()) }
                 prepare()
                 playWhenReady = true
             }
     }
-    DisposableEffect(player) { onDispose(player::release) }
+    val keep = { settled: Boolean ->
+        // Its length isn't known until it has loaded, nor then where it is.
+        if (place != null && player.duration != C.TIME_UNSET) {
+            val at = player.currentPosition / 1000.0
+            places?.keep(place, at, player.duration / 1000.0, settled)
+        }
+    }
+    DisposableEffect(player) {
+        onDispose {
+            keep(true)
+            player.release()
+        }
+    }
     LifecycleStartEffect(player) { onStopOrDispose { player.pause() } }
-    playback?.let { Following(player, it) }
+    follows?.let { Following(player, it) { keep(false) } }
     AndroidView(
         factory = { PlayerView(it).apply { this.player = player } },
         modifier = modifier,
@@ -64,7 +88,8 @@ internal fun MediaPlayer(
 
 /** Tells [playback] where the player is: four times a second while it plays, and at each jump. */
 @Composable
-private fun Following(player: ExoPlayer, playback: VideoPlayback) {
+private fun Following(player: ExoPlayer, playback: VideoPlayback, onMove: () -> Unit) {
+    val moved by rememberUpdatedState(onMove)
     var playing by remember(player) { mutableStateOf(player.isPlaying) }
     DisposableEffect(player, playback) {
         val listener = object : Player.Listener {
@@ -93,9 +118,14 @@ private fun Following(player: ExoPlayer, playback: VideoPlayback) {
     LaunchedEffect(player, playback, playing) {
         while (playing) {
             playback.second = player.currentPosition / 1000.0
+            moved()
             delay(FOLLOW_MS)
         }
     }
 }
+
+internal fun isVideo(path: String): Boolean = MimeTypeMap.getSingleton()
+    .getMimeTypeFromExtension(path.substringAfterLast('.').lowercase())
+    ?.startsWith("video/") == true
 
 private const val FOLLOW_MS = 250L

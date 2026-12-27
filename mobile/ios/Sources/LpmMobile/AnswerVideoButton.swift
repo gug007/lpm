@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A reply's Video button: asks how far the video goes, shows how far along it is, then
-/// opens it.
+/// A reply's Video button: asks how far the video goes, then shows how far along it is.
+/// Once there's one to play, the player under the reply is the way to it.
 struct AnswerVideoButton: View {
     @Environment(AppModel.self) private var model
     let videos: ConversationVideos
@@ -26,24 +26,20 @@ struct AnswerVideoButton: View {
                 .accessibilityLabel("Making a Video")
                 .accessibilityValue(video?.doingLabel ?? "")
         case .ready:
-            Button { videos.watching = video } label: { icon("play.fill", AgentPause.tint) }
-                .accessibilityLabel("Watch the Video")
+            EmptyView()
         case .failed, nil:
             Button {
                 Haptics.tap()
                 if let off = videos.off { model.actionError = off } else { videos.asking = .init(id: item) }
             } label: {
-                icon("video", .secondary).opacity(videos.off == nil ? 1 : 0.4)
+                Image(systemName: "video")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 30)
+                    .contentShape(Rectangle())
+                    .opacity(videos.off == nil ? 1 : 0.4)
             }
             .accessibilityLabel("Explain in a Video")
         }
-    }
-
-    private func icon(_ name: String, _ tint: Color) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 15))
-            .foregroundStyle(tint)
-            .frame(width: 34, height: 30)
-            .contentShape(Rectangle())
     }
 }

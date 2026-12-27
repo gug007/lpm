@@ -60,5 +60,5 @@ internal val answerAccent: Color
 /** One answer other than text as a terminal's composer offers it. */
 data class AnswerOffer(
     /** Why it can't be asked for here. */
-    @param:StringRes val offReason: Int?
+    @param:StringRes val offReason: Int? = null
 )

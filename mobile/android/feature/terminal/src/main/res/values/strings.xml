@@ -198,19 +198,18 @@
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>
     <string name="conversation_video">Explain in a Video</string>
-    <string name="conversation_video_watch_label">Watch the Video</string>
     <string name="conversation_video_making_label">Making a Video</string>
     <string name="conversation_video_sheet_title">Explain this answer in a video</string>
     <string name="conversation_video_sheet_note">%1$s You’ll get a notification when it’s ready.</string>
-    <string name="conversation_video_making">Making a video</string>
+    <string name="conversation_video_making">Making a video of this answer</string>
     <string name="conversation_video_failed">The video didn’t finish</string>
     <string name="conversation_video_stop">Stop</string>
     <string name="conversation_video_stopping">Stopping…</string>
     <string name="conversation_video_ready">Video ready</string>
     <string name="conversation_video_request">Video</string>
     <string name="conversation_video_request_quality">Video · %1$s quality</string>
-    <string name="conversation_video_watch">Watch</string>
     <string name="conversation_video_again">Make It Again</string>
+    <string name="conversation_video_sharper">Make It Sharper</string>
     <string name="conversation_video_better">Make It in %1$s Quality</string>
     <string name="conversation_video_better_note">Keeps the script and the voice</string>
     <string name="conversation_video_remove">Remove</string>
@@ -534,7 +533,6 @@
     <!-- Video answers -->
     <string name="video_answer">Answer as a video</string>
     <string name="answer_back_to_text">Back to a text answer</string>
-    <string name="video_needs_mac">Videos record on a Mac</string>
     <string name="video_placeholder">Ask for a video…</string>
     <string name="video_send">Send for a video</string>
     <string name="video_recap_send">Recap as video</string>

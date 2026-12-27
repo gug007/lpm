@@ -52,9 +52,7 @@ pub(crate) fn missing_is_fine(result: std::io::Result<()>) -> Result<(), String>
 }
 
 #[cfg(unix)]
-pub(crate) fn link_dir(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
+pub(crate) use crate::fslink::link_dir;
 
 #[cfg(windows)]
 pub(crate) fn link_dir(target: &Path, link: &Path) -> std::io::Result<()> {

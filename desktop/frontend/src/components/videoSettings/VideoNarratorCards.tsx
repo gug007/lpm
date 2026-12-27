@@ -2,6 +2,8 @@ import type { KeyboardEvent } from "react";
 import { ArrowUpRight, Check, Cloud, Download, Globe, KeyRound, Languages, Laptop, ShieldCheck, Timer } from "lucide-react";
 import type { GenerateKeys } from "../../generate";
 import { useSpeechPriceUnit } from "../../hooks/useSpeechPricing";
+import { MACHINE } from "../../machineWords";
+import { isMac } from "../../platform";
 import { PRICE_PER, speechPrice, type SpeechModel } from "../../speech";
 import type { VideoNarrator } from "../../store/settings";
 import { videoCents, videoTiming } from "../../videoVoice";
@@ -37,7 +39,7 @@ export function VideoNarratorCards({
   googleModel: SpeechModel | null;
 }) {
   const localFacts: NarratorFact[] = [
-    { Icon: ShieldCheck, text: "Nothing leaves this Mac" },
+    { Icon: ShieldCheck, text: `Nothing leaves ${MACHINE.thisMachine}` },
     { Icon: Languages, text: "English only" },
   ];
   if (localVoiceReady === true) localFacts.push({ Icon: Check, text: "Installed · about 1 GB", tone: "ok" });
@@ -50,13 +52,13 @@ export function VideoNarratorCards({
   ];
 
   const timing = videoTiming(keys, localVoiceReady);
-  const timedOnMac = timing === "mac";
+  const timedHere = timing === "here";
   const googleFacts: NarratorFact[] = [
     { Icon: Globe, text: "Speaks most languages" },
     { Icon: ArrowUpRight, text: "Script goes to Google" },
     keyFact(googleModel && keys ? keys[googleModel.key] : null, value === "google"),
   ];
-  if (timedOnMac) googleFacts.push({ Icon: Timer, text: "Words timed on this Mac" });
+  if (timedHere) googleFacts.push({ Icon: Timer, text: `Words timed on ${MACHINE.thisMachine}` });
   if (timing === "missing") {
     googleFacts.push({ Icon: Timer, text: "Timing needs an OpenAI key", tone: value === "google" ? "warn" : "muted" });
   }
@@ -73,7 +75,7 @@ export function VideoNarratorCards({
     (e.currentTarget.querySelector(`[data-narrator="${next}"]`) as HTMLElement | null)?.focus();
   };
   const unit = useSpeechPriceUnit();
-  const price = (model: SpeechModel | null, onMac = false) => (model ? speechPrice(videoCents(model, onMac), unit) : "…");
+  const price = (model: SpeechModel | null, here = false) => (model ? speechPrice(videoCents(model, here), unit) : "…");
 
   return (
     <div role="radiogroup" aria-label="Narrator" onKeyDown={onKeyDown} className="grid grid-cols-3 gap-2.5">
@@ -82,7 +84,7 @@ export function VideoNarratorCards({
         on={value === "local"}
         onPick={pick}
         Icon={Laptop}
-        title="On this Mac"
+        title={isMac ? "On this Mac" : MACHINE.ThisMachine}
         price="Free"
         caption="Kokoro"
         facts={localFacts}
@@ -104,7 +106,7 @@ export function VideoNarratorCards({
         onPick={pick}
         Icon={Cloud}
         title="Google"
-        price={price(googleModel, timedOnMac)}
+        price={price(googleModel, timedHere)}
         per={PRICE_PER[unit].words}
         caption={googleModel?.label}
         facts={googleFacts}

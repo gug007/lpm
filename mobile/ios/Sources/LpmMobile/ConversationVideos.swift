@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a chat's answers know of their videos, and how to ask for one. Read by the
-/// buttons and strips alone, so a video on its way doesn't draw the answers again.
+/// buttons and figures alone, so a video on its way doesn't draw the answers again.
 @Observable @MainActor
 final class ConversationVideos {
     /// By the answer's entry; nil where none can be made.

@@ -132,7 +132,7 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 21] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 22] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
@@ -153,6 +153,7 @@ const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 21] = [
     ("supportsAgentFiles", |c| &c.supports_agent_files),
     ("supportsAgentExec", |c| &c.supports_agent_exec),
     ("supportsWorktreeFrom", |c| &c.supports_worktree_from),
+    ("supportsVideoSetup", |c| &c.supports_video_setup),
     ("keepsTerminals", |c| &c.keeps_terminals),
 ];
 
@@ -203,6 +204,7 @@ struct PeerConn {
     supports_agent_exec: AtomicBool,  // ...and run commands there, when it allows (agentexec.rs)
     supports_agent_code: AtomicBool,  // ...on the code they have here (agentcode.rs)
     supports_worktree_from: AtomicBool, // a new worktree there starts on a picked branch (worktree_start.rs)
+    supports_video_setup: AtomicBool,   // it can be set up for videos from here (video_setup)
     shares_sync_switch: AtomicBool, // its config-sync switch and ours are one (peerclient/syncswitch.rs)
     supports_wake: AtomicBool, // it sends another machine's wake signal for us (peerclient/wake.rs)
     keeps_terminals: AtomicBool, // its terminals outlive a restart of lpm there (termkeep.rs)
@@ -291,6 +293,7 @@ impl PeerConn {
             supports_agent_exec: AtomicBool::new(false),
             supports_agent_code: AtomicBool::new(false),
             supports_worktree_from: AtomicBool::new(false),
+            supports_video_setup: AtomicBool::new(false),
             shares_sync_switch: AtomicBool::new(false),
             supports_wake: AtomicBool::new(false),
             keeps_terminals: AtomicBool::new(false),
@@ -2656,6 +2659,8 @@ fn connect_session(
         .store(has_feature(crate::peer::CODE_FEATURE), Ordering::Relaxed);
     conn.supports_worktree_from
         .store(has_feature(crate::worktree_start::FEATURE), Ordering::Relaxed);
+    conn.supports_video_setup
+        .store(has_feature(crate::video_setup::FEATURE), Ordering::Relaxed);
     conn.supports_wake
         .store(has_feature(crate::wakeonlan::FEATURE), Ordering::Relaxed);
     conn.keeps_terminals.store(

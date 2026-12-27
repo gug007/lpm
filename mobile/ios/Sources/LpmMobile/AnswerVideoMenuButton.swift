@@ -8,10 +8,8 @@ struct AnswerVideoMenuButton: View {
     let item: String
 
     var body: some View {
-        let video = videos.made?[item]
-        if let video, video.stage == .ready {
-            Button { videos.watching = video } label: { Label("Watch the Video", systemImage: "play.fill") }
-        } else if videos.off == nil, video?.stage != .making {
+        let stage = videos.made?[item]?.stage
+        if videos.off == nil, stage == nil || stage == .failed {
             Button { videos.asking = .init(id: item) } label: { Label("Explain in a Video", systemImage: "video") }
         }
     }

@@ -11,6 +11,8 @@ const POP = "motion-safe:animate-[confirm-pop_160ms_cubic-bezier(0.2,0.9,0.3,1.3
 const CARD_DELAY_MS = 300;
 
 export interface EntryAction {
+  /** Tells one that can come and go from the button that takes its place. */
+  id?: string;
   label: string;
   icon: LucideIcon;
   /** With `confirm`, a promise of whether it worked: the button then answers in place. */
@@ -51,7 +53,7 @@ export function ConversationEntryActions({
   tips?: "top" | "bottom";
 }) {
   const [flashed, flash] = useConfirmFlashFor<{ label: string; ok: boolean; said: string }>();
-  const buttons = actions.map(({ label, icon: Icon, onClick, expanded, confirm, active, on, spin, card, cardCloses, progress, tint, off }, i) => {
+  const buttons = actions.map(({ id, label, icon: Icon, onClick, expanded, confirm, active, on, spin, card, cardCloses, progress, tint, off }, i) => {
     const answer = flashed?.label === label ? flashed : null;
     const Shown = !answer ? Icon : answer.ok ? Check : X;
     const tone = off
@@ -66,7 +68,7 @@ export function ConversationEntryActions({
     return (
       // Under a reply the tooltip opens below the row, off the words it copies.
       <Tooltip
-        key={i}
+        key={id ?? i}
         content={answer?.said ?? off ?? card ?? label}
         side={tips}
         {...(card && !answer ? { interactive: true, wide: true, flush: true, flip: true, delay: CARD_DELAY_MS, dismissOnClick: cardCloses } : {})}
@@ -85,7 +87,8 @@ export function ConversationEntryActions({
               flash({ label, ok, said: ok ? confirm.done : confirm.failed }, ok ? undefined : FAILED_MS),
             );
           }}
-          className={`flex h-6 w-6 items-center justify-center rounded-md ${off ? "" : "hover:bg-[var(--bg-hover)]"} ${tone}`}
+          // An icon swapped under the pointer would take the pointer's leaving with it.
+          className={`flex h-6 w-6 items-center justify-center rounded-md [&>svg]:pointer-events-none ${off ? "" : "hover:bg-[var(--bg-hover)]"} ${tone}`}
         >
           {progress !== undefined ? (
             <ProgressRing share={progress} />

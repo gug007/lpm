@@ -6,16 +6,19 @@ final class AnswerVideoPlayback {
     private(set) var line: String?
     private(set) var chapter: Int?
     @ObservationIgnored private let video: AnswerVideo
+    /// Where it was left last time.
+    @ObservationIgnored private let start: Double
     @ObservationIgnored private weak var player: AVPlayer?
     @ObservationIgnored private var observer: Any?
 
     init(_ video: AnswerVideo) {
         self.video = video
-        show(0)
+        start = VideoPlaces.shared.place(video.media?.path ?? "")
+        show(start)
     }
 
     /// The second it's at.
-    var second: Double { player?.currentTime().seconds.finite ?? 0 }
+    var second: Double { player?.currentTime().seconds.finite ?? start }
 
     func follow(_ player: AVPlayer) {
         self.player = player

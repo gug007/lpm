@@ -1,10 +1,11 @@
-import { Film, Globe, Hammer, Hexagon, Loader2, Mic, Puzzle, type LucideIcon } from "lucide-react";
+import { Film, Globe, Hammer, Hexagon, Loader2, Mic, Puzzle, ScanText, type LucideIcon } from "lucide-react";
 import {
   VIDEO_SETUP_INFO,
   videoSetupAbout,
   videoSetupStatus,
   type VideoSetupPart,
   type VideoSetupPartId,
+  type VideoSetupPlace,
   type VideoSetupRun,
   type VideoSetupTone,
 } from "../videoSetup";
@@ -15,6 +16,7 @@ const ICON: Record<VideoSetupPartId, LucideIcon> = {
   ffmpeg: Film,
   xcodeTools: Hammer,
   chromium: Globe,
+  reader: ScanText,
   voice: Mic,
 };
 
@@ -27,7 +29,17 @@ const TONE: Record<VideoSetupTone, string> = {
 };
 
 // One part in the setup window: what it is, what it's for, and where it stands.
-export function VideoSetupRow({ part, run, error }: { part: VideoSetupPart; run?: VideoSetupRun; error?: string }) {
+export function VideoSetupRow({
+  part,
+  at,
+  run,
+  error,
+}: {
+  part: VideoSetupPart;
+  at: VideoSetupPlace;
+  run?: VideoSetupRun;
+  error?: string;
+}) {
   const Icon = ICON[part.id];
   const info = VIDEO_SETUP_INFO[part.id];
   const status = videoSetupStatus(part, run);
@@ -39,7 +51,7 @@ export function VideoSetupRow({ part, run, error }: { part: VideoSetupPart; run?
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12.5px] text-[var(--text-primary)]">{info.name}</div>
         <div className={`text-[11px] leading-snug ${error ? "text-[var(--accent-red-text)]" : "text-[var(--text-muted)]"}`}>
-          {error ?? videoSetupAbout(part)}
+          {error ?? videoSetupAbout(part, at)}
         </div>
       </div>
       <span

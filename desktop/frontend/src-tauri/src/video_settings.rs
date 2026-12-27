@@ -1,20 +1,19 @@
 // The Video settings window: the choices that reach explaincast, which the agent runs
 // rather than lpm. The narrator goes into explaincast's own settings file, which it
 // reads on every run, so a change reaches agents already running; the cloud voices'
-// keys through the Keychain items explaincast reads.
+// keys where explaincast reads them (video_keys.rs).
+use crate::video_keys;
 use serde::Serialize;
-#[cfg(any(target_os = "macos", test))]
 use serde_json::Value;
 
 /// What an explaincast too old to read its settings file takes the narrator
 /// from. It's fixed when a terminal starts.
-#[cfg(target_os = "macos")]
 pub(crate) const VOICE_ENV: &str = "EXPLAINCAST_VOICE";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoSettingsInfo {
-    /// Which of explaincast's own keys are in the Keychain.
+    /// Which of explaincast's own keys are saved.
     pub keys: VideoKeys,
     /// Where finished videos are, once there is one.
     pub videos_dir: Option<String>,
@@ -28,7 +27,7 @@ pub struct VideoKeys {
     pub google_cloud: bool,
 }
 
-/// The Keychain account explaincast reads a provider's key from.
+/// The account explaincast reads a provider's key from.
 fn account(provider: &str) -> Result<&'static str, String> {
     use crate::speech::catalog::Key;
     Key::from_id(provider)
@@ -37,7 +36,6 @@ fn account(provider: &str) -> Result<&'static str, String> {
 }
 
 /// The cloud voice a video narrator setting means.
-#[cfg(any(target_os = "macos", test))]
 fn video_cloud(
     settings: &Value,
     provider: crate::speech::catalog::Provider,
@@ -53,7 +51,6 @@ fn video_cloud(
 /// A cloud narrator as explaincast spells it: "openai/marin" for the model it
 /// always had, so an explaincast from before the choice of model still reads
 /// it, else "google:gemini-3.8-flash-tts/Kore".
-#[cfg(any(target_os = "macos", test))]
 pub(crate) fn cloud_narrator(choice: &crate::speech::choice::Choice) -> String {
     if choice.model.id == "gpt-4o-mini-tts" {
         format!("openai/{}", choice.voice)
@@ -69,12 +66,10 @@ pub(crate) fn cloud_narrator(choice: &crate::speech::choice::Choice) -> String {
 
 /// `EXPLAINCAST_VOICE` for a new terminal from the saved settings, or None to
 /// leave explaincast's own default.
-#[cfg(target_os = "macos")]
 pub(crate) fn narrator_env() -> Option<String> {
     narrator_from(&crate::config::load_settings())
 }
 
-#[cfg(any(target_os = "macos", test))]
 fn narrator_from(settings: &Value) -> Option<String> {
     let text = |key: &str| settings.get(key).and_then(Value::as_str);
     let narrator = text("videoNarrator")?;
@@ -92,13 +87,20 @@ fn narrator_from(settings: &Value) -> Option<String> {
 
 /// Puts the saved narrator in explaincast's settings file, outside the skill so
 /// updating the skill keeps it. With no narrator picked the file is left alone.
-#[cfg(target_os = "macos")]
+/// Finding that file can wait for the login shell, so it's done on a thread, with
+/// what is saved by then: of two changes in a row the last one stays.
 pub(crate) fn sync_narrator(settings: &Value) {
+    if narrator_from(settings).is_some() {
+        std::thread::spawn(|| save_narrator(&crate::config::load_settings()));
+    }
+}
+
+fn save_narrator(settings: &Value) {
     static WRITTEN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
     let Some(voice) = narrator_from(settings) else {
         return;
     };
-    let mut written = WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
     if written.as_deref() == Some(voice.as_str()) {
         return;
     }
@@ -108,10 +110,9 @@ pub(crate) fn sync_narrator(settings: &Value) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn write_narrator(voice: &str) -> std::io::Result<()> {
-    let home = dirs::home_dir().ok_or_else(|| std::io::Error::other("no home folder"))?;
-    let dir = home.join("Library/Application Support/explaincast");
+    let dir = crate::explaincast_dirs::config()
+        .ok_or_else(|| std::io::Error::other("no settings folder"))?;
     let path = dir.join("settings.json");
     let Some(bytes) = with_voice(std::fs::read(&path).ok().as_deref(), voice) else {
         return Ok(());
@@ -122,7 +123,6 @@ fn write_narrator(voice: &str) -> std::io::Result<()> {
 
 // The settings file with `voice` set, keeping its other fields, or None when
 // it already says so.
-#[cfg(any(target_os = "macos", test))]
 fn with_voice(file: Option<&[u8]>, voice: &str) -> Option<Vec<u8>> {
     let mut doc = file
         .and_then(|b| serde_json::from_slice::<Value>(b).ok())
@@ -136,7 +136,6 @@ fn with_voice(file: Option<&[u8]>, voice: &str) -> Option<Vec<u8>> {
 }
 
 // Kokoro names a voice by accent and sex, then a name: af_heart, bm_george.
-#[cfg(any(target_os = "macos", test))]
 pub(crate) fn is_local_voice(v: &str) -> bool {
     let b = v.as_bytes();
     b.len() > 3
@@ -155,31 +154,21 @@ fn is_key_shaped(key: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-#[cfg(not(target_os = "macos"))]
-use crate::video_setup::NOT_MAC;
-
 #[tauri::command(async)]
 pub fn video_settings_info() -> Result<VideoSettingsInfo, String> {
-    #[cfg(target_os = "macos")]
-    {
-        let [openai, gemini, google_cloud] = std::thread::scope(|s| {
-            ["openai", "gemini", "google-cloud"]
-                .map(|account| s.spawn(move || keychain::has(account)))
-                .map(|asked| asked.join().unwrap_or(false))
-        });
-        Ok(VideoSettingsInfo {
-            keys: VideoKeys {
-                openai,
-                gemini,
-                google_cloud,
-            },
-            videos_dir: videos_dir(),
-        })
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        Err(NOT_MAC.into())
-    }
+    let [openai, gemini, google_cloud] = std::thread::scope(|s| {
+        ["openai", "gemini", "google-cloud"]
+            .map(|account| s.spawn(move || video_keys::has(account)))
+            .map(|asked| asked.join().unwrap_or(false))
+    });
+    Ok(VideoSettingsInfo {
+        keys: VideoKeys {
+            openai,
+            gemini,
+            google_cloud,
+        },
+        videos_dir: videos_dir(),
+    })
 }
 
 /// Save `provider`'s key (openai, gemini or google-cloud) where explaincast
@@ -191,132 +180,40 @@ pub fn video_set_key(provider: String, key: String) -> Result<(), String> {
     if !is_key_shaped(key) {
         return Err("That doesn't look like an API key".into());
     }
-    #[cfg(target_os = "macos")]
-    {
-        keychain::set(account, key)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = account;
-        Err(NOT_MAC.into())
-    }
+    video_keys::set(account, key)
 }
 
 #[tauri::command(async)]
 pub fn video_clear_key(provider: String) -> Result<(), String> {
-    let account = account(&provider)?;
-    #[cfg(target_os = "macos")]
-    {
-        keychain::delete(account)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = account;
-        Err(NOT_MAC.into())
-    }
+    video_keys::delete(account(&provider)?)
 }
 
 /// A model's voices for the Video settings window. Google Cloud's are asked of
 /// Google with videos' own key, else the one Images & speech saved.
 #[tauri::command(async)]
 pub fn video_voices(model: String) -> Result<Vec<crate::speech::commands::VoiceInfo>, String> {
-    #[cfg(target_os = "macos")]
-    let key = keychain::get("google-cloud");
-    #[cfg(not(target_os = "macos"))]
-    let key = None;
-    crate::speech::commands::voices_of(&model, key)
+    crate::speech::commands::voices_of(&model, video_keys::get("google-cloud"))
 }
 
-// explaincast's videos folder, once it exists: EXPLAINCAST_DIR, else
-// ~/Movies/explaincast.
-#[cfg(target_os = "macos")]
+/// The folder a system keeps its user's videos in.
+const VIDEOS: &str = if cfg!(target_os = "macos") {
+    "Movies"
+} else {
+    "Videos"
+};
+
+/// explaincast's videos folder, once it exists: EXPLAINCAST_DIR, else its own in
+/// the user's videos.
 pub(crate) fn videos_dir() -> Option<String> {
     let dir = videos_root()?;
     dir.is_dir().then(|| dir.to_string_lossy().into_owned())
 }
 
 /// Where explaincast makes its videos, before the first one too.
-#[cfg(target_os = "macos")]
 pub(crate) fn videos_root() -> Option<std::path::PathBuf> {
     std::env::var_os("EXPLAINCAST_DIR")
         .map(std::path::PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|h| h.join("Movies").join("explaincast")))
-}
-
-// The item explaincast's scripts read with `security find-generic-password`.
-// It is written by `security` too: an item lpm wrote itself would make macOS
-// ask before explaincast could read it.
-#[cfg(target_os = "macos")]
-mod keychain {
-    use std::io::Write;
-    use std::process::Stdio;
-
-    const SERVICE: &str = "explaincast";
-    const SECURITY: &str = "/usr/bin/security";
-
-    pub fn has(account: &str) -> bool {
-        crate::osproc::command(SECURITY)
-            .args(["find-generic-password", "-s", SERVICE, "-a", account])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success())
-    }
-
-    // Read here only to ask Google for its voice list; never sent to the window.
-    pub fn get(account: &str) -> Option<String> {
-        let out = crate::osproc::command(SECURITY)
-            .args(["find-generic-password", "-s", SERVICE, "-a", account, "-w"])
-            .stderr(Stdio::null())
-            .output()
-            .ok()?;
-        let key = String::from_utf8(out.stdout).ok()?.trim().to_string();
-        (out.status.success() && !key.is_empty()).then_some(key)
-    }
-
-    // The key goes to `security -i` on its stdin, never in an argument a
-    // process list would show.
-    pub fn set(account: &str, key: &str) -> Result<(), String> {
-        let mut child = crate::osproc::command(SECURITY)
-            .arg("-i")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("couldn't run security: {e}"))?;
-        let line = format!("add-generic-password -s {SERVICE} -a {account} -U -w \"{key}\"\n");
-        child
-            .stdin
-            .take()
-            .ok_or("couldn't talk to security")?
-            .write_all(line.as_bytes())
-            .map_err(|e| e.to_string())?;
-        let out = child.wait_with_output().map_err(|e| e.to_string())?;
-        if has(account) {
-            return Ok(());
-        }
-        let said = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        Err(if said.is_empty() {
-            "The Keychain didn't save the key".into()
-        } else {
-            said
-        })
-    }
-
-    // `security` exits 44 when there's no such item: already gone.
-    pub fn delete(account: &str) -> Result<(), String> {
-        let out = crate::osproc::command(SECURITY)
-            .args(["delete-generic-password", "-s", SERVICE, "-a", account])
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| e.to_string())?;
-        if out.status.success() || out.status.code() == Some(44) {
-            Ok(())
-        } else {
-            Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
-        }
-    }
+        .or_else(|| dirs::home_dir().map(|h| h.join(VIDEOS).join("explaincast")))
 }
 
 #[cfg(test)]

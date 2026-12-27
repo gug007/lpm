@@ -1,24 +1,23 @@
-//! Keeps the explaincast skill lpm downloaded (video_setup.rs) at its newest
+//! Keeps the explaincast skill lpm downloaded (video_setup/skill.rs) at its newest
 //! version, without asking. Only a copy nobody has changed since is lpm's to
 //! replace: one that was edited, installed another way or linked in from a clone
 //! is left as it is. GitHub is asked logged out, at launch and every 24 hours,
 //! and says each file's hash, which is all it takes to tell an older copy.
 use crate::lpm_skill_sources::github_tree;
 use crate::rt::AppHandle;
-use crate::video_setup::{agents_skill, download_skill};
+use crate::video_setup::{download_skill, own_copy, staging_beside};
 use crate::videomaking::{videos_making, Stage};
 use serde_json::Value;
 use sha1::{Digest, Sha1};
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 const REPO: &str = "gug007/explaincast";
 const FOLDER: &str = "skills/explaincast/";
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const RETRY: Duration = Duration::from_secs(60 * 60);
-/// Short, since a sleep doesn't count down while the Mac sleeps.
+/// Short, since a sleep doesn't count down while the computer sleeps.
 const TICK: Duration = Duration::from_secs(15 * 60);
 const AFTER_LAUNCH: Duration = Duration::from_secs(60);
 
@@ -39,7 +38,7 @@ pub(crate) fn start(app: AppHandle) {
         let mut next = SystemTime::now();
         loop {
             if SystemTime::now() >= next {
-                let wait = match refresh(&app, &agents_skill()) {
+                let wait = match refresh(&app, &own_copy()) {
                     Ok(Outcome::Settled) => EVERY,
                     Ok(Outcome::Busy) => Duration::ZERO,
                     Err(e) => {
@@ -72,9 +71,14 @@ fn refresh(app: &AppHandle, copy: &Path) -> Result<Outcome, String> {
     Ok(Outcome::Settled)
 }
 
+/// Puts the newest version in the place of `copy`, one nobody has changed.
+pub(crate) fn update(copy: &Path) -> Result<(), String> {
+    replace(copy, &github_tree(REPO, None)?, download_skill)
+}
+
 /// Whether `dir` is as it was downloaded: GitHub gives every file of an archive
 /// its commit's time, to the second, and an edit or any other way in doesn't.
-fn is_untouched(dir: &Path) -> bool {
+pub(crate) fn is_untouched(dir: &Path) -> bool {
     let is_real = |path: &Path| path.symlink_metadata().is_ok_and(|m| m.is_dir());
     if !is_real(dir) || !dir.join("SKILL.md").is_file() {
         return false;
@@ -91,15 +95,23 @@ fn is_untouched(dir: &Path) -> bool {
             };
             if meta.is_dir() {
                 folders.push(entry.path());
-            } else if !meta.is_file()
-                || meta.mtime_nsec() != 0
-                || *commit.get_or_insert(meta.mtime()) != meta.mtime()
-            {
+                continue;
+            }
+            let Some(time) = whole_second(&meta).filter(|_| meta.is_file()) else {
+                return false;
+            };
+            if *commit.get_or_insert(time) != time {
                 return false;
             }
         }
     }
     true
+}
+
+/// When a file was last written, if that was on a second.
+fn whole_second(meta: &std::fs::Metadata) -> Option<u64> {
+    let time = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    (time.subsec_nanos() == 0).then(|| time.as_secs())
 }
 
 /// Whether a file of the skill in `tree` is missing from `dir` or another there.
@@ -138,10 +150,23 @@ fn is_used(app: &AppHandle) -> bool {
     videos_making(app.clone())
         .iter()
         .any(|video| video.stage == Stage::Making)
-        || crate::osproc::command("/usr/bin/pgrep")
-            .args(["-f", "explaincast/scripts/"])
-            .output()
-            .is_ok_and(|out| out.status.success())
+        || runs_elsewhere()
+}
+
+#[cfg(target_os = "macos")]
+fn runs_elsewhere() -> bool {
+    crate::osproc::command("/usr/bin/pgrep")
+        .args(["-f", "explaincast/scripts/"])
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
+
+/// The runs no tab of lpm started are known by the progress file each keeps.
+#[cfg(not(target_os = "macos"))]
+fn runs_elsewhere() -> bool {
+    let now = crate::status::now_millis();
+    crate::gallery::videos::root()
+        .is_some_and(|root| crate::videomaking::is_any_running(&root, now))
 }
 
 /// Puts the skill `tree` lists in the place of `copy`, whole or not at all.
@@ -150,15 +175,7 @@ fn replace(
     tree: &Value,
     download: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
-    // On the same disk, but out of the skills folder, whose folders agents read.
-    let beside = copy
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("no folder to download it to")?;
-    let staging = tempfile::Builder::new()
-        .prefix(".lpm-explaincast-")
-        .tempdir_in(beside)
-        .map_err(|e| e.to_string())?;
+    let staging = staging_beside(copy)?;
     let (new, old) = (staging.path().join("new"), staging.path().join("old"));
     download(&new)?;
     if is_behind(&new, tree)? {

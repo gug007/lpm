@@ -63,7 +63,7 @@ struct AnswerVideoPlayer: View {
     @ViewBuilder private var screen: some View {
         switch fetch.phase {
         case .ready(let url, _, _):
-            MediaPlayerView(url: url, playback: playback)
+            MediaPlayerView(url: url, place: video.media?.path, playback: playback)
         case .loading:
             ZStack {
                 if let poster = video.media?.poster {

@@ -3,9 +3,6 @@ import Foundation
 /// Demo Mode's videos asked for in a chat, kept per tab. As with an answer's, the demo
 /// makes none: one goes through its steps in seconds and ends as the sample.
 extension DemoServer {
-    /// The first step with something to see.
-    private static let scenes = 2
-
     /// What the agent says to a prompt that asks for a video; nil for any other.
     static func videoReply(_ prompt: String) -> String? {
         guard let about = VideoRequest.read(prompt)?.about, !about.isEmpty else { return nil }
@@ -33,7 +30,7 @@ extension DemoServer {
             if step < Self.answerVideoSteps {
                 made["step"] = step
                 made["now"] = Self.answerVideoNow(step)
-                if step >= Self.scenes { made["still"] = Self.answerVideoStillPath }
+                if step >= Self.answerVideoScenes { made["still"] = Self.answerVideoStillPath }
                 self.advanceAgentVideo(id, video)
             } else {
                 made["now"] = nil

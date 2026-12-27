@@ -240,7 +240,7 @@ export interface Settings {
   generateKeepOutOfGit?: boolean;
   // Who narrates video answers, written to explaincast's settings file
   // (video_settings.rs), which every run reads. Unset leaves explaincast's own
-  // default, the voice on this Mac.
+  // default, the voice on this computer.
   videoNarrator?: VideoNarrator;
   videoLocalVoice?: string;
   // OpenAI's voice; Google's model and voice have their own.

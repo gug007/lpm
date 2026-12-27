@@ -4,24 +4,18 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnswerMode } from "../store/answerMode";
 import { useSettingsStore } from "../store/settings";
-import { useVideoSetup } from "../store/videoSetup";
+import { HERE, patchVideoSetup } from "../store/videoSetup";
 import { useComposerAnswer } from "./useComposerAnswer";
 
-vi.mock("../store/videoSetup", async () => {
-  const { create } = await import("zustand");
-  return { ensureVideoReady: async () => true, useVideoSetup: create(() => ({ parts: null })) };
-});
+vi.mock("../store/videoSetup", async (actual) => ({
+  ...(await actual<typeof import("../store/videoSetup")>()),
+  ensureVideoReady: async () => true,
+}));
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const noted = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../../bridge/commands", async (actual) => ({
   ...(await actual<typeof import("../../bridge/commands")>()),
   NoteVideoRequest: noted,
-}));
-const host = vi.hoisted(() => ({ isMac: true }));
-vi.mock("../platform", async (original) => ({
-  ...(await original<typeof import("../platform")>()),
-  get isMac() {
-    return host.isMac;
-  },
 }));
 
 type Input = Parameters<typeof useComposerAnswer>[0];
@@ -47,6 +41,7 @@ function render(props: Partial<Input> = {}) {
         local={false}
         guest={false}
         ssh={false}
+        wsl={false}
         project={null}
         {...props}
       />,
@@ -56,10 +51,9 @@ function render(props: Partial<Input> = {}) {
 
 beforeEach(() => {
   noted.mockClear();
-  host.isMac = true;
   useAnswerMode.setState({ modes: {}, qualities: {} });
   useSettingsStore.setState({ videoQuality: undefined });
-  useVideoSetup.setState({ parts: null });
+  patchVideoSetup(HERE, { parts: null });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -96,7 +90,7 @@ describe("a video's quality", () => {
 
   it("goes unasked where explaincast has none to pick", async () => {
     useSettingsStore.setState({ videoQuality: "low" });
-    useVideoSetup.setState({ parts: [{ id: "skill", ready: true, needsHomebrew: false, noQuality: true }] });
+    patchVideoSetup(HERE, { parts: [{ id: "skill", ready: true, needsHomebrew: false, noQuality: true }] });
     render();
     await act(async () => answer.tools.video!.onToggle());
     expect(answer.wrap("Show checkout")).toBe("/explaincast Show checkout");
@@ -161,20 +155,20 @@ describe("useComposerAnswer", () => {
     expect(noted).toHaveBeenCalledTimes(1);
   });
 
+  it("says why there's no video in a WSL project, which still gets images", async () => {
+    render({ local: true, wsl: true });
+    expect(answer.tools.video!.offReason).toBe("Not available in WSL projects");
+    await act(async () => answer.tools.video!.onToggle());
+    expect(answer.kind).toBeNull();
+    expect(answer.wrap("Show checkout")).toBe("Show checkout");
+    act(() => answer.tools.image!.onToggle());
+    expect(answer.kind).toBe("image");
+  });
+
   it("says why and stays off in an SSH project", () => {
     render({ ssh: true });
     expect(answer.tools.image!.offReason).toBe("Not available in SSH projects");
     act(() => answer.tools.image!.onToggle());
-    expect(answer.kind).toBeNull();
-    expect(answer.wrap("Hi")).toBe("Hi");
-  });
-
-  it("keeps a video asked for where it can't record from going out", () => {
-    host.isMac = false;
-    render({ local: true });
-    useAnswerMode.getState().setMode("t1", "video");
-    render({ local: true });
-    expect(answer.tools.video!.offReason).toBe("Videos record on a Mac");
     expect(answer.kind).toBeNull();
     expect(answer.wrap("Hi")).toBe("Hi");
   });

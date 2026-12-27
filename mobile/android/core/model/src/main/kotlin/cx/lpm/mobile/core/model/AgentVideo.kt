@@ -1,6 +1,5 @@
 package cx.lpm.mobile.core.model
 
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -18,25 +17,10 @@ data class AgentVideo(
     override val now: AnswerVideo.Now? = null,
     /** Null when it names none. */
     val quality: VideoQuality? = null,
-    /** A picture of it so far. */
-    val still: String? = null,
+    override val still: String? = null,
     override val error: String? = null,
     val media: ConversationMedia? = null
 ) : VideoInProgress {
-    /** How long until it's ready or, while nobody knows, since it was asked for. */
-    fun clock(since: Long, at: Long): String {
-        now?.endsAt?.let { ends ->
-            val left = (ends - at) / 1000.0
-            return when {
-                left <= 0 -> "almost done"
-                left < 60 -> "under 1 min left"
-                else -> "${(left / 60).roundToInt()} min left"
-            }
-        }
-        val minutes = (at - since) / 60_000
-        return if (minutes < 1) "just started" else "$minutes min so far"
-    }
-
     private val qualityLabel: String?
         get() = quality?.takeIf { it != VideoQuality.NORMAL }?.let { "${it.label} quality" }
 

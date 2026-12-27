@@ -14,14 +14,8 @@ import cx.lpm.mobile.feature.terminal.R
  */
 @Composable
 internal fun AnswerVideoMenuItem(videos: ConversationVideos, item: String) {
-    val video = videos.made?.get(item)
-    if (video?.stage == AnswerVideo.Stage.Ready) {
-        ContextMenuItem(
-            title = stringResource(R.string.conversation_video_watch_label),
-            onClick = { videos.watch(video) },
-            icon = painterResource(DesignR.drawable.ic_play_arrow_fill)
-        )
-    } else if (videos.off == null && video?.stage != AnswerVideo.Stage.Making) {
+    val stage = videos.made?.get(item)?.stage
+    if (videos.off == null && (stage == null || stage == AnswerVideo.Stage.Failed)) {
         ContextMenuItem(
             title = stringResource(R.string.conversation_video),
             onClick = { videos.ask(item) },

@@ -27,34 +27,40 @@ final class AnswerVideoTests: XCTestCase {
         let at = Date(timeIntervalSince1970: 1000)
         let rendering = AnswerVideo(video(["step": 3, "now": ["label": "Rendering the video", "percent": 62, "endsAt": 1_118_000]]))!
         XCTAssertEqual(rendering.doingLabel, "Rendering the video")
-        XCTAssertEqual(rendering.progressLabel(at: at), "62% · about 2 min left")
-        XCTAssertEqual(rendering.progressLabel(at: at.addingTimeInterval(80)), "62% · under a minute left")
-        XCTAssertEqual(rendering.progressLabel(at: at.addingTimeInterval(200)), "62% · almost done")
+        XCTAssertEqual(rendering.percentLabel, "62%")
+        XCTAssertEqual(rendering.clock(since: at, at: at), "2 min left")
+        XCTAssertEqual(rendering.clock(since: at, at: at.addingTimeInterval(80)), "under 1 min left")
+        XCTAssertEqual(rendering.clock(since: at, at: at.addingTimeInterval(200)), "almost done")
         XCTAssertEqual(rendering.progress, 0.905, accuracy: 0.001)
 
         let voice = AnswerVideo(video(["now": ["label": "Recording the voice", "percent": 40]]))!
-        XCTAssertEqual(voice.progressLabel(at: at), "Recording the voice · 40%")
+        XCTAssertEqual(voice.percentLabel, "40%")
         XCTAssertEqual(voice.stepShare, 0.4)
         let checking = AnswerVideo(video(["step": 3, "now": ["label": "Checking the video", "percent": 100]]))!
-        XCTAssertEqual(checking.progressLabel(at: at), "Checking the video")
-        XCTAssertEqual(AnswerVideo(video())!.progressLabel(at: at), "Recording the voice", "a Mac that can't tell")
+        XCTAssertEqual(checking.doingLabel, "Checking the video")
+        XCTAssertNil(checking.percentLabel, "done, so there's no number to say")
+        let untold = AnswerVideo(video(["startedAt": 1_000_000]))!
+        XCTAssertEqual(untold.doingLabel, "Recording the voice", "a Mac that can't tell")
+        XCTAssertEqual(untold.clock(since: untold.startedAt, at: at.addingTimeInterval(190)), "3 min so far")
     }
 
-    func testReadsAFinishedOnesLengthAndChapters() {
+    func testShowsAPictureOfOneOnItsWayAndAStoppedOnesLast() {
+        XCTAssertNil(AnswerVideo(video())?.still, "nothing to see yet, or an older Mac")
+        XCTAssertEqual(AnswerVideo(video(["still": "/m/frames/02.jpg"]))?.still, "/m/frames/02.jpg")
+        XCTAssertEqual(AnswerVideo(video(["stage": "failed", "still": "/m/frames/02.jpg"]))?.still, "/m/frames/02.jpg")
+    }
+
+    func testReadsAFinishedOnesTitleAndChapters() {
         let ready = AnswerVideo(video(["stage": "ready", "title": "A coupon", "media": media]))!
         XCTAssertEqual(ready.name, "A coupon")
-        XCTAssertEqual(ready.lengthLabel, "1:08 · 2 chapters")
         XCTAssertEqual(ready.chapters.map(\.text), ["One", "Two"])
         XCTAssertNil(AnswerVideo(video(["stage": "ready"])), "there's no file to watch")
         XCTAssertNil(AnswerVideo(video(["stage": "drawn by a newer Mac"])))
     }
 
-    func testSaysAQualityThatIsntTheNormalOneAndWhichAreBetter() {
+    func testSaysWhichQualitiesAreBetter() {
         let low = AnswerVideo(video(["stage": "ready", "media": media, "quality": "low"]))!
-        XCTAssertEqual(low.lengthLabel, "1:08 · Low quality")
         XCTAssertEqual(low.quality?.better, [.normal, .high])
-        let normal = AnswerVideo(video(["stage": "ready", "media": media, "quality": "normal"]))!
-        XCTAssertEqual(normal.lengthLabel, "1:08 · 2 chapters")
         XCTAssertEqual(VideoQuality.high.better, [])
         XCTAssertNil(AnswerVideo(video())?.quality, "an older Mac can't be asked for one")
     }
@@ -110,7 +116,7 @@ final class AnswerVideoTests: XCTestCase {
     func testTheButtonShowsWhereVideosAreMadeOrThereIsAReason() {
         let videos = ConversationVideos()
         XCTAssertFalse(videos.offered)
-        videos.off = "Videos are made on a Mac."
+        videos.off = "Videos need Claude Code or Codex"
         XCTAssertTrue(videos.offered)
         videos.off = nil
         videos.made = [:]

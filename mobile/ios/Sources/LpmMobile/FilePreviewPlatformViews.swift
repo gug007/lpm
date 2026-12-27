@@ -6,7 +6,15 @@ import UIKit
 /// Video and audio in the system player: scrubbing, full screen, AirPlay, PiP.
 struct MediaPlayerView: UIViewControllerRepresentable {
     let url: URL
+    /// The video's path on the Mac, to go on from where it was left; nil always starts over.
+    var place: String? = nil
     var playback: AnswerVideoPlayback? = nil
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor final class Coordinator {
+        var place: VideoPlaceKeeper?
+    }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         // Sound even with the ring switch on silent, like any video player.
@@ -14,6 +22,7 @@ struct MediaPlayerView: UIViewControllerRepresentable {
         let vc = AVPlayerViewController()
         let player = AVPlayer(url: url)
         vc.player = player
+        context.coordinator.place = place.map { VideoPlaceKeeper($0, player) }
         playback?.follow(player)
         player.play()
         return vc
@@ -21,7 +30,8 @@ struct MediaPlayerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {}
 
-    static func dismantleUIViewController(_ vc: AVPlayerViewController, coordinator: ()) {
+    static func dismantleUIViewController(_ vc: AVPlayerViewController, coordinator: Coordinator) {
+        coordinator.place?.stop()
         vc.player?.pause()
         vc.player = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

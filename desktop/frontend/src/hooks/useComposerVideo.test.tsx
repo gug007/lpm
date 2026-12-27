@@ -5,17 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnswerMode } from "../store/answerMode";
 import { useComposerVideo } from "./useComposerVideo";
 
-const host = vi.hoisted(() => ({ isMac: true }));
 const setup = vi.hoisted(() => ({ ready: true, asked: 0 }));
 vi.mock("../store/videoSetup", () => ({
   ensureVideoReady: async () => {
     setup.asked += 1;
     return setup.ready;
-  },
-}));
-vi.mock("../platform", () => ({
-  get isMac() {
-    return host.isMac;
   },
 }));
 
@@ -43,7 +37,6 @@ function render(props: Partial<Input> = {}) {
 }
 
 beforeEach(() => {
-  host.isMac = true;
   setup.ready = true;
   setup.asked = 0;
   cwd = `/work/${++folders}`;
@@ -66,14 +59,14 @@ describe("useComposerVideo", () => {
     expect(video.available).toBe(false);
   });
 
-  it("always offers a video to an agent on this Mac", () => {
+  it("always offers a video to an agent on this computer", () => {
     render({ listed: false, local: true });
     expect(video.available).toBe(true);
     render({ cli: null, local: true });
     expect(video.available).toBe(false);
   });
 
-  it("checks the setup before turning on on this Mac, and turns on once it's ready", async () => {
+  it("checks the setup before turning on on this computer, and turns on once it's ready", async () => {
     render({ listed: false, local: true });
     await act(async () => video.toggle());
     expect(setup.asked).toBe(1);
@@ -100,13 +93,5 @@ describe("useComposerVideo", () => {
   it("never offers it to a guest at a shared tab", () => {
     render({ guest: true });
     expect(video.available).toBe(false);
-  });
-
-  it("says why where this computer can't record", () => {
-    host.isMac = false;
-    render({ local: true });
-    expect(video.offReason).toBe("Videos record on a Mac");
-    render();
-    expect(video.offReason).toBeNull();
   });
 });

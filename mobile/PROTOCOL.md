@@ -1497,7 +1497,7 @@ button beside it once Customize Footer switches it on.
 **AnswerVideo**: `{ "id": "…", "item": "<entry id>", "depth": "idea"|"steps"|"code",
 "quality"?: "low"|"normal"|"high",
 "stage": "making"|"ready"|"failed", "step": 0–3, "startedAt": N,
-"now"?: { "label": "…", "percent"?: 0–100, "endsAt"?: N }, "title"?: "…",
+"now"?: { "label": "…", "percent"?: 0–100, "endsAt"?: N }, "title"?: "…", "still"?: "…",
 "error"?: "…", "media"?: { "path": "…", "kind": "video", "made": true, "duration"?: N,
 "poster"?: "…", "chapters"?: [{ "at": N, "title": "…" }] }, "lines"?: [{ "at": N, "text":
 "…" }] }` — a video explaining one answer, one at most for each. `step` is what it's on:
@@ -1507,7 +1507,9 @@ is what one being made is doing, to show in place of the step's name: `percent` 
 that step is (100 once it's done, which isn't shown as a number), and `endsAt`, in epoch
 ms, when the video will be ready, which only the last step knows; the phone counts it down
 itself. It's left out while the script is written, and by a Mac that can't tell, whose
-current step then shows half full. A
+current step then shows half full. `still` is a picture of one on its way, or the last one
+of a stopped one, read with `fileChunk`; there's none before its scenes are drawn, nor from
+an older Mac. A
 `"ready"` one has `media`, whose file and `poster` are read with `fileChunk`, and `lines`,
 what it says and from which second. The computer keeps them with the session, so every
 device shows the same ones: every `reset: true` frame carries them, `[]` when there are
@@ -1516,9 +1518,12 @@ frame after they change; keep the last ones a frame carried until the next `rese
 A Mac that predates them sends neither, nor does an agent's own conversation (`agent`), and
 the phone then offers no video. The button sits in the row under a reply, dimmed with
 `videosOff` (a tap says why): it asks how far the video goes, turns into how far along it
-is, then opens it. Under the row a strip has the step ("Recording the voice · 40%", and
-once there's an `endsAt` "62% · about 2 min left" alone, which fits) with Stop, then the still with Watch,
-or why it stopped with Try Again. The Mac's notification that one is ready, or stopped,
+is, and goes once there's one to play. Under the row is the player, the same size
+throughout: `still` under the step, its share and "2 min left" with Stop, then the `poster`
+with Play, whose tap opens the player with its lines and chapters, or `still` under a warning
+sign with why it stopped, Try Again and Dismiss. Beside a finished one's title are Make It
+Sharper, for one in Low quality, and Video Options. The phone keeps where each video was
+left: its poster then says "0:31 left" over a bar, and Play goes on from there. The Mac's notification that one is ready, or stopped,
 opens its tab (`"target": "tellWhen"`).
 
 **AgentVideo**: `{ "id": "…", "title": "…", "stage": "making"|"ready"|"failed",

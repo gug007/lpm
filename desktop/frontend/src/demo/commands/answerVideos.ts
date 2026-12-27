@@ -13,6 +13,8 @@ export const STEP_MS = 3000;
 export const STEPS = 4;
 // How often a step moves on within itself.
 export const PARTS = 3;
+// The first step with something to see.
+export const SCENES = 2;
 const kept = new Map<string, AnswerVideo[]>();
 // The finished video each one made again came from, back if that one is stopped.
 const before = new Map<string, AnswerVideo>();
@@ -84,8 +86,13 @@ function advance(project: string, sessionId: string, id: string, part = 1): void
     const left = (STEPS - step - share) * STEP_MS;
     const next: AnswerVideo =
       step < STEPS
-        ? { ...video, step, now: demoNow(step, share, Date.now() + left) }
-        : { ...video, ...SAMPLE, stage: "ready", now: undefined };
+        ? {
+            ...video,
+            step,
+            now: demoNow(step, share, Date.now() + left),
+            still: step < SCENES ? undefined : SAMPLE.media?.poster,
+          }
+        : { ...video, ...SAMPLE, stage: "ready", now: undefined, still: undefined };
     kept.set(sessionId, videos.map((v) => (v.id === id ? next : v)));
     listDemoVideo(next, project, terminalOfSession(sessionId));
     if (step < STEPS) advance(project, sessionId, id, (part % PARTS) + 1);
@@ -116,7 +123,7 @@ export const answerVideoCommands: CommandMap = {
     const videos = demoVideos(sessionId).map((video): AnswerVideo => {
       if (video.id !== str(args.id)) return video;
       before.set(id, video);
-      return { ...video, id, quality: qualityOf(args.quality), stage: "making", step: STEPS - 1, startedAt: Date.now() };
+      return { ...video, id, quality: qualityOf(args.quality), stage: "making", step: STEPS - 1, startedAt: Date.now(), still: STILL };
     });
     kept.set(sessionId, videos);
     advance(str(args.projectName), sessionId, id);

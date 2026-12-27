@@ -850,8 +850,7 @@ fn start_internal(
             builder.env(crate::agentbrowser::ENV, url);
         }
         // The narrator picked in the Video settings window, for an explaincast too
-        // old to read it from its settings file. Videos record on a Mac only.
-        #[cfg(target_os = "macos")]
+        // old to read it from its settings file.
         if let Some(voice) = crate::video_settings::narrator_env() {
             builder.env(crate::video_settings::VOICE_ENV, voice);
         }

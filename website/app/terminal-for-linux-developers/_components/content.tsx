@@ -101,7 +101,7 @@ export const NOTES: OsNote[] = [
   },
   {
     title: "What isn't on Linux",
-    body: "Voice dictation and the prompt box's Video button rely on Mac apps, so they're Mac-only.",
+    body: "Voice dictation relies on a Mac app, so it's Mac-only.",
   },
 ];
 

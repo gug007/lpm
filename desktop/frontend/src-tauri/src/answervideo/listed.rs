@@ -13,8 +13,6 @@ pub(crate) fn listed(app: &AppHandle, since: i64) -> Vec<MakingVideo> {
         .into_iter()
         .map(|(kept, live)| {
             let session = AgentSession::of_key(&kept.session);
-            let making = kept.stage == Stage::Making;
-            let folder = kept.folder.as_deref().filter(|_| making);
             MakingVideo {
                 terminal_id: session
                     .and_then(|s| crate::remote::answer_video::terminal_of(app, &s)),
@@ -23,7 +21,7 @@ pub(crate) fn listed(app: &AppHandle, since: i64) -> Vec<MakingVideo> {
                     .clone()
                     .or_else(|| progress::title(kept.folder.as_deref()?))
                     .unwrap_or_else(|| TITLE.into()),
-                still: folder.and_then(progress::still),
+                still: live.still,
                 duration: (kept.stage == Stage::Ready)
                     .then(|| store::length(&kept.id))
                     .flatten(),

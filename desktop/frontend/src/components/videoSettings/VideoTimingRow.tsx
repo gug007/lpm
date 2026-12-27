@@ -1,5 +1,6 @@
 import { VideoClearKey, VideoSetKey } from "../../../bridge/commands";
 import { useSpeechPriceUnit } from "../../hooks/useSpeechPricing";
+import { MACHINE } from "../../machineWords";
 import { pricePer, WHISPER_CENTS_PER_MINUTE } from "../../speech";
 import { OpenAIKeyField } from "../OpenAIKeyField";
 import { SettingsRow } from "../SettingsRow";
@@ -24,7 +25,7 @@ export function VideoTimingRow({
     ) : openaiKey ? (
       `Whisper times the words with your OpenAI key, in any language · ${pricePer(WHISPER_CENTS_PER_MINUTE, unit)}`
     ) : localVoiceReady ? (
-      "Timed on this Mac, English only. An OpenAI key times every language"
+      `Timed on ${MACHINE.thisMachine}, English only. An OpenAI key times every language`
     ) : localVoiceReady === null ? (
       "An OpenAI key times the words in any language, or the local voice in English"
     ) : (

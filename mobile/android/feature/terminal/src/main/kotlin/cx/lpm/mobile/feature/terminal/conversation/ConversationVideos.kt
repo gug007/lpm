@@ -12,7 +12,7 @@ import cx.lpm.mobile.core.model.VideoQuality
 
 /**
  * What a chat's answers know of their videos (iOS `ConversationVideos`), and how to ask for
- * one. Read by the buttons and strips alone, so a video on its way doesn't draw the answers
+ * one. Read by the buttons and figures alone, so a video on its way doesn't draw the answers
  * again.
  */
 @Stable

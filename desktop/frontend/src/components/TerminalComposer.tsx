@@ -240,6 +240,7 @@ import { sendWithoutScrolling } from "../conversation/pending";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { useDictatedDrafts } from "./useDictatedDrafts";
 import type { ComposerLaunch } from "../composerLaunch";
+import { wslDistroOf } from "../wslPath";
 import { FIELD_SIZE_CLASS, PLACEHOLDER_SPOT_CLASS } from "./InputComposer";
 
 interface TerminalComposerProps {
@@ -509,6 +510,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     local: !isRemotePeer && !projectIsRemote,
     guest,
     ssh: projectIsRemote,
+    wsl: wslDistroOf(cwd) !== null,
     project: lpmProject,
   });
   const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));

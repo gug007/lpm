@@ -19,6 +19,7 @@ pub(crate) use tell::{from_peer, DONE_EVENT};
 use crate::agent_session_titles::validate_project_name;
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
+use crate::sys::MACHINE;
 use ask::Depth;
 use quality::Quality;
 use store::{Kept, Stage};
@@ -27,8 +28,6 @@ use store::{Kept, Stage};
 /// and hears `videos` with the conversation.
 pub(crate) const FEATURE: &str = "answerVideos";
 
-const NOT_SET_UP: &str =
-    "Videos aren't set up on that Mac yet. Click Explain in a video under an answer there first.";
 const NOT_THERE: &str = "This isn't in the conversation any more.";
 const TOO_OLD: &str = "Update the explaincast skill to pick a video's quality.";
 const NO_SOURCE: &str =
@@ -42,14 +41,23 @@ pub(crate) fn usual_quality() -> Option<&'static str> {
 
 /// Why no video can be made of this chat's answers, when none can.
 pub(crate) fn off(project: &str, session: &AgentSession) -> Option<&'static str> {
-    if !cfg!(target_os = "macos") {
-        return Some(crate::video_setup::NOT_MAC);
-    }
     if !matches!(session.provider.as_str(), "claude" | "codex") {
         return Some("Videos need Claude Code or Codex");
     }
-    let remote = crate::config::spawn_info(project).is_ok_and(|info| info.is_remote);
-    remote.then_some("Videos can't be made for a project on a server")
+    let info = crate::config::spawn_info(project).ok()?;
+    off_in(&info.root, info.is_remote)
+}
+
+/// Why none can be made for a project in `root`: its agents don't run on this
+/// computer itself, where explaincast and its tools are.
+fn off_in(root: &str, is_remote: bool) -> Option<&'static str> {
+    if is_remote {
+        Some("Videos can't be made for a project on a server")
+    } else if crate::wsl::parse(root).is_some() {
+        Some("Videos can't be made for a WSL project")
+    } else {
+        None
+    }
 }
 
 pub(crate) fn of(session: &AgentSession) -> Vec<AnswerVideo> {
@@ -67,7 +75,9 @@ fn ready(project: &str, session: &AgentSession) -> Result<String, String> {
         return Err(reason.into());
     }
     if !crate::video_setup::is_set_up() {
-        return Err(NOT_SET_UP.into());
+        return Err(format!(
+            "Videos aren't set up on that {MACHINE} yet. Click Explain in a video under an answer there first."
+        ));
     }
     Ok(crate::config::spawn_info(project)?.root)
 }
@@ -110,7 +120,14 @@ pub(crate) fn start(
         session.provider.clone(),
         talk.question.clone(),
     );
-    let prompt = ask::prompt(&session.provider, &talk, kept.depth, kept.quality, &root);
+    let prompt = ask::prompt(
+        &session.provider,
+        &talk,
+        kept.depth,
+        kept.quality,
+        &root,
+        &run::videos()?,
+    );
     run::start(app, kept, &prompt, &root)?;
     Ok(store::of(session))
 }
@@ -231,4 +248,18 @@ pub fn answer_video_remove(
         session_id,
     };
     remove(&session, &id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_video_needs_a_project_on_this_computer_itself() {
+        assert_eq!(off_in("/Users/dana/app", false), None);
+        assert_eq!(off_in(r"C:\Users\dana\app", false), None);
+        assert!(off_in("/home/dana/app", true).unwrap().contains("server"));
+        let wsl = r"\\wsl.localhost\Ubuntu\home\dana\app";
+        assert!(off_in(wsl, false).unwrap().contains("WSL"));
+    }
 }

@@ -156,9 +156,9 @@ class ComposerVideoUiTest {
     }
 
     @Test
-    fun `a computer that can't record says so on a row that's off`() {
-        tray(video(on = false, offReason = R.string.video_needs_mac))
-        compose.onNodeWithText("Videos record on a Mac").assertExists()
+    fun `where one can't be made its row is off and says why`() {
+        tray(video(on = false, offReason = R.string.answer_not_in_ssh))
+        compose.onNodeWithText("Not available in SSH projects").assertExists()
         compose.onNodeWithText("Answer as a video").assertIsNotEnabled().performClick()
         assertEquals(emptyList<String>(), events)
     }

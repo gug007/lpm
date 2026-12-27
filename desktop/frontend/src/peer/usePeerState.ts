@@ -125,6 +125,8 @@ export interface PeerClient {
   agentRun?: boolean | null;
   // A new worktree there can start on a branch picked for it.
   supportsWorktreeFrom?: boolean;
+  // It can be set up for videos from here.
+  supportsVideoSetup?: boolean;
   // Its terminals and agents keep running when lpm there restarts.
   keepsTerminals?: boolean;
   pinned?: boolean;

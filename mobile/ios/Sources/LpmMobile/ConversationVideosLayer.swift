@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A chat's videos of its answers: what their buttons and strips read, the sheet that
+/// A chat's videos of its answers: what their buttons and figures read, the sheet that
 /// asks how far one goes, and the player.
 struct ConversationVideosLayer: ViewModifier {
     @Environment(AppModel.self) private var model

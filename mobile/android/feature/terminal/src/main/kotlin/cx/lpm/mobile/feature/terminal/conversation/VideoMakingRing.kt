@@ -24,17 +24,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.model.AgentVideo
+import cx.lpm.mobile.core.model.VideoInProgress
 
 /** Light in both themes, as it's drawn over a picture. */
-internal val agentVideoTint = Color(0xFFA78BFA)
+internal val videoTint = Color(0xFFA78BFA)
 
 /**
  * How far the step a video is on is, as a ring around the number. A step with nothing to
  * measure keeps the ring empty.
  */
 @Composable
-internal fun AgentVideoRing(video: AgentVideo, modifier: Modifier = Modifier) {
+internal fun VideoMakingRing(video: VideoInProgress, modifier: Modifier = Modifier) {
     val share by animateFloatAsState(
         targetValue = if (video.now?.percent == null) 0f else video.stepShare,
         animationSpec = tween(500),
@@ -59,7 +59,7 @@ internal fun AgentVideoRing(video: AgentVideo, modifier: Modifier = Modifier) {
                     style = line
                 )
                 if (share > 0f) {
-                    drawArc(agentVideoTint, -90f, 360f * share, false, at, within, style = line)
+                    drawArc(videoTint, -90f, 360f * share, false, at, within, style = line)
                 }
             },
         contentAlignment = Alignment.Center

@@ -3,14 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettingsStore } from "../../store/settings";
-import { useVideoSetup } from "../../store/videoSetup";
+import { HERE, patchVideoSetup, videoSetupOf } from "../../store/videoSetup";
 import type { VideoSetupPart } from "../../videoSetup";
 import { VideoSettingsBody } from "./VideoSettingsBody";
 
-vi.mock("../../platform", async (original) => ({
-  ...(await original<typeof import("../../platform")>()),
-  isMac: true,
-}));
 const info = { keys: { openai: false, gemini: false, "google-cloud": false }, videosDir: "/Users/me/Movies/explaincast" };
 const voice = (id: string, note = "") => ({ id, name: id, note, language: null });
 const MODELS = [
@@ -47,7 +43,7 @@ const MODELS = [
 ];
 // What the window's own setup check finds: the parts each test starts with.
 let newer: VideoSetupPart[] | null = null;
-const found = (): VideoSetupPart[] | null => newer ?? useVideoSetup.getState().parts;
+const found = (): VideoSetupPart[] | null => newer ?? videoSetupOf(HERE).parts;
 vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: () => {} }));
 vi.mock("../../../bridge/commands", () => ({
   VideoSettingsInfo: () => Promise.resolve(info),
@@ -73,7 +69,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   newer = null;
-  useVideoSetup.setState({ parts: [ready("skill"), ready("ffmpeg"), ready("voice")], running: false });
+  patchVideoSetup(HERE, { parts: [ready("skill"), ready("ffmpeg"), ready("voice")], running: false });
   useSettingsStore.setState({ update: (partial) => Promise.resolve(void useSettingsStore.setState(partial)) });
 });
 
@@ -161,7 +157,7 @@ describe("Video settings", () => {
 
   it("leaves only Normal with an explaincast from before qualities", async () => {
     useSettingsStore.setState({ videoQuality: "high" });
-    useVideoSetup.setState({ parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
+    patchVideoSetup(HERE, { parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
     await render();
     const levels = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Video quality"] button')];
     expect(levels.map((b) => b.disabled)).toEqual([true, false, true]);
@@ -170,7 +166,7 @@ describe("Video settings", () => {
   });
 
   it("has every quality once lpm has updated an old explaincast", async () => {
-    useVideoSetup.setState({ parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
+    patchVideoSetup(HERE, { parts: [{ ...ready("skill"), noQuality: true }, ready("ffmpeg"), ready("voice")] });
     newer = [ready("skill"), ready("ffmpeg"), ready("voice")];
     await render();
     const levels = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Video quality"] button')];
@@ -178,7 +174,7 @@ describe("Video settings", () => {
   });
 
   it("sends the window to setup when parts are missing", async () => {
-    useVideoSetup.setState({ parts: [ready("skill"), { ...ready("ffmpeg"), ready: false }, { ...ready("voice"), ready: false }] });
+    patchVideoSetup(HERE, { parts: [ready("skill"), { ...ready("ffmpeg"), ready: false }, { ...ready("voice"), ready: false }] });
     await render();
     expect(text()).toContain("2 parts to install");
     expect(text()).toContain("Set up…");

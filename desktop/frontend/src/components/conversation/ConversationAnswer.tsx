@@ -168,7 +168,7 @@ export function ConversationAnswer({
           <ConversationChangedFiles id={`allFiles:${id}`} files={files} />
         </div>
       )}
-      {video.strip}
+      {video.figure}
       {latest && id && <ConversationNextSteps reply={id} found={nextSteps} />}
       {menu(
         fromMore

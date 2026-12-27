@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { setAgentTabView } from "../conversation/agentTabView";
 
-// The answer's video playing in its chat, one at a time, kept here so it's
-// still open when its row is drawn again.
+// The answer's video playing in its chat, one at a time, kept here so one asked
+// for from outside its chat plays once its row is drawn.
 interface AnswerVideoStore {
   open: string | null;
   /** Asked for from outside its chat, which brings it into view. */

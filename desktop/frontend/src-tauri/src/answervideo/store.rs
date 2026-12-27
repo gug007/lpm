@@ -77,6 +77,9 @@ pub struct AnswerVideo {
     pub(super) now: Option<Now>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) title: Option<String>,
+    /// A picture of it so far, until it's ready.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) still: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -98,11 +101,14 @@ struct Row {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Live {
     pub(super) now: Option<Now>,
+    pub(super) still: Option<String>,
     /// In ms since the epoch.
     pub(super) ended: Option<i64>,
 }
 
 struct Details {
+    /// The last there was to see of one that stopped.
+    still: Option<String>,
     media: Option<Media>,
     lines: Vec<Line>,
 }
@@ -120,7 +126,12 @@ impl Details {
                 media
             });
         let lines = folder.map(progress::lines).unwrap_or_default();
-        Self { media, lines }
+        let still = kept.folder.as_deref().filter(|_| kept.stage == Stage::Failed);
+        Self {
+            still: still.and_then(progress::still),
+            media,
+            lines,
+        }
     }
 }
 
@@ -140,7 +151,11 @@ impl Row {
     /// None once its file is gone: moved to the Trash from the Gallery.
     fn shown(&self, with_quality: bool) -> Option<AnswerVideo> {
         let there = |media: &Media| Path::new(&media.path).is_file();
-        let Details { media, lines } = self.details();
+        let Details {
+            still,
+            media,
+            lines,
+        } = self.details();
         if self.kept.stage == Stage::Ready && !media.as_ref().is_some_and(there) {
             return None;
         }
@@ -155,6 +170,7 @@ impl Row {
             started_at: kept.started,
             now: self.live.now.clone(),
             title: kept.title.clone(),
+            still: self.live.still.clone().or_else(|| still.clone()),
             error: kept.error.clone(),
             media: media.clone(),
             lines: lines.clone(),
@@ -245,6 +261,7 @@ pub(super) fn change(id: &str, f: impl FnOnce(&mut Kept)) -> bool {
             let making = next.stage == Stage::Making;
             let live = Live {
                 now: row.live.now.take().filter(|_| making),
+                still: row.live.still.take().filter(|_| making),
                 ended: (!making).then(crate::status::now_millis),
             };
             *row = Row::new(next);
@@ -255,13 +272,17 @@ pub(super) fn change(id: &str, f: impl FnOnce(&mut Kept)) -> bool {
     })
 }
 
-/// Sets what video `id` is at now.
-pub(super) fn say(id: &str, now: Option<Now>) {
+/// Sets what video `id` is at now, and a picture of it so far.
+pub(super) fn say(id: &str, now: Option<Now>, still: Option<String>) {
     let new = with(|rows| {
         let row = rows
             .iter_mut()
             .find(|row| row.kept.id == id && row.kept.stage == Stage::Making)?;
-        (row.live.now != now).then(|| row.live.now = now)
+        let new = row.live.now != now || row.live.still != still;
+        new.then(|| {
+            row.live.now = now;
+            row.live.still = still;
+        })
     });
     if new.is_some() {
         crate::videomaking::changed();
@@ -283,8 +304,11 @@ pub(super) fn all_since(since: i64) -> Vec<(Kept, Live)> {
         rows.iter()
             .filter_map(|row| {
                 let ended = ended(row)?;
-                let now = row.live.now.clone();
-                Some((row.kept.clone(), Live { now, ended }))
+                let live = Live {
+                    ended,
+                    ..row.live.clone()
+                };
+                Some((row.kept.clone(), live))
             })
             .collect()
     })

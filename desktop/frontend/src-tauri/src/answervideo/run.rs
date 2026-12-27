@@ -7,21 +7,31 @@ use super::{progress, tell};
 use crate::claude_dirs::modified;
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
+use crate::video_settings::videos_root;
 use crate::videomaking::progress_file::Progress;
 use serde_json::Value;
 use std::fs::File;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const LOOK: Duration = Duration::from_secs(2);
 /// Videos take 5 to 20 minutes. One still at it after this long is stuck. Counted
-/// with `Instant`, which stops while the Mac sleeps, as the agent does.
+/// with `Instant`, which stops while the computer sleeps, as the agent does.
 const LONGEST: Duration = Duration::from_secs(90 * 60);
 const REASON_CHARS: usize = 160;
+/// A long answer is more than Windows takes on a command line, and in some
+/// alphabets more than Linux takes as one argument.
+const PROMPT_IN_ARGS: bool = cfg!(target_os = "macos");
 
 fn dir() -> PathBuf {
     crate::config::lpm_dir().join("answer-videos")
+}
+
+/// What its agent is asked, where that isn't an argument.
+fn asked(id: &str) -> PathBuf {
+    dir().join(format!("{id}.txt"))
 }
 
 fn output(id: &str) -> PathBuf {
@@ -32,14 +42,9 @@ fn errors(id: &str) -> PathBuf {
     dir().join(format!("{id}.err"))
 }
 
-#[cfg(target_os = "macos")]
-fn videos_root() -> Option<PathBuf> {
-    crate::video_settings::videos_root()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn videos_root() -> Option<PathBuf> {
-    None
+/// The folder every video gets its own folder in.
+pub(super) fn videos() -> Result<PathBuf, String> {
+    videos_root().ok_or_else(|| "No folder for videos".into())
 }
 
 /// Starts `kept`'s agent on `prompt` and watches it from a thread of its own.
@@ -55,7 +60,7 @@ pub(super) fn start(
     if !crate::sys::which(&cli) {
         return Err(format!("{cli} isn't on this {}", crate::sys::MACHINE));
     }
-    let videos = videos_root().ok_or(crate::video_setup::NOT_MAC)?;
+    let videos = videos()?;
     std::fs::create_dir_all(&videos).map_err(|e| e.to_string())?;
     let id = kept.id.clone();
     store::add(kept.clone())?;
@@ -84,25 +89,36 @@ fn launch(
     root: &str,
     videos: &Path,
 ) -> Result<Child, String> {
-    let (args, cwd) = if cli == "codex" {
-        (ask::codex_args(prompt, videos), videos)
+    let (mut args, cwd) = if cli == "codex" {
+        (ask::codex_args(videos), videos)
     } else {
-        (
-            ask::claude_args(prompt, root, videos, &skills()),
-            Path::new(root),
-        )
+        (ask::claude_args(root, videos, &skills()), Path::new(root))
     };
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+    let stdin = if PROMPT_IN_ARGS {
+        args.push(prompt.into());
+        Stdio::null()
+    } else {
+        let file = asked(&kept.id);
+        private(&file)?
+            .write_all(prompt.as_bytes())
+            .map_err(|e| e.to_string())?;
+        File::open(file).map_err(|e| e.to_string())?.into()
+    };
     let mut cmd = crate::shellpath::cli_command(cli, &args);
     cmd.current_dir(cwd)
-        .stdin(Stdio::null())
+        .stdin(stdin)
         .stdout(private(&output(&kept.id))?)
         .stderr(private(&errors(&kept.id))?);
     let spawn = crate::claude_pool::spawn_env(&kept.project, None, true);
     crate::agent_env::AgentEnv::new(spawn.env, &kept.project, None).apply(&mut cmd);
     // explaincast says these of a video made in a tab, which this one isn't.
     cmd.env_remove("LPM_PROJECT_NAME").env_remove("LPM_PANE_ID");
+    crate::explaincast_dirs::apply(&mut cmd);
+    #[cfg(unix)]
     crate::osproc::detach(&mut cmd);
+    #[cfg(windows)]
+    crate::procwin::detach(&mut cmd);
     cmd.spawn()
         .map_err(|e| format!("{cli} couldn't start: {e}"))
 }
@@ -120,7 +136,7 @@ fn skills() -> Vec<String> {
     let linked = crate::lpm_commands::claude_skills_dir().join(SKILL);
     let mut found = vec![linked.clone()];
     found.extend(
-        std::fs::canonicalize(&linked)
+        dunce::canonicalize(&linked)
             .ok()
             .filter(|real| *real != linked),
     );
@@ -205,7 +221,11 @@ fn follow(kept: Kept, mut child: Option<Child>, videos: &Path) -> Option<Kept> {
             k.step = step;
             k.folder.clone_from(&folder);
         });
-        store::say(&id, own.and_then(|own| own.now(step)));
+        store::say(
+            &id,
+            own.and_then(|own| own.now(step)),
+            folder.as_deref().and_then(progress::still),
+        );
         if !there {
             // Stopped: its process is on the way out.
             if let Some(mut child) = child {
@@ -270,7 +290,7 @@ fn finished(folder: PathBuf, since: SystemTime) -> Option<(PathBuf, Option<Strin
 
 fn take_still(mp4: &Path, to: &Path) {
     let length = crate::gallery::videos::extras(mp4).duration.unwrap_or(0.0);
-    let _ = crate::osproc::command("ffmpeg")
+    let _ = crate::osproc::command(crate::video_setup::ffmpeg())
         .args([
             "-v",
             "error",
@@ -293,8 +313,9 @@ fn read(path: &Path) -> String {
 }
 
 fn clear(id: &str) {
-    let _ = std::fs::remove_file(output(id));
-    let _ = std::fs::remove_file(errors(id));
+    for file in [asked(id), output(id), errors(id)] {
+        let _ = std::fs::remove_file(file);
+    }
 }
 
 /// Why an agent that couldn't do its work stopped, in its own words. One that

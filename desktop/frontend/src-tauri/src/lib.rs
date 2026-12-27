@@ -223,7 +223,7 @@ mod duplicate_space;
 mod envhand;
 mod envref;
 mod envsecret;
-#[cfg(target_os = "macos")]
+mod explaincast_dirs;
 mod explaincast_update;
 mod fdlimit;
 mod file_browser;
@@ -730,6 +730,7 @@ mod vaultcred;
 #[cfg(target_os = "macos")]
 mod vaultkeychain;
 mod vaultkeyfile;
+mod video_keys;
 mod video_settings;
 mod video_setup;
 mod video_voice_sample;
@@ -1227,6 +1228,8 @@ pub fn run() {
     applog::start();
     #[cfg(windows)]
     sys::keep_std_handles_from_children();
+    #[cfg(windows)]
+    video_setup::keep_own_node_first();
 
     // Turn off macOS smart substitutions before any webview is created so the
     // composer never rewrites typed text (e.g. double space -> ". ").
@@ -1307,7 +1310,6 @@ pub fn run() {
         .setup(|app| {
             firstlaunch::seed_defaults();
             // A narrator picked before explaincast read its settings file.
-            #[cfg(target_os = "macos")]
             video_settings::sync_narrator(&config::load_settings());
             let handle = app.handle().clone();
             lesson::start(handle.clone());
@@ -1454,7 +1456,6 @@ pub fn run() {
                 updateidle::start(handle.clone());
                 dailyping::start(handle.clone());
                 disk::auto::start(handle.clone());
-                #[cfg(target_os = "macos")]
                 explaincast_update::start(handle.clone());
             }
 

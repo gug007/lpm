@@ -5,6 +5,8 @@ import Foundation
 protocol VideoInProgress {
     var step: Int { get }
     var now: AnswerVideo.Now? { get }
+    /// A picture of it so far, on the Mac.
+    var still: String? { get }
     var error: String? { get }
 }
 
@@ -21,6 +23,17 @@ extension VideoInProgress {
 
     /// How far its step is, "62%", while that says something.
     var percentLabel: String? { now?.percent.flatMap { $0 < 100 ? "\(Int($0.rounded()))%" : nil } }
+
+    /// How long until it's ready or, while nobody knows, since it was asked for.
+    func clock(since: Date, at date: Date) -> String {
+        if let endsAt = now?.endsAt {
+            let left = endsAt.timeIntervalSince(date)
+            if left <= 0 { return "almost done" }
+            return left < 60 ? "under 1 min left" : "\(Int((left / 60).rounded())) min left"
+        }
+        let minutes = Int(date.timeIntervalSince(since) / 60)
+        return minutes < 1 ? "just started" : "\(minutes) min so far"
+    }
 
     var failedLabel: String {
         error ?? "It stopped while \(stepLabel.prefix(1).lowercased())\(stepLabel.dropFirst())"

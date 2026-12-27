@@ -1,5 +1,6 @@
 import QuickLook
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The body of a loaded preview, picked by the file's kind.
 struct FilePreviewContent: View {
@@ -20,6 +21,8 @@ struct FilePreviewContent: View {
     @State private var text: String?
     @State private var linkedFile: FilePreviewTarget?
 
+    private var isMovie: Bool { UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true }
+
     var body: some View {
         switch kind {
         case .text:
@@ -38,7 +41,7 @@ struct FilePreviewContent: View {
                 }
                 .sheet(item: $linkedFile) { FilePreviewSheet(target: $0, onMention: onMention).environment(model) }
         case .media:
-            MediaPlayerView(url: url)
+            MediaPlayerView(url: url, place: isMovie ? path : nil)
                 .ignoresSafeArea(edges: .bottom)
         case .document:
             if QLPreviewController.canPreview(url as NSURL) {

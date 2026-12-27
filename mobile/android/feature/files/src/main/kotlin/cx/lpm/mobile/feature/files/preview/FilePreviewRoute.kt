@@ -104,7 +104,9 @@ fun FilePreviewRoute(
                     onSwipe = viewModel::step
                 )
             },
-            media = { file, mediaModifier -> MediaPlayer(file, mediaModifier) }
+            media = { file, mediaModifier ->
+                MediaPlayer(file, mediaModifier, place = state.path.takeIf(::isVideo))
+            }
         )
         FilePreviewSheet(
             state = state,

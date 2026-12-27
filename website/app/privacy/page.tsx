@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: December 18, 2026
+        Last updated: December 27, 2026
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -178,16 +178,18 @@ export default function PrivacyPage() {
             generate and cloud-narrated videos send the text
             or prompt from your computer straight to OpenAI or Google (Gemini
             or Cloud Text-to-Speech), billed to your key, and that provider
-            receives it. Kokoro downloads its model once, from PyPI and Hugging Face, then speaks on your computer; it and the video voice on your Mac send your text nowhere.
+            receives it. Kokoro downloads its model once, from PyPI and Hugging Face, then speaks on your computer; it and the local video voice send your text nowhere.
           </li>
           <li>
-            <strong>Video answers</strong>: only when you set them up on a Mac.
-            The setup downloads the explaincast skill from GitHub, its recording
-            tools through Homebrew and npm, Playwright&rsquo;s Chromium, and a
-            voice model. After that, the app asks GitHub&rsquo;s API at launch
-            and every 24 hours, without your account, whether the skill has a
-            newer version, and replaces the copy it downloaded, unless you
-            changed it.
+            <strong>Video answers</strong>: only when you set them up. The
+            setup downloads the explaincast skill from GitHub, its recording
+            tools (through Homebrew and npm on a Mac; from nodejs.org, GitHub
+            and npm on Linux and Windows), Playwright&rsquo;s Chromium, with
+            the system libraries it needs from your Linux distribution, and a
+            voice model from Hugging Face. After that, the app asks
+            GitHub&rsquo;s API at launch and every 24 hours, without your
+            account, whether the skill has a newer version, and replaces the
+            copy it downloaded, unless you changed it.
           </li>
           <li>
             <strong>Crash reports</strong> are on until you turn off Send

@@ -113,7 +113,7 @@ export const NOTES: OsNote[] = [
   },
   {
     title: "What isn't on Windows",
-    body: "Voice dictation and the prompt box's Video button rely on Mac apps, lpm Link can't wake the PC or open lpm while it's closed, and there's no ARM64 build.",
+    body: "Voice dictation relies on a Mac app, video answers aren't available in WSL projects, lpm Link can't wake the PC or open lpm while it's closed, and there's no ARM64 build.",
   },
 ];
 

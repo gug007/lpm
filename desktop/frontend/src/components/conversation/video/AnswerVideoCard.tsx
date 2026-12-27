@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { ANSWER_VIDEO_DEPTHS, type AnswerVideoDepth } from "../../../conversation/answerVideo";
-import { isPeerName } from "../../../peer/markers";
-import { refreshVideoSetup, useVideoSetup } from "../../../store/videoSetup";
+import { peerSlugOf } from "../../../peer/markers";
+import { HERE, refreshVideoSetup, useVideoSetupOf } from "../../../store/videoSetup";
 import { VIDEO_QUALITY_INFO, type VideoQuality } from "../../../videoQuality";
 import { isVideoSetUp } from "../../../videoSetup";
 import { VideoQualityPicker } from "../../VideoQualityPicker";
@@ -12,8 +12,8 @@ import { AnswerVideoDepthRow } from "./AnswerVideoDepthRow";
 // What resting on an answer's Video button shows: how good the video looks, how
 // deep it goes, one click from starting it, and who will narrate it. A quality
 // picked goes with the card, so the next video starts with the usual one. Before
-// the one-time setup it only says that comes first. The narrator is this Mac's,
-// so it's left out for a chat on another.
+// the one-time setup it only says that comes first. The narrator is this
+// computer's, so it's left out for a chat on another.
 export function AnswerVideoCard({
   depth,
   quality,
@@ -26,14 +26,15 @@ export function AnswerVideoCard({
   onStart: (depth: AnswerVideoDepth) => void;
 }) {
   const { projectName } = useConversationScope();
-  const elsewhere = isPeerName(projectName);
-  const parts = useVideoSetup((s) => s.parts);
+  const computer = peerSlugOf(projectName) ?? HERE;
+  const parts = useVideoSetupOf(computer, (s) => s.parts);
+  const unknown = parts === null;
   useEffect(() => {
-    if (!elsewhere && useVideoSetup.getState().parts === null) void refreshVideoSetup();
-  }, [elsewhere]);
+    if (unknown) void refreshVideoSetup(computer);
+  }, [unknown, computer]);
   useEffect(() => () => onQuality(null), [onQuality]);
 
-  if (!elsewhere && parts && !isVideoSetUp(parts)) {
+  if (parts && !isVideoSetUp(parts)) {
     return <span className="block px-2.5 py-1.5 text-[var(--text-primary)]">Explain in a video · one-time setup first</span>;
   }
   return (
@@ -56,7 +57,7 @@ export function AnswerVideoCard({
           {VIDEO_QUALITY_INFO[quality].wait}
         </span>
       </span>
-      {!elsewhere && <VideoVoiceLine />}
+      {computer === HERE && <VideoVoiceLine />}
     </span>
   );
 }

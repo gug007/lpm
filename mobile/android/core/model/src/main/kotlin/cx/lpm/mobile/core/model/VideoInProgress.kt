@@ -9,6 +9,9 @@ import kotlin.math.roundToInt
 interface VideoInProgress {
     val step: Int
     val now: AnswerVideo.Now?
+
+    /** A picture of it so far, on the Mac. */
+    val still: String?
     val error: String?
 
     /** How far the step it's on is, from 0 to 1. */
@@ -24,6 +27,20 @@ interface VideoInProgress {
     /** How far its step is, "62%", while that says something. */
     val percentLabel: String?
         get() = now?.percent?.takeIf { it < 100 }?.let { "${it.roundToInt()}%" }
+
+    /** How long until it's ready or, while nobody knows, since it was asked for. */
+    fun clock(since: Long, at: Long): String {
+        now?.endsAt?.let { ends ->
+            val left = (ends - at) / 1000.0
+            return when {
+                left <= 0 -> "almost done"
+                left < 60 -> "under 1 min left"
+                else -> "${(left / 60).roundToInt()} min left"
+            }
+        }
+        val minutes = (at - since) / 60_000
+        return if (minutes < 1) "just started" else "$minutes min so far"
+    }
 
     val failedLabel: String
         get() = error ?: "It stopped while ${stepLabel.replaceFirstChar { it.lowercase() }}"

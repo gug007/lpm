@@ -53,7 +53,12 @@ fun MacVideo(
     }
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         when (val phase = state.phase) {
-            is FileFetch.Phase.Ready -> MediaPlayer(phase.file, Modifier.fillMaxSize(), playback)
+            is FileFetch.Phase.Ready -> MediaPlayer(
+                phase.file,
+                Modifier.fillMaxSize(),
+                place = path,
+                playback = playback
+            )
 
             FileFetch.Phase.Loading -> {
                 still()

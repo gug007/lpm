@@ -24,6 +24,18 @@ fn finds_the_folder_the_run_names_and_no_other() {
 }
 
 #[test]
+fn finds_the_folder_in_a_windows_path_as_json_spells_it() {
+    let videos = tempfile::tempdir().unwrap();
+    std::fs::create_dir(videos.path().join("coupon")).unwrap();
+    let output = r#"{"text":"C:\\Users\\ada\\Videos\\explaincast\\coupon\\page.html"}"#;
+    let long_ago = SystemTime::now() - Duration::from_secs(60);
+    assert_eq!(
+        folder(videos.path(), || output, long_ago),
+        Some(videos.path().join("coupon"))
+    );
+}
+
+#[test]
 fn moves_on_as_the_files_come() {
     let dir = tempfile::tempdir().unwrap();
     let at = dir.path();

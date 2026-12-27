@@ -57,8 +57,10 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
     let stage: Stage
     /// Which of `steps` it's on.
     let step: Int
+    let startedAt: Date
     let now: Now?
     let title: String?
+    let still: String?
     let error: String?
     let media: ConversationMedia?
     let chapters: [Mark]
@@ -74,8 +76,10 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
         depth = AnswerVideoDepth(rawValue: o["depth"] as? String ?? "") ?? .idea
         quality = VideoQuality(wire: o["quality"])
         step = min(max((o["step"] as? NSNumber)?.intValue ?? 0, 0), Self.steps.count - 1)
+        startedAt = (o["startedAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? .now
         now = Now(o["now"])
         title = o["title"] as? String
+        still = o["still"] as? String
         error = o["error"] as? String
         let media = o["media"] as? [String: Any]
         self.media = media.flatMap(ConversationMedia.init)
@@ -90,26 +94,6 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
     }
 
     var name: String { title ?? "A video of this answer" }
-
-    /// What's under the bars: "Recording the voice · 40%", then "62% · about 2 min left",
-    /// as the step's name would push the time left out of the strip.
-    func progressLabel(at date: Date) -> String {
-        let left = now?.endsAt.map { Self.leftLabel($0.timeIntervalSince(date)) }
-        return [left == nil ? doingLabel : nil, percentLabel, left].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    private static func leftLabel(_ seconds: TimeInterval) -> String {
-        if seconds <= 0 { return "almost done" }
-        return seconds < 60 ? "under a minute left" : "about \(Int((seconds / 60).rounded())) min left"
-    }
-
-    /// "1:08 · 3 chapters", or "1:08 · Low quality" when it isn't the normal one: a phone's
-    /// strip has no room for both.
-    var lengthLabel: String {
-        let length = Self.clock(media?.duration ?? 0)
-        if let quality, quality != .normal { return "\(length) · \(quality.name) quality" }
-        return chapters.count > 1 ? "\(length) · \(chapters.count) chapters" : length
-    }
 
     var longestLine: String { lines.max { $0.text.count < $1.text.count }?.text ?? "" }
 

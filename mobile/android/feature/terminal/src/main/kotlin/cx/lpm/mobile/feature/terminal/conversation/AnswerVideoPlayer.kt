@@ -38,6 +38,7 @@ import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictureView
+import cx.lpm.mobile.core.ui.media.LocalVideoPlaces
 import cx.lpm.mobile.core.ui.media.VideoPlayback
 
 /**
@@ -61,7 +62,10 @@ internal fun AnswerVideoPlayer(
     ) -> Unit
 ) {
     val sheet = rememberModalSheetState()
-    val playback = rememberSaveable(video.id, saver = VideoPlayback.Saver) { VideoPlayback() }
+    val places = LocalVideoPlaces.current
+    val playback = rememberSaveable(video.id, saver = VideoPlayback.Saver) {
+        VideoPlayback(video.media?.path?.let { places?.place(it) } ?: 0.0)
+    }
     val leave = { then: () -> Unit ->
         sheet.dismiss {
             onDismiss()

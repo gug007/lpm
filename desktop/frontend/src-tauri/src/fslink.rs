@@ -131,8 +131,14 @@ enum Linked {
     Copy,
 }
 
+/// A link at `link` to the folder `target`.
+#[cfg(unix)]
+pub fn link_dir(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
 #[cfg(windows)]
-fn link_dir(target: &Path, link: &Path) -> io::Result<()> {
+pub fn link_dir(target: &Path, link: &Path) -> io::Result<()> {
     match std::os::windows::fs::symlink_dir(target, link) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),

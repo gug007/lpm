@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { AnswerVideo } from "../../../conversation/answerVideo";
 import { useAnswerVideoStore } from "../../../store/answerVideo";
+import { forgetVideoPlaces, keepVideoPlace } from "../../../conversation/videoPlace";
 import { useSettingsStore } from "../../../store/settings";
-import { useVideoSetup } from "../../../store/videoSetup";
+import { useVideoPlayerStore } from "../../../store/videoPlayer";
+import { HERE, patchVideoSetup } from "../../../store/videoSetup";
 import { ConversationAnswer } from "../ConversationAnswer";
 import {
   ConversationScopeContext,
@@ -94,6 +96,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   useSettingsStore.setState({ replyFooter: undefined, videoDepth: undefined, videoQuality: undefined });
   useAnswerVideoStore.setState({ open: null, find: null });
+  useVideoPlayerStore.setState({ speed: 1, captions: false });
+  localStorage.clear();
+  forgetVideoPlaces();
 });
 
 afterEach(() => {
@@ -141,8 +146,8 @@ describe("the row under a reply", () => {
   });
 
   it("stays, saying why, where none can be made", () => {
-    show({ videosOff: "Videos record on a Mac" });
-    const off = button("Explain in a video. Videos record on a Mac");
+    show({ videosOff: "Reconnect to continue" });
+    const off = button("Explain in a video. Reconnect to continue");
     expect(off?.getAttribute("aria-disabled")).toBe("true");
     click(off);
     expect(start).not.toHaveBeenCalled();
@@ -161,7 +166,7 @@ describe("the quality of an answer's video", () => {
   }
   beforeEach(() => {
     vi.useFakeTimers();
-    useVideoSetup.setState({ parts: [{ id: "skill", ready: true, needsHomebrew: false }] });
+    patchVideoSetup(HERE, { parts: [{ id: "skill", ready: true, needsHomebrew: false }] });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -179,9 +184,10 @@ describe("the quality of an answer's video", () => {
     expect(onCard()?.textContent).toContain("Normal is your default");
   });
 
-  it("is said under a video that isn't a normal one, with the better ones to make it in", () => {
+  it("can be bettered in one click when it's low, and in the menu to any that's better", () => {
     withVideo({ ...ready, quality: "low" });
-    expect(container.textContent).toContain("1:08 · 2 chapters · Low quality");
+    click(byText("Make it sharper"));
+    expect(remake).toHaveBeenCalledWith("v", "normal");
     click(button("Video options"));
     const rows = () => [...document.querySelectorAll<HTMLElement>("button")].map((b) => b.textContent);
     expect(rows()).toEqual(
@@ -200,6 +206,7 @@ describe("the quality of an answer's video", () => {
 
   it("has nothing better to offer for the best, or where the computer can't be asked", () => {
     withVideo({ ...ready, quality: "high" });
+    expect(byText("Make it sharper")).toBeUndefined();
     click(button("Video options"));
     expect(document.body.textContent).toContain("Make it again");
     expect(document.body.textContent).not.toContain("Make it in");
@@ -210,10 +217,22 @@ describe("the quality of an answer's video", () => {
 });
 
 describe("an answer's video", () => {
-  it("says which step it's on, and stops", () => {
-    withVideo(making);
+  const player = () => container.querySelector("video");
+  const poster = () => button("Play How a coupon gets applied");
+  const over = (el: HTMLElement, share: number) => {
+    el.getBoundingClientRect = () => ({ left: 0, width: 640 }) as DOMRect;
+    act(() => {
+      el.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX: 640 * share }));
+      vi.advanceTimersByTime(200);
+    });
+  };
+
+  it("is shown in the player it will be while it's made, and stops", () => {
+    withVideo({ ...making, still: "/v/frames/01.jpg" });
     expect(container.textContent).toContain("Making a video of this answer");
-    expect(container.textContent).toContain("Recording the voice · just started");
+    expect(container.textContent).toContain("Recording the voice");
+    expect(container.textContent).toContain("just started");
+    expect(container.querySelector("img")?.getAttribute("src")).toContain(encodeURIComponent("/v/frames/01.jpg"));
     expect(button("Explain in a video")).toBeNull();
     click(byText("Stop"));
     expect(remove).toHaveBeenCalledWith("v");
@@ -222,28 +241,74 @@ describe("an answer's video", () => {
   it("says how far it is and when it's ready", () => {
     const now = { label: "Rendering the video", percent: 62, endsAt: Date.now() + 118_000 };
     withVideo({ ...making, step: 3, now });
-    expect(container.textContent).toContain("Rendering the video · 62% · about 2 min left");
-    const filled = [...container.querySelectorAll<HTMLElement>("[style*=width]")].map((el) => el.style.width);
-    expect(filled).toEqual(["100%", "100%", "100%", "62%"]);
+    for (const said of ["Rendering the video", "62%", "2 min left"]) expect(container.textContent).toContain(said);
+    const filled = [...container.querySelectorAll<HTMLElement>("[style*='width: '] ")].map((el) => el.style.width);
+    expect(filled.filter((w) => w.endsWith("%"))).toEqual(["100%", "100%", "100%", "62%"]);
     expect(button("Making a video · Rendering the video")).not.toBeNull();
   });
 
-  it("opens in place once it's ready, and asks about a moment", () => {
+  it("plays in place, the only button for it, and asks about a moment", () => {
     withVideo(ready);
-    expect(container.textContent).toContain("How a coupon gets applied");
-    expect(container.textContent).toContain("1:08 · 2 chapters");
-    click(byText("Watch"));
-    expect(container.querySelector("video")).toBeTruthy();
+    expect(container.textContent).toContain("1:08");
+    expect(byText("Watch")).toBeUndefined();
+    expect(row()).not.toContain("Watch the video");
+    expect(player()).toBeNull();
+    click(poster());
+    expect(player()).toBeTruthy();
     click(byText("Ask about 0:00"));
     expect(edit).toHaveBeenCalledWith("At 0:00 in the video (“A coupon is checked twice.”): ");
-    click(byText("Close"));
-    expect(container.querySelector("video")).toBeNull();
-    click(button("Watch the video"));
-    expect(container.querySelector("video")).toBeTruthy();
+  });
+
+  it("looks through the video as the mouse moves across it", () => {
+    vi.useFakeTimers();
+    withVideo(ready);
+    over(poster()!, 0.5);
+    expect(container.textContent).toContain("0:34 · Taken off");
+    expect(player()?.muted).toBe(true);
+    act(() => void poster()!.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body })));
+    expect(container.textContent).not.toContain("Taken off");
+    expect(player()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("shows where it was left, and goes on from there", () => {
+    keepVideoPlace("/v/v.mp4", 37, 68);
+    withVideo(ready);
+    expect(button("Play How a coupon gets applied, 0:31 left")?.textContent).toContain("0:31 left");
+    click(button("Play How a coupon gets applied, 0:31 left"));
+    act(() => void player()!.dispatchEvent(new Event("loadedmetadata")));
+    expect(player()!.currentTime).toBe(37);
+  });
+
+  it("plays at the speed picked, with what it says over it", () => {
+    withVideo(ready);
+    click(poster());
+    click(button("Speed, 1×"));
+    expect(player()!.playbackRate).toBe(1.25);
+    expect(container.textContent).not.toContain("A coupon is checked twice.");
+    click(button("Captions"));
+    expect(container.textContent).toContain("A coupon is checked twice.");
+  });
+
+  it("doesn't start by itself when its row is drawn again", () => {
+    withVideo(ready);
+    click(poster());
+    act(() => void player()!.dispatchEvent(new Event("timeupdate")));
+    act(() => root.render(null));
+    withVideo(ready);
+    expect(player()).toBeNull();
+    expect(poster()).not.toBeNull();
+  });
+
+  it("plays once its row is drawn when it's asked for from elsewhere", () => {
+    act(() => useAnswerVideoStore.setState({ open: "v" }));
+    withVideo(ready);
+    expect(player()).not.toBeNull();
   });
 
   it("says where it stopped, and tries again as it was asked for", () => {
     withVideo({ ...making, stage: "failed", quality: "low" });
+    expect(button("The video didn’t finish")).not.toBeNull();
     expect(container.textContent).toContain("It stopped while recording the voice");
     click(byText("Try again"));
     expect(start).toHaveBeenCalledWith("t", "steps", "low");

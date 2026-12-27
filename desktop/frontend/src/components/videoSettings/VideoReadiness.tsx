@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Folder } from "lucide-react";
 import { OpenPathInDefaultApp } from "../../../bridge/commands";
 import { toast } from "../../notifications/toast";
-import { openVideoSetup, refreshVideoSetup, useVideoSetup } from "../../store/videoSetup";
+import { HERE, openVideoSetup, refreshVideoSetup, useVideoSetupOf, videoSetupOf } from "../../store/videoSetup";
 import { shortPath } from "../../toolkit";
 import { isVideoSetUp, videoSetupRows } from "../../videoSetup";
 
@@ -27,13 +27,13 @@ export function VideoReadiness({
   narratorIssue: string | null;
   videosDir: string | null;
 }) {
-  const parts = useVideoSetup((s) => s.parts);
-  const running = useVideoSetup((s) => s.running);
+  const parts = useVideoSetupOf(HERE, (s) => s.parts);
+  const running = useVideoSetupOf(HERE, (s) => s.running);
 
-  // A Mac found ready stays ready, as the Video button treats it. An old skill
+  // A computer found ready stays ready, as the Video button treats it. An old skill
   // may have been updated since (explaincast_update.rs).
   useEffect(() => {
-    const known = useVideoSetup.getState().parts;
+    const known = videoSetupOf(HERE).parts;
     if (!known || !isVideoSetUp(known) || known.some((p) => p.noQuality)) void refreshVideoSetup();
   }, []);
 

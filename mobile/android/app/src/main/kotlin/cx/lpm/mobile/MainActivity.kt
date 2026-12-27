@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import cx.lpm.mobile.core.data.lock.AppLock
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.prefs.VideoPlaces
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.push.AgentReminders
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
@@ -42,6 +43,7 @@ import cx.lpm.mobile.core.push.PushStartup
 import cx.lpm.mobile.core.tailnet.BuiltInTailscale
 import cx.lpm.mobile.core.ui.LocalAgentReminders
 import cx.lpm.mobile.core.ui.LocalMachineNoun
+import cx.lpm.mobile.core.ui.media.LocalVideoPlaces
 import cx.lpm.mobile.feature.pairing.PairPayload
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -145,6 +147,7 @@ class MainActivity : FragmentActivity() {
                             LocalCodeWrap provides codeWrap,
                             LocalMachineNoun provides noun,
                             LocalAgentReminders provides reminders,
+                            LocalVideoPlaces provides remember(prefs) { VideoPlaces(prefs) },
                             LocalStillMotion provides batterySaverOn()
                         ) {
                             LpmApp(session, tailscale.state, opens, projectOpens)

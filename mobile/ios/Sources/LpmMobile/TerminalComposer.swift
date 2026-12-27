@@ -122,8 +122,7 @@ struct TerminalComposer: View {
     private var answerOffers: [AnswerKind: AnswerOffer] {
         guard terminalTools else { return [:] }
         return [
-            .video: AnswerOffer.video(cli: terminalCli, commands: model.slashCommands[termId] ?? [],
-                                      record: model.activeRecord),
+            .video: AnswerOffer.video(cli: terminalCli, commands: model.slashCommands[termId] ?? []),
             .image: AnswerOffer.image(cli: terminalCli, sshProject: sshProject),
         ].compactMapValues { $0 }
     }

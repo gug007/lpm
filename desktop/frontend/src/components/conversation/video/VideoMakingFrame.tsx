@@ -1,31 +1,32 @@
 import type { CSSProperties } from "react";
-import { videoClock, type AgentVideo } from "../../../conversation/agentVideos";
+import { videoClock } from "../../../conversation/agentVideos";
 import { useNow } from "../../../hooks/useNow";
-import { doingLabel } from "../../../videoProgress";
+import { doingLabel, type VideoInProgress } from "../../../videoProgress";
 import { VideoSteps } from "../../VideoSteps";
-import { AgentVideoStill } from "./AgentVideoStill";
 import { VideoStepRing } from "./VideoStepRing";
+import { VideoStill } from "./VideoStill";
 
 // Over a picture the words and bars are light in every theme.
 const ON_PICTURE = { "--text-primary": "#fff", "--accent-violet": "#a78bfa" } as CSSProperties;
 
 // A video on its way, in the player it will be: how far its step is where Play
 // will be, what it's doing and how long is left, and its four steps as the bar.
-export function AgentVideoMaking({
+export function VideoMakingFrame({
   video,
   still,
   since,
-  small,
+  small = false,
 }: {
-  video: AgentVideo;
+  video: VideoInProgress;
   still: string | null;
+  /** When it was asked for, in epoch ms. */
   since: number;
-  small: boolean;
+  small?: boolean;
 }) {
   const now = useNow(true);
   return (
     <div style={ON_PICTURE} className="absolute inset-0 text-white">
-      <AgentVideoStill still={still} />
+      <VideoStill still={still} />
       {still && <span aria-hidden className="absolute inset-0 bg-black/50" />}
       <span className="absolute inset-0 flex items-center justify-center">
         <VideoStepRing video={video} size={small ? 44 : 60} />

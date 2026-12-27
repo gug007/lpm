@@ -2,6 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import { VideoVoiceSample } from "../bridge/commands";
 import type { GenerateKeys } from "./generate";
 import { DEFAULT_KOKORO_VOICE, kokoroVoiceShortName } from "./kokoroVoices";
+import { MACHINE } from "./machineWords";
 import {
   modelFor,
   pricePer,
@@ -15,11 +16,11 @@ import {
 import { useSettingsStore, type Settings, type VideoNarrator } from "./store/settings";
 
 // Who narrates a video answer, as the Video settings window and the Video
-// button's hover card show it. explaincast voices on this Mac unless told
+// button's hover card show it. explaincast voices on this computer unless told
 // otherwise.
 export interface VideoVoice {
   narrator: VideoNarrator;
-  // Kokoro's voice on this Mac, or the cloud voice; unset for the model's own.
+  // Kokoro's voice on this computer, or the cloud voice; unset for the model's own.
   voice: string | undefined;
   // The cloud model picked; unset for its provider's default.
   model: string | undefined;
@@ -49,27 +50,27 @@ export function useVideoVoice(): VideoVoice {
 }
 
 // How a Google voice's words get timed: by Whisper with videos' OpenAI key,
-// else by the local voice's transcriber on this Mac, else not yet. Null while
+// else by the local voice's transcriber on this computer, else not yet. Null while
 // still unknown.
 export function videoTiming(
   keys: GenerateKeys | null,
   localVoiceReady: boolean | null,
-): "whisper" | "mac" | "missing" | null {
+): "whisper" | "here" | "missing" | null {
   if (!keys) return null;
   if (keys.openai) return "whisper";
   if (localVoiceReady === null) return null;
-  return localVoiceReady ? "mac" : "missing";
+  return localVoiceReady ? "here" : "missing";
 }
 
-// What timing a minute of video's words costs: Whisper's, unless this Mac
-// times them.
-export function timingCents(timedOnMac: boolean): number {
-  return timedOnMac ? 0 : WHISPER_CENTS_PER_MINUTE;
+// What timing a minute of video's words costs: Whisper's, unless this
+// computer times them.
+export function timingCents(timedHere: boolean): number {
+  return timedHere ? 0 : WHISPER_CENTS_PER_MINUTE;
 }
 
 // What a minute of video costs with `model`: the voice and its timing.
-export function videoCents(model: SpeechModel, timedOnMac = false): number {
-  return model.centsPerMinute + timingCents(timedOnMac);
+export function videoCents(model: SpeechModel, timedHere = false): number {
+  return model.centsPerMinute + timingCents(timedHere);
 }
 
 // One line, the same three parts either way: the voice, where it runs, and
@@ -80,7 +81,7 @@ export function videoVoiceSummary(
   unit?: SpeechPriceUnit,
 ): { name: string; where: string; cost: string | null } {
   if (narrator === "local") {
-    return { name: kokoroVoiceShortName(voice ?? DEFAULT_KOKORO_VOICE), where: "this Mac", cost: "free" };
+    return { name: kokoroVoiceShortName(voice ?? DEFAULT_KOKORO_VOICE), where: MACHINE.thisMachine, cost: "free" };
   }
   const picked = models ? modelFor(models, narrator, model) : null;
   const id = voice ?? picked?.defaultVoice;

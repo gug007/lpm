@@ -72,7 +72,7 @@ fn a_copy_that_came_another_way_is_left_alone() {
     let clone = home.path().join("clone");
     downloaded(&clone, OLD);
     let linked = home.path().join("linked");
-    std::os::unix::fs::symlink(&clone, &linked).unwrap();
+    crate::fslink::link_dir(&clone, &linked).unwrap();
     assert!(!is_untouched(&linked));
     assert!(!is_untouched(&home.path().join("missing")));
 }

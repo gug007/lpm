@@ -128,7 +128,7 @@ internal fun ConversationAnswer(
                     pin = pin
                 )
             }
-            at?.let { AnswerVideoStrip(it, actions.media, Modifier.padding(top = 4.dp)) }
+            at?.let { AnswerVideoFigure(it, actions.media, Modifier.padding(top = 4.dp)) }
             val changes = meta?.changes
             if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {
                 ConversationChangesCard(changes, actions, Modifier.padding(top = 2.dp))

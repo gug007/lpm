@@ -13,7 +13,6 @@ struct AgentVideo: Equatable, Identifiable, VideoInProgress {
     let now: AnswerVideo.Now?
     /// Nil when it names none.
     let quality: VideoQuality?
-    /// A picture of it so far.
     let still: String?
     let error: String?
     let media: ConversationMedia?
@@ -38,17 +37,6 @@ struct AgentVideo: Equatable, Identifiable, VideoInProgress {
     /// Nil when a frame doesn't say.
     static func list(_ value: Any?) -> [AgentVideo]? {
         (value as? [[String: Any]])?.compactMap(AgentVideo.init)
-    }
-
-    /// How long until it's ready or, while nobody knows, since it was asked for.
-    func clock(since: Date, at date: Date) -> String {
-        if let endsAt = now?.endsAt {
-            let left = endsAt.timeIntervalSince(date)
-            if left <= 0 { return "almost done" }
-            return left < 60 ? "under 1 min left" : "\(Int((left / 60).rounded())) min left"
-        }
-        let minutes = Int(date.timeIntervalSince(since) / 60)
-        return minutes < 1 ? "just started" : "\(minutes) min so far"
     }
 
     private var qualityLabel: String? {

@@ -10,6 +10,9 @@ internal const val ANSWER_VIDEO_STILL_PATH = "$FOLDER/frames/04-again.jpg"
 internal const val STEPS = 4
 internal const val STEP_SECONDS = 3.0
 
+/** The first step with something to see. */
+internal const val SCENES = 2
+
 internal fun DemoServer.registerAnswerVideoHandlers() {
     register("answerVideo") { o ->
         val id = o.string("id").orEmpty()
@@ -39,7 +42,8 @@ internal fun DemoServer.registerAnswerVideoHandlers() {
             "stage" to "making",
             "step" to STEPS - 1,
             "startedAt" to nowMillis(),
-            "now" to doing(STEPS - 1)
+            "now" to doing(STEPS - 1),
+            "still" to ANSWER_VIDEO_STILL_PATH
         )
         world.answerVideos[id] = world.answerVideos[id].orEmpty()
             .map { if (it["id"] == o.string("video")) it + again else it }
@@ -74,9 +78,14 @@ private fun DemoServer.advanceAnswerVideo(id: String, video: String) {
         val now = videos.firstOrNull { it["id"] == video } ?: return@after
         val step = (now["step"] as Int) + 1
         val next = if (step < STEPS) {
-            now + mapOf("step" to step, "now" to doing(step))
+            val seen = if (step >= SCENES) {
+                mapOf("still" to ANSWER_VIDEO_STILL_PATH)
+            } else {
+                emptyMap()
+            }
+            now + mapOf("step" to step, "now" to doing(step)) + seen
         } else {
-            now - "now" + SAMPLE
+            now - "now" - "still" + SAMPLE
         }
         world.answerVideos[id] = videos.map { if (it["id"] == video) next else it }
         if (step < STEPS) advanceAnswerVideo(id, video)

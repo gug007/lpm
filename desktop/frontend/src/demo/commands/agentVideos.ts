@@ -1,13 +1,11 @@
 import type { AgentVideo } from "../../conversation/agentVideos";
 import { readVideoRequest } from "../../videoRequest";
 import { terminalOfSession } from "../agents/turnFiles";
-import { PARTS, SAMPLE, STEP_MS, STEPS } from "./answerVideos";
+import { PARTS, SAMPLE, SCENES, STEP_MS, STEPS } from "./answerVideos";
 import { demoNow, listDemoVideo } from "./makingVideos";
 
 const kept = new Map<string, AgentVideo[]>();
 const NONE: AgentVideo[] = [];
-// The first step with something to see.
-const SCENES = 2;
 let next = 0;
 
 /** The videos a sample session's agent makes: another list each time they change. */

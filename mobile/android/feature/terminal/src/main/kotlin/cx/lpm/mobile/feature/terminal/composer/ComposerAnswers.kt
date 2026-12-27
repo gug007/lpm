@@ -40,8 +40,6 @@ internal class ComposerAnswers(
     val state: Flow<ComposerAnswer> = combine(
         store?.state?.map { it.answer }?.distinctUntilChanged() ?: flowOf(null),
         terminals?.state ?: flowOf(null),
-        session?.state?.map { it.activeRecord?.isMac != false }?.distinctUntilChanged()
-            ?: flowOf(true),
         projects?.state?.map(::where)?.distinctUntilChanged() ?: flowOf(where(null)),
         ::answer
     ).distinctUntilChanged()
@@ -50,7 +48,6 @@ internal class ComposerAnswers(
         get() = answer(
             picked = store?.current?.answer,
             terms = terminals?.state?.value,
-            mac = session?.state?.value?.activeRecord?.isMac != false,
             where = where(projects?.state?.value)
         )
 
@@ -80,16 +77,11 @@ internal class ComposerAnswers(
         it.kind?.request(terminals?.state?.value.cli(target), body, it.quality) ?: body
     }
 
-    private fun answer(
-        picked: AnswerKind?,
-        terms: TerminalsState?,
-        mac: Boolean,
-        where: Where
-    ): ComposerAnswer {
+    private fun answer(picked: AnswerKind?, terms: TerminalsState?, where: Where): ComposerAnswer {
         if (!target.terminalTools || terms.cli(target).isEmpty()) return ComposerAnswer()
         val offers = buildMap {
             if (terms.slashRows(target).any { it.name == VideoRequest.SKILL }) {
-                put(AnswerKind.Video, AnswerOffer(R.string.video_needs_mac.takeUnless { mac }))
+                put(AnswerKind.Video, AnswerOffer())
             }
             put(AnswerKind.Image, AnswerOffer(R.string.answer_not_in_ssh.takeIf { where.ssh }))
         }

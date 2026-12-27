@@ -141,7 +141,7 @@ mod native {
     use crate::wincred;
 
     pub fn get(account: &str) -> Result<Option<String>, String> {
-        match wincred::read(account) {
+        match wincred::read(wincred::LPM, account) {
             Ok(None) => Ok(None),
             Ok(Some(bytes)) => String::from_utf8(bytes)
                 .map(|s| Some(s).filter(|s| !s.is_empty()))
@@ -151,11 +151,16 @@ mod native {
     }
 
     pub fn set(account: &str, value: &str) -> Result<(), String> {
-        wincred::write(account, &format!("lpm {account}"), value.as_bytes())
+        wincred::write(
+            wincred::LPM,
+            account,
+            &format!("lpm {account}"),
+            value.as_bytes(),
+        )
     }
 
     pub fn delete(account: &str) -> Result<(), String> {
-        wincred::delete(account)
+        wincred::delete(wincred::LPM, account)
     }
 }
 

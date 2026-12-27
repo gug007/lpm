@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { VideoSettingsInfo } from "../../bridge/commands";
 import { generateKeysOf, type GenerateKeys } from "../generate";
 
-// What video_settings_info reports about this Mac: which of videos' own keys
+// What video_settings_info reports about this computer: which of videos' own keys
 // are saved (never the keys), and where videos go.
 export interface VideoSettingsInfoValue {
   keys: GenerateKeys;
@@ -18,7 +18,7 @@ function infoOf(value: unknown): VideoSettingsInfoValue | null {
   };
 }
 
-// Null until the first answer, and where there is none (off a Mac, the demo).
+// Null until the first answer, and where there is none (the demo).
 export function useVideoSettingsInfo(): { info: VideoSettingsInfoValue | null; refresh: () => void } {
   const [info, setInfo] = useState<VideoSettingsInfoValue | null>(null);
   const refresh = useCallback(() => {

@@ -39,37 +39,44 @@ class AnswerVideoTest {
         val rendering =
             at(3, """{"label":"Rendering the video","percent":62,"endsAt":1118000}""")
         assertEquals("Rendering the video", rendering.doingLabel)
-        assertEquals("62% · about 2 min left", rendering.progressLabel(1_000_000))
-        assertEquals("62% · under a minute left", rendering.progressLabel(1_080_000))
-        assertEquals("62% · almost done", rendering.progressLabel(1_200_000))
+        assertEquals("62%", rendering.percentLabel)
+        assertEquals("2 min left", rendering.clock(1_000_000, 1_000_000))
+        assertEquals("under 1 min left", rendering.clock(1_000_000, 1_080_000))
+        assertEquals("almost done", rendering.clock(1_000_000, 1_200_000))
         assertEquals(0.905f, rendering.progress, 0.001f)
 
         val voice = at(1, """{"label":"Recording the voice","percent":40}""")
-        assertEquals("Recording the voice · 40%", voice.progressLabel(1_000_000))
+        assertEquals("40%", voice.percentLabel)
         assertEquals(0.4f, voice.stepShare)
         val checking = at(3, """{"label":"Checking the video","percent":100}""")
-        assertEquals("Checking the video", checking.progressLabel(1_000_000))
+        assertEquals("Checking the video", checking.doingLabel)
+        assertNull("done, so there's no number to say", checking.percentLabel)
         val untold = video("making")!!
-        assertEquals("a Mac that can't tell", "Recording the voice", untold.progressLabel(0))
+        assertEquals("a Mac that can't tell", "Recording the voice", untold.doingLabel)
+        assertEquals("3 min so far", untold.clock(untold.startedAt, 190_001))
     }
 
     @Test
-    fun `reads a finished one's length and chapters`() {
+    fun `shows a picture of one on its way, and a stopped one's last`() {
+        assertNull("nothing to see yet, or an older Mac", video("making")?.still)
+        val still = """"still":"/m/frames/02.jpg""""
+        assertEquals("/m/frames/02.jpg", video("making", still)?.still)
+        assertEquals("/m/frames/02.jpg", video("failed", still)?.still)
+    }
+
+    @Test
+    fun `reads a finished one's title and chapters`() {
         val ready = video("ready", """"title":"A coupon",$media""")!!
         assertEquals("A coupon", ready.name)
-        assertEquals("1:08 · 2 chapters", ready.lengthLabel)
         assertEquals(listOf("One", "Two"), ready.chapters.map { it.text })
         assertNull("there's no file to watch", video("ready"))
         assertNull(video("drawn by a newer Mac"))
     }
 
     @Test
-    fun `says a quality that isn't the normal one, and which are better`() {
+    fun `says which qualities are better`() {
         val low = video("ready", """"quality":"low",$media""")!!
-        assertEquals("1:08 · Low quality", low.lengthLabel)
         assertEquals(listOf(VideoQuality.NORMAL, VideoQuality.HIGH), low.quality?.better)
-        val normal = video("ready", """"quality":"normal",$media""")!!
-        assertEquals("1:08 · 2 chapters", normal.lengthLabel)
         assertEquals(emptyList<VideoQuality>(), VideoQuality.HIGH.better)
         assertNull("an older Mac can't be asked for one", video("making")?.quality)
     }

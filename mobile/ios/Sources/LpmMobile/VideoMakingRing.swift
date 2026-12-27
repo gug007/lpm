@@ -2,11 +2,11 @@ import SwiftUI
 
 /// How far the step a video is on is, as a ring around the number. A step with nothing
 /// to measure keeps the ring empty.
-struct AgentVideoRing: View {
+struct VideoMakingRing: View {
     /// Light in both themes, as it's drawn over a picture.
     static let tint = Color(light: "#A78BFA", dark: "#A78BFA")
 
-    let video: AgentVideo
+    let video: any VideoInProgress
 
     var body: some View {
         Circle()
