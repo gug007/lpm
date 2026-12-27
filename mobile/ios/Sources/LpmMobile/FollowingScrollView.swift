@@ -126,15 +126,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     // Only the reader going back up leaves the end: the screen getting
                     // taller or shorter moves the content too, and so does a scroll of
                     // this view's own while the rows it passes learn their heights.
-                    if end {
-                        // Hiding the keyboard brings the end back only nearly.
-                        if !atEnd, !readerScrolls {
-                            DispatchQueue.main.async { if follows, !readerScrolls { pin(proxy, animated: false) } }
-                        }
-                        atEnd = true
-                    } else if frame.minY > old.minY, !ownScroll {
-                        atEnd = false
-                    }
+                    if end { atEnd = true } else if frame.minY > old.minY, !ownScroll { atEnd = false }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
