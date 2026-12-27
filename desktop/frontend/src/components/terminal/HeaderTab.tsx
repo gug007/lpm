@@ -4,7 +4,7 @@ import { TabStateMark } from "./TabStateMark";
 import { XIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { TabTooltipCard, tabCardHasDetails } from "./TabTooltipCard";
-import { ForkNumber } from "../ForkNumber";
+import { ForkedName } from "../ForkedName";
 import { AgentShellChip } from "../AgentShellChip";
 import { PAUSED_TONE } from "../../agentPause";
 import { useIsTruncated } from "../../hooks/useIsTruncated";
@@ -125,14 +125,21 @@ export function HeaderTab({
 
   // Only the name is held to a width. What trails it, a port or a state, has
   // room of its own, so it never pushes the name out.
-  const labelNode = (
+  const nameNode = (
     <span
       ref={labelRef}
-      className={`min-w-0 ${wideLabel ? "max-w-[150px]" : forkNumber ? "max-w-[90px]" : "max-w-[114px]"} truncate ${statusClassName}`}
-      style={statusStyle}
+      className={`min-w-0 ${wideLabel ? "max-w-[150px]" : forkNumber ? "max-w-[90px]" : "max-w-[114px]"} truncate ${forkNumber ? "" : statusClassName}`}
+      style={forkNumber ? undefined : statusStyle}
     >
       {name}
     </span>
+  );
+  const labelNode = forkNumber ? (
+    <ForkedName n={forkNumber} className={statusClassName} style={statusStyle}>
+      {nameNode}
+    </ForkedName>
+  ) : (
+    nameNode
   );
 
   // A tab with an agent in it, or one renamed away from the action that
@@ -195,11 +202,6 @@ export function HeaderTab({
               </span>
             </Tooltip>
           )}
-        </span>
-      )}
-      {forkNumber && (
-        <span className={`flex ${running ? "" : statusClassName}`} style={statusStyle}>
-          <ForkNumber n={forkNumber} />
         </span>
       )}
       {truncated || card ? (

@@ -7,13 +7,13 @@ import type { CardView } from "../../boardCardLayout";
 import type { BoardLane } from "../../boardLanes";
 import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
-import { agentMarkTone, agentName, PINNED_QUIET } from "../../sidebarAgents";
+import { agentName, PINNED_QUIET } from "../../sidebarAgents";
 import { useNearView } from "../../hooks/useNearView";
 import { useUnopenedSession } from "../../boardCardSession";
 import { useBoard } from "../../store/board";
 import { useOriginStatus } from "../../store/originStatus";
 import { useTerminalTargets } from "../../store/terminalTargets";
-import { ForkNumber } from "../ForkNumber";
+import { ForkedName } from "../ForkedName";
 import { AgentLimitChip } from "../AgentLimitChip";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
@@ -91,6 +91,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
   const stateTone = seen || idle ? undefined : agent.pause ? PAUSED_TONE : limit ? LIMIT_TONE : TITLE_TONE[agent.state];
   const plain = idle ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]";
   const tone = (!byProject && stateTone) || plain;
+  const fork = byProject ? undefined : agent.fork;
   const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : limit ? LIMIT_LABEL : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <>
@@ -105,13 +106,18 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
         } ${idle ? "opacity-60 focus-within:opacity-100 hover:opacity-100 data-[linked]:opacity-100" : ""}`}
       >
         <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">
-          {!byProject && agent.fork && <ForkNumber n={agent.fork} className={agentMarkTone(agent) ? tone : plain} />}
           <button
             type="button"
             title={`${state} — ${title}`}
-            className={`min-w-0 flex-1 truncate rounded text-left text-[12.5px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] ${tone}`}
+            className={`min-w-0 flex-1 rounded text-left text-[12.5px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)] ${fork ? "" : `truncate ${tone}`}`}
           >
-            <BoardCardTitleText text={title} keepEnd={byProject} />
+            {fork ? (
+              <ForkedName n={fork} className={tone}>
+                <span className="min-w-0 truncate">{title}</span>
+              </ForkedName>
+            ) : (
+              <BoardCardTitleText text={title} keepEnd={byProject} />
+            )}
           </button>
           <button
             type="button"

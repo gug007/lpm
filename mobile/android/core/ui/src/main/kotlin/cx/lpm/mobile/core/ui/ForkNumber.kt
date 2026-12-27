@@ -18,17 +18,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentState
-import cx.lpm.mobile.core.model.ProjectAgentRow
 
 /**
- * Set in front of a forked session's name: which fork of the conversation it is, in the
- * color its name reads in ([agent]'s). The original has none.
+ * Set in front of a forked session's name: which fork of the conversation it is. The
+ * original has none.
  */
 @Composable
-fun ForkNumber(n: Int, agent: ProjectAgentRow?, modifier: Modifier = Modifier) {
+internal fun ForkNumber(n: Int, tint: Color, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.ui_fork_number, n)
-    val tint = agent?.nameTint ?: LpmTheme.colors.label
     Row(
         modifier = modifier
             .alpha(FORK_ALPHA)
@@ -53,15 +50,5 @@ fun ForkNumber(n: Int, agent: ProjectAgentRow?, modifier: Modifier = Modifier) {
         )
     }
 }
-
-private val ProjectAgentRow.nameTint: Color
-    @Composable
-    get() = when {
-        seen -> LpmTheme.colors.secondaryLabel
-        pause != null -> agentPausedTint
-        limit != null -> agentLimitTint
-        state == AgentState.Idle -> LpmTheme.colors.label
-        else -> state.tint
-    }
 
 private const val FORK_ALPHA = 0.85f

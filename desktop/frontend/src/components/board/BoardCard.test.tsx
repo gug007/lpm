@@ -160,7 +160,7 @@ describe("a card of a forked session", () => {
   it("wears the fork's number in front of its task, not in its name", () => {
     const fork = { ...closed, agent: { ...closed.agent, title: "Fix the checkout bug · fork 2", fork: 2 } };
     act(() => root.render(<BoardCard card={fork} projectLabel="web" view={byTask} scroller={null} />));
-    expect(host.querySelector('[aria-label="Fork 2"]')).not.toBeNull();
-    expect(title()).toBe("Fix the checkout bug");
+    const mark = host.querySelector('[aria-label="Fork 2"]')!;
+    expect(mark.nextElementSibling?.textContent).toBe("Fix the checkout bug");
   });
 });

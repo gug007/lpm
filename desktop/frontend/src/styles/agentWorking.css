@@ -43,6 +43,28 @@
     shimmer-glow 2s ease-in-out infinite;
 }
 
+/* A fork's mark in front of the name shares its sweep. The text clip can't hold
+   an icon, so the mask carries lucide's git-fork as a second layer, laid where
+   ForkNumber draws its own. The mark keeps full strength: an element with its
+   own opacity is left out of the text clip. */
+.forked-name.sidebar-shimmer {
+  -webkit-mask-image:
+    linear-gradient(#000, #000),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Ccircle cx='18' cy='6' r='3'/%3E%3Cpath d='M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9M12 12v3'/%3E%3C/svg%3E");
+  -webkit-mask-clip: text, border-box;
+  -webkit-mask-position: 0 0, 0 50%;
+  -webkit-mask-size: auto, 11px 11px;
+  -webkit-mask-repeat: repeat, no-repeat;
+}
+
+.forked-name.sidebar-shimmer > [data-fork-number] {
+  opacity: 1;
+}
+
+.forked-name.sidebar-shimmer > [data-fork-number] > svg {
+  visibility: hidden;
+}
+
 @keyframes shimmer-glow {
   0%,
   100% {

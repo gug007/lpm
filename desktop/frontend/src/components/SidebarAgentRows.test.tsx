@@ -111,6 +111,22 @@ describe("SidebarAgentRows", () => {
     expect(renamed.textContent).toContain("Experiment");
   });
 
+  it("runs a working fork's shimmer from its mark through its name", () => {
+    act(() => {
+      root.render(
+        <SidebarAgentRows
+          projectName="docs"
+          agents={[agent({ state: "working", title: "Regenerate · fork 2", fork: 2 })]}
+          onOpenAgent={() => {}}
+        />,
+      );
+    });
+    const shimmer = lines()[0].querySelectorAll(".sidebar-shimmer");
+    expect(shimmer).toHaveLength(1);
+    expect(shimmer[0].querySelector('[aria-label="Fork 2"]')).not.toBeNull();
+    expect(shimmer[0].textContent).toBe("2Regenerate");
+  });
+
   it("names each task after its tab and times it", () => {
     act(() => {
       root.render(

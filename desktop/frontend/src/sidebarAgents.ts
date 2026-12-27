@@ -102,11 +102,6 @@ export function agentName(agent: Pick<SidebarAgentRow, "title" | "fork">): strin
   return agent.fork ? withoutForkSuffix(agent.title) : agent.title;
 }
 
-/** The colour of what stands beside an agent's name, which can't shimmer with it. */
-export function agentMarkTone(agent: Pick<SidebarAgentRow, "state" | "seenAt" | "pause" | "limit">): string {
-  return agent.state === "working" && !agent.pause ? "" : agentNameTone(agent);
-}
-
 /** Whether one of these rows is the tab on screen. That row then carries the
  *  selection, and the project's row above it doesn't. */
 export function agentOnScreen(rows: readonly SidebarAgentRow[], terminalId: string | null | undefined): boolean {

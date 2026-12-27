@@ -7,13 +7,13 @@ import { pauseTooltip } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";
 import { SCHEDULED_NOTE } from "../openAgentLines";
-import { agentMarkTone, agentName, agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
+import { agentName, agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
 import { endsWithVideo } from "../sidebarVideo";
 import { useTabVideos } from "../store/makingVideos";
 import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { MARK_SLOT } from "./AgentStateIcon";
-import { ForkNumber } from "./ForkNumber";
+import { ForkedName } from "./ForkedName";
 import { SidebarAgentEnd } from "./SidebarAgentEnd";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingLead } from "./SidebarReadingLead";
@@ -140,9 +140,14 @@ export function SidebarAgentLine({
             same way the tab it runs in does. Only this row shimmers — the
             project name above leaves the working state to it. Paused, it holds
             still. Once seen, it reads as the rest of the list does. */}
-        <span className={`flex min-w-0 flex-1 items-center gap-[5px] ${reading ? READING_NAME_CLASS : ""}`}>
-          {agent.fork && <ForkNumber n={agent.fork} className={agentMarkTone(agent)} />}
-          <span className={`min-w-0 truncate ${agentNameTone(agent)}`}>{agentName(agent)}</span>
+        <span className={`flex min-w-0 flex-1 items-center ${reading ? READING_NAME_CLASS : ""}`}>
+          {agent.fork ? (
+            <ForkedName n={agent.fork} className={agentNameTone(agent)}>
+              <span className="min-w-0 truncate">{agentName(agent)}</span>
+            </ForkedName>
+          ) : (
+            <span className={`min-w-0 truncate ${agentNameTone(agent)}`}>{agentName(agent)}</span>
+          )}
         </span>
         {/* A tab running more than one agent says so rather than quietly
             showing the loudest of them: the line is the tab, and this is how

@@ -7,10 +7,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -19,8 +22,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
 import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.AgentWorkingSweep
@@ -52,7 +57,8 @@ val agentLimitTint: Color
  * through the working colors, an orange pulse while it needs you, red for a
  * problem, blue once done. Idle (or no agent) leaves the text alone, an agent
  * already [seen] reads gray, a [paused] turn holds still in violet, and one whose plan
- * ran out ([limited]) reads amber.
+ * ran out ([limited]) reads amber. A [fork]'s number stands in front, and the tone
+ * runs through both as one.
  */
 @Composable
 fun AgentToneText(
@@ -62,7 +68,8 @@ fun AgentToneText(
     style: TextStyle = LocalTextStyle.current,
     seen: Boolean = false,
     paused: Boolean = false,
-    limited: Boolean = false
+    limited: Boolean = false,
+    fork: Int? = null
 ) {
     val tone = when {
         seen || paused -> modifier
@@ -76,25 +83,40 @@ fun AgentToneText(
 
         else -> modifier
     }
-    Text(
-        text = text,
-        modifier = tone,
-        color = when {
-            seen -> LpmTheme.colors.secondaryLabel
+    val color = when {
+        seen -> LpmTheme.colors.secondaryLabel
 
-            paused -> agentPausedTint
+        paused -> agentPausedTint
 
-            limited -> agentLimitTint
+        limited -> agentLimitTint
 
-            else -> when (state) {
-                AgentState.NeedsYou, AgentState.Error, AgentState.Done -> state.tint
-                else -> Color.Unspecified
-            }
-        },
-        style = style,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
+        else -> when (state) {
+            AgentState.NeedsYou, AgentState.Error, AgentState.Done -> state.tint
+            else -> Color.Unspecified
+        }
+    }
+    val name = @Composable { nameModifier: Modifier ->
+        Text(
+            text = text,
+            modifier = nameModifier,
+            color = color,
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+    if (fork == null) {
+        name(tone)
+    } else {
+        Row(
+            modifier = tone,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ForkNumber(fork, color.takeOrElse { LpmTheme.colors.label })
+            name(Modifier)
+        }
+    }
 }
 
 // A lap of the palette spans three widths; the strip holds three laps closed on its

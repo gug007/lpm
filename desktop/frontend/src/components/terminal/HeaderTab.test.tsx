@@ -86,6 +86,8 @@ it("marks a fork in front of its name, without the word behind it", () => {
   const name = [...container.querySelectorAll("span")].find((s) => s.textContent === "Regenerate")!;
   expect(fork.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(container.textContent).not.toContain("· fork");
+  show({ label: "Regenerate · fork 2", fork: forkOf, forkNumber: 2, shimmer: true });
+  expect(container.querySelector(".sidebar-shimmer")?.textContent).toBe("2Regenerate");
   show({ label: "Experiment", fork: forkOf, forkNumber: 2 });
   expect(container.querySelector('[aria-label="Fork 2"]')).not.toBeNull();
   show({ label: "Regenerate" });

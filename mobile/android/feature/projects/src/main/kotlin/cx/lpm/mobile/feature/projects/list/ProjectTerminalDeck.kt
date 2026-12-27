@@ -53,7 +53,6 @@ import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.AskListRoom
-import cx.lpm.mobile.core.ui.ForkNumber
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
@@ -312,21 +311,16 @@ fun ProjectTerminalRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
+            AgentToneText(
+                text = row.name,
+                state = row.state,
                 modifier = Modifier.weight(1f, fill = false),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                row.fork?.let { ForkNumber(it, row) }
-                AgentToneText(
-                    text = row.name,
-                    state = row.state,
-                    style = LpmTheme.typography.subheadline,
-                    seen = row.seen,
-                    paused = row.pause != null,
-                    limited = row.limit != null
-                )
-            }
+                style = LpmTheme.typography.subheadline,
+                seen = row.seen,
+                paused = row.pause != null,
+                limited = row.limit != null,
+                fork = row.fork
+            )
             if (row.shared.isNotEmpty()) {
                 Text(
                     text = "+${row.shared.size}",

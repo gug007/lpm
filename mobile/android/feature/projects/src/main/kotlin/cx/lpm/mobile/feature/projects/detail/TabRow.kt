@@ -44,7 +44,6 @@ import cx.lpm.mobile.core.model.name
 import cx.lpm.mobile.core.model.reading
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.EmojiLabel
-import cx.lpm.mobile.core.ui.ForkNumber
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
 import cx.lpm.mobile.feature.projects.share.SharedTabMark
@@ -159,19 +158,15 @@ fun TabRow(
                     fontSize = LpmTheme.typography.body.fontSize,
                     modifier = Modifier.weight(1f, fill = false)
                 ) { name ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        term.fork?.let { ForkNumber(it, agent) }
-                        AgentToneText(
-                            text = name,
-                            state = agent?.state,
-                            style = LpmTheme.typography.body,
-                            paused = agent?.pause != null,
-                            limited = agent?.limit != null
-                        )
-                    }
+                    AgentToneText(
+                        text = name,
+                        state = agent?.state,
+                        style = LpmTheme.typography.body,
+                        seen = agent?.seen == true,
+                        paused = agent?.pause != null,
+                        limited = agent?.limit != null,
+                        fork = term.fork
+                    )
                 }
                 if (agent != null && agent.shared.isNotEmpty()) {
                     Text(
